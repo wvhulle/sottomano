@@ -6,7 +6,7 @@ use sottomano_desktop_sources::{
         unity_launcher_badges::{LauncherCount, LauncherProgress},
         workspace_window_snapshot,
     },
-    media_playback_audio::pipewire_audio::WindowAudio,
+    media_playback_audio::pipewire_audio::{WindowAudio, WindowSpectrum},
 };
 
 use crate::hover_cards::{MouseGesture, PressAction};
@@ -17,9 +17,16 @@ pub(super) enum WindowSound {
     Tracked(WindowAudio),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum WaveformSpectrum {
+    Captured(WindowSpectrum),
+    Uncaptured,
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Extras {
     pub(super) audio: WindowSound,
+    pub(super) spectrum: WaveformSpectrum,
     pub(super) progress: LauncherProgress,
     pub(super) count: LauncherCount,
     pub(super) launcher_urgency: Urgency,

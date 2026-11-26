@@ -11,10 +11,8 @@ use iced::{
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::{
     desktop_panels::{
-        panel_frame::{
-            FocusedGroup, PanelGroupFrame, PanelGroupFrames, PanelGroupViews, framed_panel_group,
-            inward_outlined_sides, panel_frame,
-        },
+        panel_frame::{PanelGroupFrame, PanelGroupFrames, inward_outlined_sides, panel_frame},
+        panel_zone_items::{FocusedGroup, PanelGroupViews, PanelZoneItem},
         region_reporter::{
             PointerInput, RegionRoles, blur_clipping::blur_clipped_to_bounds, region_reporter,
         },
@@ -234,19 +232,15 @@ impl DesktopShell {
             focused_group,
         } = group_views;
         let PanelGroupFrames::SeparatePills(group_frame) = self.panel_group_frames(position) else {
-            return Row::with_children(groups)
+            return Row::with_children(groups.into_iter().map(PanelZoneItem::unframed))
                 .spacing(config.theme.spacing.group_gap)
                 .height(Length::Fill)
                 .align_y(Alignment::Center)
                 .into();
         };
-        let pills = Row::with_children(
-            groups
-                .into_iter()
-                .map(|group| framed_panel_group(group, &group_frame)),
-        )
-        .spacing(config.theme.spacing.item_gap)
-        .align_y(Alignment::Center);
+        let pills = Row::with_children(groups.into_iter().map(|group| group.framed(&group_frame)))
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center);
         let fade_extent_px = config
             .output_windows
             .maximum_window_title_width
@@ -306,7 +300,7 @@ impl DesktopShell {
                     .panel_menus
                     .media
                     .audio_group
-                    .window_audio(),
+                    .window_sounds(),
                 output,
                 self.panel_slot_context(position),
             )
@@ -327,7 +321,7 @@ impl DesktopShell {
                     .panel_menus
                     .media
                     .audio_group
-                    .window_audio(),
+                    .window_sounds(),
                 output,
                 self.panel_slot_context(position),
             )

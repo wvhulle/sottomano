@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use corredo::transitions::{DepartingPane, SwapPane, sliding_pane_swap};
 use iced::{Element, Subscription, widget::container};
-use slot_extras::{Extras, WindowSound, slot_press_actions};
+use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
 use sottomano_desktop_sources::{
     SnapshotDelivery,
@@ -22,7 +22,6 @@ use sottomano_desktop_sources::{
         unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
         workspace_window_snapshot,
     },
-    media_playback_audio::pipewire_audio::WindowAudio,
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
 use sottomano_toml_config::{
@@ -38,12 +37,13 @@ use workspace_slide_tracking::{
 use crate::{
     clock::Clock,
     desktop_panels::{
-        panel_frame::PanelGroupViews,
         panel_slot_drag::{DragMessage, PanelSlotContext, window_source_workspace},
+        panel_zone_items::PanelGroupViews,
     },
     hover_cards::{HoverCardMessage, PressAction},
     icon_catalog::window_icons::WindowAssets,
     output_windows::{WindowTitleLength, process_tree::Folding},
+    panel_menus::media_menu::audio_group::WindowSounds,
     widgets::{hover_fetched_snapshot::HoverFetchedSnapshot, pointer_drag::DragView},
 };
 
@@ -191,7 +191,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         output: &str,
         slot_context: PanelSlotContext<'_>,
     ) -> Option<Element<'view, WindowListInteraction>> {
@@ -199,7 +199,7 @@ impl WindowList {
         let arriving = SwapPane {
             identity: workspace,
             slide_order: workspace_index(compositor, output, workspace),
-            content: self.workspace_row(compositor, icons, audio, workspace, slot_context),
+            content: self.workspace_row(compositor, icons, sounds, workspace, slot_context),
         };
         let departing =
             match self.departing_workspace(output, workspace, slot_context.clock.instant) {
@@ -214,7 +214,7 @@ impl WindowList {
                             content: self.workspace_row(
                                 compositor,
                                 icons,
-                                audio,
+                                sounds,
                                 departed.workspace_id,
                                 slot_context,
                             ),
@@ -244,21 +244,21 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         output: &str,
         slot_context: PanelSlotContext<'_>,
     ) -> PanelGroupViews<'view, WindowListInteraction> {
         let Some(workspace) = shown_workspace(compositor, output, &slot_context.drag) else {
             return Vec::new().into();
         };
-        self.workspace_pills(compositor, icons, audio, workspace, slot_context)
+        self.workspace_pills(compositor, icons, sounds, workspace, slot_context)
     }
 
     #[must_use]
     pub fn window_press_actions(
         &self,
         compositor: &workspace_window_snapshot::Snapshot,
-        window_audio: &HashMap<i32, WindowAudio>,
+        sounds: Option<WindowSounds<'_>>,
         window: u64,
         config: &Config,
     ) -> Vec<PressAction> {
@@ -268,16 +268,13 @@ impl WindowList {
         else {
             return Vec::new();
         };
-        slot_press_actions(
-            window_entry,
-            &self.extras(window_entry, Some(window_audio), config),
-        )
+        slot_press_actions(window_entry, &self.extras(window_entry, sounds, config))
     }
 
     fn extras(
         &self,
         window_entry: &workspace_window_snapshot::WinEntry,
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         config: &Config,
     ) -> Extras {
         let window_config = &config.output_windows;
@@ -288,13 +285,23 @@ impl WindowList {
         let launcher = app_id.and_then(|app_id| self.launcher.by_app.get(app_id));
         let job_percent = app_id.and_then(|app_id| self.jobs.get(app_id));
         let audio = match (window_config.audio_indicator, window_entry.pid) {
-            (ElementVisibility::Shown, WindowPid::Reported(pid)) => audio
-                .and_then(|audio| audio.get(&pid))
+            (ElementVisibility::Shown, WindowPid::Reported(pid)) => sounds
+                .and_then(|sounds| sounds.states.get(&pid))
                 .map_or(WindowSound::Untracked, |window_audio| {
                     WindowSound::Tracked(*window_audio)
                 }),
             (ElementVisibility::Shown, WindowPid::Unreported) | (ElementVisibility::Hidden, _) => {
                 WindowSound::Untracked
+            }
+        };
+        let spectrum = match (window_config.audio_waveform, window_entry.pid) {
+            (ElementVisibility::Shown, WindowPid::Reported(pid)) => sounds
+                .and_then(|sounds| sounds.spectra.get(&pid))
+                .map_or(WaveformSpectrum::Uncaptured, |window_spectrum| {
+                    WaveformSpectrum::Captured(*window_spectrum)
+                }),
+            (ElementVisibility::Shown, WindowPid::Unreported) | (ElementVisibility::Hidden, _) => {
+                WaveformSpectrum::Uncaptured
             }
         };
         let progress = if window_config.progress == ElementVisibility::Hidden {
@@ -310,6 +317,7 @@ impl WindowList {
         };
         Extras {
             audio,
+            spectrum,
             progress,
             count,
             launcher_urgency: launcher.map_or(Urgency::NotUrgent, |entry| entry.urgency),

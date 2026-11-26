@@ -26,6 +26,7 @@ use self::{
     graph_proxy_listeners::track_global,
     level_command_writes::apply_level_command,
     live_audio_session::{GraphEnumeration, LiveAudioGraph},
+    window_stream_spectrum::{StreamSpectra, StreamSpectrumCaptures, window_spectra},
 };
 use crate::{
     SnapshotDelivery, SnapshotSource,
@@ -42,9 +43,11 @@ mod live_audio_session;
 mod output_device_kind;
 mod peak_level_meter;
 mod spa_pod_levels;
+mod window_stream_spectrum;
 
 pub use output_device_kind::OutputKind;
 pub use peak_level_meter::Peaks;
+pub use window_stream_spectrum::{SPECTRUM_BANDS, WindowSpectrum};
 
 const REPLY_TIMEOUT: Duration = Duration::from_millis(750);
 const DEFAULT_REMOTE: &str = "pipewire-0";
@@ -123,6 +126,13 @@ pub enum AudioEvent {
     Connected(Commands),
     State(AudioState),
     Peaks(Peaks),
+    WindowSpectra(Arc<HashMap<i32, WindowSpectrum>>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WindowSpectrumCapture {
+    Captured,
+    Uncaptured,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -196,9 +206,14 @@ impl From<pipewire::Error> for AudioConnectError {
     }
 }
 
-pub fn connection_events()
--> impl Stream<Item = Option<Result<AudioEvent, AudioConnectError>>> + Send {
-    socket_present().while_available(|| subscribed((), |()| connect()).map(Some), || None)
+pub fn connection_events(
+    spectrum_capture: &WindowSpectrumCapture,
+) -> impl Stream<Item = Option<Result<AudioEvent, AudioConnectError>>> + Send + use<> {
+    let spectrum_capture = *spectrum_capture;
+    socket_present().while_available(
+        move || subscribed(spectrum_capture, connect).map(Some),
+        || None,
+    )
 }
 
 fn socket_present() -> impl Stream<Item = Availability> + Send {
@@ -218,10 +233,18 @@ impl SnapshotSource for AudioState {
     fn delivery_stream(_key: ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         socket_present().while_available(
             || {
-                subscribed((), |()| connect()).filter_map(|event| match event {
-                    Ok(AudioEvent::State(state)) => Some(SnapshotDelivery::live_push(Ok(state))),
-                    Ok(AudioEvent::Connected(_) | AudioEvent::Peaks(_)) => None,
-                    Err(e) => Some(SnapshotDelivery::live_push(Err(e))),
+                subscribed(WindowSpectrumCapture::Uncaptured, connect).filter_map(|event| {
+                    match event {
+                        Ok(AudioEvent::State(state)) => {
+                            Some(SnapshotDelivery::live_push(Ok(state)))
+                        }
+                        Ok(
+                            AudioEvent::Connected(_)
+                            | AudioEvent::Peaks(_)
+                            | AudioEvent::WindowSpectra(_),
+                        ) => None,
+                        Err(e) => Some(SnapshotDelivery::live_push(Err(e))),
+                    }
                 })
             },
             || SnapshotDelivery::SourceUnavailable,
@@ -229,19 +252,31 @@ impl SnapshotSource for AudioState {
     }
 }
 
-async fn connect()
--> Result<impl Stream<Item = Result<AudioEvent, AudioConnectError>>, AudioConnectError> {
+async fn connect(
+    spectrum_capture: WindowSpectrumCapture,
+) -> Result<impl Stream<Item = Result<AudioEvent, AudioConnectError>>, AudioConnectError> {
     let (states, updates) = watch::channel(AudioState::default());
     let (peaks, peak_updates) = watch::channel(Peaks::default());
+    let (stream_spectra, stream_spectrum_updates) = watch::channel(StreamSpectra::default());
     let (commands, requests) = command_channel::<Command>();
     let (connected, pipewire_connected) = oneshot::channel();
+    let meter_outputs = MeterOutputs {
+        peaks,
+        stream_spectra,
+        spectrum_capture,
+    };
     thread::Builder::new()
         .name("pipewire-audio".to_owned())
-        .spawn(move || run(&states, &peaks, requests, connected))?;
+        .spawn(move || run(&states, &meter_outputs, requests, connected))?;
     pipewire_connected.await??;
     let changes = WatchStream::from_changes(updates)
         .map(AudioEvent::State)
-        .merge(WatchStream::from_changes(peak_updates).map(AudioEvent::Peaks));
+        .merge(WatchStream::from_changes(peak_updates).map(AudioEvent::Peaks))
+        .merge(
+            WatchStream::from_changes(stream_spectrum_updates).map(|stream_spectra| {
+                AudioEvent::WindowSpectra(Arc::new(window_spectra(&stream_spectra)))
+            }),
+        );
     Ok(
         stream::iter([AudioEvent::Connected(Commands { sender: commands })])
             .chain(changes)
@@ -309,9 +344,15 @@ impl PipewireConnection {
     }
 }
 
+struct MeterOutputs {
+    peaks: watch::Sender<Peaks>,
+    stream_spectra: watch::Sender<StreamSpectra>,
+    spectrum_capture: WindowSpectrumCapture,
+}
+
 fn run(
     states: &watch::Sender<AudioState>,
-    peaks: &watch::Sender<Peaks>,
+    meter_outputs: &MeterOutputs,
     commands: CommandReceiver<Command>,
     connected: oneshot::Sender<Result<(), pipewire::Error>>,
 ) {
@@ -324,14 +365,21 @@ fn run(
         }
     };
     let _ = connected.send(Ok(()));
-    serve(
-        &pipewire,
-        &LiveAudioGraph::new(states.clone()),
-        peaks,
-        commands,
-    );
+    let live_graph = match meter_outputs.spectrum_capture {
+        WindowSpectrumCapture::Captured => {
+            LiveAudioGraph::new(states.clone()).capturing_spectra(StreamSpectrumCaptures::new(
+                pipewire.core.clone(),
+                meter_outputs.stream_spectra.clone(),
+            ))
+        }
+        WindowSpectrumCapture::Uncaptured => LiveAudioGraph::new(states.clone()),
+    };
+    serve(&pipewire, &live_graph, &meter_outputs.peaks, commands);
     states.send_replace(AudioState::default());
-    peaks.send_replace(Peaks::default());
+    meter_outputs.peaks.send_replace(Peaks::default());
+    meter_outputs
+        .stream_spectra
+        .send_replace(StreamSpectra::default());
 }
 
 fn serve(

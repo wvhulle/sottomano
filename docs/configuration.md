@@ -101,6 +101,7 @@ typing_background_opacity = 0.3
 
 [output_windows]
 audio_indicator = "shown"
+audio_waveform = "shown"
 progress = "shown"
 count_badge = "shown"
 nixpkgs_branch = "nixpkgs-unstable"

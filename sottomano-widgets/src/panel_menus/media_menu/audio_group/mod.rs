@@ -3,17 +3,17 @@ mod input_volume_indicator;
 mod output_volume_indicator;
 mod pipewire_volume_writes;
 
-use std::{collections::HashMap, ops::RangeInclusive};
+use std::{collections::HashMap, ops::RangeInclusive, sync::Arc};
 
 use iced::{Subscription, Task};
 use sottomano_desktop_sources::{
     SnapshotDelivery,
     media_playback_audio::pipewire_audio::{
         self, AudioConnectError, AudioEvent, AudioState, ChannelLevels, Commands, DefaultChannel,
-        DeviceDescription, Peaks, Target, WindowAudio,
+        DeviceDescription, Peaks, Target, WindowAudio, WindowSpectrum, WindowSpectrumCapture,
     },
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
 use self::{
     channel_level_control::{audio_output_icon, feed, input_glyph},
@@ -61,8 +61,15 @@ impl ControlKind {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct WindowSounds<'audio> {
+    pub states: &'audio HashMap<i32, WindowAudio>,
+    pub spectra: &'audio HashMap<i32, WindowSpectrum>,
+}
+
 pub struct AudioGroup {
     state: SubscribedSnapshot<AudioState>,
+    window_spectra: Arc<HashMap<i32, WindowSpectrum>>,
     command_link: PipewireCommandLink,
     sink_control: SliderControl,
     source_control: SliderControl,
@@ -73,6 +80,7 @@ impl Default for AudioGroup {
     fn default() -> Self {
         Self {
             state: SubscribedSnapshot::default(),
+            window_spectra: Arc::default(),
             command_link: PipewireCommandLink::Disconnected,
             expansion: IndicatorGroupExpansion::default(),
             sink_control: SliderControl::new(
@@ -104,8 +112,11 @@ impl Default for AudioGroup {
 
 impl AudioGroup {
     #[must_use]
-    pub fn window_audio(&self) -> Option<&HashMap<i32, WindowAudio>> {
-        self.state.get().map(|state| state.windows.as_ref())
+    pub fn window_sounds(&self) -> Option<WindowSounds<'_>> {
+        self.state.get().map(|state| WindowSounds {
+            states: state.windows.as_ref(),
+            spectra: self.window_spectra.as_ref(),
+        })
     }
 
     pub fn toggle_window_mute(&self, pid: i32) -> Task<AudioMessage> {
@@ -118,6 +129,7 @@ pub enum AudioMessage {
     Connected(Commands),
     State(AudioState),
     Peaks(Peaks),
+    WindowSpectra(Arc<HashMap<i32, WindowSpectrum>>),
     Disconnected,
     ConnectFailed(AudioConnectError),
     Control(ControlKind, ControlMessage),
@@ -125,13 +137,22 @@ pub enum AudioMessage {
 }
 
 impl AudioGroup {
-    pub fn subscription() -> Subscription<AudioMessage> {
-        Subscription::run(pipewire_audio::connection_events).map(|event| match event {
-            Some(Ok(AudioEvent::Connected(commands))) => AudioMessage::Connected(commands),
-            Some(Ok(AudioEvent::State(state))) => AudioMessage::State(state),
-            Some(Ok(AudioEvent::Peaks(peaks))) => AudioMessage::Peaks(peaks),
-            Some(Err(failure)) => AudioMessage::ConnectFailed(failure),
-            None => AudioMessage::Disconnected,
+    pub fn subscription(config: &Config) -> Subscription<AudioMessage> {
+        let spectrum_capture = match config.output_windows.audio_waveform {
+            ElementVisibility::Shown => WindowSpectrumCapture::Captured,
+            ElementVisibility::Hidden => WindowSpectrumCapture::Uncaptured,
+        };
+        Subscription::run_with(spectrum_capture, pipewire_audio::connection_events).map(|event| {
+            match event {
+                Some(Ok(AudioEvent::Connected(commands))) => AudioMessage::Connected(commands),
+                Some(Ok(AudioEvent::State(state))) => AudioMessage::State(state),
+                Some(Ok(AudioEvent::Peaks(peaks))) => AudioMessage::Peaks(peaks),
+                Some(Ok(AudioEvent::WindowSpectra(window_spectra))) => {
+                    AudioMessage::WindowSpectra(window_spectra)
+                }
+                Some(Err(failure)) => AudioMessage::ConnectFailed(failure),
+                None => AudioMessage::Disconnected,
+            }
         })
     }
 
@@ -142,8 +163,13 @@ impl AudioGroup {
                 self.meter(Peaks::default());
                 Task::none()
             }
+            AudioMessage::WindowSpectra(window_spectra) => {
+                self.window_spectra = window_spectra;
+                Task::none()
+            }
             AudioMessage::Disconnected => {
                 self.command_link = PipewireCommandLink::Disconnected;
+                self.window_spectra = Arc::default();
                 self.state
                     .receive(SnapshotDelivery::SourceUnavailable, clock);
                 Task::none()

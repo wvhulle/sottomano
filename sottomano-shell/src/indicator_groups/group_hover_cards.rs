@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use sottomano_widgets::{
     group_indicators::group_indicator::{
         GroupIndicator, HoverFetch, IndicatorRefresh, RowHoverCard,
@@ -64,15 +62,13 @@ impl DesktopShell {
     }
 
     fn window_press_actions(&self, window: u64) -> Vec<PressAction> {
-        let silent_windows = HashMap::new();
         self.indicator_groups.output_windows.window_press_actions(
             &self.window_snapshot,
             self.indicator_groups
                 .panel_menus
                 .media
                 .audio_group
-                .window_audio()
-                .unwrap_or(&silent_windows),
+                .window_sounds(),
             window,
             &self.config,
         )

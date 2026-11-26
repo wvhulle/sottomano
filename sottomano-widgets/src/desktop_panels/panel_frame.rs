@@ -9,7 +9,6 @@ use iced::{
         mouse, overlay, renderer,
         widget::{Operation, Tree},
     },
-    alignment::Vertical,
     border::Radius,
     mouse::Cursor,
     widget::container,
@@ -49,86 +48,6 @@ pub struct PanelGroupFrame {
 pub enum PanelGroupFrames {
     SharedStrip,
     SeparatePills(PanelGroupFrame),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FocusedGroup {
-    At(usize),
-    Absent,
-}
-
-pub struct PanelGroupViews<'view, Message> {
-    pub groups: Vec<Element<'view, Message>>,
-    pub focused_group: FocusedGroup,
-}
-
-impl<'view, Message> From<Vec<Element<'view, Message>>> for PanelGroupViews<'view, Message> {
-    fn from(groups: Vec<Element<'view, Message>>) -> Self {
-        Self {
-            groups,
-            focused_group: FocusedGroup::Absent,
-        }
-    }
-}
-
-impl<'view, Message: 'view> PanelGroupViews<'view, Message> {
-    #[must_use]
-    pub fn map<Mapped: 'view>(
-        self,
-        mapping: impl Fn(Message) -> Mapped + Clone + 'view,
-    ) -> PanelGroupViews<'view, Mapped> {
-        PanelGroupViews {
-            groups: self
-                .groups
-                .into_iter()
-                .map(|group| group.map(mapping.clone()))
-                .collect(),
-            focused_group: self.focused_group,
-        }
-    }
-}
-
-impl<'view, Message> FromIterator<PanelGroupViews<'view, Message>>
-    for PanelGroupViews<'view, Message>
-{
-    fn from_iter<Views: IntoIterator<Item = PanelGroupViews<'view, Message>>>(
-        group_views: Views,
-    ) -> Self {
-        group_views.into_iter().fold(
-            Self {
-                groups: Vec::new(),
-                focused_group: FocusedGroup::Absent,
-            },
-            |mut combined, appended| {
-                let offset = combined.groups.len();
-                combined.focused_group = match (combined.focused_group, appended.focused_group) {
-                    (FocusedGroup::At(position), _) => FocusedGroup::At(position),
-                    (FocusedGroup::Absent, FocusedGroup::At(position)) => {
-                        FocusedGroup::At(offset + position)
-                    }
-                    (FocusedGroup::Absent, FocusedGroup::Absent) => FocusedGroup::Absent,
-                };
-                combined.groups.extend(appended.groups);
-                combined
-            },
-        )
-    }
-}
-
-pub fn framed_panel_group<'view, Message: 'view>(
-    content: impl Into<Element<'view, Message>>,
-    group_frame: &PanelGroupFrame,
-) -> Element<'view, Message> {
-    panel_frame(
-        container(content)
-            .height(Length::Fixed(group_frame.height_px))
-            .align_y(Vertical::Center)
-            .padding([0.0, group_frame.horizontal_padding_px]),
-        group_frame.frame,
-    )
-    .outlined_sides(group_frame.outlined_sides)
-    .backdrop_blur(group_frame.backdrop_blur)
-    .into()
 }
 
 pub fn panel_frame<'view, Message>(

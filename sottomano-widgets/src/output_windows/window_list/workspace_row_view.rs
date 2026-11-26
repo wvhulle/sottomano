@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use corredo::{
     drag_reorder::{SlotAlarm, SlotTileInset, UngroupedSlotLook},
     orientation::Axis,
@@ -7,14 +5,11 @@ use corredo::{
     theming::{danger_color, primary_color},
 };
 use iced::{
-    Alignment, Element, border,
+    Alignment, Element, Padding, border,
     widget::{Row, container},
 };
 use sottomano_compositor_model::compositor_window_facts::WindowFocus;
-use sottomano_desktop_sources::{
-    desktop_windows_apps::workspace_window_snapshot,
-    media_playback_audio::pipewire_audio::WindowAudio,
-};
+use sottomano_desktop_sources::desktop_windows_apps::workspace_window_snapshot;
 
 use super::{
     WindowList, WindowListInteraction, maximum_window_title_width_px,
@@ -22,9 +17,10 @@ use super::{
 };
 use crate::{
     desktop_panels::{
-        panel_frame::{FocusedGroup, PanelGroupViews, panel_frame},
+        panel_frame::panel_frame,
         panel_slot::dragged_slot_content,
         panel_slot_drag::{DragMessage, PanelSlotContext, SlotDragEvent, window_source_workspace},
+        panel_zone_items::{FocusedGroup, PanelGroupViews, PanelZoneItem},
     },
     icon_catalog::window_icons::WindowAssets,
     output_windows::{
@@ -34,6 +30,7 @@ use crate::{
         },
         window_row_presentation::WindowSlotPresentation,
     },
+    panel_menus::media_menu::audio_group::WindowSounds,
     widgets::{
         DISABLED_ALPHA,
         configured_scroll::configured_scroll,
@@ -50,7 +47,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         workspace: u64,
         slot_context: PanelSlotContext<'_>,
     ) -> Element<'view, WindowListInteraction> {
@@ -58,18 +55,28 @@ impl WindowList {
         let PanelGroupViews {
             groups,
             focused_group,
-        } = self.workspace_pills(compositor, icons, audio, workspace, slot_context);
+        } = self.workspace_pills(compositor, icons, sounds, workspace, slot_context);
         let pill_fill = slot_context.panel_frame_style;
         let pill_radius = slot_context.panel_corner_radius_px;
         let pills = Row::with_children(groups.into_iter().map(|pill| {
-            container(pill)
-                .padding([0.0, config.theme.spacing.item_gap])
-                .style(move |theme| {
-                    container::Style::default()
-                        .background(pill_fill.fill_color(theme))
-                        .border(border::rounded(pill_radius))
-                })
-                .into()
+            let pill_style = move |theme: &iced::Theme| {
+                container::Style::default()
+                    .background(pill_fill.fill_color(theme))
+                    .border(border::rounded(pill_radius))
+            };
+            match pill {
+                PanelZoneItem::Group(group_content) => container(group_content)
+                    .padding([0.0, config.theme.spacing.item_gap])
+                    .style(pill_style)
+                    .into(),
+                PanelZoneItem::TiledGroup(group_content) => container(group_content)
+                    .padding(ACCENT_STROKE_PX)
+                    .style(pill_style)
+                    .into(),
+                PanelZoneItem::Ungrouped(window_content) => container(window_content)
+                    .padding([ACCENT_STROKE_PX, 0.0])
+                    .into(),
+            }
         }))
         .spacing(config.theme.spacing.item_gap)
         .align_y(Alignment::Center);
@@ -89,7 +96,7 @@ impl WindowList {
         &self,
         order: &[&'snapshot workspace_window_snapshot::WinEntry],
         presentations: &[WindowSlotPresentation],
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         workspace: u64,
         slot_context: PanelSlotContext<'snapshot>,
     ) -> Vec<WindowSlot<'snapshot>> {
@@ -107,7 +114,7 @@ impl WindowList {
                 WindowSlot {
                     window_entry,
                     item,
-                    extras: self.extras(window_entry, audio, slot_context.config),
+                    extras: self.extras(window_entry, sounds, slot_context.config),
                     position_in_panel,
                     opacity,
                     presentation: presentations
@@ -124,7 +131,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         workspace: u64,
         slot_context: PanelSlotContext<'_>,
     ) -> PanelGroupViews<'view, WindowListInteraction> {
@@ -141,7 +148,7 @@ impl WindowList {
             WindowRowLayout::GroupedByLocation => slot_presentations(&group_positions, order.len()),
         };
         let window_slots =
-            self.window_slots(&order, &presentations, audio, workspace, slot_context);
+            self.window_slots(&order, &presentations, sounds, workspace, slot_context);
         let pills = window_pills(&group_positions, order.len());
         let focused_group = order
             .iter()
@@ -168,7 +175,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         window: u64,
         slot_context: PanelSlotContext<'_>,
     ) -> Option<Element<'view, WindowListInteraction>> {
@@ -181,7 +188,7 @@ impl WindowList {
         let window_slot = WindowSlot {
             window_entry,
             item: window_slot_key(window_entry, workspace),
-            extras: self.extras(window_entry, audio, config),
+            extras: self.extras(window_entry, sounds, config),
             position_in_panel: 0,
             opacity: 1.0,
             presentation: WindowSlotPresentation::Flat,
@@ -217,7 +224,7 @@ fn pill_view<'view>(
     window_slots: &[WindowSlot<'_>],
     icons: WindowAssets<'view>,
     slot_context: PanelSlotContext<'_>,
-) -> Element<'view, WindowListInteraction> {
+) -> PanelZoneItem<'view, WindowListInteraction> {
     let PanelSlotContext {
         config, edge, drag, ..
     } = slot_context;
@@ -236,8 +243,13 @@ fn pill_view<'view>(
         WindowRowLayout::Flat => UngroupedSlotLook::EdgeBand,
         WindowRowLayout::GroupedByLocation => UngroupedSlotLook::BareTile {
             tile_inset: SlotTileInset {
-                thickness: ACCENT_STROKE_PX,
-                enclosure_radius: slot_context.panel_corner_radius_px,
+                thickness: 0.0,
+                enclosure_radius: match pill {
+                    WindowPill::KeyedGroup { .. } => {
+                        slot_context.panel_corner_radius_px - ACCENT_STROKE_PX
+                    }
+                    WindowPill::LoneWindow { .. } => slot_context.panel_corner_radius_px,
+                },
             },
         },
     };
@@ -265,18 +277,20 @@ fn pill_view<'view>(
         Some(window_slot) => pager.highlight(window_slot.item, primary_color).into(),
         None => pager.into(),
     };
-    let heading = match pill {
-        WindowPill::KeyedGroup { positions } => order
-            .get(positions.start)
-            .and_then(|window_entry| keyed_group_heading(window_entry, icons, config)),
-        WindowPill::LoneWindow { .. } => None,
+    let WindowPill::KeyedGroup { positions } = pill else {
+        return PanelZoneItem::Ungrouped(pager);
     };
-    match heading {
-        Some(heading) => Row::new()
-            .push(heading)
+    let Some(heading) = order
+        .get(positions.start)
+        .and_then(|window_entry| keyed_group_heading(window_entry, icons, config))
+    else {
+        return PanelZoneItem::TiledGroup(pager);
+    };
+    PanelZoneItem::TiledGroup(
+        Row::new()
+            .push(container(heading).padding(Padding::ZERO.left(config.theme.spacing.item_gap)))
             .push(pager)
             .align_y(Alignment::Center)
             .into(),
-        None => pager,
-    }
+    )
 }

@@ -1,3 +1,5 @@
+mod audible_waveform_strip;
+
 use corredo::{
     drag_reorder::{HoverReorder, draggable_slot},
     gauges::activity_line,
@@ -6,7 +8,7 @@ use corredo::{
     theming::{background_color, background_strong_color, danger_color, warning_color},
 };
 use iced::{
-    Alignment, Element,
+    Alignment, Element, Padding,
     widget::{Row, container, progress_bar, right, stack, text, text::Wrapping},
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowFocus, WindowTiling};
@@ -173,6 +175,10 @@ impl WindowSlot<'_> {
             None => window_slot,
         }
         .view(edge);
+        let window_slot = match self.waveform_strip() {
+            Some(waveform_strip) => stack([window_slot]).push_under(waveform_strip).into(),
+            None => window_slot,
+        };
         let glyph_slot = |icon: fn(Weight) -> Phosphor, target: WindowTarget| {
             PanelSlot::new(self.secondary_glyph(icon), self.indicator_line()).hovered(
                 edge,
@@ -187,11 +193,15 @@ impl WindowSlot<'_> {
                 glyph_slot(Phosphor::Package, WindowTarget::Inspect(window)),
             ]
         });
-        Row::new()
-            .push(window_slot)
-            .extend(focused_glyph_slots.into_iter().flatten())
-            .spacing(config.theme.spacing.item_gap)
-            .into()
+        let window_row = Row::new().push(window_slot);
+        match focused_glyph_slots {
+            Some(glyph_slots) => window_row
+                .extend(glyph_slots)
+                .padding(Padding::ZERO.right(config.theme.spacing.item_gap))
+                .spacing(config.theme.spacing.item_gap)
+                .into(),
+            None => window_row.into(),
+        }
     }
 
     fn secondary_glyph<'view>(

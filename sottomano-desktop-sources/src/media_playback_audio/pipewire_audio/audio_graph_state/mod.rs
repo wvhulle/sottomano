@@ -60,6 +60,12 @@ pub(super) enum StreamProcess {
     Unidentified,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum StreamSerial {
+    Serial(u64),
+    Unserialized,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct RoutePlacement {
     pub(super) device: u32,
@@ -88,6 +94,7 @@ pub(super) struct Route {
 #[derive(Debug)]
 pub(super) struct AppStream {
     pub(super) process: StreamProcess,
+    pub(super) serial: StreamSerial,
     pub(super) stream_activity: StreamActivity,
     pub(super) levels: Levels,
 }

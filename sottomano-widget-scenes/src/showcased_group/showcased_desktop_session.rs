@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use iced::Element;
 use iced_controller_diagram::ControllerArtwork;
 use sottomano_compositor_model::{
@@ -137,14 +135,9 @@ impl ShowcasedDesktopSession {
         config: &Config,
         clock: Clock,
     ) -> Vec<Section> {
-        let silent_windows = HashMap::new();
         let window_press_actions = |window: u64| {
-            self.output_windows.window_press_actions(
-                &self.snapshot,
-                &silent_windows,
-                window,
-                config,
-            )
+            self.output_windows
+                .window_press_actions(&self.snapshot, None, window, config)
         };
         match target {
             HoverTarget::Window(WindowTarget::Usage(window)) => {

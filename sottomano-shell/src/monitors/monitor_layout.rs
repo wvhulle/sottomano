@@ -107,7 +107,7 @@ impl DesktopShell {
                         .panel_menus
                         .media
                         .audio_group
-                        .window_audio(),
+                        .window_sounds(),
                     window,
                     slot_context,
                 )?

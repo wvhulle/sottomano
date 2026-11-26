@@ -6,6 +6,8 @@ mod color_segment_track;
 pub use color_segment_track::ColorSegmentTrack;
 mod activity_line;
 pub use activity_line::activity_line;
+mod audio_waveform_strip;
+pub use audio_waveform_strip::{AudioWaveformStrip, WAVEFORM_BANDS, audio_waveform_strip};
 mod duration_timeline;
 pub use duration_timeline::{
     DurationTimeline, MarkMeasure, MarkShape, NowCursor, RailPresence, SpanInk, SpanWeight,

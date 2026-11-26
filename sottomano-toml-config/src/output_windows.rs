@@ -16,6 +16,7 @@ pub enum TerminalAgentUse {
 #[serde(default, deny_unknown_fields)]
 pub struct OutputWindowsConfig {
     pub audio_indicator: ElementVisibility,
+    pub audio_waveform: ElementVisibility,
     pub progress: ElementVisibility,
     pub count_badge: ElementVisibility,
     pub nixpkgs_branch: String,
@@ -30,6 +31,7 @@ impl Default for OutputWindowsConfig {
     fn default() -> Self {
         Self {
             audio_indicator: ElementVisibility::Shown,
+            audio_waveform: ElementVisibility::Shown,
             progress: ElementVisibility::Shown,
             count_badge: ElementVisibility::Shown,
             nixpkgs_branch: "nixpkgs-unstable".to_owned(),

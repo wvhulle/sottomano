@@ -8,8 +8,10 @@ use pipewire::{core::CoreRc, spa::utils::result::AsyncSeq};
 use tokio::sync::watch;
 
 use super::{
-    AudioState, DefaultChannel, Direction, audio_graph_state::AudioGraph,
+    AudioState, DefaultChannel, Direction,
+    audio_graph_state::AudioGraph,
     graph_proxy_listeners::Proxies,
+    window_stream_spectrum::{StreamSpectrumCaptures, audible_streams},
 };
 
 #[derive(Clone, Copy, Default)]
@@ -101,6 +103,17 @@ pub(super) struct LiveAudioGraph {
     )]
     pub(super) session: Rc<RefCell<BoundAudioSession>>,
     pub(super) states: watch::Sender<AudioState>,
+    spectrum_capturing: SpectrumCapturing,
+}
+
+#[derive(Clone)]
+enum SpectrumCapturing {
+    #[expect(
+        clippy::disallowed_types,
+        reason = "the capture streams live on the pipewire loop thread next to the bound session"
+    )]
+    Capturing(Rc<RefCell<StreamSpectrumCaptures>>),
+    NotCapturing,
 }
 
 impl LiveAudioGraph {
@@ -108,22 +121,40 @@ impl LiveAudioGraph {
         Self {
             session: Rc::default(),
             states,
+            spectrum_capturing: SpectrumCapturing::NotCapturing,
+        }
+    }
+
+    #[expect(
+        clippy::disallowed_types,
+        reason = "the capture streams live on the pipewire loop thread next to the bound session"
+    )]
+    pub(super) fn capturing_spectra(self, captures: StreamSpectrumCaptures) -> Self {
+        Self {
+            spectrum_capturing: SpectrumCapturing::Capturing(Rc::new(RefCell::new(captures))),
+            ..self
         }
     }
 
     pub(super) fn update(&self, change: impl FnOnce(&mut AudioGraph)) {
-        let mut session = self.session.borrow_mut();
-        change(&mut session.graph);
-        let next = session.graph.audio_state();
-        self.states.send_if_modified(|current| {
-            if *current == next {
-                return false;
-            }
-            report_unresolved(current, &next, &session.graph);
-            *current = next;
-            true
-        });
-        report_missing_defaults(&mut session);
+        {
+            let mut session = self.session.borrow_mut();
+            change(&mut session.graph);
+            let next = session.graph.audio_state();
+            self.states.send_if_modified(|current| {
+                if *current == next {
+                    return false;
+                }
+                report_unresolved(current, &next, &session.graph);
+                *current = next;
+                true
+            });
+            report_missing_defaults(&mut session);
+        }
+        if let SpectrumCapturing::Capturing(captures) = &self.spectrum_capturing {
+            let wanted_captures = audible_streams(&self.session.borrow().graph);
+            captures.borrow_mut().reconcile(wanted_captures);
+        }
     }
 
     pub(super) fn settle_enumeration(&self, finished: AsyncSeq, core: &CoreRc) {

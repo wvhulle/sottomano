@@ -17,7 +17,7 @@ use super::{
     DeviceDescription, Direction, OutputKind,
     audio_graph_state::{
         AppStream, AudioNode, KindHint, Levels, LevelsUpdate, NodeDevice, NodePlacement,
-        RouteLevels, RoutePlacement, StreamProcess,
+        RouteLevels, RoutePlacement, StreamProcess, StreamSerial,
     },
     level_command_writes::LevelChange,
 };
@@ -54,6 +54,8 @@ where
 pub(super) fn stream_from_props(props: &DictRef) -> AppStream {
     AppStream {
         process: stream_process(props),
+        serial: parsed_prop(props, "object.serial")
+            .map_or(StreamSerial::Unserialized, StreamSerial::Serial),
         stream_activity: StreamActivity::Idle,
         levels: Levels::default(),
     }

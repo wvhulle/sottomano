@@ -4,10 +4,7 @@ mod window_hover_card;
 pub mod window_list;
 mod window_row_presentation;
 
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use iced::{Element, Subscription, Task};
 use sottomano_compositor_model::{
@@ -18,7 +15,6 @@ use sottomano_desktop_sources::{
         process_tree_inspection::Watched, terminal_emulator_windows::WindowProcesses,
         workspace_window_snapshot,
     },
-    media_playback_audio::pipewire_audio::WindowAudio,
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
 use sottomano_toml_config::{Config, output_windows::WindowAgentsConfig};
@@ -26,10 +22,11 @@ use window_list::{WindowList, WindowListInteraction, WindowListMessage};
 
 use crate::{
     clock::Clock,
-    desktop_panels::{panel_frame::PanelGroupViews, panel_slot_drag::PanelSlotContext},
+    desktop_panels::{panel_slot_drag::PanelSlotContext, panel_zone_items::PanelGroupViews},
     group_indicators::indicator_group_content::GroupEvent,
     hover_cards::{HoverTarget, PressAction, hover_card_body::Section},
     icon_catalog::window_icons::WindowAssets,
+    panel_menus::media_menu::audio_group::WindowSounds,
 };
 
 #[derive(Default)]
@@ -124,12 +121,12 @@ impl OutputWindows {
     pub fn window_press_actions(
         &self,
         compositor: &workspace_window_snapshot::Snapshot,
-        window_audio: &HashMap<i32, WindowAudio>,
+        sounds: Option<WindowSounds<'_>>,
         window: u64,
         config: &Config,
     ) -> Vec<PressAction> {
         self.window_list
-            .window_press_actions(compositor, window_audio, window, config)
+            .window_press_actions(compositor, sounds, window, config)
     }
 
     #[must_use]
@@ -175,12 +172,12 @@ impl OutputWindows {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         output: &str,
         slot_context: PanelSlotContext<'view>,
     ) -> Option<Element<'view, GroupEvent>> {
         self.window_list
-            .view(compositor, icons, audio, output, slot_context)
+            .view(compositor, icons, sounds, output, slot_context)
             .map(|element| {
                 element.map(|interaction| match interaction {
                     WindowListInteraction::HoverCard(hover_card) => GroupEvent::from(hover_card),
@@ -196,12 +193,12 @@ impl OutputWindows {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        audio: Option<&HashMap<i32, WindowAudio>>,
+        sounds: Option<WindowSounds<'_>>,
         output: &str,
         slot_context: PanelSlotContext<'view>,
     ) -> PanelGroupViews<'view, GroupEvent> {
         self.window_list
-            .pill_views(compositor, icons, audio, output, slot_context)
+            .pill_views(compositor, icons, sounds, output, slot_context)
             .map(|interaction| match interaction {
                 WindowListInteraction::HoverCard(hover_card) => GroupEvent::from(hover_card),
                 interaction => GroupEvent::from(OutputWindowsInteraction::WindowList(interaction)),

@@ -109,7 +109,7 @@ impl ShellIndicatorGroups {
             JournalEventsGroup::subscription().map(Message::JournalEvents),
             DarkModeGroup::subscription().map(Message::DarkMode),
             TrayGroup::subscription().map(Message::Tray),
-            AudioGroup::subscription().map(Message::Audio),
+            AudioGroup::subscription(config).map(Message::Audio),
             menus
                 .gaming
                 .gamepad_group
