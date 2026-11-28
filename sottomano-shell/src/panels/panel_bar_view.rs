@@ -76,9 +76,9 @@ impl DesktopShell {
             (PanelZoneEntry::OutputWindows, PanelGroupFrames::SeparatePills(_)) => {
                 self.output_window_pills(position, output)
             }
-            (_, PanelGroupFrames::SeparatePills(_) | PanelGroupFrames::SharedStrip) => self
-                .panel_entry_views(entry, position, output)
-                .into(),
+            (_, PanelGroupFrames::SeparatePills(_) | PanelGroupFrames::SharedStrip) => {
+                self.panel_entry_views(entry, position, output).into()
+            }
         }
     }
 
@@ -201,7 +201,11 @@ impl DesktopShell {
     }
 
     pub(crate) fn panel_group_frames(&self, position: Position) -> PanelGroupFrames {
-        let panel_settings = &self.indicator_groups.panel_menus.settings.panel_settings_group;
+        let panel_settings = &self
+            .indicator_groups
+            .panel_menus
+            .settings
+            .panel_settings_group;
         match panel_settings.group_framing {
             PanelGroupFraming::Joined => PanelGroupFrames::SharedStrip,
             PanelGroupFraming::Disconnected => {
@@ -229,8 +233,7 @@ impl DesktopShell {
             groups,
             focused_group,
         } = group_views;
-        let PanelGroupFrames::SeparatePills(group_frame) = self.panel_group_frames(position)
-        else {
+        let PanelGroupFrames::SeparatePills(group_frame) = self.panel_group_frames(position) else {
             return Row::with_children(groups)
                 .spacing(config.theme.spacing.group_gap)
                 .height(Length::Fill)
