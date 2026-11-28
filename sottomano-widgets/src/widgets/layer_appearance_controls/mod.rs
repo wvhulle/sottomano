@@ -131,14 +131,14 @@ impl LayerAppearanceControls {
             .readout(|value, _| format!("{} px", value.round()))
             .icon_only(),
             shadow_softness: SliderControl::new(
-                "Shadow softness",
+                "Drop shadow softness",
                 0.0..=60.0,
                 Phosphor::Feather(Weight::Regular),
             )
             .readout(|value, _| format!("{} px", value.round()))
             .icon_only(),
             shadow_opacity: SliderControl::new(
-                "Shadow opacity",
+                "Drop shadow opacity",
                 0.0..=100.0,
                 Phosphor::CircleHalf(Weight::Regular),
             )

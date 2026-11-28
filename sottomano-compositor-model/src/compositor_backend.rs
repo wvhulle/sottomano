@@ -6,7 +6,7 @@ use crate::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowRendering, StylingControl, SwitchHeat,
+        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
     },
     compositor_window_state::CompositorUpdate,
 };
@@ -54,6 +54,7 @@ pub trait CompositorBackend {
     fn rendered_rules(
         styling: CompositorStyling,
         switch_heat: &SwitchHeat,
+        edge_shadow_look: EdgeShadowLook,
     ) -> Result<String, String>;
 
     fn configured_workspace_names(

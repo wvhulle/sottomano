@@ -3,6 +3,7 @@ pub mod compositor_styling_group;
 pub mod launcher_settings_group;
 pub mod overlay_settings_group;
 pub mod panel_settings_group;
+pub mod screen_edge_group;
 pub mod sidebar_settings_group;
 
 use sottomano_desktop_sinks::compositor_rule_files::CompositorRulesFile;
@@ -12,7 +13,8 @@ use self::{
     appearance_presets_group::AppearancePresetsGroup,
     compositor_styling_group::CompositorStylingGroup,
     launcher_settings_group::launcher_settings_group, overlay_settings_group::OverlaySettingsGroup,
-    panel_settings_group::PanelSettingsGroup, sidebar_settings_group::SidebarSettingsGroup,
+    panel_settings_group::PanelSettingsGroup, screen_edge_group::ScreenEdgeGroup,
+    sidebar_settings_group::SidebarSettingsGroup,
 };
 use crate::{
     cascading_menus::{app_launcher_menu::AppLauncherMenu, window_menu_bar::WindowMenuBar},
@@ -27,6 +29,7 @@ pub struct SettingsMenu {
     pub sidebar_settings_group: SidebarSettingsGroup,
     pub overlay_settings_group: OverlaySettingsGroup,
     pub compositor_styling_group: CompositorStylingGroup,
+    pub screen_edge_group: ScreenEdgeGroup,
 }
 
 impl SettingsMenu {
@@ -36,6 +39,7 @@ impl SettingsMenu {
         self.sidebar_settings_group.collapse();
         self.overlay_settings_group.collapse();
         self.compositor_styling_group.collapse();
+        self.screen_edge_group.collapse();
     }
 
     #[must_use]
@@ -46,6 +50,7 @@ impl SettingsMenu {
             sidebar_settings_group: SidebarSettingsGroup::default(),
             overlay_settings_group: OverlaySettingsGroup::default(),
             compositor_styling_group: CompositorStylingGroup::new(compositor_rules),
+            screen_edge_group: ScreenEdgeGroup::default(),
         }
     }
 
@@ -65,6 +70,7 @@ impl SettingsMenu {
             self.sidebar_settings_group.group_content(config),
             self.overlay_settings_group.group_content(config),
             self.compositor_styling_group.group_content(config),
+            self.screen_edge_group.group_content(config),
             group_menus.settings_content(config),
             window_menu_bar.switch_content(),
             launcher_settings_group(app_launcher_menu),

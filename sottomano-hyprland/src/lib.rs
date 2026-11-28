@@ -14,7 +14,8 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowRendering, StyledSurface, StylingControl, SwitchHeat,
+        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StyledSurface, StylingControl,
+        SwitchHeat,
     },
     compositor_window_state::CompositorUpdate,
     systemd_run_launches::launch_in_user_service,
@@ -106,6 +107,7 @@ impl CompositorBackend for HyprlandBackend {
     fn rendered_rules(
         styling: CompositorStyling,
         switch_heat: &SwitchHeat,
+        _edge_shadow_look: EdgeShadowLook,
     ) -> Result<String, String> {
         let config = format!(
             "hl.config({{\n{}    decoration = {{\n        rounding = {},\n    }},\n}})\n",

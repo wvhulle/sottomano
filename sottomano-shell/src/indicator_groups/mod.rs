@@ -30,6 +30,7 @@ use sottomano_widgets::{
         settings_menu::{
             overlay_settings_group::OverlaySettingsGroup,
             panel_settings_group::{GroupCollapsing, PanelSettingsGroup},
+            screen_edge_group::ScreenEdgeGroup,
             sidebar_settings_group::SidebarSettingsGroup,
         },
     },
@@ -81,6 +82,7 @@ impl ShellIndicatorGroups {
                 .compositor_styling_group
                 .load()
                 .map(Message::CompositorStyling),
+            ScreenEdgeGroup::load().map(Message::ScreenEdge),
         ])
     }
 
@@ -94,9 +96,14 @@ impl ShellIndicatorGroups {
         self.panel_menus
             .settings
             .compositor_styling_group
-            .reheat(config, || {
-                session_focus_group.heated_windows(compositor, config, clock)
-            })
+            .reheat(
+                config,
+                self.panel_menus
+                    .settings
+                    .screen_edge_group
+                    .edge_shadow_look(&config.theme.palette),
+                || session_focus_group.heated_windows(compositor, config, clock),
+            )
             .map(Message::CompositorStyling)
     }
 

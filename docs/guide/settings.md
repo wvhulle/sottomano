@@ -2,7 +2,7 @@
 
 Bottom panel, left. Settings are saved in the state database, not in the config file.
 
-## Looks
+## Appearance presets
 
 | Indicator | Press | Popup |
 |---|---|---|
@@ -21,13 +21,13 @@ Pressing a look applies it at once.
 
 This recording is drawn over a photo by Anastase Maragos on Unsplash; the showcase blurs the photo itself where the compositor would.
 
-## Panels
+## Panel bars
 
 | Indicator | Press | Popup |
 |---|---|---|
 | Disconnected groups, Stay expanded, Group windows by directory, Cap window titles | switch | |
 | Blur background, Drop shadow, Outline | switch | |
-| Opacity, Corner radius, Shadow softness, Shadow opacity, Outline opacity, Float offset | slider | |
+| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity, Float offset | slider | |
 
 <div class="beside">
 <div class="beside-text">
@@ -40,20 +40,22 @@ Opening the panel settings.
 
 </div>
 
-## Sidebar
+## Workspace sidebar
 
 | Indicator | Press | Popup |
 |---|---|---|
 | Workspaces sidebar | switch: workspaces in a sidebar or in the bottom panel | |
 | Auto-collapse unused workspaces | switch | |
 
-## Overlays
+## Notification toasts
 
 | Indicator | Press | Popup |
 |---|---|---|
 | Toast spatial layout | switch | |
+| Blur background, Drop shadow, Outline | switch | |
+| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity | slider | |
 
-## Windows
+## Window styling
 
 Written as rules for the running compositor; [Compositors](../configuration.md#compositors) shows how to include them.
 
@@ -62,20 +64,29 @@ Written as rules for the running compositor; [Compositors](../configuration.md#c
 | X-ray, Switch heat | switch | |
 | Window corner radius, Window gaps | slider | |
 
-## Menus
+## Screen edge
+
+The shadow along the top and bottom screen edges, behind the panels. It is darkest at the edge, fades out over its reach, and takes the theme's background color, so it darkens in dark mode and lightens in light mode. On niri it is written into the compositor rules; on Hyprland and Sway sottomano draws it itself.
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Screen edge shadow | switch | |
+| Edge shadow opacity, Edge shadow reach | slider | |
+
+## Panel menus
 
 | Indicator | Press | Popup |
 |---|---|---|
 | Accordion menus, Click to open menus, Keep one group open, Submenu connector | switch | |
-| Blur, shadow, outline and opacity controls | switch or slider | |
+| Blur, drop shadow, outline and opacity controls | switch or slider | |
 
-## Menu bar
+## App menu bar
 
 | Indicator | Press | Popup |
 |---|---|---|
 | App menus in panel, One panel button per menu | switch; see [Menu bar](menu-bar.md) | |
 
-## Launcher
+## App launcher
 
 | Indicator | Press | Popup |
 |---|---|---|

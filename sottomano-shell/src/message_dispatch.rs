@@ -177,6 +177,7 @@ impl DesktopShell {
             | Message::Drive(_)
             | Message::SidebarSettings(_)
             | Message::CompositorStyling(_)
+            | Message::ScreenEdge(_)
             | Message::Clock(_)
             | Message::SystemdManager(_)
             | Message::JournalEvents(_)

@@ -70,7 +70,7 @@ pub(super) const GROUP_MENU_SETTINGS: Demo = Demo {
     scene: &group_menu_scenes::GROUP_MENU_SETTINGS,
     script: &[
         Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Settings)),
-        Step::PressText("Panels"),
+        Step::PressText("Panel bars"),
         Step::RestFor(Duration::from_millis(600)),
     ],
 };

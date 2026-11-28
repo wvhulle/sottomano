@@ -76,7 +76,7 @@ use sottomano_widgets::{
         settings_menu::{
             compositor_styling_group::CompositorStylingMessage,
             overlay_settings_group::OverlaySettingsMessage,
-            panel_settings_group::PanelSettingsMessage,
+            panel_settings_group::PanelSettingsMessage, screen_edge_group::ScreenEdgeMessage,
             sidebar_settings_group::SidebarSettingsMessage,
         },
         virtualization_menu::{
@@ -125,6 +125,7 @@ pub enum Message {
     SidebarSettings(SidebarSettingsMessage),
     OverlaySettings(OverlaySettingsMessage),
     CompositorStyling(CompositorStylingMessage),
+    ScreenEdge(ScreenEdgeMessage),
     Clock(ClockMessage),
     NotificationGroup(NotificationGroupMessage),
     QuietSchedule(QuietScheduleMessage),

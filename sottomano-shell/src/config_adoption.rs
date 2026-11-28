@@ -34,6 +34,8 @@ impl DesktopShell {
                 .map(Message::from),
             self.adopt_fonts(&previous.theme),
             self.adopt_panel_geometry(&previous),
+            self.indicator_groups
+                .reheat_switch_heat(&self.config, &self.compositor, self.clock),
         ])
     }
 

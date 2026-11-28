@@ -13,7 +13,7 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowRendering, StylingControl, SwitchHeat,
+        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
     },
     compositor_window_state::CompositorUpdate,
 };
@@ -95,8 +95,9 @@ impl CompositorBackend for NiriBackend {
     fn rendered_rules(
         styling: CompositorStyling,
         switch_heat: &SwitchHeat,
+        edge_shadow_look: EdgeShadowLook,
     ) -> Result<String, String> {
-        SottomanoRules::styled(styling, switch_heat)
+        SottomanoRules::styled(styling, switch_heat, edge_shadow_look)
             .to_kdl_v1()
             .map_err(|render_error| render_error.to_string())
     }

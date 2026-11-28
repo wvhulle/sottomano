@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use sottomano_toml_config::screen_edges::Position;
 
 use crate::compositor_window_facts::WindowAppId;
@@ -118,16 +120,75 @@ pub enum EdgeShadowRendering {
 pub struct EdgeShadowGeometry {
     pub softness_px: f32,
     pub spread_px: f32,
-    pub lift_px: f32,
     pub alpha: u8,
 }
 
-pub const PANEL_EDGE_SHADOW: EdgeShadowGeometry = EdgeShadowGeometry {
-    softness_px: 40.0,
-    spread_px: 10.0,
-    lift_px: 0.0,
-    alpha: 0xff,
-};
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EdgeShadowTint {
+    pub red: u8,
+    pub green: u8,
+    pub blue: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EdgeShadowVisibility {
+    #[default]
+    Shown,
+    Hidden,
+}
+
+impl EdgeShadowVisibility {
+    #[must_use]
+    pub const fn toggled(self) -> Self {
+        match self {
+            Self::Shown => Self::Hidden,
+            Self::Hidden => Self::Shown,
+        }
+    }
+}
+
+const SPREAD_SHARE_OF_REACH: f32 = 1.0 / 7.0;
+
+const SOFTNESS_SHARE_OF_REACH: f32 = 4.0 / 7.0;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EdgeShadowShape {
+    pub opacity: f32,
+    pub reach_px: f32,
+}
+
+impl EdgeShadowShape {
+    pub const OPACITY_RANGE: RangeInclusive<f32> = 0.0..=1.0;
+    pub const REACH_RANGE_PX: RangeInclusive<f32> = 20.0..=150.0;
+
+    #[must_use]
+    pub fn geometry(self) -> EdgeShadowGeometry {
+        let opacity = self
+            .opacity
+            .clamp(*Self::OPACITY_RANGE.start(), *Self::OPACITY_RANGE.end());
+        EdgeShadowGeometry {
+            softness_px: self.reach_px * SOFTNESS_SHARE_OF_REACH,
+            spread_px: self.reach_px * SPREAD_SHARE_OF_REACH,
+            alpha: (opacity * f32::from(u8::MAX)).round() as u8,
+        }
+    }
+}
+
+impl Default for EdgeShadowShape {
+    fn default() -> Self {
+        Self {
+            opacity: 1.0,
+            reach_px: 70.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct EdgeShadowLook {
+    pub visibility: EdgeShadowVisibility,
+    pub shape: EdgeShadowShape,
+    pub tint: EdgeShadowTint,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StylingControl {

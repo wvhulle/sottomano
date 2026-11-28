@@ -1,6 +1,6 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_styling_model::{
-    CompositorStyling, HeatedWindow, SwitchHeat,
+    CompositorStyling, EdgeShadowLook, HeatedWindow, SwitchHeat,
 };
 use sottomano_desktop_sinks::compositor_rule_files::{
     CompositorRulesFile, RulesSaveError, SaveStep,
@@ -92,6 +92,7 @@ impl SwitchHeatBorders {
         rules_file: &mut CompositorRulesFile,
         styling: CompositorStyling,
         palette: &Palette,
+        edge_shadow_look: EdgeShadowLook,
         heated_windows: impl FnOnce() -> Vec<HeatedWindow>,
     ) -> Result<SaveStep, RulesSaveError> {
         let switch_heat = match self.heat_visibility {
@@ -102,6 +103,6 @@ impl SwitchHeatBorders {
             },
             SwitchHeatVisibility::Hidden => SwitchHeat::Hidden,
         };
-        rules_file.reheat(styling, switch_heat)
+        rules_file.reheat(styling, switch_heat, edge_shadow_look)
     }
 }

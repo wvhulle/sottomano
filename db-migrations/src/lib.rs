@@ -26,7 +26,7 @@ macro_rules! schema_migration {
     };
 }
 
-pub const SCHEMA_MIGRATIONS: [SchemaMigration; 17] = [
+pub const SCHEMA_MIGRATIONS: [SchemaMigration; 18] = [
     schema_migration!(1, "0001_baseline_tables.sql"),
     schema_migration!(2, "0002_guest_pins_to_virtualization_menu.sql"),
     schema_migration!(3, "0003_default_idle_timeouts.sql"),
@@ -44,6 +44,7 @@ pub const SCHEMA_MIGRATIONS: [SchemaMigration; 17] = [
     schema_migration!(15, "0015_steam_games_become_groups.sql"),
     schema_migration!(16, "0016_settings_menu_topic.sql"),
     schema_migration!(17, "0017_vpn_groups_merged.sql"),
+    schema_migration!(18, "0018_screen_edge_shadow.sql"),
 ];
 
 pub async fn apply_pending_migrations(

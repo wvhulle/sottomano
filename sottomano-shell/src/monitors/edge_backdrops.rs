@@ -8,30 +8,28 @@ use iced::{
 };
 use iced_exwlshell::reexport::{Anchor, Layer, LayerSize, Margin, NewLayerShellSettings};
 use sottomano_compositor_model::compositor_styling_model::{
-    EdgeShadowRendering, PANEL_EDGE_SHADOW, StyledSurface,
+    EdgeShadowGeometry, EdgeShadowLook, EdgeShadowRendering, EdgeShadowShape, EdgeShadowVisibility,
+    StyledSurface,
 };
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::layer_surfaces::base_settings;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
-const SHADOW_HALF_STRENGTH_DEPTH_PX: f32 = PANEL_EDGE_SHADOW.spread_px - PANEL_EDGE_SHADOW.lift_px;
+const FALLOFF_GRADIENT_STOP_COUNT: usize = 12;
 
-const SHADOW_GAUSSIAN_SIGMA_PX: f32 = PANEL_EDGE_SHADOW.softness_px / 2.0;
-
-const SHADOW_TAIL_SIGMA_COUNT: f32 = 3.0;
-
-const FALLOFF_GRADIENT_STOP_COUNT: usize = 8;
-
-fn self_drawn_falloff_reach_px() -> u32 {
-    (SHADOW_HALF_STRENGTH_DEPTH_PX + SHADOW_TAIL_SIGMA_COUNT * SHADOW_GAUSSIAN_SIGMA_PX).ceil()
-        as u32
+fn gaussian_sigma_px(geometry: EdgeShadowGeometry) -> f32 {
+    geometry.softness_px / 2.0
 }
 
-fn edge_shadow_alpha_at(distance_from_screen_edge_px: f32) -> f32 {
-    let peak_alpha = f32::from(PANEL_EDGE_SHADOW.alpha) / 255.0;
-    let normalized_distance = (distance_from_screen_edge_px - SHADOW_HALF_STRENGTH_DEPTH_PX)
-        / (SHADOW_GAUSSIAN_SIGMA_PX * SQRT_2);
+fn falloff_reach_px(shape: EdgeShadowShape) -> u32 {
+    shape.reach_px.round() as u32
+}
+
+fn edge_shadow_alpha_at(geometry: EdgeShadowGeometry, distance_from_screen_edge_px: f32) -> f32 {
+    let peak_alpha = f32::from(geometry.alpha) / f32::from(u8::MAX);
+    let normalized_distance = (distance_from_screen_edge_px - geometry.spread_px)
+        / (gaussian_sigma_px(geometry) * SQRT_2);
     peak_alpha * 0.5 * libm::erfcf(normalized_distance)
 }
 
@@ -82,15 +80,13 @@ struct BackdropStrip {
     offscreen_depth: u32,
 }
 
-fn backdrop_strip(rendering: EdgeShadowRendering, panel_height: u32) -> BackdropStrip {
-    match rendering {
-        EdgeShadowRendering::CompositorShadow => BackdropStrip {
-            thickness: panel_height,
-            offscreen_depth: panel_height,
-        },
-        EdgeShadowRendering::SelfDrawnFalloff => BackdropStrip {
-            thickness: self_drawn_falloff_reach_px(),
-            offscreen_depth: 0,
+fn backdrop_strip(rendering: EdgeShadowRendering, shape: EdgeShadowShape) -> BackdropStrip {
+    let reach_px = falloff_reach_px(shape);
+    BackdropStrip {
+        thickness: reach_px,
+        offscreen_depth: match rendering {
+            EdgeShadowRendering::CompositorShadow => reach_px,
+            EdgeShadowRendering::SelfDrawnFalloff => 0,
         },
     }
 }
@@ -98,21 +94,28 @@ fn backdrop_strip(rendering: EdgeShadowRendering, panel_height: u32) -> Backdrop
 pub(crate) fn backdrop_view<'view, Interaction: 'view>(
     rendering: EdgeShadowRendering,
     position: Position,
+    edge_shadow_look: EdgeShadowLook,
 ) -> Element<'view, Interaction> {
-    match rendering {
-        EdgeShadowRendering::CompositorShadow => {
-            container(Space::new().width(Length::Fill).height(Length::Fill))
-                .style(|_| container::background(Color::BLACK))
-                .into()
+    let blank = || Space::new().width(Length::Fill).height(Length::Fill);
+    match (rendering, edge_shadow_look.visibility) {
+        (EdgeShadowRendering::CompositorShadow, _) => container(blank())
+            .style(|_| container::background(Color::BLACK))
+            .into(),
+        (EdgeShadowRendering::SelfDrawnFalloff, EdgeShadowVisibility::Hidden) => blank().into(),
+        (EdgeShadowRendering::SelfDrawnFalloff, EdgeShadowVisibility::Shown) => {
+            self_drawn_shadow_view(position, edge_shadow_look)
         }
-        EdgeShadowRendering::SelfDrawnFalloff => self_drawn_shadow_view(position),
     }
 }
 
 fn self_drawn_shadow_view<'view, Interaction: 'view>(
     position: Position,
+    edge_shadow_look: EdgeShadowLook,
 ) -> Element<'view, Interaction> {
-    let reach_px = self_drawn_falloff_reach_px() as f32;
+    let geometry = edge_shadow_look.shape.geometry();
+    let tint = edge_shadow_look.tint;
+    let shadow_color = Color::from_rgb8(tint.red, tint.green, tint.blue);
+    let reach_px = falloff_reach_px(edge_shadow_look.shape) as f32;
     let last_stop_index = (FALLOFF_GRADIENT_STOP_COUNT - 1) as f32;
     let falloff_gradient = (0..FALLOFF_GRADIENT_STOP_COUNT).fold(
         Linear::new(falloff_away_from_edge(position)),
@@ -120,7 +123,10 @@ fn self_drawn_shadow_view<'view, Interaction: 'view>(
             let stop_offset = stop_index as f32 / last_stop_index;
             gradient.add_stop(
                 stop_offset,
-                Color::BLACK.scale_alpha(edge_shadow_alpha_at(stop_offset * reach_px)),
+                Color {
+                    a: edge_shadow_alpha_at(geometry, stop_offset * reach_px),
+                    ..shadow_color
+                },
             )
         },
     );
@@ -132,9 +138,17 @@ fn self_drawn_shadow_view<'view, Interaction: 'view>(
 }
 
 impl DesktopShell {
+    pub(crate) fn edge_shadow_look(&self) -> EdgeShadowLook {
+        self.indicator_groups
+            .panel_menus
+            .settings
+            .screen_edge_group
+            .edge_shadow_look(&self.config.theme.palette)
+    }
+
     pub(crate) fn open_backdrop(&mut self, output: &str, position: Position) -> Task<Message> {
         let rendering = self.edge_shadow_rendering;
-        let strip = backdrop_strip(rendering, self.config.desktop_panels.height as u32);
+        let strip = backdrop_strip(rendering, self.edge_shadow_look().shape);
         let id = Id::unique();
         self.backdrops.insert(id, position);
         Task::done(Message::NewLayerShell {
@@ -155,10 +169,7 @@ impl DesktopShell {
     }
 
     pub fn resize_backdrops(&self) -> Task<Message> {
-        let strip = backdrop_strip(
-            self.edge_shadow_rendering,
-            self.config.desktop_panels.height as u32,
-        );
+        let strip = backdrop_strip(self.edge_shadow_rendering, self.edge_shadow_look().shape);
         Task::batch(self.backdrops.iter().flat_map(move |(&id, &position)| {
             [
                 Task::done(Message::LayoutChange {
@@ -177,31 +188,41 @@ impl DesktopShell {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_compositor_model::compositor_styling_model::PANEL_EDGE_SHADOW;
+    use sottomano_compositor_model::compositor_styling_model::{
+        EdgeShadowGeometry, EdgeShadowShape,
+    };
 
-    use super::{SHADOW_HALF_STRENGTH_DEPTH_PX, edge_shadow_alpha_at, self_drawn_falloff_reach_px};
+    use super::{edge_shadow_alpha_at, falloff_reach_px};
+
+    fn default_geometry() -> EdgeShadowGeometry {
+        EdgeShadowShape::default().geometry()
+    }
 
     fn peak_alpha() -> f32 {
-        f32::from(PANEL_EDGE_SHADOW.alpha) / 255.0
+        f32::from(default_geometry().alpha) / f32::from(u8::MAX)
     }
 
     #[test]
     fn the_falloff_reaches_half_strength_where_niri_spreads_the_caster() {
-        let half_strength = edge_shadow_alpha_at(SHADOW_HALF_STRENGTH_DEPTH_PX);
+        let geometry = default_geometry();
+        let half_strength = edge_shadow_alpha_at(geometry, geometry.spread_px);
         assert!((half_strength - peak_alpha() / 2.0).abs() < 1e-4);
     }
 
     #[test]
     fn the_falloff_is_darkest_at_the_edge_and_vanishes_at_its_reach() {
-        assert!(edge_shadow_alpha_at(0.0) > 0.5 * peak_alpha());
-        assert!(edge_shadow_alpha_at(self_drawn_falloff_reach_px() as f32) < 0.002 * peak_alpha());
+        let geometry = default_geometry();
+        let reach_px = falloff_reach_px(EdgeShadowShape::default()) as f32;
+        assert!(edge_shadow_alpha_at(geometry, 0.0) > 0.5 * peak_alpha());
+        assert!(edge_shadow_alpha_at(geometry, reach_px) < 0.002 * peak_alpha());
     }
 
     #[test]
     fn the_falloff_decreases_steadily_without_a_flat_band() {
-        let reach_px = self_drawn_falloff_reach_px();
+        let geometry = default_geometry();
+        let reach_px = falloff_reach_px(EdgeShadowShape::default());
         let alphas: Vec<f32> = (0..=reach_px)
-            .map(|distance_px| edge_shadow_alpha_at(distance_px as f32))
+            .map(|distance_px| edge_shadow_alpha_at(geometry, distance_px as f32))
             .collect();
         assert!(
             alphas

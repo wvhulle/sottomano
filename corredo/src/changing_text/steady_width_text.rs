@@ -6,7 +6,7 @@ use iced::{
         Clipboard, Layout, Shell, Widget,
         layout::{Limits, Node},
         overlay, renderer,
-        text::{self as advanced_text, Paragraph},
+        text::{self as advanced_text, LineHeight, Paragraph},
         widget::{Operation, Tree, tree},
     },
     alignment::Vertical,
@@ -14,7 +14,7 @@ use iced::{
     widget::text::{Shaping, Wrapping},
 };
 
-use crate::theming::{LINE_HEIGHT, TextFace};
+use crate::theming::TextFace;
 
 type MeasuredParagraph = <iced::Renderer as advanced_text::Renderer>::Paragraph;
 
@@ -129,7 +129,7 @@ impl<ReadoutOwner: Clone + PartialEq + 'static, FormatContext: Copy + PartialEq 
                     content: (self.format)(value, self.context).as_str(),
                     bounds: Size::INFINITE,
                     size: self.text_size_px.into(),
-                    line_height: LINE_HEIGHT,
+                    line_height: LineHeight::default(),
                     font: self.font,
                     align_x: advanced_text::Alignment::Default,
                     align_y: Vertical::Top,

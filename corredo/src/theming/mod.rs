@@ -11,7 +11,7 @@ pub use frame_style::{
     ShadowStyle,
 };
 mod font_faces;
-pub use font_faces::{FontFaces, LINE_HEIGHT, TextFace};
+pub use font_faces::{FontFaces, TextFace};
 mod dotted_rule;
 pub use dotted_rule::{DottedRule, dotted_rule};
 mod tinted_svg_icon;

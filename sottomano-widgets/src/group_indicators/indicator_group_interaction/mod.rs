@@ -73,7 +73,7 @@ use crate::{
             appearance_presets_group::AppearancePresetsMessage,
             compositor_styling_group::CompositorStylingMessage,
             overlay_settings_group::OverlaySettingsMessage,
-            panel_settings_group::PanelSettingsMessage,
+            panel_settings_group::PanelSettingsMessage, screen_edge_group::ScreenEdgeMessage,
             sidebar_settings_group::SidebarSettingsMessage,
         },
         virtualization_menu::{
@@ -112,6 +112,7 @@ pub enum IndicatorGroupInteraction {
     AppearancePresets(AppearancePresetsMessage),
     OverlaySettings(OverlaySettingsMessage),
     CompositorStyling(CompositorStylingMessage),
+    ScreenEdge(ScreenEdgeMessage),
     Clock(ClockInteraction),
     NotificationGroup(NotificationGroupMessage),
     QuietSchedule(QuietScheduleMessage),

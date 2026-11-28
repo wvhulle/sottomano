@@ -1,6 +1,6 @@
 # Menu bar
 
-Top panel, left. The focused window's menus, with nested submenus and separators as the application exported them. Both settings are in the Menu bar group of the [Settings](settings.md) menu and are on by default.
+Top panel, left. The focused window's menus, with nested submenus and separators as the application exported them. Both settings are in the App menu bar group of the [Settings](settings.md) menu and are on by default.
 
 | Setting | On | Off |
 |---|---|---|

@@ -51,7 +51,11 @@ fn every_compiled_in_backend_matches_its_session_variable_entry() {
 
 fn default_styling_rules(compositor: CompositorKind) -> String {
     compositor
-        .rendered_rules(CompositorStyling::default(), &SwitchHeat::Hidden)
+        .rendered_rules(
+            CompositorStyling::default(),
+            &SwitchHeat::Hidden,
+            EdgeShadowLook::default(),
+        )
         .expect("default styling renders")
 }
 

@@ -1,3 +1,4 @@
+use iced::advanced::text::LineHeight;
 mod card_figure_views;
 mod pinned_card_header;
 mod source_delivery_rows;
@@ -8,7 +9,7 @@ use corredo::{
     changing_text::{TextPresence, TransitionStyle, TransitioningText},
     orientation::Axis,
     selection_scroll::{ScrollEdgeFade, WheelAxes},
-    theming::{FrameStyle, LINE_HEIGHT, secondary_text_color, success_color},
+    theming::{FrameStyle, secondary_text_color, success_color},
     width_layout::equal_width_column,
 };
 use iced::{
@@ -161,7 +162,9 @@ impl<'card> HoverCardContent<'card> {
 
     pub(crate) fn loading_placeholder(&self) -> Element<'static, PopupMessage> {
         let font = &self.config.theme.font;
-        let line_height_px = LINE_HEIGHT.to_absolute(Pixels(font.text_size_px)).0;
+        let line_height_px = LineHeight::default()
+            .to_absolute(Pixels(font.text_size_px))
+            .0;
         TransitioningText::new(
             container(Space::new())
                 .width(VALUE_COLUMN_WIDTH_PX)

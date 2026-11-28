@@ -5,7 +5,7 @@ use iced::{
     advanced::{
         Renderer as _,
         renderer::Quad,
-        text::{Alignment, Renderer as _, Shaping, Text, Wrapping},
+        text::{Alignment, LineHeight, Renderer as _, Shaping, Text, Wrapping},
     },
     alignment::Vertical,
     gradient::Linear,
@@ -19,7 +19,6 @@ use super::{
 };
 use crate::{
     changing_text::{IntroEffect, PlaceholderEffect, ReplaceEffect},
-    theming::LINE_HEIGHT,
     transitions::{MotionState, RedrawClock},
 };
 
@@ -76,7 +75,7 @@ impl<Message> TransitioningText<'_, Message> {
     }
 
     fn line_height(&self) -> f32 {
-        LINE_HEIGHT.to_absolute(Pixels(self.size)).0
+        LineHeight::default().to_absolute(Pixels(self.size)).0
     }
 
     fn seed(&self) -> u64 {
@@ -96,7 +95,7 @@ impl<Message> TransitioningText<'_, Message> {
                 content,
                 bounds: Size::new(bounds.width, bounds.height),
                 size: Pixels(self.size),
-                line_height: LINE_HEIGHT,
+                line_height: LineHeight::default(),
                 font: self.font,
                 align_x: Alignment::Left,
                 align_y: Vertical::Top,

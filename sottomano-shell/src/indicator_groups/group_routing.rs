@@ -45,6 +45,11 @@ impl ShellIndicatorGroups {
                 .compositor_styling_group
                 .update(message)
                 .map(Message::CompositorStyling),
+            IndicatorGroupInteraction::ScreenEdge(message) => menus
+                .settings
+                .screen_edge_group
+                .update(message)
+                .map(Message::ScreenEdge),
             IndicatorGroupInteraction::Clock(interaction) => menus
                 .agenda
                 .clock_group

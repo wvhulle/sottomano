@@ -6,7 +6,7 @@ use std::{
 
 use sottomano_compositor_model::{
     compositor_requests::CompositorRequest,
-    compositor_styling_model::{CompositorStyling, SwitchHeat},
+    compositor_styling_model::{CompositorStyling, EdgeShadowLook, SwitchHeat},
 };
 use sottomano_compositors::compositor_connection::{CompositorKind, send_compositor_request};
 use tokio::fs;
@@ -109,6 +109,7 @@ pub struct CompositorRulesFile {
     write_health: WriteHealth,
     write_slot: WriteSlot,
     switch_heat: SwitchHeat,
+    edge_shadow_look: EdgeShadowLook,
 }
 
 impl CompositorRulesFile {
@@ -130,6 +131,7 @@ impl CompositorRulesFile {
             write_health: WriteHealth::Writable,
             write_slot: WriteSlot::Idle,
             switch_heat: SwitchHeat::default(),
+            edge_shadow_look: EdgeShadowLook::default(),
         }
     }
 
@@ -173,11 +175,13 @@ impl CompositorRulesFile {
         &mut self,
         styling: CompositorStyling,
         switch_heat: SwitchHeat,
+        edge_shadow_look: EdgeShadowLook,
     ) -> Result<SaveStep, RulesSaveError> {
-        if switch_heat == self.switch_heat {
+        if switch_heat == self.switch_heat && edge_shadow_look == self.edge_shadow_look {
             return Ok(self.current_step());
         }
         self.switch_heat = switch_heat;
+        self.edge_shadow_look = edge_shadow_look;
         self.save(styling)
     }
 
@@ -190,7 +194,7 @@ impl CompositorRulesFile {
         };
         let rules = target
             .compositor
-            .rendered_rules(styling, &self.switch_heat)
+            .rendered_rules(styling, &self.switch_heat, self.edge_shadow_look)
             .map_err(RulesSaveError::Rendering)?;
         if self.newest_rules() == Some(rules.as_str()) {
             return Ok(self.current_step());

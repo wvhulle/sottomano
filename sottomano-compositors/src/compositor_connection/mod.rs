@@ -6,7 +6,7 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowRendering, StylingControl, SwitchHeat,
+        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
     },
     compositor_window_state::CompositorUpdate,
 };
@@ -143,14 +143,21 @@ impl CompositorKind {
         self,
         styling: CompositorStyling,
         switch_heat: &SwitchHeat,
+        edge_shadow_look: EdgeShadowLook,
     ) -> Result<String, String> {
         match self.backend {
             #[cfg(feature = "niri")]
-            CompiledBackend::Niri => NiriBackend::rendered_rules(styling, switch_heat),
+            CompiledBackend::Niri => {
+                NiriBackend::rendered_rules(styling, switch_heat, edge_shadow_look)
+            }
             #[cfg(feature = "sway")]
-            CompiledBackend::Sway => SwayBackend::rendered_rules(styling, switch_heat),
+            CompiledBackend::Sway => {
+                SwayBackend::rendered_rules(styling, switch_heat, edge_shadow_look)
+            }
             #[cfg(feature = "hyprland")]
-            CompiledBackend::Hyprland => HyprlandBackend::rendered_rules(styling, switch_heat),
+            CompiledBackend::Hyprland => {
+                HyprlandBackend::rendered_rules(styling, switch_heat, edge_shadow_look)
+            }
         }
     }
 }

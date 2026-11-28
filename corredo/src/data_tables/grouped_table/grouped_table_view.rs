@@ -2,6 +2,7 @@ use std::{iter::once, num::NonZeroUsize, rc::Rc};
 
 use iced::{
     Element, Pixels,
+    advanced::text::LineHeight,
     alignment::{Horizontal, Vertical},
     widget::{Space, rule},
 };
@@ -9,10 +10,7 @@ use iced::{
 use super::{ColumnHeading, GroupedTable, RecordCells, TableColumns, TableRow};
 use crate::{
     data_tables::{AutoWidthColumn, SpannableRow, auto_width_column, auto_width_spanning_table},
-    theming::{
-        LINE_HEIGHT, TextFace, background_strong_color, dotted_rule,
-        style_metrics::OUTLINE_WIDTH_PX,
-    },
+    theming::{TextFace, background_strong_color, dotted_rule, style_metrics::OUTLINE_WIDTH_PX},
 };
 
 const DEFAULT_COLUMN_GAP_PX: f32 = 12.0;
@@ -87,7 +85,9 @@ impl<CellValue: Clone + 'static, RowLevel: Clone + 'static> GroupedTable<'_, Cel
         &self,
         style: &GroupedTableStyle<CellValue, RowLevel, Message>,
     ) -> Element<'static, Message> {
-        let line_height_px = LINE_HEIGHT.to_absolute(Pixels(style.text_size_px)).0;
+        let line_height_px = LineHeight::default()
+            .to_absolute(Pixels(style.text_size_px))
+            .0;
         let value_columns = self
             .columns
             .headings()

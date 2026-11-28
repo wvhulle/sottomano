@@ -1,5 +1,6 @@
 use iced::{
     Color, Point, Theme,
+    advanced::text::LineHeight,
     alignment::Vertical,
     widget::{canvas, canvas::Stroke, text::Alignment},
 };
@@ -12,7 +13,7 @@ use super::{
     },
     timeline_layout::{PixelRun, estimated_text_width},
 };
-use crate::theming::{LINE_HEIGHT, secondary_text_color, text_color};
+use crate::theming::{secondary_text_color, text_color};
 
 impl DurationTimeline {
     pub(super) fn column_layout(&self) -> ColumnLayout {
@@ -206,7 +207,7 @@ impl DurationTimeline {
             position: anchor,
             color,
             size: self.label_face.size_px.into(),
-            line_height: LINE_HEIGHT,
+            line_height: LineHeight::default(),
             font: self.label_face.font,
             align_x,
             align_y: Vertical::Center,

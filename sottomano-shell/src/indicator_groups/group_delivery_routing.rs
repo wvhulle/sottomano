@@ -68,6 +68,11 @@ impl ShellIndicatorGroups {
                 .compositor_styling_group
                 .update(delivery)
                 .map(Message::CompositorStyling),
+            Message::ScreenEdge(delivery) => menus
+                .settings
+                .screen_edge_group
+                .update(delivery)
+                .map(Message::ScreenEdge),
             Message::Clock(delivery) => menus
                 .agenda
                 .clock_group

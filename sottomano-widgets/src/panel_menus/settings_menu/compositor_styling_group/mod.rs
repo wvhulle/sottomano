@@ -8,7 +8,8 @@ use iced::Task;
 use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
     compositor_styling_model::{
-        AppWindowLayout, CompositorStyling, HeatedWindow, ShellBlurDepth, StylingControl,
+        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatedWindow, ShellBlurDepth,
+        StylingControl,
     },
 };
 use sottomano_desktop_sinks::compositor_rule_files::{
@@ -188,6 +189,7 @@ impl CompositorStylingGroup {
     pub fn reheat(
         &mut self,
         config: &Config,
+        edge_shadow_look: EdgeShadowLook,
         heated_windows: impl FnOnce() -> Vec<HeatedWindow>,
     ) -> Task<CompositorStylingMessage> {
         let styling = self.requested_styling();
@@ -195,6 +197,7 @@ impl CompositorStylingGroup {
             &mut self.rules_file,
             styling,
             &config.theme.palette,
+            edge_shadow_look,
             heated_windows,
         );
         followed_rules_save(saved)

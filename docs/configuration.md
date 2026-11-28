@@ -285,7 +285,7 @@ matches. The popup shows which one a press will do.
 
 ## Menu bar
 
-The menu bar has no config keys; its switches are in the Settings menu, as [Menu bar](guide/menu-bar.md) shows.
+The menu bar has no config keys; its switches are in the App menu bar group of the Settings menu, as [Menu bar](guide/menu-bar.md) shows.
 
 ## Secrets
 

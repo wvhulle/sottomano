@@ -1,12 +1,11 @@
 use club_kdl::{KdlDeserialize, KdlSerialize};
 use sottomano_compositor_model::{
     compositor_styling_model::{
-        CompositorStyling, HeatedWindow, PANEL_EDGE_SHADOW, ShellBlurDepth, StyledSurface,
-        SwitchHeat, escaped_for_regex,
+        CompositorStyling, EdgeShadowLook, EdgeShadowVisibility, HeatedWindow, ShellBlurDepth,
+        StyledSurface, SwitchHeat, escaped_for_regex,
     },
     compositor_window_facts::WindowAppId,
 };
-use sottomano_toml_config::screen_edges::Position;
 
 #[derive(Debug, PartialEq, KdlDeserialize, KdlSerialize)]
 #[kdl(document)]
@@ -78,23 +77,28 @@ struct BackdropShadow {
     offset: ShadowOffset,
 }
 
-impl From<Position> for BackdropShadow {
-    fn from(position: Position) -> Self {
-        let lift = PANEL_EDGE_SHADOW.lift_px as i64;
-        let offscreen_lift = match position {
-            Position::Top => -lift,
-            Position::Bottom => lift,
-            Position::Left => 0,
-        };
+impl BackdropShadow {
+    fn shown_while_visible(edge_shadow_look: EdgeShadowLook) -> Vec<Self> {
+        match edge_shadow_look.visibility {
+            EdgeShadowVisibility::Hidden => Vec::new(),
+            EdgeShadowVisibility::Shown => vec![Self::from(edge_shadow_look)],
+        }
+    }
+}
+
+impl From<EdgeShadowLook> for BackdropShadow {
+    fn from(edge_shadow_look: EdgeShadowLook) -> Self {
+        let geometry = edge_shadow_look.shape.geometry();
+        let tint = edge_shadow_look.tint;
         Self {
             on: SwitchedOn {},
-            softness: PANEL_EDGE_SHADOW.softness_px as i64,
-            spread: PANEL_EDGE_SHADOW.spread_px as i64,
-            color: format!("#000000{:02x}", PANEL_EDGE_SHADOW.alpha),
-            offset: ShadowOffset {
-                x: 0,
-                y: offscreen_lift,
-            },
+            softness: geometry.softness_px.round() as i64,
+            spread: geometry.spread_px.round() as i64,
+            color: format!(
+                "#{:02x}{:02x}{:02x}{:02x}",
+                tint.red, tint.green, tint.blue, geometry.alpha
+            ),
+            offset: ShadowOffset { x: 0, y: 0 },
         }
     }
 }
@@ -197,13 +201,17 @@ impl UniformBorder {
 }
 
 impl LayerRule {
-    fn styled(surface: StyledSurface, styling: CompositorStyling) -> Self {
+    fn styled(
+        surface: StyledSurface,
+        styling: CompositorStyling,
+        edge_shadow_look: EdgeShadowLook,
+    ) -> Self {
         let matches = NamespaceMatch::from(surface);
         match surface {
-            StyledSurface::Backdrop(position) => LayerRule {
+            StyledSurface::Backdrop(_) => LayerRule {
                 matches,
                 background_effects: Vec::new(),
-                shadows: vec![BackdropShadow::from(position)],
+                shadows: BackdropShadow::shown_while_visible(edge_shadow_look),
             },
             StyledSurface::Panel | StyledSurface::NotificationToasts => LayerRule {
                 matches,
@@ -241,7 +249,11 @@ impl From<&HeatedWindow> for WindowRule {
 }
 
 impl SottomanoRules {
-    pub(crate) fn styled(styling: CompositorStyling, switch_heat: &SwitchHeat) -> Self {
+    pub(crate) fn styled(
+        styling: CompositorStyling,
+        switch_heat: &SwitchHeat,
+        edge_shadow_look: EdgeShadowLook,
+    ) -> Self {
         let every_window_rule = WindowRule {
             matches: None,
             geometry_corner_radius: Some(styling.layout.window_corner_radius_px),
@@ -252,7 +264,7 @@ impl SottomanoRules {
         Self {
             layer_rules: StyledSurface::ALL
                 .into_iter()
-                .map(|surface| LayerRule::styled(surface, styling))
+                .map(|surface| LayerRule::styled(surface, styling, edge_shadow_look))
                 .collect(),
             layout: LayoutSection {
                 gaps: styling.layout.gaps_px,

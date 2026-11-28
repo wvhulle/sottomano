@@ -1,6 +1,5 @@
 use std::ops::Range;
 
-use corredo::theming::LINE_HEIGHT;
 use iced::{
     Alignment, Element,
     widget::{Row, text},
@@ -228,7 +227,6 @@ pub(super) fn keyed_group_heading<'view>(
             .push(
                 text(heading_text)
                     .size(config.theme.font.text_size_px)
-                    .line_height(LINE_HEIGHT)
                     .font(resolved_font_faces(&config.theme.font).italic)
                     .style(tint.text_style()),
             )

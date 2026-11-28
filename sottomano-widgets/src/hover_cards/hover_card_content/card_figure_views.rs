@@ -3,12 +3,13 @@ use std::rc::Rc;
 use corredo::{
     data_tables::GroupedTableStyle,
     theming::{
-        LINE_HEIGHT, background_strong_color, primary_color, primary_shades, secondary_text_color,
+        background_strong_color, primary_color, primary_shades, secondary_text_color,
         success_shades,
     },
 };
 use iced::{
     Element,
+    advanced::text::LineHeight,
     alignment::Vertical,
     font::Style as FontStyle,
     widget::{Column, container, row, text, text::Wrapping},
@@ -115,7 +116,10 @@ impl HoverCardContent<'_> {
         diagram: &ControllerCallouts,
     ) -> Element<'static, PopupMessage> {
         let font = &self.config.theme.font;
-        let row_height = LINE_HEIGHT.to_absolute(font.text_size_px.into()).0.ceil();
+        let row_height = LineHeight::default()
+            .to_absolute(font.text_size_px.into())
+            .0
+            .ceil();
         diagram
             .callouts
             .iter()

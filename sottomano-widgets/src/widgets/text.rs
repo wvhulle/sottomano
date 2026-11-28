@@ -1,6 +1,6 @@
 use corredo::{
     changing_text::{IntroEffect, PlaceholderEffect, ReplaceEffect, TextEffects},
-    theming::{FontFaces, LINE_HEIGHT, TextFace},
+    theming::{FontFaces, TextFace},
 };
 use iced::{
     advanced::graphics::text::font_system,
@@ -41,7 +41,6 @@ pub fn panel_text<'view>(
     text(content)
         .size(font.text_size_px)
         .font(resolved_font_faces(font).regular)
-        .line_height(LINE_HEIGHT)
         .shaping(Shaping::Advanced)
 }
 

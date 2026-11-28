@@ -2,7 +2,8 @@ use std::{env, fs, io, path::Path, process};
 
 use sottomano_compositor_model::{
     compositor_styling_model::{
-        AppWindowLayout, CompositorStyling, HeatedWindow, ShellBlurDepth, SwitchHeat,
+        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatedWindow, ShellBlurDepth,
+        SwitchHeat,
     },
     compositor_window_facts::WindowAppId,
 };
@@ -72,12 +73,12 @@ fn without_a_compositor_nothing_is_written() {
 fn an_unchanged_heat_is_not_rewritten() {
     let mut rules = rules_file_after_first_write();
     assert!(matches!(
-        rules.reheat(styled(), heated_terminal()),
+        rules.reheat(styled(), heated_terminal(), EdgeShadowLook::default()),
         Ok(SaveStep::StartWrite(_))
     ));
     rules.finish_write(Ok(()));
     assert!(matches!(
-        rules.reheat(styled(), heated_terminal()),
+        rules.reheat(styled(), heated_terminal(), EdgeShadowLook::default()),
         Ok(SaveStep::NothingInFlight)
     ));
 }
@@ -117,7 +118,11 @@ fn only_the_newest_rules_follow_a_write_in_flight() {
     };
     assert_eq!(
         Ok(next_rules),
-        compiled_in_compositor().rendered_rules(third_look, &SwitchHeat::Hidden)
+        compiled_in_compositor().rendered_rules(
+            third_look,
+            &SwitchHeat::Hidden,
+            EdgeShadowLook::default()
+        )
     );
     assert!(matches!(
         rules.finish_write(Ok(())),

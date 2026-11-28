@@ -205,7 +205,13 @@ impl DesktopShell {
         let hovered_before = self.hovered_indicator_target();
         let heat_effect = switch_heat_effect(&message);
         let alert_rescan = alert_rescan_need(&message);
+        let edge_shadow_shape_before = self.edge_shadow_look().shape;
         let dispatched = self.dispatch_message(message);
+        let backdrops_resized = if self.edge_shadow_look().shape == edge_shadow_shape_before {
+            Task::none()
+        } else {
+            self.resize_backdrops()
+        };
         self.indicator_groups
             .panel_menus
             .agenda
@@ -252,6 +258,7 @@ impl DesktopShell {
         Task::batch([
             dispatched,
             reheated,
+            backdrops_resized,
             hover_indicators,
             widget_toasts,
             overlay_surfaces,
@@ -298,7 +305,11 @@ impl DesktopShell {
         let _span = tracing::trace_span!("view", ?window).entered();
         let blank = || Space::new().width(Length::Fill).height(Length::Fill);
         if let Some(&position) = self.backdrops.get(&window) {
-            return backdrop_view(self.edge_shadow_rendering, position);
+            return backdrop_view(
+                self.edge_shadow_rendering,
+                position,
+                self.edge_shadow_look(),
+            );
         }
         match self.surfaces.get(&window) {
             Some(Surface {

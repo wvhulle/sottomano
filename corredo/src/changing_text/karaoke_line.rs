@@ -4,7 +4,7 @@ use iced::{
         Clipboard, Layout, Shell, Widget,
         layout::{Limits, Node},
         renderer,
-        text::{self as advanced_text, Paragraph, Renderer as _},
+        text::{self as advanced_text, LineHeight, Paragraph, Renderer as _},
         widget::{Tree, tree},
     },
     alignment::Vertical,
@@ -16,7 +16,7 @@ use iced::{
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
-    theming::{LINE_HEIGHT, TextFace, ThemedColor},
+    theming::{TextFace, ThemedColor},
     transitions::{MotionState, RedrawClock},
 };
 
@@ -130,7 +130,7 @@ fn shaped_line(content: &str, size: f32, font: Font) -> MeasuredParagraph {
         content,
         bounds: Size::INFINITE,
         size: Pixels(size),
-        line_height: LINE_HEIGHT,
+        line_height: LineHeight::default(),
         font,
         align_x: advanced_text::Alignment::Default,
         align_y: Vertical::Top,

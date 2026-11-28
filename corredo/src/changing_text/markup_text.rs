@@ -13,7 +13,7 @@ use quick_xml::{Reader, escape::resolve_xml_entity, events::Event, name::LocalNa
 
 use crate::{
     data_tables::auto_width_grid,
-    theming::{LINE_HEIGHT, TextFace, secondary_text_color},
+    theming::{TextFace, secondary_text_color},
 };
 
 pub struct MarkupText<'markup> {
@@ -91,7 +91,6 @@ impl<'markup> MarkupText<'markup> {
         text_flow: TextFlow,
     ) -> Element<'static, Message> {
         let flowing = rich_text(spans)
-            .line_height(LINE_HEIGHT)
             .wrapping(Wrapping::WordOrGlyph)
             .width(Length::Fill);
         if text_flow == TextFlow::Wrapped {
@@ -126,11 +125,9 @@ impl<'markup> MarkupText<'markup> {
                         .style(move |theme| text::Style {
                             color: Some(readable(backdrop, secondary_text_color(theme))),
                         })
-                        .line_height(LINE_HEIGHT)
                         .wrapping(Wrapping::None)
                         .into(),
                     rich_text(row.value)
-                        .line_height(LINE_HEIGHT)
                         .wrapping(Wrapping::WordOrGlyph)
                         .width(Length::Fill)
                         .into(),

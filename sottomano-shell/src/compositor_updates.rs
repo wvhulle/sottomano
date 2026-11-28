@@ -235,10 +235,12 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
         Message::Compositor(_)
         | Message::SessionFocus(_)
         | Message::CompositorStyling(_)
+        | Message::ScreenEdge(_)
         | Message::Clock(_)
         | Message::Interaction(ShellInteraction::Group(
             IndicatorGroupInteraction::SessionFocus(_)
             | IndicatorGroupInteraction::CompositorStyling(_)
+            | IndicatorGroupInteraction::ScreenEdge(_)
             | IndicatorGroupInteraction::Clock(_),
         )) => SwitchHeatEffect::Reheats,
         _ => SwitchHeatEffect::Unaffected,

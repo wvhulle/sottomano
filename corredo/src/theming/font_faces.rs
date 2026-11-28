@@ -1,14 +1,11 @@
 use iced::{
     Font,
-    advanced::text::LineHeight,
     font::{Family, Style, Weight},
     widget::{
         Text, text,
         text::{IntoFragment, Shaping},
     },
 };
-
-pub const LINE_HEIGHT: LineHeight = LineHeight::Relative(1.1);
 
 const DEFAULT_TEXT_SIZE_PX: f32 = 14.0;
 
@@ -62,7 +59,6 @@ impl TextFace {
         text(content)
             .size(self.size_px)
             .font(self.font)
-            .line_height(LINE_HEIGHT)
             .shaping(Shaping::Advanced)
     }
 }

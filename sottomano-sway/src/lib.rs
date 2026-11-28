@@ -12,7 +12,7 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowRendering, StylingControl, SwitchHeat,
+        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
     },
     compositor_window_state::CompositorUpdate,
     systemd_run_launches::launch_in_user_service,
@@ -102,6 +102,7 @@ impl CompositorBackend for SwayBackend {
     fn rendered_rules(
         styling: CompositorStyling,
         _switch_heat: &SwitchHeat,
+        _edge_shadow_look: EdgeShadowLook,
     ) -> Result<String, String> {
         Ok(format!("gaps inner {}\n", styling.layout.gaps_px.round()))
     }
@@ -117,7 +118,9 @@ impl CompositorBackend for SwayBackend {
 mod tests {
     use sottomano_compositor_model::{
         compositor_backend::CompositorBackend,
-        compositor_styling_model::{AppWindowLayout, CompositorStyling, SwitchHeat},
+        compositor_styling_model::{
+            AppWindowLayout, CompositorStyling, EdgeShadowLook, SwitchHeat,
+        },
     };
 
     use crate::SwayBackend;
@@ -132,7 +135,7 @@ mod tests {
             ..CompositorStyling::default()
         };
         assert_eq!(
-            SwayBackend::rendered_rules(styling, &SwitchHeat::Hidden),
+            SwayBackend::rendered_rules(styling, &SwitchHeat::Hidden, EdgeShadowLook::default()),
             Ok("gaps inner 8\n".to_owned())
         );
     }

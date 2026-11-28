@@ -1,8 +1,6 @@
 use std::path::Path;
 
-use corredo::{
-    changing_text::TransitioningText, press_actions::flash_on_press_text, theming::LINE_HEIGHT,
-};
+use corredo::{changing_text::TransitioningText, press_actions::flash_on_press_text};
 use iced::{
     Color, Element, Theme,
     mouse::Interaction,
@@ -60,7 +58,6 @@ impl<Message: 'static> ValueCellView<Message> {
                     color: Some(color(theme)),
                 })
                 .size(self.prose_font.text_size_px)
-                .line_height(LINE_HEIGHT)
                 .wrapping(self.wrapping),
         )
         .max_width(self.max_width);

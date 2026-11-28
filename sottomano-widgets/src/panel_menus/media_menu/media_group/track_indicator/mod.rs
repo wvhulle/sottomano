@@ -1,5 +1,4 @@
 pub(super) mod track_hover_card;
-use corredo::theming::LINE_HEIGHT;
 use iced::{
     Task,
     widget::{rich_text, span, text::Span},
@@ -72,7 +71,6 @@ pub(super) fn track_indicator<'view>(
                     .text_style(),
                 )
                 .size(config.theme.font.text_size_px)
-                .line_height(LINE_HEIGHT)
                 .into()
         }),
         Box::new(|_| Vec::new()),

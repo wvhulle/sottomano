@@ -118,7 +118,7 @@ pub(super) const APPEARANCE_LOOKS: Demo = Demo {
     scene: &indicator_group_scenes::APPEARANCE_LOOKS,
     script: &[
         Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Settings)),
-        Step::PressText("Looks"),
+        Step::PressText("Appearance presets"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::AppearancePresets,
             "Frosted dark",

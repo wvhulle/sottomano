@@ -93,7 +93,8 @@ mod tests {
     use sottomano_compositor_model::{
         compositor_backend::CompositorBackend,
         compositor_styling_model::{
-            AppWindowLayout, CompositorStyling, HeatedWindow, ShellBlurDepth, SwitchHeat,
+            AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatedWindow, ShellBlurDepth,
+            SwitchHeat,
         },
         compositor_window_facts::WindowAppId,
     };
@@ -113,7 +114,12 @@ mod tests {
     #[test]
     fn layout_and_shell_blur_render_without_heat() {
         assert_eq!(
-            HyprlandBackend::rendered_rules(styled(), &SwitchHeat::Hidden).unwrap(),
+            HyprlandBackend::rendered_rules(
+                styled(),
+                &SwitchHeat::Hidden,
+                EdgeShadowLook::default()
+            )
+            .unwrap(),
             r#"hl.config({
     general = {
         gaps_in = 5,
@@ -154,7 +160,9 @@ hl.layer_rule({
             .into_iter()
             .collect(),
         };
-        let rendered = HyprlandBackend::rendered_rules(styled(), &switch_heat).unwrap();
+        let rendered =
+            HyprlandBackend::rendered_rules(styled(), &switch_heat, EdgeShadowLook::default())
+                .unwrap();
         assert!(rendered.contains("active_border = \"rgb(95e6cb)\""));
         assert!(rendered.contains(
             "match = { title = \"^\\\\W*nvim \\\\(main\\\\)$\", class = \"^kitty$\" },\n    \
