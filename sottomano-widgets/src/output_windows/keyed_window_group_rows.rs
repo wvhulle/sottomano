@@ -1,9 +1,6 @@
 use std::ops::Range;
 
-use corredo::{
-    drag_reorder::{SlotGroup, SlotTileInset, UngroupedSlotLook},
-    theming::{LINE_HEIGHT, background_color, background_weak_color, primary_color},
-};
+use corredo::theming::LINE_HEIGHT;
 use iced::{
     Alignment, Element,
     widget::{Row, text},
@@ -13,18 +10,14 @@ use sottomano_desktop_sources::desktop_windows_apps::{
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    window_list::WindowListInteraction,
-    window_row_presentation::{ArrangedWindowRows, WindowSlotPresentation},
-};
+use super::{window_list::WindowListInteraction, window_row_presentation::WindowSlotPresentation};
 use crate::{
-    desktop_panels::panel_slot_drag::PanelSlotContext,
     group_indicators::indicator_state::{IndicatorState, IndicatorStateTint},
     icon_catalog::{
         icon_handle::IconHandle,
         window_icons::{WindowAssets, window_icon},
     },
-    widgets::{shared_metrics::ACCENT_STROKE_PX, text::resolved_font_faces},
+    widgets::text::resolved_font_faces,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,7 +136,10 @@ impl WindowPill {
     }
 }
 
-pub(super) fn window_pills(group_positions: &[Range<usize>], window_count: usize) -> Vec<WindowPill> {
+pub(super) fn window_pills(
+    group_positions: &[Range<usize>],
+    window_count: usize,
+) -> Vec<WindowPill> {
     (0..window_count)
         .filter_map(|position| {
             match group_positions
@@ -241,48 +237,6 @@ pub(super) fn keyed_group_heading<'view>(
             .align_y(Alignment::Center)
             .into(),
     )
-}
-
-pub(super) fn arranged_keyed_groups<'view>(
-    order: &[&workspace_window_snapshot::WinEntry],
-    icons: WindowAssets<'view>,
-    slot_context: PanelSlotContext<'_>,
-) -> ArrangedWindowRows<'view> {
-    let group_identities: Vec<_> = order
-        .iter()
-        .map(|window_entry| window_group_identity(window_entry, icons))
-        .collect();
-    let group_positions = keyed_group_positions(&group_identities);
-    let tile_inset_thickness = ACCENT_STROKE_PX;
-    let groups = group_positions
-        .iter()
-        .filter_map(|positions| {
-            Some(SlotGroup {
-                positions: positions.clone(),
-                heading: keyed_group_heading(
-                    order.get(positions.start)?,
-                    icons,
-                    slot_context.config,
-                )?,
-                enclosure_color: Box::new(background_weak_color),
-                inner_color: Box::new(background_color),
-                highlight_color: Box::new(primary_color),
-                enclosure_thickness: tile_inset_thickness,
-                enclosure_radius: slot_context.panel_corner_radius_px,
-            })
-        })
-        .collect();
-    ArrangedWindowRows {
-        groups,
-        presentations: slot_presentations(&group_positions, order.len()),
-        ungrouped_slot_look: UngroupedSlotLook::RestingTile {
-            tile_inset: SlotTileInset {
-                thickness: tile_inset_thickness,
-                enclosure_radius: slot_context.panel_corner_radius_px,
-            },
-            resting_color: Box::new(background_color),
-        },
-    }
 }
 
 #[cfg(test)]

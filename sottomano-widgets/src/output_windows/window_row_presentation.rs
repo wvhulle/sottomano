@@ -1,9 +1,5 @@
-use corredo::{
-    drag_reorder::{SlotGroup, UngroupedSlotLook},
-    theming::background_color,
-};
+use corredo::theming::background_color;
 
-use super::window_list::WindowListInteraction;
 use crate::widgets::window_title::WindowTitle;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,12 +53,6 @@ impl WindowSlotPresentation {
             }
         }
     }
-}
-
-pub(super) struct ArrangedWindowRows<'view> {
-    pub(super) groups: Vec<SlotGroup<'view, WindowListInteraction>>,
-    pub(super) presentations: Vec<WindowSlotPresentation>,
-    pub(super) ungrouped_slot_look: UngroupedSlotLook<'view>,
 }
 
 #[cfg(test)]

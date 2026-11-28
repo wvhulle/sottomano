@@ -97,28 +97,33 @@ pub(super) enum HighlightTravelState {
 }
 
 impl TravellingHighlight<'_> {
-    fn slot_travelled_span(&self, slot: Rectangle) -> TravelledSpan {
+    fn slot_travelled_span(&self, slot: Rectangle, row_bounds: Rectangle) -> TravelledSpan {
         match self.pager_axis {
             Axis::Vertical => TravelledSpan {
-                start: slot.y,
+                start: slot.y - row_bounds.y,
                 extent: slot.height,
             },
             Axis::Horizontal => TravelledSpan {
-                start: slot.x,
+                start: slot.x - row_bounds.x,
                 extent: slot.width,
             },
         }
     }
 
-    fn slot_spanning(&self, slot: Rectangle, travelled: TravelledSpan) -> Rectangle {
+    fn slot_spanning(
+        &self,
+        slot: Rectangle,
+        travelled: TravelledSpan,
+        row_bounds: Rectangle,
+    ) -> Rectangle {
         match self.pager_axis {
             Axis::Vertical => Rectangle {
-                y: travelled.start,
+                y: row_bounds.y + travelled.start,
                 height: travelled.extent,
                 ..slot
             },
             Axis::Horizontal => Rectangle {
-                x: travelled.start,
+                x: row_bounds.x + travelled.start,
                 width: travelled.extent,
                 ..slot
             },
@@ -135,19 +140,24 @@ impl TravellingHighlight<'_> {
         let resting_slot = *painted_row
             .child_bounds
             .get(highlighted_slot.slot_position)?;
-        let travelled = self.slot_along_travel(resting_slot, painted_row.painter_state);
+        let travelled = self.slot_along_travel(
+            resting_slot,
+            painted_row.row_bounds,
+            painted_row.painter_state,
+        );
         Some((highlighted_slot, travelled))
     }
 
     fn slot_along_travel(
         &self,
         resting_slot: Rectangle,
+        row_bounds: Rectangle,
         travel_state: &HighlightTravelState,
     ) -> Rectangle {
         let HighlightTravelState::Travelling { span_travel, frame } = travel_state else {
             return resting_slot;
         };
-        self.slot_spanning(resting_slot, span_travel.travelled(*frame))
+        self.slot_spanning(resting_slot, span_travel.travelled(*frame), row_bounds)
     }
 }
 
@@ -185,6 +195,7 @@ impl SlotPainter for TravellingHighlight<'_> {
         &self,
         travel_state: &mut HighlightTravelState,
         child_bounds: &[Rectangle],
+        row_bounds: Rectangle,
         _cursor: Cursor,
         now: Instant,
     ) -> MotionState {
@@ -199,7 +210,7 @@ impl SlotPainter for TravellingHighlight<'_> {
             *travel_state = HighlightTravelState::Unstarted;
             return MotionState::Settled;
         };
-        let span = self.slot_travelled_span(*resting_slot);
+        let span = self.slot_travelled_span(*resting_slot, row_bounds);
         match travel_state {
             HighlightTravelState::Travelling { span_travel, .. } => {
                 span_travel.aim(span, now);

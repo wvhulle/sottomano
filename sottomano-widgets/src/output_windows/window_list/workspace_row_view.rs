@@ -7,7 +7,7 @@ use corredo::{
     theming::{danger_color, primary_color},
 };
 use iced::{
-    Alignment, Element,
+    Alignment, Element, border,
     widget::{Row, container},
 };
 use sottomano_compositor_model::compositor_window_facts::WindowFocus;
@@ -29,20 +29,18 @@ use crate::{
     icon_catalog::window_icons::WindowAssets,
     output_windows::{
         WindowRowLayout,
-        flat_window_rows::arranged_flat_rows,
         keyed_window_group_rows::{
-            WindowPill, arranged_keyed_groups, keyed_group_heading, keyed_pill_positions,
-            slot_presentations, window_pills,
+            WindowPill, keyed_group_heading, keyed_pill_positions, slot_presentations, window_pills,
         },
-        window_row_presentation::{ArrangedWindowRows, WindowSlotPresentation},
+        window_row_presentation::WindowSlotPresentation,
     },
     widgets::{
         DISABLED_ALPHA,
-        shared_metrics::ACCENT_STROKE_PX,
         configured_scroll::configured_scroll,
         pointer_drag::{
             DragActivity, DraggedPanelSlot, PanelSlotList, reorderable_list::reorderable_list,
         },
+        shared_metrics::ACCENT_STROKE_PX,
     },
 };
 
@@ -55,61 +53,35 @@ impl WindowList {
         workspace: u64,
         slot_context: PanelSlotContext<'_>,
     ) -> Element<'view, WindowListInteraction> {
-        let PanelSlotContext {
-            config, edge, drag, ..
-        } = slot_context;
-        let windows = compositor.windows_on_workspace(workspace);
-        if windows.is_empty() {
-            return Row::new().into();
-        }
-        let order = drag.previewed(windows, |window_entry| {
-            window_slot_key(window_entry, workspace)
-        });
-        let focused_position = order
-            .iter()
-            .position(|window_entry| window_entry.focus == WindowFocus::Focused);
-        let ArrangedWindowRows {
+        let config = slot_context.config;
+        let PanelGroupViews {
             groups,
-            presentations,
-            ungrouped_slot_look,
-        } = match slot_context.window_row_layout {
-            WindowRowLayout::Flat => arranged_flat_rows(order.len()),
-            WindowRowLayout::GroupedByLocation => {
-                arranged_keyed_groups(&order, icons, slot_context)
-            }
-        };
-        let window_slots = self.window_slots(&order, &presentations, audio, workspace, slot_context);
-        let alarms = window_slots
-            .iter()
-            .filter(|window_slot| window_slot.urgency_marking() == UrgencyMarking::Tile)
-            .map(|window_slot| SlotAlarm {
-                position: window_slot.position_in_panel,
-                color: Box::new(danger_color),
-            })
-            .collect();
-        let slots = window_slots
-            .iter()
-            .map(|window_slot| (window_slot.item, window_slot.view(icons)));
-        let pager = reorderable_list(slots, edge, config)
-            .ungrouped_slot_look(ungrouped_slot_look)
-            .alarms(alarms)
-            .groups(groups)
-            .draggable(PanelSlotList::Windows, &drag, dragged);
-        let scrolled_pager = |pager| {
-            configured_scroll(pager, Axis::Horizontal, config)
-                .edge_fade(ScrollEdgeFade::away_from_frame(
-                    slot_context.panel_frame_style,
-                    maximum_window_title_width_px(config),
-                ))
-                .showing(workspace)
-        };
-        let Some(focused_position) = focused_position else {
-            return scrolled_pager(pager).into();
-        };
-        let focused_key = window_slot_key(order[focused_position], workspace);
-        scrolled_pager(pager.highlight(focused_key, primary_color))
-            .selected(focused_position)
-            .into()
+            focused_group,
+        } = self.workspace_pills(compositor, icons, audio, workspace, slot_context);
+        let pill_fill = slot_context.panel_frame_style;
+        let pill_radius = slot_context.panel_corner_radius_px;
+        let pills = Row::with_children(groups.into_iter().map(|pill| {
+            container(pill)
+                .padding([0.0, config.theme.spacing.item_gap])
+                .style(move |theme| {
+                    container::Style::default()
+                        .background(pill_fill.fill_color(theme))
+                        .border(border::rounded(pill_radius))
+                })
+                .into()
+        }))
+        .spacing(config.theme.spacing.item_gap)
+        .align_y(Alignment::Center);
+        let scrolled_pills = configured_scroll(pills, Axis::Horizontal, config)
+            .edge_fade(ScrollEdgeFade::away_from_frame(
+                slot_context.panel_frame_style,
+                maximum_window_title_width_px(config),
+            ))
+            .showing(workspace);
+        match focused_group {
+            FocusedGroup::At(focused_pill) => scrolled_pills.selected(focused_pill).into(),
+            FocusedGroup::Absent => scrolled_pills.into(),
+        }
     }
 
     fn window_slots<'snapshot>(
@@ -165,9 +137,7 @@ impl WindowList {
         };
         let presentations = match slot_context.window_row_layout {
             WindowRowLayout::Flat => vec![WindowSlotPresentation::Flat; order.len()],
-            WindowRowLayout::GroupedByLocation => {
-                slot_presentations(&group_positions, order.len())
-            }
+            WindowRowLayout::GroupedByLocation => slot_presentations(&group_positions, order.len()),
         };
         let window_slots =
             self.window_slots(&order, &presentations, audio, workspace, slot_context);

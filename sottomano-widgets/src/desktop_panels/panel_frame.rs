@@ -3,13 +3,13 @@ use core::slice;
 use corredo::theming::{FrameStyle, OutlineTracing, OutlinedSides};
 use iced::{
     Border, Color, Element, Event, Length, Padding, Rectangle, Size, Vector,
-    alignment::Vertical,
     advanced::{
         Clipboard, Layout, Renderer as _, Shell, Widget,
         layout::{Limits, Node},
         mouse, overlay, renderer,
         widget::{Operation, Tree},
     },
+    alignment::Vertical,
     border::Radius,
     mouse::Cursor,
     widget::container,

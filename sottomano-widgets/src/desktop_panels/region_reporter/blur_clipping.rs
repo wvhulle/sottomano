@@ -38,8 +38,8 @@ fn clipped_blur_row(blur_row: BlurRegion, visible_bounds: Rectangle) -> BlurRegi
     }
     let left = blur_row.x.max(visible_bounds.x.floor() as i32);
     let top = blur_row.y.max(visible_bounds.y.floor() as i32);
-    let right = (blur_row.x + blur_row.width)
-        .min((visible_bounds.x + visible_bounds.width).ceil() as i32);
+    let right =
+        (blur_row.x + blur_row.width).min((visible_bounds.x + visible_bounds.width).ceil() as i32);
     let bottom = (blur_row.y + blur_row.height)
         .min((visible_bounds.y + visible_bounds.height).ceil() as i32);
     BlurRegion {

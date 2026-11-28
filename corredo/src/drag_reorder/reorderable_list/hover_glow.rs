@@ -42,6 +42,7 @@ impl SlotPainter for HoverGlow {
         &self,
         slot_glows: &mut Vec<SlotGlow>,
         child_bounds: &[Rectangle],
+        _row_bounds: Rectangle,
         cursor: Cursor,
         now: Instant,
     ) -> MotionState {
@@ -163,7 +164,13 @@ mod tests {
         );
         let start = Instant::now();
         assert_eq!(
-            hover_glow.advance(&mut slot_glows, &slots, over_middle, start),
+            hover_glow.advance(
+                &mut slot_glows,
+                &slots,
+                Rectangle::default(),
+                over_middle,
+                start
+            ),
             MotionState::Moving
         );
         assert_eq!(

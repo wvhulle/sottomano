@@ -56,15 +56,21 @@ impl SlotPainter for RowPainters<'_> {
         &self,
         painter_states: &mut RowPainterStates,
         child_bounds: &[Rectangle],
+        row_bounds: Rectangle,
         cursor: Cursor,
         now: Instant,
     ) -> MotionState {
-        let glow_motion =
-            self.hover_glow
-                .advance(&mut painter_states.slot_glows, child_bounds, cursor, now);
+        let glow_motion = self.hover_glow.advance(
+            &mut painter_states.slot_glows,
+            child_bounds,
+            row_bounds,
+            cursor,
+            now,
+        );
         let highlight_motion = self.travelling_highlight.advance(
             &mut painter_states.highlight_travel,
             child_bounds,
+            row_bounds,
             cursor,
             now,
         );

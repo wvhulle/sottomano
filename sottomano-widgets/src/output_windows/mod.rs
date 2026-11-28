@@ -1,4 +1,3 @@
-mod flat_window_rows;
 mod keyed_window_group_rows;
 pub mod process_tree;
 mod window_hover_card;

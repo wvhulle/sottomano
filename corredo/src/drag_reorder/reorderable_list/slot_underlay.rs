@@ -28,6 +28,7 @@ pub(super) trait SlotPainter {
         &self,
         _painter_state: &mut Self::PainterState,
         _child_bounds: &[Rectangle],
+        _row_bounds: Rectangle,
         _cursor: Cursor,
         _now: Instant,
     ) -> MotionState {
@@ -125,6 +126,7 @@ impl<Message, Painter: SlotPainter> Widget<Message, Theme, iced::Renderer>
             Event::Window(window::Event::RedrawRequested(now)) => self.painter.advance(
                 tree.state.downcast_mut::<Painter::PainterState>(),
                 &layout_child_bounds(layout),
+                layout.bounds(),
                 cursor,
                 *now,
             ),
