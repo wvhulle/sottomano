@@ -37,7 +37,10 @@ use workspace_slide_tracking::{
 
 use crate::{
     clock::Clock,
-    desktop_panels::panel_slot_drag::{DragMessage, PanelSlotContext, window_source_workspace},
+    desktop_panels::{
+        panel_frame::PanelGroupViews,
+        panel_slot_drag::{DragMessage, PanelSlotContext, window_source_workspace},
+    },
     hover_cards::{HoverCardMessage, PressAction},
     icon_catalog::window_icons::WindowAssets,
     output_windows::{WindowTitleLength, process_tree::Folding},
@@ -234,6 +237,21 @@ impl WindowList {
                 .sliding_within(panel_slide_band(slot_context))
                 .into(),
         )
+    }
+
+    #[must_use]
+    pub fn pill_views<'view>(
+        &'view self,
+        compositor: &workspace_window_snapshot::Snapshot,
+        icons: WindowAssets<'view>,
+        audio: Option<&HashMap<i32, WindowAudio>>,
+        output: &str,
+        slot_context: PanelSlotContext<'_>,
+    ) -> PanelGroupViews<'view, WindowListInteraction> {
+        let Some(workspace) = shown_workspace(compositor, output, &slot_context.drag) else {
+            return Vec::new().into();
+        };
+        self.workspace_pills(compositor, icons, audio, workspace, slot_context)
     }
 
     #[must_use]

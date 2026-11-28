@@ -77,8 +77,23 @@ impl Edge {
 }
 
 #[derive(Debug, Clone, Copy)]
+enum FadeTarget {
+    FrameFill(FrameStyle),
+    Transparent,
+}
+
+impl FadeTarget {
+    fn restored_fill(self, theme: &Theme) -> Color {
+        match self {
+            FadeTarget::FrameFill(frame) => frame.fill_color(theme),
+            FadeTarget::Transparent => Color::TRANSPARENT,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
 pub struct ScrollEdgeFade {
-    frame: FrameStyle,
+    fade_target: FadeTarget,
     extent_px: f32,
     corner_radius_px: f32,
     outline_inset_px: f32,
@@ -89,7 +104,7 @@ impl ScrollEdgeFade {
     pub fn within_frame(frame: FrameStyle, extent_px: f32) -> Self {
         let outline_inset_px = frame.outline_width();
         Self {
-            frame,
+            fade_target: FadeTarget::FrameFill(frame),
             extent_px,
             corner_radius_px: (frame.corner_radius().top_left - outline_inset_px).max(0.0),
             outline_inset_px,
@@ -99,7 +114,17 @@ impl ScrollEdgeFade {
     #[must_use]
     pub fn away_from_frame(frame: FrameStyle, extent_px: f32) -> Self {
         Self {
-            frame,
+            fade_target: FadeTarget::FrameFill(frame),
+            extent_px,
+            corner_radius_px: 0.0,
+            outline_inset_px: 0.0,
+        }
+    }
+
+    #[must_use]
+    pub fn into_transparency(extent_px: f32) -> Self {
+        Self {
+            fade_target: FadeTarget::Transparent,
             extent_px,
             corner_radius_px: 0.0,
             outline_inset_px: 0.0,
@@ -111,27 +136,72 @@ impl ScrollEdgeFade {
         self.extent_px.min(viewport_span / 2.0)
     }
 
+    pub(crate) fn faded_area(
+        self,
+        bounds: Rectangle,
+        content_clip: Rectangle,
+        axis: Axis,
+    ) -> Rectangle {
+        match self.fade_target {
+            FadeTarget::FrameFill(_) => bounds,
+            FadeTarget::Transparent => match axis {
+                Axis::Horizontal => Rectangle {
+                    y: content_clip.y,
+                    height: content_clip.height,
+                    ..bounds
+                },
+                Axis::Vertical => Rectangle {
+                    x: content_clip.x,
+                    width: content_clip.width,
+                    ..bounds
+                },
+            },
+        }
+    }
+
     pub(crate) fn clear_of_outline(
         self,
         clip: Rectangle,
+        viewport: Rectangle,
         axis: Axis,
         hidden_edges: HiddenScrollEdges,
     ) -> Rectangle {
-        let inset = |edge_overflow: EdgeOverflow| match edge_overflow {
-            EdgeOverflow::Overflowing => self.outline_inset_px,
-            EdgeOverflow::Flush => 0.0,
+        let (viewport_start, viewport_end, clip_start, clip_end) = match axis {
+            Axis::Horizontal => (
+                viewport.x,
+                viewport.x + viewport.width,
+                clip.x,
+                clip.x + clip.width,
+            ),
+            Axis::Vertical => (
+                viewport.y,
+                viewport.y + viewport.height,
+                clip.y,
+                clip.y + clip.height,
+            ),
         };
-        let start_inset = inset(hidden_edges.start);
-        let end_inset = inset(hidden_edges.end);
+        let flush_reach = |clip_edge: f32, viewport_edge: f32| match self.fade_target {
+            FadeTarget::FrameFill(_) => clip_edge,
+            FadeTarget::Transparent => viewport_edge,
+        };
+        let start = match hidden_edges.start {
+            EdgeOverflow::Overflowing => clip_start + self.outline_inset_px,
+            EdgeOverflow::Flush => flush_reach(clip_start, viewport_start),
+        };
+        let end = match hidden_edges.end {
+            EdgeOverflow::Overflowing => clip_end - self.outline_inset_px,
+            EdgeOverflow::Flush => flush_reach(clip_end, viewport_end),
+        };
+        let span = (end - start).max(0.0);
         match axis {
             Axis::Horizontal => Rectangle {
-                x: clip.x + start_inset,
-                width: (clip.width - start_inset - end_inset).max(0.0),
+                x: start,
+                width: span,
                 ..clip
             },
             Axis::Vertical => Rectangle {
-                y: clip.y + start_inset,
-                height: (clip.height - start_inset - end_inset).max(0.0),
+                y: start,
+                height: span,
                 ..clip
             },
         }
@@ -180,7 +250,7 @@ impl ScrollEdgeFade {
         bounds: Rectangle,
     ) {
         let band = self.band_along(faded_edge, bounds);
-        let restored_fill = self.frame.fill_color(theme);
+        let restored_fill = self.fade_target.restored_fill(theme);
         if matches!(renderer, iced::Renderer::Primary(_)) {
             renderer.draw_primitive(
                 band,
@@ -267,11 +337,11 @@ impl FadeShader for EdgeFadeShader {
 
 #[cfg(test)]
 mod tests {
-    use iced::{Color, Rectangle, Size};
+    use iced::{Color, Rectangle, Size, Theme};
 
     use super::{
         EdgeOverflow::{Flush, Overflowing},
-        HiddenScrollEdges, ScrollEdgeFade,
+        FadeTarget, HiddenScrollEdges, ScrollEdgeFade,
     };
     use crate::{
         alpha_fade_shaders::premultiplied_blend_constant,
@@ -334,8 +404,10 @@ mod tests {
             start: Flush,
             end: Overflowing,
         };
+        let viewport = Rectangle::new((-50.0, -50.0).into(), Size::new(300.0, 400.0));
         let rows_clip = ScrollEdgeFade::within_frame(frame, 28.0).clear_of_outline(
             clip,
+            viewport,
             Axis::Vertical,
             hidden_below,
         );
@@ -363,5 +435,35 @@ mod tests {
         let left = fade.band_along(Edge::Left, bounds);
         let right = fade.band_along(Edge::Right, bounds);
         assert!(left.x + left.width <= right.x);
+    }
+
+    #[test]
+    fn a_transparent_fade_restores_no_fill() {
+        let restored = FadeTarget::Transparent.restored_fill(&Theme::Light);
+        assert!(restored.a.abs() < f32::EPSILON);
+        let blend = premultiplied_blend_constant(restored);
+        assert!(
+            [blend.r, blend.g, blend.b, blend.a]
+                .iter()
+                .all(|component| component.abs() < f64::EPSILON)
+        );
+    }
+
+    #[test]
+    fn a_transparent_fade_leaves_flush_edges_open_to_the_viewport() {
+        let clip = Rectangle::new((100.0, 0.0).into(), Size::new(200.0, 24.0));
+        let viewport = Rectangle::new((0.0, 0.0).into(), Size::new(500.0, 40.0));
+        let start_hidden = HiddenScrollEdges {
+            start: Overflowing,
+            end: Flush,
+        };
+        let rows_clip = ScrollEdgeFade::into_transparency(28.0).clear_of_outline(
+            clip,
+            viewport,
+            Axis::Horizontal,
+            start_hidden,
+        );
+        assert!((rows_clip.x - 100.0).abs() < f32::EPSILON);
+        assert!((rows_clip.x + rows_clip.width - 500.0).abs() < f32::EPSILON);
     }
 }

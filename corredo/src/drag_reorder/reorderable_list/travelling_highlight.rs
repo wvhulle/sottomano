@@ -192,9 +192,11 @@ impl SlotPainter for TravellingHighlight<'_> {
             *frame = now;
         }
         let HighlightTarget::Slot(highlighted_slot) = &self.highlight_target else {
+            *travel_state = HighlightTravelState::Unstarted;
             return MotionState::Settled;
         };
         let Some(resting_slot) = child_bounds.get(highlighted_slot.slot_position) else {
+            *travel_state = HighlightTravelState::Unstarted;
             return MotionState::Settled;
         };
         let span = self.slot_travelled_span(*resting_slot);

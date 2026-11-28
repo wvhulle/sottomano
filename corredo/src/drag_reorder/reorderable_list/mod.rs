@@ -44,13 +44,17 @@ pub enum UngroupedSlotLook<'view> {
         tile_inset: SlotTileInset,
         resting_color: ThemedColor<'view>,
     },
+    BareTile {
+        tile_inset: SlotTileInset,
+    },
 }
 
 impl UngroupedSlotLook<'_> {
     pub(super) fn tile_inset(&self) -> Option<SlotTileInset> {
         match self {
             UngroupedSlotLook::EdgeBand => None,
-            UngroupedSlotLook::RestingTile { tile_inset, .. } => Some(*tile_inset),
+            UngroupedSlotLook::RestingTile { tile_inset, .. }
+            | UngroupedSlotLook::BareTile { tile_inset } => Some(*tile_inset),
         }
     }
 }

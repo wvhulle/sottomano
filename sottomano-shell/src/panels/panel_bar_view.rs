@@ -1,4 +1,8 @@
-use corredo::theming::{OutlineTracing, OutlinedSides};
+use corredo::{
+    orientation::Axis,
+    selection_scroll::ScrollEdgeFade,
+    theming::{OutlineTracing, OutlinedSides},
+};
 use iced::{
     Alignment, Element, Length,
     alignment::Vertical,
@@ -7,8 +11,13 @@ use iced::{
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::{
     desktop_panels::{
-        panel_frame::{inward_outlined_sides, panel_frame},
-        region_reporter::{PointerInput, RegionRoles, region_reporter},
+        panel_frame::{
+            FocusedGroup, PanelGroupFrame, PanelGroupFrames, PanelGroupViews, framed_panel_group,
+            inward_outlined_sides, panel_frame,
+        },
+        region_reporter::{
+            PointerInput, RegionRoles, blur_clipping::blur_clipped_to_bounds, region_reporter,
+        },
     },
     group_menus::group_menu_state::GroupMenuTopic,
     hover_cards::HoverTarget,
@@ -18,6 +27,7 @@ use sottomano_widgets::{
             panel_settings_group::PanelGroupFraming, sidebar_settings_group::WorkspacesPlacement,
         },
     },
+    widgets::configured_scroll::configured_scroll,
     workspace_switcher::inline_strip,
 };
 
@@ -40,7 +50,8 @@ impl DesktopShell {
                 composition
                     .entries_in(zone)
                     .iter()
-                    .flat_map(|entry| self.panel_entry_views(*entry, position, output)),
+                    .map(|entry| self.panel_entry_groups(*entry, position, output))
+                    .collect(),
             )
         };
         let panel_zone_rows = row![
@@ -53,6 +64,22 @@ impl DesktopShell {
         .align_y(Alignment::Center)
         .padding([0.0, self.config.theme.spacing.item_gap]);
         self.panel_band(position, panel_zone_rows)
+    }
+
+    fn panel_entry_groups<'view>(
+        &'view self,
+        entry: PanelZoneEntry,
+        position: Position,
+        output: &'view str,
+    ) -> PanelGroupViews<'view, ShellInteraction> {
+        match (entry, self.panel_group_frames(position)) {
+            (PanelZoneEntry::OutputWindows, PanelGroupFrames::SeparatePills(_)) => {
+                self.output_window_pills(position, output)
+            }
+            (_, PanelGroupFrames::SeparatePills(_) | PanelGroupFrames::SharedStrip) => self
+                .panel_entry_views(entry, position, output)
+                .into(),
+        }
     }
 
     fn panel_entry_views<'view>(
@@ -173,59 +200,63 @@ impl DesktopShell {
         region_reporter(column![strip], roles).into()
     }
 
+    pub(crate) fn panel_group_frames(&self, position: Position) -> PanelGroupFrames {
+        let panel_settings = &self.indicator_groups.panel_menus.settings.panel_settings_group;
+        match panel_settings.group_framing {
+            PanelGroupFraming::Joined => PanelGroupFrames::SharedStrip,
+            PanelGroupFraming::Disconnected => {
+                let panels = panel_settings.layer.appearance();
+                PanelGroupFrames::SeparatePills(PanelGroupFrame {
+                    frame: panels.frame,
+                    outlined_sides: inward_outlined_sides(position)
+                        .all_when_floating(panel_settings.float_offset_px()),
+                    backdrop_blur: panels.backdrop_blur,
+                    height_px: self.config.desktop_panels.height,
+                    horizontal_padding_px: self.config.theme.spacing.item_gap
+                        + panels.frame_corner_inset(),
+                })
+            }
+        }
+    }
+
     fn panel_zone_row<'view>(
         &'view self,
         position: Position,
-        groups: impl IntoIterator<Item = Element<'view, ShellInteraction>>,
+        group_views: PanelGroupViews<'view, ShellInteraction>,
     ) -> Element<'view, ShellInteraction> {
         let config = &self.config;
-        let panels = self
-            .indicator_groups
-            .panel_menus
-            .settings
-            .panel_settings_group
-            .layer
-            .appearance();
-        let group_framing = self
-            .indicator_groups
-            .panel_menus
-            .settings
-            .panel_settings_group
-            .group_framing;
-        let frame_style = panels.frame;
-        let outlined_sides = inward_outlined_sides(position).all_when_floating(
-            self.indicator_groups
-                .panel_menus
-                .settings
-                .panel_settings_group
-                .float_offset_px(),
-        );
-        let framed = groups.into_iter().map(|group| {
-            if group_framing == PanelGroupFraming::Joined {
-                return group;
-            }
-            panel_frame(
-                container(group)
-                    .height(Length::Fixed(config.desktop_panels.height))
-                    .align_y(Vertical::Center)
-                    .padding([
-                        0.0,
-                        config.theme.spacing.item_gap + panels.frame_corner_inset(),
-                    ]),
-                frame_style,
-            )
-            .outlined_sides(outlined_sides)
-            .backdrop_blur(panels.backdrop_blur)
-            .into()
-        });
-        let spacing = match group_framing {
-            PanelGroupFraming::Disconnected => config.theme.spacing.item_gap,
-            PanelGroupFraming::Joined => config.theme.spacing.group_gap,
+        let PanelGroupViews {
+            groups,
+            focused_group,
+        } = group_views;
+        let PanelGroupFrames::SeparatePills(group_frame) = self.panel_group_frames(position)
+        else {
+            return Row::with_children(groups)
+                .spacing(config.theme.spacing.group_gap)
+                .height(Length::Fill)
+                .align_y(Alignment::Center)
+                .into();
         };
-        Row::with_children(framed)
-            .spacing(spacing)
+        let pills = Row::with_children(
+            groups
+                .into_iter()
+                .map(|group| framed_panel_group(group, &group_frame)),
+        )
+        .spacing(config.theme.spacing.item_gap)
+        .align_y(Alignment::Center);
+        let fade_extent_px = config
+            .output_windows
+            .maximum_window_title_width
+            .resolve(config.theme.font.text_size_px);
+        let scrolled_pills = configured_scroll(pills, Axis::Horizontal, config)
+            .edge_fade(ScrollEdgeFade::into_transparency(fade_extent_px));
+        let followed_pills = match focused_group {
+            FocusedGroup::At(position_in_zone) => scrolled_pills.selected(position_in_zone),
+            FocusedGroup::Absent => scrolled_pills,
+        };
+        container(blur_clipped_to_bounds(followed_pills))
             .height(Length::Fill)
-            .align_y(Alignment::Center)
+            .align_y(Vertical::Center)
             .into()
     }
 
@@ -256,6 +287,27 @@ impl DesktopShell {
             )
             .map(|workspaces| workspaces.map(ShellInteraction::from)),
         }
+    }
+
+    fn output_window_pills<'view>(
+        &'view self,
+        position: Position,
+        output: &'view str,
+    ) -> PanelGroupViews<'view, ShellInteraction> {
+        self.indicator_groups
+            .output_windows
+            .pill_views(
+                &self.window_snapshot,
+                self.window_assets(),
+                self.indicator_groups
+                    .panel_menus
+                    .media
+                    .audio_group
+                    .window_audio(),
+                output,
+                self.panel_slot_context(position),
+            )
+            .map(ShellInteraction::from)
     }
 
     fn output_windows_view<'view>(

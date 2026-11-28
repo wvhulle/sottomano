@@ -128,7 +128,50 @@ fn keyed_group_positions(identities: &[WindowGroupIdentity<'_>]) -> Vec<Range<us
         .collect()
 }
 
-fn slot_presentations(
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum WindowPill {
+    KeyedGroup { positions: Range<usize> },
+    LoneWindow { position: usize },
+}
+
+impl WindowPill {
+    pub(super) fn positions(&self) -> Range<usize> {
+        match self {
+            WindowPill::KeyedGroup { positions } => positions.clone(),
+            WindowPill::LoneWindow { position } => *position..*position + 1,
+        }
+    }
+}
+
+pub(super) fn window_pills(group_positions: &[Range<usize>], window_count: usize) -> Vec<WindowPill> {
+    (0..window_count)
+        .filter_map(|position| {
+            match group_positions
+                .iter()
+                .find(|positions| positions.contains(&position))
+            {
+                Some(positions) if positions.start == position => Some(WindowPill::KeyedGroup {
+                    positions: positions.clone(),
+                }),
+                Some(_) => None,
+                None => Some(WindowPill::LoneWindow { position }),
+            }
+        })
+        .collect()
+}
+
+pub(super) fn keyed_pill_positions(
+    order: &[&workspace_window_snapshot::WinEntry],
+    icons: WindowAssets<'_>,
+) -> Vec<Range<usize>> {
+    let group_identities: Vec<_> = order
+        .iter()
+        .map(|window_entry| window_group_identity(window_entry, icons))
+        .collect();
+    keyed_group_positions(&group_identities)
+}
+
+pub(super) fn slot_presentations(
     group_positions: &[Range<usize>],
     window_count: usize,
 ) -> Vec<WindowSlotPresentation> {
@@ -161,7 +204,7 @@ fn keyed_group_heading_text(
     }
 }
 
-fn keyed_group_heading<'view>(
+pub(super) fn keyed_group_heading<'view>(
     window_entry: &workspace_window_snapshot::WinEntry,
     icons: WindowAssets<'view>,
     config: &Config,
@@ -249,8 +292,8 @@ mod tests {
     use sottomano_desktop_sources::desktop_windows_apps::window_title_labels::WindowGroupKey;
 
     use super::{
-        HeadingIcon, WindowGroupIdentity, WindowSlotPresentation, keyed_group_positions,
-        slot_presentations,
+        HeadingIcon, WindowGroupIdentity, WindowPill, WindowSlotPresentation,
+        keyed_group_positions, slot_presentations, window_pills,
     };
     use crate::icon_catalog::icon_handle::IconHandle;
 
@@ -336,6 +379,20 @@ mod tests {
                 OutsideKeyedGroups,
                 InKeyedGroup,
                 OutsideKeyedGroups
+            ]
+        );
+    }
+
+    #[test]
+    fn a_keyed_run_is_one_pill_and_every_other_window_its_own() {
+        assert_eq!(
+            window_pills(&[1..3, 4..6], 7),
+            [
+                WindowPill::LoneWindow { position: 0 },
+                WindowPill::KeyedGroup { positions: 1..3 },
+                WindowPill::LoneWindow { position: 3 },
+                WindowPill::KeyedGroup { positions: 4..6 },
+                WindowPill::LoneWindow { position: 6 },
             ]
         );
     }

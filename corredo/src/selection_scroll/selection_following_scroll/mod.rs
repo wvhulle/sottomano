@@ -230,9 +230,9 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
             self.axis.size_span(content_layout(layout).bounds().size()),
             self.axis.size_span(bounds.size()),
         );
-        let rows_clip = self
-            .edge_fade
-            .clear_of_outline(content_clip, self.axis, hidden_edges);
+        let rows_clip =
+            self.edge_fade
+                .clear_of_outline(content_clip, *viewport, self.axis, hidden_edges);
         renderer.with_layer(rows_clip, |renderer| {
             self.content.as_widget().draw(
                 &tree.children[0],
@@ -244,14 +244,15 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
                 &rows_clip,
             );
         });
+        let faded_area = self.edge_fade.faded_area(bounds, content_clip, self.axis);
         renderer.with_layer(content_clip, |renderer| {
             if hidden_edges.start == EdgeOverflow::Overflowing {
                 self.edge_fade
-                    .draw_on(self.axis.start_edge(), renderer, theme, bounds);
+                    .draw_on(self.axis.start_edge(), renderer, theme, faded_area);
             }
             if hidden_edges.end == EdgeOverflow::Overflowing {
                 self.edge_fade
-                    .draw_on(self.axis.end_edge(), renderer, theme, bounds);
+                    .draw_on(self.axis.end_edge(), renderer, theme, faded_area);
             }
         });
     }

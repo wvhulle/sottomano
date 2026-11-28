@@ -1,3 +1,4 @@
+pub mod blur_clipping;
 mod rounded_corner_rows;
 
 use core::{iter, slice};

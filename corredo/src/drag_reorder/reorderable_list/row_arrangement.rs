@@ -78,7 +78,7 @@ fn row_units(
                 spacing,
             ),
             None => match ungrouped_look {
-                UngroupedSlotLook::RestingTile { .. } => {
+                UngroupedSlotLook::RestingTile { .. } | UngroupedSlotLook::BareTile { .. } => {
                     RowUnit::spaced_slots(unit_start..unit_start + 1, spacing)
                 }
                 UngroupedSlotLook::EdgeBand => {

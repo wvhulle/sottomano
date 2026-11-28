@@ -1,7 +1,10 @@
-use corredo::theming::{LINE_HEIGHT, secondary_text_color, text_color};
+use corredo::theming::{secondary_text_color, text_color};
 use iced::{
     Color, Element, Theme,
-    widget::{Column, Row, Text, text, text::Wrapping},
+    widget::{
+        Column, Row, Text, text,
+        text::{LineHeight, Wrapping},
+    },
 };
 use sottomano_desktop_sources::desktop_windows_apps::window_title_labels::WindowLabel;
 use sottomano_toml_config::Config;
@@ -80,7 +83,7 @@ impl<'label> WindowTitle<'label> {
         text(content.to_owned())
             .font(resolved_font_faces(&self.config.theme.font).regular)
             .size(self.size)
-            .line_height(LINE_HEIGHT)
+            .line_height(LineHeight::default())
             .wrapping(self.wrapping)
             .style(move |theme: &Theme| text::Style {
                 color: Some(color(theme).scale_alpha(opacity)),

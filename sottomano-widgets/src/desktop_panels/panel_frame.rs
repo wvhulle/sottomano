@@ -3,6 +3,7 @@ use core::slice;
 use corredo::theming::{FrameStyle, OutlineTracing, OutlinedSides};
 use iced::{
     Border, Color, Element, Event, Length, Padding, Rectangle, Size, Vector,
+    alignment::Vertical,
     advanced::{
         Clipboard, Layout, Renderer as _, Shell, Widget,
         layout::{Limits, Node},
@@ -33,6 +34,101 @@ pub fn inward_outlined_sides(panel_position: Position) -> OutlinedSides {
         bottom: traced_unless_against(Position::Bottom),
         left: traced_unless_against(Position::Left),
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct PanelGroupFrame {
+    pub frame: FrameStyle,
+    pub outlined_sides: OutlinedSides,
+    pub backdrop_blur: BackdropBlur,
+    pub height_px: f32,
+    pub horizontal_padding_px: f32,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum PanelGroupFrames {
+    SharedStrip,
+    SeparatePills(PanelGroupFrame),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FocusedGroup {
+    At(usize),
+    Absent,
+}
+
+pub struct PanelGroupViews<'view, Message> {
+    pub groups: Vec<Element<'view, Message>>,
+    pub focused_group: FocusedGroup,
+}
+
+impl<'view, Message> From<Vec<Element<'view, Message>>> for PanelGroupViews<'view, Message> {
+    fn from(groups: Vec<Element<'view, Message>>) -> Self {
+        Self {
+            groups,
+            focused_group: FocusedGroup::Absent,
+        }
+    }
+}
+
+impl<'view, Message: 'view> PanelGroupViews<'view, Message> {
+    #[must_use]
+    pub fn map<Mapped: 'view>(
+        self,
+        mapping: impl Fn(Message) -> Mapped + Clone + 'view,
+    ) -> PanelGroupViews<'view, Mapped> {
+        PanelGroupViews {
+            groups: self
+                .groups
+                .into_iter()
+                .map(|group| group.map(mapping.clone()))
+                .collect(),
+            focused_group: self.focused_group,
+        }
+    }
+}
+
+impl<'view, Message> FromIterator<PanelGroupViews<'view, Message>>
+    for PanelGroupViews<'view, Message>
+{
+    fn from_iter<Views: IntoIterator<Item = PanelGroupViews<'view, Message>>>(
+        group_views: Views,
+    ) -> Self {
+        group_views.into_iter().fold(
+            Self {
+                groups: Vec::new(),
+                focused_group: FocusedGroup::Absent,
+            },
+            |mut combined, appended| {
+                let offset = combined.groups.len();
+                combined.focused_group = match (combined.focused_group, appended.focused_group) {
+                    (FocusedGroup::At(position), _) => FocusedGroup::At(position),
+                    (FocusedGroup::Absent, FocusedGroup::At(position)) => {
+                        FocusedGroup::At(offset + position)
+                    }
+                    (FocusedGroup::Absent, FocusedGroup::Absent) => FocusedGroup::Absent,
+                };
+                combined.groups.extend(appended.groups);
+                combined
+            },
+        )
+    }
+}
+
+pub fn framed_panel_group<'view, Message: 'view>(
+    content: impl Into<Element<'view, Message>>,
+    group_frame: &PanelGroupFrame,
+) -> Element<'view, Message> {
+    panel_frame(
+        container(content)
+            .height(Length::Fixed(group_frame.height_px))
+            .align_y(Vertical::Center)
+            .padding([0.0, group_frame.horizontal_padding_px]),
+        group_frame.frame,
+    )
+    .outlined_sides(group_frame.outlined_sides)
+    .backdrop_blur(group_frame.backdrop_blur)
+    .into()
 }
 
 pub fn panel_frame<'view, Message>(
@@ -116,12 +212,16 @@ impl<Message> PanelFrame<'_, Message> {
         renderer: &mut iced::Renderer,
         outline: Border,
         bounds: Rectangle,
+        viewport: &Rectangle,
         radius: Radius,
     ) {
         if outline.width <= 0.0 {
             return;
         }
-        renderer.with_layer(bounds, |renderer| {
+        let Some(visible_bounds) = bounds.intersection(viewport) else {
+            return;
+        };
+        renderer.with_layer(visible_bounds, |renderer| {
             renderer.fill_quad(
                 renderer::Quad {
                     bounds: self
@@ -196,7 +296,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for PanelFrame<'_, Me
             cursor,
             viewport,
         );
-        self.draw_outline(renderer, resolved_frame.border, bounds, radius);
+        self.draw_outline(renderer, resolved_frame.border, bounds, viewport, radius);
     }
 
     fn operate(

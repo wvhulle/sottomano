@@ -27,7 +27,7 @@ use window_list::{WindowList, WindowListInteraction, WindowListMessage};
 
 use crate::{
     clock::Clock,
-    desktop_panels::panel_slot_drag::PanelSlotContext,
+    desktop_panels::{panel_frame::PanelGroupViews, panel_slot_drag::PanelSlotContext},
     group_indicators::indicator_group_content::GroupEvent,
     hover_cards::{HoverTarget, PressAction, hover_card_body::Section},
     icon_catalog::window_icons::WindowAssets,
@@ -189,6 +189,23 @@ impl OutputWindows {
                         GroupEvent::from(OutputWindowsInteraction::WindowList(interaction))
                     }
                 })
+            })
+    }
+
+    #[must_use]
+    pub fn pill_views<'view>(
+        &'view self,
+        compositor: &workspace_window_snapshot::Snapshot,
+        icons: WindowAssets<'view>,
+        audio: Option<&HashMap<i32, WindowAudio>>,
+        output: &str,
+        slot_context: PanelSlotContext<'view>,
+    ) -> PanelGroupViews<'view, GroupEvent> {
+        self.window_list
+            .pill_views(compositor, icons, audio, output, slot_context)
+            .map(|interaction| match interaction {
+                WindowListInteraction::HoverCard(hover_card) => GroupEvent::from(hover_card),
+                interaction => GroupEvent::from(OutputWindowsInteraction::WindowList(interaction)),
             })
     }
 }
