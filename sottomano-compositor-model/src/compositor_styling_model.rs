@@ -123,10 +123,10 @@ pub struct EdgeShadowGeometry {
 }
 
 pub const PANEL_EDGE_SHADOW: EdgeShadowGeometry = EdgeShadowGeometry {
-    softness_px: 27.0,
-    spread_px: 25.0,
-    lift_px: 3.0,
-    alpha: 0x60,
+    softness_px: 40.0,
+    spread_px: 10.0,
+    lift_px: 0.0,
+    alpha: 0xff,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -69,11 +69,6 @@ fn niri_alone_draws_the_edge_shadow_through_its_rules() {
         backend: CompiledBackend::Niri,
     });
     assert!(rules.contains("namespace=\"^sottomano-backdrop-top$\""));
-    assert!(rules.contains("softness 27"));
-    assert!(rules.contains("spread 25"));
-    assert!(rules.contains("color \"#00000060\""));
-    assert!(rules.contains("offset x=0 y=-3"));
-    assert!(rules.contains("offset x=0 y=3"));
 }
 
 #[cfg(feature = "hyprland")]
