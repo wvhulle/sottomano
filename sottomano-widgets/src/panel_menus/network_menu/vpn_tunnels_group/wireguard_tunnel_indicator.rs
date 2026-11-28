@@ -8,7 +8,7 @@ use sottomano_desktop_sources::network_connectivity::{
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{WireguardTunnelsBusRequest, WireguardTunnelsGroup, WireguardTunnelsInteraction};
+use super::{VpnTunnelsBusRequest, VpnTunnelsGroup, VpnTunnelsInteraction};
 use crate::{
     glyph_icons::{
         icon_glyph::IconGlyph,
@@ -294,7 +294,7 @@ pub(super) fn tunnel_hover_card(tunnel: &Tunnel) -> Vec<Section> {
     }
 }
 
-pub fn tunnel_address_sections(tunnel_address: &TunnelAddress) -> Vec<Section> {
+fn tunnel_address_sections(tunnel_address: &TunnelAddress) -> Vec<Section> {
     let address_entries = match tunnel_address {
         TunnelAddress::Assigned(tunnel_ip) => vec![LabeledValue::new("IP", tunnel_ip.as_str())],
         TunnelAddress::Unassigned => Vec::new(),
@@ -302,11 +302,11 @@ pub fn tunnel_address_sections(tunnel_address: &TunnelAddress) -> Vec<Section> {
     vec![Section::new("Addresses", dictionary_table(address_entries))]
 }
 
-impl WireguardTunnelsGroup {
+impl VpnTunnelsGroup {
     pub(super) fn tunnel_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.listed_tunnels()
             .map(move |tunnel| {
-                wireguard_tunnel_indicator(tunnel, WireguardTunnelsInteraction::SwitchTunnel)
+                wireguard_tunnel_indicator(tunnel, VpnTunnelsInteraction::SwitchConnection)
                     .with_hover_card(Box::new(move |_| {
                         let mut sections =
                             self.wireguard.hover_card_with(tunnel_hover_card(tunnel));
@@ -317,15 +317,13 @@ impl WireguardTunnelsGroup {
                         sections
                     }))
                     .fetching_on_hover(
-                        WireguardTunnelsInteraction::OnBuses(
-                            WireguardTunnelsBusRequest::StartTunnelAddressFetch(
-                                tunnel.interface.clone(),
-                            ),
+                        VpnTunnelsInteraction::OnBuses(
+                            VpnTunnelsBusRequest::StartTunnelAddressFetch(tunnel.interface.clone()),
                         ),
-                        WireguardTunnelsInteraction::StopHoverFetches,
+                        VpnTunnelsInteraction::StopHoverFetches,
                     )
-                    .refreshed_by(WireguardTunnelsInteraction::OnBuses(
-                        WireguardTunnelsBusRequest::Refresh,
+                    .refreshed_by(VpnTunnelsInteraction::OnBuses(
+                        VpnTunnelsBusRequest::RefreshWireguard,
                     ))
             })
             .collect()

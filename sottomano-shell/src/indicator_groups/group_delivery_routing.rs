@@ -140,16 +140,11 @@ impl ShellIndicatorGroups {
                 .tailnet_group
                 .update(delivery, clock)
                 .map(Message::Tailnet),
-            Message::WireguardTunnels(delivery) => menus
+            Message::VpnTunnels(delivery) => menus
                 .network
-                .wireguard_tunnels_group
+                .vpn_tunnels_group
                 .update(delivery, clock)
-                .map(Message::WireguardTunnels),
-            Message::NetworkManagerVpns(delivery) => menus
-                .network
-                .network_manager_vpn_group
-                .update(delivery, clock)
-                .map(Message::NetworkManagerVpns),
+                .map(Message::VpnTunnels),
             Message::SystemdManager(delivery) => menus
                 .services
                 .systemd_manager_group

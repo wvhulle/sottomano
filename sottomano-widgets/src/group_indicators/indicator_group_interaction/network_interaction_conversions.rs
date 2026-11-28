@@ -6,11 +6,9 @@ use crate::panel_menus::{
     network_menu::{
         bluetooth_adapters_group::BluetoothInteraction,
         ethernet_ports_group::EthernetPortsInteraction,
-        mobile_modems_group::MobileModemsInteraction,
-        network_manager_vpn_group::NetworkManagerVpnInteraction,
-        reachability_group::ReachabilityInteraction, tailnet_group::TailnetInteraction,
+        mobile_modems_group::MobileModemsInteraction, reachability_group::ReachabilityInteraction,
+        tailnet_group::TailnetInteraction, vpn_tunnels_group::VpnTunnelsInteraction,
         wifi_adapters_group::WifiAdaptersInteraction,
-        wireguard_tunnels_group::WireguardTunnelsInteraction,
     },
 };
 
@@ -26,15 +24,9 @@ impl From<TailnetInteraction> for IndicatorGroupInteraction {
     }
 }
 
-impl From<WireguardTunnelsInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: WireguardTunnelsInteraction) -> Self {
-        IndicatorGroupInteraction::WireguardTunnels(interaction)
-    }
-}
-
-impl From<NetworkManagerVpnInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: NetworkManagerVpnInteraction) -> Self {
-        IndicatorGroupInteraction::NetworkManagerVpns(interaction)
+impl From<VpnTunnelsInteraction> for IndicatorGroupInteraction {
+    fn from(interaction: VpnTunnelsInteraction) -> Self {
+        IndicatorGroupInteraction::VpnTunnels(interaction)
     }
 }
 

@@ -48,15 +48,9 @@ pub(super) const TOUR_NETWORK: Demo = Demo {
             IndicatorGroupFamily::Tailnet,
             "Exit via home-server",
         )),
-        Step::PressText("WireGuard"),
-        Step::Press(indicator_row(
-            IndicatorGroupFamily::WireguardTunnels,
-            "wg-lab",
-        )),
-        Step::Hover(indicator_row(
-            IndicatorGroupFamily::WireguardTunnels,
-            "wg-lab",
-        )),
+        Step::PressText("VPN"),
+        Step::Press(indicator_row(IndicatorGroupFamily::VpnTunnels, "wg-lab")),
+        Step::Hover(indicator_row(IndicatorGroupFamily::VpnTunnels, "wg-lab")),
     ],
 };
 

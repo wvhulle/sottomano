@@ -34,9 +34,7 @@ use sottomano_widgets::{
             audio_group::AudioGroup, media_group::MediaGroup,
             voice_dictation_group::VoiceDictationGroup,
         },
-        network_menu::{
-            tailnet_group::TailnetGroup, wireguard_tunnels_group::WireguardTunnelsGroup,
-        },
+        network_menu::{tailnet_group::TailnetGroup, vpn_tunnels_group::VpnTunnelsGroup},
         services_menu::{ci_runs_group::CiRunsGroup, claude_usage_group::ClaudeUsageGroup},
         session_menu::{
             idle_pause_groups::IdlePauseGroups, login_session_group::LoginSessionGroup,
@@ -132,7 +130,7 @@ pub enum ShowcasedGroup {
     MicrovmGuests(Box<MicrovmGuestsGroup>),
     CiRuns(Box<CiRunsGroup>),
     Tailnet(Box<TailnetGroup>),
-    WireguardTunnels(Box<WireguardTunnelsGroup>),
+    VpnTunnels(Box<VpnTunnelsGroup>),
     LoginSession(Box<LoginSessionGroup>),
     SessionFocus(Box<SessionFocusGroup>),
     BottomPanel(Box<ShowcasedDesktopSession>),
@@ -212,7 +210,7 @@ impl ShowcasedGroup {
             | ShowcasedGroup::MicrovmGuests(_)
             | ShowcasedGroup::CiRuns(_)
             | ShowcasedGroup::Tailnet(_)
-            | ShowcasedGroup::WireguardTunnels(_)
+            | ShowcasedGroup::VpnTunnels(_)
             | ShowcasedGroup::Toasts(_) => Position::Top,
             ShowcasedGroup::MenuMembers(groups) => groups
                 .first()
@@ -354,7 +352,7 @@ impl ShowcasedGroup {
             | ShowcasedGroup::MicrovmGuests(_)
             | ShowcasedGroup::CiRuns(_)
             | ShowcasedGroup::Tailnet(_)
-            | ShowcasedGroup::WireguardTunnels(_)
+            | ShowcasedGroup::VpnTunnels(_)
             | ShowcasedGroup::LoginSession(_)
             | ShowcasedGroup::MenuMembers(_)
             | ShowcasedGroup::ShellSettings(_)

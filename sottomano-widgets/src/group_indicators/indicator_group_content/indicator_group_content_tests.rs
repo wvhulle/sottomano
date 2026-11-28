@@ -71,9 +71,9 @@ fn an_indicator_card_lists_the_current_press() {
     let expansion = IndicatorGroupExpansion::default();
     let group_pressing = |description| {
         IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::NetworkManagerVpns,
+            IndicatorGroupFamily::VpnTunnels,
             GroupIndicator::glyph_only(
-                IndicatorGroupFamily::NetworkManagerVpns.title(),
+                IndicatorGroupFamily::VpnTunnels.title(),
                 IconGlyph::default(),
                 IndicatorState::Idle,
             ),
@@ -87,7 +87,7 @@ fn an_indicator_card_lists_the_current_press() {
         )
     };
     let indicator_key = IndicatorKey {
-        group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::NetworkManagerVpns),
+        group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::VpnTunnels),
         name: "Shown state reading".into(),
     };
     let listed_actions = |description| {

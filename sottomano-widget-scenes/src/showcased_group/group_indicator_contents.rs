@@ -26,7 +26,7 @@ impl ShowcasedGroup {
                 group.group_content(&config.panel_menus.agenda.caldav, clock, locale)
             }
             ShowcasedGroup::Tailnet(group) => group.group_content(clock),
-            ShowcasedGroup::WireguardTunnels(group) => group.group_content(),
+            ShowcasedGroup::VpnTunnels(group) => group.group_content(),
             ShowcasedGroup::LoginSession(group) => group.group_content(),
             ShowcasedGroup::SessionFocus(group) => group.group_content(config, clock),
             ShowcasedGroup::AppearancePresets(presets) => {

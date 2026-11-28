@@ -274,20 +274,9 @@ impl ShellIndicatorGroups {
                 .map(Message::Tailnet),
             menus
                 .network
-                .wireguard_tunnels_group
-                .subscription(
-                    buses,
-                    &source_demand(IndicatorGroupFamily::WireguardTunnels),
-                )
-                .map(Message::WireguardTunnels),
-            menus
-                .network
-                .network_manager_vpn_group
-                .subscription(
-                    buses,
-                    &source_demand(IndicatorGroupFamily::NetworkManagerVpns),
-                )
-                .map(Message::NetworkManagerVpns),
+                .vpn_tunnels_group
+                .subscription(buses, &source_demand(IndicatorGroupFamily::VpnTunnels))
+                .map(Message::VpnTunnels),
             menus
                 .network
                 .wifi_adapters_group

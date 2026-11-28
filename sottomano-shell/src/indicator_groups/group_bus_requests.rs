@@ -9,10 +9,7 @@ use sottomano_widgets::{
             color_temperature_group::ColorTemperatureGroup, monitor_group::MonitorGroup,
         },
         media_menu::voice_dictation_group::VoiceDictationGroup,
-        network_menu::{
-            network_manager_vpn_group::NetworkManagerVpnGroup,
-            reachability_group::ReachabilityGroup,
-        },
+        network_menu::reachability_group::ReachabilityGroup,
     },
 };
 
@@ -77,15 +74,12 @@ impl ShellIndicatorGroups {
                 .tailnet_group
                 .on_buses(request, config, buses, clock)
                 .map(Message::Tailnet),
-            IndicatorGroupBusRequest::WireguardTunnels(request) => self
+            IndicatorGroupBusRequest::VpnTunnels(request) => self
                 .panel_menus
                 .network
-                .wireguard_tunnels_group
+                .vpn_tunnels_group
                 .on_buses(request, config, buses, clock)
-                .map(Message::WireguardTunnels),
-            IndicatorGroupBusRequest::NetworkManagerVpns(request) => {
-                NetworkManagerVpnGroup::on_buses(request, buses).map(Message::NetworkManagerVpns)
-            }
+                .map(Message::VpnTunnels),
             IndicatorGroupBusRequest::WifiAdapters(request) => self
                 .panel_menus
                 .network

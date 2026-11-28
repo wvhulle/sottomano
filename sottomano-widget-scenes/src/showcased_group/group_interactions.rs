@@ -71,8 +71,8 @@ impl ShowcasedGroup {
                 let _ = group.interact(expansion);
             }
             (
-                ShowcasedGroup::WireguardTunnels(group),
-                IndicatorGroupInteraction::WireguardTunnels(interaction),
+                ShowcasedGroup::VpnTunnels(group),
+                IndicatorGroupInteraction::VpnTunnels(interaction),
             ) => {
                 let _ = group.interact(interaction);
             }

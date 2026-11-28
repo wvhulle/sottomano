@@ -14,9 +14,8 @@ use sottomano_desktop_sources::{
 };
 use sottomano_widgets::{
     clock::Clock,
-    panel_menus::network_menu::wireguard_tunnels_group::{
-        WireguardTunnelsBusRequest, WireguardTunnelsGroup, WireguardTunnelsInteraction,
-        WireguardTunnelsMessage,
+    panel_menus::network_menu::vpn_tunnels_group::{
+        VpnTunnelsBusRequest, VpnTunnelsGroup, VpnTunnelsInteraction, VpnTunnelsMessage,
     },
 };
 use zbus::zvariant::OwnedObjectPath;
@@ -27,9 +26,9 @@ pub const HOME_SERVER_TUNNEL_NAME: &str = "wg-home";
 const LAB_TUNNEL_NAME: &str = "wg-lab";
 
 pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut tunnels_group = WireguardTunnelsGroup::default();
+    let mut tunnels_group = VpnTunnelsGroup::default();
     let _ = tunnels_group.update(tunnels_delivered(LabTunnelLink::Disconnected), clock);
-    ShowcasedGroup::WireguardTunnels(Box::new(tunnels_group))
+    ShowcasedGroup::VpnTunnels(Box::new(tunnels_group))
 }
 
 #[derive(Clone, Copy)]
@@ -38,8 +37,8 @@ enum LabTunnelLink {
     Connected,
 }
 
-fn tunnels_delivered(lab_link: LabTunnelLink) -> WireguardTunnelsMessage {
-    WireguardTunnelsMessage::Wireguard(SnapshotDelivery::fixture_delivered(
+fn tunnels_delivered(lab_link: LabTunnelLink) -> VpnTunnelsMessage {
+    VpnTunnelsMessage::Wireguard(SnapshotDelivery::fixture_delivered(
         Ok(Wireguard {
             tunnels: vec![home_wireguard_server(), lab_wireguard_tunnel(lab_link)],
         }),
@@ -47,12 +46,12 @@ fn tunnels_delivered(lab_link: LabTunnelLink) -> WireguardTunnelsMessage {
     ))
 }
 
-pub fn on_press(pressed_switch: &WireguardTunnelsInteraction) -> Vec<WireguardTunnelsMessage> {
+pub fn on_press(pressed_switch: &VpnTunnelsInteraction) -> Vec<VpnTunnelsMessage> {
     let lab_link = match pressed_switch {
-        WireguardTunnelsInteraction::SwitchTunnel(NmConnectionSwitch::Connect(_)) => {
+        VpnTunnelsInteraction::SwitchConnection(NmConnectionSwitch::Connect(_)) => {
             LabTunnelLink::Connected
         }
-        WireguardTunnelsInteraction::SwitchTunnel(NmConnectionSwitch::Disconnect(_)) => {
+        VpnTunnelsInteraction::SwitchConnection(NmConnectionSwitch::Disconnect(_)) => {
             LabTunnelLink::Disconnected
         }
         _ => return Vec::new(),
@@ -133,10 +132,9 @@ fn home_wireguard_server() -> Tunnel {
     }
 }
 
-pub fn on_hover(started_fetch: &WireguardTunnelsInteraction) -> Vec<WireguardTunnelsMessage> {
-    let WireguardTunnelsInteraction::OnBuses(WireguardTunnelsBusRequest::StartTunnelAddressFetch(
-        interface,
-    )) = started_fetch
+pub fn on_hover(started_fetch: &VpnTunnelsInteraction) -> Vec<VpnTunnelsMessage> {
+    let VpnTunnelsInteraction::OnBuses(VpnTunnelsBusRequest::StartTunnelAddressFetch(interface)) =
+        started_fetch
     else {
         return Vec::new();
     };
@@ -145,7 +143,7 @@ pub fn on_hover(started_fetch: &WireguardTunnelsInteraction) -> Vec<WireguardTun
         LAB_TUNNEL_NAME => "10.42.0.7/24",
         _ => return Vec::new(),
     };
-    vec![WireguardTunnelsMessage::TunnelAddressFetched(
+    vec![VpnTunnelsMessage::TunnelAddressFetched(
         SnapshotDelivery::single_read(Ok(TunnelAddress::Assigned(tunnel_ip.to_owned()))),
     )]
 }

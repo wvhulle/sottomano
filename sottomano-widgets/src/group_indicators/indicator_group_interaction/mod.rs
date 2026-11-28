@@ -48,13 +48,10 @@ use crate::{
             bluetooth_adapters_group::BluetoothInteraction,
             ethernet_ports_group::{EthernetPortsBusRequest, EthernetPortsInteraction},
             mobile_modems_group::MobileModemsInteraction,
-            network_manager_vpn_group::{
-                NetworkManagerVpnBusRequest, NetworkManagerVpnInteraction,
-            },
             reachability_group::{ReachabilityBusRequest, ReachabilityInteraction},
             tailnet_group::{TailnetBusRequest, TailnetInteraction},
+            vpn_tunnels_group::{VpnTunnelsBusRequest, VpnTunnelsInteraction},
             wifi_adapters_group::{WifiAdaptersBusRequest, WifiAdaptersInteraction},
-            wireguard_tunnels_group::{WireguardTunnelsBusRequest, WireguardTunnelsInteraction},
         },
         services_menu::{
             ci_runs_group::CiRunsInteraction,
@@ -124,8 +121,7 @@ pub enum IndicatorGroupInteraction {
     PendingUpgrades(PendingUpgradesInteraction),
     Reachability(ReachabilityInteraction),
     Tailnet(TailnetInteraction),
-    WireguardTunnels(WireguardTunnelsInteraction),
-    NetworkManagerVpns(NetworkManagerVpnInteraction),
+    VpnTunnels(VpnTunnelsInteraction),
     WifiAdapters(WifiAdaptersInteraction),
     MobileModems(MobileModemsInteraction),
     SteamDownloads(SteamDownloadsInteraction),
@@ -309,8 +305,7 @@ pub enum IndicatorGroupBusRequest {
     VoiceDictation(VoiceDictationBusRequest),
     Reachability(ReachabilityBusRequest),
     Tailnet(TailnetBusRequest),
-    WireguardTunnels(WireguardTunnelsBusRequest),
-    NetworkManagerVpns(NetworkManagerVpnBusRequest),
+    VpnTunnels(VpnTunnelsBusRequest),
     WifiAdapters(WifiAdaptersBusRequest),
     EthernetPorts(EthernetPortsBusRequest),
     Monitor(MonitorBusRequest),
@@ -349,12 +344,9 @@ impl TryFrom<IndicatorGroupInteraction> for IndicatorGroupBusRequest {
             IndicatorGroupInteraction::Tailnet(TailnetInteraction::OnBuses(request)) => {
                 Ok(Self::Tailnet(request))
             }
-            IndicatorGroupInteraction::WireguardTunnels(WireguardTunnelsInteraction::OnBuses(
-                request,
-            )) => Ok(Self::WireguardTunnels(request)),
-            IndicatorGroupInteraction::NetworkManagerVpns(
-                NetworkManagerVpnInteraction::OnBuses(request),
-            ) => Ok(Self::NetworkManagerVpns(request)),
+            IndicatorGroupInteraction::VpnTunnels(VpnTunnelsInteraction::OnBuses(request)) => {
+                Ok(Self::VpnTunnels(request))
+            }
             IndicatorGroupInteraction::WifiAdapters(WifiAdaptersInteraction::OnBuses(request)) => {
                 Ok(Self::WifiAdapters(request))
             }

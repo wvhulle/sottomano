@@ -56,11 +56,9 @@ use sottomano_widgets::{
         },
         network_menu::{
             bluetooth_adapters_group::BluetoothMessage, ethernet_ports_group::EthernetPortsMessage,
-            mobile_modems_group::MobileModemsMessage,
-            network_manager_vpn_group::NetworkManagerVpnMessage,
-            reachability_group::ReachabilityMessage, tailnet_group::TailnetMessage,
+            mobile_modems_group::MobileModemsMessage, reachability_group::ReachabilityMessage,
+            tailnet_group::TailnetMessage, vpn_tunnels_group::VpnTunnelsMessage,
             wifi_adapters_group::WifiAdaptersMessage,
-            wireguard_tunnels_group::WireguardTunnelsMessage,
         },
         services_menu::{
             ci_runs_group::CiRunsMessage, claude_usage_group::ClaudeUsageMessage,
@@ -136,8 +134,7 @@ pub enum Message {
     PendingUpgrades(PendingUpgradesMessage),
     Reachability(ReachabilityMessage),
     Tailnet(TailnetMessage),
-    WireguardTunnels(WireguardTunnelsMessage),
-    NetworkManagerVpns(NetworkManagerVpnMessage),
+    VpnTunnels(VpnTunnelsMessage),
     WifiAdapters(WifiAdaptersMessage),
     MobileModems(MobileModemsMessage),
     SteamDownloads(SteamDownloadsMessage),

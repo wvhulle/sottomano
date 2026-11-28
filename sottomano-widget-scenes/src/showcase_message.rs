@@ -25,9 +25,7 @@ use sottomano_widgets::{
             audio_group::AudioMessage, media_group::MediaMessage,
             voice_dictation_group::VoiceDictationMessage,
         },
-        network_menu::{
-            tailnet_group::TailnetMessage, wireguard_tunnels_group::WireguardTunnelsMessage,
-        },
+        network_menu::{tailnet_group::TailnetMessage, vpn_tunnels_group::VpnTunnelsMessage},
         services_menu::{ci_runs_group::CiRunsMessage, claude_usage_group::ClaudeUsageMessage},
         session_menu::{
             idle_pause_groups::IdlePauseMessage, login_session_group::LoginSessionMessage,
@@ -82,7 +80,7 @@ pub enum ShowcaseMessage {
     MicrovmGuests(MicrovmGuestsMessage),
     CiRuns(CiRunsMessage),
     Tailnet(TailnetMessage),
-    WireguardTunnels(WireguardTunnelsMessage),
+    VpnTunnels(VpnTunnelsMessage),
     LoginSession(LoginSessionMessage),
     OutputWindows(OutputWindowsMessage),
     GroupMenuState(GroupMenuMessage),

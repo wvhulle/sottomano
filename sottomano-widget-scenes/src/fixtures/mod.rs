@@ -68,11 +68,11 @@ pub mod virtual_machines;
 pub mod virtualbox_machines;
 pub mod vmware_machines;
 pub mod voice_dictation;
+pub mod vpn_tunnels;
 pub mod wallpaper;
 pub mod waydroid_container;
 pub mod weather;
 pub mod window_menu_bar;
-pub mod wireguard_tunnels;
 
 #[must_use]
 pub fn press_replies(
@@ -84,12 +84,10 @@ pub fn press_replies(
             .into_iter()
             .map(ShowcaseMessage::Tailnet)
             .collect(),
-        IndicatorGroupInteraction::WireguardTunnels(interaction) => {
-            wireguard_tunnels::on_press(interaction)
-                .into_iter()
-                .map(ShowcaseMessage::WireguardTunnels)
-                .collect()
-        }
+        IndicatorGroupInteraction::VpnTunnels(interaction) => vpn_tunnels::on_press(interaction)
+            .into_iter()
+            .map(ShowcaseMessage::VpnTunnels)
+            .collect(),
         IndicatorGroupInteraction::PodmanEngines(interaction) => {
             podman_engines::on_press(interaction, clock)
                 .into_iter()
@@ -121,12 +119,10 @@ pub fn hover_fetch_replies(started_fetch: &IndicatorGroupInteraction) -> Vec<Sho
             .into_iter()
             .map(ShowcaseMessage::Tailnet)
             .collect(),
-        IndicatorGroupInteraction::WireguardTunnels(interaction) => {
-            wireguard_tunnels::on_hover(interaction)
-                .into_iter()
-                .map(ShowcaseMessage::WireguardTunnels)
-                .collect()
-        }
+        IndicatorGroupInteraction::VpnTunnels(interaction) => vpn_tunnels::on_hover(interaction)
+            .into_iter()
+            .map(ShowcaseMessage::VpnTunnels)
+            .collect(),
         IndicatorGroupInteraction::SteamGames(interaction) => steam_client::on_hover(interaction)
             .into_iter()
             .map(ShowcaseMessage::SteamGames)

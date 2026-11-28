@@ -71,12 +71,11 @@ pub enum IndicatorGroupFamily {
     VirtualMachines,
     VmwareMachines,
     VoiceDictation,
-    NetworkManagerVpns,
+    VpnTunnels,
     Wallpaper,
     WaydroidContainer,
     Weather,
     WifiAdapters,
-    WireguardTunnels,
 }
 
 impl IndicatorGroupFamily {
@@ -143,11 +142,10 @@ impl IndicatorGroupFamily {
             IndicatorGroupFamily::Tray => "Tray",
             IndicatorGroupFamily::WindowMenuBarSwitch => "Menu bar",
             IndicatorGroupFamily::VoiceDictation => "Voice dictation",
-            IndicatorGroupFamily::NetworkManagerVpns => "VPN",
+            IndicatorGroupFamily::VpnTunnels => "VPN",
             IndicatorGroupFamily::Wallpaper => "Wallpaper",
             IndicatorGroupFamily::Weather => "Weather",
             IndicatorGroupFamily::WifiAdapters => "Wi-Fi",
-            IndicatorGroupFamily::WireguardTunnels => "WireGuard",
         }
     }
 }

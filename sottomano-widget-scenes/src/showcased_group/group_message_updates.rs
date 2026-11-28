@@ -53,10 +53,7 @@ impl ShowcasedGroup {
             (ShowcasedGroup::Caldav(group), ShowcaseMessage::Caldav(delivery)) => {
                 let _ = group.update(delivery, clock);
             }
-            (
-                ShowcasedGroup::WireguardTunnels(group),
-                ShowcaseMessage::WireguardTunnels(delivery),
-            ) => {
+            (ShowcasedGroup::VpnTunnels(group), ShowcaseMessage::VpnTunnels(delivery)) => {
                 let _ = group.update(delivery, clock);
             }
             (ShowcasedGroup::Tailnet(group), ShowcaseMessage::Tailnet(delivery)) => {

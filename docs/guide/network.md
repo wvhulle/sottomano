@@ -74,14 +74,9 @@ One group per adapter.
 | Offer as exit node | switch: offer this machine as an exit node | |
 | Policy file | | SSH and administration rules |
 
-## WireGuard
-
-| Indicator | Press | Popup |
-|---|---|---|
-| One row per tunnel | switch: connect or disconnect | peers, handshakes and traffic |
-
 ## VPN
 
 | Indicator | Press | Popup |
 |---|---|---|
-| One row per NetworkManager VPN | switch: connect or disconnect | connection and banner |
+| One row per WireGuard tunnel | switch: connect or disconnect | peers, handshakes and traffic |
+| One row per NetworkManager VPN plugin connection (OpenVPN, OpenConnect, …) | switch: connect or disconnect | connection and banner |

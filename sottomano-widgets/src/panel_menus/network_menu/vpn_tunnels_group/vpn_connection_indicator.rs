@@ -6,7 +6,7 @@ use sottomano_desktop_sources::network_connectivity::{
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{NetworkManagerVpnBusRequest, NetworkManagerVpnGroup, NetworkManagerVpnInteraction};
+use super::{VpnTunnelsBusRequest, VpnTunnelsGroup, VpnTunnelsInteraction};
 use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
@@ -17,7 +17,7 @@ use crate::{
     widgets::value_cells::LabeledValue,
 };
 
-pub fn vpn_connection_indicator(connection: &VpnConnection) -> GroupIndicator<'_> {
+fn vpn_connection_indicator(connection: &VpnConnection) -> GroupIndicator<'_> {
     let state = match &connection.activity {
         VpnActivity::Inactive => IndicatorState::Off,
         VpnActivity::Active(tunnel) => match tunnel.vpn_state {
@@ -38,7 +38,7 @@ pub fn vpn_connection_indicator(connection: &VpnConnection) -> GroupIndicator<'_
     .with_hover_card(Box::new(move |_| vpn_connection_hover_card(connection)))
 }
 
-pub fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
+fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
     let mut connection_entries = vec![LabeledValue::new(
         connection.name.as_str(),
         connection.protocol_label(),
@@ -80,7 +80,7 @@ pub fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
     ]
 }
 
-impl NetworkManagerVpnGroup {
+impl VpnTunnelsGroup {
     pub(super) fn vpn_connection_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.vpn_connections()
             .iter()
@@ -103,14 +103,14 @@ impl NetworkManagerVpnGroup {
                     NmConnectionSwitch::Connect(_) => "connect the VPN",
                     NmConnectionSwitch::Disconnect(_) => "disconnect the VPN",
                 },
-                NetworkManagerVpnInteraction::SwitchVpn(vpn_switch),
+                VpnTunnelsInteraction::SwitchConnection(vpn_switch),
             )
             .with_hover_card(Box::new(move |_| {
                 self.network_manager_vpns
                     .hover_card_with(vpn_connection_hover_card(vpn_connection))
             }))
-            .refreshed_by(NetworkManagerVpnInteraction::OnBuses(
-                NetworkManagerVpnBusRequest::Refresh,
+            .refreshed_by(VpnTunnelsInteraction::OnBuses(
+                VpnTunnelsBusRequest::RefreshPluginVpns,
             ))
     }
 }

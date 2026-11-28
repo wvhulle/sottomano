@@ -4,8 +4,8 @@ use crate::{
     fixtures::{
         audio, caldav, ci_runner_tasks, claude_usage, compute, dark_mode, docker_engines,
         idle_lock, incus_instances, location, login_session, media, memory_board,
-        nspawn_containers, podman_engines, tailnet, virtual_machines, voice_dictation, weather,
-        wireguard_tunnels,
+        nspawn_containers, podman_engines, tailnet, virtual_machines, voice_dictation, vpn_tunnels,
+        weather,
     },
     showcase_message::ShowcaseMessage,
     showcased_group::ShowcasedGroup,
@@ -38,7 +38,7 @@ pub fn hardware_menu_live(clock: Clock) -> Vec<ShowcaseMessage> {
 }
 
 pub fn network_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![tailnet::group(clock), wireguard_tunnels::group(clock)])
+    ShowcasedGroup::MenuMembers(vec![tailnet::group(clock), vpn_tunnels::group(clock)])
 }
 
 pub fn virtualization_group_menu(clock: Clock) -> ShowcasedGroup {

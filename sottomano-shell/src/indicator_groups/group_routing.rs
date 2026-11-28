@@ -175,16 +175,11 @@ impl ShellIndicatorGroups {
                 .tailnet_group
                 .interact(interaction, config, clock)
                 .map(Message::Tailnet),
-            IndicatorGroupInteraction::WireguardTunnels(interaction) => menus
+            IndicatorGroupInteraction::VpnTunnels(interaction) => menus
                 .network
-                .wireguard_tunnels_group
+                .vpn_tunnels_group
                 .interact(interaction)
-                .map(Message::WireguardTunnels),
-            IndicatorGroupInteraction::NetworkManagerVpns(interaction) => menus
-                .network
-                .network_manager_vpn_group
-                .interact(interaction)
-                .map(Message::NetworkManagerVpns),
+                .map(Message::VpnTunnels),
             IndicatorGroupInteraction::SessionFocus(message) => menus
                 .agenda
                 .session_focus_group
