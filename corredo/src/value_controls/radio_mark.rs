@@ -9,7 +9,9 @@ use iced::{
     mouse::Cursor,
 };
 
-use super::toggle_switch::{SwitchResponse, TogglePosition, knob_color, track_color};
+use super::toggle_switch::{
+    SwitchResponse, TogglePosition, knob_color, track_color, track_outline,
+};
 use crate::quad_shapes::{CircleQuad, QuadOutline};
 
 const DEFAULT_MARK_SIZE_PX: f32 = 16.0;
@@ -72,7 +74,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for RadioMark {
         CircleQuad { centre, radius }.draw(
             renderer,
             track_color(theme, self.toggle_position, self.response),
-            QuadOutline::NONE,
+            track_outline(theme, self.toggle_position),
         );
         if self.toggle_position == TogglePosition::On {
             CircleQuad {

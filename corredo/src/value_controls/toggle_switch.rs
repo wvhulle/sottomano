@@ -3,9 +3,12 @@ use iced::{
     widget::{toggler, toggler::Status},
 };
 
-use crate::theming::{
-    background_strong_color, background_weak_color, primary_color, primary_weak_color,
-    secondary_text_color, text_color,
+use crate::{
+    quad_shapes::QuadOutline,
+    theming::{
+        OUTLINE_WIDTH_PX, background_strong_color, background_weak_color, primary_color,
+        primary_weak_color, secondary_text_color, text_color,
+    },
 };
 
 const DEFAULT_SWITCH_SIZE_PX: f32 = 16.0;
@@ -79,10 +82,13 @@ fn switch_style(
     opacity: f32,
 ) -> toggler::Style {
     let knob_color = knob_color(theme, response);
+    let track_outline = track_outline(theme, toggle_position);
     toggler::Style {
         background: track_color(theme, toggle_position, response)
             .scale_alpha(opacity)
             .into(),
+        background_border_width: track_outline.width,
+        background_border_color: track_outline.color.scale_alpha(opacity),
         foreground: knob_color.scale_alpha(opacity).into(),
         ..toggler::default(
             theme,
@@ -113,6 +119,16 @@ pub(super) fn track_color(
         SwitchResponse::Inert => match toggle_position {
             TogglePosition::On => primary_weak_color(theme),
             TogglePosition::Off => background_weak_color(theme),
+        },
+    }
+}
+
+pub(super) fn track_outline(theme: &Theme, toggle_position: TogglePosition) -> QuadOutline {
+    match toggle_position {
+        TogglePosition::On => QuadOutline::NONE,
+        TogglePosition::Off => QuadOutline {
+            color: secondary_text_color(theme),
+            width: OUTLINE_WIDTH_PX,
         },
     }
 }
@@ -165,5 +181,15 @@ mod tests {
             track_color(&Theme::Dark, TogglePosition::On, SwitchResponse::Inert),
             track_color(&Theme::Dark, TogglePosition::On, SwitchResponse::Pressable)
         );
+    }
+
+    #[test]
+    fn an_off_track_outline_stands_out_from_a_hovered_menu_row() {
+        [Theme::Dark, Theme::Light].iter().for_each(|theme| {
+            assert_ne!(
+                track_outline(theme, TogglePosition::Off).color,
+                background_strong_color(theme)
+            );
+        });
     }
 }
