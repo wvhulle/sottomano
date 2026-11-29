@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use corredo::{
-    drag_reorder::{ListDeparture, SlotAlarm, SlotTileInset, UngroupedSlotLook},
+    drag_reorder::{SlotAlarm, SlotTileInset, UngroupedSlotLook},
     orientation::Axis,
     selection_scroll::ScrollEdgeFade,
     theming::{danger_color, primary_color},
@@ -186,19 +186,6 @@ impl WindowList {
             presentation: WindowSlotPresentation::Flat,
             slot_context,
         };
-        if drag.list_departure() == ListDeparture::LeftOwnList {
-            let inset = config.theme.spacing.surface_inset;
-            let circle = drag
-                .ghost_frame
-                .with_corner_radius(config.theme.font.icon_size_px / 2.0 + inset);
-            return Some(
-                panel_frame(
-                    container(window_slot.slot_icon(icons)?).padding(inset),
-                    circle,
-                )
-                .into(),
-            );
-        }
         Some(
             panel_frame(
                 dragged_slot_content(window_slot.button_content(icons), config),

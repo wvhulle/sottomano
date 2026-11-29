@@ -1,6 +1,6 @@
 use iced::time::{Duration, Instant};
 
-use super::{ActiveDrag, DragTarget, ForeignHover, ListDeparture, PointerDrag};
+use super::{ActiveDrag, DragTarget, ForeignHover, PointerDrag};
 use crate::theming::FrameStyle;
 
 #[derive(Debug, Clone, Copy)]
@@ -28,18 +28,6 @@ impl<SlotId: Copy + PartialEq> DragView<SlotId> {
                 }
             },
             ghost_frame,
-        }
-    }
-
-    #[must_use]
-    pub fn list_departure(&self) -> ListDeparture {
-        match self.drag {
-            DragActivity::Dragging(active_drag)
-                if !matches!(active_drag.target, DragTarget::OwnList(_)) =>
-            {
-                ListDeparture::LeftOwnList
-            }
-            DragActivity::Dragging(_) | DragActivity::Idle => ListDeparture::InOwnList,
         }
     }
 

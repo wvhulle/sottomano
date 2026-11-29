@@ -339,9 +339,3 @@ impl<SlotId, ClickPayload> From<&PointerDrag<SlotId, ClickPayload>> for MoveTrac
         }
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ListDeparture {
-    InOwnList,
-    LeftOwnList,
-}

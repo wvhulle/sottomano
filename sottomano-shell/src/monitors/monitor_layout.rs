@@ -1,4 +1,4 @@
-use corredo::drag_reorder::{GhostPlacement, ListDeparture, drag_ghost};
+use corredo::drag_reorder::{GhostPlacement, drag_ghost};
 use iced::{
     Element, Length, Vector,
     widget::{column, container, stack},
@@ -118,16 +118,10 @@ impl DesktopShell {
                 }),
         };
         let placement = match drag.item {
-            DraggedPanelSlot::Window { .. }
-                if view.list_departure() == ListDeparture::LeftOwnList =>
-            {
-                GhostPlacement::BesideCursor {
-                    gap: self.config.theme.font.icon_size_px,
-                }
-            }
-            DraggedPanelSlot::Window { .. } | DraggedPanelSlot::Workspace(_) => {
-                GhostPlacement::UnderCursor
-            }
+            DraggedPanelSlot::Window { .. } => GhostPlacement::BesideCursor {
+                gap: self.config.theme.font.icon_size_px,
+            },
+            DraggedPanelSlot::Workspace(_) => GhostPlacement::UnderCursor,
         };
         Some(drag_ghost(
             card,

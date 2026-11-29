@@ -34,34 +34,24 @@ pub type ShellDrag = PointerDrag<SlotClick>;
 impl DesktopShell {
     #[must_use]
     pub fn drag_view(&self) -> DragView {
-        let dragging_sidebar_workspace = self
-            .indicator_groups
-            .panel_menus
-            .settings
-            .sidebar_settings_group
-            .workspaces_placement
-            == WorkspacesPlacement::Sidebar
-            && matches!(
-                self.pointer_drag,
-                PointerDrag::Dragging(ActiveDrag {
-                    item: DraggedPanelSlot::Workspace(_),
-                    ..
-                })
-            );
-        let ghost_layer = if dragging_sidebar_workspace {
-            self.indicator_groups
-                .panel_menus
-                .settings
-                .sidebar_settings_group
-                .layer
-                .appearance()
-        } else {
-            self.indicator_groups
-                .panel_menus
-                .settings
-                .panel_settings_group
-                .layer
-                .appearance()
+        let settings = &self.indicator_groups.panel_menus.settings;
+        let ghost_layer = match self.pointer_drag {
+            PointerDrag::Dragging(ActiveDrag {
+                item: DraggedPanelSlot::Window { .. },
+                ..
+            }) => settings.overlay_settings_group.layer.appearance(),
+            PointerDrag::Dragging(ActiveDrag {
+                item: DraggedPanelSlot::Workspace(_),
+                ..
+            }) if settings.sidebar_settings_group.workspaces_placement
+                == WorkspacesPlacement::Sidebar =>
+            {
+                settings.sidebar_settings_group.layer.appearance()
+            }
+            PointerDrag::Idle
+            | PointerDrag::Pressed(_)
+            | PointerDrag::Held { .. }
+            | PointerDrag::Dragging(_) => settings.panel_settings_group.layer.appearance(),
         };
         DragView::new(&self.pointer_drag, ghost_layer.frame)
     }
