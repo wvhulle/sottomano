@@ -1,5 +1,6 @@
 use chrono::Locale;
 use sottomano_desktop_sources::desktop_notifications::notification_data::ActionTint;
+use sottomano_toml_config::event_sounds::PowerSounds;
 
 use super::BatteryTime;
 use crate::{
@@ -15,6 +16,7 @@ impl PowerGroup {
     pub(in crate::panel_menus::hardware_menu::power_group) fn battery_time_listing(
         &self,
         locale: Locale,
+        sounds: &PowerSounds,
     ) -> IndicatorListing<'_> {
         let switch_to_saving_profiles =
             self.power_profile
@@ -29,7 +31,7 @@ impl PowerGroup {
         IndicatorListing::Listed(
             self.battery_time()
                 .map(|time| {
-                    time.indicator(locale)
+                    time.indicator(locale, sounds)
                         .ongoing_toast_action_buttons(switch_to_saving_profiles)
                         .with_hover_card(Box::new(move |_| {
                             self.battery.hover_card_with(time.hover_card())

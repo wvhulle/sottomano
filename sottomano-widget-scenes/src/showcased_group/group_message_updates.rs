@@ -1,5 +1,6 @@
 use std::ops::ControlFlow;
 
+use sottomano_toml_config::event_sounds::DictationSounds;
 use sottomano_widgets::clock::Clock;
 
 use crate::{showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};
@@ -48,7 +49,7 @@ impl ShowcasedGroup {
                 let _ = gaming.menu.steam_games_group.update(delivery, clock);
             }
             (ShowcasedGroup::VoiceDictation(group), ShowcaseMessage::VoiceDictation(delivery)) => {
-                let _ = group.update(delivery, clock);
+                let _ = group.update(delivery, clock, &DictationSounds::default());
             }
             (ShowcasedGroup::Caldav(group), ShowcaseMessage::Caldav(delivery)) => {
                 let _ = group.update(delivery, clock);

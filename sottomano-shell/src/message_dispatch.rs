@@ -48,6 +48,7 @@ impl DesktopShell {
             }
             Message::Gamepad(msg) => self.update_gamepad(msg),
             Message::Notification(msg) => self.update_notification(msg),
+            Message::ShellNotices(notices) => self.show_shell_notices(notices),
             Message::NotificationServerFailed(server_failure) => {
                 tracing::error!("notifications: server stopped, restarting: {server_failure}");
                 Task::none()
@@ -88,10 +89,6 @@ impl DesktopShell {
                 .map(Message::IdleTimeouts),
             Message::GroupMenuState(msg) => self.update_group_menus(msg),
             Message::Interaction(interaction) => self.interact(interaction),
-            Message::SoundThemeLoaded(theme) => {
-                self.notifications.adopt_sound_theme(theme);
-                Task::none()
-            }
             Message::ConfigFileChanged(Ok(())) => self.reload_config(),
             Message::ConfigFileChanged(Err(watch_failure)) => {
                 self.show_change_watch_failure(StoppedChangeWatch::ConfigFile, &watch_failure)

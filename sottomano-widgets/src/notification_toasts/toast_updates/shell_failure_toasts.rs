@@ -16,7 +16,7 @@ use super::{
 use crate::{
     hover_cards::PopupMessage,
     notification_toasts::ToastLayerHost,
-    widgets::ongoing_toast::{NotificationProgress, OngoingKey, OngoingToast, ToastBody},
+    widgets::ongoing_toast::{OngoingKey, OngoingToast, ToastBody},
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
@@ -33,17 +33,15 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             }
         };
         self.serve_ongoing(
-            OngoingToast {
-                widget_name: "Configuration".into(),
-                key: OngoingKey::ConfigFile,
-                severity: Severity::Critical,
-                summary_text: Cow::Owned(format!("Invalid configuration in {}", path.display())),
-                body: ToastBody::from(body),
-                progress: NotificationProgress::Unmeasured,
-                since: context.clock.wall,
-                on_body_clicked: Routed::from(PopupMessage::OpenUrl(path.display().to_string())),
-                action_buttons: Vec::new(),
-            },
+            OngoingToast::new(
+                "Configuration".into(),
+                OngoingKey::ConfigFile,
+                Severity::Critical,
+                Cow::Owned(format!("Invalid configuration in {}", path.display())),
+                context.clock.wall,
+                Routed::from(PopupMessage::OpenUrl(path.display().to_string())),
+            )
+            .with_body(body),
             context,
         )
     }

@@ -24,7 +24,6 @@ use iced::{
 use sottomano_compositor_model::{
     compositor_requests::CompositorRequestFailure, compositor_window_state::CompositorWindowState,
 };
-use sottomano_desktop_sinks::desktop_notifications::alert_sound_player::SoundTheme;
 use sottomano_desktop_sources::{
     desktop_notifications::{
         freedesktop_notification_server::NotificationSignals, notification_data::NotificationData,
@@ -157,7 +156,6 @@ enum HoveredToast {
 
 pub struct NotificationLayer<Routed> {
     signal_connection: SignalConnection,
-    sound_theme: SoundTheme,
     pub live: Vec<Notification<Routed>>,
     pub held: Vec<NotificationData>,
     next_seq: u64,
@@ -171,7 +169,6 @@ impl<Routed> Default for NotificationLayer<Routed> {
     fn default() -> Self {
         Self {
             signal_connection: SignalConnection::Awaiting,
-            sound_theme: SoundTheme::default(),
             live: Vec::new(),
             held: Vec::new(),
             next_seq: 0,

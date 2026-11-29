@@ -1,6 +1,7 @@
 mod battery_charge_indicator;
 mod battery_time_indicator;
 mod charger_connection;
+mod charger_notices;
 mod estimate_columns;
 mod power_draw_indicator;
 mod power_profile_indicator;
@@ -8,6 +9,8 @@ mod sample_spacing;
 
 use battery_charge_indicator::{BATTERY_CHARGE_GLYPH, battery_indicator};
 use battery_time_indicator::BatteryTimeIndicator;
+use charger_connection::ChargerConnection;
+use charger_notices::charger_notices;
 use iced::{Subscription, Task};
 use power_profile_indicator::power_profile_control::{
     PowerProfileControl, PowerProfileInteraction, PowerProfileMessage,
@@ -21,7 +24,7 @@ use sottomano_desktop_sources::{
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, event_sounds::PowerSounds};
 
 use crate::{
     background_work::{first_delivery, snapshot_subscription},
@@ -36,7 +39,8 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
     },
     widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
+        hover_fetched_snapshot::HoverFetchedSnapshot, shell_notice::GroupUpdate,
+        subscribed_snapshot::SubscribedSnapshot,
     },
 };
 
@@ -117,12 +121,14 @@ impl PowerGroup {
         }
     }
 
-    pub fn update(&mut self, power_message: PowerMessage, clock: Clock) -> Task<PowerMessage> {
-        match power_message {
-            PowerMessage::Battery(sample) => {
-                self.battery.receive(sample, clock);
-                self.observe_battery(clock)
-            }
+    pub fn update(
+        &mut self,
+        power_message: PowerMessage,
+        clock: Clock,
+        sounds: &PowerSounds,
+    ) -> GroupUpdate<PowerMessage> {
+        let task = match power_message {
+            PowerMessage::Battery(sample) => return self.receive_battery(sample, clock, sounds),
             PowerMessage::ChargerFetched(fetched) => {
                 self.charger.receive(fetched, clock);
                 Task::none()
@@ -139,7 +145,26 @@ impl PowerGroup {
                 .power_profile
                 .update(profile_message, clock)
                 .map(PowerMessage::PowerProfile),
-        }
+        };
+        GroupUpdate::from(task)
+    }
+
+    fn receive_battery(
+        &mut self,
+        sample: SnapshotDelivery<Battery>,
+        clock: Clock,
+        sounds: &PowerSounds,
+    ) -> GroupUpdate<PowerMessage> {
+        let previous_connection = self.battery.get().map(ChargerConnection::from);
+        self.battery.receive(sample, clock);
+        let observed = GroupUpdate::from(self.observe_battery(clock));
+        let Some(previous) = previous_connection else {
+            return observed;
+        };
+        let Some(current) = self.battery.get().map(ChargerConnection::from) else {
+            return observed;
+        };
+        observed.with_notices(charger_notices(previous, current, sounds))
     }
 
     pub fn interact(
@@ -201,7 +226,7 @@ impl PowerGroup {
                 self.power_profile_listing(config),
                 self.battery_charge_listing(),
                 self.power_draw_listing(locale),
-                self.battery_time_listing(locale),
+                self.battery_time_listing(locale, &config.panel_menus.hardware.power.sounds),
             ]
             .into_iter()
             .collect(),

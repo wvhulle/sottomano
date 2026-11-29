@@ -41,7 +41,7 @@ use crate::{
     widgets::{
         keyed_record_table::{ColumnHeading, TableRecord},
         localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody, moment_text},
+        ongoing_toast::{SeverityToast, moment_text},
         toast_body::definition_list,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -123,12 +123,10 @@ pub(super) fn temperature_indicator(
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_state_toast(StateToast::NotifyFromSeverity {
-        minimum_severity: Severity::Critical,
-        summary_text: "CPU overheating",
-        body: ToastBody::from(temperature_toast_text(temperature, clock, locale)),
-        progress: NotificationProgress::Unmeasured,
-    })
+    .with_state_toast(
+        SeverityToast::new(Severity::Critical, "CPU overheating")
+            .with_body(temperature_toast_text(temperature, clock, locale)),
+    )
     .with_hover_card(Box::new(move |_| temperature_hover_card(temperature)))
 }
 

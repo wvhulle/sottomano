@@ -48,7 +48,7 @@ use crate::{
     widgets::{
         localized_quantities::Quantity,
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
+        ongoing_toast::{SeverityToast, StateToast, ToastBody},
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -284,14 +284,13 @@ impl<'forecast> RainForecast<'forecast> {
 
     fn state_toast(&self, clock: Clock, locale: Locale) -> StateToast {
         match self.radar_forecast() {
-            Some(radar) => StateToast::NotifyFromSeverity {
-                minimum_severity: Severity::Warning,
-                summary_text: "Rain on the radar",
-                body: radar
-                    .toast_body(clock, locale)
-                    .map_or(ToastBody::Bodiless, ToastBody::from),
-                progress: NotificationProgress::Unmeasured,
-            },
+            Some(radar) => SeverityToast::new(Severity::Warning, "Rain on the radar")
+                .with_body(
+                    radar
+                        .toast_body(clock, locale)
+                        .map_or(ToastBody::Bodiless, ToastBody::from),
+                )
+                .into(),
             None => StateToast::NeverNotify,
         }
     }

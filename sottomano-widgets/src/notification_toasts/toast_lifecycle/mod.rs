@@ -65,6 +65,9 @@ pub enum EventSource {
         indicator: IndicatorKey,
         glyph: IconGlyph,
     },
+    ShellNotice {
+        glyph: IconGlyph,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,7 +98,8 @@ impl<Routed> ToastKind<Routed> {
     pub(super) fn glyph(&self) -> Option<IconGlyph> {
         match self {
             Self::Event {
-                source: EventSource::ChangeAnnouncement { glyph, .. },
+                source:
+                    EventSource::ChangeAnnouncement { glyph, .. } | EventSource::ShellNotice { glyph },
                 ..
             } => Some(*glyph),
             Self::Event {

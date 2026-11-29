@@ -1,4 +1,5 @@
 mod shell_failure_toasts;
+mod shell_notice_serving;
 mod toast_action_invocation;
 mod widget_toast_serving;
 
@@ -9,8 +10,7 @@ use iced::{
     window::Id,
 };
 use sottomano_desktop_sinks::desktop_notifications::{
-    alert_sound_player::SoundTheme, alert_sound_policy::ToastSlot,
-    freedesktop_notification_signals::notification_signal_sink,
+    alert_sound_policy::ToastSlot, freedesktop_notification_signals::notification_signal_sink,
 };
 use sottomano_desktop_sources::{
     desktop_notifications::notification_data::{Outbound, Residency, close_reason},
@@ -21,7 +21,7 @@ use sottomano_toml_config::Config;
 use super::{
     DEFAULT_ACTION, HoveredToast, NotificationLayer, SignalConnection, ToastContext,
     toast_card::toast_card_icons::{self, CardIcons},
-    toast_chimes::arrival_chime,
+    toast_chimes::{arrival_chime, ring_chime},
     toast_lifecycle::{
         BodyClick, CardStart, EventSource, ExitPace, Notification, ToastContent, ToastKind,
         ToastPresence,
@@ -59,10 +59,6 @@ impl StoppedChangeWatch {
 }
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
-    pub fn adopt_sound_theme(&mut self, theme: SoundTheme) {
-        self.sound_theme = theme;
-    }
-
     pub fn update(
         &mut self,
         message: NotificationMessage,
@@ -142,7 +138,8 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             }
             NotificationMessage::OpenFile(id) => self.open_previewed_file(id, context),
             NotificationMessage::CopyFilePath(id) => self.copy_previewed_file_path(id),
-            NotificationMessage::CardsSettled { toast_ids } => self.ring_settled_chimes(&toast_ids),
+            NotificationMessage::CardsSettled { toast_ids } => self
+                .ring_settled_chimes(&toast_ids, &context.config.notification_toasts.sound_theme),
             NotificationMessage::CardsLaidOut {
                 output,
                 toast_cards,
@@ -215,7 +212,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         });
         if let Some(shown) = shown {
             shown.replace_content(toast, icons, countdown, place);
-            tasks.push(self.play_chime(chime));
+            tasks.push(ring_chime(chime, &config.notification_toasts.sound_theme));
         } else {
             self.live
                 .retain(|live_notification| live_notification.data.id != id);

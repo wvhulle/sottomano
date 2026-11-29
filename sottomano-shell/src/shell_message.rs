@@ -6,7 +6,6 @@ use sottomano_compositor_model::{
     compositor_output_facts, compositor_requests::CompositorRequestFailure,
     compositor_window_state::CompositorUpdate,
 };
-use sottomano_desktop_sinks::desktop_notifications::alert_sound_player::SoundTheme;
 use sottomano_desktop_sources::{
     delivery_cadence_drivers::ChangeWatchFailure,
     desktop_windows_apps::{
@@ -98,7 +97,7 @@ use sottomano_widgets::{
             waydroid_container_group::WaydroidContainerMessage,
         },
     },
-    widgets::typing_under_cards::TypingSignal,
+    widgets::{shell_notice::ShellNotice, typing_under_cards::TypingSignal},
     workspace_switcher::WorkspacesMessage,
 };
 use strum::IntoStaticStr;
@@ -159,7 +158,6 @@ pub enum Message {
     WindowMenuBar(WindowMenuBarMessage),
     ConfigFileChanged(Result<(), ChangeWatchFailure>),
     ConfigLoaded(Result<Box<Config>, Arc<LoadError>>),
-    SoundThemeLoaded(SoundTheme),
     Audio(AudioMessage),
     ClaudeUsage(ClaudeUsageMessage),
     CopilotUsage(CopilotUsageMessage),
@@ -197,6 +195,7 @@ pub enum Message {
     HoverCardFadeElapsed,
     TypingUnderCards(TypingSignal),
     Notification(NotificationMessage),
+    ShellNotices(Vec<ShellNotice>),
     NotificationServerFailed(zbus::Error),
     OutputsResolved(HashMap<String, compositor_output_facts::OutputInfo>),
     Output(OutputChange),

@@ -19,6 +19,7 @@ use sottomano_widgets::{
         },
         session_menu::idle_pause_groups::ScreenOffOverride,
     },
+    widgets::shell_notice::ShellNotice,
 };
 
 use crate::{
@@ -83,6 +84,23 @@ impl DesktopShell {
             toast_requests,
             panel_raises,
         }
+    }
+
+    pub(crate) fn show_shell_notices(&mut self, notices: Vec<ShellNotice>) -> Task<Message> {
+        let watched_families = match self.open_group_menu() {
+            Some(topic) => self.topic_group_menu(topic).open_group_menu().families,
+            None => Vec::new(),
+        };
+        let unwatched_notices = notices
+            .into_iter()
+            .filter(|notice| !watched_families.contains(&notice.family))
+            .collect();
+        let context =
+            self.indicator_groups
+                .toast_context(&self.compositor, &self.config, self.clock);
+        self.notifications
+            .show_shell_notices(unwatched_notices, &context)
+            .map(Message::from)
     }
 
     pub fn update_notification(&mut self, msg: NotificationMessage) -> Task<Message> {

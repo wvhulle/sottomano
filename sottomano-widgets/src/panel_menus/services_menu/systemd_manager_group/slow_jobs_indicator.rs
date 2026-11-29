@@ -25,7 +25,7 @@ use crate::{
     widgets::{
         keyed_record_table::{ColumnHeading, TableRecord},
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::{NotificationProgress, OngoingToast, ToastBody, moment_text},
+        ongoing_toast::{OngoingToast, moment_text},
         subscribed_snapshot::SubscribedSnapshot,
         toast_body::definition_list,
         value_cells::ValueCell,
@@ -70,23 +70,21 @@ pub(super) fn wired_slow_jobs_indicator<'view>(
             SystemdUnitScope::UserSession => "user",
             SystemdUnitScope::SystemWide => "system",
         };
-        OngoingToast {
-            widget_name: slow_jobs_name(jobs),
-            key: unit_toast_key(slow_jobs_name(jobs), job.unit.clone()),
-            severity: Severity::Warning,
-            summary_text: Cow::Owned(format!("{} {activity} slowly", job.unit)),
-            body: ToastBody::from(definition_list([
-                (
-                    "Since",
-                    moment_text(DateTime::<Utc>::from(job.started_at), clock.utc(), locale),
-                ),
-                ("Scope", scope_name.to_owned()),
-            ])),
-            progress: NotificationProgress::Unmeasured,
-            since: job.started_at,
-            on_body_clicked: open_log(jobs.scope.follow_units_log_args([job.unit.as_str()])),
-            action_buttons: Vec::new(),
-        }
+        OngoingToast::new(
+            slow_jobs_name(jobs),
+            unit_toast_key(slow_jobs_name(jobs), job.unit.clone()),
+            Severity::Warning,
+            Cow::Owned(format!("{} {activity} slowly", job.unit)),
+            job.started_at,
+            open_log(jobs.scope.follow_units_log_args([job.unit.as_str()])),
+        )
+        .with_body(definition_list([
+            (
+                "Since",
+                moment_text(DateTime::<Utc>::from(job.started_at), clock.utc(), locale),
+            ),
+            ("Scope", scope_name.to_owned()),
+        ]))
     });
     slow_jobs_indicator(jobs)
         .on_press(

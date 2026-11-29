@@ -28,27 +28,32 @@ pub fn arrival_chime(
     }
 }
 
-impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
-    pub(super) fn play_chime(&self, chime: Chime) -> Task<Routed> {
-        match chime {
-            Chime::Awaiting(sound_choice) => {
-                Task::future(alert_sound_player::play(sound_choice, &self.sound_theme)).discard()
-            }
-            Chime::Rung => Task::none(),
+pub(super) fn ring_chime<Routed: ToastLayerHost>(chime: Chime, sound_theme: &str) -> Task<Routed> {
+    match chime {
+        Chime::Awaiting(sound_choice) => {
+            Task::future(alert_sound_player::play(sound_choice, sound_theme)).discard()
         }
+        Chime::Rung => Task::none(),
     }
+}
 
-    pub(super) fn ring_settled_chimes(&mut self, settled_toast_ids: &[u32]) -> Task<Routed> {
-        let awaiting_chimes: Vec<Chime> = self
+impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
+    pub(super) fn ring_settled_chimes(
+        &mut self,
+        settled_toast_ids: &[u32],
+        sound_theme: &str,
+    ) -> Task<Routed> {
+        let awaiting_chimes: Vec<Task<Routed>> = self
             .live
             .iter_mut()
             .filter(|notification| settled_toast_ids.contains(&notification.data.id))
-            .map(|notification| mem::replace(&mut notification.chime, Chime::Rung))
+            .map(|notification| {
+                ring_chime(
+                    mem::replace(&mut notification.chime, Chime::Rung),
+                    sound_theme,
+                )
+            })
             .collect();
-        Task::batch(
-            awaiting_chimes
-                .into_iter()
-                .map(|awaiting_chime| self.play_chime(awaiting_chime)),
-        )
+        Task::batch(awaiting_chimes)
     }
 }

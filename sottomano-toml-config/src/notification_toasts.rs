@@ -7,12 +7,24 @@ use crate::{
     severity::Severity,
 };
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct NotificationToastsConfig {
     pub placement: ToastPlacementConfig,
     pub lifetime: ToastLifetimeConfig,
     pub card: ToastCardConfig,
+    pub sound_theme: String,
+}
+
+impl Default for NotificationToastsConfig {
+    fn default() -> Self {
+        Self {
+            placement: ToastPlacementConfig::default(),
+            lifetime: ToastLifetimeConfig::default(),
+            card: ToastCardConfig::default(),
+            sound_theme: "ocean".to_owned(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

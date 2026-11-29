@@ -21,7 +21,7 @@ use crate::{
     widgets::{
         localized_durations::duration_text,
         localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
+        ongoing_toast::{SeverityToast, ToastBody},
         toast_body::definition_list,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -71,12 +71,9 @@ pub fn memory_growth_indicator(growth: &MemoryGrowth, locale: Locale) -> GroupIn
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_state_toast(StateToast::NotifyFromSeverity {
-        minimum_severity: Severity::Warning,
-        summary_text: "RAM filling fast",
-        body: toast_body,
-        progress: NotificationProgress::Unmeasured,
-    })
+    .with_state_toast(
+        SeverityToast::new(Severity::Warning, "RAM filling fast").with_body(toast_body),
+    )
     .with_hover_card(Box::new(move |_| memory_growth_hover_card(growth)))
 }
 

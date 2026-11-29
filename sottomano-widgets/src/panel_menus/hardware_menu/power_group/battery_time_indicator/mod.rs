@@ -12,7 +12,7 @@ use sottomano_desktop_sources::battery_power_profiles::{
     },
     upower_battery_state::{Battery, ChargeStatus, IdleReason},
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{event_sounds::PowerSounds, severity::Severity};
 use uom::si::{
     f64::{Power, Ratio},
     power::watt,
@@ -36,10 +36,8 @@ use crate::{
         sample_spacing::SampleSpacing,
     },
     widgets::{
-        keyed_record_table::TableRecord,
-        localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
-        value_cells::LabeledValue,
+        keyed_record_table::TableRecord, localized_quantities::Quantity,
+        ongoing_toast::SeverityToast, value_cells::LabeledValue,
     },
 };
 
@@ -294,20 +292,33 @@ impl BatteryTime {
         }
     }
 
-    pub fn indicator<'indicator>(self, locale: Locale) -> GroupIndicator<'indicator> {
+    pub fn indicator<'indicator>(
+        self,
+        locale: Locale,
+        sounds: &PowerSounds,
+    ) -> GroupIndicator<'indicator> {
         let label = self.label_text(locale);
+        let running_out_sound = match self.display_state() {
+            IndicatorState::Critical => &sounds.critical,
+            IndicatorState::Failed
+            | IndicatorState::Off
+            | IndicatorState::Idle
+            | IndicatorState::Pending
+            | IndicatorState::Warning
+            | IndicatorState::On
+            | IndicatorState::Live => &sounds.low,
+        };
         GroupIndicator::glyph_only(TIME_LEFT_INDICATOR_NAME, self.glyph(), self.display_state())
             .with_readout(IndicatorReadout {
                 label: ReadoutLabel::Labeled(label.clone()),
                 gauge: ReadoutGauge::Ungauged,
                 badge: ReadoutBadge::Unbadged,
             })
-            .with_state_toast(StateToast::NotifyFromSeverity {
-                minimum_severity: Severity::Warning,
-                summary_text: "Battery running out",
-                body: ToastBody::from(html! { (label) }),
-                progress: NotificationProgress::Unmeasured,
-            })
+            .with_state_toast(
+                SeverityToast::new(Severity::Warning, "Battery running out")
+                    .with_body(html! { (label) })
+                    .with_sound(running_out_sound),
+            )
             .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

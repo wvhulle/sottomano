@@ -4,6 +4,7 @@ use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod adapter_power_indicator;
 mod adapter_radio_indicator;
 mod connected_device_indicator;
+mod peripheral_notices;
 mod reconnect_churn_counting;
 
 use iced::{Subscription, Task};
@@ -19,9 +20,14 @@ use sottomano_desktop_sources::{
         DeviceKernelError, device_kernel_error_windows,
     },
 };
+use sottomano_toml_config::event_sounds::PresenceSounds;
 use zbus::zvariant::OwnedObjectPath;
 
-use self::{adapter_radio_indicator::AdapterNaming, reconnect_churn_counting::ReconnectHistory};
+use self::{
+    adapter_radio_indicator::AdapterNaming,
+    peripheral_notices::{connected_peripherals, peripheral_notices},
+    reconnect_churn_counting::ReconnectHistory,
+};
 use crate::{
     background_work::{logged_failure_task, snapshot_subscription},
     clock::Clock,
@@ -34,7 +40,10 @@ use crate::{
             IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle,
         },
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
+    widgets::{
+        membership_changes::MemberBaseline, shell_notice::GroupUpdate,
+        subscribed_snapshot::SubscribedSnapshot,
+    },
 };
 
 #[derive(Debug)]
@@ -89,16 +98,31 @@ impl BluetoothAdaptersGroup {
         ])
     }
 
-    pub fn update(&mut self, message: BluetoothMessage, clock: Clock) -> Task<BluetoothMessage> {
+    pub fn update(
+        &mut self,
+        message: BluetoothMessage,
+        clock: Clock,
+        sounds: &PresenceSounds,
+    ) -> GroupUpdate<BluetoothMessage> {
         match message {
             BluetoothMessage::Snapshot(delivery) => {
+                let baseline = match self.bluetooth.get() {
+                    Some(bluetooth) => MemberBaseline::Delivered(connected_peripherals(bluetooth)),
+                    None => MemberBaseline::Awaiting,
+                };
                 self.bluetooth.receive(*delivery, clock);
                 self.observe_latest_snapshot(clock);
-                Task::none()
+                let notices = match self.bluetooth.get() {
+                    Some(bluetooth) => {
+                        peripheral_notices(&baseline, &connected_peripherals(bluetooth), sounds)
+                    }
+                    None => Vec::new(),
+                };
+                GroupUpdate::from(Task::none()).with_notices(notices)
             }
             BluetoothMessage::KernelErrors(kernel_errors) => {
                 self.kernel_errors = kernel_errors;
-                Task::none()
+                GroupUpdate::from(Task::none())
             }
         }
     }

@@ -9,8 +9,10 @@ use std::collections::BTreeMap;
 use chrono::Locale;
 use corredo::transitions::ExpansionState;
 use iced::{Subscription, Task};
+use maud::html;
 use sottomano_desktop_sources::{
     SnapshotDelivery,
+    desktop_notifications::spec_categories::NotificationCategory,
     disk_storage::{
         block_filesystem_mounts::{BlockFilesystemDiscovery, KernelDevice},
         disk_io_activity::DiskActivity,
@@ -19,7 +21,8 @@ use sottomano_desktop_sources::{
     },
 };
 use sottomano_toml_config::{
-    Config, panel_menus::hardware_menu::temperature_sensors::SensorConfig,
+    Config, event_sounds::PresenceSounds,
+    panel_menus::hardware_menu::temperature_sensors::SensorConfig,
 };
 
 use crate::{
@@ -32,12 +35,17 @@ use crate::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
         indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupTitle},
+        indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::storage_menu::block_filesystem_discovery_indicator::{
         block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
+    widgets::{
+        membership_changes::{MemberBaseline, membership_changes},
+        shell_notice::{GroupUpdate, ShellNotice},
+        subscribed_snapshot::SubscribedSnapshot,
+    },
 };
 
 const HARD_DRIVES_GLYPH: Phosphor = Phosphor::HardDrives(Weight::Regular);
@@ -174,20 +182,16 @@ impl PhysicalDriveGroup {
         }
     }
 
-    pub fn update(&mut self, msg: DriveMessage, clock: Clock) -> Task<DriveMessage> {
+    pub fn update(
+        &mut self,
+        msg: DriveMessage,
+        clock: Clock,
+        sounds: &PresenceSounds,
+    ) -> GroupUpdate<DriveMessage> {
         match msg {
             DriveMessage::Discovered(sample) => {
-                self.discovery.receive(sample, clock);
-                if let Some(discovery) = self.discovery.get() {
-                    self.disks = discovery
-                        .whole_disks()
-                        .into_iter()
-                        .map(|disk| {
-                            let samples = self.disks.remove(&disk).unwrap_or_default();
-                            (disk, samples)
-                        })
-                        .collect();
-                }
+                return GroupUpdate::from(Task::none())
+                    .with_notices(self.receive_discovery(sample, clock, sounds));
             }
             DriveMessage::DiskSpace(disk, sample) => {
                 if let Some(samples) = self.disks.get_mut(&disk) {
@@ -205,7 +209,63 @@ impl PhysicalDriveGroup {
                 }
             }
         }
-        Task::none()
+        GroupUpdate::from(Task::none())
+    }
+
+    fn receive_discovery(
+        &mut self,
+        sample: SnapshotDelivery<BlockFilesystemDiscovery>,
+        clock: Clock,
+        sounds: &PresenceSounds,
+    ) -> Vec<ShellNotice> {
+        let baseline = match self.discovery.get() {
+            Some(_) => MemberBaseline::Delivered(self.disks.keys().cloned().collect()),
+            None => MemberBaseline::Awaiting,
+        };
+        self.discovery.receive(sample, clock);
+        let Some(discovery) = self.discovery.get() else {
+            return Vec::new();
+        };
+        self.disks = discovery
+            .whole_disks()
+            .into_iter()
+            .map(|disk| {
+                let samples = self.disks.remove(&disk).unwrap_or_default();
+                (disk, samples)
+            })
+            .collect();
+        let current_disks: Vec<KernelDevice> = self.disks.keys().cloned().collect();
+        let changes = membership_changes(&baseline, &current_disks, |disk| disk.name.clone());
+        let disk_notice = |disk: &KernelDevice, summary_text, category| {
+            let drive_name = discovery
+                .drive_models
+                .get(disk)
+                .map_or_else(|| disk.name.clone(), Clone::clone);
+            ShellNotice::new(
+                IndicatorGroupFamily::PhysicalDrive,
+                HARD_DRIVES_GLYPH.into(),
+                summary_text,
+                category,
+                IndicatorGroupInteraction::Drive(DriveInteraction::DiskExpansion {
+                    disk: disk.clone(),
+                    expansion: IndicatorGroupExpansionMessage::Expand,
+                }),
+            )
+            .with_body(html! { (drive_name) })
+        };
+        let appeared = changes.appeared.iter().map(|disk| {
+            disk_notice(disk, "Drive connected", NotificationCategory::DeviceAdded)
+                .with_sound(&sounds.appeared)
+        });
+        let disappeared = changes.disappeared.iter().map(|disk| {
+            disk_notice(
+                disk,
+                "Drive disconnected",
+                NotificationCategory::DeviceRemoved,
+            )
+            .with_sound(&sounds.disappeared)
+        });
+        appeared.chain(disappeared).collect()
     }
 
     pub fn interact(

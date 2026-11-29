@@ -1,8 +1,19 @@
 use iced::Task;
 use sottomano_toml_config::Config;
-use sottomano_widgets::clock::Clock;
+use sottomano_widgets::{clock::Clock, widgets::shell_notice::GroupUpdate};
 
 use crate::{indicator_groups::ShellIndicatorGroups, shell_message::Message};
+
+fn lift_group_update<GroupMessage: Send + 'static>(
+    group_update: GroupUpdate<GroupMessage>,
+    lift: impl Fn(GroupMessage) -> Message + Send + 'static,
+) -> Task<Message> {
+    let GroupUpdate { task, notices } = group_update;
+    if notices.is_empty() {
+        return task.map(lift);
+    }
+    Task::batch([task.map(lift), Task::done(Message::ShellNotices(notices))])
+}
 
 impl ShellIndicatorGroups {
     pub fn route(&mut self, message: Message, config: &Config, clock: Clock) -> Task<Message> {
@@ -28,11 +39,14 @@ impl ShellIndicatorGroups {
                 .caldav_group
                 .update(delivery, clock)
                 .map(Message::Caldav),
-            Message::Power(delivery) => menus
-                .hardware
-                .power_group
-                .update(delivery, clock)
-                .map(Message::Power),
+            Message::Power(delivery) => lift_group_update(
+                menus.hardware.power_group.update(
+                    delivery,
+                    clock,
+                    &config.panel_menus.hardware.power.sounds,
+                ),
+                Message::Power,
+            ),
             Message::Compute(delivery) => menus
                 .hardware
                 .compute_group
@@ -83,11 +97,14 @@ impl ShellIndicatorGroups {
                 .dark_mode_group
                 .update(delivery, clock)
                 .map(Message::DarkMode),
-            Message::VoiceDictation(delivery) => menus
-                .media
-                .voice_dictation_group
-                .update(delivery, clock)
-                .map(Message::VoiceDictation),
+            Message::VoiceDictation(delivery) => lift_group_update(
+                menus.media.voice_dictation_group.update(
+                    delivery,
+                    clock,
+                    &config.panel_menus.media.voice_dictation.sounds,
+                ),
+                Message::VoiceDictation,
+            ),
             Message::Audio(delivery) => menus
                 .media
                 .audio_group
@@ -105,16 +122,22 @@ impl ShellIndicatorGroups {
                 .storage_space_group
                 .update(delivery, clock)
                 .map(Message::Storage),
-            Message::Drive(delivery) => menus
-                .storage
-                .physical_drive_group
-                .update(delivery, clock)
-                .map(Message::Drive),
-            Message::MtpDevice(delivery) => menus
-                .storage
-                .mtp_device_group
-                .update(delivery, clock)
-                .map(Message::MtpDevice),
+            Message::Drive(delivery) => lift_group_update(
+                menus.storage.physical_drive_group.update(
+                    delivery,
+                    clock,
+                    &config.panel_menus.storage.physical_drive.sounds,
+                ),
+                Message::Drive,
+            ),
+            Message::MtpDevice(delivery) => lift_group_update(
+                menus.storage.mtp_device_group.update(
+                    delivery,
+                    clock,
+                    &config.panel_menus.storage.mtp_device.sounds,
+                ),
+                Message::MtpDevice,
+            ),
             connectivity_delivery => self.route_connectivity(connectivity_delivery, config, clock),
         }
     }
@@ -142,11 +165,14 @@ impl ShellIndicatorGroups {
                 .ethernet_ports_group
                 .update(delivery, clock)
                 .map(Message::EthernetPorts),
-            Message::BluetoothAdapters(delivery) => menus
-                .network
-                .bluetooth_adapters_group
-                .update(delivery, clock)
-                .map(Message::BluetoothAdapters),
+            Message::BluetoothAdapters(delivery) => lift_group_update(
+                menus.network.bluetooth_adapters_group.update(
+                    delivery,
+                    clock,
+                    &config.panel_menus.network.bluetooth.sounds,
+                ),
+                Message::BluetoothAdapters,
+            ),
             Message::Reachability(delivery) => menus
                 .network
                 .reachability_group

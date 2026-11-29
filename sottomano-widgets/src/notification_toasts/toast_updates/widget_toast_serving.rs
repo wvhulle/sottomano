@@ -35,13 +35,13 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             context,
         );
         let previous_changes = mem::replace(&mut self.previous_changes, requests.changes.clone());
-        let level_toasts: Vec<Task<Routed>> = requests
+        let change_toasts: Vec<Task<Routed>> = requests
             .changes
             .into_iter()
             .filter(|sample| sample.change_since(&previous_changes) == ChangeSinceScan::Changed)
             .map(|sample| self.announce_change(sample.map_message(Routed::from), context))
             .collect();
-        Task::batch(iter::once(ongoing_toasts).chain(level_toasts))
+        Task::batch(iter::once(ongoing_toasts).chain(change_toasts))
     }
 
     fn show_ongoing_toasts(

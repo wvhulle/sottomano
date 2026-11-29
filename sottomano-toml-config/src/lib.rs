@@ -1,6 +1,7 @@
 pub mod calendar;
 pub mod desktop_panels;
 pub mod element_visibility;
+pub mod event_sounds;
 pub mod friendly_duration;
 pub mod friendly_time_delta;
 pub mod group_indicators;

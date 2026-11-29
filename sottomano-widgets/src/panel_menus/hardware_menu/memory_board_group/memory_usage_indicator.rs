@@ -20,7 +20,7 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
+        ongoing_toast::{NotificationProgress, SeverityToast},
         toast_body::definition_list,
         value_cells::LabeledValue,
     },
@@ -72,12 +72,11 @@ pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
         gauge: ReadoutGauge::Gauged { fill, live: fill },
         badge: ReadoutBadge::Unbadged,
     })
-    .with_state_toast(StateToast::NotifyFromSeverity {
-        minimum_severity: Severity::Critical,
-        summary_text: "RAM almost full",
-        body: ToastBody::from(toast_body),
-        progress: NotificationProgress::Measured(fill),
-    })
+    .with_state_toast(
+        SeverityToast::new(Severity::Critical, "RAM almost full")
+            .with_body(toast_body)
+            .with_progress(NotificationProgress::Measured(fill)),
+    )
     .with_hover_card(Box::new(move |_| memory_hover_card(memory)))
 }
 

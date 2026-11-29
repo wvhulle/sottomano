@@ -301,10 +301,10 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub fn with_state_toast(self, state_toast: StateToast) -> Self {
+    pub fn with_state_toast(self, state_toast: impl Into<StateToast>) -> Self {
         Self {
             alerts: IndicatorAlerts {
-                state_toast,
+                state_toast: state_toast.into(),
                 ..self.alerts
             },
             ..self

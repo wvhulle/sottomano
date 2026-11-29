@@ -15,9 +15,7 @@ use crate::{
     },
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
-        localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
-        value_cells::LabeledValue,
+        localized_quantities::Quantity, ongoing_toast::SeverityToast, value_cells::LabeledValue,
     },
 };
 
@@ -114,12 +112,10 @@ impl<'view> MetadataRoomIndicator<'view> {
             gauge: ReadoutGauge::Ungauged,
             badge: ReadoutBadge::Unbadged,
         })
-        .with_state_toast(StateToast::NotifyFromSeverity {
-            minimum_severity: Severity::Critical,
-            summary_text: "No room left for metadata",
-            body: ToastBody::from(html! { (label) }),
-            progress: NotificationProgress::Unmeasured,
-        })
+        .with_state_toast(
+            SeverityToast::new(Severity::Critical, "No room left for metadata")
+                .with_body(html! { (label) }),
+        )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

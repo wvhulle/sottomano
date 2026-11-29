@@ -7,12 +7,7 @@ use crate::group_indicators::indicator_group_identity::{
 };
 
 fn notifying_from(minimum_severity: Severity) -> StateToast {
-    StateToast::NotifyFromSeverity {
-        minimum_severity,
-        summary_text: "summary",
-        body: ToastBody::Bodiless,
-        progress: NotificationProgress::Unmeasured,
-    }
+    SeverityToast::new(minimum_severity, "summary").into()
 }
 
 fn alert_for(state: IndicatorState, state_toast: StateToast) -> Option<OngoingToast<u8>> {

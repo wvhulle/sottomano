@@ -16,7 +16,7 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
+        ongoing_toast::{NotificationProgress, SeverityToast},
         value_cells::LabeledValue,
     },
 };
@@ -49,12 +49,10 @@ pub(crate) fn filesystem_usage_indicator(usage: &FilesystemUsage) -> GroupIndica
         free_space_severity(usage).into(),
     )
     .with_gauge(ReadoutGauge::Gauged { fill, live: fill })
-    .with_state_toast(StateToast::NotifyFromSeverity {
-        minimum_severity: Severity::Critical,
-        summary_text: "Disk almost full",
-        body: ToastBody::Bodiless,
-        progress: NotificationProgress::Measured(fill),
-    })
+    .with_state_toast(
+        SeverityToast::new(Severity::Critical, "Disk almost full")
+            .with_progress(NotificationProgress::Measured(fill)),
+    )
     .with_hover_card(Box::new(move |_| filesystem_usage_hover_card(usage)))
 }
 

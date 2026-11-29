@@ -13,7 +13,7 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
+        ongoing_toast::{NotificationProgress, SeverityToast},
         value_cells::LabeledValue,
     },
 };
@@ -66,12 +66,11 @@ impl InodeUsageIndicator {
             gauge: ReadoutGauge::Gauged { fill, live: fill },
             badge: ReadoutBadge::Unbadged,
         })
-        .with_state_toast(StateToast::NotifyFromSeverity {
-            minimum_severity: Severity::Critical,
-            summary_text: "Running out of inodes",
-            body: ToastBody::from(html! { (label) }),
-            progress: NotificationProgress::Measured(fill),
-        })
+        .with_state_toast(
+            SeverityToast::new(Severity::Critical, "Running out of inodes")
+                .with_body(html! { (label) })
+                .with_progress(NotificationProgress::Measured(fill)),
+        )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

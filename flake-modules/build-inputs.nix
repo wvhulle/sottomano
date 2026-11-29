@@ -248,7 +248,10 @@
             gioModules = "${pkgs.dconf.lib}/lib/gio/modules";
           };
 
-          soundThemeShare = "${pkgs.sound-theme-freedesktop}/share";
+          soundThemeShare = lib.makeSearchPath "share" [
+            pkgs.kdePackages.ocean-sound-theme
+            pkgs.sound-theme-freedesktop
+          ];
         };
       };
     };

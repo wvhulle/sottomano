@@ -12,12 +12,8 @@ use sottomano_compositor_model::{
     compositor_window_state::CompositorWindowState,
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_desktop_sinks::{
-    compositor_rule_files::CompositorRulesFile,
-    desktop_notifications::alert_sound_player::SoundTheme,
-};
+use sottomano_desktop_sinks::compositor_rule_files::CompositorRulesFile;
 use sottomano_desktop_sources::{
-    blocking_background_work::blocking,
     desktop_windows_apps::{
         app_launch_history::LaunchTracker, configured_workspace_order::ConfiguredWorkspaces,
         desktop_entries::DesktopEntries, desktop_entry_changes, workspace_window_snapshot,
@@ -176,10 +172,6 @@ impl DesktopShell {
             shell.indicator_groups.load(clock),
             shell.read_configured_workspace_order(),
             report_missing_compositor(),
-            Task::perform(
-                blocking("sound theme", SoundTheme::read_session),
-                Message::SoundThemeLoaded,
-            ),
             query_outputs(),
         ]);
         (shell, init)

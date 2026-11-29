@@ -18,7 +18,7 @@ use crate::{
     widgets::{
         localized_durations::duration_text,
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody, moment_text},
+        ongoing_toast::{SeverityToast, ToastBody, moment_text},
         toast_body::definition_list,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -128,17 +128,12 @@ impl FocusSession<'_> {
         [self.current_session(now), self.session_alerts()]
     }
 
-    pub(super) fn long_session_toast(&self, now: DateTime<Utc>, locale: Locale) -> StateToast {
+    pub(super) fn long_session_toast(&self, now: DateTime<Utc>, locale: Locale) -> SeverityToast {
         let body = match self.screen_run_summary(now, locale) {
             Some(summary) => ToastBody::from(summary),
             None => ToastBody::Bodiless,
         };
-        StateToast::NotifyFromSeverity {
-            minimum_severity: Severity::Warning,
-            summary_text: "Long focus session",
-            body,
-            progress: NotificationProgress::Unmeasured,
-        }
+        SeverityToast::new(Severity::Warning, "Long focus session").with_body(body)
     }
 
     fn current_session(&self, now: DateTime<Utc>) -> Section {

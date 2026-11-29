@@ -1,6 +1,7 @@
 use std::{collections::HashMap, path::PathBuf, str::FromStr, sync::Arc};
 
 use image::RgbaImage;
+use sottomano_toml_config::event_sounds::EventSound;
 use url::Url;
 use zbus::zvariant::OwnedValue;
 
@@ -84,6 +85,16 @@ pub enum SoundRequest {
     ThemeName(String),
     #[default]
     Unspecified,
+}
+
+impl From<&EventSound> for SoundRequest {
+    fn from(event_sound: &EventSound) -> Self {
+        match event_sound {
+            EventSound::Silent => SoundRequest::Suppressed,
+            EventSound::Theme(sound_name) => SoundRequest::ThemeName(sound_name.clone()),
+            EventSound::File(sound_file) => SoundRequest::File(sound_file.clone()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

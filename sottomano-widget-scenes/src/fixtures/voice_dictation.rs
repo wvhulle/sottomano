@@ -15,6 +15,7 @@ use sottomano_desktop_sources::{
         notulist_dbus_pipeline_activity::NotulistPipeline,
     },
 };
+use sottomano_toml_config::event_sounds::DictationSounds;
 use sottomano_widgets::{
     clock::Clock,
     group_indicators::unit_switch::UnitSwitchMessage,
@@ -29,7 +30,7 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
     ShowcasedGroup::VoiceDictation(Box::new(dictation_indicators().into_iter().fold(
         VoiceDictationGroup::default(),
         |mut group, fixture_message| {
-            let _ = group.update(fixture_message, clock);
+            let _ = group.update(fixture_message, clock, &DictationSounds::default());
             group
         },
     )))

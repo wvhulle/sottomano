@@ -1,3 +1,4 @@
+mod dictation_notices;
 mod dictation_phase_indicator;
 mod inference_hardware_indicator;
 mod interface_mismatch_indicator;
@@ -9,6 +10,7 @@ mod speech_model_indicator;
 
 use std::borrow::Cow;
 
+use dictation_notices::dictation_notices;
 use iced::{Subscription, Task};
 use notulist_client::{DictationCommand, DictationEngine, EngineState};
 use sottomano_desktop_sinks::voice_dictation_input::notulist_dictation_commands::send_dictation_command;
@@ -24,7 +26,7 @@ use sottomano_desktop_sources::{
         notulist_dbus_pipeline_activity::NotulistPipeline,
     },
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, event_sounds::DictationSounds};
 
 use crate::{
     background_work::{first_delivery, logged_failure_task, snapshot_subscription},
@@ -40,7 +42,8 @@ use crate::{
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
     },
     widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
+        hover_fetched_snapshot::HoverFetchedSnapshot, shell_notice::GroupUpdate,
+        subscribed_snapshot::SubscribedSnapshot,
     },
 };
 
@@ -181,15 +184,27 @@ impl VoiceDictationGroup {
         &mut self,
         msg: VoiceDictationMessage,
         clock: Clock,
-    ) -> Task<VoiceDictationMessage> {
-        match msg {
+        sounds: &DictationSounds,
+    ) -> GroupUpdate<VoiceDictationMessage> {
+        let task = match msg {
             VoiceDictationMessage::InterfaceMismatch(delivery) => {
                 self.interface_mismatch.receive(delivery, clock);
                 Task::none()
             }
             VoiceDictationMessage::Dictation(delivery) => {
+                let previous_phase = self
+                    .dictation
+                    .get()
+                    .map(|dictation| dictation.phase.clone());
                 self.dictation.receive(delivery, clock);
-                Task::none()
+                let quiet = GroupUpdate::from(Task::none());
+                let Some(previous) = previous_phase else {
+                    return quiet;
+                };
+                let Some(current) = self.dictation.get() else {
+                    return quiet;
+                };
+                return quiet.with_notices(dictation_notices(&previous, &current.phase, sounds));
             }
             VoiceDictationMessage::Engine(delivery) => {
                 self.engine.receive(delivery, clock);
@@ -211,7 +226,8 @@ impl VoiceDictationGroup {
                 .runtime
                 .update(message, clock)
                 .map(VoiceDictationMessage::Runtime),
-        }
+        };
+        GroupUpdate::from(task)
     }
 
     pub fn interact(

@@ -1,11 +1,14 @@
 mod device_storage_indicator;
 
 use iced::{Subscription, Task};
+use maud::html;
 use sottomano_desktop_sources::{
     SnapshotDelivery,
+    desktop_notifications::spec_categories::NotificationCategory,
     portable_media_devices::{PortableMediaDevice, PortableMediaDevices},
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
+use sottomano_toml_config::event_sounds::PresenceSounds;
 
 use crate::{
     background_work::snapshot_subscription,
@@ -19,8 +22,13 @@ use crate::{
         indicator_group_identity::{
             IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle,
         },
+        indicator_group_interaction::IndicatorGroupInteraction,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
+    widgets::{
+        membership_changes::{MemberBaseline, membership_changes},
+        shell_notice::{GroupUpdate, ShellNotice},
+        subscribed_snapshot::SubscribedSnapshot,
+    },
 };
 
 #[derive(Debug)]
@@ -34,6 +42,24 @@ pub enum MtpDeviceInteraction {
         instance_key: String,
         expansion: IndicatorGroupExpansionMessage,
     },
+}
+
+fn device_notice(
+    device: &PortableMediaDevice,
+    summary_text: &'static str,
+    category: NotificationCategory,
+) -> ShellNotice {
+    ShellNotice::new(
+        IndicatorGroupFamily::PortableDevice,
+        Phosphor::DeviceTablet(Weight::Regular).into(),
+        summary_text,
+        category,
+        IndicatorGroupInteraction::MtpDevice(MtpDeviceInteraction::Expansion {
+            instance_key: device.instance_key.clone(),
+            expansion: IndicatorGroupExpansionMessage::Expand,
+        }),
+    )
+    .with_body(html! { (device.name) })
 }
 
 #[derive(Default)]
@@ -51,19 +77,48 @@ impl MtpDeviceGroup {
         snapshot_subscription::<PortableMediaDevices>(buses.clone()).map(MtpDeviceMessage::Snapshot)
     }
 
-    pub fn update(&mut self, message: MtpDeviceMessage, clock: Clock) -> Task<MtpDeviceMessage> {
+    pub fn update(
+        &mut self,
+        message: MtpDeviceMessage,
+        clock: Clock,
+        sounds: &PresenceSounds,
+    ) -> GroupUpdate<MtpDeviceMessage> {
         let MtpDeviceMessage::Snapshot(delivery) = message;
+        let baseline = match self.portable_devices.get() {
+            Some(portable_devices) => MemberBaseline::Delivered(portable_devices.devices.clone()),
+            None => MemberBaseline::Awaiting,
+        };
         self.portable_devices.receive(delivery, clock);
-        match self.portable_devices.get() {
-            Some(portable_devices) => self.expansions.track(
-                portable_devices
-                    .devices
-                    .iter()
-                    .map(|device| device.instance_key.clone()),
-            ),
-            None => self.expansions.clear(),
-        }
-        Task::none()
+        let Some(portable_devices) = self.portable_devices.get() else {
+            self.expansions.clear();
+            return GroupUpdate::from(Task::none());
+        };
+        self.expansions.track(
+            portable_devices
+                .devices
+                .iter()
+                .map(|device| device.instance_key.clone()),
+        );
+        let changes = membership_changes(&baseline, &portable_devices.devices, |device| {
+            device.instance_key.clone()
+        });
+        let appeared = changes.appeared.iter().map(|device| {
+            device_notice(
+                device,
+                "Device connected",
+                NotificationCategory::DeviceAdded,
+            )
+            .with_sound(&sounds.appeared)
+        });
+        let disappeared = changes.disappeared.iter().map(|device| {
+            device_notice(
+                device,
+                "Device disconnected",
+                NotificationCategory::DeviceRemoved,
+            )
+            .with_sound(&sounds.disappeared)
+        });
+        GroupUpdate::from(Task::none()).with_notices(appeared.chain(disappeared))
     }
 
     pub fn interact(&mut self, interaction: MtpDeviceInteraction) -> Task<MtpDeviceMessage> {

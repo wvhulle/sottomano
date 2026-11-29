@@ -5,14 +5,20 @@ use maud::{Markup, html};
 pub use sottomano_desktop_sources::desktop_notifications::notification_data::NotificationProgress;
 use sottomano_desktop_sources::{
     ai_usage_spend::usage_quota::{Pace, Quota},
-    desktop_notifications::notification_data::{
-        ActionTint, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
-        NotifyingAppName,
+    desktop_notifications::{
+        notification_data::{
+            ActionTint, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
+            NotifyingAppName,
+        },
+        spec_hints::SoundRequest,
     },
 };
 use sottomano_toml_config::severity::Severity;
 
-pub use crate::widgets::toast_body::ToastBody;
+pub use crate::widgets::{
+    state_toast::{SeverityToast, StateToast},
+    toast_body::ToastBody,
+};
 use crate::{
     clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
@@ -115,20 +121,10 @@ pub struct OngoingToast<Message> {
     pub summary_text: Cow<'static, str>,
     pub body: ToastBody,
     pub progress: NotificationProgress,
+    pub sound: SoundRequest,
     pub since: SystemTime,
     pub on_body_clicked: Message,
     pub action_buttons: Vec<OngoingToastActionButton<Message>>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum StateToast {
-    NeverNotify,
-    NotifyFromSeverity {
-        minimum_severity: Severity,
-        summary_text: &'static str,
-        body: ToastBody,
-        progress: NotificationProgress,
-    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -161,14 +157,11 @@ pub(crate) fn state_alert_severity(
     state: IndicatorState,
     state_toast: &StateToast,
 ) -> Option<Severity> {
-    let StateToast::NotifyFromSeverity {
-        minimum_severity, ..
-    } = state_toast
-    else {
+    let StateToast::NotifyFromSeverity(severity_toast) = state_toast else {
         return None;
     };
     let severity = state.severity();
-    (severity > Severity::Normal && severity >= *minimum_severity).then_some(severity)
+    (severity > Severity::Normal && severity >= severity_toast.minimum_severity).then_some(severity)
 }
 
 fn alerting_quota_severity(quota: &Quota) -> Option<Severity> {
@@ -211,26 +204,22 @@ impl<Message> OngoingToast<Message> {
         Message: Clone,
     {
         let severity = state_alert_severity(sample.state, &sample.alerts.state_toast)?;
-        let StateToast::NotifyFromSeverity {
-            summary_text,
-            body,
-            progress,
-            ..
-        } = &sample.alerts.state_toast
-        else {
+        let StateToast::NotifyFromSeverity(severity_toast) = &sample.alerts.state_toast else {
             return None;
         };
-        Some(Self {
-            widget_name: sample.widget_name.clone(),
-            key: OngoingKey::Sample(sample.indicator.clone()),
-            severity,
-            summary_text: Cow::Borrowed(summary_text),
-            body: body.clone(),
-            progress: *progress,
-            since: clock.wall,
-            on_body_clicked: sample.on_body_clicked.clone(),
-            action_buttons: Vec::new(),
-        })
+        Some(
+            Self::new(
+                sample.widget_name.clone(),
+                OngoingKey::Sample(sample.indicator.clone()),
+                severity,
+                Cow::Borrowed(severity_toast.summary_text),
+                clock.wall,
+                sample.on_body_clicked.clone(),
+            )
+            .with_body(severity_toast.body.clone())
+            .with_progress(severity_toast.progress)
+            .with_sound_request(severity_toast.sound.clone()),
+        )
     }
 
     pub fn quota_pace_alert(
@@ -255,23 +244,18 @@ impl<Message> OngoingToast<Message> {
         } else {
             "runs out before reset"
         };
-        Some(Self {
-            widget_name: sample.widget_name.clone(),
-            key: OngoingKey::Sample(sample.indicator.clone()),
-            severity: worst.severity(),
-            summary_text: Cow::Owned(format!("{} {outlook}", worst.label)),
-            progress: NotificationProgress::Measured(worst.used),
-            body: ToastBody::from(quota_pace_body(&alerting, now, locale)),
-            since: clock.wall,
-            on_body_clicked: sample.on_body_clicked.clone(),
-            action_buttons: Vec::new(),
-        })
-    }
-
-    #[must_use]
-    pub fn with_action_button(mut self, button: OngoingToastActionButton<Message>) -> Self {
-        self.action_buttons.push(button);
-        self
+        Some(
+            Self::new(
+                sample.widget_name.clone(),
+                OngoingKey::Sample(sample.indicator.clone()),
+                worst.severity(),
+                Cow::Owned(format!("{} {outlook}", worst.label)),
+                clock.wall,
+                sample.on_body_clicked.clone(),
+            )
+            .with_body(quota_pace_body(&alerting, now, locale))
+            .with_progress(NotificationProgress::Measured(worst.used)),
+        )
     }
 
     pub fn map_messages<Lifted>(self, lift: impl Fn(Message) -> Lifted) -> OngoingToast<Lifted> {
@@ -282,6 +266,7 @@ impl<Message> OngoingToast<Message> {
             summary_text: self.summary_text,
             body: self.body,
             progress: self.progress,
+            sound: self.sound,
             since: self.since,
             on_body_clicked: lift(self.on_body_clicked),
             action_buttons: self
@@ -307,6 +292,7 @@ impl<Message> OngoingToast<Message> {
                 })
                 .collect(),
             severity: self.severity,
+            sound_request: self.sound.clone(),
             expire_timeout: ExpireTimeout::Never,
             app_name: NotifyingAppName::Named(self.widget_name.to_string()),
             ..NotificationData::shell_notification(toast_id, self.summary_text.clone())
@@ -314,5 +300,6 @@ impl<Message> OngoingToast<Message> {
     }
 }
 
+mod ongoing_toast_builder;
 #[cfg(test)]
 mod ongoing_toast_tests;

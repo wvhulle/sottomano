@@ -99,45 +99,6 @@ surface_morph_duration = "160ms"
 typing_idle_delay = "750ms"
 typing_background_opacity = 0.3
 
-[output_windows]
-audio_indicator = "shown"
-audio_waveform = "shown"
-progress = "shown"
-count_badge = "shown"
-nixpkgs_branch = "nixpkgs-unstable"
-nixos_flake = "/etc/nixos"
-maximum_window_title_width = "200px"
-workspace_slide_duration = "250ms"
-
-[output_windows.agents]
-kitty = "enabled"
-wezterm = "enabled"
-pty_shells = "enabled"
-
-[workspace_switcher]
-preview_scale = 0.19
-
-[panel_menus.session.tray.items.Signal_status_icon_1]
-icon = "shown"
-left_click = "focus_app_window"
-middle_click = "secondary_activate_item"
-right_click = "ignore"
-window_app_id = "signal"
-
-[panel_menus.session.tray.items.spotify-client]
-icon = "shown"
-left_click = "focus_app_window"
-middle_click = "secondary_activate_item"
-right_click = "ignore"
-window_app_id = "spotify"
-
-[panel_menus.session.tray.items.steam]
-icon = "shown"
-left_click = "focus_app_window"
-middle_click = "secondary_activate_item"
-right_click = "ignore"
-window_app_id = "steam"
-
 [panel_menus.hardware.compute.temperature_sensors]
 
 [panel_menus.hardware.memory_board.growth_trend]
@@ -145,28 +106,57 @@ trend_window = "2m"
 warning_when_full_within = "5m"
 critical_when_full_within = "1m"
 
+[panel_menus.hardware.power.sounds.plugged]
+theme = "power-plug"
+
+[panel_menus.hardware.power.sounds.unplugged]
+theme = "power-unplug"
+
+[panel_menus.hardware.power.sounds.low]
+theme = "battery-low"
+
+[panel_menus.hardware.power.sounds.critical]
+theme = "battery-caution"
+
 [panel_menus.storage.physical_drive.temperature_sensors]
 
-[panel_menus.services.systemd_manager]
-slow_job = "10s"
-slow_boot_unit = "5s"
-slow_shutdown_stop = "5s"
-slower_boot_warning_percent = 25
-slower_boot_critical_percent = 60
+[panel_menus.storage.physical_drive.sounds.appeared]
+theme = "device-added"
 
-[panel_menus.services.claude_usage]
-monthly_budget_usd = 200
+[panel_menus.storage.physical_drive.sounds.disappeared]
+theme = "device-removed"
 
-[panel_menus.services.copilot_usage]
-monthly_budget_usd = 40
+[panel_menus.storage.mtp_device.sounds.appeared]
+theme = "device-added"
 
-[panel_menus.services.openrouter_credit]
-monthly_budget_usd = 20
-daily_warning_usd = 5
-max_blended_usd_per_million = 4.0
+[panel_menus.storage.mtp_device.sounds.disappeared]
+theme = "device-removed"
+
+[panel_menus.network.reachability]
+latency_target = "1.1.1.1"
+metered_cycle_start_day = 1
+
+[panel_menus.network.bluetooth.sounds.appeared]
+theme = "device-added"
+
+[panel_menus.network.bluetooth.sounds.disappeared]
+theme = "device-removed"
 
 [panel_menus.agenda.clock.local_time]
 pin = "forced"
+
+[panel_menus.agenda.caldav]
+server_url = ""
+user = ""
+upcoming_days = 7
+change_poll_interval = "1m"
+push_safety_recheck_interval = "15m"
+subscription_download_interval = "15m"
+
+[panel_menus.agenda.weather.rain_alerts]
+lead_time = "15m"
+minimum_millimeters_per_hour = 0.5
+heavy_millimeters_per_hour = 4.0
 
 [panel_menus.agenda.session_focus]
 idle_detection_delay = "30s"
@@ -185,14 +175,17 @@ switch_heat_critical = 32
 
 [panel_menus.agenda.session_focus.project_daily_budget_minutes]
 
-[panel_menus.agenda.weather.rain_alerts]
-lead_time = "15m"
-minimum_millimeters_per_hour = 0.5
-heavy_millimeters_per_hour = 4.0
+[panel_menus.media.media.lyrics]
+lrclib_lookup = "enabled"
 
-[panel_menus.network.reachability]
-latency_target = "1.1.1.1"
-metered_cycle_start_day = 1
+[panel_menus.media.voice_dictation.sounds.listening]
+theme = "service-login"
+
+[panel_menus.media.voice_dictation.sounds.finished]
+theme = "service-logout"
+
+[panel_menus.media.voice_dictation.sounds.failed]
+theme = "dialog-error"
 
 [panel_menus.gaming.gamepad.navigation]
 stick = "left"
@@ -230,16 +223,65 @@ left_stick = "focus_previous_window"
 [panel_menus.gaming.gamepad.push_to_talk]
 button = "left_trigger"
 
-[panel_menus.agenda.caldav]
-server_url = ""
-user = ""
-upcoming_days = 7
-change_poll_interval = "1m"
-push_safety_recheck_interval = "15m"
-subscription_download_interval = "15m"
+[panel_menus.services.systemd_manager]
+slow_job = "10s"
+slow_boot_unit = "5s"
+slow_shutdown_stop = "5s"
+slower_boot_warning_percent = 25
+slower_boot_critical_percent = 60
 
-[panel_menus.media.media.lyrics]
-lrclib_lookup = "enabled"
+[panel_menus.services.claude_usage]
+monthly_budget_usd = 200
+
+[panel_menus.services.copilot_usage]
+monthly_budget_usd = 40
+
+[panel_menus.services.openrouter_credit]
+monthly_budget_usd = 20
+daily_warning_usd = 5
+max_blended_usd_per_million = 4.0
+
+[panel_menus.session.tray.items.Signal_status_icon_1]
+icon = "shown"
+left_click = "focus_app_window"
+middle_click = "secondary_activate_item"
+right_click = "ignore"
+window_app_id = "signal"
+
+[panel_menus.session.tray.items.spotify-client]
+icon = "shown"
+left_click = "focus_app_window"
+middle_click = "secondary_activate_item"
+right_click = "ignore"
+window_app_id = "spotify"
+
+[panel_menus.session.tray.items.steam]
+icon = "shown"
+left_click = "focus_app_window"
+middle_click = "secondary_activate_item"
+right_click = "ignore"
+window_app_id = "steam"
+
+[output_windows]
+audio_indicator = "shown"
+audio_waveform = "shown"
+progress = "shown"
+count_badge = "shown"
+nixpkgs_branch = "nixpkgs-unstable"
+nixos_flake = "/etc/nixos"
+maximum_window_title_width = "200px"
+workspace_slide_duration = "250ms"
+
+[output_windows.agents]
+kitty = "enabled"
+wezterm = "enabled"
+pty_shells = "enabled"
+
+[workspace_switcher]
+preview_scale = 0.19
+
+[notification_toasts]
+sound_theme = "ocean"
 
 [notification_toasts.placement]
 fallback_corner = "bottom-right"
@@ -269,6 +311,27 @@ color_temperature_service = "screen-temperature.service"
 [secrets]
 ```
 <!-- default-config:end -->
+
+## Sounds
+
+The shell raises its own notifications when a drive, phone or Bluetooth device
+connects or disconnects, when the charger is plugged in or out, when dictation
+starts, stops or fails, and when the battery runs low. Each plays a sound from
+the freedesktop sound theme named by `notification_toasts.sound_theme`. The
+package ships the KDE Ocean theme, and names missing from it fall back to the
+freedesktop theme.
+
+Each group sets its sounds in its `sounds` table. A sound is one of:
+
+```toml
+appeared = "silent"
+appeared = { theme = "device-added" }
+appeared = { file = "/path/to/sound.oga" }
+```
+
+The notification sound toggle in the agenda menu mutes every sound. During
+quiet hours these notifications are not shown, and a group whose menu is open
+shows none.
 
 ## Tray clicks
 

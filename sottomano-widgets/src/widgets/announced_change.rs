@@ -17,16 +17,10 @@ use crate::{
 const LEVEL_TOAST_LIFETIME: Duration = Duration::from_millis(1_500);
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum ChangeKind {
-    LevelSet { fill: Ratio },
-    Occurred { sound: SoundRequest },
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct AnnouncedChange {
     pub summary_text: &'static str,
     pub body: ToastBody,
-    pub kind: ChangeKind,
+    pub fill: Ratio,
     pub change_marker: u64,
 }
 
@@ -66,24 +60,14 @@ impl<Message> ChangeToastRequest<Message> {
     }
 
     pub fn toast_notification_data(&self, toast_id: u32) -> NotificationData {
-        let body = NotificationBody::from(&self.change.body);
-        let shell_notification =
-            NotificationData::shell_notification(toast_id, self.change.summary_text);
-        match &self.change.kind {
-            ChangeKind::LevelSet { fill } => NotificationData {
-                app_name: NotifyingAppName::Unnamed,
-                body,
-                progress: NotificationProgress::Measured(*fill),
-                severity: Severity::Low,
-                sound_request: SoundRequest::Suppressed,
-                expire_timeout: ExpireTimeout::After(LEVEL_TOAST_LIFETIME),
-                ..shell_notification
-            },
-            ChangeKind::Occurred { sound } => NotificationData {
-                body,
-                sound_request: sound.clone(),
-                ..shell_notification
-            },
+        NotificationData {
+            app_name: NotifyingAppName::Unnamed,
+            body: NotificationBody::from(&self.change.body),
+            progress: NotificationProgress::Measured(self.change.fill),
+            severity: Severity::Low,
+            sound_request: SoundRequest::Suppressed,
+            expire_timeout: ExpireTimeout::After(LEVEL_TOAST_LIFETIME),
+            ..NotificationData::shell_notification(toast_id, self.change.summary_text)
         }
     }
 }
@@ -134,7 +118,7 @@ impl LevelChangeCounter {
         Some(AnnouncedChange {
             summary_text: self.summary_text,
             body: ToastBody::from(html! { (body_text) }),
-            kind: ChangeKind::LevelSet { fill },
+            fill,
             change_marker: external_change_count,
         })
     }
@@ -185,9 +169,7 @@ mod tests {
             change: AnnouncedChange {
                 summary_text: "Speaker",
                 body: ToastBody::from(html! { "50%" }),
-                kind: ChangeKind::LevelSet {
-                    fill: Ratio::new::<percent>(50.0),
-                },
+                fill: Ratio::new::<percent>(50.0),
                 change_marker: external_change_count,
             },
             on_body_clicked: (),

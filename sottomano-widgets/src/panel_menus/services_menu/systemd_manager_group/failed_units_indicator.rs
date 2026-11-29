@@ -33,9 +33,7 @@ use crate::{
     widgets::{
         keyed_record_table::{ColumnHeading, TableRecord},
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::{
-            NotificationProgress, OngoingToast, OngoingToastActionButton, ToastBody, moment_text,
-        },
+        ongoing_toast::{OngoingToast, OngoingToastActionButton, ToastBody, moment_text},
         subscribed_snapshot::SubscribedSnapshot,
         toast_body::definition_list,
         value_cells::ValueCell,
@@ -89,46 +87,43 @@ pub(super) fn wired_failed_units_indicator<'view>(
                 CoreFileStorage::NotOnDisk => None,
             })
         });
-        OngoingToast {
-            widget_name: failed_units_name(failed),
-            key: unit_toast_key(failed_units_name(failed), unit.name.clone()),
-            severity: UNIT_FAILURE_PRIORITY.severity(),
-            summary_text: Cow::Owned(format!("{} failed", unit.name)),
-            body: failure_summary(unit, clock.utc(), config.calendar.locale),
-            progress: NotificationProgress::Unmeasured,
-            since: match unit.at {
+        let failure_toast = OngoingToast::new(
+            failed_units_name(failed),
+            unit_toast_key(failed_units_name(failed), unit.name.clone()),
+            UNIT_FAILURE_PRIORITY.severity(),
+            Cow::Owned(format!("{} failed", unit.name)),
+            match unit.at {
                 UnitStateChange::At(at) => at,
                 UnitStateChange::Unrecorded => clock.wall,
             },
-            on_body_clicked: open_unit_log.clone(),
-            action_buttons: [
-                OngoingToastActionButton {
-                    button_label: "Restart".to_owned(),
-                    tint: ActionTint::Proceed,
-                    on_button_pressed: SystemdManagerInteraction::RestartFailedUnit(
-                        FailedUnitRestart {
-                            unit_scope: failed.scope,
-                            unit: unit.name.clone(),
-                        },
-                    ),
-                },
-                OngoingToastActionButton {
-                    button_label: "Journal".to_owned(),
-                    tint: ActionTint::Inspect,
-                    on_button_pressed: open_unit_log,
-                },
-                OngoingToastActionButton {
-                    button_label: "Copy name".to_owned(),
-                    tint: ActionTint::Inspect,
-                    on_button_pressed: SystemdManagerInteraction::CopyToClipboard(
-                        unit.name.clone(),
-                    ),
-                },
-            ]
-            .into_iter()
-            .chain(coredump_buttons)
-            .collect(),
-        }
+            open_unit_log.clone(),
+        )
+        .with_body(failure_summary(unit, clock.utc(), config.calendar.locale));
+        [
+            OngoingToastActionButton {
+                button_label: "Restart".to_owned(),
+                tint: ActionTint::Proceed,
+                on_button_pressed: SystemdManagerInteraction::RestartFailedUnit(
+                    FailedUnitRestart {
+                        unit_scope: failed.scope,
+                        unit: unit.name.clone(),
+                    },
+                ),
+            },
+            OngoingToastActionButton {
+                button_label: "Journal".to_owned(),
+                tint: ActionTint::Inspect,
+                on_button_pressed: open_unit_log,
+            },
+            OngoingToastActionButton {
+                button_label: "Copy name".to_owned(),
+                tint: ActionTint::Inspect,
+                on_button_pressed: SystemdManagerInteraction::CopyToClipboard(unit.name.clone()),
+            },
+        ]
+        .into_iter()
+        .chain(coredump_buttons)
+        .fold(failure_toast, OngoingToast::with_action_button)
     });
     failed_units_indicator(failed)
         .on_press(

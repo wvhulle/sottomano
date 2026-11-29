@@ -21,7 +21,7 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
+        ongoing_toast::{SeverityToast, ToastBody},
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -50,12 +50,9 @@ pub(crate) fn drive_health_indicator(health: &DriveHealth) -> GroupIndicator<'_>
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_state_toast(StateToast::NotifyFromSeverity {
-        minimum_severity: Severity::Critical,
-        summary_text: "Drive needs attention",
-        body,
-        progress: NotificationProgress::Unmeasured,
-    })
+    .with_state_toast(
+        SeverityToast::new(Severity::Critical, "Drive needs attention").with_body(body),
+    )
     .with_hover_card(Box::new(move |_| drive_health_hover_card(health)))
 }
 
