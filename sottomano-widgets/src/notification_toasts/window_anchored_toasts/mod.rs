@@ -308,7 +308,7 @@ impl Widget<NotificationMessage, iced::Theme, iced::Renderer> for WindowAnchored
         }
         state
             .reported_settled_ids
-            .retain(|toast_id| self.ids.contains(toast_id));
+            .retain(|toast_id| self.settled_ids.contains(toast_id));
         let newly_settled_ids: Vec<u32> = self
             .settled_ids
             .iter()

@@ -3,6 +3,7 @@ mod shell_notice_serving;
 mod toast_action_invocation;
 mod widget_toast_serving;
 
+use corredo::transitions::MotionState;
 use iced::{
     Task,
     futures::{StreamExt, stream},
@@ -21,7 +22,7 @@ use sottomano_toml_config::Config;
 use super::{
     DEFAULT_ACTION, HoveredToast, NotificationLayer, SignalConnection, ToastContext,
     toast_card::toast_card_icons::{self, CardIcons},
-    toast_chimes::{arrival_chime, ring_chime},
+    toast_chimes::{Chime, arrival_chime, ring_chime},
     toast_lifecycle::{
         BodyClick, CardStart, EventSource, ExitPace, Notification, ToastContent, ToastKind,
         ToastPresence,
@@ -212,7 +213,16 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         });
         if let Some(shown) = shown {
             shown.replace_content(toast, icons, countdown, place);
-            tasks.push(ring_chime(chime, &config.notification_toasts.sound_theme));
+            match shown.motion(now) {
+                MotionState::Settled => {
+                    tasks.push(ring_chime(chime, &config.notification_toasts.sound_theme));
+                }
+                MotionState::Moving => {
+                    if let Chime::Awaiting(_) = chime {
+                        shown.chime = chime;
+                    }
+                }
+            }
         } else {
             self.live
                 .retain(|live_notification| live_notification.data.id != id);
