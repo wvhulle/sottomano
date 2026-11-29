@@ -158,6 +158,7 @@ impl NotificationServer {
             "persistence",
             "sound",
             INLINE_REPLY,
+            "x-sottomano-definition-lists",
         ]
         .iter()
         .map(ToString::to_string)
