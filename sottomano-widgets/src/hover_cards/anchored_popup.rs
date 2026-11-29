@@ -1,6 +1,6 @@
 use corredo::popovers::{
-    AnchoredPopup, OutsidePress, OutsidePressCapture, PopupArrival, PopupEdgeClearance,
-    PopupFraming, PopupPointerInput, PopupRegions, PopupRendering,
+    AnchoredPopup, OutsidePress, OutsidePressCapture, PopupEdgeClearance, PopupPointerInput,
+    PopupRegions, PopupRendering,
 };
 use iced::{
     Element, Point, Rectangle, Size, advanced::widget::Operation, border::Radius, time::Duration,
@@ -17,9 +17,8 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Copy)]
-pub struct PopupAppearances {
-    pub overlay: LayerAppearance,
-    pub menu: LayerAppearance,
+pub struct PopupSurface {
+    pub appearance: LayerAppearance,
     pub edge_clearance: PopupEdgeClearance,
 }
 
@@ -83,25 +82,20 @@ pub fn anchored_popup<'view, Message: Clone + 'view>(
     morph: PopupMorph,
     press_catcher: PressCatcher<Message>,
     config: &Config,
-    appearances: PopupAppearances,
+    surface: PopupSurface,
 ) -> Element<'view, Message> {
     let PressCatcher {
         outside_press,
         catch_area_holes,
     } = press_catcher;
-    let shows_menu = renderings.iter().any(|rendering| {
-        rendering.arrival == PopupArrival::Incoming
-            && matches!(rendering.framing, PopupFraming::LeadingSurface(_))
-    });
-    let appearance = if shows_menu {
-        appearances.menu
-    } else {
-        appearances.overlay
-    };
+    let PopupSurface {
+        appearance,
+        edge_clearance,
+    } = surface;
     let popup = AnchoredPopup::with_renderings(renderings, anchor)
         .side(panel_edge(position).opposite())
         .gap(config.theme.spacing.item_gap)
-        .edge_clearance(appearances.edge_clearance)
+        .edge_clearance(edge_clearance)
         .leading_alignment(
             config.theme.spacing.surface_inset + config.theme.font.icon_size_px / 2.0,
         )
@@ -122,8 +116,8 @@ pub fn anchored_popup<'view, Message: Clone + 'view>(
 #[cfg(test)]
 mod tests {
     use corredo::popovers::{
-        CascadeDirection, CascadeOrientation, NotchRowAnchor, PopupEdgeClearance, PopupGrowth,
-        cascade_row, notched_panel,
+        CascadeDirection, CascadeOrientation, NotchRowAnchor, PopupEdgeClearance, PopupFraming,
+        PopupGrowth, cascade_row, notched_panel,
     };
     use iced::{
         Element, Length, Point, Rectangle, Settings, Size,
@@ -136,8 +130,7 @@ mod tests {
     use sottomano_toml_config::{Config, screen_edges::Position};
 
     use super::{
-        OutsidePress, PopupAppearances, PopupFraming, PopupMorph, PopupRendering, PressCatcher,
-        anchored_popup,
+        OutsidePress, PopupMorph, PopupRendering, PopupSurface, PressCatcher, anchored_popup,
     };
     use crate::{
         clock::Clock,
@@ -199,7 +192,7 @@ mod tests {
         Rectangle::new(Point::new(1000.0, 700.0), Size::new(40.0, 40.0));
 
     fn cascading_popup(config: &Config) -> Element<'_, PressedOutside> {
-        let appearance = ShellLayer::Overlays.default_appearance();
+        let appearance = ShellLayer::Menus.default_appearance();
         let satellite = notched_panel(
             text("satellite"),
             ORIENTATION,
@@ -226,10 +219,9 @@ mod tests {
                 reachable_below: vec![HANDLE_BELOW_POPUP],
             }),
             config,
-            PopupAppearances {
+            PopupSurface {
+                appearance,
                 edge_clearance: PopupEdgeClearance::FlushAgainstEdge,
-                overlay: appearance,
-                menu: appearance,
             },
         )
     }
@@ -362,10 +354,9 @@ mod tests {
                 reachable_below: Vec::new(),
             }),
             &config,
-            PopupAppearances {
+            PopupSurface {
+                appearance: ShellLayer::Menus.default_appearance(),
                 edge_clearance: PopupEdgeClearance::FlushAgainstEdge,
-                overlay: ShellLayer::Overlays.default_appearance(),
-                menu: ShellLayer::Overlays.default_appearance(),
             },
         );
         let messages = messages_after_pressing(popup, |_| Point::new(500.0, 500.0));
@@ -375,7 +366,7 @@ mod tests {
     #[test]
     fn a_hovered_popup_ignores_a_press_outside() {
         let config = Config::default();
-        let appearance = ShellLayer::Overlays.default_appearance();
+        let appearance = ShellLayer::Tooltips.default_appearance();
         let popup = anchored_popup(
             vec![PopupRendering::incoming(text("card").into())],
             Rectangle::new(Point::new(20.0, 0.0), Size::new(20.0, 20.0)),
@@ -383,10 +374,9 @@ mod tests {
             workspace_morph(),
             PressCatcher::without_holes(OutsidePress::PassesThrough),
             &config,
-            PopupAppearances {
+            PopupSurface {
+                appearance,
                 edge_clearance: PopupEdgeClearance::FlushAgainstEdge,
-                overlay: appearance,
-                menu: appearance,
             },
         );
         let messages = messages_after_pressing(popup, |_| {

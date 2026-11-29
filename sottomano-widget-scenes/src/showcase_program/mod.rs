@@ -208,11 +208,8 @@ impl ShowcaseState {
         match message {
             ShowcaseMessage::Interaction(interaction) => self.interact(interaction),
             ShowcaseMessage::GroupMenuState(message) => self.update_group_menus(message),
-            ShowcaseMessage::HoverCardHideElapsed => {
-                let departing = self
-                    .hover_card
-                    .departure(|target| self.hover_content(target));
-                self.hover_card.leave_elapsed(self.clock.instant, departing);
+            ShowcaseMessage::HoverCardHideElapsed(kind) => {
+                self.leave_popup_after_grace(kind);
                 Task::none()
             }
             ShowcaseMessage::Notification(message) => self.update_notification(message),

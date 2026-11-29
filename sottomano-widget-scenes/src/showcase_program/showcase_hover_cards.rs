@@ -2,7 +2,7 @@ use iced::Task;
 use sottomano_widgets::{
     group_menus::group_menu_state::GroupMenuMessage,
     hover_cards::{
-        AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence,
+        AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
         hover_card_surfaces::HoverEffect, hover_card_transition::CardRetention,
         laid_out_anchors::WidgetLiveness,
     },
@@ -29,8 +29,10 @@ impl ShowcaseState {
                 Task::none()
             }
             HoverCardMessage::Anchor(AnchorEvent::Entered { target }) => {
-                if self.hover_card.transition.shown_retention() != CardRetention::UntilDismissed {
-                    self.open_hover_card(target);
+                if self.hover_card.menu.transition.shown_retention()
+                    != CardRetention::UntilDismissed
+                {
+                    self.open_popup(target);
                 }
                 Task::none()
             }
@@ -41,7 +43,7 @@ impl ShowcaseState {
                     && (self.hover_card.hover_effect(&target, SHOWCASE_OUTPUT)
                         == HoverEffect::SwitchesMenu)
                 {
-                    self.open_hover_card_until_dismissed(target);
+                    self.open_menu_until_dismissed(target);
                 }
                 Task::none()
             }
@@ -51,25 +53,30 @@ impl ShowcaseState {
                     &target,
                     PointerPresence::PointedAt,
                 );
-                if self.hover_card.target() == Some(&target) {
-                    self.close_held_open_card();
+                if self.hover_card.menu.target() == Some(&target) {
+                    self.close_held_open_menu();
                 } else {
-                    self.open_hover_card_until_dismissed(target);
+                    self.open_menu_until_dismissed(target);
                 }
                 Task::none()
             }
-            HoverCardMessage::ShownWidgetDropped => Task::done(ShowcaseMessage::from(
-                ShowcaseInteraction::from(HoverCardMessage::ConfirmShownWidgetDropped),
+            HoverCardMessage::ShownWidgetDropped(kind) => Task::done(ShowcaseMessage::from(
+                ShowcaseInteraction::from(HoverCardMessage::ConfirmShownWidgetDropped(kind)),
             )),
-            HoverCardMessage::ConfirmShownWidgetDropped => {
-                if self.hover_card.shown_widget_liveness() == WidgetLiveness::Dropped {
-                    self.dismiss_hover_card();
+            HoverCardMessage::ConfirmShownWidgetDropped(kind) => {
+                if self.hover_card.shown_widget_liveness(kind) == WidgetLiveness::Dropped {
+                    match kind {
+                        PopupKind::Tooltip => self.dismiss_tooltip(),
+                        PopupKind::Menu => self.dismiss_menu(),
+                    }
                 }
                 Task::none()
             }
             HoverCardMessage::DismissHeldOpen => {
-                if self.hover_card.transition.shown_retention() == CardRetention::UntilDismissed {
-                    self.close_held_open_card();
+                if self.hover_card.menu.transition.shown_retention()
+                    == CardRetention::UntilDismissed
+                {
+                    self.close_held_open_menu();
                 }
                 Task::none()
             }
@@ -80,34 +87,74 @@ impl ShowcaseState {
         }
     }
 
-    pub(super) fn open_hover_card(&mut self, target: HoverTarget) {
-        if self.hover_card.target() != Some(&target) {
-            let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
-        }
-        self.schedule_hover_replies(&target);
+    pub(super) fn open_popup(&mut self, target: HoverTarget) {
         let panel_edge = self.panel_edge();
-        self.hover_card.open(&panel_edge, target);
+        if self.menu_content(&target).is_some() {
+            self.prepare_menu(&target);
+            self.hover_card.open(PopupKind::Menu, &panel_edge, target);
+            return;
+        }
+        self.dismiss_menu();
+        self.schedule_hover_replies(&target);
+        self.hover_card
+            .open(PopupKind::Tooltip, &panel_edge, target);
     }
 
-    pub(super) fn open_hover_card_until_dismissed(&mut self, target: HoverTarget) {
-        if self.hover_card.target() != Some(&target) {
-            let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
-        }
-        self.schedule_hover_replies(&target);
+    pub(super) fn open_menu_until_dismissed(&mut self, target: HoverTarget) {
+        self.prepare_menu(&target);
         let panel_edge = self.panel_edge();
-        self.hover_card.open_until_dismissed(&panel_edge, target);
+        self.hover_card
+            .open_menu_until_dismissed(&panel_edge, target);
     }
 
-    pub(super) fn close_held_open_card(&mut self) {
+    fn prepare_menu(&mut self, target: &HoverTarget) {
+        if self.hover_card.menu.target() != Some(target) {
+            let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
+        }
+        self.dismiss_tooltip();
+        self.schedule_hover_replies(target);
+    }
+
+    pub(super) fn close_held_open_menu(&mut self) {
         let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
-        self.dismiss_hover_card();
+        self.dismiss_menu();
     }
 
-    pub(super) fn dismiss_hover_card(&mut self) {
+    pub(super) fn dismiss_tooltip(&mut self) {
         let departing = self
             .hover_card
-            .departure(|target| self.hover_content(target));
-        self.hover_card.dismiss(departing, self.clock.instant);
+            .tooltip
+            .departure(|target| self.tooltip_content(target));
+        self.hover_card
+            .dismiss_tooltip(departing, self.clock.instant);
+    }
+
+    pub(super) fn dismiss_menu(&mut self) {
+        let departing = self
+            .hover_card
+            .menu
+            .departure(|target| self.menu_content(target).map(|_| ()));
+        self.hover_card.dismiss_menu(departing, self.clock.instant);
+    }
+
+    pub(super) fn leave_popup_after_grace(&mut self, kind: PopupKind) {
+        let now = self.clock.instant;
+        match kind {
+            PopupKind::Tooltip => {
+                let departing = self
+                    .hover_card
+                    .tooltip
+                    .departure(|target| self.tooltip_content(target));
+                self.hover_card.tooltip.leave_elapsed(now, departing);
+            }
+            PopupKind::Menu => {
+                let departing = self
+                    .hover_card
+                    .menu
+                    .departure(|target| self.menu_content(target).map(|_| ()));
+                self.hover_card.menu.leave_elapsed(now, departing);
+            }
+        }
     }
 
     pub(super) fn schedule_hover_replies(&mut self, target: &HoverTarget) {

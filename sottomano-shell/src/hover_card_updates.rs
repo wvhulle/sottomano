@@ -1,13 +1,13 @@
-use std::{mem::replace, time::Instant};
+use std::mem::replace;
 
 use iced::{Task, window::Id};
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::{
     group_indicators::group_indicator::{HoverFetch, IndicatorRefresh},
     hover_cards::{
-        AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence,
-        hover_card_surfaces::HoverEffect,
-        hover_card_transition::{CardRetention, Departed},
+        AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
+        hover_card_surfaces::{HideDue, HoverEffect},
+        hover_card_transition::CardRetention,
         laid_out_anchors::WidgetLiveness,
     },
     layer_surfaces::PanelEdge,
@@ -20,11 +20,17 @@ use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 const HOVER_LOG_TARGET: &str = "sottomano_shell::hover_cards";
 
-fn hide_hover_card_at(due: Instant) -> Task<Message> {
+fn hide_popup_at(hide_due: HideDue) -> Task<Message> {
+    let HideDue { kind, due } = hide_due;
     Task::future(async move {
         sleep_until(due.into()).await;
-        Message::HoverCardHideElapsed
+        Message::HoverCardHideElapsed(kind)
     })
+}
+
+struct PopupPlacement {
+    kind: PopupKind,
+    parent: PanelEdge,
 }
 
 impl DesktopShell {
@@ -35,28 +41,30 @@ impl DesktopShell {
                 position,
                 event,
             } => self.on_surface_event(surface, position, *event),
-            HoverCardMessage::ShownWidgetDropped => {
-                Task::done(Message::from(HoverCardMessage::ConfirmShownWidgetDropped))
-            }
-            HoverCardMessage::ConfirmShownWidgetDropped => {
-                if self.hover_card.shown_widget_liveness() == WidgetLiveness::Dropped {
-                    self.dismiss_hover_card()
+            HoverCardMessage::ShownWidgetDropped(kind) => Task::done(Message::from(
+                HoverCardMessage::ConfirmShownWidgetDropped(kind),
+            )),
+            HoverCardMessage::ConfirmShownWidgetDropped(kind) => {
+                if self.hover_card.shown_widget_liveness(kind) == WidgetLiveness::Dropped {
+                    self.dismiss_popup(kind)
                 } else {
                     Task::none()
                 }
             }
             HoverCardMessage::DismissHeldOpen => {
-                if self.hover_card.transition.shown_retention() == CardRetention::UntilDismissed {
-                    self.dismiss_hover_card()
+                if self.hover_card.menu.transition.shown_retention()
+                    == CardRetention::UntilDismissed
+                {
+                    self.dismiss_menu()
                 } else {
                     Task::none()
                 }
             }
-            HoverCardMessage::SwitchIntentElapsed => {
-                match self.hover_card.take_pending_switch() {
+            HoverCardMessage::SwitchIntentElapsed(kind) => {
+                match self.hover_card.take_pending_switch(kind) {
                     Some(pending) => {
                         tracing::trace!(target: HOVER_LOG_TARGET, target = ?pending.target, "opened deferred switch");
-                        self.hover_card.open(&pending.parent, pending.target);
+                        self.open_popup(kind, &pending.parent, pending.target);
                     }
                     None => {
                         tracing::trace!(target: HOVER_LOG_TARGET, "dropped deferred switch: no pending switch or its widget is gone");
@@ -71,7 +79,7 @@ impl DesktopShell {
             other => self
                 .hover_card
                 .update(other, self.clock.instant)
-                .map_or_else(Task::none, hide_hover_card_at),
+                .map_or_else(Task::none, hide_popup_at),
         }
     }
 
@@ -89,22 +97,26 @@ impl DesktopShell {
                 };
                 self.hover_card
                     .remember_anchor(&output, widget_anchor, self.clock.instant)
-                    .map_or_else(Task::none, hide_hover_card_at)
+                    .map_or_else(Task::none, hide_popup_at)
             }
             AnchorEvent::Entered { target } => {
-                if self.hover_card.transition.shown_retention() == CardRetention::UntilDismissed {
-                    tracing::trace!(target: HOVER_LOG_TARGET, ?target, ?position, "ignored: a card is held open");
+                if self.hover_card.menu.transition.shown_retention()
+                    == CardRetention::UntilDismissed
+                {
+                    tracing::trace!(target: HOVER_LOG_TARGET, ?target, ?position, "ignored: a menu is held open");
                     return Task::none();
                 }
-                let Some(parent) = self.hover_card_parent(surface, position, &target) else {
+                let Some(PopupPlacement { kind, parent }) =
+                    self.popup_placement(surface, position, &target)
+                else {
                     return Task::none();
                 };
-                if let Some(intent_elapsed) = self.hover_card.defer_switch(&parent, &target) {
+                if let Some(intent_elapsed) = self.hover_card.defer_switch(kind, &parent, &target) {
                     tracing::trace!(target: HOVER_LOG_TARGET, ?target, ?position, "deferred switch");
                     return intent_elapsed.map(Message::from);
                 }
-                tracing::trace!(target: HOVER_LOG_TARGET, ?target, ?position, "opened");
-                self.hover_card.open(&parent, target);
+                tracing::trace!(target: HOVER_LOG_TARGET, ?target, ?position, ?kind, "opened");
+                self.open_popup(kind, &parent, target);
                 Task::none()
             }
             AnchorEvent::HandlePointed { target, pointing } => {
@@ -114,6 +126,23 @@ impl DesktopShell {
                 self.toggle_menu_of_handle(surface, position, target)
             }
         }
+    }
+
+    fn open_popup(&mut self, kind: PopupKind, parent: &PanelEdge, target: HoverTarget) {
+        match kind {
+            PopupKind::Tooltip => {
+                let _menu_dismissed = self.dismiss_menu();
+            }
+            PopupKind::Menu => {
+                let _tooltip_dismissed = self.dismiss_tooltip();
+            }
+        }
+        self.hover_card.open(kind, parent, target);
+    }
+
+    fn open_menu_until_dismissed(&mut self, parent: &PanelEdge, target: HoverTarget) {
+        let _tooltip_dismissed = self.dismiss_tooltip();
+        self.hover_card.open_menu_until_dismissed(parent, target);
     }
 
     fn follow_menu_handle_pointer(
@@ -130,9 +159,10 @@ impl DesktopShell {
             .set_handle_pointing(&output, &target, pointing);
         if pointing == PointerPresence::PointedAt
             && self.hover_card.hover_effect(&target, &output) == HoverEffect::SwitchesMenu
-            && let Some(parent) = self.hover_card_parent(surface, position, &target)
+            && let Some(PopupPlacement { parent, .. }) =
+                self.popup_placement(surface, position, &target)
         {
-            self.hover_card.open_until_dismissed(&parent, target);
+            self.open_menu_until_dismissed(&parent, target);
         }
         Task::none()
     }
@@ -148,21 +178,23 @@ impl DesktopShell {
         };
         self.hover_card
             .set_handle_pointing(&output, &target, PointerPresence::PointedAt);
-        if self.hover_card.target() == Some(&target) {
-            return self.dismiss_hover_card();
+        if self.hover_card.menu.target() == Some(&target) {
+            return self.dismiss_menu();
         }
-        if let Some(parent) = self.hover_card_parent(surface, position, &target) {
-            self.hover_card.open_until_dismissed(&parent, target);
+        if let Some(PopupPlacement { parent, .. }) =
+            self.popup_placement(surface, position, &target)
+        {
+            self.open_menu_until_dismissed(&parent, target);
         }
         Task::none()
     }
 
-    fn hover_card_parent(
+    fn popup_placement(
         &self,
         surface: Id,
         position: Position,
         target: &HoverTarget,
-    ) -> Option<PanelEdge> {
+    ) -> Option<PopupPlacement> {
         if matches!(self.pointer_drag, PointerDrag::Dragging(_)) {
             tracing::trace!(target: HOVER_LOG_TARGET, ?target, "dropped: a slot is being dragged");
             return None;
@@ -171,39 +203,80 @@ impl DesktopShell {
             tracing::trace!(target: HOVER_LOG_TARGET, ?target, ?surface, "dropped: unknown surface");
             return None;
         };
-        if self.hover_content(target).is_none() {
-            tracing::trace!(target: HOVER_LOG_TARGET, ?target, "dropped: no card content");
+        let Some(kind) = self.popup_kind(target) else {
+            tracing::trace!(target: HOVER_LOG_TARGET, ?target, "dropped: no popup content");
             return None;
-        }
-        Some(PanelEdge {
-            output: host.output.clone(),
-            position,
+        };
+        Some(PopupPlacement {
+            kind,
+            parent: PanelEdge {
+                output: host.output.clone(),
+                position,
+            },
         })
     }
 
-    pub fn leave_hover_card(&mut self) -> Task<Message> {
-        hide_hover_card_at(self.hover_card.leave_after_grace(self.clock.instant))
+    pub fn leave_popups(&mut self) -> Task<Message> {
+        Task::batch(
+            self.hover_card
+                .leave_after_grace(self.clock.instant)
+                .map(hide_popup_at),
+        )
     }
 
-    fn hover_card_departure(&self) -> Option<Departed> {
+    pub fn dismiss_tooltip(&mut self) -> Task<Message> {
+        let departing = self
+            .hover_card
+            .tooltip
+            .departure(|target| self.described_hover_card(target));
         self.hover_card
-            .departure(|target| self.hover_content(target))
-    }
-
-    pub fn dismiss_hover_card(&mut self) -> Task<Message> {
-        let departing = self.hover_card_departure();
-        self.hover_card.dismiss(departing, self.clock.instant);
+            .dismiss_tooltip(departing, self.clock.instant);
         Task::none()
     }
 
-    pub fn leave_hover_card_after_grace(&mut self) -> Task<Message> {
-        let departing = self.hover_card_departure();
-        self.hover_card.leave_elapsed(self.clock.instant, departing);
+    pub fn dismiss_menu(&mut self) -> Task<Message> {
+        let departing = self
+            .hover_card
+            .menu
+            .departure(|target| self.menu_content(target).map(|_| ()));
+        self.hover_card.dismiss_menu(departing, self.clock.instant);
+        Task::none()
+    }
+
+    pub fn dismiss_popups(&mut self) -> Task<Message> {
+        Task::batch([self.dismiss_tooltip(), self.dismiss_menu()])
+    }
+
+    fn dismiss_popup(&mut self, kind: PopupKind) -> Task<Message> {
+        match kind {
+            PopupKind::Tooltip => self.dismiss_tooltip(),
+            PopupKind::Menu => self.dismiss_menu(),
+        }
+    }
+
+    pub fn leave_popup_after_grace(&mut self, kind: PopupKind) -> Task<Message> {
+        let now = self.clock.instant;
+        match kind {
+            PopupKind::Tooltip => {
+                let departing = self
+                    .hover_card
+                    .tooltip
+                    .departure(|target| self.described_hover_card(target));
+                self.hover_card.tooltip.leave_elapsed(now, departing);
+            }
+            PopupKind::Menu => {
+                let departing = self
+                    .hover_card
+                    .menu
+                    .departure(|target| self.menu_content(target).map(|_| ()));
+                self.hover_card.menu.leave_elapsed(now, departing);
+            }
+        }
         Task::none()
     }
 
     pub(crate) fn hovered_indicator_target(&self) -> Option<HoverTarget> {
-        match self.hover_card.target() {
+        match self.hover_card.menu.target() {
             Some(HoverTarget::GroupMenu(topic)) => Some(
                 self.indicator_groups
                     .group_menus
@@ -212,7 +285,8 @@ impl DesktopShell {
                     .cloned()
                     .map_or(HoverTarget::GroupMenu(*topic), HoverTarget::Indicator),
             ),
-            open_target => open_target.cloned(),
+            Some(menu_target) => Some(menu_target.clone()),
+            None => self.hover_card.tooltip.target().cloned(),
         }
     }
 

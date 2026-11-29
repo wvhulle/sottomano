@@ -5,6 +5,7 @@ pub mod overlay_settings_group;
 pub mod panel_settings_group;
 pub mod screen_edge_group;
 pub mod sidebar_settings_group;
+pub mod tooltip_settings_group;
 
 use sottomano_desktop_sinks::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::Config;
@@ -14,7 +15,7 @@ use self::{
     compositor_styling_group::CompositorStylingGroup,
     launcher_settings_group::launcher_settings_group, overlay_settings_group::OverlaySettingsGroup,
     panel_settings_group::PanelSettingsGroup, screen_edge_group::ScreenEdgeGroup,
-    sidebar_settings_group::SidebarSettingsGroup,
+    sidebar_settings_group::SidebarSettingsGroup, tooltip_settings_group::TooltipSettingsGroup,
 };
 use crate::{
     cascading_menus::{app_launcher_menu::AppLauncherMenu, window_menu_bar::WindowMenuBar},
@@ -28,6 +29,7 @@ pub struct SettingsMenu {
     pub panel_settings_group: PanelSettingsGroup,
     pub sidebar_settings_group: SidebarSettingsGroup,
     pub overlay_settings_group: OverlaySettingsGroup,
+    pub tooltip_settings_group: TooltipSettingsGroup,
     pub compositor_styling_group: CompositorStylingGroup,
     pub screen_edge_group: ScreenEdgeGroup,
 }
@@ -38,6 +40,7 @@ impl SettingsMenu {
         self.panel_settings_group.collapse();
         self.sidebar_settings_group.collapse();
         self.overlay_settings_group.collapse();
+        self.tooltip_settings_group.collapse();
         self.compositor_styling_group.collapse();
         self.screen_edge_group.collapse();
     }
@@ -49,6 +52,7 @@ impl SettingsMenu {
             panel_settings_group: PanelSettingsGroup::default(),
             sidebar_settings_group: SidebarSettingsGroup::default(),
             overlay_settings_group: OverlaySettingsGroup::default(),
+            tooltip_settings_group: TooltipSettingsGroup::default(),
             compositor_styling_group: CompositorStylingGroup::new(compositor_rules),
             screen_edge_group: ScreenEdgeGroup::default(),
         }
@@ -72,6 +76,7 @@ impl SettingsMenu {
             self.compositor_styling_group.group_content(config),
             self.screen_edge_group.group_content(config),
             group_menus.settings_content(config),
+            self.tooltip_settings_group.group_content(config),
             window_menu_bar.switch_content(),
             launcher_settings_group(app_launcher_menu),
         ]

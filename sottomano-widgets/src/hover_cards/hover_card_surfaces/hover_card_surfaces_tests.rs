@@ -15,11 +15,11 @@ use iced::{
 };
 use sottomano_toml_config::screen_edges::Position;
 
-use super::{ExpansionState, HIDE_GRACE, HideSchedule, HoverCardHost, KeyboardGrab};
+use super::{ExpansionState, HIDE_GRACE, HideDue, HideSchedule, HoverCardHost, KeyboardGrab};
 use crate::{
     clock::Clock,
     hover_cards::{
-        AnchorVisibility, HoverCardMessage, HoverTarget, PointerPresence, WidgetAnchor,
+        AnchorVisibility, HoverCardMessage, HoverTarget, PointerPresence, PopupKind, WidgetAnchor,
         hover_card_surfaces::HoverEffect, hover_card_transition::CardRetention,
         laid_out_anchors::WidgetLiveness,
     },
@@ -43,44 +43,53 @@ fn workspace_card() -> HoverTarget {
     HoverTarget::Workspace(7)
 }
 
-fn leave_every_way(host: &mut HoverCardHost, now: Instant) -> Instant {
+fn leave_every_way(host: &mut HoverCardHost, now: Instant) {
     let _exited = host.update(
         HoverCardMessage::Exit {
             target: workspace_card(),
         },
         now,
     );
-    let _left_card = host.update(HoverCardMessage::ExitHoverCard, now);
-    let due = host.leave_after_grace(now);
-    host.leave_elapsed(due + HIDE_GRACE, None);
-    due
+    let _left_tooltip = host.update(HoverCardMessage::ExitPopup(PopupKind::Tooltip), now);
+    let _left_menu = host.update(HoverCardMessage::ExitPopup(PopupKind::Menu), now);
+    let _hide_dues = host.leave_after_grace(now);
+    host.tooltip.leave_elapsed(now + HIDE_GRACE, None);
+    host.menu.leave_elapsed(now + HIDE_GRACE, None);
+}
+
+fn open_tooltip(host: &mut HoverCardHost) {
+    host.open(PopupKind::Tooltip, &top_edge(), workspace_card());
+}
+
+fn tooltip_anchor(host: &HoverCardHost) -> Option<Rectangle> {
+    host.tooltip.shown_anchor(&host.laid_out_anchors)
 }
 
 #[test]
 fn a_held_open_card_outlasts_the_pointer_leaving() {
     let now = Clock::real().instant;
     let mut host = HoverCardHost::default();
-    host.open_until_dismissed(&top_edge(), workspace_card());
-    let _due = leave_every_way(&mut host, now);
-    assert_eq!(host.target(), Some(&workspace_card()));
+    host.open_menu_until_dismissed(&top_edge(), workspace_card());
+    leave_every_way(&mut host, now);
+    assert_eq!(host.menu.target(), Some(&workspace_card()));
     assert_eq!(
-        host.transition.shown_retention(),
+        host.menu.transition.shown_retention(),
         CardRetention::UntilDismissed
     );
-    assert_eq!(host.hide_schedule, HideSchedule::Unscheduled);
+    assert_eq!(host.menu.hide_schedule, HideSchedule::Unscheduled);
 }
 
 #[test]
 fn a_hovered_card_closes_when_the_pointer_leaves() {
     let now = Clock::real().instant;
     let mut host = HoverCardHost::default();
-    host.open(&top_edge(), workspace_card());
+    open_tooltip(&mut host);
     assert_ne!(
-        host.transition.shown_retention(),
+        host.tooltip.transition.shown_retention(),
         CardRetention::UntilDismissed
     );
-    let _due = leave_every_way(&mut host, now);
-    assert_eq!(host.target(), None);
+    leave_every_way(&mut host, now);
+    assert_eq!(host.tooltip.target(), None);
 }
 
 fn anchor_at(horizontal_position: f32) -> Rectangle {
@@ -109,10 +118,16 @@ fn a_card_notices_when_its_widget_was_dropped() {
             ..widget_at(1.0, NestedMenuOpenTrigger::Hover)
         },
     );
-    host.open(&top_edge(), workspace_card());
-    assert_eq!(host.shown_widget_liveness(), WidgetLiveness::Alive);
+    open_tooltip(&mut host);
+    assert_eq!(
+        host.shown_widget_liveness(PopupKind::Tooltip),
+        WidgetLiveness::Alive
+    );
     drop(widget);
-    assert_eq!(host.shown_widget_liveness(), WidgetLiveness::Dropped);
+    assert_eq!(
+        host.shown_widget_liveness(PopupKind::Tooltip),
+        WidgetLiveness::Dropped
+    );
 }
 
 #[test]
@@ -129,9 +144,12 @@ fn a_widget_reported_again_after_a_rebuild_keeps_its_card() {
                 ..widget_at(1.0, NestedMenuOpenTrigger::Hover)
             },
         );
-        host.open(&top_edge(), workspace_card());
+        open_tooltip(&mut host);
     }
-    assert_eq!(host.shown_widget_liveness(), WidgetLiveness::Dropped);
+    assert_eq!(
+        host.shown_widget_liveness(PopupKind::Tooltip),
+        WidgetLiveness::Dropped
+    );
     remember(
         &mut host,
         "DP-1",
@@ -140,16 +158,22 @@ fn a_widget_reported_again_after_a_rebuild_keeps_its_card() {
             ..widget_at(1.0, NestedMenuOpenTrigger::Hover)
         },
     );
-    assert_eq!(host.shown_widget_liveness(), WidgetLiveness::Alive);
+    assert_eq!(
+        host.shown_widget_liveness(PopupKind::Tooltip),
+        WidgetLiveness::Alive
+    );
 }
 
 #[test]
 fn a_hiding_card_does_not_count_as_dropped() {
     let now = Clock::real().instant;
     let mut host = HoverCardHost::default();
-    host.open(&top_edge(), workspace_card());
-    host.dismiss(None, now);
-    assert_eq!(host.shown_widget_liveness(), WidgetLiveness::Alive);
+    open_tooltip(&mut host);
+    host.dismiss_tooltip(None, now);
+    assert_eq!(
+        host.shown_widget_liveness(PopupKind::Tooltip),
+        WidgetLiveness::Alive
+    );
 }
 
 fn remember(host: &mut HoverCardHost, output: &str, widget_anchor: WidgetAnchor) {
@@ -162,10 +186,10 @@ fn an_open_card_reads_the_newest_anchor_of_its_output() {
     let opening = NestedMenuOpenTrigger::Hover;
     remember(&mut host, "DP-1", widget_at(1.0, opening));
     remember(&mut host, "DP-2", widget_at(50.0, opening));
-    host.open(&top_edge(), workspace_card());
-    assert_eq!(host.shown_anchor(), Some(anchor_at(1.0)));
+    open_tooltip(&mut host);
+    assert_eq!(tooltip_anchor(&host), Some(anchor_at(1.0)));
     remember(&mut host, "DP-1", widget_at(2.0, opening));
-    assert_eq!(host.shown_anchor(), Some(anchor_at(2.0)));
+    assert_eq!(tooltip_anchor(&host), Some(anchor_at(2.0)));
 }
 
 #[test]
@@ -174,13 +198,13 @@ fn a_held_open_menu_reads_the_newest_anchor_of_its_handle() {
     let opening = NestedMenuOpenTrigger::Press;
     remember(&mut host, "DP-1", widget_at(1.0, opening));
     remember(&mut host, "DP-1", widget_at(2.0, opening));
-    assert_eq!(host.shown_anchor(), Some(anchor_at(2.0)));
+    assert_eq!(host.menu_anchor(), Some(anchor_at(2.0)));
 }
 
 #[test]
 fn a_card_without_a_reported_anchor_has_no_position() {
     let host = host_holding_a_menu_open();
-    assert_eq!(host.shown_anchor(), None);
+    assert_eq!(host.menu_anchor(), None);
 }
 
 #[test]
@@ -192,9 +216,9 @@ fn a_shown_card_leaves_when_its_widget_is_hidden_even_with_the_pointer_on_it() {
         "DP-1",
         widget_at(1.0, NestedMenuOpenTrigger::Hover),
     );
-    host.open(&top_edge(), workspace_card());
-    let _on_card = host.update(HoverCardMessage::EnterHoverCard, now);
-    let due = host
+    open_tooltip(&mut host);
+    let _on_card = host.update(HoverCardMessage::EnterPopup(PopupKind::Tooltip), now);
+    let HideDue { kind, due } = host
         .remember_anchor(
             "DP-1",
             WidgetAnchor {
@@ -204,8 +228,9 @@ fn a_shown_card_leaves_when_its_widget_is_hidden_even_with_the_pointer_on_it() {
             now,
         )
         .expect("the hidden widget's card leaves");
-    host.leave_elapsed(due, None);
-    assert_eq!(host.target(), None);
+    assert_eq!(kind, PopupKind::Tooltip);
+    host.tooltip.leave_elapsed(due, None);
+    assert_eq!(host.tooltip.target(), None);
 }
 
 #[test]
@@ -217,7 +242,7 @@ fn a_hidden_widget_on_another_output_leaves_the_card_alone() {
         "DP-1",
         widget_at(1.0, NestedMenuOpenTrigger::Hover),
     );
-    host.open(&top_edge(), workspace_card());
+    open_tooltip(&mut host);
     let hide_due = host.remember_anchor(
         "DP-2",
         WidgetAnchor {
@@ -241,8 +266,9 @@ fn a_held_open_menu_stays_when_its_handle_is_hidden() {
         },
         now,
     );
-    host.leave_elapsed(due.map_or(now, |due| due + HIDE_GRACE), None);
-    assert_eq!(host.target(), Some(&workspace_card()));
+    host.menu
+        .leave_elapsed(due.map_or(now, |hide_due| hide_due.due + HIDE_GRACE), None);
+    assert_eq!(host.menu.target(), Some(&workspace_card()));
 }
 
 #[test]
@@ -253,16 +279,16 @@ fn a_disconnect_removes_anchors_and_the_shown_card() {
         "DP-1",
         widget_at(1.0, NestedMenuOpenTrigger::Hover),
     );
-    host.open(&top_edge(), workspace_card());
+    open_tooltip(&mut host);
     host.forget_output("DP-1");
-    assert_eq!(host.target(), None);
-    host.open(&top_edge(), workspace_card());
-    assert_eq!(host.shown_anchor(), None);
+    assert_eq!(host.tooltip.target(), None);
+    open_tooltip(&mut host);
+    assert_eq!(tooltip_anchor(&host), None);
 }
 
 fn host_holding_a_menu_open() -> HoverCardHost {
     let mut host = HoverCardHost::default();
-    host.open_until_dismissed(&top_edge(), workspace_card());
+    host.open_menu_until_dismissed(&top_edge(), workspace_card());
     host
 }
 
@@ -362,9 +388,9 @@ fn a_card_closes_when_its_output_loses_the_panel() {
     let fade = Duration::from_millis(1);
     let mut host = host_holding_a_menu_open();
     let _kept = host.reconcile_with_panels(&panels_on(&["DP-1", "DP-2"]), now, fade);
-    assert_eq!(host.target(), Some(&workspace_card()));
+    assert_eq!(host.menu.target(), Some(&workspace_card()));
     let _lost = host.reconcile_with_panels(&panels_on(&["DP-2"]), now, fade);
-    assert_eq!(host.target(), None);
+    assert_eq!(host.menu.target(), None);
 }
 
 #[test]
@@ -381,7 +407,7 @@ fn a_held_open_menu_grabs_the_keyboard_on_its_panel_surface() {
             .copied()
             .map_or(KeyboardGrab::Released, KeyboardGrab::Held)
     );
-    host.dismiss(None, now);
+    host.dismiss_menu(None, now);
     let _released = host.reconcile_with_panels(&panels, now, fade);
     assert_eq!(host.keyboard_grab, KeyboardGrab::Released);
 }
@@ -390,11 +416,11 @@ fn a_held_open_menu_grabs_the_keyboard_on_its_panel_surface() {
 fn dismissing_a_held_open_card_closes_it() {
     let now = Clock::real().instant;
     let mut host = HoverCardHost::default();
-    host.open_until_dismissed(&top_edge(), workspace_card());
-    host.dismiss(None, now);
-    assert_eq!(host.target(), None);
+    host.open_menu_until_dismissed(&top_edge(), workspace_card());
+    host.dismiss_menu(None, now);
+    assert_eq!(host.menu.target(), None);
     assert_ne!(
-        host.transition.shown_retention(),
+        host.menu.transition.shown_retention(),
         CardRetention::UntilDismissed
     );
 }

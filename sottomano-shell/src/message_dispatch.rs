@@ -54,6 +54,7 @@ impl DesktopShell {
             }
             Message::PanelSettings(msg) => self.update_panel_settings(msg),
             Message::OverlaySettings(msg) => self.update_overlay_settings(msg),
+            Message::TooltipSettings(message) => self.update_tooltip_settings(message),
             Message::NotificationGroup(msg) => self.update_notification_group(msg),
             Message::QuietSchedule(msg) => self.update_quiet_schedule(msg),
             Message::Session(msg) => self.update_session(msg),
@@ -101,7 +102,7 @@ impl DesktopShell {
             Message::WindowClosed(window) => self.forget_window(window),
             Message::PointerLeft => {
                 self.pointer_drag = ShellDrag::Idle;
-                self.leave_hover_card()
+                self.leave_popups()
             }
             Message::SurfacePressed(surface) => {
                 let on_toast = self
@@ -109,9 +110,10 @@ impl DesktopShell {
                     .get(&surface)
                     .is_some_and(|host| matches!(host.role, SurfaceRole::NotificationToasts));
                 if on_toast
-                    && self.hover_card.transition.shown_retention() == CardRetention::UntilDismissed
+                    && self.hover_card.menu.transition.shown_retention()
+                        == CardRetention::UntilDismissed
                 {
-                    self.dismiss_hover_card()
+                    self.dismiss_menu()
                 } else {
                     Task::none()
                 }
@@ -148,7 +150,7 @@ impl DesktopShell {
                 tracing::warn!("compositor config: {reason}");
                 Task::none()
             }
-            Message::HoverCardHideElapsed => self.leave_hover_card_after_grace(),
+            Message::HoverCardHideElapsed(kind) => self.leave_popup_after_grace(kind),
             Message::TypingUnderCards(signal) => {
                 self.typing_under_cards.update(
                     signal,

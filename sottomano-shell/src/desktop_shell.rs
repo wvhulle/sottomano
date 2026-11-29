@@ -201,7 +201,7 @@ impl DesktopShell {
 
     fn measured_update(&mut self, message: Message) -> Task<Message> {
         self.clock = Clock::real();
-        let hover_card_target_before = self.hover_card.target().cloned();
+        let menu_target_before = self.hover_card.menu.target().cloned();
         let hovered_before = self.hovered_indicator_target();
         let heat_effect = switch_heat_effect(&message);
         let alert_rescan = alert_rescan_need(&message);
@@ -223,7 +223,7 @@ impl DesktopShell {
         } else {
             Task::none()
         };
-        if self.hover_card.target() != hover_card_target_before.as_ref() {
+        if self.hover_card.menu.target() != menu_target_before.as_ref() {
             let _closed = self
                 .indicator_groups
                 .group_menus

@@ -80,6 +80,15 @@ The shadow along the top and bottom screen edges, behind the panels. It is darke
 | Accordion menus, Click to open menus, Keep one group open, Submenu connector | switch | |
 | Blur, drop shadow, outline and opacity controls | switch or slider | |
 
+## Hover tooltips
+
+Hover cards beside panel indicators and beside menu rows.
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Blur background, Drop shadow, Outline | switch | |
+| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity | slider | |
+
 ## App menu bar
 
 | Indicator | Press | Popup |

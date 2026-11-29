@@ -6,7 +6,7 @@ use sottomano_widgets::{
     clock::Clock,
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_menu_state::GroupMenuMessage,
-    hover_cards::{anchored_popup::PopupAppearances, hover_card_surfaces::HoverCardSurfaceStyle},
+    hover_cards::hover_card_surfaces::HoverCardSurfaceStyle,
     notification_toasts::{NotificationSettings, ToastContext},
     panel_menus::{
         display_menu::dark_mode_group::DarkModeInteraction,
@@ -14,6 +14,7 @@ use sottomano_widgets::{
             overlay_settings_group::OverlaySettingsMessage,
             panel_settings_group::PanelSettingsMessage,
             sidebar_settings_group::SidebarSettingsMessage,
+            tooltip_settings_group::TooltipSettingsMessage,
         },
     },
     widgets::{
@@ -50,6 +51,12 @@ impl ShellIndicatorGroups {
                 .overlay_settings_group
                 .layer
                 .appearance(),
+            tooltips: self
+                .panel_menus
+                .settings
+                .tooltip_settings_group
+                .layer
+                .appearance(),
             menus: self.group_menus.layer.appearance(),
         }
     }
@@ -72,6 +79,9 @@ impl ShellIndicatorGroups {
                 )),
                 Task::done(Message::OverlaySettings(
                     OverlaySettingsMessage::Appearance(AppearanceMessage::Adopted(next.overlays)),
+                )),
+                Task::done(Message::TooltipSettings(
+                    TooltipSettingsMessage::Appearance(AppearanceMessage::Adopted(next.tooltips)),
                 )),
                 Task::done(Message::GroupMenuState(GroupMenuMessage::Appearance(
                     AppearanceMessage::Adopted(next.menus),
@@ -96,22 +106,12 @@ impl ShellIndicatorGroups {
 
     #[must_use]
     pub fn hover_card_surface_style(&self) -> HoverCardSurfaceStyle {
+        let settings = &self.panel_menus.settings;
         HoverCardSurfaceStyle {
-            popup: PopupAppearances {
-                edge_clearance: PopupEdgeClearance::FlushAgainstEdge,
-                overlay: self
-                    .panel_menus
-                    .settings
-                    .overlay_settings_group
-                    .layer
-                    .appearance(),
-                menu: self.group_menus.layer.appearance(),
-            },
-            float_offset_px: self
-                .panel_menus
-                .settings
-                .panel_settings_group
-                .float_offset_px(),
+            tooltip: settings.tooltip_settings_group.layer.appearance(),
+            menu: self.group_menus.layer.appearance(),
+            edge_clearance: PopupEdgeClearance::FlushAgainstEdge,
+            float_offset_px: settings.panel_settings_group.float_offset_px(),
         }
     }
 

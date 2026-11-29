@@ -82,7 +82,8 @@ impl ShowcaseState {
             PanelPinDuration::UntilAlertEnds => GroupMenuMessage::DismissAlertPin { menu, entry },
             PanelPinDuration::ForcedByConfig { .. } => return Task::none(),
         };
-        self.dismiss_hover_card();
+        self.dismiss_tooltip();
+        self.dismiss_menu();
         self.update_group_menus(release)
     }
 

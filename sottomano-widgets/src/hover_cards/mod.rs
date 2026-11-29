@@ -202,12 +202,18 @@ pub enum HoverCardMessage {
     Exit {
         target: HoverTarget,
     },
-    EnterHoverCard,
-    ExitHoverCard,
+    EnterPopup(PopupKind),
+    ExitPopup(PopupKind),
     DismissHeldOpen,
-    SwitchIntentElapsed,
-    ShownWidgetDropped,
-    ConfirmShownWidgetDropped,
+    SwitchIntentElapsed(PopupKind),
+    ShownWidgetDropped(PopupKind),
+    ConfirmShownWidgetDropped(PopupKind),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PopupKind {
+    Tooltip,
+    Menu,
 }
 
 #[derive(Debug, Clone)]

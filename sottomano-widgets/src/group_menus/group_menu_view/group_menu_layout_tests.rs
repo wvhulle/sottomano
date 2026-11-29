@@ -62,7 +62,7 @@ impl MenuTestBench {
     pub(super) fn inspection_card(&self) -> InspectionCard<'_, '_> {
         InspectionCard {
             sections: &self.sections,
-            card_appearance: ShellLayer::Overlays.default_appearance(),
+            card_appearance: ShellLayer::Tooltips.default_appearance(),
             assets: WindowAssets {
                 icon_catalog: &self.icon_catalog,
                 desktop_entries: &self.desktop_entries,

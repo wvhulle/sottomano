@@ -32,6 +32,7 @@ use sottomano_widgets::{
             panel_settings_group::{GroupCollapsing, PanelSettingsGroup},
             screen_edge_group::ScreenEdgeGroup,
             sidebar_settings_group::SidebarSettingsGroup,
+            tooltip_settings_group::TooltipSettingsGroup,
         },
     },
 };
@@ -72,6 +73,7 @@ impl ShellIndicatorGroups {
             PanelSettingsGroup::load().map(Message::PanelSettings),
             SidebarSettingsGroup::load().map(Message::SidebarSettings),
             OverlaySettingsGroup::load().map(Message::OverlaySettings),
+            TooltipSettingsGroup::load().map(Message::TooltipSettings),
             WindowMenuBar::load().map(Message::WindowMenuBar),
             NotificationGroup::load().map(Message::NotificationGroup),
             QuietScheduleGroup::load().map(Message::QuietSchedule),

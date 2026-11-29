@@ -62,7 +62,9 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
     } else {
         Subscription::none()
     };
-    let hover_card_fade = if state.hover_card.transition.hiding_since().is_some() {
+    let hover_card_fade = if state.hover_card.tooltip.transition.hiding_since().is_some()
+        || state.hover_card.menu.transition.hiding_since().is_some()
+    {
         every(state.config.overlay_surfaces.surface_morph_duration)
             .map(|_| Message::HoverCardFadeElapsed)
     } else {

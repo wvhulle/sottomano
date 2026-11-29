@@ -29,6 +29,7 @@ use sottomano_widgets::{
         settings_menu::{
             overlay_settings_group::{self, OverlaySettingsMessage},
             panel_settings_group::{self, PanelSettingsMessage},
+            tooltip_settings_group::TooltipSettingsMessage,
         },
         virtualization_menu::virtual_machines_group::{
             self, VirtualMachinesInteraction, VirtualMachinesMessage,
@@ -45,7 +46,7 @@ use crate::{
 impl DesktopShell {
     pub(crate) fn open_url(&mut self, url: String) -> Task<Message> {
         Task::batch([
-            self.dismiss_hover_card(),
+            self.dismiss_popups(),
             Task::future(blocking("open url", move || {
                 if let Err(open_failure) = run("xdg-open", &[&url]) {
                     tracing::warn!("opening {url}: {open_failure}");
@@ -53,6 +54,18 @@ impl DesktopShell {
             }))
             .discard(),
         ])
+    }
+
+    pub(crate) fn update_tooltip_settings(
+        &mut self,
+        message: TooltipSettingsMessage,
+    ) -> Task<Message> {
+        self.indicator_groups
+            .panel_menus
+            .settings
+            .tooltip_settings_group
+            .update(message)
+            .map(Message::TooltipSettings)
     }
 
     pub(crate) fn update_overlay_settings(&mut self, msg: OverlaySettingsMessage) -> Task<Message> {
@@ -100,7 +113,7 @@ impl DesktopShell {
         {
             app_launcher_menu::Action::Run(task) => task.map(Message::AppLauncher),
             app_launcher_menu::Action::RunAndDismissMenu(task) => {
-                Task::batch([self.dismiss_hover_card(), task.map(Message::AppLauncher)])
+                Task::batch([self.dismiss_menu(), task.map(Message::AppLauncher)])
             }
         }
     }
@@ -237,7 +250,7 @@ impl DesktopShell {
         {
             session_power_group::Action::Run(task) => task.map(Message::Session),
             session_power_group::Action::Performed(task) => {
-                Task::batch([self.dismiss_hover_card(), task.map(Message::Session)])
+                Task::batch([self.dismiss_menu(), task.map(Message::Session)])
             }
         }
     }
@@ -258,9 +271,7 @@ impl DesktopShell {
             tray_group::Action::MenuItemActivated { command, dismissal } => {
                 let menu_click = self.send_tray_command_with_activation_token(command);
                 match dismissal {
-                    PressDismissal::ClosesMenu => {
-                        Task::batch([self.dismiss_hover_card(), menu_click])
-                    }
+                    PressDismissal::ClosesMenu => Task::batch([self.dismiss_menu(), menu_click]),
                     PressDismissal::KeepsMenuOpen => menu_click,
                 }
             }
@@ -290,9 +301,7 @@ impl DesktopShell {
             window_menu_bar::Action::Activate { request, dismissal } => {
                 let activation = self.send_window_menu_bar_request(request);
                 match dismissal {
-                    PressDismissal::ClosesMenu => {
-                        Task::batch([self.dismiss_hover_card(), activation])
-                    }
+                    PressDismissal::ClosesMenu => Task::batch([self.dismiss_menu(), activation]),
                     PressDismissal::KeepsMenuOpen => activation,
                 }
             }
@@ -310,10 +319,10 @@ impl DesktopShell {
     }
 
     fn send_tray_command_with_activation_token(&self, command: TrayCommand) -> Task<Message> {
-        let hovered_output = self.hovered_output();
+        let menu_output = self.menu_output();
         let Some((panel_surface, _)) = self
             .panels()
-            .find(|(_, panel_output)| *panel_output == hovered_output)
+            .find(|(_, panel_output)| *panel_output == menu_output)
         else {
             return Task::done(Message::Tray(TrayMessage::Send {
                 command,

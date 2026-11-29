@@ -50,7 +50,7 @@ impl DesktopShell {
             PopupMessage::CopyText(text) => copy_to_clipboard(text),
             PopupMessage::OpenUrl(url) => self.open_url(url),
             PopupMessage::FocusWindow(window) => Task::batch([
-                self.dismiss_hover_card(),
+                self.dismiss_popups(),
                 compositor_request(CompositorRequest::FocusWindow(window)),
             ]),
             PopupMessage::RefreshHoveredIndicator => self.refresh_hovered_indicator(),
@@ -72,7 +72,7 @@ impl DesktopShell {
             PanelPinDuration::UntilAlertEnds => GroupMenuMessage::DismissAlertPin { menu, entry },
             PanelPinDuration::ForcedByConfig { .. } => return Task::none(),
         };
-        Task::batch([self.dismiss_hover_card(), self.update_group_menus(release)])
+        Task::batch([self.dismiss_popups(), self.update_group_menus(release)])
     }
 
     fn update_workspaces(&mut self, workspaces_message: WorkspacesMessage) -> Task<Message> {
@@ -119,6 +119,9 @@ impl DesktopShell {
             }
             IndicatorGroupInteraction::OverlaySettings(message) => {
                 self.update_overlay_settings(message)
+            }
+            IndicatorGroupInteraction::TooltipSettings(message) => {
+                self.update_tooltip_settings(message)
             }
             IndicatorGroupInteraction::NotificationGroup(message) => {
                 self.update_notification_group(message)

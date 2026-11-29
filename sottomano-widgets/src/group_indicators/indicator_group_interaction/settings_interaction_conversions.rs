@@ -4,6 +4,7 @@ use crate::panel_menus::settings_menu::{
     compositor_styling_group::CompositorStylingMessage,
     overlay_settings_group::OverlaySettingsMessage, panel_settings_group::PanelSettingsMessage,
     screen_edge_group::ScreenEdgeMessage, sidebar_settings_group::SidebarSettingsMessage,
+    tooltip_settings_group::TooltipSettingsMessage,
 };
 
 impl From<PanelSettingsMessage> for IndicatorGroupInteraction {
@@ -39,5 +40,11 @@ impl From<CompositorStylingMessage> for IndicatorGroupInteraction {
 impl From<ScreenEdgeMessage> for IndicatorGroupInteraction {
     fn from(interaction: ScreenEdgeMessage) -> Self {
         IndicatorGroupInteraction::ScreenEdge(interaction)
+    }
+}
+
+impl From<TooltipSettingsMessage> for IndicatorGroupInteraction {
+    fn from(interaction: TooltipSettingsMessage) -> Self {
+        IndicatorGroupInteraction::TooltipSettings(interaction)
     }
 }

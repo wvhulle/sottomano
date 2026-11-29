@@ -7,7 +7,7 @@ use sottomano_widgets::{
         cascading_layout::popup_growth::growth_away_from,
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
-    hover_cards::hover_card_surfaces::HoverContent,
+    hover_cards::hover_card_surfaces::CascadingMenu,
 };
 
 use super::ShowcaseState;
@@ -39,12 +39,12 @@ impl ShowcaseState {
     pub(super) fn window_top_menu_cascade(
         &self,
         top_menu_id: i32,
-    ) -> Option<HoverContent<'_, ShowcaseInteraction>> {
+    ) -> Option<CascadingMenu<'_, ShowcaseInteraction>> {
         let ShowcasedGroup::WindowMenuBar(menu_bar) = &self.group else {
             return None;
         };
         let orientation = CascadeOrientation::toward_room(
-            self.hover_card.shown_anchor().unwrap_or_default(),
+            self.hover_card.menu_anchor().unwrap_or_default(),
             growth_away_from(self.group.position()),
             self.scene.backdrop.canvas().width,
         );
@@ -57,13 +57,13 @@ impl ShowcaseState {
             &self.config,
             MenuAppearance {
                 list_appearance: self.appearance.menus,
-                beside_appearance: self.appearance.overlays,
+                beside_appearance: self.appearance.tooltips,
                 presentation: self.group_menus.presentation,
                 orientation,
             },
         )?
         .map(|interaction| ShowcaseInteraction::from(GroupEvent::from(interaction)));
-        Some(HoverContent::Cascading {
+        Some(CascadingMenu {
             primary: surfaces.primary,
             satellites: surfaces.satellites,
             orientation,

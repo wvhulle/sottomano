@@ -74,6 +74,7 @@ use crate::{
             overlay_settings_group::OverlaySettingsMessage,
             panel_settings_group::PanelSettingsMessage, screen_edge_group::ScreenEdgeMessage,
             sidebar_settings_group::SidebarSettingsMessage,
+            tooltip_settings_group::TooltipSettingsMessage,
         },
         storage_menu::{
             mtp_device_group::MtpDeviceInteraction, physical_drive_group::DriveInteraction,
@@ -115,6 +116,7 @@ pub enum IndicatorGroupInteraction {
     SidebarSettings(SidebarSettingsMessage),
     AppearancePresets(AppearancePresetsMessage),
     OverlaySettings(OverlaySettingsMessage),
+    TooltipSettings(TooltipSettingsMessage),
     CompositorStyling(CompositorStylingMessage),
     ScreenEdge(ScreenEdgeMessage),
     Clock(ClockInteraction),

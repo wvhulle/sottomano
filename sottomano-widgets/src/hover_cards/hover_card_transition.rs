@@ -1,9 +1,6 @@
 use iced::time::Instant;
 
-use crate::{
-    hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard},
-    layer_surfaces::PanelEdge,
-};
+use crate::{hover_cards::HoverTarget, layer_surfaces::PanelEdge};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CardRetention {
@@ -19,14 +16,9 @@ pub struct Occupant {
     pub retention: CardRetention,
 }
 
-pub enum DepartedContent {
-    Described(HoverCard),
-    Interactive,
-}
-
-pub struct Departed {
+pub struct Departed<Snapshot> {
     pub target: HoverTarget,
-    pub content: DepartedContent,
+    pub snapshot: Snapshot,
     pub placement: PanelEdge,
 }
 
@@ -42,29 +34,29 @@ pub enum LeaveIntent {
     Staying,
 }
 
-enum Stage {
+enum Stage<Snapshot> {
     Idle,
     Showing {
         current: Occupant,
         leave_intent: LeaveIntent,
     },
     Hiding {
-        previous: Departed,
+        previous: Departed<Snapshot>,
         since: Instant,
     },
 }
 
-pub struct HoverCardTransition {
-    stage: Stage,
+pub struct HoverCardTransition<Snapshot> {
+    stage: Stage<Snapshot>,
 }
 
-impl Default for HoverCardTransition {
+impl<Snapshot> Default for HoverCardTransition<Snapshot> {
     fn default() -> Self {
         Self { stage: Stage::Idle }
     }
 }
 
-impl HoverCardTransition {
+impl<Snapshot> HoverCardTransition<Snapshot> {
     pub fn show(&mut self, current: Occupant) {
         self.stage = Stage::Showing {
             current,
@@ -72,7 +64,7 @@ impl HoverCardTransition {
         };
     }
 
-    pub fn hide(&mut self, previous: Option<Departed>, now: Instant) {
+    pub fn hide(&mut self, previous: Option<Departed<Snapshot>>, now: Instant) {
         self.stage = match previous {
             Some(previous) => Stage::Hiding {
                 previous,
@@ -144,7 +136,7 @@ impl HoverCardTransition {
     }
 
     #[must_use]
-    pub fn previous(&self) -> Option<&Departed> {
+    pub fn previous(&self) -> Option<&Departed<Snapshot>> {
         match &self.stage {
             Stage::Hiding { previous, .. } => Some(previous),
             Stage::Idle | Stage::Showing { .. } => None,

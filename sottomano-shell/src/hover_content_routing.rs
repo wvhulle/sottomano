@@ -17,7 +17,9 @@ use sottomano_widgets::{
         group_menu_view::InspectionCard,
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
-    hover_cards::{HoverTarget, hover_card_body::Section, hover_card_surfaces::HoverContent},
+    hover_cards::{
+        HoverTarget, PopupKind, hover_card_body::Section, hover_card_surfaces::CascadingMenu,
+    },
     icon_catalog::window_icons::WindowAssets,
     panel_menus::{
         session_menu::tray_group::TrayMessage,
@@ -28,31 +30,36 @@ use sottomano_widgets::{
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
 
 impl DesktopShell {
-    pub(crate) fn hover_content(
+    pub(crate) fn menu_content(
         &self,
         target: &HoverTarget,
-    ) -> Option<HoverContent<'_, ShellInteraction>> {
-        if let Some(NestedMenuSurfaces {
+    ) -> Option<CascadingMenu<'_, ShellInteraction>> {
+        let NestedMenuSurfaces {
             primary,
             satellites,
-        }) = self.cascading_menu_surfaces(target)
-        {
-            return Some(HoverContent::Cascading {
-                primary,
-                satellites,
-                orientation: self.group_menu_orientation(),
-            });
+        } = self.cascading_menu_surfaces(target)?;
+        Some(CascadingMenu {
+            primary,
+            satellites,
+            orientation: self.group_menu_orientation(),
+        })
+    }
+
+    pub(crate) fn popup_kind(&self, target: &HoverTarget) -> Option<PopupKind> {
+        if self.cascading_menu_surfaces(target).is_some() {
+            return Some(PopupKind::Menu);
         }
         self.described_hover_card(target)
-            .map(HoverContent::Described)
+            .map(|_| PopupKind::Tooltip)
     }
 
     fn group_menu_orientation(&self) -> CascadeOrientation {
         let Some((placement, anchor)) = self
             .hover_card
+            .menu
             .transition
             .placement()
-            .zip(self.hover_card.shown_anchor())
+            .zip(self.hover_card.menu_anchor())
         else {
             return CascadeOrientation {
                 direction: CascadeDirection::Rightward,
@@ -66,22 +73,23 @@ impl DesktopShell {
         CascadeOrientation::toward_room(anchor, growth_away_from(placement.position), output_width)
     }
 
-    pub(crate) fn hovered_output(&self) -> &str {
+    pub(crate) fn menu_output(&self) -> &str {
         self.hover_card
+            .menu
             .transition
             .placement()
             .map_or("", |placement| placement.output.as_str())
     }
 
     pub(crate) fn open_group_menu(&self) -> Option<GroupMenuTopic> {
-        match self.hover_card.target() {
+        match self.hover_card.menu.target() {
             Some(HoverTarget::GroupMenu(topic)) => Some(*topic),
             _ => None,
         }
     }
 
     pub(crate) fn window_menu_bar_presence(&self) -> MenuTopicPresence {
-        match self.hover_card.target() {
+        match self.hover_card.menu.target() {
             Some(HoverTarget::WindowTopMenu(_)) => MenuTopicPresence::RecentlyOpen,
             _ => self
                 .indicator_groups
@@ -122,7 +130,7 @@ impl DesktopShell {
                     groups.app_launcher_menu.menu_entries(
                         &self.icon_catalog,
                         &self.config,
-                        self.hovered_output(),
+                        self.menu_output(),
                         &app_card_view,
                     ),
                     &groups.app_launcher_menu.menu_state,
@@ -193,7 +201,7 @@ impl DesktopShell {
                 .indicator_groups
                 .panel_menus
                 .settings
-                .overlay_settings_group
+                .tooltip_settings_group
                 .layer
                 .appearance(),
             presentation: group_menus.presentation,
@@ -255,7 +263,8 @@ impl DesktopShell {
             &self.config,
             self.indicator_groups.hover_card_surface_style(),
             self.window_assets(),
-            |target: &HoverTarget| self.hover_content(target),
+            |target: &HoverTarget| self.described_hover_card(target),
+            |target: &HoverTarget| self.menu_content(target),
             self.clock,
         )
     }

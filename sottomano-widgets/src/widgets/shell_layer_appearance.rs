@@ -14,6 +14,7 @@ pub enum ShellLayer {
     Panels,
     Sidebar,
     Overlays,
+    Tooltips,
     Menus,
 }
 
@@ -55,6 +56,7 @@ impl ShellLayer {
                 },
                 ..LayerAppearance::default()
             },
+            Self::Tooltips => Self::Overlays.default_appearance(),
             Self::Menus => {
                 let overlays = Self::Overlays.default_appearance();
                 LayerAppearance {

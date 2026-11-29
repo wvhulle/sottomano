@@ -13,6 +13,7 @@ pub struct ShellAppearance {
     pub panels: LayerAppearance,
     pub sidebar: LayerAppearance,
     pub overlays: LayerAppearance,
+    pub tooltips: LayerAppearance,
     pub menus: LayerAppearance,
 }
 
@@ -23,6 +24,7 @@ impl Default for ShellAppearance {
             panels: ShellLayer::Panels.default_appearance(),
             sidebar: ShellLayer::Sidebar.default_appearance(),
             overlays: ShellLayer::Overlays.default_appearance(),
+            tooltips: ShellLayer::Tooltips.default_appearance(),
             menus: ShellLayer::Menus.default_appearance(),
         }
     }
@@ -35,6 +37,7 @@ impl ShellAppearance {
             ShellLayer::Panels => self.panels,
             ShellLayer::Sidebar => self.sidebar,
             ShellLayer::Overlays => self.overlays,
+            ShellLayer::Tooltips => self.tooltips,
             ShellLayer::Menus => self.menus,
         }
     }
@@ -45,6 +48,7 @@ impl ShellAppearance {
             self.panels.look_comparison(&other.panels),
             self.sidebar.look_comparison(&other.sidebar),
             self.overlays.look_comparison(&other.overlays),
+            self.tooltips.look_comparison(&other.tooltips),
             self.menus.look_comparison(&other.menus),
         ];
         if self.scheme == other.scheme
@@ -128,6 +132,10 @@ impl AppearancePreset {
                 backdrop_blur: BackdropBlur::Blurred,
                 ..shaped.overlays
             },
+            tooltips: LayerAppearance {
+                backdrop_blur: BackdropBlur::Blurred,
+                ..shaped.tooltips
+            },
             menus: LayerAppearance {
                 backdrop_blur: BackdropBlur::Blurred,
                 ..shaped.menus
@@ -183,6 +191,7 @@ impl AppearancePreset {
                         ..sidebar
                     },
                     overlays: with_opacity(current.overlays, 0.75),
+                    tooltips: with_opacity(current.tooltips, 0.75),
                     menus: with_opacity(current.menus, 0.75),
                 }
             }
@@ -196,6 +205,7 @@ impl AppearancePreset {
                     panels: solid(current.panels),
                     sidebar: solid(current.sidebar),
                     overlays: solid(current.overlays),
+                    tooltips: solid(current.tooltips),
                     menus: solid(current.menus),
                 }
             }
@@ -209,6 +219,7 @@ impl AppearancePreset {
                     panels: frosted(current.panels, 0.8),
                     sidebar: frosted(current.sidebar, 0.9),
                     overlays: frosted(current.overlays, 0.7),
+                    tooltips: frosted(current.tooltips, 0.7),
                     menus: frosted(current.menus, 0.7),
                 }
             }
@@ -257,17 +268,17 @@ mod tests {
     }
 
     #[test]
-    fn every_preset_blurs_behind_hover_cards() {
+    fn every_preset_blurs_behind_tooltips() {
         let unblurred = ShellAppearance {
-            overlays: LayerAppearance {
+            tooltips: LayerAppearance {
                 backdrop_blur: BackdropBlur::Clear,
-                ..ShellAppearance::default().overlays
+                ..ShellAppearance::default().tooltips
             },
             ..ShellAppearance::default()
         };
         for preset in AppearancePreset::ALL {
             assert_eq!(
-                preset.applied_to(unblurred).overlays.backdrop_blur,
+                preset.applied_to(unblurred).tooltips.backdrop_blur,
                 BackdropBlur::Blurred,
                 "{preset:?}"
             );

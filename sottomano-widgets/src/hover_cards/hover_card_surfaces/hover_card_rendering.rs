@@ -1,6 +1,6 @@
 use corredo::popovers::{
-    CascadeOrientation, OutsidePress, PopupFraming, PopupRendering, cascade_row,
-    dropped_anchor_watch,
+    CascadeOrientation, OutsidePress, PopupEdgeClearance, PopupFraming, PopupRendering,
+    cascade_row, dropped_anchor_watch,
 };
 use iced::{
     Element, Rectangle,
@@ -8,39 +8,154 @@ use iced::{
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
-use super::HoverCardHost;
+use super::{HoverCardHost, PopupSlot};
 use crate::{
     clock::Clock,
     hover_cards::{
-        HoverCardMessage, HoverTarget, PopupMessage,
-        anchored_popup::{PopupAppearances, PopupMorph, PressCatcher, anchored_popup},
+        HoverCardMessage, HoverTarget, PopupKind, PopupMessage,
+        anchored_popup::{PopupMorph, PopupSurface, PressCatcher, anchored_popup},
         hover_card_body::hover_card_source_delivery::HoverCard,
         hover_card_content::HoverCardContent,
-        hover_card_transition::{CardRetention, Departed, DepartedContent, ShownTarget},
+        hover_card_transition::{CardRetention, ShownTarget},
     },
     icon_catalog::window_icons::WindowAssets,
+    widgets::shell_layer_appearance::LayerAppearance,
 };
 
+pub struct CascadingMenu<'view, Message> {
+    pub primary: Element<'view, Message>,
+    pub satellites: Vec<Element<'view, Message>>,
+    pub orientation: CascadeOrientation,
+}
+
+impl<'view, Message: 'view> CascadingMenu<'view, Message> {
+    fn rendered(
+        self,
+        rendering_of: impl FnOnce(Element<'view, Message>) -> PopupRendering<'view, Message>,
+    ) -> PopupRendering<'view, Message> {
+        let framing = PopupFraming::LeadingSurface(self.orientation);
+        rendering_of(cascade_row(self.primary, self.satellites, self.orientation)).framing(framing)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct HoverCardSurfaceStyle {
+    pub tooltip: LayerAppearance,
+    pub menu: LayerAppearance,
+    pub edge_clearance: PopupEdgeClearance,
+    pub float_offset_px: f32,
+}
+
+struct PopupLayer<'view, Message> {
+    kind: PopupKind,
+    press_catcher: PressCatcher<Message>,
+    surface: PopupSurface,
+    config: &'view Config,
+    float_offset_px: f32,
+}
+
 impl HoverCardHost {
-    #[must_use]
-    pub fn departure<'view, Message>(
+    pub fn view<'view, Message: From<PopupMessage> + Clone + 'view>(
         &self,
-        content_of: impl FnOnce(&HoverTarget) -> Option<HoverContent<'view, Message>>,
-    ) -> Option<Departed> {
-        let current = self.transition.current()?;
-        let departed_content = match content_of(&current.target)? {
-            HoverContent::Described(hover_card) => DepartedContent::Described(hover_card),
-            HoverContent::Cascading { .. } => DepartedContent::Interactive,
+        output: &str,
+        config: &'view Config,
+        surface_style: HoverCardSurfaceStyle,
+        assets: WindowAssets<'view>,
+        tooltip_of: impl Fn(&HoverTarget) -> Option<HoverCard>,
+        menu_of: impl Fn(&HoverTarget) -> Option<CascadingMenu<'view, Message>>,
+        clock: Clock,
+    ) -> Element<'view, Message> {
+        stack![
+            self.tooltip_view(output, config, surface_style, assets, tooltip_of, clock),
+            self.menu_view(output, config, surface_style, menu_of),
+        ]
+        .into()
+    }
+
+    fn tooltip_view<'view, Message: From<PopupMessage> + Clone + 'view>(
+        &self,
+        output: &str,
+        config: &'view Config,
+        surface_style: HoverCardSurfaceStyle,
+        assets: WindowAssets<'view>,
+        tooltip_of: impl Fn(&HoverTarget) -> Option<HoverCard>,
+        clock: Clock,
+    ) -> Element<'view, Message> {
+        let tooltip_frame = surface_style.tooltip.frame;
+        let describe = move |hover_card: &HoverCard| -> Element<'view, Message> {
+            Element::from(
+                HoverCardContent::new(hover_card, config, assets, clock).view(tooltip_frame),
+            )
+            .map(Message::from)
         };
-        Some(Departed {
-            target: current.target.clone(),
-            content: departed_content,
-            placement: current.placement.clone(),
+        let layer = PopupLayer {
+            kind: PopupKind::Tooltip,
+            press_catcher: PressCatcher::without_holes(OutsidePress::PassesThrough),
+            surface: PopupSurface {
+                appearance: surface_style.tooltip,
+                edge_clearance: surface_style.edge_clearance,
+            },
+            config,
+            float_offset_px: surface_style.float_offset_px,
+        };
+        self.popup_layer(&self.tooltip, output, layer, || {
+            let departed = self
+                .tooltip
+                .transition
+                .previous()
+                .map(|previous| PopupRendering::outgoing(describe(&previous.snapshot)));
+            let arriving = self
+                .tooltip
+                .target()
+                .and_then(&tooltip_of)
+                .map(|hover_card| {
+                    PopupRendering::incoming(hoverable_content(
+                        describe(&hover_card),
+                        PopupKind::Tooltip,
+                    ))
+                });
+            departed.into_iter().chain(arriving).collect()
         })
     }
 
-    fn press_catcher_on<Message: From<PopupMessage>>(&self, output: &str) -> PressCatcher<Message> {
-        if self.transition.shown_retention() != CardRetention::UntilDismissed {
+    fn menu_view<'view, Message: From<PopupMessage> + Clone + 'view>(
+        &self,
+        output: &str,
+        config: &'view Config,
+        surface_style: HoverCardSurfaceStyle,
+        menu_of: impl Fn(&HoverTarget) -> Option<CascadingMenu<'view, Message>>,
+    ) -> Element<'view, Message> {
+        let layer = PopupLayer {
+            kind: PopupKind::Menu,
+            press_catcher: self.menu_press_catcher_on(output),
+            surface: PopupSurface {
+                appearance: surface_style.menu,
+                edge_clearance: surface_style.edge_clearance,
+            },
+            config,
+            float_offset_px: surface_style.float_offset_px,
+        };
+        self.popup_layer(&self.menu, output, layer, || {
+            let departed = self
+                .menu
+                .transition
+                .previous()
+                .and_then(|previous| menu_of(&previous.target))
+                .map(|menu| menu.rendered(PopupRendering::outgoing));
+            let arriving = self.menu.target().and_then(&menu_of).map(|menu| {
+                menu.rendered(|row| {
+                    PopupRendering::incoming(hoverable_content(row, PopupKind::Menu))
+                })
+            });
+            departed.into_iter().chain(arriving).collect()
+        })
+    }
+
+    fn menu_press_catcher_on<Message: From<PopupMessage>>(
+        &self,
+        output: &str,
+    ) -> PressCatcher<Message> {
+        if self.menu.transition.shown_retention() != CardRetention::UntilDismissed {
             return PressCatcher::without_holes(OutsidePress::PassesThrough);
         }
         PressCatcher {
@@ -58,38 +173,25 @@ impl HoverCardHost {
         }
     }
 
-    pub fn view<'view, Message: From<PopupMessage> + Clone + 'view>(
+    fn popup_layer<'view, Snapshot, Message: From<PopupMessage> + Clone + 'view>(
         &self,
+        slot: &PopupSlot<Snapshot>,
         output: &str,
-        config: &'view Config,
-        surface_style: HoverCardSurfaceStyle,
-        assets: WindowAssets<'view>,
-        content_of: impl Fn(&HoverTarget) -> Option<HoverContent<'view, Message>>,
-        clock: Clock,
+        layer: PopupLayer<'view, Message>,
+        renderings: impl FnOnce() -> Vec<PopupRendering<'view, Message>>,
     ) -> Element<'view, Message> {
-        let describe = move |hover_card: &HoverCard| -> Element<'view, Message> {
-            Element::from(
-                HoverCardContent::new(hover_card, config, assets, clock)
-                    .view(surface_style.popup.overlay.frame),
-            )
-            .map(Message::from)
-        };
-        let render = |content: HoverContent<'view, Message>| match content {
-            HoverContent::Described(hover_card) => Rendered::framed(describe(&hover_card)),
-            HoverContent::Cascading {
-                primary,
-                satellites,
-                orientation,
-            } => Rendered {
-                element: cascade_row(primary, satellites, orientation),
-                framing: PopupFraming::LeadingSurface(orientation),
-            },
-        };
-        let Some((placement, anchor)) = self
+        let PopupLayer {
+            kind,
+            press_catcher,
+            surface,
+            config,
+            float_offset_px,
+        } = layer;
+        let Some((placement, anchor)) = slot
             .transition
             .placement()
             .filter(|placement| placement.output == output)
-            .zip(self.shown_anchor())
+            .zip(slot.shown_anchor(&self.laid_out_anchors))
         else {
             return anchored_popup(
                 Vec::new(),
@@ -99,48 +201,28 @@ impl HoverCardHost {
                     duration: config.overlay_surfaces.surface_morph_duration,
                     shown: ShownTarget::Nothing,
                 },
-                self.press_catcher_on(output),
+                press_catcher,
                 config,
-                surface_style.popup,
+                surface,
             );
         };
-
-        let mut renderings = Vec::new();
-        if let Some(previous) = self.transition.previous() {
-            let departed = match &previous.content {
-                DepartedContent::Described(hover_card) => {
-                    Some(HoverContent::Described(hover_card.clone()))
-                }
-                DepartedContent::Interactive => content_of(&previous.target),
-            };
-            if let Some(departed) = departed {
-                let Rendered { element, framing } = render(departed);
-                renderings.push(PopupRendering::outgoing(element).framing(framing));
-            }
-        }
-        if let Some(current) = self.transition.current()
-            && let Some(content) = content_of(&current.target)
-        {
-            let Rendered { element, framing } = render(content);
-            renderings.push(PopupRendering::incoming(hoverable_content(element)).framing(framing));
-        }
-        let shown_presence = self.transition.current().and_then(|current| {
+        let shown_presence = slot.transition.current().and_then(|current| {
             self.laid_out_anchors
                 .widget_presence(&current.placement.output, &current.target)
         });
         let card = container(anchored_popup(
-            renderings,
+            renderings(),
             anchor,
             placement.position,
             PopupMorph {
                 duration: config.overlay_surfaces.surface_morph_duration,
-                shown: self.transition.shown_target(),
+                shown: slot.transition.shown_target(),
             },
-            self.press_catcher_on(output),
+            press_catcher,
             config,
-            surface_style.popup,
+            surface,
         ))
-        .padding(surface_style.float_offset_px);
+        .padding(float_offset_px);
         let Some(shown_presence) = shown_presence else {
             return card.into();
         };
@@ -149,7 +231,7 @@ impl HoverCardHost {
             dropped_anchor_watch(
                 shown_presence,
                 Message::from(PopupMessage::HoverCard(
-                    HoverCardMessage::ShownWidgetDropped
+                    HoverCardMessage::ShownWidgetDropped(kind)
                 )),
             ),
         ]
@@ -157,44 +239,16 @@ impl HoverCardHost {
     }
 }
 
-pub enum HoverContent<'view, Message> {
-    Described(HoverCard),
-    Cascading {
-        primary: Element<'view, Message>,
-        satellites: Vec<Element<'view, Message>>,
-        orientation: CascadeOrientation,
-    },
-}
-
-struct Rendered<'view, Message> {
-    element: Element<'view, Message>,
-    framing: PopupFraming,
-}
-
-impl<'view, Message> Rendered<'view, Message> {
-    fn framed(element: Element<'view, Message>) -> Self {
-        Self {
-            element,
-            framing: PopupFraming::WholeContent,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct HoverCardSurfaceStyle {
-    pub popup: PopupAppearances,
-    pub float_offset_px: f32,
-}
-
 fn hoverable_content<'view, Message: From<PopupMessage> + Clone + 'view>(
     content: Element<'view, Message>,
+    kind: PopupKind,
 ) -> Element<'view, Message> {
     mouse_area(content)
         .on_enter(Message::from(PopupMessage::HoverCard(
-            HoverCardMessage::EnterHoverCard,
+            HoverCardMessage::EnterPopup(kind),
         )))
         .on_exit(Message::from(PopupMessage::HoverCard(
-            HoverCardMessage::ExitHoverCard,
+            HoverCardMessage::ExitPopup(kind),
         )))
         .into()
 }

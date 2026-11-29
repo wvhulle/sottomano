@@ -18,10 +18,9 @@ use sottomano_widgets::{
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
     hover_cards::{
-        HoverTarget,
-        anchored_popup::PopupAppearances,
-        hover_card_body::Section,
-        hover_card_surfaces::{HoverCardSurfaceStyle, HoverContent},
+        HoverTarget, PopupKind,
+        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        hover_card_surfaces::{CascadingMenu, HoverCardSurfaceStyle},
     },
     icon_catalog::window_icons::WindowAssets,
     layer_surfaces::PanelEdge,
@@ -72,9 +71,9 @@ impl ShowcaseState {
     pub(super) fn menu_cascade(
         &self,
         kind: GroupMenuTopic,
-    ) -> Option<HoverContent<'_, ShowcaseInteraction>> {
+    ) -> Option<CascadingMenu<'_, ShowcaseInteraction>> {
         let orientation = CascadeOrientation::toward_room(
-            self.hover_card.shown_anchor().unwrap_or_default(),
+            self.hover_card.menu_anchor().unwrap_or_default(),
             growth_away_from(self.group.position()),
             self.scene.backdrop.canvas().width,
         );
@@ -96,7 +95,7 @@ impl ShowcaseState {
                 &self.config,
                 MenuAppearance {
                     list_appearance: self.appearance.menus,
-                    beside_appearance: self.appearance.overlays,
+                    beside_appearance: self.appearance.tooltips,
                     presentation: self.group_menus.presentation,
                     orientation,
                 },
@@ -117,7 +116,7 @@ impl ShowcaseState {
             )
         }?
         .map(ShowcaseInteraction::from);
-        Some(HoverContent::Cascading {
+        Some(CascadingMenu {
             primary: surfaces.primary,
             satellites: surfaces.satellites,
             orientation,
@@ -130,7 +129,7 @@ impl ShowcaseState {
     ) -> InspectionCard<'sections, '_> {
         InspectionCard {
             sections,
-            card_appearance: self.appearance.overlays,
+            card_appearance: self.appearance.tooltips,
             assets: self.window_assets(),
             clock: self.clock,
         }
@@ -175,8 +174,18 @@ impl ShowcaseState {
         for pending in due_press_replies {
             tasks.push(self.route_message(pending.reply));
         }
-        if self.hover_card.hide_schedule.elapsed_by(clock.instant) {
-            tasks.push(self.route_message(ShowcaseMessage::HoverCardHideElapsed));
+        if self
+            .hover_card
+            .tooltip
+            .hide_schedule
+            .elapsed_by(clock.instant)
+        {
+            tasks.push(
+                self.route_message(ShowcaseMessage::HoverCardHideElapsed(PopupKind::Tooltip)),
+            );
+        }
+        if self.hover_card.menu.hide_schedule.elapsed_by(clock.instant) {
+            tasks.push(self.route_message(ShowcaseMessage::HoverCardHideElapsed(PopupKind::Menu)));
         }
         if self
             .notifications
@@ -223,20 +232,20 @@ impl ShowcaseState {
             .map(ShowcaseMessage::from)
     }
 
-    pub(super) fn hover_content(
+    pub(super) fn menu_content(
         &self,
         target: &HoverTarget,
-    ) -> Option<HoverContent<'_, ShowcaseInteraction>> {
+    ) -> Option<CascadingMenu<'_, ShowcaseInteraction>> {
         match target {
-            HoverTarget::GroupMenu(kind) => return self.menu_cascade(*kind),
-            HoverTarget::WindowTopMenu(top_menu_id) => {
-                return self.window_top_menu_cascade(*top_menu_id);
-            }
-            _ => {}
+            HoverTarget::GroupMenu(kind) => self.menu_cascade(*kind),
+            HoverTarget::WindowTopMenu(top_menu_id) => self.window_top_menu_cascade(*top_menu_id),
+            _ => None,
         }
+    }
+
+    pub(super) fn tooltip_content(&self, target: &HoverTarget) -> Option<HoverCard> {
         self.group
             .described_hover_card(target, &self.config, self.clock)
-            .map(HoverContent::Described)
     }
 
     pub(super) fn panel_edge(&self) -> PanelEdge {
@@ -284,15 +293,14 @@ impl ShowcaseState {
             SHOWCASE_OUTPUT,
             &self.config,
             HoverCardSurfaceStyle {
-                popup: PopupAppearances {
-                    edge_clearance: PopupEdgeClearance::ShadowInsideSurface,
-                    overlay: self.appearance.overlays,
-                    menu: self.appearance.menus,
-                },
+                tooltip: self.appearance.tooltips,
+                menu: self.appearance.menus,
+                edge_clearance: PopupEdgeClearance::ShadowInsideSurface,
                 float_offset_px: SHOWCASE_FLOAT_OFFSET_PX,
             },
             self.window_assets(),
-            |target: &HoverTarget| self.hover_content(target),
+            |target: &HoverTarget| self.tooltip_content(target),
+            |target: &HoverTarget| self.menu_content(target),
             self.clock,
         )
     }

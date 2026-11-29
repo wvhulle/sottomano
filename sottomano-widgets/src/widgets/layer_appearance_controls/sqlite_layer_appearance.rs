@@ -66,6 +66,7 @@ impl ShellLayer {
             Self::Panels => "panels",
             Self::Sidebar => "sidebar",
             Self::Overlays => "overlays",
+            Self::Tooltips => "tooltips",
             Self::Menus => "menus",
         }
     }
