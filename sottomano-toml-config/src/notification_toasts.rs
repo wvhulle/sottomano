@@ -98,8 +98,8 @@ pub struct ToastLifetimeConfig {
 impl Default for ToastLifetimeConfig {
     fn default() -> Self {
         Self {
-            low_severity_timeout: Duration::from_secs(8),
-            normal_severity_timeout: Duration::from_secs(12),
+            low_severity_timeout: Duration::from_secs(12),
+            normal_severity_timeout: Duration::from_secs(20),
             critical_severity_timeout: Duration::ZERO,
         }
     }
