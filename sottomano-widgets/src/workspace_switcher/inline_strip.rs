@@ -79,8 +79,8 @@ mod tests {
         desktop_panels::panel_slot_drag::{
             DragMessage, PanelSlotContext,
             pager_drag_simulation::{
-                SIMULATED_OUTPUT, SIMULATED_WORKSPACE_IDS, dragging_from_start, sweep_across_panel,
-                three_workspaces_three_windows,
+                PointedSlotHalf, SIMULATED_OUTPUT, SIMULATED_WORKSPACE_IDS, dragging_from_start,
+                every_slot_half_in_turn, sweep_across_panel, three_workspaces_three_windows,
             },
         },
         output_windows::{WindowRowLayout, WindowTitleLength},
@@ -95,7 +95,7 @@ mod tests {
     };
 
     #[test]
-    fn dragging_a_workspace_across_the_strip_enters_each_slot_then_leaves() {
+    fn dragging_a_workspace_across_the_strip_points_at_each_slot_half_then_leaves() {
         let config = Config::default();
         let window_snapshot = three_workspaces_three_windows();
         let drag_view =
@@ -128,14 +128,17 @@ mod tests {
                     _ => None,
                 })
                 .collect();
-        let entered_positions: Vec<usize> = drag_events
+        let pointed_halves: Vec<PointedSlotHalf> = drag_events
             .iter()
             .filter_map(|drag_event| match drag_event {
-                DragEvent::EnteredSlot { position, .. } => Some(*position),
+                DragEvent::PointerOverSlot { position, half, .. } => Some(PointedSlotHalf {
+                    position: *position,
+                    half: *half,
+                }),
                 _ => None,
             })
             .collect();
-        assert_eq!(entered_positions, [0, 1, 2]);
+        assert_eq!(pointed_halves, every_slot_half_in_turn(3));
         assert!(matches!(
             drag_events.last(),
             Some(DragEvent::LeftList(PanelSlotList::Workspaces))

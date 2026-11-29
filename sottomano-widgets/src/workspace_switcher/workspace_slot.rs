@@ -281,6 +281,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
             content,
             press,
             HoverReorder::ReordersOnHover,
+            panel_edge(self.slot_context.edge).running_axis(),
             &self.slot_context.drag,
             dragged,
         )

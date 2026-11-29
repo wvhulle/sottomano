@@ -38,7 +38,8 @@ use crate::{
         DISABLED_ALPHA,
         configured_scroll::configured_scroll,
         pointer_drag::{
-            DragActivity, DraggedPanelSlot, PanelSlotList, reorderable_list::reorderable_list,
+            DragActivity, DragTarget, DraggedPanelSlot, PanelSlotList,
+            reorderable_list::reorderable_list,
         },
         shared_metrics::ACCENT_STROKE_PX,
     },
@@ -250,10 +251,17 @@ fn pill_view<'view>(
     .ungrouped_slot_look(ungrouped_slot_look)
     .alarms(alarms)
     .draggable(PanelSlotList::Windows, &drag, dragged);
-    let focused_slot = pill_slots
-        .iter()
-        .find(|window_slot| window_slot.window_entry.focus == WindowFocus::Focused);
-    let pager: Element<'view, WindowListInteraction> = match focused_slot {
+    let highlighted_slot = pill_slots.iter().find(|window_slot| match drag.drag {
+        DragActivity::Dragging(active_drag)
+            if matches!(active_drag.target, DragTarget::OwnList(_)) =>
+        {
+            window_slot.item == active_drag.item
+        }
+        DragActivity::Dragging(_) | DragActivity::Idle => {
+            window_slot.window_entry.focus == WindowFocus::Focused
+        }
+    });
+    let pager: Element<'view, WindowListInteraction> = match highlighted_slot {
         Some(window_slot) => pager.highlight(window_slot.item, primary_color).into(),
         None => pager.into(),
     };

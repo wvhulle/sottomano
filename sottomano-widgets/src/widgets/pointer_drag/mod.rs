@@ -47,7 +47,7 @@ pub fn advance<Click: Copy>(
 
 #[cfg(test)]
 mod tests {
-    use corredo::drag_reorder::DRAG_START_DISTANCE_PX;
+    use corredo::drag_reorder::{DRAG_START_DISTANCE_PX, SlotHalf};
     use iced::{Point, window};
 
     use super::*;
@@ -107,9 +107,10 @@ mod tests {
         let dragging = dragging_first_window(window::Id::unique(), now);
         let entered = advance(
             dragging,
-            DragEvent::EnteredSlot {
+            DragEvent::PointerOverSlot {
                 item: third_window(),
                 position: 2,
+                half: SlotHalf::Trailing,
             },
             now,
         );
@@ -123,9 +124,10 @@ mod tests {
         let dragging = dragging_first_window(window::Id::unique(), now);
         let entered = advance(
             dragging,
-            DragEvent::EnteredSlot {
+            DragEvent::PointerOverSlot {
                 item: DraggedPanelSlot::Workspace(2),
                 position: 1,
+                half: SlotHalf::Leading,
             },
             now,
         );
@@ -146,9 +148,10 @@ mod tests {
         let dragging = dragging_first_window(window::Id::unique(), now);
         let entered = advance(
             dragging,
-            DragEvent::EnteredSlot {
+            DragEvent::PointerOverSlot {
                 item: third_window(),
                 position: 2,
+                half: SlotHalf::Trailing,
             },
             now,
         );

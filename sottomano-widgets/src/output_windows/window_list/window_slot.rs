@@ -44,6 +44,7 @@ use crate::{
     },
     widgets::{
         pointer_drag::DraggedPanelSlot,
+        screen_edge::panel_edge,
         shared_metrics::{ACCENT_STROKE_PX, pill_corners},
         text::resolved_font_faces,
         window_title::WindowTitle,
@@ -146,6 +147,7 @@ impl WindowSlot<'_> {
             self.panel_slot(icons),
             press,
             hover_reorder,
+            panel_edge(self.slot_context.edge).running_axis(),
             &self.slot_context.drag,
             dragged,
         );

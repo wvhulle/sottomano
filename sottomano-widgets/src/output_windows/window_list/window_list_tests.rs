@@ -19,8 +19,9 @@ use crate::{
     desktop_panels::panel_slot_drag::{
         DragMessage, PanelSlotContext,
         pager_drag_simulation::{
-            SIMULATED_OUTPUT, SIMULATED_WINDOW_IDS, SIMULATED_WORKSPACE_IDS, dragging_from_start,
-            sweep_across_panel, three_workspaces_three_windows, three_workspaces_three_windows_on,
+            PointedSlotHalf, SIMULATED_OUTPUT, SIMULATED_WINDOW_IDS, SIMULATED_WORKSPACE_IDS,
+            dragging_from_start, every_slot_half_in_turn, sweep_across_panel,
+            three_workspaces_three_windows, three_workspaces_three_windows_on,
         },
     },
     icon_catalog::{
@@ -126,7 +127,7 @@ fn a_full_length_title_grows_past_the_configured_maximum() {
 }
 
 #[test]
-fn dragging_a_window_across_the_list_enters_each_slot_then_leaves() {
+fn dragging_a_window_across_the_list_points_at_each_slot_half_then_leaves() {
     let config = Config::default();
     let window_snapshot = three_workspaces_three_windows();
     let dragged_window = DraggedPanelSlot::Window {
@@ -174,14 +175,17 @@ fn dragging_a_window_across_the_list_enters_each_slot_then_leaves() {
                 _ => None,
             })
             .collect();
-    let entered_positions: Vec<usize> = drag_events
+    let pointed_halves: Vec<PointedSlotHalf> = drag_events
         .iter()
         .filter_map(|drag_event| match drag_event {
-            DragEvent::EnteredSlot { position, .. } => Some(*position),
+            DragEvent::PointerOverSlot { position, half, .. } => Some(PointedSlotHalf {
+                position: *position,
+                half: *half,
+            }),
             _ => None,
         })
         .collect();
-    assert_eq!(entered_positions, [0, 1, 2]);
+    assert_eq!(pointed_halves, every_slot_half_in_turn(3));
     assert!(matches!(
         drag_events.last(),
         Some(DragEvent::LeftList(PanelSlotList::Windows))

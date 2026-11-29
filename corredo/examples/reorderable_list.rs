@@ -67,6 +67,7 @@ impl PagerDemo {
                 label,
                 press,
                 HoverReorder::ReordersOnHover,
+                Edge::Top.running_axis(),
                 &drag_view,
                 PagerMessage::Dragged,
             )

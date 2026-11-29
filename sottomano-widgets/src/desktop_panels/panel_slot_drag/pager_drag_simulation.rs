@@ -1,3 +1,4 @@
+use corredo::drag_reorder::SlotHalf;
 use iced::{Element, Event, Point, Settings, Size, mouse, window};
 use iced_test::Simulator;
 use sottomano_compositor_model::{
@@ -108,4 +109,18 @@ pub(crate) fn sweep_across_panel<Message>(
         })]);
     }
     simulated_panel.into_messages().collect()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PointedSlotHalf {
+    pub(crate) position: usize,
+    pub(crate) half: SlotHalf,
+}
+
+pub(crate) fn every_slot_half_in_turn(slot_count: usize) -> Vec<PointedSlotHalf> {
+    (0..slot_count)
+        .flat_map(|position| {
+            [SlotHalf::Leading, SlotHalf::Trailing].map(|half| PointedSlotHalf { position, half })
+        })
+        .collect()
 }
