@@ -3,6 +3,7 @@ mod guest_interaction_conversions;
 mod hardware_interaction_conversions;
 mod network_interaction_conversions;
 mod settings_interaction_conversions;
+mod storage_interaction_conversions;
 
 use strum::IntoStaticStr;
 
@@ -35,9 +36,7 @@ use crate::{
             compute_group::ComputeInteraction,
             gpu_group::GpuInteraction,
             memory_board_group::MemoryBoardInteraction,
-            physical_drive_group::DriveInteraction,
             power_group::{PowerBusRequest, PowerInteraction},
-            storage_space_group::StorageInteraction,
         },
         media_menu::{
             audio_group::AudioMessage,
@@ -76,6 +75,10 @@ use crate::{
             panel_settings_group::PanelSettingsMessage, screen_edge_group::ScreenEdgeMessage,
             sidebar_settings_group::SidebarSettingsMessage,
         },
+        storage_menu::{
+            mtp_device_group::MtpDeviceInteraction, physical_drive_group::DriveInteraction,
+            storage_space_group::StorageInteraction,
+        },
         virtualization_menu::{
             apptainer_containers_group::ApptainerContainersInteraction,
             cgroup_memory_limits_group::CgroupMemoryLimitsInteraction,
@@ -107,6 +110,7 @@ pub enum IndicatorGroupInteraction {
     Gpu(GpuInteraction),
     Storage(StorageInteraction),
     Drive(DriveInteraction),
+    MtpDevice(MtpDeviceInteraction),
     PanelSettings(PanelSettingsMessage),
     SidebarSettings(SidebarSettingsMessage),
     AppearancePresets(AppearancePresetsMessage),

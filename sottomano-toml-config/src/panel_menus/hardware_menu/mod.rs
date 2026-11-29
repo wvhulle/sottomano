@@ -10,7 +10,6 @@ use self::{memory_growth_trend::MemoryGrowthTrendConfig, temperature_sensors::Se
 pub struct HardwareMenuConfig {
     pub compute: ComputeGroupConfig,
     pub memory_board: MemoryBoardGroupConfig,
-    pub physical_drive: PhysicalDriveGroupConfig,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -23,10 +22,4 @@ pub struct ComputeGroupConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct MemoryBoardGroupConfig {
     pub growth_trend: MemoryGrowthTrendConfig,
-}
-
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct PhysicalDriveGroupConfig {
-    pub temperature_sensors: SensorConfig,
 }

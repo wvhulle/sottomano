@@ -17,6 +17,7 @@ impl DesktopShell {
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower => Vec::new(),
             GroupMenuTopic::Hardware => menus.hardware.group_contents(config, self.clock),
+            GroupMenuTopic::Storage => menus.storage.group_contents(config),
             GroupMenuTopic::Network => menus
                 .network
                 .group_contents(&menus.gaming.gamepad_group, self.clock),

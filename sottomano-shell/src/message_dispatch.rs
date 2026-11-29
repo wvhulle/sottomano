@@ -175,6 +175,7 @@ impl DesktopShell {
             | Message::Gpu(_)
             | Message::Storage(_)
             | Message::Drive(_)
+            | Message::MtpDevice(_)
             | Message::SidebarSettings(_)
             | Message::CompositorStyling(_)
             | Message::ScreenEdge(_)

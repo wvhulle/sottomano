@@ -2,7 +2,7 @@ use chrono::Locale;
 use sottomano_desktop_sources::disk_storage::block_filesystem_mounts::KernelDevice;
 
 use super::{
-    DriveInteraction, HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup, disk_group_title,
+    DriveInteraction, HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
     disk_space_indicator::disk_space_indicator,
 };
 use crate::{
@@ -33,7 +33,7 @@ impl PhysicalDriveGroup {
         .collect();
         IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone()),
-            disk_group_title(disk),
+            self.disk_group_title(disk),
             headline_indicator,
             &samples.expansion,
             move |expansion| DriveInteraction::DiskExpansion {

@@ -7,6 +7,7 @@ pub(crate) const TOP_PANEL: PanelBarComposition = PanelBarComposition {
     position: Position::Top,
     start: &[
         Menu(GroupMenuTopic::Hardware),
+        Menu(GroupMenuTopic::Storage),
         Menu(GroupMenuTopic::Network),
         Menu(GroupMenuTopic::WindowMenuBar),
     ],

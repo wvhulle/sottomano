@@ -48,16 +48,6 @@ impl ShellIndicatorGroups {
                 .gpu_group
                 .update(delivery, clock)
                 .map(Message::Gpu),
-            Message::Storage(delivery) => menus
-                .hardware
-                .storage_space_group
-                .update(delivery, clock)
-                .map(Message::Storage),
-            Message::Drive(delivery) => menus
-                .hardware
-                .physical_drive_group
-                .update(delivery, clock)
-                .map(Message::Drive),
             Message::SidebarSettings(delivery) => menus
                 .settings
                 .sidebar_settings_group
@@ -103,6 +93,28 @@ impl ShellIndicatorGroups {
                 .audio_group
                 .update(delivery, clock)
                 .map(Message::Audio),
+            storage_delivery => self.route_storage(storage_delivery, config, clock),
+        }
+    }
+
+    fn route_storage(&mut self, message: Message, config: &Config, clock: Clock) -> Task<Message> {
+        let menus = &mut self.panel_menus;
+        match message {
+            Message::Storage(delivery) => menus
+                .storage
+                .storage_space_group
+                .update(delivery, clock)
+                .map(Message::Storage),
+            Message::Drive(delivery) => menus
+                .storage
+                .physical_drive_group
+                .update(delivery, clock)
+                .map(Message::Drive),
+            Message::MtpDevice(delivery) => menus
+                .storage
+                .mtp_device_group
+                .update(delivery, clock)
+                .map(Message::MtpDevice),
             connectivity_delivery => self.route_connectivity(connectivity_delivery, config, clock),
         }
     }

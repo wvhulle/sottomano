@@ -34,7 +34,7 @@ use crate::{
         indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupTitle},
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::hardware_menu::block_filesystem_discovery_indicator::{
+    panel_menus::storage_menu::block_filesystem_discovery_indicator::{
         block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
     },
     widgets::subscribed_snapshot::SubscribedSnapshot,
@@ -58,7 +58,7 @@ struct PhysicalDiskSamples {
     expansion: IndicatorGroupExpansion,
 }
 
-fn disk_group_title(disk: &KernelDevice) -> IndicatorGroupTitle {
+fn kernel_name_title(disk: &KernelDevice) -> IndicatorGroupTitle {
     IndicatorGroupTitle::Named(
         format!(
             "{} {}",
@@ -227,13 +227,24 @@ impl PhysicalDriveGroup {
                     &source,
                     &config
                         .panel_menus
-                        .hardware
+                        .storage
                         .physical_drive
                         .temperature_sensors,
                 );
             }
         }
         Task::none()
+    }
+
+    fn disk_group_title(&self, disk: &KernelDevice) -> IndicatorGroupTitle {
+        match self
+            .discovery
+            .get()
+            .and_then(|discovery| discovery.drive_models.get(disk))
+        {
+            Some(model) => IndicatorGroupTitle::Named(model.clone().into()),
+            None => kernel_name_title(disk),
+        }
     }
 
     fn occupancy_inputs(&self, disk: &KernelDevice) -> DiskOccupancyInputs {
@@ -261,13 +272,20 @@ impl PhysicalDriveGroup {
 
     #[must_use]
     pub fn group_contents(&self, locale: Locale) -> Vec<IndicatorGroupContent<'_>> {
+        if !self.disks.is_empty() {
+            return self
+                .disks
+                .iter()
+                .map(|(disk, samples)| self.disk_group(disk, samples, locale))
+                .collect();
+        }
         let headline_indicator = self
             .mount_discovery_indicator(self.discovery.indicator(
                 |held_snapshot| block_filesystem_discovery_indicator(held_snapshot),
                 HARD_DRIVES_GLYPH.into(),
             ))
             .with_headline_glyph(Phosphor::Cylinder(Weight::Regular).into());
-        let discovery_group = IndicatorGroupContent::expandable(
+        vec![IndicatorGroupContent::expandable(
             IndicatorGroupFamily::PhysicalDrive,
             headline_indicator,
             &self.discovery_expansion,
@@ -278,15 +296,7 @@ impl PhysicalDriveGroup {
                     HARD_DRIVES_GLYPH.into(),
                 )
                 .map_indicators(|discovery_row| self.mount_discovery_indicator(discovery_row)),
-        );
-        [discovery_group]
-            .into_iter()
-            .chain(
-                self.disks
-                    .iter()
-                    .map(|(disk, samples)| self.disk_group(disk, samples, locale)),
-            )
-            .collect()
+        )]
     }
 }
 
@@ -298,7 +308,7 @@ fn refresh_activity(disk: &KernelDevice) -> DriveInteraction {
 mod tests {
     use sottomano_desktop_sources::disk_storage::block_filesystem_mounts::KernelDevice;
 
-    use super::{IndicatorGroupFamily, disk_group_title};
+    use super::{IndicatorGroupFamily, kernel_name_title};
 
     fn disk_named(name: &str) -> KernelDevice {
         KernelDevice {
@@ -307,15 +317,14 @@ mod tests {
     }
 
     #[test]
-    fn each_disk_gets_its_own_indicator_title() {
-        let first_disk_title = disk_group_title(&disk_named("nvme0n1")).to_string();
+    fn drives_without_a_model_are_titled_by_kernel_name() {
         assert_eq!(
-            first_disk_title,
-            format!("{} nvme0n1", IndicatorGroupFamily::PhysicalDrive.title())
+            kernel_name_title(&disk_named("sda")).to_string(),
+            format!("{} sda", IndicatorGroupFamily::PhysicalDrive.title())
         );
         assert_ne!(
-            disk_group_title(&disk_named("nvme0n1")),
-            disk_group_title(&disk_named("sda"))
+            kernel_name_title(&disk_named("nvme0n1")),
+            kernel_name_title(&disk_named("sda"))
         );
     }
 }

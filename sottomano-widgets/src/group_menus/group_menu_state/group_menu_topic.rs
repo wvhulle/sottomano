@@ -3,6 +3,7 @@ use crate::glyph_icons::phosphor::{Phosphor, Weight};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GroupMenuTopic {
     Hardware,
+    Storage,
     Network,
     Agenda,
     Media,
@@ -18,8 +19,9 @@ pub enum GroupMenuTopic {
 }
 
 impl GroupMenuTopic {
-    pub const ALL: [GroupMenuTopic; 13] = [
+    pub const ALL: [GroupMenuTopic; 14] = [
         GroupMenuTopic::Hardware,
+        GroupMenuTopic::Storage,
         GroupMenuTopic::Network,
         GroupMenuTopic::Agenda,
         GroupMenuTopic::Media,
@@ -38,6 +40,7 @@ impl GroupMenuTopic {
     pub const fn title(self) -> &'static str {
         match self {
             GroupMenuTopic::Hardware => "Hardware",
+            GroupMenuTopic::Storage => "Storage",
             GroupMenuTopic::Network => "Network",
             GroupMenuTopic::Agenda => "Agenda",
             GroupMenuTopic::Media => "Media",
@@ -57,6 +60,7 @@ impl GroupMenuTopic {
     pub const fn glyph(self) -> Phosphor {
         match self {
             GroupMenuTopic::Hardware => Phosphor::Cpu(Weight::Regular),
+            GroupMenuTopic::Storage => Phosphor::HardDrives(Weight::Regular),
             GroupMenuTopic::Network => Phosphor::Network(Weight::Regular),
             GroupMenuTopic::Agenda => Phosphor::CalendarBlank(Weight::Regular),
             GroupMenuTopic::Media => Phosphor::MonitorPlay(Weight::Regular),
@@ -75,6 +79,7 @@ impl GroupMenuTopic {
     pub(super) const fn storage_key(self) -> &'static str {
         match self {
             GroupMenuTopic::Hardware => "hardware",
+            GroupMenuTopic::Storage => "storage",
             GroupMenuTopic::Network => "network",
             GroupMenuTopic::Agenda => "agenda",
             GroupMenuTopic::Media => "media",

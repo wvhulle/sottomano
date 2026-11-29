@@ -78,26 +78,3 @@ One group per GPU.
 | GPU memory | | buffers and processes |
 | GPU power | | draw |
 | GPU temperature | | thresholds |
-
-## Filesystem
-
-One group per mounted filesystem.
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Disk usage | | space |
-| Mount | | mount options |
-| Volume | | identity |
-| Compression, Inodes, Metadata room, Writes, Recorded errors | | the matching figures |
-| Subvolumes and snapshot deletion | | use |
-
-## Drive
-
-One group per disk.
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Disk space | | use per filesystem |
-| Disk activity | | read and write rates |
-| Drive health | | thresholds and I/O errors |
-| Mounted filesystems | | mount points |

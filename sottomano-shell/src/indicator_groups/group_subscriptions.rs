@@ -36,6 +36,7 @@ use sottomano_widgets::{
             idle_pause_groups::IdlePauseGroups, login_session_group::LoginSessionGroup,
             tray_group::TrayGroup,
         },
+        storage_menu::mtp_device_group::MtpDeviceGroup,
         virtualization_menu::virtual_machines_group::VirtualMachinesGroup,
     },
 };
@@ -84,17 +85,17 @@ impl ShellIndicatorGroups {
                 .map(Message::MemoryBoard),
             menus.hardware.gpu_group.subscription().map(Message::Gpu),
             menus
-                .hardware
+                .storage
                 .storage_space_group
                 .subscription()
                 .map(Message::Storage),
             menus
-                .hardware
+                .storage
                 .physical_drive_group
                 .subscription(
                     &config
                         .panel_menus
-                        .hardware
+                        .storage
                         .physical_drive
                         .temperature_sensors,
                     source_demand(IndicatorGroupFamily::PhysicalDrive),
@@ -200,6 +201,7 @@ impl ShellIndicatorGroups {
             SystemdManagerGroup::subscription(&config.panel_menus.services.systemd_manager, buses)
                 .map(Message::SystemdManager),
             PendingUpgradesGroup::subscription(buses).map(Message::PendingUpgrades),
+            MtpDeviceGroup::subscription(buses).map(Message::MtpDevice),
             self.virtualization_bus_subscriptions(buses),
             menus
                 .services

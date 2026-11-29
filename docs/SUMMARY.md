@@ -16,6 +16,7 @@
     - [Hyprland](compositors/hyprland.md)
 - [Guide](guide/README.md)
   - [Hardware](guide/hardware.md)
+  - [Storage](guide/storage.md)
   - [Network](guide/network.md)
   - [Menu bar](guide/menu-bar.md)
   - [Agenda](guide/agenda.md)

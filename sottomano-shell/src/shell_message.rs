@@ -47,8 +47,7 @@ use sottomano_widgets::{
         },
         hardware_menu::{
             compute_group::ComputeMessage, gpu_group::GpuMessage,
-            memory_board_group::MemoryBoardMessage, physical_drive_group::DriveMessage,
-            power_group::PowerMessage, storage_space_group::StorageMessage,
+            memory_board_group::MemoryBoardMessage, power_group::PowerMessage,
         },
         media_menu::{
             audio_group::AudioMessage, media_group::MediaMessage,
@@ -78,6 +77,10 @@ use sottomano_widgets::{
             overlay_settings_group::OverlaySettingsMessage,
             panel_settings_group::PanelSettingsMessage, screen_edge_group::ScreenEdgeMessage,
             sidebar_settings_group::SidebarSettingsMessage,
+        },
+        storage_menu::{
+            mtp_device_group::MtpDeviceMessage, physical_drive_group::DriveMessage,
+            storage_space_group::StorageMessage,
         },
         virtualization_menu::{
             apptainer_containers_group::ApptainerContainersMessage,
@@ -121,6 +124,7 @@ pub enum Message {
     Gpu(GpuMessage),
     Storage(StorageMessage),
     Drive(DriveMessage),
+    MtpDevice(MtpDeviceMessage),
     PanelSettings(PanelSettingsMessage),
     SidebarSettings(SidebarSettingsMessage),
     OverlaySettings(OverlaySettingsMessage),

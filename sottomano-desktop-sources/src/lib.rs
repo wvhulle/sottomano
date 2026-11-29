@@ -28,6 +28,7 @@ pub mod network_connectivity;
 pub mod non_empty_text;
 pub mod nspawn_containers;
 pub mod podman_container_engine;
+pub mod portable_media_devices;
 pub mod qemu_virtual_machines;
 pub mod restarting_counters;
 pub mod screen_brightness_color;

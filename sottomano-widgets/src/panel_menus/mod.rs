@@ -8,6 +8,7 @@ pub mod services_menu;
 pub mod session_menu;
 pub mod session_power_menu;
 pub mod settings_menu;
+pub mod storage_menu;
 pub mod virtualization_menu;
 
 use sottomano_desktop_sinks::compositor_rule_files::CompositorRulesFile;
@@ -17,12 +18,14 @@ use self::{
     agenda_menu::AgendaMenu, display_menu::DisplayMenu, gaming_menu::GamingMenu,
     hardware_menu::HardwareMenu, media_menu::MediaMenu, network_menu::NetworkMenu,
     services_menu::ServicesMenu, session_menu::SessionMenu, session_power_menu::SessionPowerMenu,
-    settings_menu::SettingsMenu, virtualization_menu::VirtualizationMenu,
+    settings_menu::SettingsMenu, storage_menu::StorageMenu,
+    virtualization_menu::VirtualizationMenu,
 };
 use crate::clock::Clock;
 
 pub struct PanelMenus {
     pub hardware: HardwareMenu,
+    pub storage: StorageMenu,
     pub network: NetworkMenu,
     pub agenda: AgendaMenu,
     pub media: MediaMenu,
@@ -47,6 +50,7 @@ impl PanelMenus {
         let display = DisplayMenu::new(config, &secrets, clock);
         Self {
             hardware: HardwareMenu::default(),
+            storage: StorageMenu::default(),
             network: NetworkMenu::new(secrets.tailscale_api_token),
             agenda,
             media: MediaMenu::default(),
@@ -66,6 +70,7 @@ impl PanelMenus {
 
     pub fn collapse_groups(&mut self) {
         self.hardware.collapse();
+        self.storage.collapse();
         self.network.collapse();
         self.agenda.collapse();
         self.media.collapse();

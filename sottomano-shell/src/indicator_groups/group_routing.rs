@@ -117,15 +117,20 @@ impl ShellIndicatorGroups {
                 .interact(interaction, config, clock)
                 .map(Message::Gpu),
             IndicatorGroupInteraction::Storage(interaction) => menus
-                .hardware
+                .storage
                 .storage_space_group
                 .interact(interaction)
                 .map(Message::Storage),
             IndicatorGroupInteraction::Drive(interaction) => menus
-                .hardware
+                .storage
                 .physical_drive_group
                 .interact(interaction, config)
                 .map(Message::Drive),
+            IndicatorGroupInteraction::MtpDevice(interaction) => menus
+                .storage
+                .mtp_device_group
+                .interact(interaction)
+                .map(Message::MtpDevice),
             connectivity_interaction => {
                 self.interact_connectivity(connectivity_interaction, config, clock)
             }

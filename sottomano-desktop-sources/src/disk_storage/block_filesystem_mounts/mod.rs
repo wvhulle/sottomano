@@ -15,6 +15,7 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     blocking_background_work::blocking_poll,
     delivery_cadence_drivers::PeriodicPolling,
+    host_machine_identity::udev_hardware_identity::{HardwareText, sysfs_attribute},
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, list_dir},
 };
 
@@ -27,6 +28,7 @@ const SYS_CLASS_BLOCK: &str = "/sys/class/block";
 const MULTI_DEVICE_SEPARATOR: char = ':';
 const VIRTUAL_BLOCK_PREFIXES: [&str; 3] = ["loop", "ram", "zram"];
 const ROOT_MOUNT_POINT: &str = "/";
+const SATA_TRANSLATION_VENDOR: &str = "ATA";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FilesystemMount {
@@ -70,6 +72,7 @@ impl FilesystemMount {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlockFilesystemDiscovery {
     pub filesystems: Vec<FilesystemMount>,
+    pub drive_models: BTreeMap<KernelDevice, String>,
 }
 
 impl SnapshotSource for BlockFilesystemDiscovery {
@@ -91,11 +94,22 @@ impl BlockFilesystemDiscovery {
         let mounts = Process::myself()
             .and_then(|process| process.mountinfo())
             .map_err(|_| FileReadError::Unreadable(MOUNTINFO.to_owned()))?;
+        let filesystems = group_block_mounts(
+            mounts.into_iter().filter_map(MountEntry::sourced),
+            KernelDevice::backing,
+        );
+        let drive_models = filesystems
+            .iter()
+            .flat_map(FilesystemMount::whole_disks)
+            .fold(BTreeMap::new(), |mut models_by_disk, disk| {
+                if let Some(model) = disk.drive_model() {
+                    models_by_disk.insert(disk, model);
+                }
+                models_by_disk
+            });
         Ok(BlockFilesystemDiscovery {
-            filesystems: group_block_mounts(
-                mounts.into_iter().filter_map(MountEntry::sourced),
-                KernelDevice::backing,
-            ),
+            filesystems,
+            drive_models,
         })
     }
 
@@ -276,6 +290,19 @@ impl KernelDevice {
     #[must_use]
     pub fn sysfs_dir(&self) -> PathBuf {
         Path::new(SYS_CLASS_BLOCK).join(&self.name)
+    }
+
+    fn drive_model(&self) -> Option<String> {
+        let device_dir = self.sysfs_dir().join("device");
+        let HardwareText::Reported(model) = sysfs_attribute(device_dir.join("model")) else {
+            return None;
+        };
+        match sysfs_attribute(device_dir.join("vendor")) {
+            HardwareText::Reported(vendor) if vendor != SATA_TRANSLATION_VENDOR => {
+                Some(format!("{vendor} {model}"))
+            }
+            HardwareText::Reported(_) | HardwareText::Unreported => Some(model),
+        }
     }
 
     #[must_use]

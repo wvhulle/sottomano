@@ -37,7 +37,8 @@ Pins are remembered across restarts. An indicator whose severity reaches `group_
 
 | Menu | Panel | Zone | Groups |
 |---|---|---|---|
-| [Hardware](hardware.md) | top | left | power, compute, memory, GPUs, filesystems, drives |
+| [Hardware](hardware.md) | top | left | power, compute, memory, GPUs |
+| [Storage](storage.md) | top | left | filesystems, drives, portable devices |
 | [Network](network.md) | top | left | Wi-Fi, mobile modems, ethernet, Bluetooth, reachability, Tailscale, VPN |
 | [Menu bar](menu-bar.md) | top | left | the focused window's menus |
 | [Agenda](agenda.md) | top | middle | clock, calendar, weather, location, quiet schedule, notifications, focus session |

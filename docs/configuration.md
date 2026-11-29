@@ -144,7 +144,7 @@ trend_window = "2m"
 warning_when_full_within = "5m"
 critical_when_full_within = "1m"
 
-[panel_menus.hardware.physical_drive.temperature_sensors]
+[panel_menus.storage.physical_drive.temperature_sensors]
 
 [panel_menus.services.systemd_manager]
 slow_job = "10s"
