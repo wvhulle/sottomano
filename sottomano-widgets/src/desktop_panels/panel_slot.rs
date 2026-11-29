@@ -4,7 +4,7 @@ use corredo::popovers::NestedMenuOpenTrigger;
 use iced::{
     Alignment, Element, Length, Padding,
     alignment::Vertical,
-    widget::{Column, Row, Space, container},
+    widget::{Row, Space, Stack, container},
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -89,19 +89,22 @@ impl<'view, Message: 'view> PanelSlot<'view, Message> {
             along_panel_padding,
         } = self;
         match position {
-            Position::Bottom => stacked([
-                wrap_target(stacked([
-                    indicator,
+            Position::Bottom => layered([
+                wrap_target(layered([
                     label_across_bar(content, along_panel_padding),
+                    pinned_to_edge(indicator, Vertical::Top),
                 ])),
-                ticks_across(ticks, band, Vertical::Bottom),
+                pinned_to_edge(
+                    ticks_across(ticks, band, Vertical::Bottom),
+                    Vertical::Bottom,
+                ),
             ]),
-            Position::Top => stacked([
-                ticks_across(ticks, band, Vertical::Top),
-                wrap_target(stacked([
+            Position::Top => layered([
+                wrap_target(layered([
                     label_across_bar(content, along_panel_padding),
-                    indicator,
+                    pinned_to_edge(indicator, Vertical::Bottom),
                 ])),
+                pinned_to_edge(ticks_across(ticks, band, Vertical::Top), Vertical::Top),
             ]),
             Position::Left => Row::with_children([
                 match ticks {
@@ -125,14 +128,20 @@ impl<'view, Message: 'view> PanelSlot<'view, Message> {
     }
 }
 
-fn stacked<'view, Message: 'view, const BAND_COUNT: usize>(
-    bands: [Element<'view, Message>; BAND_COUNT],
+fn layered<'view, Message: 'view, const LAYER_COUNT: usize>(
+    layers: [Element<'view, Message>; LAYER_COUNT],
 ) -> Element<'view, Message> {
-    Column::with_children(bands)
+    Stack::with_children(layers)
         .width(Length::Shrink)
         .height(Length::Fill)
-        .align_x(Alignment::Center)
         .into()
+}
+
+fn pinned_to_edge<'view, Message: 'view>(
+    band: Element<'view, Message>,
+    edge: Vertical,
+) -> Element<'view, Message> {
+    container(band).height(Length::Fill).align_y(edge).into()
 }
 
 fn label_across_bar<'view, Message: 'view>(
@@ -222,21 +231,18 @@ mod tests {
 
     #[allow(clippy::float_cmp)]
     #[test]
-    fn top_bar_target_ends_at_the_bar_edge_below_the_edge_line() {
+    fn top_bar_target_spans_the_bar_from_the_screen_edge() {
         let anchor = reported_anchor_in_bar(Position::Top);
-        assert_eq!(anchor.y, ACCENT_STROKE_PX);
+        assert_eq!(anchor.y, 0.0);
         assert_eq!(anchor.y + anchor.height, BAR_THICKNESS_PX);
     }
 
     #[allow(clippy::float_cmp)]
     #[test]
-    fn bottom_bar_target_starts_at_the_bar_edge_above_the_edge_line() {
+    fn bottom_bar_target_spans_the_bar_to_the_screen_edge() {
         let anchor = reported_anchor_in_bar(Position::Bottom);
         assert_eq!(anchor.y, 0.0);
-        assert_eq!(
-            anchor.y + anchor.height,
-            BAR_THICKNESS_PX - ACCENT_STROKE_PX
-        );
+        assert_eq!(anchor.y + anchor.height, BAR_THICKNESS_PX);
     }
 
     #[allow(clippy::float_cmp)]
