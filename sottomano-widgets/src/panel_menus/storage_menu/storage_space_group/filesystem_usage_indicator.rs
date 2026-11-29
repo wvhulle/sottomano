@@ -16,7 +16,7 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{NotificationBody, NotificationProgress, StateToast},
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
         value_cells::LabeledValue,
     },
 };
@@ -52,7 +52,7 @@ pub(crate) fn filesystem_usage_indicator(usage: &FilesystemUsage) -> GroupIndica
     .with_state_toast(StateToast::NotifyFromSeverity {
         minimum_severity: Severity::Critical,
         summary_text: "Disk almost full",
-        body: NotificationBody::Bodiless,
+        body: ToastBody::Bodiless,
         progress: NotificationProgress::Measured(fill),
     })
     .with_hover_card(Box::new(move |_| filesystem_usage_hover_card(usage)))

@@ -1,5 +1,5 @@
 pub mod amount_text;
-pub mod announced_level;
+pub mod announced_change;
 pub mod app_window_focus;
 pub mod appearance_presets;
 pub mod configured_scroll;
@@ -27,6 +27,7 @@ pub mod spend_forecast_basis;
 pub mod spend_to_level;
 pub mod subscribed_snapshot;
 pub mod text;
+pub mod toast_body;
 pub mod typing_under_cards;
 pub mod value_cells;
 pub mod vendor_logo;

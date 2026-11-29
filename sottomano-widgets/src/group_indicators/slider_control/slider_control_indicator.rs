@@ -16,7 +16,7 @@ use crate::{
         },
         indicator_state::IndicatorState,
     },
-    widgets::ongoing_toast::{IndicatorAlerts, LevelNotice},
+    widgets::ongoing_toast::ChangeNotice,
 };
 
 impl SeverityThresholds {
@@ -74,18 +74,18 @@ impl SliderControl {
         }
     }
 
-    fn level_notice(&self, locale: Locale) -> LevelNotice {
+    pub(crate) fn change_notice(&self, locale: Locale) -> ChangeNotice {
         let SliderLevelAnnouncing::Announcing(announcement) = &self.level_announcing else {
-            return LevelNotice::Unannounced;
+            return ChangeNotice::Unannounced;
         };
-        match announcement.level(self.range_fill(), self.readout_text(locale)) {
-            Some(level) => LevelNotice::Announced {
-                level,
+        match announcement.level(self.range_fill(), &self.readout_text(locale)) {
+            Some(change) => ChangeNotice::Announced {
+                change,
                 glyph: self
                     .effective_icon()
                     .with_weight(self.shown_state().weight()),
             },
-            None => LevelNotice::Unannounced,
+            None => ChangeNotice::Unannounced,
         }
     }
 
@@ -93,7 +93,7 @@ impl SliderControl {
     pub fn indicator(&self, locale: Locale) -> GroupIndicator<'_> {
         GroupIndicator::glyph_only(self.name.clone(), self.effective_icon(), self.shown_state())
             .with_readout(self.indicator_readout(locale))
-            .with_alerts(self.indicator_alerts(locale))
+            .with_change_notice(self.change_notice(locale))
             .with_hover_card(Box::new(|_| self.readout_hover_card()))
     }
 
@@ -113,13 +113,6 @@ impl SliderControl {
             label: self.shown_label(locale),
             gauge: self.shown_gauge(),
             badge: ReadoutBadge::Unbadged,
-        }
-    }
-
-    pub(crate) fn indicator_alerts(&self, locale: Locale) -> IndicatorAlerts {
-        IndicatorAlerts {
-            level: self.level_notice(locale),
-            ..IndicatorAlerts::default()
         }
     }
 

@@ -21,7 +21,7 @@ use crate::{
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::IndicatorKey,
     widgets::{
-        announced_level::LevelToastRequest,
+        announced_change::ChangeToastRequest,
         ongoing_toast::{OngoingKey, OngoingToast},
     },
 };
@@ -61,7 +61,7 @@ pub enum BodyClick<Routed> {
 pub enum EventSource {
     DbusClient,
     ShellFailure,
-    LevelAnnouncement {
+    ChangeAnnouncement {
         indicator: IndicatorKey,
         glyph: IconGlyph,
     },
@@ -95,7 +95,7 @@ impl<Routed> ToastKind<Routed> {
     pub(super) fn glyph(&self) -> Option<IconGlyph> {
         match self {
             Self::Event {
-                source: EventSource::LevelAnnouncement { glyph, .. },
+                source: EventSource::ChangeAnnouncement { glyph, .. },
                 ..
             } => Some(*glyph),
             Self::Event {
@@ -129,8 +129,8 @@ impl<Routed> ToastContent<Routed> {
         }
     }
 
-    pub(super) fn level_announcement(
-        sample: LevelToastRequest<Routed>,
+    pub(super) fn change_announcement(
+        sample: ChangeToastRequest<Routed>,
         toast_id: u32,
         at: SystemTime,
     ) -> Self {
@@ -138,7 +138,7 @@ impl<Routed> ToastContent<Routed> {
             data: sample.toast_notification_data(toast_id),
             kind: ToastKind::Event {
                 at,
-                source: EventSource::LevelAnnouncement {
+                source: EventSource::ChangeAnnouncement {
                     indicator: sample.indicator,
                     glyph: sample.glyph,
                 },
@@ -252,7 +252,7 @@ impl<Routed> Notification<Routed> {
     pub(super) fn announced_indicator(&self) -> Option<&IndicatorKey> {
         match &self.kind {
             ToastKind::Event {
-                source: EventSource::LevelAnnouncement { indicator, .. },
+                source: EventSource::ChangeAnnouncement { indicator, .. },
                 ..
             } => Some(indicator),
             ToastKind::Event { .. } | ToastKind::Ongoing { .. } => None,

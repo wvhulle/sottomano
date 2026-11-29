@@ -6,6 +6,7 @@ use iced::{
     mouse::ScrollDelta,
     widget::{Row, container},
 };
+use sottomano_desktop_sources::ai_usage_spend::usage_quota::Quota;
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
 
 use crate::{
@@ -24,7 +25,7 @@ use crate::{
     },
     hover_cards::{CardHeader, PressAction, hover_card_body::Section},
     widgets::ongoing_toast::{
-        IndicatorAlerts, LevelNotice, OngoingToast, OngoingToastActionButton, StateToast,
+        ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
     },
 };
 
@@ -311,8 +312,25 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub fn with_alerts(self, alerts: IndicatorAlerts) -> Self {
-        Self { alerts, ..self }
+    pub fn with_change_notice(self, change: ChangeNotice) -> Self {
+        Self {
+            alerts: IndicatorAlerts {
+                change,
+                ..self.alerts
+            },
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_quota_windows(self, quota_windows: Vec<Quota>) -> Self {
+        Self {
+            alerts: IndicatorAlerts {
+                quota_windows,
+                ..self.alerts
+            },
+            ..self
+        }
     }
 
     #[must_use]
@@ -348,17 +366,17 @@ impl<'view> GroupIndicator<'view> {
             IndicatorIcon::IconGlyph { glyph, .. } => IndicatorIcon::IconGlyph { glyph, state },
             unchanged_icon @ (IndicatorIcon::Image(_) | IndicatorIcon::Absent) => unchanged_icon,
         };
-        let level = match self.alerts.level {
-            LevelNotice::Announced { level, glyph } => LevelNotice::Announced {
-                level,
+        let change = match self.alerts.change {
+            ChangeNotice::Announced { change, glyph } => ChangeNotice::Announced {
+                change,
                 glyph: glyph.with_weight(state.weight()),
             },
-            LevelNotice::Unannounced => LevelNotice::Unannounced,
+            ChangeNotice::Unannounced => ChangeNotice::Unannounced,
         };
         Self {
             face: IndicatorFace { icon, ..self.face },
             alerts: IndicatorAlerts {
-                level,
+                change,
                 ..self.alerts
             },
             ..self

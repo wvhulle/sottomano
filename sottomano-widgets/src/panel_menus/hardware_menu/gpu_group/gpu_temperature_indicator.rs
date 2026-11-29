@@ -1,3 +1,4 @@
+use maud::html;
 use sottomano_desktop_sources::cpu_memory_compute::{
     pci_gpu_samples::{GpuTemperatureLimits, GpuTemperatureThreshold, PciBusId},
     temperature_thresholds::celsius_text,
@@ -20,7 +21,7 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{IndicatorAlerts, NotificationBody, NotificationProgress, StateToast},
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
         value_cells::LabeledValue,
     },
 };
@@ -45,14 +46,11 @@ impl GpuTemperatureLabel {
             gauge: ReadoutGauge::Ungauged,
             badge: ReadoutBadge::Unbadged,
         })
-        .with_alerts(IndicatorAlerts {
-            state_toast: StateToast::NotifyFromSeverity {
-                minimum_severity: Severity::Critical,
-                summary_text: "GPU overheating",
-                body: NotificationBody::Text(label),
-                progress: NotificationProgress::Unmeasured,
-            },
-            ..IndicatorAlerts::default()
+        .with_state_toast(StateToast::NotifyFromSeverity {
+            minimum_severity: Severity::Critical,
+            summary_text: "GPU overheating",
+            body: ToastBody::from(html! { (label) }),
+            progress: NotificationProgress::Unmeasured,
         })
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }

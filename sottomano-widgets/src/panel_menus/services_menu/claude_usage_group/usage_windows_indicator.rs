@@ -29,7 +29,6 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::IndicatorAlerts,
         spend_to_level::level_from_used,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -62,10 +61,7 @@ pub fn claude_usage_windows_indicator(
         },
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        quota_windows,
-        ..IndicatorAlerts::default()
-    })
+    .with_quota_windows(quota_windows)
     .with_panel_visibility(panel_visibility)
     .with_hover_card(Box::new(move |card_clock| {
         claude_usage_windows_hover_card(windows, card_clock)

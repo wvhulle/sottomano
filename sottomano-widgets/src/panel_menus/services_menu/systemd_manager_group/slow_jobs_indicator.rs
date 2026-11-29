@@ -25,10 +25,9 @@ use crate::{
     widgets::{
         keyed_record_table::{ColumnHeading, TableRecord},
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::{
-            NotificationBody, NotificationProgress, OngoingToast, definition_list, moment_text,
-        },
+        ongoing_toast::{NotificationProgress, OngoingToast, ToastBody, moment_text},
         subscribed_snapshot::SubscribedSnapshot,
+        toast_body::definition_list,
         value_cells::ValueCell,
     },
 };
@@ -76,7 +75,7 @@ pub(super) fn wired_slow_jobs_indicator<'view>(
             key: unit_toast_key(slow_jobs_name(jobs), job.unit.clone()),
             severity: Severity::Warning,
             summary_text: Cow::Owned(format!("{} {activity} slowly", job.unit)),
-            body: NotificationBody::Text(definition_list([
+            body: ToastBody::from(definition_list([
                 (
                     "Since",
                     moment_text(DateTime::<Utc>::from(job.started_at), clock.utc(), locale),

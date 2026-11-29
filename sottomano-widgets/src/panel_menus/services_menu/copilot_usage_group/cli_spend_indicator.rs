@@ -21,7 +21,7 @@ use crate::{
     },
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
-        amount_text::spend_text, localized_quantities::Quantity, ongoing_toast::IndicatorAlerts,
+        amount_text::spend_text, localized_quantities::Quantity,
         spend_forecast_basis::MONTH_HEADING_FORMAT, spend_to_level::level_from_cost,
         value_cells::LabeledValue,
     },
@@ -58,10 +58,7 @@ pub fn copilot_ccusage_indicator(ccusage: &CopilotCcusage, clock: Clock) -> Grou
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        quota_windows: quotas,
-        ..IndicatorAlerts::default()
-    })
+    .with_quota_windows(quotas)
     .with_panel_visibility(copilot_ccusage_panel_visibility(ccusage))
     .with_hover_card(Box::new(move |_| copilot_ccusage_hover_card(ccusage)))
 }

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use chrono::Locale;
 use iced::Task;
+use maud::html;
 use sottomano_desktop_sources::battery_power_profiles::{
     battery_time_forecast::{
         ChargeCurve, CurveHistory, Estimate, charge_bin_index, time_until_full,
@@ -37,7 +38,7 @@ use crate::{
     widgets::{
         keyed_record_table::TableRecord,
         localized_quantities::Quantity,
-        ongoing_toast::{IndicatorAlerts, NotificationBody, NotificationProgress, StateToast},
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
         value_cells::LabeledValue,
     },
 };
@@ -301,14 +302,11 @@ impl BatteryTime {
                 gauge: ReadoutGauge::Ungauged,
                 badge: ReadoutBadge::Unbadged,
             })
-            .with_alerts(IndicatorAlerts {
-                state_toast: StateToast::NotifyFromSeverity {
-                    minimum_severity: Severity::Warning,
-                    summary_text: "Battery running out",
-                    body: NotificationBody::Text(label),
-                    progress: NotificationProgress::Unmeasured,
-                },
-                ..IndicatorAlerts::default()
+            .with_state_toast(StateToast::NotifyFromSeverity {
+                minimum_severity: Severity::Warning,
+                summary_text: "Battery running out",
+                body: ToastBody::from(html! { (label) }),
+                progress: NotificationProgress::Unmeasured,
             })
             .with_hover_card(Box::new(move |_| self.hover_card()))
     }

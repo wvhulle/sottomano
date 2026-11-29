@@ -1,8 +1,8 @@
 use std::{borrow::Cow, cmp::Reverse};
 
 use chrono::{DateTime, Locale, Utc};
-use corredo::changing_text::escape_markup;
 use iced::alignment::Horizontal;
+use maud::{Markup, html};
 use sottomano_desktop_sources::{
     desktop_notifications::notification_data::ActionTint,
     systemd_units_journal::{
@@ -34,10 +34,10 @@ use crate::{
         keyed_record_table::{ColumnHeading, TableRecord},
         localized_time::LocalizedTimeFormat,
         ongoing_toast::{
-            NotificationBody, NotificationProgress, OngoingToast, OngoingToastActionButton,
-            definition_list, moment_text,
+            NotificationProgress, OngoingToast, OngoingToastActionButton, ToastBody, moment_text,
         },
         subscribed_snapshot::SubscribedSnapshot,
+        toast_body::definition_list,
         value_cells::ValueCell,
     },
 };
@@ -153,38 +153,35 @@ fn service_outcome_reason(outcome: &ServiceOutcome) -> String {
     }
 }
 
-fn failure_summary(unit: &FailedUnitInfo, now: DateTime<Utc>, locale: Locale) -> NotificationBody {
-    let mut rows: Vec<(&str, String)> = Vec::new();
+fn failure_summary(unit: &FailedUnitInfo, now: DateTime<Utc>, locale: Locale) -> ToastBody {
+    let mut rows: Vec<(&str, Markup)> = Vec::new();
     if let ServiceEnding::Ended(outcome) | ServiceEnding::CoreDumped { outcome, .. } = &unit.ending
     {
-        rows.push(("Reason", service_outcome_reason(outcome)));
+        rows.push(("Reason", html! { (service_outcome_reason(outcome)) }));
     }
     if let UnitStateChange::At(at) = unit.at {
         rows.push((
             "Failed at",
-            moment_text(DateTime::<Utc>::from(at), now, locale),
+            html! { (moment_text(DateTime::<Utc>::from(at), now, locale)) },
         ));
     }
     if let ServiceEnding::CoreDumped { coredump, .. } = &unit.ending {
         rows.extend([
-            ("Signal", coredump.signal.to_string()),
+            ("Signal", html! { (coredump.signal.to_string()) }),
             (
                 "Process",
-                escape_markup(coredump.executable.display().to_string()).into_owned(),
+                html! { (coredump.executable.display().to_string()) },
             ),
-            ("PID", coredump.pid.to_string()),
+            ("PID", html! { (coredump.pid) }),
         ]);
         if let CoreFileStorage::OnDisk(file) = &coredump.core_file {
-            rows.push((
-                "Core",
-                format!("<tt>{}</tt>", escape_markup(file.display().to_string())),
-            ));
+            rows.push(("Core", html! { tt { (file.display().to_string()) } }));
         }
     }
     if rows.is_empty() {
-        NotificationBody::Bodiless
+        ToastBody::Bodiless
     } else {
-        NotificationBody::Text(definition_list(rows))
+        ToastBody::from(definition_list(rows))
     }
 }
 

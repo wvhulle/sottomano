@@ -9,7 +9,7 @@ impl SessionFocusGroup {
         let label_face = resolved_text_face(&config.theme.font);
         let focus_session = self.focus_session(config);
         let severity = focus_session.severity(clock.utc());
-        let alerts = focus_session.long_session_alerts(clock.utc(), locale);
+        let long_session_toast = focus_session.long_session_toast(clock.utc(), locale);
         GroupIndicator::glyph_only(
             "Timeline",
             Phosphor::ChartBar(Weight::Regular).into(),
@@ -37,7 +37,7 @@ impl SessionFocusGroup {
             ]
         }))
         .in_state(severity.into())
-        .with_alerts(alerts)
+        .with_state_toast(long_session_toast)
         .ongoing_toast_action_buttons(break_action_buttons())
     }
 

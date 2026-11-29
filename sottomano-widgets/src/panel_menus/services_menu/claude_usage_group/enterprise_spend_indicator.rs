@@ -20,8 +20,8 @@ use crate::{
     },
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
-        amount_text::spend_text, localized_quantities::Quantity, ongoing_toast::IndicatorAlerts,
-        spend_to_level::level_from_used, value_cells::LabeledValue,
+        amount_text::spend_text, localized_quantities::Quantity, spend_to_level::level_from_used,
+        value_cells::LabeledValue,
     },
 };
 
@@ -58,10 +58,7 @@ pub fn claude_enterprise_indicator(
         gauge,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        quota_windows,
-        ..IndicatorAlerts::default()
-    })
+    .with_quota_windows(quota_windows)
     .with_panel_visibility(panel_visibility)
     .with_hover_card(Box::new(move |_| claude_enterprise_hover_card(spend)))
 }

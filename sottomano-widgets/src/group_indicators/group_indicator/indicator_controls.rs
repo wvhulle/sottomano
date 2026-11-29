@@ -28,7 +28,6 @@ impl<'view> GroupIndicator<'view> {
         let locale = config.calendar.locale;
         let face = slider.indicator_face();
         let readout = slider.indicator_readout(locale);
-        let alerts = slider.indicator_alerts(locale);
         let card: DescribeCard<'view> = Box::new(|_| slider.readout_hover_card());
         let shown_indicator = SliderShownIndicator {
             face: face.clone(),
@@ -57,8 +56,9 @@ impl<'view> GroupIndicator<'view> {
             },
             IndicatorPinning::Pinnable,
             card,
-            alerts,
-        );
+            IndicatorAlerts::default(),
+        )
+        .with_change_notice(slider.change_notice(locale));
         Self {
             control_actions,
             ..slider_row

@@ -102,7 +102,7 @@ impl<'view> GroupIndicator<'view> {
                 .chain(quota_toast)
                 .chain(self.ongoing_toasts.iter().cloned())
                 .collect(),
-            levels: notice.level_toast_request().into_iter().collect(),
+            changes: notice.change_toast_request().into_iter().collect(),
         }
     }
 

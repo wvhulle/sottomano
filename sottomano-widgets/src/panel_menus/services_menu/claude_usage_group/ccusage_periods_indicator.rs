@@ -21,7 +21,6 @@ use crate::{
     widgets::{
         amount_text::spend_text,
         localized_quantities::Quantity,
-        ongoing_toast::IndicatorAlerts,
         spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT},
         spend_to_level::level_from_cost,
         value_cells::LabeledValue,
@@ -52,10 +51,7 @@ pub fn claude_ccusage_periods_indicator(
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        quota_windows,
-        ..IndicatorAlerts::default()
-    })
+    .with_quota_windows(quota_windows)
     .with_hover_card(Box::new(move |card_clock| {
         claude_ccusage_periods_hover_card(periods, card_clock)
     }))

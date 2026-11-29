@@ -1,5 +1,6 @@
 use bytesize::ByteSize;
 use chrono::Locale;
+use maud::html;
 use sottomano_desktop_sources::disk_storage::{
     bcachefs_filesystem_space::BcachefsSpace,
     btrfs_filesystem_space::{BtrfsSpace, ChunkRoom},
@@ -15,7 +16,7 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{IndicatorAlerts, NotificationBody, NotificationProgress, StateToast},
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
         value_cells::LabeledValue,
     },
 };
@@ -113,14 +114,11 @@ impl<'view> MetadataRoomIndicator<'view> {
             gauge: ReadoutGauge::Ungauged,
             badge: ReadoutBadge::Unbadged,
         })
-        .with_alerts(IndicatorAlerts {
-            state_toast: StateToast::NotifyFromSeverity {
-                minimum_severity: Severity::Critical,
-                summary_text: "No room left for metadata",
-                body: NotificationBody::Text(label),
-                progress: NotificationProgress::Unmeasured,
-            },
-            ..IndicatorAlerts::default()
+        .with_state_toast(StateToast::NotifyFromSeverity {
+            minimum_severity: Severity::Critical,
+            summary_text: "No room left for metadata",
+            body: ToastBody::from(html! { (label) }),
+            progress: NotificationProgress::Unmeasured,
         })
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }

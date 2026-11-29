@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use maud::html;
 use sottomano_desktop_sources::desktop_notifications::{
     notification_data::{
         ExpireTimeout, NotificationBody, NotificationData, NotificationProgress, NotifyingAppName,
@@ -9,67 +10,85 @@ use sottomano_desktop_sources::desktop_notifications::{
 use sottomano_toml_config::severity::Severity;
 use uom::si::f64::Ratio;
 
-use crate::{glyph_icons::icon_glyph::IconGlyph, hover_cards::IndicatorKey};
+use crate::{
+    glyph_icons::icon_glyph::IconGlyph, hover_cards::IndicatorKey, widgets::toast_body::ToastBody,
+};
 
 const LEVEL_TOAST_LIFETIME: Duration = Duration::from_millis(1_500);
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AnnouncedLevel {
+pub enum ChangeKind {
+    LevelSet { fill: Ratio },
+    Occurred { sound: SoundRequest },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnnouncedChange {
     pub summary_text: &'static str,
-    pub body_text: String,
-    pub fill: Ratio,
-    pub external_change_count: u64,
+    pub body: ToastBody,
+    pub kind: ChangeKind,
+    pub change_marker: u64,
 }
 
 #[derive(Debug, Clone)]
-pub struct LevelToastRequest<Message> {
+pub struct ChangeToastRequest<Message> {
     pub indicator: IndicatorKey,
     pub glyph: IconGlyph,
-    pub level: AnnouncedLevel,
+    pub change: AnnouncedChange,
     pub on_body_clicked: Message,
 }
 
-impl<Message> LevelToastRequest<Message> {
+impl<Message> ChangeToastRequest<Message> {
     pub fn map_message<Lifted>(
         self,
         lift: impl Fn(Message) -> Lifted,
-    ) -> LevelToastRequest<Lifted> {
-        LevelToastRequest {
+    ) -> ChangeToastRequest<Lifted> {
+        ChangeToastRequest {
             indicator: self.indicator,
             glyph: self.glyph,
-            level: self.level,
+            change: self.change,
             on_body_clicked: lift(self.on_body_clicked),
         }
     }
 
     pub fn change_since<Previous>(
         &self,
-        previous: &[LevelToastRequest<Previous>],
-    ) -> LevelToastChange {
+        previous: &[ChangeToastRequest<Previous>],
+    ) -> ChangeSinceScan {
         if previous.iter().any(|seen| {
             seen.indicator == self.indicator
-                && seen.level.external_change_count != self.level.external_change_count
+                && seen.change.change_marker != self.change.change_marker
         }) {
-            LevelToastChange::Changed
+            ChangeSinceScan::Changed
         } else {
-            LevelToastChange::Unchanged
+            ChangeSinceScan::Unchanged
         }
     }
 
     pub fn toast_notification_data(&self, toast_id: u32) -> NotificationData {
-        NotificationData {
-            app_name: NotifyingAppName::Unnamed,
-            body: NotificationBody::Text(self.level.body_text.clone()),
-            progress: NotificationProgress::Measured(self.level.fill),
-            severity: Severity::Low,
-            sound_request: SoundRequest::Suppressed,
-            expire_timeout: ExpireTimeout::After(LEVEL_TOAST_LIFETIME),
-            ..NotificationData::shell_notification(toast_id, self.level.summary_text)
+        let body = NotificationBody::from(&self.change.body);
+        let shell_notification =
+            NotificationData::shell_notification(toast_id, self.change.summary_text);
+        match &self.change.kind {
+            ChangeKind::LevelSet { fill } => NotificationData {
+                app_name: NotifyingAppName::Unnamed,
+                body,
+                progress: NotificationProgress::Measured(*fill),
+                severity: Severity::Low,
+                sound_request: SoundRequest::Suppressed,
+                expire_timeout: ExpireTimeout::After(LEVEL_TOAST_LIFETIME),
+                ..shell_notification
+            },
+            ChangeKind::Occurred { sound } => NotificationData {
+                body,
+                sound_request: sound.clone(),
+                ..shell_notification
+            },
         }
     }
 }
 
-pub struct LevelAnnouncement {
+pub struct LevelChangeCounter {
     summary_text: &'static str,
     device_reports: DeviceReports,
 }
@@ -80,7 +99,7 @@ enum DeviceReports {
     Reported { external_change_count: u64 },
 }
 
-impl LevelAnnouncement {
+impl LevelChangeCounter {
     #[must_use]
     pub fn new(summary_text: &'static str) -> Self {
         Self {
@@ -105,18 +124,18 @@ impl LevelAnnouncement {
     }
 
     #[must_use]
-    pub fn level(&self, fill: Ratio, body_text: String) -> Option<AnnouncedLevel> {
+    pub fn level(&self, fill: Ratio, body_text: &str) -> Option<AnnouncedChange> {
         let DeviceReports::Reported {
             external_change_count,
         } = self.device_reports
         else {
             return None;
         };
-        Some(AnnouncedLevel {
+        Some(AnnouncedChange {
             summary_text: self.summary_text,
-            body_text,
-            fill,
-            external_change_count,
+            body: ToastBody::from(html! { (body_text) }),
+            kind: ChangeKind::LevelSet { fill },
+            change_marker: external_change_count,
         })
     }
 }
@@ -128,7 +147,7 @@ pub enum LevelChangeOrigin {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LevelToastChange {
+pub enum ChangeSinceScan {
     Changed,
     Unchanged,
 }
@@ -147,27 +166,29 @@ mod tests {
     };
 
     fn count_after(reports: &[LevelChangeOrigin]) -> Option<u64> {
-        let mut announcement = LevelAnnouncement::new("level");
+        let mut announcement = LevelChangeCounter::new("level");
         reports
             .iter()
             .for_each(|change_origin| announcement.device_reported(*change_origin));
         announcement
-            .level(Ratio::new::<percent>(50.0), String::new())
-            .map(|level| level.external_change_count)
+            .level(Ratio::new::<percent>(50.0), "")
+            .map(|change| change.change_marker)
     }
 
-    fn sample(kind: ControlKind, external_change_count: u64) -> LevelToastRequest<()> {
-        LevelToastRequest {
+    fn sample(kind: ControlKind, external_change_count: u64) -> ChangeToastRequest<()> {
+        ChangeToastRequest {
             indicator: IndicatorKey {
                 group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Audio),
                 name: format!("{kind:?}").into(),
             },
             glyph: Phosphor::SpeakerHigh(Weight::Regular).into(),
-            level: AnnouncedLevel {
+            change: AnnouncedChange {
                 summary_text: "Speaker",
-                body_text: "50%".to_owned(),
-                fill: Ratio::new::<percent>(50.0),
-                external_change_count,
+                body: ToastBody::from(html! { "50%" }),
+                kind: ChangeKind::LevelSet {
+                    fill: Ratio::new::<percent>(50.0),
+                },
+                change_marker: external_change_count,
             },
             on_body_clicked: (),
         }
@@ -193,15 +214,15 @@ mod tests {
         let seen = [sample(ControlKind::Sink, 3), sample(ControlKind::Source, 1)];
         assert_eq!(
             sample(ControlKind::Sink, 3).change_since::<()>(&[]),
-            LevelToastChange::Unchanged
+            ChangeSinceScan::Unchanged
         );
         assert_eq!(
             sample(ControlKind::Sink, 3).change_since(&seen),
-            LevelToastChange::Unchanged
+            ChangeSinceScan::Unchanged
         );
         assert_eq!(
             sample(ControlKind::Sink, 4).change_since(&seen),
-            LevelToastChange::Changed
+            ChangeSinceScan::Changed
         );
     }
 }

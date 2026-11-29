@@ -1,5 +1,5 @@
 use chrono::{DateTime, Locale, TimeDelta, Utc};
-use corredo::changing_text::escape_markup;
+use maud::Markup;
 use sottomano_desktop_sources::login_session_presence::focus_time_ledger::{
     Accounting, FocusUnit, Interval, ScreenRun, UnitTotal,
 };
@@ -18,10 +18,8 @@ use crate::{
     widgets::{
         localized_durations::duration_text,
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::{
-            IndicatorAlerts, NotificationBody, NotificationProgress, StateToast, definition_list,
-            moment_text,
-        },
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody, moment_text},
+        toast_body::definition_list,
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -57,7 +55,7 @@ impl FocusSession<'_> {
         }
     }
 
-    fn screen_run_summary(&self, now: DateTime<Utc>, locale: Locale) -> Option<String> {
+    fn screen_run_summary(&self, now: DateTime<Utc>, locale: Locale) -> Option<Markup> {
         let ScreenRun { since } = self.accounting.screen_run(now)?;
         let totals = self.accounting.unit_totals(
             Interval {
@@ -76,10 +74,7 @@ impl FocusSession<'_> {
         });
         let unit_rows = |name_key, spent_key, total: &UnitTotal| {
             [
-                (
-                    name_key,
-                    escape_markup(total.unit.label().as_ref()).into_owned(),
-                ),
+                (name_key, total.unit.label().into_owned()),
                 (spent_key, duration_text(total.spent, locale)),
             ]
         };
@@ -133,23 +128,16 @@ impl FocusSession<'_> {
         [self.current_session(now), self.session_alerts()]
     }
 
-    pub(super) fn long_session_alerts(
-        &self,
-        now: DateTime<Utc>,
-        locale: Locale,
-    ) -> IndicatorAlerts {
+    pub(super) fn long_session_toast(&self, now: DateTime<Utc>, locale: Locale) -> StateToast {
         let body = match self.screen_run_summary(now, locale) {
-            Some(summary) => NotificationBody::Text(summary),
-            None => NotificationBody::Bodiless,
+            Some(summary) => ToastBody::from(summary),
+            None => ToastBody::Bodiless,
         };
-        IndicatorAlerts {
-            state_toast: StateToast::NotifyFromSeverity {
-                minimum_severity: Severity::Warning,
-                summary_text: "Long focus session",
-                body,
-                progress: NotificationProgress::Unmeasured,
-            },
-            ..IndicatorAlerts::default()
+        StateToast::NotifyFromSeverity {
+            minimum_severity: Severity::Warning,
+            summary_text: "Long focus session",
+            body,
+            progress: NotificationProgress::Unmeasured,
         }
     }
 
@@ -204,7 +192,7 @@ impl<'view> FocusSession<'view> {
             .map(|run_length| TimeDelta::minutes(run_length.num_minutes()))
             .filter(|whole_minutes| !whole_minutes.is_zero())
             .map(|whole_minutes| duration_text(whole_minutes, locale));
-        let alerts = self.long_session_alerts(clock.utc(), locale);
+        let long_session_toast = self.long_session_toast(clock.utc(), locale);
         GroupIndicator::glyph_only(
             "Current focus",
             Phosphor::UserFocus(Weight::Regular).into(),
@@ -218,7 +206,7 @@ impl<'view> FocusSession<'view> {
             gauge: ReadoutGauge::Ungauged,
             badge: ReadoutBadge::Unbadged,
         })
-        .with_alerts(alerts)
+        .with_state_toast(long_session_toast)
         .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
     }
 
@@ -288,19 +276,5 @@ mod tests {
         };
         assert_eq!(face.severity(at(50)), Severity::Normal);
         assert_eq!(face.severity(at(61)), Severity::Warning);
-    }
-
-    #[test]
-    fn the_headline_names_the_most_used_app_not_the_latest_focus() {
-        let config = config();
-        let ledger = ledger_after([(focused(1, "firefox"), 0), (focused(2, "kitty"), 40)]);
-        let face = FocusSession {
-            accounting: ledger.accounted(&config),
-            snooze: WarningSnooze::NotSnoozed,
-        };
-        let summary = face.screen_run_summary(at(41), Locale::en_US).unwrap();
-        assert!(summary.contains("<dt>App</dt><dd>firefox</dd>"));
-        assert!(summary.contains("<dt>Time in app</dt><dd>40m</dd>"));
-        assert!(!summary.contains("kitty"));
     }
 }

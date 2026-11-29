@@ -2,7 +2,7 @@ use std::{iter, mem};
 
 use iced::Task;
 use sottomano_desktop_sources::desktop_notifications::{
-    notification_data::{NotificationData, Outbound, close_reason},
+    notification_data::{NotificationBody, NotificationData, Outbound, close_reason},
     spec_hints::Persistence,
 };
 
@@ -15,7 +15,7 @@ use crate::{
     notification_toasts::ToastLayerHost,
     panel_menus::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
     widgets::{
-        announced_level::{LevelToastChange, LevelToastRequest},
+        announced_change::{ChangeSinceScan, ChangeToastRequest},
         ongoing_toast::{OngoingKey, OngoingToast},
     },
 };
@@ -34,12 +34,12 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 .collect(),
             context,
         );
-        let previous_levels = mem::replace(&mut self.previous_levels, requests.levels.clone());
+        let previous_changes = mem::replace(&mut self.previous_changes, requests.changes.clone());
         let level_toasts: Vec<Task<Routed>> = requests
-            .levels
+            .changes
             .into_iter()
-            .filter(|sample| sample.change_since(&previous_levels) == LevelToastChange::Changed)
-            .map(|sample| self.announce_level(sample.map_message(Routed::from), context))
+            .filter(|sample| sample.change_since(&previous_changes) == ChangeSinceScan::Changed)
+            .map(|sample| self.announce_change(sample.map_message(Routed::from), context))
             .collect();
         Task::batch(iter::once(ongoing_toasts).chain(level_toasts))
     }
@@ -79,7 +79,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 !self.showing().any(|notif| {
                     notif.ongoing_key() == Some(&toast.key)
                         && notif.data.severity >= toast.severity
-                        && notif.data.body == toast.body
+                        && notif.data.body == NotificationBody::from(&toast.body)
                         && notif.data.progress == toast.progress
                 })
             })
@@ -110,9 +110,9 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         self.serve(ToastContent::ongoing(toast, toast_id), context)
     }
 
-    fn announce_level(
+    fn announce_change(
         &mut self,
-        sample: LevelToastRequest<Routed>,
+        sample: ChangeToastRequest<Routed>,
         context: &ToastContext,
     ) -> Task<Routed> {
         let toast_id = self
@@ -120,7 +120,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .find(|notif| notif.announced_indicator() == Some(&sample.indicator))
             .map_or_else(|| self.fresh_shell_toast_id(), |toast| toast.data.id);
         self.serve(
-            ToastContent::level_announcement(sample, toast_id, context.clock.wall),
+            ToastContent::change_announcement(sample, toast_id, context.clock.wall),
             context,
         )
     }

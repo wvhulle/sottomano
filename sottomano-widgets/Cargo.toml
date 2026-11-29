@@ -28,6 +28,7 @@ icu_experimental = "0.7.0"
 icu_provider = { version = "2.4.0", features = ["logging"] }
 icu_locale_core.workspace = true
 jiff.workspace = true
+maud.workspace = true
 iced.workspace = true
 iced_controller_diagram.workspace = true
 iced_exwlshell.workspace = true

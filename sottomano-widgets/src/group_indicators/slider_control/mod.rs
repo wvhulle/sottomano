@@ -29,7 +29,7 @@ use crate::{
         hover_card_body::{Section, dictionary_table},
     },
     widgets::{
-        announced_level::LevelAnnouncement,
+        announced_change::LevelChangeCounter,
         value_cells::{LabeledValue, SliderReadout, ValueCell},
     },
 };
@@ -114,7 +114,7 @@ enum SliderRightClick {
 
 enum SliderLevelAnnouncing {
     Silent,
-    Announcing(LevelAnnouncement),
+    Announcing(LevelChangeCounter),
 }
 
 struct SeverityThresholds {
@@ -273,7 +273,7 @@ impl SliderControl {
     #[must_use]
     pub fn announces_level(mut self, summary_text: &'static str) -> Self {
         self.level_announcing =
-            SliderLevelAnnouncing::Announcing(LevelAnnouncement::new(summary_text));
+            SliderLevelAnnouncing::Announcing(LevelChangeCounter::new(summary_text));
         self
     }
 

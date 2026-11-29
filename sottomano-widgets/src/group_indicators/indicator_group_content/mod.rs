@@ -33,7 +33,7 @@ use crate::{
         HoverCardMessage, IndicatorKey, PanelPinOrigin, PopupMessage,
         hover_card_body::hover_card_source_delivery::SectionSource,
     },
-    widgets::{announced_level::LevelToastRequest, ongoing_toast::OngoingToast},
+    widgets::{announced_change::ChangeToastRequest, ongoing_toast::OngoingToast},
 };
 
 #[derive(Debug, Clone)]
@@ -63,7 +63,7 @@ impl<Interaction: Into<IndicatorGroupInteraction>> From<Interaction> for GroupEv
 #[derive(Default)]
 pub struct GroupToastRequests {
     pub ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
-    pub levels: Vec<LevelToastRequest<IndicatorGroupInteraction>>,
+    pub changes: Vec<ChangeToastRequest<IndicatorGroupInteraction>>,
 }
 
 impl FromIterator<GroupToastRequests> for GroupToastRequests {
@@ -71,11 +71,11 @@ impl FromIterator<GroupToastRequests> for GroupToastRequests {
         groups.into_iter().fold(
             GroupToastRequests {
                 ongoing_toasts: Vec::new(),
-                levels: Vec::new(),
+                changes: Vec::new(),
             },
             |mut requests, group| {
                 requests.ongoing_toasts.extend(group.ongoing_toasts);
-                requests.levels.extend(group.levels);
+                requests.changes.extend(group.changes);
                 requests
             },
         )

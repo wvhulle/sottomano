@@ -24,9 +24,7 @@ use crate::{
     widgets::{
         keyed_record_table::{ColumnHeading, TableRecord},
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::{
-            NotificationBody, NotificationProgress, OngoingToastActionButton, StateToast,
-        },
+        ongoing_toast::{NotificationProgress, OngoingToastActionButton, StateToast, ToastBody},
         value_cells::ValueCell,
     },
 };
@@ -112,7 +110,7 @@ pub(super) fn firmware_upgrades_indicator(upgrades: &[FirmwareUpgrade]) -> Group
         .with_state_toast(StateToast::NotifyFromSeverity {
             minimum_severity: Severity::Warning,
             summary_text: "Firmware upgrade available",
-            body: NotificationBody::Bodiless,
+            body: ToastBody::Bodiless,
             progress: NotificationProgress::Unmeasured,
         })
         .with_panel_visibility(firmware_upgrades_panel_visibility(upgrades))

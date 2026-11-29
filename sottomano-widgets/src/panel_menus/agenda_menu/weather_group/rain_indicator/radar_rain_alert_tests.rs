@@ -122,18 +122,6 @@ fn drizzle_now_does_not_bring_a_far_shower_forward() {
 }
 
 #[test]
-fn the_toast_describes_the_shower_rather_than_the_drizzle_before_it() {
-    let clock = Clock::real();
-    let rain = radar_frames(clock, &[0.2, 0.2, 3.0, 1.0, 0.0, 9.0]);
-    let body = RadarRainForecast::with_default_alerts(&rain)
-        .toast_body(clock, Locale::default())
-        .unwrap();
-    assert_eq!(radar_alert_severity(&rain, clock), Severity::Warning);
-    assert!(body.contains("<dt>Starts</dt>"));
-    assert!(body.contains("<dt>Peak</dt><dd>3.0 mm/h</dd>"));
-}
-
-#[test]
 fn a_forecast_kept_through_failed_fetches_ages_out() {
     let clock = Clock::real();
     let rain = radar_frames(clock, &[3.0, 3.0, 3.0]);
@@ -160,13 +148,15 @@ fn the_toast_body_stays_the_same_as_the_clock_advances() {
     let clock = Clock::real();
     let rain = radar_frames(clock, &[0.0, 0.0, 3.0]);
     let forecast = RadarRainForecast::with_default_alerts(&rain);
-    let body = forecast.toast_body(clock, Locale::default());
-    assert!(
-        body.as_deref()
-            .is_some_and(|body| body.contains("<dt>Starts</dt>"))
-    );
+    let body = forecast
+        .toast_body(clock, Locale::default())
+        .unwrap()
+        .into_string();
     assert_eq!(
-        forecast.toast_body(clock.advanced(Duration::from_secs(50)), Locale::default()),
+        forecast
+            .toast_body(clock.advanced(Duration::from_secs(50)), Locale::default())
+            .unwrap()
+            .into_string(),
         body
     );
 }

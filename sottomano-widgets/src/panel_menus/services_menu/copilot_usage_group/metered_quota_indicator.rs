@@ -22,7 +22,6 @@ use crate::{
     widgets::{
         localized_quantities::{DisplayUnit, Quantity},
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::IndicatorAlerts,
         spend_to_level::level_from_used,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -45,10 +44,7 @@ pub fn copilot_metered_indicator(metered: &CopilotMetered, clock: Clock) -> Grou
         },
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        quota_windows: metered.quotas(clock.utc()),
-        ..IndicatorAlerts::default()
-    })
+    .with_quota_windows(metered.quotas(clock.utc()))
     .with_panel_visibility(copilot_metered_panel_visibility(metered))
     .with_hover_card(Box::new(move |_| copilot_metered_hover_card(metered)))
 }

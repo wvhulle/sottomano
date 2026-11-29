@@ -18,7 +18,6 @@ use crate::{
     widgets::{
         keyed_record_table::{ColumnHeading, TableRecord},
         localized_durations::duration_text,
-        ongoing_toast::IndicatorAlerts,
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -190,10 +189,7 @@ impl DailyTotalsGauge {
             gauge,
             badge: ReadoutBadge::Unbadged,
         })
-        .with_alerts(IndicatorAlerts {
-            quota_windows: quotas,
-            ..IndicatorAlerts::default()
-        })
+        .with_quota_windows(quotas)
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

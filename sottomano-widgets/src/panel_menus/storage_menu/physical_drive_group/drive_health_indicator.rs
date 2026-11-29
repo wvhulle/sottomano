@@ -1,3 +1,4 @@
+use maud::html;
 use sottomano_desktop_sources::{
     SnapshotSource,
     cpu_memory_compute::temperature_thresholds::celsius_text,
@@ -20,7 +21,7 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{IndicatorAlerts, NotificationBody, NotificationProgress, StateToast},
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -35,9 +36,9 @@ pub(crate) fn drive_health_indicator(health: &DriveHealth) -> GroupIndicator<'_>
     let (label, body) = match temperature_text {
         Some(text) => (
             ReadoutLabel::Labeled(text.clone()),
-            NotificationBody::Text(text),
+            ToastBody::from(html! { (text) }),
         ),
-        None => (ReadoutLabel::Unlabeled, NotificationBody::Bodiless),
+        None => (ReadoutLabel::Unlabeled, ToastBody::Bodiless),
     };
     GroupIndicator::glyph_only(
         DriveHealth::NAME,
@@ -49,14 +50,11 @@ pub(crate) fn drive_health_indicator(health: &DriveHealth) -> GroupIndicator<'_>
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        state_toast: StateToast::NotifyFromSeverity {
-            minimum_severity: Severity::Critical,
-            summary_text: "Drive needs attention",
-            body,
-            progress: NotificationProgress::Unmeasured,
-        },
-        ..IndicatorAlerts::default()
+    .with_state_toast(StateToast::NotifyFromSeverity {
+        minimum_severity: Severity::Critical,
+        summary_text: "Drive needs attention",
+        body,
+        progress: NotificationProgress::Unmeasured,
     })
     .with_hover_card(Box::new(move |_| drive_health_hover_card(health)))
 }

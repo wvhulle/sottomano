@@ -59,7 +59,7 @@ use crate::{
         settings_menu::overlay_settings_group::ToastArrangement,
     },
     widgets::{
-        announced_level::LevelToastRequest, ongoing_toast::OngoingKey,
+        announced_change::ChangeToastRequest, ongoing_toast::OngoingKey,
         shell_layer_appearance::LayerAppearance, typing_under_cards::CardBackgroundFade,
     },
 };
@@ -164,7 +164,7 @@ pub struct NotificationLayer<Routed> {
     hovered: HoveredToast,
     reply_focus: ReplyFocus,
     snoozed: Vec<SnoozedOngoingToast>,
-    previous_levels: Vec<LevelToastRequest<IndicatorGroupInteraction>>,
+    previous_changes: Vec<ChangeToastRequest<IndicatorGroupInteraction>>,
 }
 
 impl<Routed> Default for NotificationLayer<Routed> {
@@ -178,7 +178,7 @@ impl<Routed> Default for NotificationLayer<Routed> {
             hovered: HoveredToast::Unhovered,
             reply_focus: ReplyFocus::default(),
             snoozed: Vec::new(),
-            previous_levels: Vec::new(),
+            previous_changes: Vec::new(),
         }
     }
 }

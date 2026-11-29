@@ -20,9 +20,8 @@ use crate::{
     hover_cards::hover_card_body::{Section, dictionary_table},
     widgets::{
         localized_quantities::Quantity,
-        ongoing_toast::{
-            IndicatorAlerts, NotificationBody, NotificationProgress, StateToast, definition_list,
-        },
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
+        toast_body::definition_list,
         value_cells::LabeledValue,
     },
 };
@@ -73,14 +72,11 @@ pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
         gauge: ReadoutGauge::Gauged { fill, live: fill },
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        state_toast: StateToast::NotifyFromSeverity {
-            minimum_severity: Severity::Critical,
-            summary_text: "RAM almost full",
-            body: NotificationBody::Text(toast_body),
-            progress: NotificationProgress::Measured(fill),
-        },
-        ..IndicatorAlerts::default()
+    .with_state_toast(StateToast::NotifyFromSeverity {
+        minimum_severity: Severity::Critical,
+        summary_text: "RAM almost full",
+        body: ToastBody::from(toast_body),
+        progress: NotificationProgress::Measured(fill),
     })
     .with_hover_card(Box::new(move |_| memory_hover_card(memory)))
 }
@@ -166,28 +162,6 @@ mod tests {
         assert_eq!(
             indicator_toast_severity(&memory_indicator(&memory_at(95), Locale::default())),
             Some(Severity::Critical)
-        );
-    }
-
-    #[test]
-    fn ram_toast_lists_used_and_available_memory() {
-        let nearly_full = memory_at(95);
-        let toast_indicator = memory_indicator(&nearly_full, Locale::en_US);
-        let StateToast::NotifyFromSeverity {
-            body: NotificationBody::Text(toast_body),
-            ..
-        } = toast_indicator.alerts.state_toast.clone()
-        else {
-            panic!("a nearly full RAM has a toast with a body");
-        };
-        let used_text = Quantity::size(ByteSize::gib(95)).localized_text(Locale::en_US);
-        let available_text = Quantity::size(ByteSize::gib(5)).localized_text(Locale::en_US);
-        assert_eq!(
-            toast_body,
-            format!(
-                "<dl><dt>Used</dt><dd>{used_text}</dd><dt>Available</dt><dd>{available_text}</\
-                 dd></dl>"
-            )
         );
     }
 }

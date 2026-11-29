@@ -1,7 +1,7 @@
 use std::{iter::once, time::Duration};
 
 use chrono::{DateTime, Locale, Utc};
-use corredo::changing_text::escape_markup;
+use maud::Markup;
 use sottomano_desktop_sources::{
     SnapshotSource,
     cpu_memory_compute::{
@@ -41,10 +41,8 @@ use crate::{
     widgets::{
         keyed_record_table::{ColumnHeading, TableRecord},
         localized_quantities::Quantity,
-        ongoing_toast::{
-            IndicatorAlerts, NotificationBody, NotificationProgress, StateToast, definition_list,
-            moment_text,
-        },
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody, moment_text},
+        toast_body::definition_list,
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -85,14 +83,11 @@ fn temperature_state(temperature: &Temperature, clock: Clock) -> IndicatorState 
     .into()
 }
 
-fn temperature_toast_text(temperature: &Temperature, clock: Clock, locale: Locale) -> String {
+fn temperature_toast_text(temperature: &Temperature, clock: Clock, locale: Locale) -> Markup {
     let thresholds = temperature.thresholds();
-    let sensor = temperature.hottest_sample().map(|sample| {
-        (
-            "Sensor",
-            escape_markup(format!("{} {}", sample.chip, sample.label)).into_owned(),
-        )
-    });
+    let sensor = temperature
+        .hottest_sample()
+        .map(|sample| ("Sensor", format!("{} {}", sample.chip, sample.label)));
     let above_since = match temperature.critical_since {
         CriticalOnset::CriticalSince(since) => Some((
             "Above critical since",
@@ -128,14 +123,11 @@ pub(super) fn temperature_indicator(
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        state_toast: StateToast::NotifyFromSeverity {
-            minimum_severity: Severity::Critical,
-            summary_text: "CPU overheating",
-            body: NotificationBody::Text(temperature_toast_text(temperature, clock, locale)),
-            progress: NotificationProgress::Unmeasured,
-        },
-        ..IndicatorAlerts::default()
+    .with_state_toast(StateToast::NotifyFromSeverity {
+        minimum_severity: Severity::Critical,
+        summary_text: "CPU overheating",
+        body: ToastBody::from(temperature_toast_text(temperature, clock, locale)),
+        progress: NotificationProgress::Unmeasured,
     })
     .with_hover_card(Box::new(move |_| temperature_hover_card(temperature)))
 }

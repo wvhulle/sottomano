@@ -48,7 +48,7 @@ use crate::{
     widgets::{
         localized_quantities::Quantity,
         localized_time::LocalizedTimeFormat,
-        ongoing_toast::{IndicatorAlerts, NotificationBody, NotificationProgress, StateToast},
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -240,10 +240,7 @@ impl<'forecast> RainForecast<'forecast> {
                 gauge: ReadoutGauge::Ungauged,
                 badge: ReadoutBadge::Unbadged,
             })
-            .with_alerts(IndicatorAlerts {
-                state_toast: self.state_toast(clock, locale),
-                ..IndicatorAlerts::default()
-            })
+            .with_state_toast(self.state_toast(clock, locale))
             .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
     }
 
@@ -292,7 +289,7 @@ impl<'forecast> RainForecast<'forecast> {
                 summary_text: "Rain on the radar",
                 body: radar
                     .toast_body(clock, locale)
-                    .map_or(NotificationBody::Bodiless, NotificationBody::Text),
+                    .map_or(ToastBody::Bodiless, ToastBody::from),
                 progress: NotificationProgress::Unmeasured,
             },
             None => StateToast::NeverNotify,

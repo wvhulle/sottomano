@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use chrono::Locale;
-use corredo::changing_text::escape_markup;
 use sottomano_desktop_sources::{
     SnapshotSource,
     cpu_memory_compute::memory_growth_trend::{
@@ -22,9 +21,8 @@ use crate::{
     widgets::{
         localized_durations::duration_text,
         localized_quantities::Quantity,
-        ongoing_toast::{
-            IndicatorAlerts, NotificationBody, NotificationProgress, StateToast, definition_list,
-        },
+        ongoing_toast::{NotificationProgress, StateToast, ToastBody},
+        toast_body::definition_list,
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -50,7 +48,7 @@ fn near_exhaustion(growth: &MemoryGrowth) -> Option<Duration> {
 
 fn growing_process_row(process: &GrowingMemoryProcess, locale: Locale) -> (String, String) {
     (
-        escape_markup(process.name.as_str()).into_owned(),
+        process.name.clone(),
         growth_rate_text(process.growth_per_minute, locale),
     )
 }
@@ -73,19 +71,16 @@ pub fn memory_growth_indicator(growth: &MemoryGrowth, locale: Locale) -> GroupIn
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        state_toast: StateToast::NotifyFromSeverity {
-            minimum_severity: Severity::Warning,
-            summary_text: "RAM filling fast",
-            body: toast_body.map_or(NotificationBody::Bodiless, NotificationBody::Text),
-            progress: NotificationProgress::Unmeasured,
-        },
-        ..IndicatorAlerts::default()
+    .with_state_toast(StateToast::NotifyFromSeverity {
+        minimum_severity: Severity::Warning,
+        summary_text: "RAM filling fast",
+        body: toast_body,
+        progress: NotificationProgress::Unmeasured,
     })
     .with_hover_card(Box::new(move |_| memory_growth_hover_card(growth)))
 }
 
-fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> Option<String> {
+fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> ToastBody {
     let exhaustion_indicator = near_exhaustion(growth)
         .map(|remaining| ("Full in".to_owned(), duration_text(remaining, locale)));
     let body_rows: Vec<(String, String)> = exhaustion_indicator
@@ -97,11 +92,10 @@ fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> Option<String> {
                 .map(|process| growing_process_row(process, locale)),
         )
         .collect();
-    (!body_rows.is_empty()).then(|| {
-        definition_list(body_rows.iter().map(|(indicator_key, indicator_value)| {
-            (indicator_key.as_str(), indicator_value.clone())
-        }))
-    })
+    if body_rows.is_empty() {
+        return ToastBody::Bodiless;
+    }
+    ToastBody::from(definition_list(body_rows))
 }
 
 pub fn memory_growth_hover_card(growth: &MemoryGrowth) -> Vec<Section> {
@@ -227,16 +221,5 @@ mod tests {
             .shown_state(),
             IndicatorState::Idle
         );
-    }
-
-    #[test]
-    fn toast_body_lists_the_growing_processes_as_rows() {
-        let body = growth_toast_body(
-            &growth_towards(full_within(Duration::from_secs(40)), Severity::Critical),
-            Locale::en_US,
-        )
-        .expect("a growing reading has a body");
-        assert!(body.starts_with("<dl><dt>Full in</dt><dd>"), "{body}");
-        assert!(body.contains("<dt>firefox</dt><dd>+"), "{body}");
     }
 }

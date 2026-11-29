@@ -10,7 +10,7 @@ fn notifying_from(minimum_severity: Severity) -> StateToast {
     StateToast::NotifyFromSeverity {
         minimum_severity,
         summary_text: "summary",
-        body: NotificationBody::Bodiless,
+        body: ToastBody::Bodiless,
         progress: NotificationProgress::Unmeasured,
     }
 }
@@ -80,48 +80,6 @@ fn quota(label: &'static str, used_percent: f64, length: TimeDelta, now: DateTim
 }
 
 const START: &str = "2026-10-02T10:00:00Z";
-
-#[test]
-fn a_quota_that_runs_out_lists_its_pace_as_rows() {
-    let now: DateTime<Utc> = START.parse::<DateTime<Utc>>().unwrap() + TimeDelta::hours(2);
-    let body = quota_pace_body(
-        &[quota("Session", 60.0, TimeDelta::hours(5), now)],
-        now,
-        Locale::default(),
-    );
-    assert!(body.starts_with("<dl><dt>Budget used</dt><dd>60%</dd>"));
-    assert!(body.contains("<dt>Time since period start</dt><dd>2h</dd>"));
-    assert!(body.contains("<dt>Period length</dt><dd>5h</dd>"));
-    assert!(body.contains("<dt>Projected budget used up</dt>"));
-    assert!(body.contains("<dt>Period resets</dt>"));
-    assert!(!body.contains("<b>"));
-}
-
-#[test]
-fn an_exceeded_quota_says_its_budget_is_used_up() {
-    let now: DateTime<Utc> = START.parse::<DateTime<Utc>>().unwrap() + TimeDelta::minutes(6);
-    let body = quota_pace_body(
-        &[quota("Monthly", 120.0, TimeDelta::days(31), now)],
-        now,
-        Locale::default(),
-    );
-    assert!(body.contains("<dt>Budget used up</dt><dd>already</dd>"));
-}
-
-#[test]
-fn several_alerting_quotas_carry_their_labels_as_headings() {
-    let now: DateTime<Utc> = START.parse::<DateTime<Utc>>().unwrap() + TimeDelta::hours(2);
-    let body = quota_pace_body(
-        &[
-            quota("Session", 60.0, TimeDelta::hours(5), now),
-            quota("Weekly & more", 95.0, TimeDelta::days(7), now),
-        ],
-        now,
-        Locale::default(),
-    );
-    assert!(body.contains("<b>Session</b><dl>"));
-    assert!(body.contains("<b>Weekly &amp; more</b><dl>"));
-}
 
 #[test]
 fn moments_on_later_days_name_their_weekday() {

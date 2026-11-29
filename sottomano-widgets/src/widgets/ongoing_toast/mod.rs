@@ -1,18 +1,18 @@
 use std::{borrow::Cow, time::SystemTime};
 
 use chrono::{DateTime, Local, Locale, Utc};
-use corredo::changing_text::escape_markup;
-pub use sottomano_desktop_sources::desktop_notifications::notification_data::{
-    NotificationBody, NotificationProgress,
-};
+use maud::{Markup, html};
+pub use sottomano_desktop_sources::desktop_notifications::notification_data::NotificationProgress;
 use sottomano_desktop_sources::{
     ai_usage_spend::usage_quota::{Pace, Quota},
     desktop_notifications::notification_data::{
-        ActionTint, ExpireTimeout, NotifAction, NotificationData, NotifyingAppName,
+        ActionTint, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
+        NotifyingAppName,
     },
 };
 use sottomano_toml_config::severity::Severity;
 
+pub use crate::widgets::toast_body::ToastBody;
 use crate::{
     clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
@@ -20,9 +20,10 @@ use crate::{
     hover_cards::IndicatorKey,
     widgets::{
         amount_text::percent_text,
-        announced_level::{AnnouncedLevel, LevelToastRequest},
+        announced_change::{AnnouncedChange, ChangeToastRequest},
         localized_durations::duration_text,
         localized_time::LocalizedTimeFormat,
+        toast_body::definition_list,
     },
 };
 
@@ -40,16 +41,7 @@ pub fn moment_text(at: DateTime<Utc>, now: DateTime<Utc>, locale: Locale) -> Str
     }
 }
 
-pub fn definition_list<'row>(rows: impl IntoIterator<Item = (&'row str, String)>) -> String {
-    let rows = rows
-        .into_iter()
-        .map(|(key, value)| format!("<dt>{key}</dt><dd>{value}</dd>"))
-        .collect::<Vec<_>>()
-        .concat();
-    format!("<dl>{rows}</dl>")
-}
-
-fn quota_rows(quota: &Quota, now: DateTime<Utc>, locale: Locale) -> String {
+fn quota_rows(quota: &Quota, now: DateTime<Utc>, locale: Locale) -> Markup {
     let pace_row = quota.pace().map(|pace| match pace {
         Pace::RunsOut { at } => ("Projected budget used up", moment_text(at, now, locale)),
         Pace::Lasts { at_reset } => ("Projected use at reset", percent_text(at_reset)),
@@ -73,21 +65,16 @@ fn quota_rows(quota: &Quota, now: DateTime<Utc>, locale: Locale) -> String {
     )
 }
 
-fn quota_pace_body(quotas: &[Quota], now: DateTime<Utc>, locale: Locale) -> String {
+fn quota_pace_body(quotas: &[Quota], now: DateTime<Utc>, locale: Locale) -> Markup {
     if let [single] = quotas {
         return quota_rows(single, now, locale);
     }
-    quotas
-        .iter()
-        .map(|quota| {
-            format!(
-                "<b>{}</b>{}",
-                escape_markup(quota.label.as_ref()),
-                quota_rows(quota, now, locale)
-            )
-        })
-        .collect::<Vec<_>>()
-        .concat()
+    html! {
+        @for quota in quotas {
+            b { (quota.label) }
+            (quota_rows(quota, now, locale))
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -126,7 +113,7 @@ pub struct OngoingToast<Message> {
     pub key: OngoingKey,
     pub severity: Severity,
     pub summary_text: Cow<'static, str>,
-    pub body: NotificationBody,
+    pub body: ToastBody,
     pub progress: NotificationProgress,
     pub since: SystemTime,
     pub on_body_clicked: Message,
@@ -139,16 +126,16 @@ pub enum StateToast {
     NotifyFromSeverity {
         minimum_severity: Severity,
         summary_text: &'static str,
-        body: NotificationBody,
+        body: ToastBody,
         progress: NotificationProgress,
     },
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum LevelNotice {
+pub enum ChangeNotice {
     Unannounced,
     Announced {
-        level: AnnouncedLevel,
+        change: AnnouncedChange,
         glyph: IconGlyph,
     },
 }
@@ -156,7 +143,7 @@ pub enum LevelNotice {
 #[derive(Debug, Clone, PartialEq)]
 pub struct IndicatorAlerts {
     pub state_toast: StateToast,
-    pub level: LevelNotice,
+    pub change: ChangeNotice,
     pub quota_windows: Vec<Quota>,
 }
 
@@ -164,7 +151,7 @@ impl Default for IndicatorAlerts {
     fn default() -> Self {
         Self {
             state_toast: StateToast::NeverNotify,
-            level: LevelNotice::Unannounced,
+            change: ChangeNotice::Unannounced,
             quota_windows: Vec::new(),
         }
     }
@@ -205,14 +192,14 @@ pub struct RowNotice<'alerts, Message> {
 }
 
 impl<Message: Clone> RowNotice<'_, Message> {
-    pub fn level_toast_request(&self) -> Option<LevelToastRequest<Message>> {
-        let LevelNotice::Announced { level, glyph } = &self.alerts.level else {
+    pub fn change_toast_request(&self) -> Option<ChangeToastRequest<Message>> {
+        let ChangeNotice::Announced { change, glyph } = &self.alerts.change else {
             return None;
         };
-        Some(LevelToastRequest {
+        Some(ChangeToastRequest {
             indicator: self.indicator.clone(),
             glyph: *glyph,
-            level: level.clone(),
+            change: change.clone(),
             on_body_clicked: self.on_body_clicked.clone(),
         })
     }
@@ -274,7 +261,7 @@ impl<Message> OngoingToast<Message> {
             severity: worst.severity(),
             summary_text: Cow::Owned(format!("{} {outlook}", worst.label)),
             progress: NotificationProgress::Measured(worst.used),
-            body: NotificationBody::Text(quota_pace_body(&alerting, now, locale)),
+            body: ToastBody::from(quota_pace_body(&alerting, now, locale)),
             since: clock.wall,
             on_body_clicked: sample.on_body_clicked.clone(),
             action_buttons: Vec::new(),
@@ -307,7 +294,7 @@ impl<Message> OngoingToast<Message> {
 
     pub fn toast_notification_data(&self, toast_id: u32) -> NotificationData {
         NotificationData {
-            body: self.body.clone(),
+            body: NotificationBody::from(&self.body),
             progress: self.progress,
             actions: self
                 .action_buttons

@@ -19,7 +19,6 @@ use crate::{
     widgets::{
         amount_text::spend_text,
         localized_quantities::Quantity,
-        ongoing_toast::IndicatorAlerts,
         spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT},
         value_cells::LabeledValue,
     },
@@ -56,10 +55,7 @@ pub(crate) fn spend_indicator(spend: &OpenRouterSpend, clock: Clock) -> GroupInd
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_alerts(IndicatorAlerts {
-        quota_windows: quotas,
-        ..IndicatorAlerts::default()
-    })
+    .with_quota_windows(quotas)
     .with_panel_visibility(spend_panel_visibility(spend))
     .with_hover_card(Box::new(move |card_clock| {
         spend_hover_card(spend, card_clock)

@@ -1,4 +1,5 @@
 use chrono::{DateTime, Local, Locale};
+use maud::Markup;
 use sottomano_desktop_sources::weather::buienradar_rain::{
     Downpour, Rain, RainOutlook, precipitation::millimeter_per_hour,
 };
@@ -20,7 +21,8 @@ use crate::{
     panel_menus::agenda_menu::weather_group::rain_indicator::rain_forecast_ranking::frames_not_yet_over,
     widgets::{
         localized_durations::{duration_text, relative_moment_text},
-        ongoing_toast::{definition_list, moment_text},
+        ongoing_toast::moment_text,
+        toast_body::definition_list,
     },
 };
 
@@ -111,7 +113,7 @@ impl RadarRainForecast<'_> {
         }
     }
 
-    pub(super) fn toast_body(&self, clock: Clock, locale: Locale) -> Option<String> {
+    pub(super) fn toast_body(&self, clock: Clock, locale: Locale) -> Option<Markup> {
         let now = clock.local();
         let spell = self.spell_above_minimum(now)?;
         let moment = |at: DateTime<Local>| moment_text(at.to_utc(), clock.utc(), locale);
