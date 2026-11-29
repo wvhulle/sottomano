@@ -2,9 +2,35 @@ use std::{iter, ops::Range};
 
 use super::{UngroupedSlotLook, slot_marking::GroupedSlots};
 
+#[derive(Clone)]
 pub(super) struct RowArrangement {
     pub(super) placement_order: Vec<usize>,
     pub(super) gaps_after: Vec<f32>,
+}
+
+pub(super) struct RestingStarts {
+    pub(super) child_starts: Vec<f32>,
+    pub(super) row_extent: f32,
+}
+
+impl RowArrangement {
+    pub(super) fn resting_starts(&self, child_extents: &[f32]) -> RestingStarts {
+        let mut child_starts = vec![0.0; child_extents.len()];
+        let row_extent = self
+            .placement_order
+            .iter()
+            .filter(|child_index| **child_index < child_extents.len())
+            .fold(0.0, |next_start, &child_index| {
+                child_starts[child_index] = next_start;
+                next_start
+                    + child_extents[child_index]
+                    + self.gaps_after.get(child_index).copied().unwrap_or(0.0)
+            });
+        RestingStarts {
+            child_starts,
+            row_extent,
+        }
+    }
 }
 
 struct PlacedChild {

@@ -288,9 +288,8 @@ impl<'view, Message: Clone + 'view, SlotKey: Copy + Eq + Hash + 'static>
                 inner_color: group.inner_color,
             });
         }
-        let sliding_row = SlidingRow::new(row_children, pager_axis, motion)
-            .placed_in_order(row_arrangement.placement_order)
-            .gaps_after(row_arrangement.gaps_after);
+        let sliding_row =
+            SlidingRow::new(row_children, row_arrangement.clone(), pager_axis, motion);
         let painted_row = RowPainters {
             alarm_tiles: AlarmTiles {
                 pager_axis,
@@ -303,6 +302,7 @@ impl<'view, Message: Clone + 'view, SlotKey: Copy + Eq + Hash + 'static>
             },
             travelling_highlight: TravellingHighlight {
                 pager_axis,
+                row_arrangement,
                 travel_duration: motion,
                 highlight_target,
             },

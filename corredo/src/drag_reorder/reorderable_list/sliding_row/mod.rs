@@ -13,6 +13,7 @@ use iced::{
     window,
 };
 
+use super::row_arrangement::{RestingStarts, RowArrangement};
 use crate::{
     orientation::Axis,
     transitions::{MotionState, RedrawClock, combined_motion, eased_animation},
@@ -21,8 +22,7 @@ use crate::{
 pub(super) struct SlidingRow<'view, Message, RowKey> {
     keys: Vec<RowKey>,
     children: Vec<Element<'view, Message>>,
-    placement_order: Vec<usize>,
-    gaps_after: Vec<f32>,
+    row_arrangement: RowArrangement,
     pager_axis: Axis,
     slide_duration: Duration,
 }
@@ -30,28 +30,18 @@ pub(super) struct SlidingRow<'view, Message, RowKey> {
 impl<'view, Message, RowKey> SlidingRow<'view, Message, RowKey> {
     pub(super) fn new(
         keyed_children: impl IntoIterator<Item = (RowKey, Element<'view, Message>)>,
+        row_arrangement: RowArrangement,
         pager_axis: Axis,
         slide_duration: Duration,
     ) -> Self {
-        let (keys, children): (Vec<_>, Vec<_>) = keyed_children.into_iter().unzip();
+        let (keys, children) = keyed_children.into_iter().unzip();
         Self {
-            placement_order: (0..children.len()).collect(),
-            gaps_after: vec![0.0; children.len()],
             keys,
             children,
+            row_arrangement,
             pager_axis,
             slide_duration,
         }
-    }
-
-    pub(super) fn placed_in_order(mut self, placement_order: Vec<usize>) -> Self {
-        self.placement_order = placement_order;
-        self
-    }
-
-    pub(super) fn gaps_after(mut self, gaps_after: Vec<f32>) -> Self {
-        self.gaps_after = gaps_after;
-        self
     }
 
     fn laid_out_children(
@@ -126,6 +116,7 @@ impl<'view, Message, RowKey> SlidingRow<'view, Message, RowKey> {
 struct SlidingRowState<RowKey> {
     keys: Vec<RowKey>,
     child_starts: HashMap<RowKey, Animation<f32>>,
+    awaiting_slides: HashMap<RowKey, f32>,
     redraw_clock: RedrawClock,
 }
 
@@ -135,7 +126,7 @@ impl<RowKey: Copy + Eq + Hash> SlidingRowState<RowKey> {
     }
 
     fn sliding_start(&mut self, key: RowKey, target: f32, slide_duration: Duration) -> f32 {
-        let RedrawClock::FrameAt(now) = self.redraw_clock else {
+        let RedrawClock::FrameAt(last_frame) = self.redraw_clock else {
             return target;
         };
         let start = self
@@ -143,9 +134,21 @@ impl<RowKey: Copy + Eq + Hash> SlidingRowState<RowKey> {
             .entry(key)
             .or_insert_with(|| eased_animation(target, slide_duration));
         if (start.value() - target).abs() > f32::EPSILON {
-            start.go_mut(target, now);
+            self.awaiting_slides.insert(key, target);
+        } else {
+            self.awaiting_slides.remove(&key);
         }
-        start.interpolate_with(identity, now)
+        start.interpolate_with(identity, last_frame)
+    }
+
+    fn launch_awaiting_slides(&mut self, now: Instant) -> MotionState {
+        let child_starts = &mut self.child_starts;
+        self.awaiting_slides.drain().for_each(|(key, target)| {
+            if let Some(start) = child_starts.get_mut(&key) {
+                start.go_mut(target, now);
+            }
+        });
+        self.slide_motion(now)
     }
 }
 
@@ -160,6 +163,7 @@ impl<Message, RowKey: Copy + Eq + Hash + 'static> Widget<Message, Theme, iced::R
         tree::State::new(SlidingRowState {
             keys: self.keys.clone(),
             child_starts: HashMap::new(),
+            awaiting_slides: HashMap::new(),
             redraw_clock: RedrawClock::AwaitingFirstFrame,
         })
     }
@@ -193,6 +197,9 @@ impl<Message, RowKey: Copy + Eq + Hash + 'static> Widget<Message, Theme, iced::R
         row_state
             .child_starts
             .retain(|key, _| self.keys.contains(key));
+        row_state
+            .awaiting_slides
+            .retain(|key, _| self.keys.contains(key));
     }
 
     fn size(&self) -> Size<Length> {
@@ -204,24 +211,25 @@ impl<Message, RowKey: Copy + Eq + Hash + 'static> Widget<Message, Theme, iced::R
 
     fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &Limits) -> Node {
         let unplaced = self.laid_out_children(&mut tree.children, renderer, limits);
-        let row_state = tree.state.downcast_mut::<SlidingRowState<RowKey>>();
-        let mut placed: Vec<Option<Node>> = unplaced.into_iter().map(Some).collect();
-        let mut target = 0.0;
-        for &child_index in &self.placement_order {
-            let Some(node) = placed.get_mut(child_index).and_then(Option::take) else {
-                continue;
-            };
-            let extent = self.extent_along(&node);
-            let start =
-                row_state.sliding_start(self.keys[child_index], target, self.slide_duration);
-            placed[child_index] = Some(self.placed_at(node, start));
-            target += extent + self.gaps_after.get(child_index).copied().unwrap_or(0.0);
-        }
-        let placed: Vec<Node> = placed
-            .into_iter()
-            .map(|node| node.unwrap_or_else(|| Node::new(Size::ZERO)))
+        let child_extents: Vec<f32> = unplaced
+            .iter()
+            .map(|node| self.extent_along(node))
             .collect();
-        let along = target.max(0.0);
+        let RestingStarts {
+            child_starts,
+            row_extent,
+        } = self.row_arrangement.resting_starts(&child_extents);
+        let row_state = tree.state.downcast_mut::<SlidingRowState<RowKey>>();
+        let placed: Vec<Node> = unplaced
+            .into_iter()
+            .zip(&self.keys)
+            .zip(child_starts)
+            .map(|((node, key), resting_start)| {
+                let start = row_state.sliding_start(*key, resting_start, self.slide_duration);
+                self.placed_at(node, start)
+            })
+            .collect();
+        let along = row_extent.max(0.0);
         let size = match self.pager_axis {
             Axis::Vertical => Size::new(
                 placed
@@ -249,7 +257,7 @@ impl<Message, RowKey: Copy + Eq + Hash + 'static> Widget<Message, Theme, iced::R
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             let row_state = tree.state.downcast_mut::<SlidingRowState<RowKey>>();
             row_state.redraw_clock = RedrawClock::FrameAt(*now);
-            if row_state.slide_motion(*now) == MotionState::Moving {
+            if row_state.launch_awaiting_slides(*now) == MotionState::Moving {
                 shell.invalidate_layout();
                 shell.request_redraw();
             }
@@ -374,3 +382,6 @@ impl<'view, Message: 'view, RowKey: Copy + Eq + Hash + 'static>
         Element::new(sliding_row)
     }
 }
+
+#[cfg(test)]
+mod slide_timing_tests;
