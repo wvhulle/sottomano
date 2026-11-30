@@ -136,8 +136,14 @@ impl AppearancePreset {
                 ..shaped.tooltips
             },
             menus: LayerAppearance {
+                frame: FrameStyle {
+                    outline: OutlineStyle {
+                        tracing: OutlineTracing::Omitted,
+                        ..shaped.menus.frame.outline
+                    },
+                    ..shaped.menus.frame
+                },
                 backdrop_blur: BackdropBlur::Blurred,
-                ..shaped.menus
             },
             ..shaped
         }
