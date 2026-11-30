@@ -13,9 +13,9 @@ use super::{
         WorkspaceSlot, active_highlight_color, active_workspace_key, workspace_slot_key,
     },
 };
-use crate::{
-    desktop_panels::panel_slot_drag::PanelSlotContext,
-    widgets::pointer_drag::{PanelSlotList, reorderable_list::reorderable_list},
+use crate::desktop_panels::{
+    panel_slot_drag::PanelSlotContext,
+    pointer_drag::{PanelSlotList, reorderable_list::reorderable_list},
 };
 
 pub fn vertical_view<'view>(

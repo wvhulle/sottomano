@@ -4,6 +4,7 @@ use crate::group_indicators::{
 mod context_fill_indicator;
 mod generation_rate_indicator;
 mod gguf_model_card_sections;
+pub mod huggingface_hub_sections;
 mod loaded_model_indicator;
 mod scoped_servers;
 mod slot_occupancy_indicator;
@@ -25,7 +26,7 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -36,8 +37,10 @@ use crate::{
         toggle_control::SwitchPresses,
         unit_switch::UnitSwitchFace,
     },
-    hover_cards::hover_card_body::Section,
-    widgets::hover_fetched_snapshot::{HoverFetchedSnapshot, SnapshotFetchStage},
+    hover_cards::{
+        hover_card_body::Section,
+        hover_fetched_snapshot::{HoverFetchedSnapshot, SnapshotFetchStage},
+    },
 };
 
 const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
@@ -48,12 +51,10 @@ const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
         turning_off: "stop llama-server and free the memory its models hold",
     },
 };
-use crate::{
-    panel_menus::services_menu::llama_server_group::{
-        gguf_model_card_sections::gguf_model_card_sections,
-        loaded_model_indicator::llama_model_props_sections,
-    },
-    widgets::huggingface_hub_sections::hugging_face_model_card_sections,
+use crate::panel_menus::services_menu::llama_server_group::{
+    gguf_model_card_sections::gguf_model_card_sections,
+    huggingface_hub_sections::hugging_face_model_card_sections,
+    loaded_model_indicator::llama_model_props_sections,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

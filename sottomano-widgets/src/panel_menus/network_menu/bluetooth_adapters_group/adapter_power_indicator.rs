@@ -13,8 +13,10 @@ use crate::{
         indicator_state::IndicatorState,
         toggle_control::SwitchPosition,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 pub struct AdapterPowerSwitch<'view> {
     pub adapter: &'view BluetoothAdapter,

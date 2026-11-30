@@ -14,7 +14,7 @@ use super::{
     group_menu_layout_tests::{MenuTestBench, first_indicator_list, opened_menu_state},
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     group_indicators::{
         group_indicator::{GroupIndicator, IndicatorValue, named_test_indicator},

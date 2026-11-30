@@ -9,21 +9,21 @@ use sottomano_desktop_sources::{
 
 use super::{ClockGroup, ClockInteraction, ClockSource};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
-    },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    panel_menus::agenda_menu::clock_group::TICK,
-    widgets::{
-        localized_time::LocalizedTimeFormat,
         subscribed_snapshot::SubscribedSnapshot,
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_time::LocalizedTimeFormat,
+    panel_menus::agenda_menu::clock_group::TICK,
 };
 
 const ZONE_TIME_GLYPH: Phosphor = Phosphor::GlobeHemisphereWest(Weight::Regular);

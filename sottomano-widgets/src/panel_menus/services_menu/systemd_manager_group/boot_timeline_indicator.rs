@@ -20,13 +20,12 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, RecordCells, TableRecord},
-        localized_durations::duration_text,
-        localized_quantities::Quantity,
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
 };
 
 const BOOT_TIMELINE_GLYPH: Phosphor = Phosphor::RocketLaunch(Weight::Regular);

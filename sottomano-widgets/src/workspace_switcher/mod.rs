@@ -29,16 +29,15 @@ use crate::{
         panel_frame::panel_frame,
         panel_slot::{PanelSlot, dragged_slot_content},
         panel_slot_drag::{DragMessage, PanelSlotContext, SlotDragEvent},
+        pointer_drag::DraggedPanelSlot,
     },
     glyph_icons::{
+        glyph_button::glyph_button,
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{HoverCardMessage, HoverTarget, MouseGesture, PressAction},
-    widgets::{
-        glyph_button, pointer_drag::DraggedPanelSlot, shared_metrics::ACCENT_STROKE_PX,
-        text::panel_text,
-    },
+    shell_theme::{stroke_metrics::ACCENT_STROKE_PX, themed_text::panel_text},
 };
 
 #[derive(Debug, Clone)]

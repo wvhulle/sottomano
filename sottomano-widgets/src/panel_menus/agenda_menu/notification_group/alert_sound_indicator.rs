@@ -1,9 +1,9 @@
 use super::{NotificationGroup, NotificationGroupMessage};
 use crate::{
+    background_runtime::sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
-        sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
         toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     },
 };

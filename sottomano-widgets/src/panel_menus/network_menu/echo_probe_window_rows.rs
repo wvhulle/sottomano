@@ -7,8 +7,11 @@ use sottomano_toml_config::severity::Severity;
 use uom::si::ratio::percent;
 
 use crate::{
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
 };
 
 const WARNING_ROUND_TRIP: Duration = Duration::from_millis(100);

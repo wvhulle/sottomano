@@ -7,9 +7,11 @@ use super::{EthernetPortsGroup, EthernetPortsInteraction};
 use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{group_indicator::GroupIndicator, indicator_state::IndicatorState},
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
     panel_menus::network_menu::interface_address_sections::link_stats_section,
-    widgets::value_cells::LabeledValue,
 };
 pub struct PortConnectionSwitch<'view> {
     pub port_state: &'view PortState,

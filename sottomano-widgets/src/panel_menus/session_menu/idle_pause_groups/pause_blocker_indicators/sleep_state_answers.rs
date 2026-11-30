@@ -4,9 +4,9 @@ use sottomano_desktop_sources::login_session_presence::kernel_sleep_obstacles::{
 };
 use sottomano_toml_config::severity::Severity;
 
-use crate::{
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::value_cells::LabeledValue,
+use crate::hover_cards::{
+    hover_card_body::{Section, SectionTitle, dictionary_table},
+    value_cells::LabeledValue,
 };
 
 pub(in crate::panel_menus::session_menu::idle_pause_groups) fn sleep_state_sections(

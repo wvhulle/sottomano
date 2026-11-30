@@ -17,7 +17,7 @@ use super::{
     IndicatorListing,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     desktop_panels::panel_slot::PanelSlot,
     glyph_icons::{
         icon_glyph::IconGlyph,
@@ -29,7 +29,7 @@ use crate::{
         indicator_state::{IndicatorState, IndicatorStateTint},
     },
     hover_cards::{HoverTarget, MenuHandleIndicator, PanelPinOrigin, PointerPresence},
-    widgets::shared_metrics::ACCENT_STROKE_PX,
+    shell_theme::stroke_metrics::ACCENT_STROKE_PX,
 };
 
 impl<'view> IndicatorGroupContent<'view> {

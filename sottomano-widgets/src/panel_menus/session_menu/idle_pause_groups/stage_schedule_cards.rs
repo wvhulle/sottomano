@@ -9,12 +9,12 @@ use super::{
     relative_idle_chain::{ChainBase, ResolvedStage, StageSchedule},
 };
 use crate::{
-    clock::Clock,
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_time::LocalizedTimeFormat,
+    background_runtime::clock::Clock,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_time::LocalizedTimeFormat,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

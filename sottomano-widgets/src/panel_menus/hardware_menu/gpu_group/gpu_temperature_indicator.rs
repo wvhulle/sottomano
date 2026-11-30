@@ -18,10 +18,12 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_quantities::Quantity, ongoing_toast::SeverityToast, value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::Quantity,
+    notification_toasts::ongoing_toast::SeverityToast,
 };
 
 #[derive(Clone, Copy)]

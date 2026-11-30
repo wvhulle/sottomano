@@ -15,7 +15,7 @@ use sottomano_desktop_sources::{
     systemd_units_journal::unit_active_state::{UnitActiveState, UnitActivity},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::unit_switch::UnitSwitchMessage,
     panel_menus::virtualization_menu::nspawn_containers_group::{
         NspawnContainersGroup, NspawnContainersMessage,

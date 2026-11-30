@@ -19,19 +19,19 @@ use super::{
     enterprise_spend_indicator::extra_status_rows,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_quantities::Quantity,
-        spend_to_level::level_from_used,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_quantities::Quantity,
+    panel_menus::services_menu::spend_to_level::level_from_used,
 };
 
 pub fn claude_usage_windows_indicator(

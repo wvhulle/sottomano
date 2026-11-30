@@ -10,7 +10,7 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    widgets::localized_durations::duration_text,
+    localized_text::localized_durations::duration_text,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

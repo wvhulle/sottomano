@@ -18,7 +18,7 @@ use sottomano_desktop_sources::{
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::virtual_machines_group::{
         VirtualMachinesGroup, VirtualMachinesMessage,
     },

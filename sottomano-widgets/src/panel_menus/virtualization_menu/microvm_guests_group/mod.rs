@@ -21,8 +21,7 @@ use self::microvm_guest_indicators::{
     MicrovmGuestIndicator, MicrovmGuestListingIndicator, MicrovmUnitIndicator,
 };
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -35,11 +34,11 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 const POWER_BUTTON_HINT: &str = "press the guest's power button";

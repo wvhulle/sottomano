@@ -7,8 +7,7 @@ use iced::{
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::{
-    cascading_menus::app_launcher_menu::AppLauncherMessage,
-    clock::Clock,
+    background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
     desktop_panels::panel_frame::{inward_outlined_sides, panel_frame},
     group_indicators::indicator_group_content::GroupEvent,
     group_menus::{
@@ -23,10 +22,15 @@ use sottomano_widgets::{
         hover_card_surfaces::{CascadingMenu, HoverCardSurfaceStyle},
     },
     icon_catalog::window_icons::WindowAssets,
-    layer_surfaces::PanelEdge,
-    notification_toasts::{ToastContext, ToastSurfaceStyle, toast_messages::NotificationMessage},
-    panel_menus::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
-    widgets::{shell_layer_appearance::ShellLayer, typing_under_cards::CardBackgroundFade},
+    notification_toasts::{
+        ToastContext, ToastSurfaceStyle, toast_messages::NotificationMessage,
+        typing_under_cards::CardBackgroundFade,
+    },
+    panel_menus::{
+        agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
+        app_launcher_menu::AppLauncherMessage,
+    },
+    shell_theme::shell_layer_appearance::ShellLayer,
 };
 
 use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};

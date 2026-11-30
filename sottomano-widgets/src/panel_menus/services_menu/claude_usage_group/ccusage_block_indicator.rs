@@ -5,7 +5,7 @@ use sottomano_desktop_sources::{
 
 use super::{ClaudeLocalSource, ClaudeUsageGroup, ClaudeUsageInteraction};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -16,12 +16,13 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        amount_text::spend_text,
-        localized_quantities::Quantity,
-        spend_to_level::level_from_cost,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
+    },
+    localized_text::localized_quantities::Quantity,
+    panel_menus::services_menu::{
+        openrouter_credit_group::amount_text::spend_text, spend_to_level::level_from_cost,
     },
 };
 

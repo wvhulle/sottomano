@@ -9,7 +9,7 @@ use super::{
 use crate::{
     glyph_icons::weather_icons::WeatherIcon,
     group_indicators::{group_indicator::GroupIndicator, slider_control::SliderControl},
-    widgets::localized_durations::signed_duration_text,
+    localized_text::localized_durations::signed_duration_text,
 };
 
 pub(super) fn new_offset_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {

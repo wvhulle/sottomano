@@ -23,14 +23,15 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
-    group_indicators::indicator_group_content::{
-        IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
     },
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
+    group_indicators::{
+        indicator_group_content::{IndicatorGroupExpansion, IndicatorGroupExpansionMessage},
+        subscribed_snapshot::SubscribedSnapshot,
     },
+    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

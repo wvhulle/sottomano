@@ -2,7 +2,7 @@ use iced::Task;
 use sottomano_desktop_sources::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::indicator_group_interaction::IndicatorGroupBusRequest,
     panel_menus::{
         display_menu::{

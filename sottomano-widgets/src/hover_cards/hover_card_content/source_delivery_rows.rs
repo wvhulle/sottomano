@@ -23,7 +23,7 @@ use crate::{
         PopupMessage,
         hover_card_body::hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
     },
-    widgets::localized_durations::duration_text,
+    localized_text::localized_durations::duration_text,
 };
 
 impl HoverCardContent<'_> {

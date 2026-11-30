@@ -23,9 +23,11 @@ use crate::{
         process_usage_cells::approximate_memory_text,
         toggle_control::SwitchPosition,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
     panel_menus::virtualization_menu::engine_container_indicators::engine_failure_label,
-    widgets::value_cells::LabeledValue,
 };
 
 const START_HINT: &str = "start the instance";

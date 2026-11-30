@@ -4,7 +4,7 @@ use sottomano_desktop_sources::{
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::toggle_control::ToggleMessage,
     panel_menus::display_menu::dark_mode_group::{DarkModeGroup, DarkModeMessage},
 };

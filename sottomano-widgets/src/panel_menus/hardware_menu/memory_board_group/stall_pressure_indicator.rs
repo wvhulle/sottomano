@@ -14,11 +14,11 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{Section, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 const STALL_PRESSURE_GLYPH: Phosphor = Phosphor::Gauge(Weight::Regular);

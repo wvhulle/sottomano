@@ -6,7 +6,7 @@ use sottomano_desktop_sources::media_playback_audio::{
 };
 use sottomano_toml_config::theme::font::ResolvedFont;
 
-use crate::widgets::text::resolved_text_face;
+use crate::shell_theme::themed_text::resolved_text_face;
 
 pub const INSTRUMENTAL_BREAK_MARK: &str = "♪";
 

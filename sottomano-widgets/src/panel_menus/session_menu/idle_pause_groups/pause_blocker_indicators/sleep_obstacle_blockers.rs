@@ -13,7 +13,7 @@ use super::{
     TimerArming,
     sleep_state_answers::{kernel_refusal_text, unsupported_by_logind_text},
 };
-use crate::widgets::idle::ActionTrigger;
+use crate::panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::ActionTrigger;
 
 pub(in crate::panel_menus::session_menu::idle_pause_groups) struct ScreensaverFacts<'group> {
     pub idle_inhibitors: &'group [IdleInhibitor],

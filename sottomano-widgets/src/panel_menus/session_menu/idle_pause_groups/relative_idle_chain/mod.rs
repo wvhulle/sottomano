@@ -4,7 +4,9 @@ use sottomano_desktop_sources::login_session_presence::{
     idle_session_actions::IdleAction, session_power_actions::SessionAction,
 };
 
-use crate::widgets::idle::{ActionTrigger, ArmedIdleChain};
+use crate::panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::{
+    ActionTrigger, ArmedIdleChain,
+};
 
 #[cfg(test)]
 mod relative_idle_chain_tests;

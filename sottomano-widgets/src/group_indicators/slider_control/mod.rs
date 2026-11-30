@@ -1,6 +1,7 @@
 mod slider_control_indicator;
 mod slider_control_updates;
 mod slider_control_views;
+pub mod slider_look;
 
 use std::{
     borrow::Cow,
@@ -27,11 +28,9 @@ use crate::{
     hover_cards::{
         MouseGesture, PressAction,
         hover_card_body::{Section, dictionary_table},
-    },
-    widgets::{
-        announced_change::LevelChangeCounter,
         value_cells::{LabeledValue, SliderReadout, ValueCell},
     },
+    notification_toasts::announced_change::LevelChangeCounter,
 };
 
 #[derive(Debug, Clone, PartialEq)]

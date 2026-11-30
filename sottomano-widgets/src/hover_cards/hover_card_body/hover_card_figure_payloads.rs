@@ -11,7 +11,7 @@ use uom::si::f64::Ratio;
 
 use super::SectionWidget;
 use crate::{
-    icon_catalog::drawable_icon_catalog::DrawableIcon, widgets::value_cells::LabeledValue,
+    hover_cards::value_cells::LabeledValue, icon_catalog::drawable_icon_catalog::DrawableIcon,
 };
 
 #[derive(Debug, Clone, PartialEq)]

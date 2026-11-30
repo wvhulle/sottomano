@@ -29,8 +29,10 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::{Config, event_sounds::DictationSounds};
 
 use crate::{
-    background_work::{first_delivery, logged_failure_task, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, logged_failure_task, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{
@@ -38,13 +40,12 @@ use crate::{
             IndicatorListing,
         },
         indicator_group_identity::IndicatorGroupFamily,
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPresses,
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
     },
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, shell_notice::GroupUpdate,
-        subscribed_snapshot::SubscribedSnapshot,
-    },
+    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
+    notification_toasts::shell_notice::GroupUpdate,
 };
 
 pub(super) const DICTATION_GLYPH: Phosphor = Phosphor::UserSound(Weight::Regular);

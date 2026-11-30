@@ -25,8 +25,10 @@ use super::block_filesystem_discovery_indicator::{
     block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
 };
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -34,8 +36,8 @@ use crate::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
         indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupTitle},
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 const BCACHEFS_FS_TYPE: &str = "bcachefs";

@@ -13,8 +13,10 @@ use super::{
 use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{group_indicator::GroupIndicator, slider_control::SliderControl},
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::{LabeledValue, ValueCell},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
 };
 
 pub fn face(backlight: &Backlight) -> Phosphor {

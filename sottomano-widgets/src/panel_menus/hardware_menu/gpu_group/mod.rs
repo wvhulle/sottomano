@@ -19,17 +19,17 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+        snapshot_absence::AbsenceCause,
+    },
     group_indicators::{
         indicator_group_content::{IndicatorGroupExpansion, IndicatorGroupExpansionMessage},
         indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-        snapshot_absence::AbsenceCause,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    hover_cards::hover_card_body::Section,
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
-    },
+    hover_cards::{hover_card_body::Section, hover_fetched_snapshot::HoverFetchedSnapshot},
 };
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

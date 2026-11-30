@@ -20,7 +20,7 @@ use iced::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     group_menus::menu_rows::menu_row::menu_metrics,
     hover_cards::{
@@ -29,12 +29,14 @@ use crate::{
             LineOverflow, Section, SectionTitle,
             hover_card_source_delivery::{HoverCard, SectionSource, SourceDelivery},
         },
+        value_cells::wrapped_text,
     },
     icon_catalog::window_icons::WindowAssets,
-    widgets::{
+    shell_theme::{
         configured_scroll::configured_scroll,
-        text::{hover_card_text_effects, panel_text, resolved_font_faces, resolved_text_face},
-        value_cells::wrapped_text,
+        themed_text::{
+            hover_card_text_effects, panel_text, resolved_font_faces, resolved_text_face,
+        },
     },
 };
 

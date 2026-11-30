@@ -21,8 +21,11 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{Section, SectionTable, SectionTitle, dictionary_table},
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
+    hover_cards::{
+        hover_card_body::{Section, SectionTable, SectionTitle, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
 };
 
 const SWAP_ACTIVITY_GLYPH: Phosphor = Phosphor::ArrowsClockwise(Weight::Regular);
@@ -167,7 +170,7 @@ mod tests {
         group_indicators::{
             group_indicator::indicator_toast_severity, indicator_state::IndicatorState,
         },
-        widgets::keyed_record_table::KeyedTableRow,
+        hover_cards::keyed_record_table::KeyedTableRow,
     };
 
     fn swap_with(used_gibibytes: u64, paged_in_per_second: ByteSize) -> SwapActivity {

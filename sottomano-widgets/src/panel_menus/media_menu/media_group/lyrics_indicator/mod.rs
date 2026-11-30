@@ -13,7 +13,7 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -22,15 +22,15 @@ use crate::{
         group_indicator::{DescribeCard, GroupIndicator, IndicatorValue, PanelVisibility},
         indicator_drawing::IndicatorIcon,
         indicator_state::{IndicatorState, IndicatorStateTint},
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    hover_cards::hover_card_body::{Section, SectionTable, SectionWidget, headed_grouped_table},
+    hover_cards::{
+        hover_card_body::{Section, SectionTable, SectionWidget, headed_grouped_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
     panel_menus::media_menu::media_group::lyrics_indicator::karaoke_lyric_line::{
         INSTRUMENTAL_BREAK_MARK, KaraokeLyricLine, PlaybackPosition,
-    },
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        subscribed_snapshot::SubscribedSnapshot,
-        value_cells::ValueCell,
     },
 };
 
@@ -206,7 +206,7 @@ fn lyrics_hover_card(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::widgets::keyed_record_table::KeyedTableRow;
+    use crate::hover_cards::keyed_record_table::KeyedTableRow;
 
     fn verse_lines() -> TrackLyrics {
         TrackLyrics::synced_from_lrc(

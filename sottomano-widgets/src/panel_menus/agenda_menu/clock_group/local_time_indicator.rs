@@ -9,7 +9,7 @@ use sottomano_toml_config::panel_menus::agenda_menu::LocalTimeConfig;
 
 use super::{ClockGroup, ClockInteraction, ClockSource};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -17,9 +17,12 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_time::LocalizedTimeFormat,
     panel_menus::agenda_menu::clock_group::TICK,
-    widgets::{localized_time::LocalizedTimeFormat, value_cells::LabeledValue},
 };
 
 const LOCAL_TIME_PIN_SETTING: &str = "panel_menus.agenda.clock.local_time.pin";

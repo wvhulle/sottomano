@@ -6,11 +6,10 @@ use sottomano_desktop_sources::cpu_memory_compute::{
     temperature_thresholds::celsius_text,
 };
 
-use crate::widgets::{
-    hover_fetched_snapshot::HoverFetchedSnapshot,
-    localized_quantities::{DisplayUnit, Quantity},
-    subscribed_snapshot::SubscribedSnapshot,
-    value_cells::LabeledValue,
+use crate::{
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
+    hover_cards::{hover_fetched_snapshot::HoverFetchedSnapshot, value_cells::LabeledValue},
+    localized_text::localized_quantities::{DisplayUnit, Quantity},
 };
 
 const LOOKUPS_PER_MILLION: f64 = 1_000_000.0;

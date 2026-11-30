@@ -18,7 +18,7 @@ use super::{
     transport_indicator::transport_button_indicators,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{IndicatorGroupContent, IndicatorListing},
@@ -26,8 +26,8 @@ use crate::{
             IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
             IndicatorGroupTitle,
         },
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 fn player_group_identity(media: &Media, bus: &str) -> IndicatorGroupIdentity {

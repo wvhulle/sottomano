@@ -9,7 +9,7 @@ use sottomano_desktop_sources::{
     vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::vmware_machines_group::{
         VmwareMachinesGroup, VmwareMachinesMessage,
     },

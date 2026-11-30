@@ -17,13 +17,14 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_durations::duration_text,
-        localized_quantities::Quantity,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
+    notification_toasts::{
         ongoing_toast::{SeverityToast, ToastBody},
         toast_body::definition_list,
-        value_cells::{LabeledValue, ValueCell},
     },
 };
 

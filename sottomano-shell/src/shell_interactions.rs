@@ -1,7 +1,7 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_widgets::{
-    background_work::{compositor_request, copy_to_clipboard},
+    background_runtime::background_work::{compositor_request, copy_to_clipboard},
     group_indicators::indicator_group_interaction::{
         IndicatorGroupBusRequest, IndicatorGroupInteraction,
     },

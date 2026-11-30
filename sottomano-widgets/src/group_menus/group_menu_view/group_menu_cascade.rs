@@ -24,7 +24,7 @@ use crate::{
         },
     },
     hover_cards::PanelPinOrigin,
-    widgets::shell_layer_appearance::LayerAppearance,
+    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 impl<'view> GroupMenuView<'view> {

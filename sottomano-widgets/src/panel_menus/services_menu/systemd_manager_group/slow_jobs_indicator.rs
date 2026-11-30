@@ -9,26 +9,27 @@ use sottomano_desktop_sources::systemd_units_journal::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
-    clock::Clock,
+    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_drawing::ReadoutBadge,
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
-        terminal_command::TerminalCommand,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, headed_table},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    localized_text::localized_time::LocalizedTimeFormat,
+    notification_toasts::{
+        ongoing_toast::{OngoingToast, moment_text},
+        toast_body::definition_list,
+    },
     panel_menus::services_menu::systemd_manager_group::{
         SystemdManagerInteraction, unit_toast_key,
-    },
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        localized_time::LocalizedTimeFormat,
-        ongoing_toast::{OngoingToast, moment_text},
-        subscribed_snapshot::SubscribedSnapshot,
-        toast_body::definition_list,
-        value_cells::ValueCell,
     },
 };
 

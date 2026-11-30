@@ -9,7 +9,7 @@ use iced::{Alignment, Element, widget::row};
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     desktop_panels::panel_slot::PanelSlot,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     group_indicators::{
@@ -30,7 +30,7 @@ use crate::{
         hover_card_content::HoverCardContent,
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
-    widgets::shell_layer_appearance::LayerAppearance,
+    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 const BADGE_SCALE: f32 = 0.6;

@@ -13,12 +13,12 @@ use crate::{
         group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    panel_menus::agenda_menu::location_group::estimate_indicator::deciding_source_glyph,
-    widgets::{
-        localized_quantities::{DisplayUnit, Quantity},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_quantities::{DisplayUnit, Quantity},
+    panel_menus::agenda_menu::location_group::estimate_indicator::deciding_source_glyph,
 };
 
 const OPENSTREETMAP_ZOOM: u8 = 15;

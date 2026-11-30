@@ -12,14 +12,13 @@ use sottomano_desktop_sources::SnapshotSource;
 use sottomano_toml_config::severity::Severity;
 
 use self::hover_card_source_delivery::{SectionSource, SourceDelivery};
-use crate::{
-    hover_cards::{PopupMessage, PressAction, hover_card_content::HoverCardContent},
-    widgets::{
-        keyed_record_table::{
-            ColumnHeading, TableColumns, TableRecord, column_record_table, grouped_record_table,
-        },
-        value_cells::{LabeledValue, ValueCell},
+use crate::hover_cards::{
+    PopupMessage, PressAction,
+    hover_card_content::HoverCardContent,
+    keyed_record_table::{
+        ColumnHeading, TableColumns, TableRecord, column_record_table, grouped_record_table,
     },
+    value_cells::{LabeledValue, ValueCell},
 };
 
 pub type SectionTable = GroupedTable<'static, ValueCell, Severity>;

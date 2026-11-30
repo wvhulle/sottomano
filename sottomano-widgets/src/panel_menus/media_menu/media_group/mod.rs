@@ -19,19 +19,17 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::{
+        app_window_focus::AppWindowFocus,
         indicator_group_content::{
             GroupEvent, IndicatorGroupContent, IndicatorGroupExpansion,
             IndicatorGroupExpansionMessage,
         },
         indicator_group_identity::IndicatorGroupTitle,
-    },
-    icon_catalog::icon_handle::IconHandle,
-    widgets::{
-        app_window_focus::AppWindowFocus,
         subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     },
+    icon_catalog::icon_handle::IconHandle,
 };
 
 mod lyrics_indicator;

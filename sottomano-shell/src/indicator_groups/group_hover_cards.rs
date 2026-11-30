@@ -6,7 +6,7 @@ use sottomano_widgets::{
         CardHeader, HoverTarget, PressAction,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},
     },
-    output_windows::{OutputWindows, WindowTarget},
+    window_list::{OutputWindows, WindowTarget},
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
 };
 

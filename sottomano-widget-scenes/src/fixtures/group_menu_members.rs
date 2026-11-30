@@ -1,4 +1,4 @@
-use sottomano_widgets::clock::Clock;
+use sottomano_widgets::background_runtime::clock::Clock;
 
 use crate::{
     fixtures::{

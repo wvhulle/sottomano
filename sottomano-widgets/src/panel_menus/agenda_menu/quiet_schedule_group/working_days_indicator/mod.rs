@@ -13,8 +13,10 @@ use crate::{
         indicator_group_content::GroupEvent,
         toggle_control::SwitchPresses,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 const WORKING_DAY_PRESSES: SwitchPresses = SwitchPresses {

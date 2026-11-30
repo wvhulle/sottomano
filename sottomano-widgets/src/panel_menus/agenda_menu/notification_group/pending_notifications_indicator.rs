@@ -5,9 +5,12 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
     panel_menus::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
 };
 
 #[derive(Clone, Copy)]

@@ -11,18 +11,18 @@ use sottomano_desktop_sources::login_session_presence::{
 };
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        ongoing_toast::moment_text,
     },
+    notification_toasts::ongoing_toast::moment_text,
 };
 
 #[cfg(test)]

@@ -30,14 +30,16 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table, headed_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table, headed_table},
+        keyed_record_table::TableRecord,
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
+    notification_toasts::ongoing_toast::SeverityToast,
     panel_menus::hardware_menu::power_group::{
         estimate_columns::{ESTIMATE_HEADINGS, Forecast, Unforecastable},
         sample_spacing::SampleSpacing,
-    },
-    widgets::{
-        keyed_record_table::TableRecord, localized_quantities::Quantity,
-        ongoing_toast::SeverityToast, value_cells::LabeledValue,
     },
 };
 

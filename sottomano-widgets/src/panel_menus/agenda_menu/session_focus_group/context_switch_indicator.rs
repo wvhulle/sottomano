@@ -6,17 +6,17 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::SessionFocusGroup;
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::{
-        localized_quantities::{DisplayUnit, Quantity},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_quantities::{DisplayUnit, Quantity},
 };
 
 pub struct ContextSwitchRate<'view> {

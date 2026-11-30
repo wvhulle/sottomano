@@ -6,11 +6,13 @@ use sottomano_desktop_sources::network_connectivity::{
 use super::MobileModemsGroup;
 use crate::{
     group_indicators::group_indicator::GroupIndicator,
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
     panel_menus::network_menu::interface_address_sections::{
         AddressFamily, InterfaceAddressIndicator,
     },
-    widgets::value_cells::LabeledValue,
 };
 
 #[must_use]

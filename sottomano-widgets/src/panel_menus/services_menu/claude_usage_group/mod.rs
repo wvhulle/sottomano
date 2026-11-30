@@ -23,8 +23,10 @@ use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use self::usage_windows_indicator::claude_usage_windows_indicator;
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
@@ -36,10 +38,9 @@ use crate::{
             IndicatorListing,
         },
         indicator_group_identity::IndicatorGroupFamily,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
-    },
+    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

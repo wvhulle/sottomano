@@ -16,7 +16,7 @@ use sottomano_desktop_sources::{
     },
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     panel_menus::gaming_menu::{
         GamingMenu,

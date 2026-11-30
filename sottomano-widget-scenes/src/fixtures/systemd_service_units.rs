@@ -8,7 +8,7 @@ use sottomano_desktop_sources::{
         service_commands::{ServiceAccount, ServiceCommand, ServiceCommands},
     },
 };
-use sottomano_widgets::widgets::discovered_systemd_services::ScopedServiceCommands;
+use sottomano_widgets::panel_menus::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
 
 pub struct ShownService<'fixture> {
     pub unit: &'fixture str,

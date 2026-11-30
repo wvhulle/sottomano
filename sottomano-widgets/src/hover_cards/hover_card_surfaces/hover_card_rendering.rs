@@ -10,7 +10,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{HoverCardHost, PopupSlot};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     hover_cards::{
         HoverCardMessage, HoverTarget, PopupKind, PopupMessage,
         anchored_popup::{PopupMorph, PopupSurface, PressCatcher, anchored_popup},
@@ -19,7 +19,7 @@ use crate::{
         hover_card_transition::{CardRetention, ShownTarget},
     },
     icon_catalog::window_icons::WindowAssets,
-    widgets::shell_layer_appearance::LayerAppearance,
+    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 pub struct CascadingMenu<'view, Message> {

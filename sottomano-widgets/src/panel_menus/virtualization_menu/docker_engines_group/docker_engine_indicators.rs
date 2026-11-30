@@ -10,11 +10,13 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, SectionWidget, dictionary_table},
+        value_cells::LabeledValue,
+    },
     panel_menus::virtualization_menu::engine_container_indicators::{
         engine_container_name, engine_failure_label,
     },
-    widgets::value_cells::LabeledValue,
 };
 
 pub(super) struct UnreadableEngineIndicator<'view> {

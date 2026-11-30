@@ -7,7 +7,7 @@ use sottomano_desktop_sources::{
     systemd_units_journal::graphical_session_target::{DesktopName, GraphicalSession, Xwayland},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::session_menu::login_session_group::{
         LoginSessionGroup, LoginSessionInteraction, LoginSessionMessage,
     },

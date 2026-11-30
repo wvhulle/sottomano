@@ -11,8 +11,7 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::event_sounds::PresenceSounds;
 
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{
@@ -23,11 +22,11 @@ use crate::{
             IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle,
         },
         indicator_group_interaction::IndicatorGroupInteraction,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::{
+    notification_toasts::{
         membership_changes::{MemberBaseline, membership_changes},
         shell_notice::{GroupUpdate, ShellNotice},
-        subscribed_snapshot::SubscribedSnapshot,
     },
 };
 

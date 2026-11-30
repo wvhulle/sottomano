@@ -14,7 +14,7 @@ use super::{
     MediaMessage, PlayerInteraction, PlayerSession, lifted_to_player, player_fallback_message,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::{GroupIndicator, IndicatorValue},
@@ -174,7 +174,7 @@ mod tests {
     use zbus::zvariant::{ObjectPath, OwnedObjectPath};
 
     use super::*;
-    use crate::clock::Clock;
+    use crate::background_runtime::clock::Clock;
 
     fn track(path: &str) -> SeekMode {
         SeekMode::Absolute(OwnedObjectPath::from(ObjectPath::try_from(path).unwrap()))

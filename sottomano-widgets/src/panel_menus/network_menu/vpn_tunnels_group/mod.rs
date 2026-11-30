@@ -12,8 +12,10 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    background_work::{first_delivery, logged_failure_task, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, logged_failure_task, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -23,11 +25,10 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
-    },
+    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
 };
 
 mod vpn_connection_indicator;

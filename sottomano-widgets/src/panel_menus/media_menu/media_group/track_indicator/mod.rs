@@ -27,13 +27,14 @@ use crate::{
         group_indicator::{GroupIndicator, IndicatorValue},
         indicator_drawing::{IndicatorIcon, ReadoutGauge},
         indicator_state::{IndicatorState, IndicatorStateTint},
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    icon_catalog::icon_handle::IconHandle,
-    widgets::{
-        subscribed_snapshot::SubscribedSnapshot, text::resolved_font_faces,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
+    icon_catalog::icon_handle::IconHandle,
+    shell_theme::themed_text::resolved_font_faces,
 };
 
 fn playback_state(media: &Media) -> IndicatorState {

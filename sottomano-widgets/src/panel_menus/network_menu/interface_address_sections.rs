@@ -11,9 +11,12 @@ use uom::si::f64::InformationRate;
 use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{group_indicator::GroupIndicator, indicator_state::IndicatorState},
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
     panel_menus::network_menu::echo_probe_window_rows::probe_window_section,
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

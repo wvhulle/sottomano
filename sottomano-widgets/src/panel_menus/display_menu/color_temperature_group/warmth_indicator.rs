@@ -3,8 +3,10 @@ use sottomano_toml_config::Config;
 use super::{ColorTemperatureBusRequest, ColorTemperatureGroup, ColorTemperatureInteraction};
 use crate::{
     group_indicators::group_indicator::GroupIndicator,
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 impl ColorTemperatureGroup {

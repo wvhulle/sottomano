@@ -5,13 +5,13 @@ use sottomano_desktop_sources::steam_client_files::steam_content_activity::{
 
 use super::opens_downloads;
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
         indicator_state::IndicatorState,
     },
-    widgets::localized_durations::duration_text,
+    localized_text::localized_durations::duration_text,
 };
 
 pub(super) fn waiting_indicator(

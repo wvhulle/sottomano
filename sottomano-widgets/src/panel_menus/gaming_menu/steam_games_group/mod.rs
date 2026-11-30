@@ -34,8 +34,10 @@ use self::{
     steam_tool_indicator::tools_group,
 };
 use crate::{
-    background_work::{logged_failure_task, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{logged_failure_task, snapshot_subscription},
+        clock::Clock,
+    },
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::IndicatorIcon,
@@ -46,11 +48,10 @@ use crate::{
         indicator_group_identity::{
             IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle,
         },
+        subscribed_snapshot::SubscribedSnapshot,
     },
+    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
-    },
 };
 
 fn steam_game_icon_request(app_id: SteamAppId) -> IconRequest {

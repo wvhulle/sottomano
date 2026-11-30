@@ -11,15 +11,15 @@ use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_desktop_sources::desktop_windows_apps::workspace_window_snapshot;
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::{
-    background_work::compositor_request,
-    desktop_panels::panel_slot_drag::{DragMessage, PanelSlotContext, SlotClick},
-    panel_menus::settings_menu::sidebar_settings_group::WorkspacesPlacement,
-    widgets::{
+    background_runtime::background_work::compositor_request,
+    desktop_panels::{
+        panel_slot_drag::{DragMessage, PanelSlotContext, SlotClick},
         pointer_drag,
         pointer_drag::{
             ActiveDrag, DragOutcome, DragTransition, DragView, DraggedPanelSlot, PointerDrag,
         },
     },
+    panel_menus::settings_menu::sidebar_settings_group::WorkspacesPlacement,
     workspace_switcher::empty_workspace_folding::shown_workspaces,
 };
 use tokio::time::sleep;

@@ -8,12 +8,8 @@ mod storage_interaction_conversions;
 use strum::IntoStaticStr;
 
 use crate::{
-    cascading_menus::{
-        app_launcher_menu::AppLauncherMessage, window_menu_bar::WindowMenuBarInteraction,
-    },
     group_indicators::indicator_group_content::IndicatorGroupExpansionMessage,
     group_menus::group_menu_state::GroupMenuMessage,
-    output_windows::OutputWindowsInteraction,
     panel_menus::{
         agenda_menu::{
             clock_group::ClockInteraction,
@@ -23,6 +19,7 @@ use crate::{
             session_focus_group::SessionFocusMessage,
             weather_group::{WeatherBusRequest, WeatherInteraction},
         },
+        app_launcher_menu::AppLauncherMessage,
         display_menu::{
             color_temperature_group::{ColorTemperatureBusRequest, ColorTemperatureInteraction},
             dark_mode_group::DarkModeInteraction,
@@ -95,7 +92,9 @@ use crate::{
             vmware_machines_group::VmwareMachinesInteraction,
             waydroid_container_group::WaydroidContainerInteraction,
         },
+        window_menu_bar::WindowMenuBarInteraction,
     },
+    window_list::OutputWindowsInteraction,
 };
 
 #[derive(Debug, Clone, IntoStaticStr)]

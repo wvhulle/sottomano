@@ -19,7 +19,7 @@ use crate::{
         SatelliteBlur, satellite_with_regions,
     },
     hover_cards::hover_card_surfaces::SWITCH_INTENT,
-    widgets::{shell_layer_appearance::LayerAppearance, text::resolved_text_face},
+    shell_theme::{shell_layer_appearance::LayerAppearance, themed_text::resolved_text_face},
 };
 
 pub(crate) fn menu_metrics(config: &Config) -> MenuRowMetrics {

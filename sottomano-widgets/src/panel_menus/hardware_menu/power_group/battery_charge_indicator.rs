@@ -12,9 +12,12 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
     panel_menus::hardware_menu::power_group::charger_connection::ChargerConnection,
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
 };
 
 pub const CHARGE_INDICATOR_NAME: &str = "Charge";

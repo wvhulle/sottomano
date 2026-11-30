@@ -28,12 +28,10 @@ use crate::{
             dictionary_table,
             hover_card_figure_payloads::{ChipletCells, ControllerCallouts, WorkspacePreview},
         },
-    },
-    output_windows::process_tree::{Folding, ProcessTree},
-    widgets::{
-        text::{column_heading, panel_text},
         value_cells::{ValueCell, ValueCellPressMessages, ValueCellView},
     },
+    shell_theme::themed_text::{column_heading, panel_text},
+    window_list::process_tree::{Folding, ProcessTree},
     workspace_switcher::workspace_preview::WorkspaceSchematic,
 };
 

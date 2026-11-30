@@ -13,10 +13,12 @@ use crate::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_quantities::Quantity, ongoing_toast::SeverityToast, value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::Quantity,
+    notification_toasts::ongoing_toast::SeverityToast,
 };
 
 const BTRFS_UNALLOCATED_WARN: ByteSize = ByteSize::gib(1);

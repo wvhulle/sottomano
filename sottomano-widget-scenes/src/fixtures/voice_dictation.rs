@@ -17,7 +17,7 @@ use sottomano_desktop_sources::{
 };
 use sottomano_toml_config::event_sounds::DictationSounds;
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::unit_switch::UnitSwitchMessage,
     panel_menus::media_menu::voice_dictation_group::{
         VoiceDictationGroup, VoiceDictationInteraction, VoiceDictationMessage,

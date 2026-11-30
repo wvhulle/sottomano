@@ -16,8 +16,10 @@ use self::{
     waiting_indicator::{hidden_entries_indicator, waiting_indicator},
 };
 use crate::{
-    background_work::{logged_failure_task, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{logged_failure_task, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -26,8 +28,8 @@ use crate::{
             IndicatorListing,
         },
         indicator_group_identity::IndicatorGroupFamily,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 const SHOWN_WAITING_ENTRIES: usize = 4;

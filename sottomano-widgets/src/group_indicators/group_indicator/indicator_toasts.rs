@@ -5,7 +5,7 @@ use sottomano_toml_config::severity::Severity;
 
 use super::{DescribeCard, GroupIndicator};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::{
         indicator_group_content::GroupToastRequests,
         indicator_group_identity::IndicatorGroupIdentity,
@@ -13,7 +13,7 @@ use crate::{
     },
     group_menus::group_menu_state::AlertPromotion,
     hover_cards::hover_card_body::Section,
-    widgets::ongoing_toast::{
+    notification_toasts::ongoing_toast::{
         OngoingToast, OngoingToastActionButton, RowNotice, quota_pace_alert_severity,
     },
 };

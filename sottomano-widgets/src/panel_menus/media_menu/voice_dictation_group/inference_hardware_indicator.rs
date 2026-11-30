@@ -8,8 +8,10 @@ use crate::{
         simple_icons::SimpleIcon,
     },
     group_indicators::{group_indicator::GroupIndicator, indicator_state::IndicatorState},
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 impl From<&DictationEngine> for InferenceDevice {
@@ -106,7 +108,7 @@ impl VoiceDictationGroup {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::widgets::value_cells::ValueCell;
+    use crate::hover_cards::value_cells::ValueCell;
 
     fn engine_on(compute_device: &str, compute_device_name: &str) -> DictationEngine {
         DictationEngine {

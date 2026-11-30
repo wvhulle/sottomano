@@ -17,12 +17,14 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_quantities::Quantity, subscribed_snapshot::SubscribedSnapshot,
-        value_cells::LabeledValue, vendor_logo::VendorLogo,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+        vendor_logo::VendorLogo,
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 pub(super) const GPU_LOAD_GLYPH: Phosphor = Phosphor::GraphicsCard(Weight::Regular);

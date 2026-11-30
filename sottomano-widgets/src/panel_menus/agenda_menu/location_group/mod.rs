@@ -10,8 +10,10 @@ use situo_client::{LocationRequest, LocationRequests};
 use sottomano_desktop_sources::{SnapshotDelivery, weather::situo_location_fix::Location};
 
 use crate::{
-    background_work::{logged_failure_task, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{logged_failure_task, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -23,8 +25,8 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 const LOCATION_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::MapPin(Weight::Regular));

@@ -1,11 +1,17 @@
 pub mod anchored_popup;
 pub mod core_grid;
+pub mod hardware_identity_sections;
 pub mod hover_area;
 pub mod hover_card_body;
 pub mod hover_card_content;
 pub mod hover_card_surfaces;
 pub mod hover_card_transition;
+pub mod hover_fetched_snapshot;
+pub mod input_report_sections;
+pub mod keyed_record_table;
 pub mod laid_out_anchors;
+pub mod value_cells;
+pub mod vendor_logo;
 use std::borrow::Cow;
 
 use corredo::transitions::ExpansionState;
@@ -21,7 +27,7 @@ use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
     group_menus::group_menu_state::{GroupMenuPin, GroupMenuTopic, PanelPin},
-    output_windows::{OutputWindowsInteraction, WindowTarget},
+    window_list::{OutputWindowsInteraction, WindowTarget},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

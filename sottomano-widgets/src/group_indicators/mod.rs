@@ -1,3 +1,4 @@
+pub mod app_window_focus;
 pub mod gauge;
 pub mod group_indicator;
 pub mod indicator_drawing;
@@ -9,8 +10,6 @@ pub mod indicator_state;
 pub mod indicator_toggle_switch;
 pub(crate) mod process_usage_cells;
 pub mod slider_control;
-pub mod snapshot_absence;
-pub(crate) mod sqlite_singleton_flag;
-pub mod terminal_command;
+pub mod subscribed_snapshot;
 pub mod toggle_control;
 pub mod unit_switch;

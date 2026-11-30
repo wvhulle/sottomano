@@ -1,11 +1,9 @@
 use super::{GroupCollapsing, PanelGroupFraming};
 use crate::{
+    background_runtime::sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
     glyph_icons::phosphor::{Phosphor, Weight},
-    group_indicators::{
-        sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
-        toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
-    },
-    output_windows::{WindowRowLayout, WindowTitleLength},
+    group_indicators::toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
+    window_list::{WindowRowLayout, WindowTitleLength},
 };
 
 impl From<PanelGroupFraming> for SwitchPosition {

@@ -6,8 +6,8 @@ use sottomano_compositor_model::compositor_styling_model::StyledSurface;
 use sottomano_compositors::compositor_connection;
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::{
+    background_runtime::layer_surfaces::{base_settings, input_regions},
     hover_cards::hover_card_surfaces::HoverCardPresence,
-    layer_surfaces::{base_settings, input_regions},
 };
 
 use crate::{

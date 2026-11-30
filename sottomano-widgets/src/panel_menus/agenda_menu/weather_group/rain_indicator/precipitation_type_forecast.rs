@@ -41,7 +41,7 @@ mod tests {
     use uom::si::f64::Velocity;
 
     use super::*;
-    use crate::clock::Clock;
+    use crate::background_runtime::clock::Clock;
 
     fn quarter(starts_at: DateTime<Utc>, condition: WeatherCondition) -> ModelQuarterHour {
         ModelQuarterHour {

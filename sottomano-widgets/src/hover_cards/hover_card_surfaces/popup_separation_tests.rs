@@ -3,9 +3,8 @@ use sottomano_toml_config::screen_edges::Position;
 
 use super::{HIDE_GRACE, HideDue, HoverCardHost};
 use crate::{
-    clock::Clock,
+    background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
     hover_cards::{HoverCardMessage, HoverTarget, PopupKind},
-    layer_surfaces::PanelEdge,
 };
 
 fn top_edge() -> PanelEdge {

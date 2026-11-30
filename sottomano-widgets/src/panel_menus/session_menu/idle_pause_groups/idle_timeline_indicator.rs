@@ -16,8 +16,10 @@ use super::{
     pause_group_elements::pause_glyph,
 };
 use crate::{
-    clock::Clock,
-    widgets::{localized_durations::duration_text, localized_timeline_text::LocalizedTimelineText},
+    background_runtime::clock::Clock,
+    localized_text::{
+        localized_durations::duration_text, localized_timeline_text::LocalizedTimelineText,
+    },
 };
 
 const EMPTY_CHAIN_SPAN: Duration = Duration::from_hours(1);

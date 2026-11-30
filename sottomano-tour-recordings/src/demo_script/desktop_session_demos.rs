@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use sottomano_widget_scenes::{scenes::desktop_session_scenes, script_steps::Step};
-use sottomano_widgets::{hover_cards::HoverTarget, output_windows::WindowTarget};
+use sottomano_widgets::{hover_cards::HoverTarget, window_list::WindowTarget};
 
 use crate::demo_script::Demo;
 

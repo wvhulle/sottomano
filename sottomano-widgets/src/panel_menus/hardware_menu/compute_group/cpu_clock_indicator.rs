@@ -19,11 +19,12 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, localized_quantities::Quantity,
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_fetched_snapshot::HoverFetchedSnapshot,
         value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 const CPU_CLOCK_GLYPH: Phosphor = Phosphor::WaveSine(Weight::Regular);

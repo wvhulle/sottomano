@@ -5,8 +5,10 @@ use super::SteamGamesInteraction;
 use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{group_indicator::GroupIndicator, indicator_state::IndicatorState},
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::{LabeledValue, ValueCell},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
 };
 
 const PCGAMINGWIKI_APPID_REDIRECT: &str = "https://www.pcgamingwiki.com/api/appid.php";

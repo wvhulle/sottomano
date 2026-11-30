@@ -11,7 +11,7 @@ use sottomano_desktop_sources::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::apptainer_containers_group::{
         ApptainerContainersGroup, ApptainerContainersMessage,
     },

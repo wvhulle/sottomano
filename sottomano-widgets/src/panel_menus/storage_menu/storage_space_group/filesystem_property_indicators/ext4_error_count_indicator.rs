@@ -8,8 +8,11 @@ use crate::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
 };
 
 const ERROR_MOMENT_FORMAT: &str = "%Y-%m-%d %H:%M UTC";

@@ -10,8 +10,7 @@ use sottomano_desktop_sources::{
 };
 
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -21,12 +20,12 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPresses,
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        subscribed_snapshot::SubscribedSnapshot,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
 };

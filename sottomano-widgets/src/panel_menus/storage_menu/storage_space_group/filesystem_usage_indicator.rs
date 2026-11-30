@@ -13,12 +13,12 @@ use crate::{
         gauge::percent_fill, group_indicator::GroupIndicator, indicator_drawing::ReadoutGauge,
         indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, SeverityToast},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::Quantity,
+    notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
 };
 
 const FREE_WARN: ByteSize = ByteSize::gb(100);

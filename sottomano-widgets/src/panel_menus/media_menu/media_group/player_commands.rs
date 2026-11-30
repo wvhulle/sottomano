@@ -9,7 +9,7 @@ use sottomano_desktop_sources::{
 };
 
 use super::{Action, MediaMessage, PlayerInteraction, player_fallback_message};
-use crate::widgets::app_window_focus::AppWindowFocus;
+use crate::group_indicators::app_window_focus::AppWindowFocus;
 
 pub(super) fn raise(media: &Media) -> Action {
     let OwnerProcess::Identified(pid) = media.owner else {

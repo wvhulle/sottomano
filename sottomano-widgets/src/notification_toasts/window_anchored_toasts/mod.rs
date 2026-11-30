@@ -28,8 +28,10 @@ use super::{
 };
 use crate::{
     desktop_panels::region_reporter::{PointerInput, RegionRoles},
-    notification_toasts::toast_messages::NotificationMessage,
-    widgets::{shell_layer_appearance::LayerAppearance, typing_under_cards::CardBackgroundFade},
+    notification_toasts::{
+        toast_messages::NotificationMessage, typing_under_cards::CardBackgroundFade,
+    },
+    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 impl<'view> WindowAnchoredToasts<'view> {

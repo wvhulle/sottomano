@@ -6,7 +6,7 @@ use super::{
     quiet_window::{QuietPhase, QuietScheduleAdherence},
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -14,11 +14,11 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_time::LocalizedTimeFormat,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_time::LocalizedTimeFormat,
 };
 
 impl QuietScheduleGroup {

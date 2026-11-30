@@ -21,7 +21,7 @@ use sottomano_desktop_sources::desktop_windows_apps::{
 };
 use sottomano_widgets::{
     icon_catalog::favicons::Favicons,
-    output_windows::{OutputWindows, WindowRowLayout},
+    window_list::{OutputWindows, WindowRowLayout},
 };
 
 use crate::{

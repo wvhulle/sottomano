@@ -6,7 +6,7 @@ use corredo::value_controls::{
 use iced::Task;
 
 use super::{Action, ControlMessage, ControlWriteFailure, SliderControl, SliderLevelAnnouncing};
-use crate::widgets::announced_change::LevelChangeOrigin;
+use crate::notification_toasts::announced_change::LevelChangeOrigin;
 
 impl ControlMessage {
     pub fn commit<WriteError: Error + Send + Sync + 'static>(

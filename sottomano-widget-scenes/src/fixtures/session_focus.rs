@@ -7,7 +7,8 @@ use sottomano_desktop_sources::login_session_presence::{
 };
 use sottomano_toml_config::Config;
 use sottomano_widgets::{
-    clock::Clock, panel_menus::agenda_menu::session_focus_group::SessionFocusGroup,
+    background_runtime::clock::Clock,
+    panel_menus::agenda_menu::session_focus_group::SessionFocusGroup,
 };
 
 use crate::showcased_group::ShowcasedGroup;

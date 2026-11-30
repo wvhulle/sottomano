@@ -9,11 +9,12 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     desktop_panels::{
+        panel_screen_edge::panel_edge,
         region_reporter::{BackdropBlur, PointerInput, RegionRoles, report_input_across_except},
         region_translation::translated_regions,
     },
     hover_cards::hover_card_transition::ShownTarget,
-    widgets::{screen_edge::panel_edge, shell_layer_appearance::LayerAppearance},
+    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -133,9 +134,9 @@ mod tests {
         OutsidePress, PopupMorph, PopupRendering, PopupSurface, PressCatcher, anchored_popup,
     };
     use crate::{
-        clock::Clock,
+        background_runtime::clock::Clock,
         hover_cards::{HoverTarget, hover_card_transition::ShownTarget},
-        widgets::shell_layer_appearance::ShellLayer,
+        shell_theme::shell_layer_appearance::ShellLayer,
     };
 
     #[derive(Debug, Clone, PartialEq, Eq)]

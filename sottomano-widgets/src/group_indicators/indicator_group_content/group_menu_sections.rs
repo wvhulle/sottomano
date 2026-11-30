@@ -3,7 +3,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{GroupEvent, IndicatorGroupContent, group_panel_view::fixed_view};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_menus::{
         group_menu_state::{GroupMenuState, GroupMenuTopic, IndicatorPin},
         menu_rows::group_menu_entries::GroupMenuEntry,

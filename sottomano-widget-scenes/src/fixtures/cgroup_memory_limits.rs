@@ -10,7 +10,7 @@ use sottomano_desktop_sources::{
     },
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::cgroup_memory_limits_group::{
         CgroupMemoryLimitsGroup, CgroupMemoryLimitsMessage,
     },

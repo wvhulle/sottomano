@@ -22,8 +22,10 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -34,9 +36,9 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
         slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
+        subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
         toggle_control::{ToggleControl, ToggleMessage},
     },
-    widgets::subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
 };
 
 const PERCENT: RangeInclusive<f32> = 0.0..=100.0;

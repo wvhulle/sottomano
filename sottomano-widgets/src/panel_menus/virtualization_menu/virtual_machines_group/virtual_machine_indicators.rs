@@ -9,7 +9,7 @@ use sottomano_desktop_sources::qemu_virtual_machines::{
 };
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -17,8 +17,10 @@ use crate::{
         indicator_state::IndicatorState,
         process_usage_cells::{approximate_memory_text, cpu_share_quantity, uptime_entry},
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 fn origin_text(origin: &VirtualMachineOrigin) -> Cow<'static, str> {

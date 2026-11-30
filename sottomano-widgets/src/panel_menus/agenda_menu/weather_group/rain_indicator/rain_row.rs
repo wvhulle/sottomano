@@ -5,7 +5,7 @@ use super::{
     precipitation_model_hover_card, rain_hover_card,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::{
         group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
     },

@@ -13,11 +13,11 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_quantities::{DisplayUnit, Quantity},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::{DisplayUnit, Quantity},
 };
 
 struct ConcentrationThresholds {

@@ -32,7 +32,7 @@ use crate::{
     icon_catalog::drawable_icon_catalog::{
         DrawableIcon, DrawableIconSources, IconCatalog, IconFreshness,
     },
-    widgets::shared_metrics::ACCENT_STROKE_PX,
+    shell_theme::stroke_metrics::ACCENT_STROKE_PX,
 };
 
 const UNIDENTIFIED_APP_ICON: &str = "application-x-executable";

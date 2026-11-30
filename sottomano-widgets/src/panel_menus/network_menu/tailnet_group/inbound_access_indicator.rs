@@ -9,8 +9,10 @@ use super::{TailnetGroup, TailnetInteraction};
 use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{group_indicator::GroupIndicator, indicator_state::IndicatorState},
-    hover_cards::hover_card_body::{Section, SectionWidget, headed_table},
-    widgets::keyed_record_table::{ColumnHeading, TableRecord},
+    hover_cards::{
+        hover_card_body::{Section, SectionWidget, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+    },
 };
 
 pub(super) struct InboundAccessIndicator;

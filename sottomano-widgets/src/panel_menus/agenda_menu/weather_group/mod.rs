@@ -29,17 +29,19 @@ use sottomano_desktop_sources::{
 };
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
+        subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 const WEATHER_GLYPH: Phosphor = Phosphor::CloudSun(Weight::Regular);

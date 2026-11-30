@@ -5,14 +5,14 @@ use sottomano_desktop_sources::desktop_windows_apps::desktop_entry_app_catalog::
     AppCategory, AppDescription, LaunchSurface, LaunchableApp, OpenAppWindows,
 };
 use sottomano_widgets::{
-    cascading_menus::app_launcher_menu::{
+    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::app_launcher_menu::{
         AppLauncherMenu, AppLauncherMessage,
         app_ranking::{
             AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps,
             WorkspaceWindowPresence,
         },
     },
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
 };
 
 use crate::{

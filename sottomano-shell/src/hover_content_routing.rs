@@ -4,9 +4,6 @@ use corredo::popovers::{
 };
 use iced::Element;
 use sottomano_widgets::{
-    cascading_menus::{
-        app_launcher_menu::AppLauncherMessage, window_menu_bar::WindowMenuBarInteraction,
-    },
     group_indicators::{
         indicator_group_content::GroupEvent,
         indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
@@ -22,8 +19,9 @@ use sottomano_widgets::{
     },
     icon_catalog::window_icons::WindowAssets,
     panel_menus::{
-        session_menu::tray_group::TrayMessage,
+        app_launcher_menu::AppLauncherMessage, session_menu::tray_group::TrayMessage,
         session_power_menu::session_power_group::SessionMessage,
+        window_menu_bar::WindowMenuBarInteraction,
     },
 };
 

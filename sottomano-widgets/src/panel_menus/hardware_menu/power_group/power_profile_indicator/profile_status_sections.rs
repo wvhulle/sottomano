@@ -3,12 +3,10 @@ use sottomano_desktop_sources::battery_power_profiles::power_profiles_daemon::{
     PerformanceDegradation, ProfileHold, ProfileStatus,
 };
 
-use crate::{
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        value_cells::LabeledValue,
-    },
+use crate::hover_cards::{
+    hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+    keyed_record_table::{ColumnHeading, TableRecord},
+    value_cells::LabeledValue,
 };
 
 const HOLD_HEADINGS: [ColumnHeading; 2] = [

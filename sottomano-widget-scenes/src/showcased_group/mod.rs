@@ -11,8 +11,7 @@ use sottomano_toml_config::{
     screen_edges::Position,
 };
 use sottomano_widgets::{
-    cascading_menus::{app_launcher_menu::AppLauncherMenu, window_menu_bar::WindowMenuBar},
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::{
         group_indicator::HoverFetch, indicator_group_content::IndicatorGroupContent,
     },
@@ -21,12 +20,12 @@ use sottomano_widgets::{
         CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
     },
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    output_windows::WindowInspection,
     panel_menus::{
         agenda_menu::{
             caldav_group::CaldavGroup, location_group::LocationGroup,
             session_focus_group::SessionFocusGroup, weather_group::WeatherGroup,
         },
+        app_launcher_menu::AppLauncherMenu,
         display_menu::{dark_mode_group::DarkModeGroup, wallpaper_group::WallpaperGroup},
         gaming_menu::{GamingMenu, gamepad_group::GamepadGroup},
         hardware_menu::{compute_group::ComputeGroup, memory_board_group::MemoryBoardGroup},
@@ -39,7 +38,10 @@ use sottomano_widgets::{
         session_menu::{
             idle_pause_groups::IdlePauseGroups, login_session_group::LoginSessionGroup,
         },
-        settings_menu::appearance_presets_group::AppearancePresetsGroup,
+        settings_menu::{
+            appearance_presets::{AppearancePreset, ShellAppearance},
+            appearance_presets_group::AppearancePresetsGroup,
+        },
         virtualization_menu::{
             apptainer_containers_group::ApptainerContainersGroup,
             cgroup_memory_limits_group::CgroupMemoryLimitsGroup,
@@ -53,11 +55,10 @@ use sottomano_widgets::{
             vmware_machines_group::VmwareMachinesGroup,
             waydroid_container_group::WaydroidContainerGroup,
         },
+        window_menu_bar::WindowMenuBar,
     },
-    widgets::{
-        appearance_presets::{AppearancePreset, ShellAppearance},
-        shell_layer_appearance::LayerAppearance,
-    },
+    shell_theme::shell_layer_appearance::LayerAppearance,
+    window_list::WindowInspection,
 };
 
 use crate::{

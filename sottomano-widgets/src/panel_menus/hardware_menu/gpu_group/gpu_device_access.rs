@@ -5,10 +5,10 @@ use sottomano_desktop_sources::cpu_memory_compute::pci_gpu_samples::{
 
 use super::{gpu_clock_indicator::GpuClockLabel, gpu_temperature_indicator::GpuTemperatureLabel};
 use crate::{
+    background_runtime::snapshot_absence::AbsenceCause,
     group_indicators::{
-        indicator_group_content::IndicatorGroupExpansion, snapshot_absence::AbsenceCause,
+        indicator_group_content::IndicatorGroupExpansion, subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub(super) enum GpuDeviceAccess {

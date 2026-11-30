@@ -12,7 +12,7 @@ use crate::{
         PopupMessage,
         hover_card_body::hover_card_figure_payloads::{PhysicalCoreCells, ThreadCell},
     },
-    widgets::shared_metrics::{OUTLINE_WIDTH_PX, SMALL_CORNER_RADIUS_PX},
+    shell_theme::stroke_metrics::{OUTLINE_WIDTH_PX, SMALL_CORNER_RADIUS_PX},
 };
 
 pub struct CoreCellGrid<'cores> {

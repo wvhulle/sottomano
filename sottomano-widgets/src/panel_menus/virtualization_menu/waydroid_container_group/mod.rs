@@ -15,8 +15,7 @@ use sottomano_desktop_sources::{
 };
 
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -30,12 +29,12 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
     },
     group_menus::group_source_demand::GroupSourceDemand,
     hover_cards::hover_card_body::Section,
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 mod waydroid_status_indicators;

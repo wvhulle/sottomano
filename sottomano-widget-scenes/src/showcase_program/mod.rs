@@ -23,18 +23,20 @@ use sottomano_desktop_sources::{
 };
 use sottomano_toml_config::{Config, Palette, screen_edges::Position};
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, GroupMenuState},
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
     notification_toasts::{
         NotificationLayer, NotificationSettings, toast_messages::NotificationMessage,
     },
-    panel_menus::agenda_menu::notification_group::alert_sound_indicator::AlertSound,
-    widgets::{
-        appearance_presets::ShellAppearance,
+    panel_menus::{
+        agenda_menu::notification_group::alert_sound_indicator::AlertSound,
+        settings_menu::appearance_presets::ShellAppearance,
+    },
+    shell_theme::{
         configured_theme::configured_theme,
-        text::{point_generic_font_families_at, resolved_font_faces},
+        themed_text::{point_generic_font_families_at, resolved_font_faces},
     },
 };
 

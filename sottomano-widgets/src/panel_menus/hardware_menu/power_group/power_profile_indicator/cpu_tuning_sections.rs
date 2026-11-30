@@ -3,12 +3,10 @@ use sottomano_desktop_sources::battery_power_profiles::cpu_tuning_platform_profi
     BoostSetting, CpuTuning, KernelSetting,
 };
 
-use crate::{
-    hover_cards::hover_card_body::{Section, headed_table},
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        value_cells::ValueCell,
-    },
+use crate::hover_cards::{
+    hover_card_body::{Section, headed_table},
+    keyed_record_table::{ColumnHeading, TableRecord},
+    value_cells::ValueCell,
 };
 
 const HEADINGS: [ColumnHeading; 2] = [

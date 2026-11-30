@@ -7,9 +7,11 @@ use sottomano_desktop_sources::{
 
 use super::super::{DEFAULT_ACTION, NotificationLayer, ToastContext, toast_lifecycle::ExitPace};
 use crate::{
-    background_work::compositor_request,
+    background_runtime::{
+        background_work::compositor_request,
+        layer_surfaces::{ActivationTokenOutcome, activation_token_request},
+    },
     hover_cards::PopupMessage,
-    layer_surfaces::{ActivationTokenOutcome, activation_token_request},
     notification_toasts::{ToastLayerHost, toast_messages::NotificationMessage},
 };
 

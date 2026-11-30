@@ -8,7 +8,9 @@ use sottomano_widgets::{
     },
     group_menus::group_menu_state::{GroupMenuMessage, PanelRaise},
     hover_cards::PopupMessage,
-    notification_toasts::{ToastContext, toast_messages::NotificationMessage},
+    notification_toasts::{
+        ToastContext, shell_notice::ShellNotice, toast_messages::NotificationMessage,
+    },
     panel_menus::{
         agenda_menu::{
             notification_group,
@@ -19,7 +21,6 @@ use sottomano_widgets::{
         },
         session_menu::idle_pause_groups::ScreenOffOverride,
     },
-    widgets::shell_notice::ShellNotice,
 };
 
 use crate::{

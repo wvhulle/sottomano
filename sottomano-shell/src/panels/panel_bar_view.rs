@@ -25,7 +25,7 @@ use sottomano_widgets::{
             panel_settings_group::PanelGroupFraming, sidebar_settings_group::WorkspacesPlacement,
         },
     },
-    widgets::configured_scroll::configured_scroll,
+    shell_theme::configured_scroll::configured_scroll,
     workspace_switcher::inline_strip,
 };
 

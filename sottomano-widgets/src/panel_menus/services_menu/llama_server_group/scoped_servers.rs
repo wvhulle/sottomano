@@ -17,15 +17,14 @@ use super::{
     slot_occupancy_indicator::SlotOccupancy,
 };
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     group_indicators::{
         group_indicator::GroupIndicator,
+        subscribed_snapshot::SubscribedSnapshot,
         unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        subscribed_snapshot::SubscribedSnapshot,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
 };

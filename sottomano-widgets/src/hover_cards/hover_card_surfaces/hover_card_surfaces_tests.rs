@@ -17,13 +17,12 @@ use sottomano_toml_config::screen_edges::Position;
 
 use super::{ExpansionState, HIDE_GRACE, HideDue, HideSchedule, HoverCardHost, KeyboardGrab};
 use crate::{
-    clock::Clock,
+    background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
     hover_cards::{
         AnchorVisibility, HoverCardMessage, HoverTarget, PointerPresence, PopupKind, WidgetAnchor,
         hover_card_surfaces::HoverEffect, hover_card_transition::CardRetention,
         laid_out_anchors::WidgetLiveness,
     },
-    layer_surfaces::PanelEdge,
 };
 
 #[expect(

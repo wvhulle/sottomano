@@ -8,8 +8,10 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 pub(super) fn block_filesystem_discovery_indicator(

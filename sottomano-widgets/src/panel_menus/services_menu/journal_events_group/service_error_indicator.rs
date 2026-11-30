@@ -14,14 +14,14 @@ use crate::{
         indicator_drawing::ReadoutBadge,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, headed_table},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    localized_text::localized_time::LocalizedTimeFormat,
     panel_menus::services_menu::journal_events_group::{
         JournalScopeGroup, MESSAGE_CAP, shown_while_alerting,
-    },
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        localized_time::LocalizedTimeFormat,
-        value_cells::ValueCell,
     },
 };
 

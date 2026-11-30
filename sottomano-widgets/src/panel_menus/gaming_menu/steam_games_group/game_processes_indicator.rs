@@ -6,8 +6,10 @@ use crate::{
         group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 pub(super) fn game_processes_indicator(running_game: &RunningSteamGame) -> GroupIndicator<'_> {

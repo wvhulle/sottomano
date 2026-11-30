@@ -9,7 +9,7 @@ use super::{
     MENU_SOURCE_LINGER, NestedMenuAction, OpenGroupMenu, PanelPin, PanelPinDuration, PanelRaise,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator, indicator_group_identity::IndicatorGroupInstance,

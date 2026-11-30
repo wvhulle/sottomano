@@ -11,7 +11,7 @@ use crate::{
         toggle_control::SwitchPresses,
     },
     hover_cards::{MouseGesture, PressAction},
-    widgets::text::{resolved_font_faces, resolved_text_face},
+    shell_theme::themed_text::{resolved_font_faces, resolved_text_face},
 };
 
 impl From<DaySelection> for IndicatorState {

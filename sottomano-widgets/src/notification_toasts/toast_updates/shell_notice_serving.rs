@@ -7,7 +7,7 @@ use super::super::{
     NotificationLayer, ToastContext,
     toast_lifecycle::{BodyClick, EventSource, ToastContent, ToastKind},
 };
-use crate::{notification_toasts::ToastLayerHost, widgets::shell_notice::ShellNotice};
+use crate::notification_toasts::{ToastLayerHost, shell_notice::ShellNotice};
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     pub fn show_shell_notices(

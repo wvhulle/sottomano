@@ -8,7 +8,10 @@ use sottomano_toml_config::Config;
 use self::{
     audio_group::AudioGroup, media_group::MediaGroup, voice_dictation_group::VoiceDictationGroup,
 };
-use crate::{clock::Clock, group_indicators::indicator_group_content::IndicatorGroupContent};
+use crate::{
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_content::IndicatorGroupContent,
+};
 
 #[derive(Default)]
 pub struct MediaMenu {

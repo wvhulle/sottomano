@@ -1,5 +1,6 @@
 mod chain_settings;
 mod chain_stage_indicator;
+pub mod idle_notify_ladder;
 mod idle_timeline_indicator;
 mod pause_blocker_indicators;
 mod pause_group_elements;
@@ -48,20 +49,17 @@ pub use self::{
     stage_schedule_cards::ScreenOffOverride,
 };
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     group_indicators::{
         indicator_group_content::{
             ExpansionChange, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
         slider_control::ControlMessage,
-    },
-    widgets::{
-        idle::{
-            ArmedIdleChain, IdleTimeout, performed_idle_action_edges,
-            timer::{IdleTimer, TimerChange},
-        },
         subscribed_snapshot::SubscribedSnapshot,
+    },
+    panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::{
+        ArmedIdleChain, IdleTimeout, performed_idle_action_edges,
+        timer::{IdleTimer, TimerChange},
     },
 };
 

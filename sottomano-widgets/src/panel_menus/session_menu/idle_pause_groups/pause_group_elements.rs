@@ -18,7 +18,7 @@ use super::{
     stage_schedule_cards::{ScreenOffOverride, schedule_section},
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -31,7 +31,8 @@ use crate::{
         slider_control::SliderActivity,
     },
     hover_cards::hover_card_body::{Section, hover_card_figure_payloads::timeline_widget},
-    widgets::{idle::timer::IdleTimer, text::resolved_text_face},
+    panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::timer::IdleTimer,
+    shell_theme::themed_text::resolved_text_face,
 };
 
 const IDLE_CHAIN_INSTANCE: &str = "chain";

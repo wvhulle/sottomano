@@ -21,8 +21,10 @@ use sun_follow_indicator::SUN_FOLLOW;
 use uom::si::thermodynamic_temperature::kelvin;
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -32,9 +34,9 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
+        subscribed_snapshot::SubscribedSnapshot,
         unit_switch::{UnitSwitch, UnitSwitchMessage},
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 const PERCENT: RangeInclusive<f32> = 0.0..=100.0;

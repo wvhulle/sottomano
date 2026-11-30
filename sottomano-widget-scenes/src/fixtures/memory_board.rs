@@ -16,7 +16,7 @@ use sottomano_desktop_sources::{
 };
 use sottomano_toml_config::severity::Severity;
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::hardware_menu::memory_board_group::{
         MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardMessage,
     },

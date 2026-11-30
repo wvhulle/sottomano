@@ -10,7 +10,7 @@ use sottomano_desktop_sources::ai_usage_spend::usage_quota::Quota;
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     group_indicators::{
         indicator_drawing::{
@@ -24,7 +24,7 @@ use crate::{
         toggle_control::SwitchPosition,
     },
     hover_cards::{CardHeader, PressAction, hover_card_body::Section},
-    widgets::ongoing_toast::{
+    notification_toasts::ongoing_toast::{
         ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
     },
 };
@@ -127,7 +127,7 @@ pub(crate) enum IndicatorPinning {
 
 #[cfg(test)]
 pub(crate) fn indicator_toast_severity(indicator: &GroupIndicator<'_>) -> Option<Severity> {
-    use crate::widgets::ongoing_toast::state_alert_severity;
+    use crate::notification_toasts::ongoing_toast::state_alert_severity;
 
     state_alert_severity(indicator.shown_state(), &indicator.alerts.state_toast)
 }

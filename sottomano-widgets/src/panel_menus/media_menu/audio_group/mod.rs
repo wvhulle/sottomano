@@ -20,7 +20,7 @@ use self::{
     pipewire_volume_writes::PipewireCommandLink,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -30,9 +30,12 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{subscribed_snapshot::SubscribedSnapshot, value_cells::LabeledValue},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 const RANGE: RangeInclusive<f32> = 0.0..=100.0;

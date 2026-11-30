@@ -16,9 +16,7 @@ use sottomano_desktop_sources::{
 };
 use sottomano_toml_config::{Config, LoadError};
 use sottomano_widgets::{
-    cascading_menus::{
-        app_launcher_menu::AppLauncherMessage, window_menu_bar::WindowMenuBarMessage,
-    },
+    background_runtime::layer_surfaces::SurfaceRequest,
     desktop_panels::panel_slot_drag::DragMessage,
     group_indicators::{
         indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
@@ -26,9 +24,10 @@ use sottomano_widgets::{
     group_menus::group_menu_state::GroupMenuMessage,
     hover_cards::{HoverCardMessage, PopupKind, PopupMessage},
     icon_catalog::drawable_icon_catalog::CatalogMessage,
-    layer_surfaces::SurfaceRequest,
-    notification_toasts::toast_messages::NotificationMessage,
-    output_windows::OutputWindowsMessage,
+    notification_toasts::{
+        shell_notice::ShellNotice, toast_messages::NotificationMessage,
+        typing_under_cards::TypingSignal,
+    },
     panel_menus::{
         agenda_menu::{
             caldav_group::CaldavMessage, clock_group::ClockMessage,
@@ -36,6 +35,7 @@ use sottomano_widgets::{
             quiet_schedule_group::QuietScheduleMessage, session_focus_group::SessionFocusMessage,
             weather_group::WeatherMessage,
         },
+        app_launcher_menu::AppLauncherMessage,
         display_menu::{
             color_temperature_group::ColorTemperatureMessage, dark_mode_group::DarkModeMessage,
             monitor_group::MonitorMessage, wallpaper_group::WallpaperMessage,
@@ -96,8 +96,9 @@ use sottomano_widgets::{
             vmware_machines_group::VmwareMachinesMessage,
             waydroid_container_group::WaydroidContainerMessage,
         },
+        window_menu_bar::WindowMenuBarMessage,
     },
-    widgets::{shell_notice::ShellNotice, typing_under_cards::TypingSignal},
+    window_list::OutputWindowsMessage,
     workspace_switcher::WorkspacesMessage,
 };
 use strum::IntoStaticStr;

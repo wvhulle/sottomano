@@ -8,19 +8,21 @@ use sottomano_desktop_sources::{
 
 use super::{OpenRouterCreditGroup, OpenRouterCreditSource, credit_refresh_interaction};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        amount_text::spend_text,
-        localized_quantities::Quantity,
-        spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
+    panel_menus::services_menu::{
+        openrouter_credit_group::amount_text::spend_text,
+        spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT},
     },
 };
 

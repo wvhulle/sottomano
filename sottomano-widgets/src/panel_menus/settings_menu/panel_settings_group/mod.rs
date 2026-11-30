@@ -10,7 +10,7 @@ use self::setting_switch_toggles::{
     disconnected_toggle, pinned_groups_toggle, window_row_layout_toggle, window_title_length_toggle,
 };
 use crate::{
-    background_work::logged_failure_task,
+    background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -21,13 +21,12 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
         slider_control::{Action as SliderAction, ControlMessage, SliderControl},
-        sqlite_singleton_flag,
     },
-    output_windows::{WindowRowLayout, WindowTitleLength},
-    widgets::{
-        layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
-        shell_layer_appearance::ShellLayer,
+    panel_menus::settings_menu::layer_appearance_controls::{
+        AppearanceMessage, LayerAppearanceControls,
     },
+    shell_theme::shell_layer_appearance::ShellLayer,
+    window_list::{WindowRowLayout, WindowTitleLength},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

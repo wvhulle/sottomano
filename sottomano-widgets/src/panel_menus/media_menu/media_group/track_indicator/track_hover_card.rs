@@ -7,11 +7,11 @@ use sottomano_desktop_sources::{
 };
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        subscribed_snapshot::SubscribedSnapshot,
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
 };

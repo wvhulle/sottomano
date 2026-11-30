@@ -17,20 +17,25 @@ use sottomano_desktop_sources::{
 use uom::si::{f64::Power, power::watt};
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
-    group_indicators::slider_control::{Action, ControlMessage, SliderControl},
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+    group_indicators::{
+        slider_control::{Action, ControlMessage, SliderControl},
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+        keyed_record_table::TableRecord,
+        value_cells::LabeledValue,
+    },
     panel_menus::hardware_menu::power_group::{
         estimate_columns::{ESTIMATE_HEADINGS, Forecast, Unforecastable},
         power_draw_indicator::LaptopDrawEstimate,
         power_profile_indicator::profile_status_sections::profile_status_sections,
         sample_spacing::SampleSpacing,
-    },
-    widgets::{
-        keyed_record_table::TableRecord, subscribed_snapshot::SubscribedSnapshot,
-        value_cells::LabeledValue,
     },
 };
 

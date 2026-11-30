@@ -10,7 +10,7 @@ use self::{
     steam_games_group::SteamGamesGroup,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::indicator_group_content::IndicatorGroupContent,
     group_menus::group_menu_view::MenuHandleBadge,

@@ -21,18 +21,22 @@ use sottomano_toml_config::panel_menus::network_menu::reachability::Reachability
 
 use self::connectivity_state_indicator::uplink_connectivity_indicator;
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
-    group_indicators::indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
+    group_indicators::{
+        indicator_group_content::{
+            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::network_menu::reachability_group::{
         metered_volume_tally::{MeteredVolumeTally, TallyFollowUp},
         sqlite_metered_volume::MeteredVolumeTotals,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

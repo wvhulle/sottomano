@@ -10,14 +10,17 @@ use sottomano_desktop_sources::desktop_windows_apps::{
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_widgets::{
-    clock::Clock,
-    desktop_panels::{panel_frame::inward_outlined_sides, panel_slot_drag::PanelSlotContext},
+    background_runtime::clock::Clock,
+    desktop_panels::{
+        panel_frame::inward_outlined_sides,
+        panel_slot_drag::PanelSlotContext,
+        pointer_drag::{DragActivity, DragView},
+    },
     hover_cards::{HoverTarget, hover_card_body::Section},
     icon_catalog::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
-    output_windows::{OutputWindows, WindowRowLayout, WindowTarget, WindowTitleLength},
-    widgets::pointer_drag::{DragActivity, DragView},
+    window_list::{OutputWindows, WindowRowLayout, WindowTarget, WindowTitleLength},
     workspace_switcher::{
         empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces},
         inline_strip, sidebar_column, workspace_hover_card,

@@ -12,7 +12,7 @@ use sottomano_desktop_sources::weather::{
 use uom::si::f64::Velocity;
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::agenda_menu::weather_group::rain_indicator::precipitation_type_forecast::{
         MODEL_QUARTER_HOUR, quarters_not_yet_over,
     },

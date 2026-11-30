@@ -18,19 +18,19 @@ use sottomano_desktop_sources::{
 };
 
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
+        app_window_focus::AppWindowFocus,
         group_indicator::GroupIndicator,
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPosition,
     },
-    widgets::{app_window_focus::AppWindowFocus, subscribed_snapshot::SubscribedSnapshot},
 };
 
 mod virtual_machine_indicators;

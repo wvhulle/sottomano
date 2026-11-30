@@ -21,8 +21,10 @@ use sottomano_desktop_sources::{
     theme_icons::icon_theme_setting::{fallback_icon_theme, icon_theme_changes},
 };
 use sottomano_widgets::{
-    hover_cards::HoverCardMessage, notification_toasts::toast_messages::NotificationMessage,
-    widgets::typing_under_cards::CardVisibility,
+    hover_cards::HoverCardMessage,
+    notification_toasts::{
+        toast_messages::NotificationMessage, typing_under_cards::CardVisibility,
+    },
 };
 
 use crate::{

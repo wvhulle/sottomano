@@ -3,12 +3,10 @@ use sottomano_desktop_sources::login_session_presence::focus_time_ledger::{
     Accounting, FocusUnit, Interval, LAST_DAY,
 };
 
-use crate::{
-    hover_cards::hover_card_body::{Section, dictionary_table, headed_table},
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        value_cells::{LabeledValue, ValueCell},
-    },
+use crate::hover_cards::{
+    hover_card_body::{Section, dictionary_table, headed_table},
+    keyed_record_table::{ColumnHeading, TableRecord},
+    value_cells::{LabeledValue, ValueCell},
 };
 
 pub struct WindowUsage<'view> {

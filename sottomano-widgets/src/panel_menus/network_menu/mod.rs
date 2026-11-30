@@ -18,7 +18,8 @@ use self::{
     wifi_adapters_group::WifiAdaptersGroup,
 };
 use crate::{
-    clock::Clock, group_indicators::indicator_group_content::IndicatorGroupContent,
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_content::IndicatorGroupContent,
     panel_menus::gaming_menu::gamepad_group::GamepadGroup,
 };
 

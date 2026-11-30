@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use sottomano_desktop_sources::delivery_cadence_drivers::DeliveryCadence;
 
 use super::Section;
-use crate::{clock::Clock, hover_cards::CardHeader};
+use crate::{background_runtime::clock::Clock, hover_cards::CardHeader};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeliveryStamp {

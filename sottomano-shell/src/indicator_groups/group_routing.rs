@@ -1,7 +1,8 @@
 use iced::Task;
 use sottomano_toml_config::Config;
 use sottomano_widgets::{
-    clock::Clock, group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
 };
 
 use crate::{indicator_groups::ShellIndicatorGroups, shell_message::Message};

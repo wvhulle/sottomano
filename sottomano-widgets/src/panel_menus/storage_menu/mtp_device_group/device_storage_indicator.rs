@@ -8,8 +8,11 @@ use crate::{
         gauge::percent_fill, group_indicator::GroupIndicator, indicator_drawing::ReadoutGauge,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
 };
 
 const STORAGE_INDICATOR_NAME: &str = "Device storage";

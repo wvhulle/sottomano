@@ -8,8 +8,7 @@ use sottomano_desktop_sinks::sink_write_errors::GuestPowerError;
 use sottomano_desktop_sources::{SnapshotDelivery, SnapshotSource};
 
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::icon_glyph::IconGlyph,
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -20,10 +19,10 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
         indicator_group_interaction::IndicatorGroupInteraction,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPosition,
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub enum RowPower<PowerRequest> {

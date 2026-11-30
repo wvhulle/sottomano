@@ -14,12 +14,12 @@ use crate::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_durations::duration_text,
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_durations::duration_text,
 };
 
 pub struct DailyTotalsGauge {

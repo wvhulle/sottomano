@@ -37,19 +37,20 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     group_indicators::{
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
         indicator_group_identity::IndicatorGroupFamily,
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{ToggleControl, ToggleMessage},
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
-    },
+    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -295,7 +296,7 @@ mod tests {
 
     use super::{ComputeGroup, GroupSourceDemand, IndicatorGroupExpansionMessage};
     use crate::{
-        clock::Clock,
+        background_runtime::clock::Clock,
         group_indicators::indicator_group_identity::{
             IndicatorGroupFamily, IndicatorGroupIdentity,
         },

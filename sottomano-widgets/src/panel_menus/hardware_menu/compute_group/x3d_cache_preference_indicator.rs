@@ -18,8 +18,10 @@ use crate::{
         indicator_state::IndicatorState,
         toggle_control::{SwitchPosition, ToggleableSource},
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 const X3D_CACHE_PREFERENCE_GLYPH: Phosphor = Phosphor::Warehouse(Weight::Regular);

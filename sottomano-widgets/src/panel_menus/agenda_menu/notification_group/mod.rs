@@ -8,7 +8,7 @@ use self::{
     alert_sound_indicator::AlertSound, pending_notifications_indicator::NotificationStatus,
 };
 use crate::{
-    background_work::logged_failure_task,
+    background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{
@@ -16,7 +16,6 @@ use crate::{
             IndicatorListing,
         },
         indicator_group_identity::IndicatorGroupFamily,
-        sqlite_singleton_flag,
     },
     panel_menus::agenda_menu::quiet_schedule_group::QuietScheduleGroup,
 };

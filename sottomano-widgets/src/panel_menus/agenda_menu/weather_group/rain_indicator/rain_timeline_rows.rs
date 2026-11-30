@@ -8,18 +8,17 @@ use uom::si::f64::Velocity;
 use super::rain_strength_scale::{RadarRainStrength, RainIntensityScale};
 use crate::{
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::{Section, headed_grouped_table},
+    hover_cards::{
+        hover_card_body::{Section, headed_grouped_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
     panel_menus::agenda_menu::weather_group::rain_indicator::{
         precipitation_type_forecast::{
             MODEL_QUARTER_HOUR, model_quarter_glyph, model_quarter_text,
         },
         rain_forecast_ranking::{RainRateIndicator, RankedRateSource, rate_indicators_by_rank},
-    },
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
-        localized_time::LocalizedTimeFormat,
-        value_cells::ValueCell,
     },
 };
 

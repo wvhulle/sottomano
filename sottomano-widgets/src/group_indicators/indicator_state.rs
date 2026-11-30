@@ -163,7 +163,7 @@ mod tests {
     use sottomano_toml_config::theme::palette::Palette;
 
     use super::*;
-    use crate::widgets::configured_theme::configured_theme;
+    use crate::shell_theme::configured_theme::configured_theme;
 
     #[test]
     fn severity_states_share_the_severity_colours() {

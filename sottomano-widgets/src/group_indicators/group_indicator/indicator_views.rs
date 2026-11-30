@@ -17,7 +17,7 @@ use super::{
     RowValueControl,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     desktop_panels::panel_slot::PanelSlot,
     glyph_icons::{
         icon_glyph::IconGlyph,

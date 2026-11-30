@@ -6,8 +6,8 @@ use sottomano_desktop_sources::desktop_windows_apps::{
     focused_window_menu_bar::{FocusedMenuBar, MenuActivationRoute, MenuBarMatch, ShownMenuBar},
 };
 use sottomano_widgets::{
-    cascading_menus::window_menu_bar::{WindowMenuBar, WindowMenuBarMessage},
     icon_catalog::drawable_icon_catalog::IconCatalog,
+    panel_menus::window_menu_bar::{WindowMenuBar, WindowMenuBarMessage},
 };
 use zbus::{names::OwnedBusName, zvariant::OwnedObjectPath};
 

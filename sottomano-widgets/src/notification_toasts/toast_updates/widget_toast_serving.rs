@@ -12,12 +12,12 @@ use super::super::{
 };
 use crate::{
     group_indicators::indicator_group_content::GroupToastRequests,
-    notification_toasts::ToastLayerHost,
-    panel_menus::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
-    widgets::{
+    notification_toasts::{
+        ToastLayerHost,
         announced_change::{ChangeSinceScan, ChangeToastRequest},
         ongoing_toast::{OngoingKey, OngoingToast},
     },
+    panel_menus::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {

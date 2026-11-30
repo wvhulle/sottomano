@@ -24,8 +24,10 @@ use self::{
     sqlite_dark_mode_schedule::DarkModeSchedule,
 };
 use crate::{
-    background_work::{first_delivery, logged_failure_task, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, logged_failure_task, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         phosphor::{Phosphor, Weight},
         weather_icons::WeatherIcon,
@@ -39,12 +41,12 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
         slider_control::{Action, ControlMessage, SliderControl},
+        subscribed_snapshot::CommandOutcome,
         toggle_control::{ToggleControl, ToggleMessage},
     },
     panel_menus::display_menu::dark_mode_group::auto_switch_indicator::{
         AutoSwitchToggle, SwitchDecision,
     },
-    widgets::subscribed_snapshot::CommandOutcome,
 };
 
 const OFFSET_MINUTES: RangeInclusive<f32> = -120.0..=120.0;

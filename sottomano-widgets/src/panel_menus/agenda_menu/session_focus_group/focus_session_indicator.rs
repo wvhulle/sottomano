@@ -7,21 +7,22 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::SessionFocusGroup;
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    panel_menus::agenda_menu::session_focus_group::WarningSnooze,
-    widgets::{
-        localized_durations::duration_text,
-        localized_time::LocalizedTimeFormat,
-        ongoing_toast::{SeverityToast, ToastBody, moment_text},
-        toast_body::definition_list,
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
+    notification_toasts::{
+        ongoing_toast::{SeverityToast, ToastBody, moment_text},
+        toast_body::definition_list,
+    },
+    panel_menus::agenda_menu::session_focus_group::WarningSnooze,
 };
 
 pub struct FocusSession<'view> {

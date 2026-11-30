@@ -27,8 +27,10 @@ use crate::{
         group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq)]

@@ -17,15 +17,13 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{
-        Section, SectionTitle, SectionWidget, dictionary_table, headed_table,
-    },
-    widgets::{
-        amount_text::spend_text,
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, SectionWidget, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::{DisplayUnit, Quantity},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_quantities::{DisplayUnit, Quantity},
+    panel_menus::services_menu::openrouter_credit_group::amount_text::spend_text,
 };
 
 const LISTED_MODELS: NonZeroUsize = NonZeroUsize::new(16).unwrap();

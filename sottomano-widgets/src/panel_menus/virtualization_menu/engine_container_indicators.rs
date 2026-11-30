@@ -16,7 +16,7 @@ use sottomano_desktop_sources::{
 };
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -27,8 +27,10 @@ use crate::{
         process_usage_cells::{approximate_memory_text, cpu_share_quantity, uptime_entry},
         toggle_control::SwitchPosition,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 const SHOWN_CONTAINER_ROWS: usize = 12;

@@ -10,7 +10,7 @@ use sottomano_desktop_sources::{
     lxc_containers::{LxcConfigFile, LxcContainer, LxcContainerListing},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::lxc_containers_group::{
         LxcContainersGroup, LxcContainersMessage,
     },

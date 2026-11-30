@@ -7,7 +7,9 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::{Config, LoadError, theme::Theme};
 use sottomano_widgets::{
     notification_toasts::toast_updates::StoppedChangeWatch,
-    widgets::{configured_theme::configured_theme, text::point_generic_font_families_at},
+    shell_theme::{
+        configured_theme::configured_theme, themed_text::point_generic_font_families_at,
+    },
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};

@@ -8,21 +8,21 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
+    background_runtime::terminal_command::TerminalCommand,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
-        terminal_command::TerminalCommand,
     },
-    hover_cards::hover_card_body::{Section, SectionTable, SectionTitle, headed_table},
+    hover_cards::{
+        hover_card_body::{Section, SectionTable, SectionTitle, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    localized_text::localized_time::LocalizedTimeFormat,
     panel_menus::services_menu::journal_events_group::{
         JournalEventsInteraction, JournalScopeGroup, MESSAGE_CAP, shown_while_alerting,
-    },
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        localized_time::LocalizedTimeFormat,
-        value_cells::ValueCell,
     },
 };
 

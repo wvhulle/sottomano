@@ -15,8 +15,10 @@ use super::{
 };
 use crate::{
     hover_cards::PopupMessage,
-    notification_toasts::ToastLayerHost,
-    widgets::ongoing_toast::{OngoingKey, OngoingToast, ToastBody},
+    notification_toasts::{
+        ToastLayerHost,
+        ongoing_toast::{OngoingKey, OngoingToast, ToastBody},
+    },
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {

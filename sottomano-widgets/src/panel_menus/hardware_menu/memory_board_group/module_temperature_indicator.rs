@@ -10,8 +10,8 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::Section,
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
+    hover_cards::{hover_card_body::Section, value_cells::LabeledValue},
+    localized_text::localized_quantities::Quantity,
 };
 
 #[derive(Clone)]

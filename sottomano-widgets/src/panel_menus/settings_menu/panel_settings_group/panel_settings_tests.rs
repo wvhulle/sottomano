@@ -4,7 +4,7 @@ use super::{
     GroupCollapsing, PanelGroupFraming, PanelLayout, PanelSettingsGroup, PanelSettingsMessage,
     sqlite_panel_layout::{read_layout, write_layout},
 };
-use crate::output_windows::WindowRowLayout;
+use crate::window_list::WindowRowLayout;
 
 #[tokio::test]
 async fn panel_layout_survives_a_round_trip() {

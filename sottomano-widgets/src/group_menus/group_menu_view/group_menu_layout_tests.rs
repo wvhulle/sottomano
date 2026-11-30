@@ -11,7 +11,7 @@ use sottomano_toml_config::Config;
 
 use super::{GroupEvent, GroupMenuView, InspectionCard};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     group_indicators::{
         group_indicator::{GroupIndicator, IndicatorValue, named_test_indicator},
@@ -31,7 +31,7 @@ use crate::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
     panel_menus::agenda_menu::clock_group::ClockInteraction,
-    widgets::shell_layer_appearance::ShellLayer,
+    shell_theme::shell_layer_appearance::ShellLayer,
 };
 
 pub(super) struct MenuTestBench {

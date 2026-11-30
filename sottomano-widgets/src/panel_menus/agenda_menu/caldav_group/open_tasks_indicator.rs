@@ -16,7 +16,7 @@ use sottomano_toml_config::{
 
 use super::CaldavGroup;
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
@@ -24,14 +24,14 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table, headed_grouped_table},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table, headed_grouped_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    localized_text::localized_quantities::Quantity,
     panel_menus::agenda_menu::caldav_group::upcoming_events_indicator::{
         event_date_cell, event_time_cell, linked_title, nextcloud_app_link,
-    },
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
-        value_cells::{LabeledValue, ValueCell},
     },
 };
 

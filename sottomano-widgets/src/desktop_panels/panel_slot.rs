@@ -10,7 +10,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     hover_cards::{HoverCardMessage, HoverTarget, hoverable},
-    widgets::shared_metrics::ACCENT_STROKE_PX,
+    shell_theme::stroke_metrics::ACCENT_STROKE_PX,
 };
 
 pub(crate) fn dragged_slot_content<'view, Message: 'view>(
@@ -180,7 +180,7 @@ mod tests {
     use super::PanelSlot;
     use crate::{
         hover_cards::{AnchorEvent, HoverCardMessage, HoverTarget},
-        widgets::shared_metrics::ACCENT_STROKE_PX,
+        shell_theme::stroke_metrics::ACCENT_STROKE_PX,
     };
 
     const ICON_SIDE_PX: f32 = 20.0;

@@ -19,7 +19,10 @@ use super::{
     },
     sleep_state_answers::sleep_state_answer,
 };
-use crate::{group_indicators::indicator_state::IndicatorState, widgets::idle::ActionTrigger};
+use crate::{
+    group_indicators::indicator_state::IndicatorState,
+    panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::ActionTrigger,
+};
 
 fn clear_obstacles() -> SleepObstacles {
     SleepObstacles {

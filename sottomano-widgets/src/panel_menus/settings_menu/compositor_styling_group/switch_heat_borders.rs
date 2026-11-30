@@ -8,13 +8,13 @@ use sottomano_desktop_sinks::compositor_rule_files::{
 use sottomano_toml_config::theme::palette::Palette;
 
 use crate::{
-    background_work::logged_failure_task,
-    glyph_icons::phosphor::{Phosphor, Weight},
-    group_indicators::{
+    background_runtime::{
+        background_work::logged_failure_task,
         sqlite_singleton_flag,
         sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
-        toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     },
+    glyph_icons::phosphor::{Phosphor, Weight},
+    group_indicators::toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     panel_menus::settings_menu::compositor_styling_group::CompositorStylingMessage,
 };
 

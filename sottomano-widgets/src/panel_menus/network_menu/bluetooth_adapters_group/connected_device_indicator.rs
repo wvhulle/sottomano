@@ -13,7 +13,7 @@ use sottomano_toml_config::severity::Severity;
 
 use super::{BluetoothAdaptersGroup, BluetoothInteraction};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -24,13 +24,13 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, dictionary_table},
-    panel_menus::network_menu::bluetooth_adapters_group::reconnect_churn_counting::RECONNECT_HORIZON,
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, SectionWidget, dictionary_table},
         input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
-        localized_quantities::Quantity,
         value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::Quantity,
+    panel_menus::network_menu::bluetooth_adapters_group::reconnect_churn_counting::RECONNECT_HORIZON,
 };
 
 const SHORT_LABEL_CHARACTERS: usize = 8;

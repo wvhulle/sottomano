@@ -13,12 +13,13 @@ use sottomano_toml_config::{
 
 use super::WindowAnchoredToasts;
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     notification_toasts::{
         toast_messages::NotificationMessage,
         toast_placement::{AnchoredToast, ToastAnchor},
+        typing_under_cards::CardBackgroundFade,
     },
-    widgets::{shell_layer_appearance::ShellLayer, typing_under_cards::CardBackgroundFade},
+    shell_theme::shell_layer_appearance::ShellLayer,
 };
 
 #[test]

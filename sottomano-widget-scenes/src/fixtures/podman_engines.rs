@@ -13,7 +13,7 @@ use sottomano_desktop_sources::{
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceAccount},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::{
         engine_container_indicators::{ContainerSwitchRequest, EngineContainerInteraction},
         podman_engines_group::{

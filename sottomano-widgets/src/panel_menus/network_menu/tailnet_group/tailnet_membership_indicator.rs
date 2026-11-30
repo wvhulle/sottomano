@@ -11,7 +11,7 @@ use sottomano_toml_config::severity::Severity;
 
 use super::{TailnetGroup, TailnetInteraction};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
@@ -22,12 +22,12 @@ use crate::{
         indicator_state::IndicatorState,
         toggle_control::SwitchPosition,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 pub(super) const TAILNET_MEMBERSHIP_GLYPH: Phosphor = Phosphor::Plugs(Weight::Regular);

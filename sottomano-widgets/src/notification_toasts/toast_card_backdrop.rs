@@ -10,7 +10,7 @@ use iced::{
     widget::container,
 };
 
-use crate::widgets::typing_under_cards::CardBackgroundFade;
+use crate::notification_toasts::typing_under_cards::CardBackgroundFade;
 
 pub struct ToastCardBackdrop<'view, Message> {
     content: Element<'view, Message>,

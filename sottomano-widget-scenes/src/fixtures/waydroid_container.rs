@@ -8,7 +8,7 @@ use sottomano_desktop_sources::{
     waydroid_container::{SessionLcdDensity, SessionUserName, WaydroidReadout, WaydroidState},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::waydroid_container_group::{
         WaydroidContainerGroup, WaydroidContainerMessage,
     },

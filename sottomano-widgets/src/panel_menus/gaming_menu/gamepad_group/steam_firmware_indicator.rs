@@ -10,8 +10,10 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, SectionWidget, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 pub struct SteamFirmwareIndicator {

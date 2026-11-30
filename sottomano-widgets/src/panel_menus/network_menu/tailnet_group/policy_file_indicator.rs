@@ -10,8 +10,8 @@ use crate::{
         simple_icons::SimpleIcon,
     },
     group_indicators::{group_indicator::GroupIndicator, indicator_state::IndicatorState},
-    hover_cards::hover_card_body::{Section, dictionary_table, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },

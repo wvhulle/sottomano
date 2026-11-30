@@ -11,9 +11,9 @@ use super::{
         WorkspaceSlot, active_highlight_color, active_workspace_key, workspace_slot_key,
     },
 };
-use crate::{
-    desktop_panels::panel_slot_drag::PanelSlotContext,
-    widgets::pointer_drag::{PanelSlotList, reorderable_list::reorderable_list},
+use crate::desktop_panels::{
+    panel_slot_drag::PanelSlotContext,
+    pointer_drag::{PanelSlotList, reorderable_list::reorderable_list},
 };
 
 pub fn inline_view<'view>(
@@ -75,19 +75,20 @@ mod tests {
 
     use super::inline_view;
     use crate::{
-        clock::Clock,
-        desktop_panels::panel_slot_drag::{
-            DragMessage, PanelSlotContext,
-            pager_drag_simulation::{
-                PointedSlotHalf, SIMULATED_OUTPUT, SIMULATED_WORKSPACE_IDS, dragging_from_start,
-                every_slot_half_in_turn, sweep_across_panel, three_workspaces_three_windows,
+        background_runtime::clock::Clock,
+        desktop_panels::{
+            panel_slot_drag::{
+                DragMessage, PanelSlotContext,
+                pager_drag_simulation::{
+                    PointedSlotHalf, SIMULATED_OUTPUT, SIMULATED_WORKSPACE_IDS,
+                    dragging_from_start, every_slot_half_in_turn, sweep_across_panel,
+                    three_workspaces_three_windows,
+                },
             },
-        },
-        output_windows::{WindowRowLayout, WindowTitleLength},
-        widgets::{
             pointer_drag::{DragEvent, DraggedPanelSlot, PanelSlotList},
-            shell_layer_appearance::ShellLayer,
         },
+        shell_theme::shell_layer_appearance::ShellLayer,
+        window_list::{WindowRowLayout, WindowTitleLength},
         workspace_switcher::{
             WorkspacesMessage,
             empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces},

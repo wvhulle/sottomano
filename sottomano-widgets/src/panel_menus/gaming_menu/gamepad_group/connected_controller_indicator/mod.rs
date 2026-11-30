@@ -29,11 +29,13 @@ use crate::{
         indicator_drawing::{IdentityOrdinal, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{
-        Section, SectionWidget, dictionary_table,
-        hover_card_figure_payloads::{DiagramCallout, controller_diagram_widget},
+    hover_cards::{
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table,
+            hover_card_figure_payloads::{DiagramCallout, controller_diagram_widget},
+        },
+        value_cells::LabeledValue,
     },
-    widgets::value_cells::LabeledValue,
 };
 
 const DIRECTION_ARROWS: &[char] = &['←', '→', '↑', '↓', ' '];

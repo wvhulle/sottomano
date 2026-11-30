@@ -14,8 +14,7 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::Section,
-    widgets::vendor_logo::VendorLogo,
+    hover_cards::{hover_card_body::Section, vendor_logo::VendorLogo},
 };
 
 pub(super) fn cpu_model_panel_visibility(model: &CpuModel) -> PanelVisibility {

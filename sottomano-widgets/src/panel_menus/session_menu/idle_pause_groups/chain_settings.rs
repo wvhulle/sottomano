@@ -11,7 +11,9 @@ use super::{
     SuspendThenHibernateSupport, chain_stage_indicator::HibernateDelayApply,
     stage_schedule_cards::ScreenOffOverride,
 };
-use crate::widgets::idle::timer::{ActionAvailability, IdleTimer};
+use crate::panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::timer::{
+    ActionAvailability, IdleTimer,
+};
 
 pub(super) fn capability_availability(capability: Option<LogindCapability>) -> ActionAvailability {
     match capability {

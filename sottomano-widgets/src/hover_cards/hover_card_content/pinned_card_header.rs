@@ -16,7 +16,7 @@ use crate::{
     },
     group_menus::group_menu_state::{GroupMenuPin, PanelPin, PanelPinDuration},
     hover_cards::{CardHeader, PopupMessage},
-    widgets::text::panel_text,
+    shell_theme::themed_text::panel_text,
 };
 
 impl HoverCardContent<'_> {

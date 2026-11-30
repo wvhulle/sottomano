@@ -5,7 +5,7 @@ use sottomano_desktop_sources::{
     sqlite_state_store::{Columns, StoreError, in_state_store, with_state_store},
 };
 
-use crate::widgets::idle::IdleTimeout;
+use crate::panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::IdleTimeout;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Timeouts {

@@ -21,21 +21,19 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{
+        background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
+    },
     glyph_icons::phosphor::Phosphor,
     group_indicators::{
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
         indicator_state::IndicatorState,
-        terminal_command::TerminalCommand,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    hover_cards::hover_card_body::Section,
-    widgets::{
-        localized_quantities::Quantity, subscribed_snapshot::SubscribedSnapshot,
-        value_cells::LabeledValue,
-    },
+    hover_cards::{hover_card_body::Section, value_cells::LabeledValue},
+    localized_text::localized_quantities::Quantity,
 };
 
 #[derive(Default)]

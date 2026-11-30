@@ -9,7 +9,10 @@ use self::{
     compute_group::ComputeGroup, gpu_group::GpuGroup, memory_board_group::MemoryBoardGroup,
     power_group::PowerGroup,
 };
-use crate::{clock::Clock, group_indicators::indicator_group_content::IndicatorGroupContent};
+use crate::{
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_content::IndicatorGroupContent,
+};
 
 #[derive(Default)]
 pub struct HardwareMenu {

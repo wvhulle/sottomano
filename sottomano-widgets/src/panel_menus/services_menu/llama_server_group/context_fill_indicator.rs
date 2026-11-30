@@ -11,12 +11,12 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
         value_cells::ValueCell,
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 fn context_fill(task: &SlotTask, context: u32) -> Ratio {

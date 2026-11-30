@@ -9,13 +9,13 @@ use uom::si::f64::{Frequency, Ratio};
 
 use super::cpu_clock_limits_indicator::{cause_level, causes_text};
 use crate::{
-    hover_cards::hover_card_body::{SectionTable, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{SectionTable, headed_table},
         hover_fetched_snapshot::HoverFetchedSnapshot,
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
         value_cells::ValueCell,
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 enum CoreBusyShare {

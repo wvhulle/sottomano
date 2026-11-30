@@ -29,8 +29,10 @@ use self::{
     reconnect_churn_counting::ReconnectHistory,
 };
 use crate::{
-    background_work::{logged_failure_task, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{logged_failure_task, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{
@@ -39,11 +41,9 @@ use crate::{
         indicator_group_identity::{
             IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle,
         },
-    },
-    widgets::{
-        membership_changes::MemberBaseline, shell_notice::GroupUpdate,
         subscribed_snapshot::SubscribedSnapshot,
     },
+    notification_toasts::{membership_changes::MemberBaseline, shell_notice::GroupUpdate},
 };
 
 #[derive(Debug)]

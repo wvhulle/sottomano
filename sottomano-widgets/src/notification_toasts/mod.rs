@@ -1,4 +1,10 @@
+pub mod announced_change;
+pub mod membership_changes;
+pub mod ongoing_toast;
+pub mod shell_notice;
+pub mod state_toast;
 pub mod toast_anchor_geometry;
+pub mod toast_body;
 pub mod toast_card;
 pub mod toast_card_backdrop;
 pub mod toast_chimes;
@@ -8,6 +14,7 @@ pub mod toast_placement;
 pub mod toast_reply;
 mod toast_stacking;
 pub mod toast_updates;
+pub mod typing_under_cards;
 pub mod window_anchored_toasts;
 
 use std::cmp::Reverse;
@@ -44,12 +51,15 @@ use tokio::time::sleep_until;
 use window_anchored_toasts::WindowAnchoredToasts;
 
 use crate::{
-    clock::Clock,
+    background_runtime::{clock::Clock, layer_surfaces::SurfaceRequest},
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     hover_cards::{PointerPresence, PopupMessage},
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    layer_surfaces::SurfaceRequest,
-    notification_toasts::{toast_lifecycle::ToastSender, toast_messages::NotificationMessage},
+    notification_toasts::{
+        announced_change::ChangeToastRequest, ongoing_toast::OngoingKey,
+        toast_lifecycle::ToastSender, toast_messages::NotificationMessage,
+        typing_under_cards::CardBackgroundFade,
+    },
     panel_menus::{
         agenda_menu::{
             notification_group::alert_sound_indicator::AlertSound,
@@ -57,10 +67,7 @@ use crate::{
         },
         settings_menu::overlay_settings_group::ToastArrangement,
     },
-    widgets::{
-        announced_change::ChangeToastRequest, ongoing_toast::OngoingKey,
-        shell_layer_appearance::LayerAppearance, typing_under_cards::CardBackgroundFade,
-    },
+    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 const DEFAULT_ACTION: &str = "default";

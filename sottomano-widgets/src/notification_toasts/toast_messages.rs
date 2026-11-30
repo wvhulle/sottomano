@@ -4,7 +4,9 @@ use sottomano_desktop_sources::desktop_notifications::{
     notification_data::{NotificationData, ServerEvent},
 };
 
-use crate::{hover_cards::PointerPresence, layer_surfaces::ActivationTokenOutcome};
+use crate::{
+    background_runtime::layer_surfaces::ActivationTokenOutcome, hover_cards::PointerPresence,
+};
 
 #[derive(Debug, Clone)]
 pub enum ReplyMessage {

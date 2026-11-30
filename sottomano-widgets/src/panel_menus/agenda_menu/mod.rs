@@ -17,7 +17,10 @@ use self::{
     session_focus_group::SessionFocusGroup,
     weather_group::WeatherGroup,
 };
-use crate::{clock::Clock, group_indicators::indicator_group_content::IndicatorGroupContent};
+use crate::{
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_content::IndicatorGroupContent,
+};
 
 pub struct AgendaMenu {
     pub clock_group: ClockGroup,

@@ -16,7 +16,7 @@ use crate::{
         },
         indicator_state::IndicatorState,
     },
-    widgets::ongoing_toast::ChangeNotice,
+    notification_toasts::ongoing_toast::ChangeNotice,
 };
 
 impl SeverityThresholds {

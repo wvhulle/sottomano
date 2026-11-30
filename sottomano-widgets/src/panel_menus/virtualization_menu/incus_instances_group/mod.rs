@@ -19,8 +19,11 @@ use self::incus_instance_indicators::{
     instance_power_switch,
 };
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{
+        background_work::snapshot_subscription,
+        clock::Clock,
+        snapshot_absence::{AbsenceCause, awaiting_source_indicator},
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -33,10 +36,9 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
-        snapshot_absence::{AbsenceCause, awaiting_source_indicator},
+        subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 const WATCHED_DAEMONS: [InstanceDaemon; 2] = [InstanceDaemon::Incus, InstanceDaemon::Lxd];

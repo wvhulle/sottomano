@@ -12,11 +12,11 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_quantities::{Quantity, localized_decimal},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::{Quantity, localized_decimal},
 };
 
 const BCACHEFS_NO_COMPRESSION: &str = "none";

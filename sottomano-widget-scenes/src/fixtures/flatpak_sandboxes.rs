@@ -9,7 +9,7 @@ use sottomano_desktop_sources::{
     flatpak_sandboxes::{FlatpakBranch, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::flatpak_sandboxes_group::{
         FlatpakSandboxesGroup, FlatpakSandboxesMessage,
     },

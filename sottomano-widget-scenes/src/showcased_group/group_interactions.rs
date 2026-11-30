@@ -2,7 +2,8 @@ use std::ops::ControlFlow;
 
 use sottomano_toml_config::Config;
 use sottomano_widgets::{
-    clock::Clock, group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::settings_menu::appearance_presets_group::AppearancePresetsMessage,
 };
 

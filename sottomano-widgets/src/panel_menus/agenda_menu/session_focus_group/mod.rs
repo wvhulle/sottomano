@@ -25,8 +25,7 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::{Config, panel_menus::agenda_menu::session_focus::SessionFocusConfig};
 
 use crate::{
-    background_work::logged_failure_task,
-    clock::Clock,
+    background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{
@@ -36,12 +35,12 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
     },
     hover_cards::hover_card_body::Section,
+    notification_toasts::ongoing_toast::OngoingToastActionButton,
     panel_menus::agenda_menu::session_focus_group::{
         daily_totals_indicator::DailyTotalsGauge,
         focus_tracker::{FocusTracker, TrackerMessage},
         window_usage::WindowUsage,
     },
-    widgets::ongoing_toast::OngoingToastActionButton,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

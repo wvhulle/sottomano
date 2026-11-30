@@ -13,7 +13,7 @@ use super::{
     usb_cable_indicator::UsbCableIndicator,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{IndicatorGroupContent, IndicatorListing},

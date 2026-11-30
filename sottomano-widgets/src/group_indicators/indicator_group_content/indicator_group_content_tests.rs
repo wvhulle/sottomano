@@ -5,7 +5,7 @@ use super::{
     IndicatorListing,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     group_indicators::{
         group_indicator::GroupIndicator,

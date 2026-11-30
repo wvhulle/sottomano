@@ -140,7 +140,7 @@ mod tests {
     use uom::si::f64::InformationRate;
 
     use super::*;
-    use crate::clock::Clock;
+    use crate::background_runtime::clock::Clock;
 
     fn idle_direction(direction: NetworkTrafficDirection) -> Throughput {
         Throughput {

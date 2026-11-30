@@ -37,7 +37,7 @@ use iced_exwlshell::{
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_desktop_sinks::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, ConfigFile, SecretPaths};
-use sottomano_widgets::widgets::text::resolved_font_faces;
+use sottomano_widgets::shell_theme::themed_text::resolved_font_faces;
 use tracing_chrome::{ChromeLayerBuilder, FlushGuard};
 use tracing_subscriber::{
     EnvFilter, Layer, fmt, fmt::format::FmtSpan, layer::SubscriberExt, registry::LookupSpan,

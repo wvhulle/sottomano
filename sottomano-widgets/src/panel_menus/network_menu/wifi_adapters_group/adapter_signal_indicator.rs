@@ -13,9 +13,12 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
     panel_menus::network_menu::interface_address_sections::signal_level,
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
 };
 
 pub struct AdapterSignalIndicator<'view> {

@@ -10,7 +10,8 @@ use self::{
     tray_group::TrayGroup,
 };
 use crate::{
-    clock::Clock, group_indicators::indicator_group_content::IndicatorGroupContent,
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_content::IndicatorGroupContent,
     icon_catalog::drawable_icon_catalog::IconCatalog,
 };
 

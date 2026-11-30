@@ -6,21 +6,20 @@ use sottomano_desktop_sources::screen_brightness_color::solar_switch_schedule::{
 
 use super::{DarkModeGroup, DarkModeInteraction, DarkModeSource};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
     panel_menus::display_menu::dark_mode_group::sqlite_dark_mode_schedule::{
         AutoSwitchArming, DarkModeSchedule,
-    },
-    widgets::{
-        localized_durations::duration_text,
-        localized_time::LocalizedTimeFormat,
-        value_cells::{LabeledValue, ValueCell},
     },
 };
 

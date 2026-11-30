@@ -26,7 +26,7 @@ use super::{
     core_grid_sections::{CoreGridSection, PerCoreSample, cpu_ranges},
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -34,16 +34,18 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{
-        Section, SectionTitle, dictionary_table, headed_table,
-        hover_card_figure_payloads::ThreadCell,
-    },
-    widgets::{
+    hover_cards::{
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, headed_table,
+            hover_card_figure_payloads::ThreadCell,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
+        value_cells::{LabeledValue, ValueCell},
+    },
+    localized_text::localized_quantities::Quantity,
+    notification_toasts::{
         ongoing_toast::{SeverityToast, moment_text},
         toast_body::definition_list,
-        value_cells::{LabeledValue, ValueCell},
     },
 };
 

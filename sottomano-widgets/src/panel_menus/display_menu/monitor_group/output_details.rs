@@ -7,10 +7,12 @@ use sottomano_desktop_sources::screen_brightness_color::clightd_backlight::{
     Backlight, BacklightKind,
 };
 
-use crate::widgets::{
-    localized_quantities::{DisplayUnit, Quantity},
-    value_cells::LabeledValue,
-    vendor_logo::{PnpManufacturerName, VendorLogo},
+use crate::{
+    hover_cards::{
+        value_cells::LabeledValue,
+        vendor_logo::{PnpManufacturerName, VendorLogo},
+    },
+    localized_text::localized_quantities::{DisplayUnit, Quantity},
 };
 
 const INTERNAL_CONNECTOR_PREFIXES: [&str; 3] = ["eDP", "LVDS", "DSI"];
@@ -85,7 +87,7 @@ impl ConnectedOutput<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{glyph_icons::simple_icons::SimpleIcon, widgets::value_cells::ValueCell};
+    use crate::{glyph_icons::simple_icons::SimpleIcon, hover_cards::value_cells::ValueCell};
 
     fn laptop_panel() -> HashMap<String, OutputInfo> {
         HashMap::from([(

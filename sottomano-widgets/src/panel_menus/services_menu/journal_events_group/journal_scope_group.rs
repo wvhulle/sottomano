@@ -7,6 +7,7 @@ use sottomano_desktop_sources::systemd_units_journal::{
 use sottomano_toml_config::Config;
 
 use crate::{
+    background_runtime::terminal_command::TerminalCommand,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -18,7 +19,7 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
-        terminal_command::TerminalCommand,
+        subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::services_menu::journal_events_group::{
         JournalEventsInteraction,
@@ -39,7 +40,6 @@ use crate::{
             service_errors_panel_visibility, service_errors_state,
         },
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub struct JournalScopeGroup {

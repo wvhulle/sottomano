@@ -15,9 +15,11 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
     panel_menus::network_menu::interface_address_sections::signal_level,
-    widgets::value_cells::LabeledValue,
 };
 pub struct ModemSignalIndicator<'view> {
     pub modem: &'view Mobile,

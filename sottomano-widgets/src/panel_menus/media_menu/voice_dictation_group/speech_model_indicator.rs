@@ -15,11 +15,11 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        huggingface_hub_sections::hugging_face_model_card_sections,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    panel_menus::services_menu::llama_server_group::huggingface_hub_sections::hugging_face_model_card_sections,
 };
 
 const HUGGING_FACE_SITE: &str = "https://huggingface.co";
@@ -231,7 +231,7 @@ mod tests {
     use super::*;
     use crate::{
         group_indicators::{group_indicator::PanelVisibility, indicator_drawing::IndicatorIcon},
-        widgets::value_cells::ValueCell,
+        hover_cards::value_cells::ValueCell,
     };
 
     fn keys(rows: impl IntoIterator<Item = LabeledValue>) -> Vec<ValueCell> {

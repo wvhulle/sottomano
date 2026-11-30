@@ -13,9 +13,9 @@ use sottomano_toml_config::severity::Severity;
 use super::{FamilyShades, ToastCard, family_shades};
 use crate::{
     notification_toasts::toast_messages::{NotificationMessage, ReplyMessage},
-    widgets::{
-        shared_metrics::OUTLINE_WIDTH_PX,
-        text::{panel_text, resolved_font_faces},
+    shell_theme::{
+        stroke_metrics::OUTLINE_WIDTH_PX,
+        themed_text::{panel_text, resolved_font_faces},
     },
 };
 

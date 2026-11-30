@@ -4,7 +4,7 @@ use sottomano_desktop_sources::media_playback_audio::pipewire_audio::{
     AudioState, ChannelLevels, DefaultChannel, DeviceDescription, MuteState, OutputKind, Peaks,
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::media_menu::audio_group::{AudioGroup, AudioMessage},
 };
 

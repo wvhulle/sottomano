@@ -1,6 +1,8 @@
+pub mod appearance_presets;
 pub mod appearance_presets_group;
 pub mod compositor_styling_group;
 pub mod launcher_settings_group;
+pub mod layer_appearance_controls;
 pub mod overlay_settings_group;
 pub mod panel_settings_group;
 pub mod screen_edge_group;
@@ -18,10 +20,12 @@ use self::{
     sidebar_settings_group::SidebarSettingsGroup, tooltip_settings_group::TooltipSettingsGroup,
 };
 use crate::{
-    cascading_menus::{app_launcher_menu::AppLauncherMenu, window_menu_bar::WindowMenuBar},
     group_indicators::indicator_group_content::IndicatorGroupContent,
     group_menus::group_menu_state::GroupMenuState,
-    widgets::appearance_presets::ShellAppearance,
+    panel_menus::{
+        app_launcher_menu::AppLauncherMenu, settings_menu::appearance_presets::ShellAppearance,
+        window_menu_bar::WindowMenuBar,
+    },
 };
 
 pub struct SettingsMenu {

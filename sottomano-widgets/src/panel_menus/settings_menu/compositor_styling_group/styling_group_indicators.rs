@@ -19,8 +19,10 @@ use crate::{
         indicator_state::IndicatorState,
         toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::{LabeledValue, ValueCell},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
 };
 
 impl From<ShellBlurDepth> for SwitchPosition {

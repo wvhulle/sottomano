@@ -3,7 +3,7 @@ use iced::Task;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_toml_config::Config;
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_menu_state::GroupMenuMessage,
     hover_cards::hover_card_surfaces::HoverCardSurfaceStyle,
@@ -11,15 +11,13 @@ use sottomano_widgets::{
     panel_menus::{
         display_menu::dark_mode_group::DarkModeInteraction,
         settings_menu::{
+            appearance_presets::{AppearancePreset, ShellAppearance},
+            layer_appearance_controls::AppearanceMessage,
             overlay_settings_group::OverlaySettingsMessage,
             panel_settings_group::PanelSettingsMessage,
             sidebar_settings_group::SidebarSettingsMessage,
             tooltip_settings_group::TooltipSettingsMessage,
         },
-    },
-    widgets::{
-        appearance_presets::{AppearancePreset, ShellAppearance},
-        layer_appearance_controls::AppearanceMessage,
     },
 };
 

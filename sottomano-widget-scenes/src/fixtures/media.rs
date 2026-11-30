@@ -15,7 +15,7 @@ use sottomano_desktop_sources::{
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::media_menu::media_group::{MediaGroup, MediaMessage},
 };
 

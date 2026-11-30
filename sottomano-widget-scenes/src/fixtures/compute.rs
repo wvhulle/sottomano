@@ -22,7 +22,7 @@ use sottomano_desktop_sources::{
 };
 use sottomano_toml_config::panel_menus::hardware_menu::temperature_sensors::ThresholdOverrides;
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::toggle_control::ToggleMessage,
     panel_menus::hardware_menu::compute_group::{ComputeGroup, ComputeInteraction, ComputeMessage},
 };

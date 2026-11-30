@@ -52,7 +52,9 @@ use self::{
     controller_link_indicator::WiredFallback, wifi_band_use::WifiBandUse,
 };
 use crate::{
-    background_work::{compositor_request, logged_failure_task, snapshot_subscription},
+    background_runtime::background_work::{
+        compositor_request, logged_failure_task, snapshot_subscription,
+    },
     group_indicators::{
         indicator_group_content::{
             IndicatorGroupExpansion, IndicatorGroupExpansionMessage, KeyedExpansions,

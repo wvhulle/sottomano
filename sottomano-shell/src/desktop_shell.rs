@@ -22,17 +22,20 @@ use sottomano_desktop_sources::{
 };
 use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_edges::Position};
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::{
+        clock::Clock,
+        load_tally::{WorkKind, WorkMeasurement, record_update, record_view},
+    },
     group_indicators::group_indicator::HoverFetch,
     group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
-    load_tally::{WorkKind, WorkMeasurement, record_update, record_view},
-    notification_toasts::{NotificationLayer, ToastSurfaceStyle},
-    widgets::{
-        configured_theme::configured_theme,
-        text::point_generic_font_families_at,
+    notification_toasts::{
+        NotificationLayer, ToastSurfaceStyle,
         typing_under_cards::{CardBackgroundFade, TypingUnderCards},
+    },
+    shell_theme::{
+        configured_theme::configured_theme, themed_text::point_generic_font_families_at,
     },
 };
 

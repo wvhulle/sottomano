@@ -2,6 +2,7 @@ use sottomano_desktop_sources::media_playback_audio::mpris_players::{Media, mpri
 
 use super::{PlayerInteraction, PlayerSession, player_interaction};
 use crate::{
+    background_runtime::snapshot_absence::AbsenceCause,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -12,7 +13,6 @@ use crate::{
             IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
             IndicatorGroupTitle,
         },
-        snapshot_absence::AbsenceCause,
     },
 };
 

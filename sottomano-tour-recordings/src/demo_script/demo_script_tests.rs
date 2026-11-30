@@ -5,8 +5,8 @@ use sottomano_widget_scenes::{
     script_steps::Step, scripted_session::ScriptedSession, showcase_program::booting_clock,
 };
 use sottomano_widgets::{
-    clock::Clock, group_indicators::indicator_group_content::IndicatorGroupContent,
-    hover_cards::HoverTarget,
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_content::IndicatorGroupContent, hover_cards::HoverTarget,
 };
 
 use crate::demo_script::DEMOS;

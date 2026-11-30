@@ -16,7 +16,7 @@ use sottomano_toml_config::panel_menus::agenda_menu::caldav_account::CaldavAccou
 
 use super::CaldavGroup;
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -28,14 +28,17 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{
-        LineOverflow, Section, SectionTitle, SectionWidget, dictionary_table, headed_grouped_table,
-    },
-    widgets::{
+    hover_cards::{
+        hover_card_body::{
+            LineOverflow, Section, SectionTitle, SectionWidget, dictionary_table,
+            headed_grouped_table,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    localized_text::{
         localized_durations::{relative_day_word, relative_moment_text},
         localized_time::LocalizedTimeFormat,
-        value_cells::{LabeledValue, ValueCell},
     },
 };
 
@@ -282,15 +285,15 @@ mod tests {
     };
 
     use crate::{
-        clock::Clock,
+        background_runtime::{clock::Clock, snapshot_absence::AbsenceCause},
         group_indicators::{
             indicator_drawing::ReadoutLabel, indicator_state::IndicatorState,
-            snapshot_absence::AbsenceCause,
+            subscribed_snapshot::SubscribedSnapshot,
         },
+        localized_text::localized_time::LocalizedTimeFormat,
         panel_menus::agenda_menu::caldav_group::upcoming_events_indicator::{
             UPCOMING_EVENT_LIST_FALLBACK_GLYPH, upcoming_events_indicator,
         },
-        widgets::{localized_time::LocalizedTimeFormat, subscribed_snapshot::SubscribedSnapshot},
     };
 
     fn event_list_without_events(failed_subscription_names: Vec<String>) -> UpcomingEventList {

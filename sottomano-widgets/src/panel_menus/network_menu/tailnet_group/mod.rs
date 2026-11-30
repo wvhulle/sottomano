@@ -20,8 +20,10 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
@@ -34,13 +36,12 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
+    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     panel_menus::network_menu::tailnet_group::tailnet_membership_indicator::{
         TAILNET_MEMBERSHIP_GLYPH, tailscale_indicator,
-    },
-    widgets::{
-        hover_fetched_snapshot::HoverFetchedSnapshot, subscribed_snapshot::SubscribedSnapshot,
     },
 };
 

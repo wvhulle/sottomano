@@ -16,7 +16,7 @@ use crate::{
         toggle_control::{IconToggle, SwitchPosition},
     },
     hover_cards::{MouseGesture, PressAction},
-    widgets::ongoing_toast::IndicatorAlerts,
+    notification_toasts::ongoing_toast::IndicatorAlerts,
 };
 
 impl<'view> GroupIndicator<'view> {

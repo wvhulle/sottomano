@@ -12,8 +12,10 @@ use crate::{
         indicator_state::IndicatorState,
         toggle_control::SwitchPosition,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 const USE_BLOCKS_OFFERING_TEXT: &str = "stop using the exit node first";

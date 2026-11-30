@@ -97,7 +97,7 @@ pub enum CountdownExpiry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clock::Clock;
+    use crate::background_runtime::clock::Clock;
 
     fn config() -> ToastLifetimeConfig {
         ToastLifetimeConfig {

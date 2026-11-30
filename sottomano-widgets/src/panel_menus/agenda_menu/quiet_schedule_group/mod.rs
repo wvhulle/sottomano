@@ -27,8 +27,7 @@ use self::{
     sqlite_working_days::{MONDAY_TO_FRIDAY, with_day_toggled},
 };
 use crate::{
-    background_work::logged_failure_task,
-    clock::Clock,
+    background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::{
         phosphor::{Phosphor, Weight},
         weather_icons::WeatherIcon,
@@ -39,9 +38,9 @@ use crate::{
         },
         slider_control::{Action, ControlMessage, SliderControl},
     },
-    widgets::{
-        idle::{IdleTimeout, MAX_POSITION, timeout_at},
-        localized_durations::duration_text,
+    localized_text::localized_durations::duration_text,
+    panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::{
+        IdleTimeout, MAX_POSITION, timeout_at,
     },
 };
 

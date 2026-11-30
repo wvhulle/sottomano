@@ -8,7 +8,7 @@ use crate::{
         group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
         indicator_state::IndicatorState,
     },
-    widgets::localized_quantities::Quantity,
+    localized_text::localized_quantities::Quantity,
 };
 
 pub(super) fn download_rate_indicator(

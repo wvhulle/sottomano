@@ -3,8 +3,11 @@ pub mod claude_usage_group;
 pub mod copilot_usage_group;
 pub mod journal_events_group;
 pub mod llama_server_group;
+pub mod most_used_model;
 pub mod openrouter_credit_group;
 pub mod pending_upgrades_group;
+pub mod spend_forecast_basis;
+pub mod spend_to_level;
 pub mod systemd_manager_group;
 
 use sottomano_toml_config::{Config, secrets::StoredSecret};
@@ -15,7 +18,10 @@ use self::{
     llama_server_group::LlamaServerGroup, openrouter_credit_group::OpenRouterCreditGroup,
     pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
 };
-use crate::{clock::Clock, group_indicators::indicator_group_content::IndicatorGroupContent};
+use crate::{
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_content::IndicatorGroupContent,
+};
 
 pub struct ServicesMenu {
     pub llama_server_group: LlamaServerGroup,

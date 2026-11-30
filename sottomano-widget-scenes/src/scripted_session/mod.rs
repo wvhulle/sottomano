@@ -20,7 +20,7 @@ use iced_test::{
     runtime::{UserInterface, user_interface::Cache},
 };
 use sottomano_toml_config::Config;
-use sottomano_widgets::clock::Clock;
+use sottomano_widgets::background_runtime::clock::Clock;
 
 use crate::{
     hovered_widget::AnyHoveredWidget, scenes::Scene, showcase_message::ShowcaseMessage,

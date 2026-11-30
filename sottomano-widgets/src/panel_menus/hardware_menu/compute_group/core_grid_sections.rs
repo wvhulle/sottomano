@@ -1,14 +1,14 @@
 use sottomano_desktop_sources::cpu_memory_compute::cpu_topology::{CoreGroup, CpuTopology};
 use uom::{fmt::DisplayStyle::Abbreviation, si::information::mebibyte};
 
-use crate::{
-    hover_cards::hover_card_body::{
+use crate::hover_cards::{
+    hover_card_body::{
         Section, SectionTitle,
         hover_card_figure_payloads::{
             ChipletCells, PhysicalCoreCells, ThreadCell, core_grid_widget,
         },
     },
-    widgets::value_cells::LabeledValue,
+    value_cells::LabeledValue,
 };
 
 pub trait PerCoreSample {

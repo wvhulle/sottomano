@@ -14,16 +14,13 @@ use super::{
     rain_strength_scale::RainIntensityScale,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     group_indicators::indicator_state::IndicatorState,
     hover_cards::hover_card_body::Section,
+    localized_text::localized_durations::{duration_text, relative_moment_text},
+    notification_toasts::{ongoing_toast::moment_text, toast_body::definition_list},
     panel_menus::agenda_menu::weather_group::rain_indicator::rain_forecast_ranking::frames_not_yet_over,
-    widgets::{
-        localized_durations::{duration_text, relative_moment_text},
-        ongoing_toast::moment_text,
-        toast_body::definition_list,
-    },
 };
 
 pub(super) struct RadarRainForecast<'forecast> {

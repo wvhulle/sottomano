@@ -5,6 +5,7 @@ use crate::group_indicators::{
 };
 mod ci_runner_watches;
 mod ci_task_indicator;
+pub mod discovered_systemd_services;
 mod runner_failure_indicator;
 
 use std::borrow::Cow;
@@ -28,7 +29,7 @@ use sottomano_desktop_sources::{
 
 use self::runner_failure_indicator::CiRunnerFailureIndicator;
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -40,7 +41,9 @@ use crate::{
         },
     },
     hover_cards::hover_card_body::Section,
-    widgets::discovered_systemd_services::{DiscoveredSystemdServices, ScopedServiceCommands},
+    panel_menus::services_menu::ci_runs_group::discovered_systemd_services::{
+        DiscoveredSystemdServices, ScopedServiceCommands,
+    },
 };
 
 const CANCEL_RUN_HINT: &str = "Cancel run";

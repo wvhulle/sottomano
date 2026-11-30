@@ -1,5 +1,5 @@
 use sottomano_toml_config::Config;
-use sottomano_widgets::clock::Clock;
+use sottomano_widgets::background_runtime::clock::Clock;
 
 use crate::scenes::SCENES;
 

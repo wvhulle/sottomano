@@ -12,8 +12,10 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 pub(super) const CONNECTIVITY_GLYPH: Phosphor = Phosphor::CloudCheck(Weight::Regular);

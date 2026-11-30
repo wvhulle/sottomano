@@ -3,8 +3,9 @@ use iced::Element;
 use sottomano_toml_config::Config;
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{
+        glyph_button::glyph_button,
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
@@ -20,7 +21,6 @@ use crate::{
         },
         group_menu_view::GroupMenuMessenger,
     },
-    widgets::glyph_button,
 };
 
 pub(crate) struct GroupMenuEntry<'view> {

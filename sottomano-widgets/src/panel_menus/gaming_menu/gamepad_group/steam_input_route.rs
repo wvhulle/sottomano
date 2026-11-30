@@ -3,9 +3,9 @@ use sottomano_desktop_sources::gamepad_controller_input::{
     steam_input_facts::PairingEvidence,
 };
 
-use crate::{
-    hover_cards::hover_card_body::{Section, SectionWidget},
-    widgets::value_cells::LabeledValue,
+use crate::hover_cards::{
+    hover_card_body::{Section, SectionWidget},
+    value_cells::LabeledValue,
 };
 
 const fn pairing_description(evidence: PairingEvidence) -> &'static str {

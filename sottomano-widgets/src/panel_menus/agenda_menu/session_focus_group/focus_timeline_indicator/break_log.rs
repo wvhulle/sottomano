@@ -1,8 +1,8 @@
 use sottomano_desktop_sources::login_session_presence::focus_time_ledger::Accounting;
 
-use crate::{
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::value_cells::{LabeledValue, ValueCell},
+use crate::hover_cards::{
+    hover_card_body::{Section, SectionTitle, dictionary_table},
+    value_cells::{LabeledValue, ValueCell},
 };
 
 pub struct BreakLog<'view> {

@@ -13,11 +13,11 @@ use super::{
     ControlMessage, SliderCaption, SliderControl, SliderLabelFormat, SliderShownIndicator,
 };
 use crate::{
-    group_indicators::indicator_drawing::{indicator_drawing, labeled_indicator},
-    widgets::{
-        slider_look::slider_look,
-        text::{panel_text, resolved_text_face, row_key_label},
+    group_indicators::{
+        indicator_drawing::{indicator_drawing, labeled_indicator},
+        slider_control::slider_look::slider_look,
     },
+    shell_theme::themed_text::{panel_text, resolved_text_face, row_key_label},
 };
 
 const CAPTION_WIDTH_IN_TEXT_SIZES: f32 = 7.0;

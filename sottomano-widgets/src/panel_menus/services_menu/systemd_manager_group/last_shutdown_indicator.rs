@@ -10,17 +10,18 @@ use sottomano_toml_config::Config;
 
 use super::{SystemdManagerGroup, SystemdManagerInteraction};
 use crate::{
+    background_runtime::terminal_command::TerminalCommand,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
-        indicator_group_content::IndicatorListing, terminal_command::TerminalCommand,
+        indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_durations::duration_text,
         value_cells::ValueCell,
     },
+    localized_text::localized_durations::duration_text,
 };
 
 const LAST_SHUTDOWN_GLYPH: Phosphor = Phosphor::Power(Weight::Regular);

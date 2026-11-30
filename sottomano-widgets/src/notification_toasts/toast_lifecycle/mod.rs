@@ -20,7 +20,7 @@ use super::{
 use crate::{
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::IndicatorKey,
-    widgets::{
+    notification_toasts::{
         announced_change::ChangeToastRequest,
         ongoing_toast::{OngoingKey, OngoingToast},
     },
@@ -344,7 +344,7 @@ pub enum FadeState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clock::Clock;
+    use crate::background_runtime::clock::Clock;
 
     #[test]
     fn the_slot_stays_open_while_the_card_fades_and_closes_after() {

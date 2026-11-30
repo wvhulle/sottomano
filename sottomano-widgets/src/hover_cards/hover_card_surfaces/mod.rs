@@ -9,6 +9,7 @@ use iced::{
 use iced_exwlshell::reexport::KeyboardInteractivity;
 
 use crate::{
+    background_runtime::layer_surfaces::{PanelEdge, SurfaceRequest},
     hover_cards::{
         HoverCardMessage, HoverTarget, MenuHandleIndicator, PointerPresence, PopupKind,
         WidgetAnchor,
@@ -16,7 +17,6 @@ use crate::{
         hover_card_transition::{CardRetention, Departed},
         laid_out_anchors::{AnchorVisibility, LaidOutAnchors, WidgetLiveness},
     },
-    layer_surfaces::{PanelEdge, SurfaceRequest},
 };
 
 mod hover_card_rendering;

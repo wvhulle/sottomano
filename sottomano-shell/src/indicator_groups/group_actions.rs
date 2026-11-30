@@ -11,31 +11,36 @@ use sottomano_desktop_sources::{
     system_protocol_clients::shell_command_output::blocking::run,
 };
 use sottomano_widgets::{
-    background_work::{compositor_request, logged_failure_task},
-    cascading_menus::{
-        app_launcher_menu::{self, AppLauncherMessage},
-        menu_node_entries::PressDismissal,
-        window_menu_bar::{
-            self, WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest,
-        },
+    background_runtime::{
+        background_work::{compositor_request, logged_failure_task},
+        layer_surfaces::{ActivationTokenOutcome, activation_token_request},
     },
-    layer_surfaces::{ActivationTokenOutcome, activation_token_request},
-    output_windows::{self, OutputWindowsInteraction, OutputWindowsMessage, window_list},
+    group_indicators::app_window_focus::AppWindowFocus,
+    group_menus::menu_node_entries::PressDismissal,
     panel_menus::{
+        app_launcher_menu,
+        app_launcher_menu::AppLauncherMessage,
         gaming_menu::gamepad_group::{GamepadInteraction, GamepadMessage},
-        media_menu::media_group::{self, MediaInteraction, MediaMessage},
-        session_menu::tray_group::{self, TrayMessage},
-        session_power_menu::session_power_group::{self, SessionMessage},
+        media_menu::{
+            media_group,
+            media_group::{MediaInteraction, MediaMessage},
+        },
+        session_menu::{tray_group, tray_group::TrayMessage},
+        session_power_menu::{session_power_group, session_power_group::SessionMessage},
         settings_menu::{
-            overlay_settings_group::{self, OverlaySettingsMessage},
-            panel_settings_group::{self, PanelSettingsMessage},
+            overlay_settings_group, overlay_settings_group::OverlaySettingsMessage,
+            panel_settings_group, panel_settings_group::PanelSettingsMessage,
             tooltip_settings_group::TooltipSettingsMessage,
         },
-        virtualization_menu::virtual_machines_group::{
-            self, VirtualMachinesInteraction, VirtualMachinesMessage,
+        virtualization_menu::{
+            virtual_machines_group,
+            virtual_machines_group::{VirtualMachinesInteraction, VirtualMachinesMessage},
         },
+        window_menu_bar,
+        window_menu_bar::{WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest},
     },
-    widgets::app_window_focus::AppWindowFocus,
+    window_list,
+    window_list::{OutputWindowsInteraction, OutputWindowsMessage, workspace_window_rows},
 };
 
 use crate::{
@@ -172,21 +177,24 @@ impl DesktopShell {
         self.run_output_windows_action(action)
     }
 
-    fn run_output_windows_action(&mut self, action: output_windows::Action) -> Task<Message> {
+    fn run_output_windows_action(&mut self, action: window_list::Action) -> Task<Message> {
         let handled = match action {
-            output_windows::Action::WindowList(window_list::Action::ToggleAudio(pid)) => self
-                .indicator_groups
-                .panel_menus
-                .media
-                .audio_group
-                .toggle_window_mute(pid)
-                .map(Message::Audio),
-            output_windows::Action::WindowList(window_list::Action::None) => Task::none(),
-            output_windows::Action::WindowList(window_list::Action::WindowProcessesPaired) => {
+            window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(pid)) => {
+                self.indicator_groups
+                    .panel_menus
+                    .media
+                    .audio_group
+                    .toggle_window_mute(pid)
+                    .map(Message::Audio)
+            }
+            window_list::Action::WindowList(workspace_window_rows::Action::None) => Task::none(),
+            window_list::Action::WindowList(
+                workspace_window_rows::Action::WindowProcessesPaired,
+            ) => {
                 self.derive_window_snapshot();
                 self.request_icons()
             }
-            output_windows::Action::WindowList(window_list::Action::Drag(drag)) => {
+            window_list::Action::WindowList(workspace_window_rows::Action::Drag(drag)) => {
                 self.update_pointer_drag(drag)
             }
         };

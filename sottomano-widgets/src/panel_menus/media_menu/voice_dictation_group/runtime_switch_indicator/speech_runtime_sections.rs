@@ -7,8 +7,10 @@ use crate::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 const ONNX_RUNTIME_NAME: &str = "ONNX Runtime";

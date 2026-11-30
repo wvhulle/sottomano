@@ -6,7 +6,7 @@ use situo_client::{
 };
 use sottomano_desktop_sources::{SnapshotDelivery, weather::situo_location_fix::Location};
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::agenda_menu::location_group::{LocationGroup, LocationMessage},
 };
 use uom::si::{

@@ -14,8 +14,9 @@ use sottomano_toml_config::panel_menus::media_menu::media_lyrics::{
 
 use super::{MediaGroup, MediaMessage};
 use crate::{
-    background_work::snapshot_subscription, group_menus::group_source_demand::GroupSourceDemand,
-    widgets::subscribed_snapshot::SubscribedSnapshot,
+    background_runtime::background_work::snapshot_subscription,
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
+    group_menus::group_source_demand::GroupSourceDemand,
 };
 
 const PROGRESS_TICK: Duration = Duration::from_secs(1);

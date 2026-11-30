@@ -15,8 +15,10 @@ use crate::{
         indicator_state::IndicatorState,
         process_usage_cells::approximate_memory_text,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 #[derive(Clone, Copy)]

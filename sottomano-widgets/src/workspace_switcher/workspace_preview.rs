@@ -25,7 +25,8 @@ use crate::{
         favicons::Favicons,
         window_icons::{WindowAssets, window_icon},
     },
-    widgets::{shared_metrics::OUTLINE_WIDTH_PX, window_title::WindowTitle},
+    shell_theme::stroke_metrics::OUTLINE_WIDTH_PX,
+    window_list::window_title::WindowTitle,
 };
 
 const TILE_LABEL_WIDTH_RATIO: f32 = 2.5;

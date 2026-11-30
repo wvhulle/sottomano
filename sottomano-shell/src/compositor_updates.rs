@@ -20,10 +20,10 @@ use sottomano_desktop_sources::{
     theme_icons::icon_requests::{app_icon_request, window_icon_requests},
 };
 use sottomano_widgets::{
-    cascading_menus::app_launcher_menu::app_ranking::{
+    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::app_launcher_menu::app_ranking::{
         AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps, WorkspaceWindowPresence,
     },
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
 };
 
 use crate::{

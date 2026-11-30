@@ -19,7 +19,7 @@ use sottomano_desktop_sources::sqlite_state_store::StoreError;
 use sottomano_toml_config::Config;
 
 use crate::{
-    background_work::logged_failure_task,
+    background_runtime::background_work::logged_failure_task,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{

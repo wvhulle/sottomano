@@ -11,7 +11,7 @@ use sottomano_desktop_sources::{
 };
 
 use super::{EthernetPortsGroup, EthernetPortsMessage};
-use crate::clock::Clock;
+use crate::background_runtime::clock::Clock;
 
 fn port_attached(port_name: &str, attachment: InterfaceAttachment) -> PortState {
     PortState {

@@ -20,7 +20,7 @@ use sottomano_desktop_sources::{
     },
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::network_menu::tailnet_group::{TailnetGroup, TailnetInteraction, TailnetMessage},
 };
 

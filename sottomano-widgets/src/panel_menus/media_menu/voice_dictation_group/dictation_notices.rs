@@ -9,7 +9,7 @@ use crate::{
         indicator_group_content::IndicatorGroupExpansionMessage,
         indicator_group_identity::IndicatorGroupFamily,
     },
-    widgets::shell_notice::ShellNotice,
+    notification_toasts::shell_notice::ShellNotice,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     group_indicators::group_indicator::GroupIndicator,
-    widgets::most_used_model::{ModelSpendRanking, RankedSpan},
+    panel_menus::services_menu::most_used_model::{ModelSpendRanking, RankedSpan},
 };
 
 impl OpenRouterCreditGroup {

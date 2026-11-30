@@ -15,7 +15,7 @@ use sottomano_desktop_sources::{
     },
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::virtualization_menu::microvm_guests_group::{
         MicrovmGuestsGroup, MicrovmGuestsMessage,
     },

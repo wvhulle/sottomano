@@ -4,7 +4,9 @@ use super::{CLOCK_MINUTES, CLOCK_STEP_MINUTES, sqlite_quiet_hours::ScreenOffWhil
 use crate::{
     glyph_icons::weather_icons::WeatherIcon,
     group_indicators::slider_control::SliderControl,
-    widgets::idle::{IdleTimeout, position, timeout_at},
+    panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::{
+        IdleTimeout, position, timeout_at,
+    },
 };
 
 pub(super) fn new_clock_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {

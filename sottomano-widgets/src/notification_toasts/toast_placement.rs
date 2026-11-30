@@ -13,9 +13,11 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    notification_toasts::{NotificationSettings, toast_messages::NotificationMessage},
+    notification_toasts::{
+        NotificationSettings, toast_messages::NotificationMessage,
+        typing_under_cards::viewed_window_bounds,
+    },
     panel_menus::settings_menu::overlay_settings_group::ToastArrangement,
-    widgets::typing_under_cards::viewed_window_bounds,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]

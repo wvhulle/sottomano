@@ -5,11 +5,11 @@ use sottomano_toml_config::event_sounds::PowerSounds;
 use super::BatteryTime;
 use crate::{
     group_indicators::indicator_group_content::IndicatorListing,
+    notification_toasts::ongoing_toast::OngoingToastActionButton,
     panel_menus::hardware_menu::power_group::{
         PowerGroup, PowerInteraction, battery_refresh,
         power_profile_indicator::power_profile_control::PowerProfileInteraction,
     },
-    widgets::ongoing_toast::OngoingToastActionButton,
 };
 
 impl PowerGroup {

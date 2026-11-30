@@ -16,14 +16,12 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
 use crate::{
-    background_work::logged_failure_task,
-    cascading_menus::menu_node_entries::{
-        PressDismissal, menu_icon_side_px, menu_node_entries, menu_node_icon_requests,
-        press_dismissal,
+    background_runtime::{
+        background_work::logged_failure_task, clock::Clock, layer_surfaces::ActivationTokenOutcome,
     },
-    clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
+        app_window_focus::AppWindowFocus,
         group_indicator::GroupIndicator,
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
@@ -31,14 +29,17 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_state::IndicatorState,
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    group_menus::menu_node_entries::{
+        PressDismissal, menu_icon_side_px, menu_node_entries, menu_node_icon_requests,
+        press_dismissal,
     },
     hover_cards::hover_card_body::{Section, SectionWidget},
     icon_catalog::{
         drawable_icon_catalog::{DrawableIconSources, IconCatalog},
         pixmap_handles::PixmapHandles,
     },
-    layer_surfaces::ActivationTokenOutcome,
-    widgets::{app_window_focus::AppWindowFocus, subscribed_snapshot::SubscribedSnapshot},
 };
 
 #[cfg(test)]

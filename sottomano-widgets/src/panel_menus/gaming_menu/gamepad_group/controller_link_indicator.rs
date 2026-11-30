@@ -18,12 +18,12 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, dictionary_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, SectionWidget, dictionary_table},
         input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
-        localized_quantities::Quantity,
         value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 const LOWEST_FIVE_GIGAHERTZ_MEGAHERTZ: f64 = 4900.0;

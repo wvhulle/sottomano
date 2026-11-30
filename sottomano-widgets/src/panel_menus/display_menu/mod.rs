@@ -12,7 +12,10 @@ use self::{
     color_temperature_group::ColorTemperatureGroup, dark_mode_group::DarkModeGroup,
     monitor_group::MonitorGroup, wallpaper_group::WallpaperGroup,
 };
-use crate::{clock::Clock, group_indicators::indicator_group_content::IndicatorGroupContent};
+use crate::{
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_content::IndicatorGroupContent,
+};
 
 pub struct DisplayMenu {
     pub monitor_group: MonitorGroup,

@@ -9,11 +9,11 @@ use crate::{
         simple_icons::SimpleIcon,
     },
     group_indicators::{group_indicator::GroupIndicator, indicator_state::IndicatorState},
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::{
-        localized_time::LocalizedTimeFormat,
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_time::LocalizedTimeFormat,
 };
 
 pub struct ServiceManagerIndicator;

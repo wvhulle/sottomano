@@ -19,7 +19,7 @@ use sottomano_desktop_sources::{
 };
 use sottomano_widgets::{
     hover_cards::HoverTarget,
-    output_windows::{OutputWindowsMessage, WindowTarget, window_list::WindowListMessage},
+    window_list::{OutputWindowsMessage, WindowTarget, workspace_window_rows::WindowListMessage},
 };
 use uom::si::{f64::Ratio, ratio::percent};
 

@@ -13,7 +13,7 @@ use sottomano_desktop_sources::{
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceAccount},
 };
 use sottomano_widgets::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     panel_menus::services_menu::ci_runs_group::{CiRunsGroup, CiRunsMessage},
 };
 use uom::si::{f64::Ratio, ratio::percent};

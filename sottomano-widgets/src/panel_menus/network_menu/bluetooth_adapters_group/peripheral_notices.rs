@@ -13,7 +13,7 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
         indicator_group_interaction::IndicatorGroupInteraction,
     },
-    widgets::{
+    notification_toasts::{
         membership_changes::{MemberBaseline, membership_changes},
         shell_notice::ShellNotice,
     },

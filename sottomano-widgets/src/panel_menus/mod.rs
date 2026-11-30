@@ -1,4 +1,5 @@
 pub mod agenda_menu;
+pub mod app_launcher_menu;
 pub mod display_menu;
 pub mod gaming_menu;
 pub mod hardware_menu;
@@ -10,6 +11,7 @@ pub mod session_power_menu;
 pub mod settings_menu;
 pub mod storage_menu;
 pub mod virtualization_menu;
+pub mod window_menu_bar;
 
 use sottomano_desktop_sinks::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, SecretPaths};
@@ -21,7 +23,7 @@ use self::{
     settings_menu::SettingsMenu, storage_menu::StorageMenu,
     virtualization_menu::VirtualizationMenu,
 };
-use crate::clock::Clock;
+use crate::background_runtime::clock::Clock;
 
 pub struct PanelMenus {
     pub hardware: HardwareMenu,

@@ -6,7 +6,7 @@ labels:
   NAME:
     style: primary
     message: name it after the domain
-note: Name the module after the domain it models, as in theme_icons or cascading_menus, and split it if no single domain name fits.
+note: Name the module after the domain it models, as in theme_icons or notification_toasts, and split it if no single domain name fits.
 rule:
   kind: mod_item
   has:

@@ -20,8 +20,11 @@ use sottomano_desktop_sources::{
 
 use self::docker_engine_indicators::{ListedContainerIndicator, UnreadableEngineIndicator};
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{
+        background_work::snapshot_subscription,
+        clock::Clock,
+        snapshot_absence::{AbsenceCause, awaiting_source_indicator},
+    },
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -31,7 +34,7 @@ use crate::{
         indicator_group_identity::IndicatorGroupFamily,
         indicator_group_interaction::IndicatorGroupInteraction,
         indicator_state::IndicatorState,
-        snapshot_absence::{AbsenceCause, awaiting_source_indicator},
+        subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::virtualization_menu::engine_container_indicators::{
@@ -39,7 +42,6 @@ use crate::{
         RunningContainerIndicator, StoppedContainerIndicator, container_switch_task,
         indicators_ending_in_hidden_count, with_container_switch,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub struct DockerEnginesGroup {

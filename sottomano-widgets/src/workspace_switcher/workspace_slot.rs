@@ -22,17 +22,17 @@ use sottomano_toml_config::screen_edges::Position;
 use super::{WorkspacesMessage, dragged};
 use crate::{
     desktop_panels::{
+        panel_screen_edge::panel_edge,
         panel_slot::PanelSlot,
         panel_slot_drag::{
             PanelSlotContext, SlotClick, SlotPress, WindowArrival, window_arrival_on,
         },
+        pointer_drag::{DragActivity, DraggedPanelSlot},
     },
     hover_cards::{HoverTarget, hoverable},
-    widgets::{
-        pointer_drag::{DragActivity, DraggedPanelSlot},
-        screen_edge::panel_edge,
-        shared_metrics::{ACCENT_STROKE_PX, WINDOW_MARKER_LENGTH_PX, pill_corners},
-        text::panel_text,
+    shell_theme::{
+        stroke_metrics::{ACCENT_STROKE_PX, WINDOW_MARKER_LENGTH_PX, pill_corners},
+        themed_text::panel_text,
     },
 };
 

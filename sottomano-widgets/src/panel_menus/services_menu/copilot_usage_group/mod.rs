@@ -22,8 +22,10 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::{
-    background_work::{first_delivery, snapshot_subscription},
-    clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
@@ -34,8 +36,8 @@ use crate::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
         indicator_group_identity::IndicatorGroupFamily,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

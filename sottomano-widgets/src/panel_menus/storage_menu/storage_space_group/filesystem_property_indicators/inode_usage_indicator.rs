@@ -10,12 +10,12 @@ use crate::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        localized_quantities::Quantity,
-        ongoing_toast::{NotificationProgress, SeverityToast},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::Quantity,
+    notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
 };
 
 const FREE_INODES_WARN_SHARE: f64 = 0.1;

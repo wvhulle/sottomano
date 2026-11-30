@@ -22,10 +22,13 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
-    hover_cards::hover_card_body::{
-        Section, SectionTitle, dictionary_table, hover_card_figure_payloads::ThreadCell,
+    hover_cards::{
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, hover_card_figure_payloads::ThreadCell,
+        },
+        value_cells::LabeledValue,
     },
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
+    localized_text::localized_quantities::Quantity,
 };
 
 pub(super) const CPU_LOAD_GLYPH: Phosphor = Phosphor::Cpu(Weight::Regular);

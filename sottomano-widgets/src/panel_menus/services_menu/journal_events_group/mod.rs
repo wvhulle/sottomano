@@ -17,16 +17,16 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{
+        background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
+    },
     group_indicators::{
         group_indicator::PanelVisibility,
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
-        terminal_command::TerminalCommand,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub const MESSAGE_CAP: usize = 100;

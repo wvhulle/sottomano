@@ -5,10 +5,9 @@ use sottomano_desktop_sources::{
 };
 use sottomano_toml_config::Config;
 use sottomano_widgets::{
-    background_work::snapshot_subscription,
+    background_runtime::background_work::snapshot_subscription,
     group_indicators::indicator_group_identity::IndicatorGroupFamily,
     group_menus::{group_menu_state::MenuTopicPresence, group_source_demand::GroupSourceDemand},
-    output_windows::OutputWindows,
     panel_menus::{
         agenda_menu::{
             quiet_schedule_group::QuietScheduleGroup, session_focus_group::SessionFocusGroup,
@@ -39,6 +38,7 @@ use sottomano_widgets::{
         storage_menu::mtp_device_group::MtpDeviceGroup,
         virtualization_menu::virtual_machines_group::VirtualMachinesGroup,
     },
+    window_list::OutputWindows,
 };
 
 use crate::{indicator_groups::ShellIndicatorGroups, shell_message::Message};

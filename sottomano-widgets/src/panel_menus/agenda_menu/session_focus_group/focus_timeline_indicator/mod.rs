@@ -69,17 +69,17 @@ use sottomano_toml_config::Config;
 use self::break_log::BreakLog;
 use super::{SessionFocusGroup, break_action_buttons, focus_session_indicator::FocusSession};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
         indicator_state::IndicatorState,
     },
     hover_cards::hover_card_body::{Section, hover_card_figure_payloads::timeline_widget},
-    widgets::{
+    localized_text::{
         localized_durations::duration_text, localized_timeline_text::LocalizedTimelineText,
-        text::resolved_text_face,
     },
+    shell_theme::themed_text::resolved_text_face,
 };
 
 const FOCUS_TIMELINE_LOOKBACK: TimeDelta = TimeDelta::hours(24);

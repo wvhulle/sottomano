@@ -21,13 +21,14 @@ use super::{Notification, toast_card_backdrop::ToastCardBackdrop, toast_lifecycl
 use crate::{
     hover_cards::PointerPresence,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    notification_toasts::toast_messages::NotificationMessage,
-    widgets::{
-        localized_durations::relative_moment_text,
-        shared_metrics::{ACCENT_STROKE_PX, OUTLINE_WIDTH_PX, pill_corners},
+    localized_text::localized_durations::relative_moment_text,
+    notification_toasts::{
+        toast_messages::NotificationMessage, typing_under_cards::CardBackgroundFade,
+    },
+    shell_theme::{
         shell_layer_appearance::LayerAppearance,
-        text::{panel_text, resolved_font_faces, resolved_text_face},
-        typing_under_cards::CardBackgroundFade,
+        stroke_metrics::{ACCENT_STROKE_PX, OUTLINE_WIDTH_PX, pill_corners},
+        themed_text::{panel_text, resolved_font_faces, resolved_text_face},
     },
 };
 

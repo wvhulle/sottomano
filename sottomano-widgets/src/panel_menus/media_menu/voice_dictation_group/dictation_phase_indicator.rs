@@ -16,8 +16,11 @@ use crate::{
         group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState, toggle_control::SwitchPosition,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{localized_quantities::Quantity, value_cells::LabeledValue},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
 };
 
 const fn phase_text(phase: &DictationPhase) -> &'static str {
@@ -204,7 +207,7 @@ mod tests {
     use notulist_client::{ModelLoadError, ModelRole};
 
     use super::*;
-    use crate::widgets::value_cells::ValueCell;
+    use crate::hover_cards::value_cells::ValueCell;
 
     fn keys(rows: &[LabeledValue]) -> Vec<ValueCell> {
         rows.iter().map(|row| row.key.clone()).collect()

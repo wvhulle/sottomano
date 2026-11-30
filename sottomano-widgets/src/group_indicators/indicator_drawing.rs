@@ -18,7 +18,7 @@ use crate::{
         indicator_state::{IndicatorState, IndicatorStateTint},
     },
     icon_catalog::icon_handle::IconHandle,
-    widgets::text::{panel_text, resolved_font_faces},
+    shell_theme::themed_text::{panel_text, resolved_font_faces},
 };
 
 pub(crate) fn state_glyph_view<'view, Message: 'view>(

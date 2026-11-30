@@ -11,7 +11,7 @@ use sottomano_desktop_sources::{
 
 use super::{CANCEL_RUN_HINT, CiRunnerReference, CiRunsGroup, CiRunsInteraction};
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -23,11 +23,11 @@ use crate::{
         indicator_state::IndicatorState,
         process_usage_cells::{approximate_memory_text, cpu_share_quantity},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, dictionary_table},
-    widgets::{
-        localized_durations::duration_text,
+    hover_cards::{
+        hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_durations::duration_text,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

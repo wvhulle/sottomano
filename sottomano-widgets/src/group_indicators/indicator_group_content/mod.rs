@@ -18,7 +18,7 @@ pub use self::{
     indicator_listing::IndicatorListing,
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_group_identity::{
@@ -33,7 +33,7 @@ use crate::{
         HoverCardMessage, IndicatorKey, PanelPinOrigin, PopupMessage,
         hover_card_body::hover_card_source_delivery::SectionSource,
     },
-    widgets::{announced_change::ChangeToastRequest, ongoing_toast::OngoingToast},
+    notification_toasts::{announced_change::ChangeToastRequest, ongoing_toast::OngoingToast},
 };
 
 #[derive(Debug, Clone)]

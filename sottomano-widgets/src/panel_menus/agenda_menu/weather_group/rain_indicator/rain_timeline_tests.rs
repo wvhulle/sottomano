@@ -11,10 +11,10 @@ use super::{
 };
 use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::keyed_record_table::{RecordCells, TableRecord},
     panel_menus::agenda_menu::weather_group::rain_indicator::{
         precipitation_type_forecast::MODEL_QUARTER_HOUR, rain_forecast_ranking::RainRateIndicator,
     },
-    widgets::keyed_record_table::{RecordCells, TableRecord},
 };
 
 fn model_quarters(clock: Clock, conditions: &[WeatherCondition]) -> PrecipitationModel {

@@ -8,7 +8,7 @@ use sottomano_toml_config::{Config, theme::palette::Palette};
 
 use self::sqlite_screen_edge_shadow::StoredScreenEdgeShadow;
 use crate::{
-    background_work::logged_failure_task,
+    background_runtime::background_work::logged_failure_task,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,

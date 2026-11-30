@@ -10,7 +10,7 @@ use sottomano_desktop_sources::sqlite_state_store::StoreError;
 use sottomano_toml_config::severity::Severity;
 
 use crate::{
-    background_work::logged_failure_task,
+    background_runtime::background_work::logged_failure_task,
     group_indicators::{
         group_indicator::{GroupIndicator, IndicatorPinning},
         indicator_group_content::{
@@ -26,10 +26,10 @@ use crate::{
         sqlite_group_menu_presentation,
     },
     hover_cards::{IndicatorKey, PanelPinOrigin},
-    widgets::{
-        layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
-        shell_layer_appearance::ShellLayer,
+    panel_menus::settings_menu::layer_appearance_controls::{
+        AppearanceMessage, LayerAppearanceControls,
     },
+    shell_theme::shell_layer_appearance::ShellLayer,
 };
 
 #[cfg(test)]

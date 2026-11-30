@@ -15,8 +15,10 @@ use crate::{
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table},
-    widgets::value_cells::{LabeledValue, ValueCell},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
 };
 
 pub struct CompositorIndicator<'view> {

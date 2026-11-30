@@ -10,12 +10,12 @@ use super::SteamGamesInteraction;
 use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{group_indicator::GroupIndicator, indicator_state::IndicatorState},
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
         hover_fetched_snapshot::HoverFetchedSnapshot,
-        localized_quantities::Quantity,
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 const fn tier_text(tier: ProtonDbTier) -> &'static str {

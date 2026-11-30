@@ -10,6 +10,7 @@ use tokio::time::sleep;
 
 use super::{HIDE_GRACE, HideSchedule, HoverCardPresence, SWITCH_INTENT};
 use crate::{
+    background_runtime::layer_surfaces::PanelEdge,
     hover_cards::{
         HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
         hover_card_transition::{
@@ -17,7 +18,6 @@ use crate::{
         },
         laid_out_anchors::{LaidOutAnchors, WidgetLiveness},
     },
-    layer_surfaces::PanelEdge,
 };
 
 pub struct PendingSwitch {

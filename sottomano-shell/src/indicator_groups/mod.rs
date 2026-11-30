@@ -11,16 +11,15 @@ use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_desktop_sinks::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, SecretPaths};
 use sottomano_widgets::{
-    cascading_menus::{app_launcher_menu::AppLauncherMenu, window_menu_bar::WindowMenuBar},
-    clock::Clock,
+    background_runtime::clock::Clock,
     group_menus::group_menu_state::GroupMenuState,
-    output_windows::OutputWindows,
     panel_menus::{
         PanelMenus,
         agenda_menu::{
             notification_group::NotificationGroup, quiet_schedule_group::QuietScheduleGroup,
             session_focus_group::SessionFocusGroup,
         },
+        app_launcher_menu::AppLauncherMenu,
         display_menu::{
             color_temperature_group::ColorTemperatureGroup, dark_mode_group::DarkModeGroup,
         },
@@ -34,7 +33,9 @@ use sottomano_widgets::{
             sidebar_settings_group::SidebarSettingsGroup,
             tooltip_settings_group::TooltipSettingsGroup,
         },
+        window_menu_bar::WindowMenuBar,
     },
+    window_list::OutputWindows,
 };
 
 use crate::shell_message::Message;

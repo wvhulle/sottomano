@@ -12,8 +12,7 @@ use sottomano_toml_config::{SecretPaths, secrets::StoredSecret};
 
 use self::wallpaper_lookup::Lookup;
 use crate::{
-    background_work::snapshot_subscription,
-    clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         indicator_group_content::{
@@ -22,8 +21,8 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupFamily,
         indicator_group_interaction::IndicatorGroupInteraction,
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    widgets::subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub(super) const WALLPAPER_GLYPH: Phosphor = Phosphor::Image(Weight::Regular);

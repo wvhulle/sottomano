@@ -17,13 +17,12 @@ use crate::{
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
-        localized_time::LocalizedTimeFormat,
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
 };
 
 pub(crate) const TEMPERATURE_FALLBACK_GLYPH: IconGlyph =

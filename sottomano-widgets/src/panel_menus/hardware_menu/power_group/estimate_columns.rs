@@ -3,8 +3,9 @@ use sottomano_desktop_sources::battery_power_profiles::battery_time_forecast::{
     Estimate, LatestBound,
 };
 
-use crate::widgets::{
-    keyed_record_table::ColumnHeading, localized_durations::duration_text, value_cells::ValueCell,
+use crate::{
+    hover_cards::{keyed_record_table::ColumnHeading, value_cells::ValueCell},
+    localized_text::localized_durations::duration_text,
 };
 
 pub const ESTIMATE_HEADINGS: [ColumnHeading; 3] = [

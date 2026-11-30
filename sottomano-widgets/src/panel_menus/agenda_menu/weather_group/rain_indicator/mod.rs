@@ -29,14 +29,19 @@ use self::{
     rain_timeline_rows::{RainTimelineRow, rain_timeline, rain_timeline_section},
 };
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
+    notification_toasts::ongoing_toast::{SeverityToast, StateToast, ToastBody},
     panel_menus::agenda_menu::weather_group::rain_indicator::{
         precipitation_type_forecast::{
             model_quarter_glyph, model_quarter_text, quarters_not_yet_over,
@@ -44,12 +49,6 @@ use crate::{
         rain_forecast_ranking::{
             RainForecastMethod, RankedRainProvider, RankedRateSource, ranked_by_method,
         },
-    },
-    widgets::{
-        localized_quantities::Quantity,
-        localized_time::LocalizedTimeFormat,
-        ongoing_toast::{SeverityToast, StateToast, ToastBody},
-        value_cells::{LabeledValue, ValueCell},
     },
 };
 

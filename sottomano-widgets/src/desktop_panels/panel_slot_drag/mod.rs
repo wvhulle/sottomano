@@ -3,11 +3,12 @@ use sottomano_compositor_model::compositor_window_facts::WorkspaceActivity;
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
-    clock::Clock,
-    output_windows::{WindowRowLayout, WindowTitleLength},
-    widgets::pointer_drag::{
-        self, DragActivity, DragEvent, DragView, DraggedPanelSlot, ForeignHover,
+    background_runtime::clock::Clock,
+    desktop_panels::{
+        pointer_drag,
+        pointer_drag::{DragActivity, DragEvent, DragView, DraggedPanelSlot, ForeignHover},
     },
+    window_list::{WindowRowLayout, WindowTitleLength},
 };
 
 #[derive(Debug, Clone, Copy)]

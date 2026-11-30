@@ -3,6 +3,8 @@ use std::mem::replace;
 use iced::{Task, window::Id};
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::{
+    background_runtime::layer_surfaces::PanelEdge,
+    desktop_panels::pointer_drag::PointerDrag,
     group_indicators::group_indicator::{HoverFetch, IndicatorRefresh},
     hover_cards::{
         AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
@@ -10,9 +12,7 @@ use sottomano_widgets::{
         hover_card_transition::CardRetention,
         laid_out_anchors::WidgetLiveness,
     },
-    layer_surfaces::PanelEdge,
-    output_windows::WindowInspection,
-    widgets::pointer_drag::PointerDrag,
+    window_list::WindowInspection,
 };
 use tokio::time::sleep_until;
 

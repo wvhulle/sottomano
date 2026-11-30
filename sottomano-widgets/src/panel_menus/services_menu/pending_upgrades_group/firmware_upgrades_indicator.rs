@@ -9,23 +9,23 @@ use sottomano_desktop_sources::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
+    background_runtime::terminal_command::TerminalCommand,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_drawing::ReadoutBadge,
         indicator_group_content::IndicatorListing,
         indicator_state::IndicatorState,
-        terminal_command::TerminalCommand,
     },
-    hover_cards::hover_card_body::{Section, headed_table},
+    hover_cards::{
+        hover_card_body::{Section, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    localized_text::localized_time::LocalizedTimeFormat,
+    notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
     panel_menus::services_menu::pending_upgrades_group::{
         PendingUpgradesGroup, PendingUpgradesInteraction,
-    },
-    widgets::{
-        keyed_record_table::{ColumnHeading, TableRecord},
-        localized_time::LocalizedTimeFormat,
-        ongoing_toast::{OngoingToastActionButton, SeverityToast},
-        value_cells::ValueCell,
     },
 };
 

@@ -8,7 +8,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_widget_scenes::scripted_session::{
     FrameWatcher, RenderedFrame, SCALE_FACTOR, ScriptedSession,
 };
-use sottomano_widgets::clock::Clock;
+use sottomano_widgets::background_runtime::clock::Clock;
 
 use crate::{
     RECORDING_EXTENSION, RECORDINGS_DIRECTORY,

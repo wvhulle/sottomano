@@ -2,7 +2,7 @@ use iced::{Element, Length, alignment::Vertical, widget::container};
 
 use crate::{
     desktop_panels::panel_frame::{PanelGroupFrame, panel_frame},
-    widgets::shared_metrics::ACCENT_STROKE_PX,
+    shell_theme::stroke_metrics::ACCENT_STROKE_PX,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

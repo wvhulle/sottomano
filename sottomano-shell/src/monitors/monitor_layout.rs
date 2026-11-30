@@ -6,10 +6,10 @@ use iced::{
 };
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::{
+    desktop_panels::pointer_drag::{DragActivity, DraggedPanelSlot},
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     hover_cards::{AnchorEvent, HoverCardMessage, PopupMessage, WidgetAnchor},
-    output_windows::OutputWindowsInteraction,
-    widgets::pointer_drag::{DragActivity, DraggedPanelSlot},
+    window_list::OutputWindowsInteraction,
     workspace_switcher,
 };
 

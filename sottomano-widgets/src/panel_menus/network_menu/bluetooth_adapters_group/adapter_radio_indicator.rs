@@ -8,18 +8,19 @@ use sottomano_desktop_sources::{
 
 use super::BluetoothAdaptersGroup;
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::{
-        input_report_sections::KernelErrorListing, localized_quantities::Quantity,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        input_report_sections::KernelErrorListing,
         value_cells::LabeledValue,
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

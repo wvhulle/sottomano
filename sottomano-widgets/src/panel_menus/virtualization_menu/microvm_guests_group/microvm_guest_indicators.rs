@@ -9,7 +9,7 @@ use sottomano_desktop_sources::{
 };
 
 use crate::{
-    clock::Clock,
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -18,8 +18,10 @@ use crate::{
         process_usage_cells::{approximate_memory_text, uptime_entry},
         unit_switch::activity_text,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::LabeledValue,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
 };
 
 pub(super) struct MicrovmUnitIndicator<'view> {

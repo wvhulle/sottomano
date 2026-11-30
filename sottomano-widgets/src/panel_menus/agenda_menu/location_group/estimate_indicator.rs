@@ -20,12 +20,12 @@ use crate::{
         group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
         indicator_state::IndicatorState,
     },
-    hover_cards::hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
-    widgets::{
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        localized_quantities::Quantity,
         value_cells::{LabeledValue, ValueCell},
     },
+    localized_text::localized_quantities::Quantity,
 };
 
 const MEAN_EARTH_RADIUS_KILOMETRES: f64 = 6371.0;

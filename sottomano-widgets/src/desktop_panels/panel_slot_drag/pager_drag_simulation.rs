@@ -15,9 +15,11 @@ use sottomano_desktop_sources::desktop_windows_apps::{
     terminal_emulator_windows::WindowProcesses, workspace_window_snapshot::Snapshot,
 };
 
-use crate::widgets::{
-    pointer_drag::{ActiveDrag, DragActivity, DragTarget, DragView, DraggedPanelSlot},
-    shell_layer_appearance::ShellLayer,
+use crate::{
+    desktop_panels::pointer_drag::{
+        ActiveDrag, DragActivity, DragTarget, DragView, DraggedPanelSlot,
+    },
+    shell_theme::shell_layer_appearance::ShellLayer,
 };
 
 pub(crate) const SIMULATED_OUTPUT: &str = "simulated-output";

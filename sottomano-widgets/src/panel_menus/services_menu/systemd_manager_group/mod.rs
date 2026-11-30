@@ -6,7 +6,10 @@ use self::{
     failed_units_indicator::{FailedUnitsScope, failed_units_listing},
     slow_jobs_indicator::slow_jobs_listing,
 };
-use crate::{clock::Clock, group_indicators::indicator_group_identity::IndicatorGroupFamily};
+use crate::{
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_identity::IndicatorGroupFamily,
+};
 
 mod boot_timeline_indicator;
 mod failed_units_indicator;
@@ -32,7 +35,10 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    background_work::{copy_to_clipboard, logged_failure_task, snapshot_subscription},
+    background_runtime::{
+        background_work::{copy_to_clipboard, logged_failure_task, snapshot_subscription},
+        terminal_command::TerminalCommand,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -41,10 +47,10 @@ use crate::{
         },
         indicator_group_identity::IndicatorGroupIdentity,
         indicator_state::IndicatorState,
-        terminal_command::TerminalCommand,
+        subscribed_snapshot::SubscribedSnapshot,
     },
     hover_cards::IndicatorKey,
-    widgets::{ongoing_toast::OngoingKey, subscribed_snapshot::SubscribedSnapshot},
+    notification_toasts::ongoing_toast::OngoingKey,
 };
 
 fn unit_scope_icon(scope: SystemdUnitScope) -> Phosphor {

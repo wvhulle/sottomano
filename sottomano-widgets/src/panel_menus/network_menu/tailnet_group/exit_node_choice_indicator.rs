@@ -16,8 +16,10 @@ use crate::{
         indicator_state::IndicatorState,
         toggle_control::SwitchPosition,
     },
-    hover_cards::hover_card_body::{Section, dictionary_table},
-    widgets::value_cells::{LabeledValue, ValueCell},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
 };
 
 const OFFERING_BLOCKS_USE_TEXT: &str = "stop offering this machine as an exit node first";
