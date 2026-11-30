@@ -14,8 +14,8 @@ use sottomano_widgets::{
 };
 
 use crate::{
+    desktop_panels::composed_menu_topics,
     desktop_shell::DesktopShell,
-    panels::composed_menu_topics,
     shell_message::{Message, ShellInteraction},
 };
 
@@ -86,9 +86,9 @@ impl DesktopShell {
             .into_iter()
             .filter(|notice| !watched_families.contains(&notice.family))
             .collect();
-        let context =
-            self.indicator_groups
-                .toast_context(&self.compositor, &self.config, self.clock);
+        let context = self
+            .panel_contents
+            .toast_context(&self.compositor, &self.config, self.clock);
         self.notifications
             .show_shell_notices(unwatched_notices, &context)
             .map(Message::from)
@@ -105,8 +105,8 @@ impl DesktopShell {
                 &ToastContext::new(
                     &self.compositor,
                     &self.config,
-                    self.indicator_groups.panel_menus.notification_settings(),
-                    self.indicator_groups
+                    self.panel_contents.panel_menus.notification_settings(),
+                    self.panel_contents
                         .panel_menus
                         .agenda
                         .quiet_schedule_group

@@ -5,9 +5,9 @@ use sottomano_widgets::{
     group_menus::group_menu_state::MenuTopicPresence, window_list::OutputWindows,
 };
 
-use crate::{indicator_groups::ShellIndicatorGroups, shell_message::Message};
+use crate::{panel_contents::PanelContents, shell_message::Message};
 
-impl ShellIndicatorGroups {
+impl PanelContents {
     pub fn subscription(
         &self,
         config: &Config,

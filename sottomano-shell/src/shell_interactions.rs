@@ -24,7 +24,7 @@ impl DesktopShell {
             ShellInteraction::Popup(popup_message) => self.update_popup(popup_message),
             ShellInteraction::Notification(notification) => self.update_notification(notification),
             ShellInteraction::DismissPressed => {
-                self.indicator_groups.collapse_when_auto_collapsing();
+                self.panel_contents.collapse_when_auto_collapsing();
                 Task::none()
             }
             ShellInteraction::SidebarWidthChanged { window, width } => {
@@ -99,7 +99,7 @@ impl DesktopShell {
             IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Expansion(
                 expansion,
             )) => {
-                self.indicator_groups
+                self.panel_contents
                     .panel_menus
                     .settings
                     .appearance_presets_group
@@ -117,7 +117,7 @@ impl DesktopShell {
     }
 
     pub(crate) fn update_group_menus(&mut self, message: GroupMenuMessage) -> Task<Message> {
-        self.indicator_groups
+        self.panel_contents
             .group_menus
             .update(message)
             .map(Message::GroupMenuState)

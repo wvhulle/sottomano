@@ -9,9 +9,9 @@ use sottomano_widgets::{
 };
 
 use crate::{
+    desktop_panels::panel_slot_drag::ShellDrag,
     desktop_shell::{ConfiguredWorkspaceOrder, DesktopBusLink, DesktopShell},
-    monitors::monitor_surfaces::SurfaceRole,
-    pointer_drag::ShellDrag,
+    screen_outputs::monitor_surfaces::SurfaceRole,
     shell_message::Message,
 };
 
@@ -97,7 +97,7 @@ impl DesktopShell {
                 self.notifications
                     .show_bus_failure(
                         &failure,
-                        &self.indicator_groups.toast_context(
+                        &self.panel_contents.toast_context(
                             &self.compositor,
                             &self.config,
                             self.clock,
@@ -125,7 +125,7 @@ impl DesktopShell {
             Message::OutputsResolved(outputs) => self.adopt_outputs(outputs),
             Message::Redraw => {
                 self.notifications.prune(self.clock.instant);
-                self.indicator_groups
+                self.panel_contents
                     .output_windows
                     .settle_workspace_slides(self.clock.instant);
                 Task::none()

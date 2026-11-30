@@ -1,7 +1,5 @@
-mod group_actions;
-mod group_appearance_settings;
-mod group_hover_cards;
-mod group_subscriptions;
+pub(crate) mod group_subscriptions;
+pub(crate) mod surface_appearance_settings;
 
 use iced::Task;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
@@ -23,7 +21,7 @@ use sottomano_widgets::{
 
 use crate::shell_message::Message;
 
-pub struct ShellIndicatorGroups {
+pub struct PanelContents {
     pub panel_menus: PanelMenus,
     pub group_menus: GroupMenuState,
     pub window_menu_bar: WindowMenuBar,
@@ -31,7 +29,7 @@ pub struct ShellIndicatorGroups {
     pub app_launcher_menu: AppLauncherMenu,
 }
 
-impl ShellIndicatorGroups {
+impl PanelContents {
     pub fn new(
         config: &Config,
         secrets: SecretPaths,

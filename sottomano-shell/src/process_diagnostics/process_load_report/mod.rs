@@ -22,7 +22,7 @@ use sottomano_widgets::background_runtime::{
     load_tally::{LoadTally, WorkTotals, take_load_tally},
 };
 
-use crate::process_load_report::process_memory_status::ProcessMemoryStatus;
+use crate::process_diagnostics::process_load_report::process_memory_status::ProcessMemoryStatus;
 
 mod process_memory_status;
 

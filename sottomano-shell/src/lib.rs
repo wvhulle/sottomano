@@ -2,24 +2,19 @@ mod command_line;
 mod compact_tokio_executor;
 mod compositor_updates;
 mod config_adoption;
-#[cfg(feature = "allocation-tally")]
-mod counting_allocator;
+mod desktop_panels;
 mod desktop_shell;
-mod hover_card_updates;
-mod hover_content_routing;
-mod indicator_groups;
-mod menus;
+pub mod group_menus;
+pub mod hover_cards;
 mod message_dispatch;
 mod message_subscriptions;
-mod monitors;
-mod notification_updates;
-mod panels;
-mod pointer_drag;
-mod process_load_report;
+pub mod notification_toasts;
+mod panel_contents;
+pub mod process_diagnostics;
+mod screen_outputs;
 mod shell_interactions;
 mod shell_message;
 mod shell_requests;
-mod sqlite_app_launches;
 
 use std::{
     env::{self, VarError},
@@ -91,7 +86,7 @@ fn install_tracing_subscriber() -> io::Result<()> {
         .with(log_output_layer())
         .with(chrome_layer.map(|layer| layer.with_filter(EnvFilter::new(trace_directives))))
         .init();
-    process_load_report::spawn_load_reports(move || {
+    process_diagnostics::process_load_report::spawn_load_reports(move || {
         trace_flush_guard.iter().for_each(FlushGuard::flush);
     })
 }

@@ -28,7 +28,7 @@ impl DesktopShell {
         self.typing_under_cards
             .adopt_config(&config.overlay_surfaces);
         let previous = mem::replace(&mut self.config, config);
-        self.indicator_groups.adopt_config(&previous, &self.config);
+        self.panel_contents.adopt_config(&previous, &self.config);
         self.theme = configured_theme(&self.config.theme.palette);
         Task::batch([
             self.notifications
@@ -36,7 +36,7 @@ impl DesktopShell {
                 .map(Message::from),
             self.adopt_fonts(&previous.theme),
             self.adopt_panel_geometry(&previous),
-            self.indicator_groups
+            self.panel_contents
                 .reheat_switch_heat(&self.config, &self.compositor, self.clock),
         ])
     }
@@ -82,7 +82,7 @@ impl DesktopShell {
                 stopped_watch,
                 watch_failure,
                 &self
-                    .indicator_groups
+                    .panel_contents
                     .toast_context(&self.compositor, &self.config, self.clock),
             )
             .map(Message::from)
@@ -96,7 +96,7 @@ impl DesktopShell {
                 path,
                 error,
                 &self
-                    .indicator_groups
+                    .panel_contents
                     .toast_context(&self.compositor, &self.config, self.clock),
             )
             .map(Message::from)

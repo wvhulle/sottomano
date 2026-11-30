@@ -11,8 +11,8 @@ use sottomano_widgets::{
 };
 
 use crate::{
+    desktop_panels::{PanelZoneEntry, all_panel_entries},
     desktop_shell::DesktopShell,
-    panels::{PanelZoneEntry, all_panel_entries},
 };
 
 pub struct HoveredRowRequests {
@@ -62,9 +62,9 @@ impl DesktopShell {
     }
 
     fn window_press_actions(&self, window: u64) -> Vec<PressAction> {
-        self.indicator_groups.output_windows.window_press_actions(
+        self.panel_contents.output_windows.window_press_actions(
             &self.window_snapshot,
-            self.indicator_groups
+            self.panel_contents
                 .panel_menus
                 .media
                 .audio_group
@@ -75,7 +75,7 @@ impl DesktopShell {
     }
 
     fn standalone_hover_card(&self, target: &HoverTarget) -> Vec<Section> {
-        let output_windows = &self.indicator_groups.output_windows;
+        let output_windows = &self.panel_contents.output_windows;
         match target {
             HoverTarget::Window(WindowTarget::Inspect(window)) => output_windows
                 .window_list
@@ -87,7 +87,7 @@ impl DesktopShell {
                 OutputWindows::window_identity_hover_card(&self.compositor, *window, self.clock)
                     .into_iter()
                     .chain(
-                        self.indicator_groups
+                        self.panel_contents
                             .panel_menus
                             .agenda
                             .session_focus_group
@@ -99,7 +99,7 @@ impl DesktopShell {
             HoverTarget::Workspace(workspace) => workspace_hover_card::hover_card(
                 &self.window_snapshot,
                 &self.icon_catalog,
-                self.indicator_groups
+                self.panel_contents
                     .panel_menus
                     .settings
                     .compositor_styling_group
@@ -110,7 +110,7 @@ impl DesktopShell {
                 .into_iter()
                 .collect(),
             HoverTarget::WorkspaceFolding => Section::press_actions(
-                self.indicator_groups
+                self.panel_contents
                     .panel_menus
                     .settings
                     .sidebar_settings_group

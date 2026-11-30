@@ -14,8 +14,8 @@ use sottomano_widgets::{
 };
 
 use crate::{
+    desktop_panels::{bottom_panel::BOTTOM_PANEL, top_panel::TOP_PANEL},
     desktop_shell::DesktopShell,
-    panels::{bottom_panel::BOTTOM_PANEL, top_panel::TOP_PANEL},
     shell_message::ShellInteraction,
 };
 
@@ -50,7 +50,7 @@ impl DesktopShell {
         output: &'view str,
     ) -> Element<'view, ShellInteraction> {
         let float = self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .panel_settings_group
@@ -97,13 +97,13 @@ impl DesktopShell {
                     .map(ShellInteraction::from)
             }
             DraggedPanelSlot::Window { window, .. } => self
-                .indicator_groups
+                .panel_contents
                 .output_windows
                 .window_list
                 .drag_ghost(
                     snapshot,
                     self.window_assets(),
-                    self.indicator_groups
+                    self.panel_contents
                         .panel_menus
                         .media
                         .audio_group

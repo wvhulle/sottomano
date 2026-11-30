@@ -54,7 +54,7 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
             .background_motion(state.clock.instant)
             == MotionState::Moving
         || state
-            .indicator_groups
+            .panel_contents
             .output_windows
             .window_list
             .workspace_slide_motion(state.clock.instant)
@@ -80,14 +80,14 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
         })
         .map(Message::ConfigFileChanged),
         state
-            .indicator_groups
+            .panel_contents
             .subscription(&state.config, state.desktop_buses.connected_buses()),
         Subscription::run(desktop_bus_events).map(Message::DesktopBus),
         state.desktop_buses.connected_buses().map_or_else(
             || Subscription::run(fallback_icon_theme).map(Message::IconThemeChanged),
             |buses| {
                 Subscription::batch([
-                    state.indicator_groups.desktop_bus_subscription(
+                    state.panel_contents.desktop_bus_subscription(
                         &state.config,
                         buses,
                         state.window_menu_bar_presence(),

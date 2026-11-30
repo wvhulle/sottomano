@@ -41,15 +41,17 @@ use sottomano_widgets::{
 
 use crate::{
     compositor_updates::{SwitchHeatEffect, report_missing_compositor, switch_heat_effect},
-    indicator_groups::ShellIndicatorGroups,
-    monitors::{
+    desktop_panels::panel_slot_drag::ShellDrag,
+    group_menus::sqlite_app_launches,
+    notification_toasts::notification_updates::{
+        AlertRescanNeed, GroupAlertScan, alert_rescan_need,
+    },
+    panel_contents::PanelContents,
+    screen_outputs::{
         edge_backdrops::backdrop_view,
         monitor_surfaces::{Surface, SurfaceRole, query_outputs},
     },
-    notification_updates::{AlertRescanNeed, GroupAlertScan, alert_rescan_need},
-    pointer_drag::ShellDrag,
     shell_message::{Message, ShellInteraction},
-    sqlite_app_launches,
 };
 
 #[derive(Clone)]
@@ -100,7 +102,7 @@ pub struct DesktopShell {
     pub clock: Clock,
     pub config: Config,
     pub theme: iced::Theme,
-    pub indicator_groups: ShellIndicatorGroups,
+    pub panel_contents: PanelContents,
     pub launch_tracker: LaunchTracker,
     pub compositor: CompositorWindowState,
     pub window_snapshot: workspace_window_snapshot::Snapshot,
@@ -137,7 +139,7 @@ impl DesktopShell {
         let clock = Clock::real();
         let config_home = compositor_rules.config_home.clone();
         let shell = Self {
-            indicator_groups: ShellIndicatorGroups::new(&config, secrets, compositor_rules, clock),
+            panel_contents: PanelContents::new(&config, secrets, compositor_rules, clock),
             launch_tracker: LaunchTracker::default(),
             compositor: CompositorWindowState::default(),
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
@@ -172,7 +174,7 @@ impl DesktopShell {
             Task::done(Message::ConfigLoaded(loaded)),
             Task::perform(desktop_entry_changes::load(), Message::DesktopEntriesLoaded),
             Task::perform(sqlite_app_launches::load(), Message::TrackerLoaded),
-            shell.indicator_groups.load(clock),
+            shell.panel_contents.load(clock),
             shell.read_configured_workspace_order(),
             report_missing_compositor(),
             query_outputs(),
@@ -207,30 +209,30 @@ impl DesktopShell {
         } else {
             self.resize_backdrops()
         };
-        self.indicator_groups
+        self.panel_contents
             .panel_menus
             .agenda
             .session_focus_group
             .refresh_daily_totals(&self.config.panel_menus.agenda.session_focus, self.clock);
         let reheated = if heat_effect == SwitchHeatEffect::Reheats {
-            self.indicator_groups
+            self.panel_contents
                 .reheat_switch_heat(&self.config, &self.compositor, self.clock)
         } else {
             Task::none()
         };
         if self.hover_card.menu.target() != menu_target_before.as_ref() {
             let _closed = self
-                .indicator_groups
+                .panel_contents
                 .group_menus
                 .update(GroupMenuMessage::Closed);
-            self.indicator_groups
+            self.panel_contents
                 .panel_menus
                 .session
                 .tray_group
                 .menu_state
                 .close();
-            self.indicator_groups.window_menu_bar.menu_state.close();
-            self.indicator_groups.app_launcher_menu.close_menu();
+            self.panel_contents.window_menu_bar.menu_state.close();
+            self.panel_contents.app_launcher_menu.close_menu();
         }
         let hover_indicators = if self.hovered_indicator_target() == hovered_before {
             Task::none()
@@ -243,7 +245,7 @@ impl DesktopShell {
         let widget_toasts = match alert_rescan {
             AlertRescanNeed::Rescans => self.rescan_group_alerts(open_menu),
             AlertRescanNeed::Skips => {
-                self.indicator_groups
+                self.panel_contents
                     .group_menus
                     .track_open_menu(open_menu, self.clock.instant);
                 Task::none()
@@ -265,7 +267,7 @@ impl DesktopShell {
             toast_requests,
             panel_raises,
         } = self.scan_group_alerts();
-        self.indicator_groups.group_menus.track_source_demand(
+        self.panel_contents.group_menus.track_source_demand(
             open_menu,
             panel_raises,
             self.clock.instant,
@@ -274,7 +276,7 @@ impl DesktopShell {
             .show_widget_toasts(
                 toast_requests,
                 &self
-                    .indicator_groups
+                    .panel_contents
                     .toast_context(&self.compositor, &self.config, self.clock),
             )
             .map(Message::from)
@@ -324,7 +326,7 @@ impl DesktopShell {
                     &self.theme,
                     ToastSurfaceStyle {
                         overlay_appearance: self
-                            .indicator_groups
+                            .panel_contents
                             .panel_menus
                             .settings
                             .overlay_settings_group

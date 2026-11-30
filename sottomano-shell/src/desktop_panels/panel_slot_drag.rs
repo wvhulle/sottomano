@@ -34,7 +34,7 @@ pub type ShellDrag = PointerDrag<SlotClick>;
 impl DesktopShell {
     #[must_use]
     pub fn drag_view(&self) -> DragView {
-        let settings = &self.indicator_groups.panel_menus.settings;
+        let settings = &self.panel_contents.panel_menus.settings;
         let ghost_layer = match self.pointer_drag {
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Window { .. },
@@ -59,7 +59,7 @@ impl DesktopShell {
     #[must_use]
     pub fn panel_slot_context(&self, edge: Position) -> PanelSlotContext<'_> {
         let panel_appearance = self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .panel_settings_group
@@ -72,13 +72,13 @@ impl DesktopShell {
             clock: self.clock,
             panel_corner_radius_px: panel_appearance.frame.corner_radius_px,
             panel_float_offset_px: self
-                .indicator_groups
+                .panel_contents
                 .panel_menus
                 .settings
                 .panel_settings_group
                 .float_offset_px(),
             compositor_window_gaps_px: self
-                .indicator_groups
+                .panel_contents
                 .panel_menus
                 .settings
                 .compositor_styling_group
@@ -86,13 +86,13 @@ impl DesktopShell {
                 .gaps_px,
             panel_frame_style: panel_appearance.frame,
             window_row_layout: self
-                .indicator_groups
+                .panel_contents
                 .panel_menus
                 .settings
                 .panel_settings_group
                 .window_row_layout,
             window_title_length: self
-                .indicator_groups
+                .panel_contents
                 .panel_menus
                 .settings
                 .panel_settings_group
@@ -184,7 +184,7 @@ impl DesktopShell {
                             snapshot,
                             &surface.output,
                             &self
-                                .indicator_groups
+                                .panel_contents
                                 .panel_menus
                                 .settings
                                 .sidebar_settings_group

@@ -6,9 +6,9 @@ use sottomano_widgets::{
     notification_toasts::ToastContext,
 };
 
-use crate::indicator_groups::ShellIndicatorGroups;
+use crate::panel_contents::PanelContents;
 
-impl ShellIndicatorGroups {
+impl PanelContents {
     #[must_use]
     pub fn hover_card_surface_style(&self) -> HoverCardSurfaceStyle {
         let settings = &self.panel_menus.settings;

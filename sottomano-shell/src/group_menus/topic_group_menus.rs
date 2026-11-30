@@ -9,7 +9,7 @@ use crate::desktop_shell::DesktopShell;
 impl DesktopShell {
     pub(crate) fn topic_group_menu(&self, topic: GroupMenuTopic) -> GroupMenuView<'_> {
         let config = &self.config;
-        let groups = &self.indicator_groups;
+        let groups = &self.panel_contents;
         let menus = &groups.panel_menus;
         let group_menus = &groups.group_menus;
         let group_contents = match topic {
@@ -71,7 +71,7 @@ impl DesktopShell {
     pub(crate) fn notification_status(&self) -> NotificationStatus {
         NotificationStatus {
             quiet_phase: self
-                .indicator_groups
+                .panel_contents
                 .panel_menus
                 .agenda
                 .quiet_schedule_group

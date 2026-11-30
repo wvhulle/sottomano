@@ -90,7 +90,7 @@ impl DesktopShell {
         match self.hover_card.menu.target() {
             Some(HoverTarget::WindowTopMenu(_)) => MenuTopicPresence::RecentlyOpen,
             _ => self
-                .indicator_groups
+                .panel_contents
                 .group_menus
                 .topic_presence(GroupMenuTopic::WindowMenuBar),
         }
@@ -100,7 +100,7 @@ impl DesktopShell {
         &self,
         target: &HoverTarget,
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
-        let groups = &self.indicator_groups;
+        let groups = &self.panel_contents;
         match target {
             HoverTarget::GroupMenu(GroupMenuTopic::WindowMenuBar) => self.cascading_menu(
                 groups
@@ -192,11 +192,11 @@ impl DesktopShell {
     }
 
     fn menu_appearance(&self) -> MenuAppearance {
-        let group_menus = &self.indicator_groups.group_menus;
+        let group_menus = &self.panel_contents.group_menus;
         MenuAppearance {
             submenus: group_menus.layer.appearance(),
             side_cards: self
-                .indicator_groups
+                .panel_contents
                 .panel_menus
                 .settings
                 .tooltip_settings_group
@@ -225,7 +225,7 @@ impl DesktopShell {
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
         let group_menu = self.topic_group_menu(topic);
         let inspected_sections = self
-            .indicator_groups
+            .panel_contents
             .group_menus
             .inspection
             .inspected_indicator(topic)
@@ -259,7 +259,7 @@ impl DesktopShell {
         self.hover_card.view(
             output,
             &self.config,
-            self.indicator_groups.hover_card_surface_style(),
+            self.panel_contents.hover_card_surface_style(),
             self.window_assets(),
             |target: &HoverTarget| self.described_hover_card(target),
             |target: &HoverTarget| self.menu_content(target),

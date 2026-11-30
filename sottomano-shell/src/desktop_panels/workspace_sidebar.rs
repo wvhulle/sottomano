@@ -22,7 +22,7 @@ impl DesktopShell {
         output: &str,
     ) -> Element<'view, ShellInteraction> {
         let sidebar = self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .sidebar_settings_group
@@ -30,14 +30,14 @@ impl DesktopShell {
             .appearance();
         let frame_style = sidebar.frame;
         let outlined_sides = inward_outlined_sides(Position::Left).all_when_floating(
-            self.indicator_groups
+            self.panel_contents
                 .panel_menus
                 .settings
                 .panel_settings_group
                 .float_offset_px(),
         );
         let framed_workspaces = (self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .sidebar_settings_group
@@ -50,7 +50,7 @@ impl DesktopShell {
                     output,
                     self.configured_workspaces.read_order(),
                     &self
-                        .indicator_groups
+                        .panel_contents
                         .panel_menus
                         .settings
                         .sidebar_settings_group

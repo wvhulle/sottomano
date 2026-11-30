@@ -7,17 +7,17 @@ use sottomano_widget_scenes::{
 use crate::snapshot_check::assert_matches_snapshot;
 
 #[test]
-fn audio_face_rests_on_panel() {
+fn audio_indicator_rests_on_panel() {
     let mut session =
         ScriptedSession::start(&indicator_group_scenes::AUDIO_VOLUME, booting_clock());
     session.rest();
-    assert_matches_snapshot(&mut session, "panel_faces/audio_resting");
+    assert_matches_snapshot(&mut session, "panel_indicator_rows/audio_resting");
 }
 
 #[test]
-fn pinned_compute_face_rests_on_panel() {
+fn pinned_compute_indicator_rests_on_panel() {
     let mut session =
         ScriptedSession::start(&group_menu_scenes::COMPUTE_CPU_PINNED, booting_clock());
     session.rest();
-    assert_matches_snapshot(&mut session, "panel_faces/compute_pinned_resting");
+    assert_matches_snapshot(&mut session, "panel_indicator_rows/compute_pinned_resting");
 }

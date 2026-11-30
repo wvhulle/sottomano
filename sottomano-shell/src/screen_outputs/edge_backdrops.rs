@@ -139,7 +139,7 @@ fn self_drawn_shadow_view<'view, Interaction: 'view>(
 
 impl DesktopShell {
     pub(crate) fn edge_shadow_look(&self) -> EdgeShadowLook {
-        self.indicator_groups
+        self.panel_contents
             .panel_menus
             .settings
             .screen_edge_group

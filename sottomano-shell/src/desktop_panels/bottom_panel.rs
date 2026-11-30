@@ -1,7 +1,7 @@
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_widgets::group_menus::group_menu_state::GroupMenuTopic;
 
-use crate::panels::{
+use crate::desktop_panels::{
     PanelBarComposition,
     PanelZoneEntry::{InlineWorkspaces, Menu, OutputWindows},
 };

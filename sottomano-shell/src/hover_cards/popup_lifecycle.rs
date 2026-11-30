@@ -278,7 +278,7 @@ impl DesktopShell {
     pub(crate) fn hovered_indicator_target(&self) -> Option<HoverTarget> {
         match self.hover_card.menu.target() {
             Some(HoverTarget::GroupMenu(topic)) => Some(
-                self.indicator_groups
+                self.panel_contents
                     .group_menus
                     .inspection
                     .inspected_indicator(*topic)
@@ -326,7 +326,7 @@ impl DesktopShell {
         };
         let hovered_target = self.hovered_indicator_target();
         let watched_window = self
-            .indicator_groups
+            .panel_contents
             .output_windows
             .follow_window_inspection(
                 &self.compositor,

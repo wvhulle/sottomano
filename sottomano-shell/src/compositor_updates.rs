@@ -34,15 +34,15 @@ use sottomano_widgets::{
 
 use crate::{
     desktop_shell::DesktopShell,
+    group_menus::sqlite_app_launches,
     shell_message::{Message, ShellInteraction},
-    sqlite_app_launches,
 };
 
 impl DesktopShell {
     pub(crate) fn derive_window_snapshot(&mut self) {
         self.window_snapshot = workspace_window_snapshot::Snapshot::derive(
             &self.compositor,
-            self.indicator_groups.output_windows.window_processes(),
+            self.panel_contents.output_windows.window_processes(),
         );
     }
 
@@ -56,7 +56,7 @@ impl DesktopShell {
             .show_compositor_failure(
                 failure,
                 &self
-                    .indicator_groups
+                    .panel_contents
                     .toast_context(&self.compositor, &self.config, self.clock),
             )
             .map(Message::from)
@@ -90,7 +90,7 @@ impl DesktopShell {
             tasks.push(self.read_configured_workspace_order());
         }
         self.derive_window_snapshot();
-        self.indicator_groups
+        self.panel_contents
             .output_windows
             .observe_active_workspaces(
                 &self.window_snapshot,
@@ -99,9 +99,9 @@ impl DesktopShell {
             );
         tasks.push(self.refocus_session());
         if focus_changed {
-            self.indicator_groups.collapse_when_auto_collapsing();
+            self.panel_contents.collapse_when_auto_collapsing();
         }
-        self.indicator_groups
+        self.panel_contents
             .window_menu_bar
             .observe_focused_window(FocusedWindowIdentity::from(
                 self.compositor.focused_window(),
@@ -115,7 +115,7 @@ impl DesktopShell {
         }
         if workspaces_changed {
             tasks.push(
-                self.indicator_groups
+                self.panel_contents
                     .panel_menus
                     .settings
                     .sidebar_settings_group
@@ -187,23 +187,23 @@ impl DesktopShell {
                 .collect(),
             open_windows: open_windows_by_app(self.compositor.windows.values(), &entries),
         };
-        self.indicator_groups.app_launcher_menu.adopt_usage(usage);
+        self.panel_contents.app_launcher_menu.adopt_usage(usage);
         self.request_icons()
     }
 
     pub(crate) fn request_icons(&mut self) -> Task<Message> {
-        let launcher_app_ids = self.indicator_groups.app_launcher_menu.catalog_app_ids();
+        let launcher_app_ids = self.panel_contents.app_launcher_menu.catalog_app_ids();
         let requests = window_icon_requests(&self.window_snapshot)
             .into_iter()
             .chain(
-                self.indicator_groups
+                self.panel_contents
                     .panel_menus
                     .session
                     .tray_group
                     .icon_requests(&self.config),
             )
             .chain(
-                self.indicator_groups
+                self.panel_contents
                     .window_menu_bar
                     .icon_requests(&self.config),
             )
@@ -214,7 +214,7 @@ impl DesktopShell {
             )
             .chain(self.notifications.icon_requests())
             .chain(
-                self.indicator_groups
+                self.panel_contents
                     .panel_menus
                     .gaming
                     .steam_games_group

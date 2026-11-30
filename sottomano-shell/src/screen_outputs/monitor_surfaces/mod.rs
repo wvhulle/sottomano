@@ -12,7 +12,7 @@ use sottomano_widgets::{
 
 use crate::{
     desktop_shell::DesktopShell,
-    monitors::edge_backdrops::{panel_edge_anchor, panel_edge_strip_size},
+    screen_outputs::edge_backdrops::{panel_edge_anchor, panel_edge_strip_size},
     shell_message::{Message, OutputChange},
 };
 
@@ -225,7 +225,7 @@ impl DesktopShell {
             return 0;
         }
         (self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .panel_settings_group

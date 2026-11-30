@@ -30,8 +30,8 @@ use sottomano_widgets::{
 };
 
 use crate::{
+    desktop_panels::{PanelBarComposition, PanelZone, PanelZoneEntry},
     desktop_shell::DesktopShell,
-    panels::{PanelBarComposition, PanelZone, PanelZoneEntry},
     shell_message::ShellInteraction,
 };
 
@@ -89,22 +89,19 @@ impl DesktopShell {
         let config = &self.config;
         match entry {
             PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar)
-                if !self.indicator_groups.window_menu_bar.shows_top_menus() =>
+                if !self.panel_contents.window_menu_bar.shows_top_menus() =>
             {
                 Vec::new()
             }
             PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar)
-                if self
-                    .indicator_groups
-                    .window_menu_bar
-                    .shows_inline_top_menus() =>
+                if self.panel_contents.window_menu_bar.shows_inline_top_menus() =>
             {
-                self.indicator_groups
+                self.panel_contents
                     .window_menu_bar
                     .inline_handle_views(
                         config,
                         position,
-                        self.indicator_groups.group_menus.presentation.open_trigger,
+                        self.panel_contents.group_menus.presentation.open_trigger,
                         |target| self.hover_card.handle_indicator(target, output),
                     )
                     .into_iter()
@@ -113,7 +110,7 @@ impl DesktopShell {
             }
             PanelZoneEntry::Menu(GroupMenuTopic::SessionPower)
                 if self
-                    .indicator_groups
+                    .panel_contents
                     .panel_menus
                     .session_power
                     .session_power_group
@@ -150,7 +147,7 @@ impl DesktopShell {
         content: impl Into<Element<'view, ShellInteraction>>,
     ) -> Element<'view, ShellInteraction> {
         let panels = self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .panel_settings_group
@@ -164,7 +161,7 @@ impl DesktopShell {
         )
         .on_press(ShellInteraction::DismissPressed);
         let group_framing = self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .panel_settings_group
@@ -182,7 +179,7 @@ impl DesktopShell {
             ..inward_outlined_sides(position)
         }
         .all_when_floating(
-            self.indicator_groups
+            self.panel_contents
                 .panel_menus
                 .settings
                 .panel_settings_group
@@ -200,7 +197,7 @@ impl DesktopShell {
 
     pub(crate) fn panel_group_frames(&self, position: Position) -> PanelGroupFrames {
         let panel_settings = &self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .panel_settings_group;
@@ -263,7 +260,7 @@ impl DesktopShell {
         output: &'view str,
     ) -> Option<Element<'view, ShellInteraction>> {
         match self
-            .indicator_groups
+            .panel_contents
             .panel_menus
             .settings
             .sidebar_settings_group
@@ -275,7 +272,7 @@ impl DesktopShell {
                 output,
                 self.configured_workspaces.read_order(),
                 &self
-                    .indicator_groups
+                    .panel_contents
                     .panel_menus
                     .settings
                     .sidebar_settings_group
@@ -291,12 +288,12 @@ impl DesktopShell {
         position: Position,
         output: &'view str,
     ) -> PanelGroupViews<'view, ShellInteraction> {
-        self.indicator_groups
+        self.panel_contents
             .output_windows
             .pill_views(
                 &self.window_snapshot,
                 self.window_assets(),
-                self.indicator_groups
+                self.panel_contents
                     .panel_menus
                     .media
                     .audio_group
@@ -312,12 +309,12 @@ impl DesktopShell {
         position: Position,
         output: &'view str,
     ) -> Option<Element<'view, ShellInteraction>> {
-        self.indicator_groups
+        self.panel_contents
             .output_windows
             .view(
                 &self.window_snapshot,
                 self.window_assets(),
-                self.indicator_groups
+                self.panel_contents
                     .panel_menus
                     .media
                     .audio_group
