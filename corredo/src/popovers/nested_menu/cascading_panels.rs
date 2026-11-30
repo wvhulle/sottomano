@@ -23,7 +23,7 @@ pub(super) enum OpenSubmenu<'view, SubmenuKey, Message> {
     },
 }
 
-pub(super) enum BesideCard<'view, Message> {
+pub(super) enum SideCard<'view, Message> {
     Absent,
     Card {
         row_offset_px: f32,
@@ -34,7 +34,7 @@ pub(super) enum BesideCard<'view, Message> {
 pub(super) struct BuiltPanel<'view, SubmenuKey, Message> {
     rows: Vec<Element<'view, Message>>,
     open_submenu: OpenSubmenu<'view, SubmenuKey, Message>,
-    beside_card: BesideCard<'view, Message>,
+    side_card: SideCard<'view, Message>,
 }
 
 impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
@@ -97,7 +97,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
             BuiltPanel {
                 rows: Vec::new(),
                 open_submenu: OpenSubmenu::Closed,
-                beside_card: BesideCard::Absent,
+                side_card: SideCard::Absent,
             },
             |mut panel, (position, (entry, row_offset_px))| {
                 let row_corners = corners.radius_at(position);
@@ -109,7 +109,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                         wrapping,
                     }) => {
                         if let BesideRow::Card(card) = beside {
-                            panel.beside_card = BesideCard::Card {
+                            panel.side_card = SideCard::Card {
                                 row_offset_px,
                                 card,
                             };
@@ -166,7 +166,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
         let BuiltPanel {
             rows,
             open_submenu,
-            beside_card,
+            side_card,
         } = self.cascading_panel(entries, path);
         let scrolled_px = self.state.scrolled_px(depth);
         let list = self.scrolled_list(rows, depth);
@@ -184,20 +184,20 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                 },
             )],
         };
-        let card_panels = match beside_card {
-            BesideCard::Absent => Vec::new(),
-            BesideCard::Card {
+        let card_panels = match side_card {
+            SideCard::Absent => Vec::new(),
+            SideCard::Card {
                 row_offset_px,
                 card,
             } => vec![self.panel(
-                SatelliteRole::Beside,
+                SatelliteRole::SideCard,
                 card,
                 NotchRowAnchor::WithinParent {
                     row_offset: row_offset_px - scrolled_px,
                 },
             )],
         };
-        self.panel(SatelliteRole::ItemList, list, anchor)
+        self.panel(SatelliteRole::Submenu, list, anchor)
             .beside(nested_panels.into_iter().chain(card_panels))
     }
 
@@ -208,7 +208,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
         let BuiltPanel {
             rows,
             open_submenu,
-            beside_card,
+            side_card,
         } = self.cascading_panel(entries, &[]);
         let scrolled_px = self.state.scrolled_px(0);
         let primary = self.scrolled_list(rows, 0);
@@ -231,24 +231,24 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
             primary,
             satellites: submenu_satellites
                 .into_iter()
-                .chain(self.primary_beside_card(beside_card, scrolled_px))
+                .chain(self.primary_side_card(side_card, scrolled_px))
                 .collect(),
         }
     }
 
-    pub(super) fn primary_beside_card(
+    pub(super) fn primary_side_card(
         &self,
-        beside_card: BesideCard<'view, Message>,
+        side_card: SideCard<'view, Message>,
         scrolled_px: f32,
     ) -> Vec<Element<'view, Message>> {
-        match beside_card {
-            BesideCard::Absent => Vec::new(),
-            BesideCard::Card {
+        match side_card {
+            SideCard::Absent => Vec::new(),
+            SideCard::Card {
                 row_offset_px,
                 card,
             } => vec![
                 self.panel(
-                    SatelliteRole::Beside,
+                    SatelliteRole::SideCard,
                     card,
                     NotchRowAnchor::FromPrimaryTop(row_offset_px - scrolled_px),
                 )

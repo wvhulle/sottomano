@@ -196,8 +196,8 @@ impl DesktopShell {
     fn menu_appearance(&self) -> MenuAppearance {
         let group_menus = &self.indicator_groups.group_menus;
         MenuAppearance {
-            list_appearance: group_menus.layer.appearance(),
-            beside_appearance: self
+            submenus: group_menus.layer.appearance(),
+            side_cards: self
                 .indicator_groups
                 .panel_menus
                 .settings
@@ -215,7 +215,7 @@ impl DesktopShell {
     ) -> InspectionCard<'sections, '_> {
         InspectionCard {
             sections,
-            card_appearance: self.menu_appearance().beside_appearance,
+            card_appearance: self.menu_appearance().side_cards,
             assets: self.window_assets(),
             clock: self.clock,
         }
@@ -237,7 +237,7 @@ impl DesktopShell {
         group_menu
             .surfaces(
                 &self.config,
-                &appearance.list_appearance,
+                &appearance.submenus,
                 &self.inspection_card(&inspected_sections),
                 appearance.orientation,
             )

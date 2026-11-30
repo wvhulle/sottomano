@@ -94,8 +94,8 @@ impl ShowcaseState {
                 |menu_action| GroupEvent::from(AppLauncherMessage::Menu(menu_action)),
                 &self.config,
                 MenuAppearance {
-                    list_appearance: self.appearance.menus,
-                    beside_appearance: self.appearance.tooltips,
+                    submenus: self.appearance.menus,
+                    side_cards: self.appearance.tooltips,
                     presentation: self.group_menus.presentation,
                     orientation,
                 },

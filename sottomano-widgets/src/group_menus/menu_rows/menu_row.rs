@@ -35,8 +35,8 @@ pub(crate) fn menu_metrics(config: &Config) -> MenuRowMetrics {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct MenuFrames {
-    pub list_frame: FrameStyle,
-    pub beside_frame: FrameStyle,
+    pub submenu_frame: FrameStyle,
+    pub side_card_frame: FrameStyle,
 }
 
 pub(crate) fn menu_style(
@@ -45,8 +45,8 @@ pub(crate) fn menu_style(
     submenu_connector: SubmenuConnector,
 ) -> NestedMenuStyle {
     NestedMenuStyle {
-        list_frame: frames.list_frame,
-        beside_frame: frames.beside_frame,
+        submenu_frame: frames.submenu_frame,
+        side_card_frame: frames.side_card_frame,
         morph: config.overlay_surfaces.surface_morph_duration,
         gap_to_parent_px: config.theme.spacing.item_gap,
         submenu_connector,
@@ -72,8 +72,8 @@ pub(crate) fn phosphor_caret<'view, Message: 'view>(
 
 #[derive(Debug, Clone, Copy)]
 pub struct MenuAppearance {
-    pub list_appearance: LayerAppearance,
-    pub beside_appearance: LayerAppearance,
+    pub submenus: LayerAppearance,
+    pub side_cards: LayerAppearance,
     pub presentation: NestedMenuPresentation,
     pub orientation: CascadeOrientation,
 }
@@ -90,14 +90,14 @@ where
     Message: Clone + 'view,
 {
     let MenuAppearance {
-        list_appearance,
-        beside_appearance,
+        submenus,
+        side_cards,
         presentation,
         orientation,
     } = appearance;
     let satellite_blur = SatelliteBlur {
-        item_list: list_appearance.backdrop_blur,
-        beside: beside_appearance.backdrop_blur,
+        submenus: submenus.backdrop_blur,
+        side_cards: side_cards.backdrop_blur,
     };
     let surfaces = nested_menu(entries, menu_state, presentation, on_action)
         .metrics(menu_metrics(config))
@@ -106,8 +106,8 @@ where
         .style(menu_style(
             config,
             MenuFrames {
-                list_frame: list_appearance.frame,
-                beside_frame: beside_appearance.frame,
+                submenu_frame: submenus.frame,
+                side_card_frame: side_cards.frame,
             },
             presentation.submenu_connector,
         ))

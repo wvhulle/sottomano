@@ -39,8 +39,8 @@ impl NotchRowAnchor {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SatelliteRole {
-    ItemList,
-    Beside,
+    Submenu,
+    SideCard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -133,7 +133,7 @@ pub fn notched_panel<'view, Message: 'view>(
         morph: DEFAULT_MORPH,
         beside: Vec::new(),
         parent_panel_top: 0.0,
-        role: SatelliteRole::ItemList,
+        role: SatelliteRole::Submenu,
     }
 }
 

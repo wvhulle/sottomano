@@ -52,8 +52,8 @@ impl<'view, Message: 'view> NestedMenuSurfaces<'view, Message> {
 
 #[derive(Debug, Clone, Copy)]
 pub struct NestedMenuStyle {
-    pub list_frame: FrameStyle,
-    pub beside_frame: FrameStyle,
+    pub submenu_frame: FrameStyle,
+    pub side_card_frame: FrameStyle,
     pub morph: Duration,
     pub gap_to_parent_px: f32,
     pub submenu_connector: SubmenuConnector,
@@ -64,8 +64,8 @@ pub struct NestedMenuStyle {
 impl Default for NestedMenuStyle {
     fn default() -> Self {
         Self {
-            list_frame: FrameStyle::default(),
-            beside_frame: FrameStyle::default(),
+            submenu_frame: FrameStyle::default(),
+            side_card_frame: FrameStyle::default(),
             morph: DEFAULT_MORPH,
             gap_to_parent_px: 0.0,
             submenu_connector: SubmenuConnector::default(),
@@ -77,7 +77,7 @@ impl Default for NestedMenuStyle {
 
 impl NestedMenuStyle {
     pub(crate) fn frame_corners(self) -> Radius {
-        Radius::from(self.list_frame.corner_radius().top_left)
+        Radius::from(self.submenu_frame.corner_radius().top_left)
     }
 }
 

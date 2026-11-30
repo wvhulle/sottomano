@@ -67,7 +67,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
             .wheel_line_travel(self.chrome.wheel_line_px)
             .paced(self.chrome.pacing)
             .edge_fade(ScrollEdgeFade::within_frame(
-                self.chrome.style.list_frame,
+                self.chrome.style.submenu_frame,
                 self.chrome.style.fade_extent_px,
             ))
             .controlled(self.state.scrolled_px(depth), move |scrolled_px| {
@@ -83,8 +83,8 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
         row: NotchRowAnchor,
     ) -> NotchedPanel<'view, Message> {
         let frame = match role {
-            SatelliteRole::ItemList => self.chrome.style.list_frame,
-            SatelliteRole::Beside => self.chrome.style.beside_frame,
+            SatelliteRole::Submenu => self.chrome.style.submenu_frame,
+            SatelliteRole::SideCard => self.chrome.style.side_card_frame,
         };
         notched_panel(content, self.chrome.orientation, row)
             .role(role)

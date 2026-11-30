@@ -65,8 +65,8 @@ impl<'view> GroupMenuView<'view> {
             messenger.menu_action(),
             config,
             MenuAppearance {
-                list_appearance: *appearance,
-                beside_appearance: card.card_appearance,
+                submenus: *appearance,
+                side_cards: card.card_appearance,
                 presentation,
                 orientation,
             },

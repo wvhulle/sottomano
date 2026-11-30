@@ -8,8 +8,8 @@ use crate::desktop_panels::{
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SatelliteBlur {
-    pub item_list: BackdropBlur,
-    pub beside: BackdropBlur,
+    pub submenus: BackdropBlur,
+    pub side_cards: BackdropBlur,
 }
 
 pub(crate) fn satellite_with_regions<'view, Message: 'view>(
@@ -20,8 +20,8 @@ pub(crate) fn satellite_with_regions<'view, Message: 'view>(
         satellite,
         move |regions: &NotchedPanelRegions, operation| {
             let backdrop_blur = match regions.role {
-                SatelliteRole::ItemList => satellite_blur.item_list,
-                SatelliteRole::Beside => satellite_blur.beside,
+                SatelliteRole::Submenu => satellite_blur.submenus,
+                SatelliteRole::SideCard => satellite_blur.side_cards,
             };
             RegionRoles {
                 pointer_input: PointerInput::PassedThrough,

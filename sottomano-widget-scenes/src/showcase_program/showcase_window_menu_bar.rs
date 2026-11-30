@@ -56,8 +56,8 @@ impl ShowcaseState {
             WindowMenuBarInteraction::Menu,
             &self.config,
             MenuAppearance {
-                list_appearance: self.appearance.menus,
-                beside_appearance: self.appearance.tooltips,
+                submenus: self.appearance.menus,
+                side_cards: self.appearance.tooltips,
                 presentation: self.group_menus.presentation,
                 orientation,
             },

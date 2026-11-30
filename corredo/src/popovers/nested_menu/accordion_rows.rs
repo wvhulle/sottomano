@@ -6,7 +6,7 @@ use iced::{
 
 use super::{
     MenuBuilder, MenuEntry, MenuItem, MenuSubmenu, NestedMenuSurfaces,
-    cascading_panels::BesideCard,
+    cascading_panels::SideCard,
     menu_entries::{BesideRow, shared_icon_column, without_redundant_dividers},
     submenu_header::SubmenuContents,
 };
@@ -125,7 +125,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                 Some(row_offset_px)
             })
             .collect();
-        let mut beside_card = BesideCard::Absent;
+        let mut side_card = SideCard::Absent;
         let rows = lines
             .into_iter()
             .zip(row_offsets)
@@ -149,7 +149,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                         depth,
                     } => {
                         if let BesideRow::Card(card) = beside {
-                            beside_card = BesideCard::Card {
+                            side_card = SideCard::Card {
                                 row_offset_px,
                                 card,
                             };
@@ -206,7 +206,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
         let scrolled_px = self.state.scrolled_px(0);
         NestedMenuSurfaces {
             primary: self.scrolled_list(rows, 0),
-            satellites: self.primary_beside_card(beside_card, scrolled_px),
+            satellites: self.primary_side_card(side_card, scrolled_px),
         }
     }
 }
