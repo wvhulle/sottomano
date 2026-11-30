@@ -1,5 +1,6 @@
 pub mod idle_pause_groups;
 pub mod login_session_group;
+pub mod menu_routing;
 pub mod tray_group;
 
 use sottomano_desktop_sources::desktop_windows_apps::window_edge_placement::WindowOwner;

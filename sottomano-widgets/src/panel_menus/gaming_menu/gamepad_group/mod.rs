@@ -19,9 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use iced::{Subscription, Task};
 use notulist_client::DictationCommand;
-use sottomano_compositor_model::compositor_requests::{
-    CompositorRequest, CompositorRequestFailure,
-};
+use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_desktop_sinks::{
     network_connectivity::bluez_bluetooth_commands::disconnect_bluetooth_address,
     voice_dictation_input::notulist_dictation_commands::send_dictation_command,
@@ -52,9 +50,7 @@ use self::{
     controller_link_indicator::WiredFallback, wifi_band_use::WifiBandUse,
 };
 use crate::{
-    background_runtime::background_work::{
-        compositor_request, logged_failure_task, snapshot_subscription,
-    },
+    background_runtime::background_work::{logged_failure_task, snapshot_subscription},
     group_indicators::{
         indicator_group_content::{
             IndicatorGroupExpansion, IndicatorGroupExpansionMessage, KeyedExpansions,
@@ -62,6 +58,7 @@ use crate::{
         toggle_control::SwitchPosition,
     },
     group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
 
 #[derive(Debug)]
@@ -97,24 +94,27 @@ pub enum Action {
     SaveDrivingControllers(BTreeSet<String>),
 }
 
-impl Action {
-    pub fn into_task<M: From<CompositorRequestFailure> + Send + 'static>(self) -> Task<M> {
-        match self {
-            Action::Idle => Task::none(),
-            Action::Compositor(request) => compositor_request(request),
+impl From<Action> for MenuUpdate<GamepadMessage> {
+    fn from(action: Action) -> Self {
+        match action {
+            Action::Idle => Task::none().into(),
+            Action::Compositor(request) => ShellRequest::Compositor(request).into(),
             Action::Dictation(command) => logged_failure_task(
                 format!("notulist {command:?}"),
                 send_dictation_command(command),
-            ),
+            )
+            .into(),
             Action::DisconnectBluetooth { hardware_address } => {
                 logged_failure_task("disconnect Bluetooth controller".to_owned(), async move {
                     disconnect_bluetooth_address(hardware_address).await
                 })
+                .into()
             }
             Action::SaveDrivingControllers(driving_controllers) => logged_failure_task(
                 "save gamepad compositor control".to_owned(),
                 sqlite_compositor_driving_controllers::save(driving_controllers),
-            ),
+            )
+            .into(),
         }
     }
 }

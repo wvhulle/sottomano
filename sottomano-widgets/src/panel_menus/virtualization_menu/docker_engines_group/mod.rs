@@ -37,10 +37,13 @@ use crate::{
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::virtualization_menu::engine_container_indicators::{
-        EngineContainerAddress, EngineContainerInteraction, EngineContainers,
-        RunningContainerIndicator, StoppedContainerIndicator, container_switch_task,
-        indicators_ending_in_hidden_count, with_container_switch,
+    panel_menus::virtualization_menu::{
+        engine_container_indicators::{
+            EngineContainerAddress, EngineContainerInteraction, EngineContainers,
+            RunningContainerIndicator, StoppedContainerIndicator, container_switch_task,
+            indicators_ending_in_hidden_count, with_container_switch,
+        },
+        menu_routing::VirtualizationMenuInteraction,
     },
 };
 
@@ -191,9 +194,9 @@ impl DockerEnginesGroup {
         };
         engine_containers
             .running_indicators(|request| {
-                IndicatorGroupInteraction::DockerEngines(
+                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::DockerEngines(
                     EngineContainerInteraction::SwitchContainer(request),
-                )
+                ))
             })
             .into_iter()
             .zip(&listing.running.containers)
@@ -223,9 +226,9 @@ impl DockerEnginesGroup {
         };
         engine_containers
             .stopped_indicators(|request| {
-                IndicatorGroupInteraction::DockerEngines(
+                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::DockerEngines(
                     EngineContainerInteraction::SwitchContainer(request),
-                )
+                ))
             })
             .into_iter()
             .zip(&listing.stopped)
@@ -254,8 +257,8 @@ impl DockerEnginesGroup {
             ),
             &self.expansion,
             |expansion| {
-                IndicatorGroupInteraction::DockerEngines(EngineContainerInteraction::Expansion(
-                    expansion,
+                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::DockerEngines(
+                    EngineContainerInteraction::Expansion(expansion),
                 ))
             },
             self.indicator_listing(),
@@ -280,8 +283,10 @@ impl DockerEnginesGroup {
                     listed.run_state,
                     target,
                     |request| {
-                        IndicatorGroupInteraction::DockerEngines(
-                            EngineContainerInteraction::SwitchContainer(request),
+                        IndicatorGroupInteraction::from(
+                            VirtualizationMenuInteraction::DockerEngines(
+                                EngineContainerInteraction::SwitchContainer(request),
+                            ),
                         )
                     },
                 )

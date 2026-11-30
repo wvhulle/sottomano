@@ -32,7 +32,11 @@ use crate::{
     hover_cards::{IndicatorKey, MenuHandleIndicator, hover_card_surfaces::SWITCH_INTENT},
     panel_menus::{
         agenda_menu::clock_group::ClockInteraction,
-        settings_menu::compositor_styling_group::CompositorStylingMessage,
+        menu_routing::PanelMenusInteraction,
+        settings_menu::{
+            compositor_styling_group::CompositorStylingMessage,
+            menu_routing::SettingsMenuInteraction,
+        },
     },
 };
 
@@ -47,8 +51,10 @@ enum RowPointerMessage {
 impl From<GroupEvent> for RowPointerMessage {
     fn from(event: GroupEvent) -> Self {
         match event {
-            GroupEvent::Interaction(IndicatorGroupInteraction::CompositorStyling(
-                CompositorStylingMessage::ToggleXray,
+            GroupEvent::Interaction(IndicatorGroupInteraction::PanelMenus(
+                PanelMenusInteraction::Settings(SettingsMenuInteraction::CompositorStyling(
+                    CompositorStylingMessage::ToggleXray,
+                )),
             )) => RowPointerMessage::RowAction,
             GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(menu_message)) => {
                 match menu_message {

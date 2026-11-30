@@ -23,7 +23,10 @@ use crate::{
         phosphor::{Phosphor, Weight},
     },
     localized_text::localized_durations::duration_text,
-    panel_menus::session_menu::idle_pause_groups::{ResolvedIdleChain, ScheduledAfterIdle},
+    panel_menus::{
+        menu_update::{MenuUpdate, ShellRequest},
+        session_menu::idle_pause_groups::{ResolvedIdleChain, ScheduledAfterIdle},
+    },
     shell_theme::themed_text::resolved_text_face,
 };
 
@@ -122,6 +125,17 @@ pub enum SessionMessage {
 pub enum Action {
     Run(Task<SessionMessage>),
     Performed(Task<SessionMessage>),
+}
+
+impl From<Action> for MenuUpdate<SessionMessage> {
+    fn from(action: Action) -> Self {
+        match action {
+            Action::Run(task) => task.into(),
+            Action::Performed(task) => {
+                MenuUpdate::from(task).with_request(ShellRequest::DismissMenu)
+            }
+        }
+    }
 }
 
 impl SessionPowerGroup {

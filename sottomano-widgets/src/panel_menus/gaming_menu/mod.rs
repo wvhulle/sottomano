@@ -1,4 +1,5 @@
 pub mod gamepad_group;
+pub mod menu_routing;
 pub mod steam_downloads_group;
 pub mod steam_games_group;
 

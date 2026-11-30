@@ -3,6 +3,7 @@ pub mod appearance_presets_group;
 pub mod compositor_styling_group;
 pub mod launcher_settings_group;
 pub mod layer_appearance_controls;
+pub mod menu_routing;
 pub mod overlay_settings_group;
 pub mod panel_settings_group;
 pub mod screen_edge_group;

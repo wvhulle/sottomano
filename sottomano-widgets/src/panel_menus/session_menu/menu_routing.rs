@@ -1,0 +1,139 @@
+use iced::{Subscription, Task};
+use sottomano_desktop_sources::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+use sottomano_toml_config::Config;
+
+use super::{
+    SessionMenu,
+    idle_pause_groups::{IdlePauseGroups, IdlePauseInteraction, IdlePauseMessage},
+    login_session_group::{
+        LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, LoginSessionMessage,
+    },
+};
+use crate::{
+    background_runtime::clock::Clock,
+    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+};
+
+#[derive(Debug)]
+pub enum SessionMenuMessage {
+    IdlePause(IdlePauseMessage),
+    LoginSession(LoginSessionMessage),
+}
+
+#[derive(Debug, Clone)]
+pub enum SessionMenuInteraction {
+    IdlePause(IdlePauseInteraction),
+    LoginSession(LoginSessionInteraction),
+}
+
+impl SessionMenu {
+    pub fn update(
+        &mut self,
+        message: SessionMenuMessage,
+        clock: Clock,
+    ) -> MenuUpdate<SessionMenuMessage> {
+        match message {
+            SessionMenuMessage::IdlePause(delivery) => {
+                MenuUpdate::from(self.idle_pause_groups.update(delivery, clock))
+                    .map(SessionMenuMessage::IdlePause)
+            }
+            SessionMenuMessage::LoginSession(delivery) => {
+                MenuUpdate::from(self.login_session_group.update(delivery, clock))
+                    .map(SessionMenuMessage::LoginSession)
+            }
+        }
+    }
+
+    pub fn interact(
+        &mut self,
+        interaction: SessionMenuInteraction,
+        config: &Config,
+        clock: Clock,
+    ) -> MenuUpdate<SessionMenuMessage> {
+        match interaction {
+            SessionMenuInteraction::IdlePause(interaction) => {
+                MenuUpdate::from(self.idle_pause_groups.interact(interaction))
+                    .map(SessionMenuMessage::IdlePause)
+            }
+            SessionMenuInteraction::LoginSession(interaction) => MenuUpdate::from(
+                self.login_session_group
+                    .interact(interaction, config, clock),
+            )
+            .map(SessionMenuMessage::LoginSession),
+        }
+    }
+
+    pub fn load(&self) -> Task<SessionMenuMessage> {
+        Task::batch([IdlePauseGroups::load().map(SessionMenuMessage::IdlePause)])
+    }
+
+    pub fn bus_subscription(
+        &self,
+        buses: &DesktopBuses,
+        config: &Config,
+    ) -> Subscription<SessionMenuMessage> {
+        Subscription::batch([
+            LoginSessionGroup::subscription(buses).map(SessionMenuMessage::LoginSession),
+            IdlePauseGroups::subscription(
+                buses,
+                config.panel_menus.agenda.session_focus.idle_detection_delay,
+            )
+            .map(SessionMenuMessage::IdlePause),
+        ])
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum SessionMenuBusRequest {
+    LoginSession(LoginSessionBusRequest),
+}
+
+impl TryFrom<SessionMenuInteraction> for SessionMenuBusRequest {
+    type Error = SessionMenuInteraction;
+
+    fn try_from(interaction: SessionMenuInteraction) -> Result<Self, Self::Error> {
+        match interaction {
+            SessionMenuInteraction::LoginSession(LoginSessionInteraction::OnBuses(request)) => {
+                Ok(Self::LoginSession(request))
+            }
+            local => Err(local),
+        }
+    }
+}
+
+impl SessionMenu {
+    pub fn on_buses(
+        &mut self,
+        request: SessionMenuBusRequest,
+        buses: &DesktopBuses,
+        config: &Config,
+        clock: Clock,
+    ) -> MenuUpdate<SessionMenuMessage> {
+        match request {
+            SessionMenuBusRequest::LoginSession(request) => MenuUpdate::from(
+                self.login_session_group
+                    .on_buses(request, config, buses, clock),
+            )
+            .map(SessionMenuMessage::LoginSession),
+        }
+    }
+}
+
+impl From<SessionMenuInteraction> for IndicatorGroupInteraction {
+    fn from(interaction: SessionMenuInteraction) -> Self {
+        IndicatorGroupInteraction::from(PanelMenusInteraction::Session(interaction))
+    }
+}
+
+impl From<IdlePauseInteraction> for IndicatorGroupInteraction {
+    fn from(interaction: IdlePauseInteraction) -> Self {
+        IndicatorGroupInteraction::from(SessionMenuInteraction::IdlePause(interaction))
+    }
+}
+
+impl From<LoginSessionInteraction> for IndicatorGroupInteraction {
+    fn from(interaction: LoginSessionInteraction) -> Self {
+        IndicatorGroupInteraction::from(SessionMenuInteraction::LoginSession(interaction))
+    }
+}

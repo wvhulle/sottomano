@@ -17,6 +17,7 @@ use crate::{
         membership_changes::{MemberBaseline, membership_changes},
         shell_notice::ShellNotice,
     },
+    panel_menus::network_menu::menu_routing::NetworkMenuInteraction,
 };
 
 #[derive(Debug, Clone)]
@@ -54,10 +55,12 @@ fn peripheral_notice(
         Phosphor::BluetoothConnected(Weight::Regular).into(),
         summary_text,
         category,
-        IndicatorGroupInteraction::BluetoothAdapters(BluetoothInteraction::Expansion {
-            controller_name: peripheral.controller_name.clone(),
-            expansion: IndicatorGroupExpansionMessage::Expand,
-        }),
+        IndicatorGroupInteraction::from(NetworkMenuInteraction::BluetoothAdapters(
+            BluetoothInteraction::Expansion {
+                controller_name: peripheral.controller_name.clone(),
+                expansion: IndicatorGroupExpansionMessage::Expand,
+            },
+        )),
     )
     .with_body(html! { (peripheral.name) })
 }

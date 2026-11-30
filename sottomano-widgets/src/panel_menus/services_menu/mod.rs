@@ -3,6 +3,7 @@ pub mod claude_usage_group;
 pub mod copilot_usage_group;
 pub mod journal_events_group;
 pub mod llama_server_group;
+pub mod menu_routing;
 pub mod most_used_model;
 pub mod openrouter_credit_group;
 pub mod pending_upgrades_group;

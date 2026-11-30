@@ -1,3 +1,4 @@
+pub mod menu_routing;
 pub mod session_power_group;
 
 use self::session_power_group::SessionPowerGroup;

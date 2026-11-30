@@ -1,97 +1,11 @@
-mod agenda_interaction_conversions;
-mod guest_interaction_conversions;
-mod hardware_interaction_conversions;
-mod network_interaction_conversions;
-mod settings_interaction_conversions;
-mod storage_interaction_conversions;
-
 use strum::IntoStaticStr;
 
 use crate::{
-    group_indicators::indicator_group_content::IndicatorGroupExpansionMessage,
     group_menus::group_menu_state::GroupMenuMessage,
     panel_menus::{
-        agenda_menu::{
-            clock_group::ClockInteraction,
-            location_group::LocationInteraction,
-            notification_group::NotificationGroupMessage,
-            quiet_schedule_group::QuietScheduleMessage,
-            session_focus_group::SessionFocusMessage,
-            weather_group::{WeatherBusRequest, WeatherInteraction},
-        },
-        app_launcher_menu::AppLauncherMessage,
-        display_menu::{
-            color_temperature_group::{ColorTemperatureBusRequest, ColorTemperatureInteraction},
-            dark_mode_group::DarkModeInteraction,
-            monitor_group::{MonitorBusRequest, MonitorInteraction},
-        },
-        gaming_menu::{
-            gamepad_group::GamepadInteraction, steam_downloads_group::SteamDownloadsInteraction,
-            steam_games_group::SteamGamesInteraction,
-        },
-        hardware_menu::{
-            compute_group::ComputeInteraction,
-            gpu_group::GpuInteraction,
-            memory_board_group::MemoryBoardInteraction,
-            power_group::{PowerBusRequest, PowerInteraction},
-        },
-        media_menu::{
-            audio_group::AudioMessage,
-            media_group::MediaInteraction,
-            voice_dictation_group::{VoiceDictationBusRequest, VoiceDictationInteraction},
-        },
-        network_menu::{
-            bluetooth_adapters_group::BluetoothInteraction,
-            ethernet_ports_group::{EthernetPortsBusRequest, EthernetPortsInteraction},
-            mobile_modems_group::MobileModemsInteraction,
-            reachability_group::{ReachabilityBusRequest, ReachabilityInteraction},
-            tailnet_group::{TailnetBusRequest, TailnetInteraction},
-            vpn_tunnels_group::{VpnTunnelsBusRequest, VpnTunnelsInteraction},
-            wifi_adapters_group::{WifiAdaptersBusRequest, WifiAdaptersInteraction},
-        },
-        services_menu::{
-            ci_runs_group::CiRunsInteraction,
-            claude_usage_group::{ClaudeUsageBusRequest, ClaudeUsageInteraction},
-            copilot_usage_group::{CopilotUsageBusRequest, CopilotUsageInteraction},
-            journal_events_group::JournalEventsInteraction,
-            llama_server_group::LlamaServerInteraction,
-            openrouter_credit_group::{OpenRouterCreditBusRequest, OpenRouterCreditInteraction},
-            pending_upgrades_group::PendingUpgradesInteraction,
-            systemd_manager_group::SystemdManagerInteraction,
-        },
-        session_menu::{
-            idle_pause_groups::IdlePauseInteraction,
-            login_session_group::{LoginSessionBusRequest, LoginSessionInteraction},
-            tray_group::TrayMessage,
-        },
-        session_power_menu::session_power_group::SessionMessage,
-        settings_menu::{
-            appearance_presets_group::AppearancePresetsMessage,
-            compositor_styling_group::CompositorStylingMessage,
-            overlay_settings_group::OverlaySettingsMessage,
-            panel_settings_group::PanelSettingsMessage, screen_edge_group::ScreenEdgeMessage,
-            sidebar_settings_group::SidebarSettingsMessage,
-            tooltip_settings_group::TooltipSettingsMessage,
-        },
-        storage_menu::{
-            mtp_device_group::MtpDeviceInteraction, physical_drive_group::DriveInteraction,
-            storage_space_group::StorageInteraction,
-        },
-        virtualization_menu::{
-            apptainer_containers_group::ApptainerContainersInteraction,
-            cgroup_memory_limits_group::CgroupMemoryLimitsInteraction,
-            docker_engines_group::DockerEnginesInteraction,
-            flatpak_sandboxes_group::FlatpakSandboxesInteraction,
-            incus_instances_group::IncusInstancesInteraction,
-            lxc_containers_group::LxcContainersInteraction,
-            microvm_guests_group::MicrovmGuestsInteraction,
-            nspawn_containers_group::NspawnContainersInteraction,
-            podman_engines_group::PodmanEnginesInteraction,
-            virtual_machines_group::VirtualMachinesInteraction,
-            virtualbox_machines_group::VirtualBoxMachinesInteraction,
-            vmware_machines_group::VmwareMachinesInteraction,
-            waydroid_container_group::WaydroidContainerInteraction,
-        },
+        app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusInteraction,
+        session_menu::tray_group::TrayMessage,
+        settings_menu::appearance_presets_group::AppearancePresetsMessage,
         window_menu_bar::WindowMenuBarInteraction,
     },
     window_list::OutputWindowsInteraction,
@@ -99,133 +13,13 @@ use crate::{
 
 #[derive(Debug, Clone, IntoStaticStr)]
 pub enum IndicatorGroupInteraction {
-    Weather(WeatherInteraction),
-    Location(LocationInteraction),
-    Wallpaper(IndicatorGroupExpansionMessage),
-    Caldav(IndicatorGroupExpansionMessage),
-    Power(PowerInteraction),
-    Compute(ComputeInteraction),
-    MemoryBoard(MemoryBoardInteraction),
-    Gamepad(GamepadInteraction),
-    Gpu(GpuInteraction),
-    Storage(StorageInteraction),
-    Drive(DriveInteraction),
-    MtpDevice(MtpDeviceInteraction),
-    PanelSettings(PanelSettingsMessage),
-    SidebarSettings(SidebarSettingsMessage),
+    PanelMenus(PanelMenusInteraction),
     AppearancePresets(AppearancePresetsMessage),
-    OverlaySettings(OverlaySettingsMessage),
-    TooltipSettings(TooltipSettingsMessage),
-    CompositorStyling(CompositorStylingMessage),
-    ScreenEdge(ScreenEdgeMessage),
-    Clock(ClockInteraction),
-    NotificationGroup(NotificationGroupMessage),
-    QuietSchedule(QuietScheduleMessage),
-    Session(SessionMessage),
-    SystemdManager(SystemdManagerInteraction),
-    JournalEvents(JournalEventsInteraction),
-    PendingUpgrades(PendingUpgradesInteraction),
-    Reachability(ReachabilityInteraction),
-    Tailnet(TailnetInteraction),
-    VpnTunnels(VpnTunnelsInteraction),
-    WifiAdapters(WifiAdaptersInteraction),
-    MobileModems(MobileModemsInteraction),
-    SteamDownloads(SteamDownloadsInteraction),
-    SteamGames(SteamGamesInteraction),
-    EthernetPorts(EthernetPortsInteraction),
-    BluetoothAdapters(BluetoothInteraction),
-    Monitor(MonitorInteraction),
-    ColorTemperature(ColorTemperatureInteraction),
-    DarkMode(DarkModeInteraction),
-    VoiceDictation(VoiceDictationInteraction),
-    IdleTimeouts(IdlePauseInteraction),
-    Media(MediaInteraction),
     Tray(TrayMessage),
     WindowMenuBar(WindowMenuBarInteraction),
-    Audio(AudioMessage),
-    ClaudeUsage(ClaudeUsageInteraction),
-    CopilotUsage(CopilotUsageInteraction),
-    OpenRouterCredit(OpenRouterCreditInteraction),
-    LlamaServer(LlamaServerInteraction),
-    PodmanEngines(PodmanEnginesInteraction),
-    VirtualMachines(VirtualMachinesInteraction),
-    NspawnContainers(NspawnContainersInteraction),
-    CgroupMemoryLimits(CgroupMemoryLimitsInteraction),
-    DockerEngines(DockerEnginesInteraction),
-    ApptainerContainers(ApptainerContainersInteraction),
-    VmwareMachines(VmwareMachinesInteraction),
-    VirtualBoxMachines(VirtualBoxMachinesInteraction),
-    WaydroidContainer(WaydroidContainerInteraction),
-    FlatpakSandboxes(FlatpakSandboxesInteraction),
-    LxcContainers(LxcContainersInteraction),
-    IncusInstances(IncusInstancesInteraction),
-    MicrovmGuests(MicrovmGuestsInteraction),
-    CiRuns(CiRunsInteraction),
-    SessionFocus(SessionFocusMessage),
-    LoginSession(LoginSessionInteraction),
     OutputWindows(OutputWindowsInteraction),
     AppLauncher(AppLauncherMessage),
     GroupMenus(GroupMenuMessage),
-}
-
-impl From<SessionMessage> for IndicatorGroupInteraction {
-    fn from(interaction: SessionMessage) -> Self {
-        IndicatorGroupInteraction::Session(interaction)
-    }
-}
-
-impl From<SystemdManagerInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: SystemdManagerInteraction) -> Self {
-        IndicatorGroupInteraction::SystemdManager(interaction)
-    }
-}
-
-impl From<JournalEventsInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: JournalEventsInteraction) -> Self {
-        IndicatorGroupInteraction::JournalEvents(interaction)
-    }
-}
-
-impl From<PendingUpgradesInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: PendingUpgradesInteraction) -> Self {
-        IndicatorGroupInteraction::PendingUpgrades(interaction)
-    }
-}
-
-impl From<MonitorInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: MonitorInteraction) -> Self {
-        IndicatorGroupInteraction::Monitor(interaction)
-    }
-}
-
-impl From<ColorTemperatureInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: ColorTemperatureInteraction) -> Self {
-        IndicatorGroupInteraction::ColorTemperature(interaction)
-    }
-}
-
-impl From<DarkModeInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: DarkModeInteraction) -> Self {
-        IndicatorGroupInteraction::DarkMode(interaction)
-    }
-}
-
-impl From<VoiceDictationInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: VoiceDictationInteraction) -> Self {
-        IndicatorGroupInteraction::VoiceDictation(interaction)
-    }
-}
-
-impl From<IdlePauseInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: IdlePauseInteraction) -> Self {
-        IndicatorGroupInteraction::IdleTimeouts(interaction)
-    }
-}
-
-impl From<MediaInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: MediaInteraction) -> Self {
-        IndicatorGroupInteraction::Media(interaction)
-    }
 }
 
 impl From<TrayMessage> for IndicatorGroupInteraction {
@@ -237,48 +31,6 @@ impl From<TrayMessage> for IndicatorGroupInteraction {
 impl From<WindowMenuBarInteraction> for IndicatorGroupInteraction {
     fn from(interaction: WindowMenuBarInteraction) -> Self {
         IndicatorGroupInteraction::WindowMenuBar(interaction)
-    }
-}
-
-impl From<AudioMessage> for IndicatorGroupInteraction {
-    fn from(interaction: AudioMessage) -> Self {
-        IndicatorGroupInteraction::Audio(interaction)
-    }
-}
-
-impl From<ClaudeUsageInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: ClaudeUsageInteraction) -> Self {
-        IndicatorGroupInteraction::ClaudeUsage(interaction)
-    }
-}
-
-impl From<CopilotUsageInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: CopilotUsageInteraction) -> Self {
-        IndicatorGroupInteraction::CopilotUsage(interaction)
-    }
-}
-
-impl From<OpenRouterCreditInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: OpenRouterCreditInteraction) -> Self {
-        IndicatorGroupInteraction::OpenRouterCredit(interaction)
-    }
-}
-
-impl From<LlamaServerInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: LlamaServerInteraction) -> Self {
-        IndicatorGroupInteraction::LlamaServer(interaction)
-    }
-}
-
-impl From<CiRunsInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: CiRunsInteraction) -> Self {
-        IndicatorGroupInteraction::CiRuns(interaction)
-    }
-}
-
-impl From<LoginSessionInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: LoginSessionInteraction) -> Self {
-        IndicatorGroupInteraction::LoginSession(interaction)
     }
 }
 
@@ -300,72 +52,8 @@ impl From<GroupMenuMessage> for IndicatorGroupInteraction {
     }
 }
 
-#[derive(Debug, Clone)]
-pub enum IndicatorGroupBusRequest {
-    Weather(WeatherBusRequest),
-    Power(PowerBusRequest),
-    ClaudeUsage(ClaudeUsageBusRequest),
-    CopilotUsage(CopilotUsageBusRequest),
-    OpenRouterCredit(OpenRouterCreditBusRequest),
-    LoginSession(LoginSessionBusRequest),
-    VoiceDictation(VoiceDictationBusRequest),
-    Reachability(ReachabilityBusRequest),
-    Tailnet(TailnetBusRequest),
-    VpnTunnels(VpnTunnelsBusRequest),
-    WifiAdapters(WifiAdaptersBusRequest),
-    EthernetPorts(EthernetPortsBusRequest),
-    Monitor(MonitorBusRequest),
-    ColorTemperature(ColorTemperatureBusRequest),
-}
-
-impl TryFrom<IndicatorGroupInteraction> for IndicatorGroupBusRequest {
-    type Error = IndicatorGroupInteraction;
-
-    fn try_from(interaction: IndicatorGroupInteraction) -> Result<Self, Self::Error> {
-        match interaction {
-            IndicatorGroupInteraction::Weather(WeatherInteraction::OnBuses(request)) => {
-                Ok(Self::Weather(request))
-            }
-            IndicatorGroupInteraction::Power(PowerInteraction::OnBuses(request)) => {
-                Ok(Self::Power(request))
-            }
-            IndicatorGroupInteraction::ClaudeUsage(ClaudeUsageInteraction::OnBuses(request)) => {
-                Ok(Self::ClaudeUsage(request))
-            }
-            IndicatorGroupInteraction::CopilotUsage(CopilotUsageInteraction::OnBuses(request)) => {
-                Ok(Self::CopilotUsage(request))
-            }
-            IndicatorGroupInteraction::OpenRouterCredit(OpenRouterCreditInteraction::OnBuses(
-                request,
-            )) => Ok(Self::OpenRouterCredit(request)),
-            IndicatorGroupInteraction::LoginSession(LoginSessionInteraction::OnBuses(request)) => {
-                Ok(Self::LoginSession(request))
-            }
-            IndicatorGroupInteraction::VoiceDictation(VoiceDictationInteraction::OnBuses(
-                request,
-            )) => Ok(Self::VoiceDictation(request)),
-            IndicatorGroupInteraction::Reachability(ReachabilityInteraction::OnBuses(request)) => {
-                Ok(Self::Reachability(request))
-            }
-            IndicatorGroupInteraction::Tailnet(TailnetInteraction::OnBuses(request)) => {
-                Ok(Self::Tailnet(request))
-            }
-            IndicatorGroupInteraction::VpnTunnels(VpnTunnelsInteraction::OnBuses(request)) => {
-                Ok(Self::VpnTunnels(request))
-            }
-            IndicatorGroupInteraction::WifiAdapters(WifiAdaptersInteraction::OnBuses(request)) => {
-                Ok(Self::WifiAdapters(request))
-            }
-            IndicatorGroupInteraction::EthernetPorts(EthernetPortsInteraction::OnBuses(
-                request,
-            )) => Ok(Self::EthernetPorts(request)),
-            IndicatorGroupInteraction::Monitor(MonitorInteraction::OnBuses(request)) => {
-                Ok(Self::Monitor(request))
-            }
-            IndicatorGroupInteraction::ColorTemperature(ColorTemperatureInteraction::OnBuses(
-                request,
-            )) => Ok(Self::ColorTemperature(request)),
-            local_interaction => Err(local_interaction),
-        }
+impl From<AppearancePresetsMessage> for IndicatorGroupInteraction {
+    fn from(interaction: AppearancePresetsMessage) -> Self {
+        IndicatorGroupInteraction::AppearancePresets(interaction)
     }
 }

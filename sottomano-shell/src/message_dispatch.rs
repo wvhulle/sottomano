@@ -6,7 +6,6 @@ use sottomano_desktop_sources::{
 use sottomano_widgets::{
     hover_cards::hover_card_transition::CardRetention,
     notification_toasts::toast_updates::StoppedChangeWatch,
-    panel_menus::session_menu::idle_pause_groups::IdlePauseMessage,
 };
 
 use crate::{
@@ -46,47 +45,15 @@ impl DesktopShell {
             Message::FirefoxProfileChanged(Err(watch_failure)) => {
                 self.show_change_watch_failure(StoppedChangeWatch::FirefoxProfile, &watch_failure)
             }
-            Message::Gamepad(msg) => self.update_gamepad(msg),
             Message::Notification(msg) => self.update_notification(msg),
             Message::ShellNotices(notices) => self.show_shell_notices(notices),
             Message::NotificationServerFailed(server_failure) => {
                 tracing::error!("notifications: server stopped, restarting: {server_failure}");
                 Task::none()
             }
-            Message::PanelSettings(msg) => self.update_panel_settings(msg),
-            Message::OverlaySettings(msg) => self.update_overlay_settings(msg),
-            Message::TooltipSettings(message) => self.update_tooltip_settings(message),
-            Message::NotificationGroup(msg) => self.update_notification_group(msg),
-            Message::QuietSchedule(msg) => self.update_quiet_schedule(msg),
-            Message::Session(msg) => self.update_session(msg),
-            Message::Media(msg) => self.update_media(msg),
             Message::Tray(msg) => self.update_tray(msg),
-            steam_message @ Message::SteamGames(_) => {
-                let routed = self
-                    .indicator_groups
-                    .route(steam_message, &self.config, self.clock);
-                Task::batch([routed, self.request_icons()])
-            }
             Message::WindowMenuBar(msg) => self.update_window_menu_bar(msg),
-            Message::VirtualMachines(msg) => self.update_virtual_machines(msg),
-            Message::IdleTimeouts(IdlePauseMessage::ScreenPowerChangedByIdleAction(edge)) => self
-                .indicator_groups
-                .panel_menus
-                .agenda
-                .session_focus_group
-                .screen_power_changed(
-                    edge,
-                    &self.config.panel_menus.agenda.session_focus,
-                    self.clock,
-                )
-                .map(Message::SessionFocus),
-            Message::IdleTimeouts(msg) => self
-                .indicator_groups
-                .panel_menus
-                .session
-                .idle_pause_groups
-                .update(msg, self.clock)
-                .map(Message::IdleTimeouts),
+            Message::PanelMenus(message) => self.update_panel_menus(message),
             Message::GroupMenuState(msg) => self.update_group_menus(msg),
             Message::Interaction(interaction) => self.interact(interaction),
             Message::ConfigFileChanged(Ok(())) => self.reload_config(),
@@ -163,59 +130,6 @@ impl DesktopShell {
                     .output_windows
                     .settle_workspace_slides(self.clock.instant);
                 Task::none()
-            }
-            group_message @ (Message::Weather(_)
-            | Message::Location(_)
-            | Message::Wallpaper(_)
-            | Message::Caldav(_)
-            | Message::Power(_)
-            | Message::Compute(_)
-            | Message::MemoryBoard(_)
-            | Message::Gpu(_)
-            | Message::Storage(_)
-            | Message::Drive(_)
-            | Message::MtpDevice(_)
-            | Message::SidebarSettings(_)
-            | Message::CompositorStyling(_)
-            | Message::ScreenEdge(_)
-            | Message::Clock(_)
-            | Message::SystemdManager(_)
-            | Message::JournalEvents(_)
-            | Message::PendingUpgrades(_)
-            | Message::WifiAdapters(_)
-            | Message::MobileModems(_)
-            | Message::SteamDownloads(_)
-            | Message::EthernetPorts(_)
-            | Message::BluetoothAdapters(_)
-            | Message::Reachability(_)
-            | Message::Tailnet(_)
-            | Message::VpnTunnels(_)
-            | Message::Monitor(_)
-            | Message::ColorTemperature(_)
-            | Message::VoiceDictation(_)
-            | Message::Audio(_)
-            | Message::ClaudeUsage(_)
-            | Message::CopilotUsage(_)
-            | Message::OpenRouterCredit(_)
-            | Message::LlamaServer(_)
-            | Message::PodmanEngines(_)
-            | Message::NspawnContainers(_)
-            | Message::CgroupMemoryLimits(_)
-            | Message::DockerEngines(_)
-            | Message::ApptainerContainers(_)
-            | Message::VmwareMachines(_)
-            | Message::VirtualBoxMachines(_)
-            | Message::WaydroidContainer(_)
-            | Message::FlatpakSandboxes(_)
-            | Message::LxcContainers(_)
-            | Message::IncusInstances(_)
-            | Message::MicrovmGuests(_)
-            | Message::CiRuns(_)
-            | Message::SessionFocus(_)
-            | Message::LoginSession(_)
-            | Message::DarkMode(_)) => {
-                self.indicator_groups
-                    .route(group_message, &self.config, self.clock)
             }
             Message::HoverCardFadeElapsed
             | Message::LayoutChange { .. }

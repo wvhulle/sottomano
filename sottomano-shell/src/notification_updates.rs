@@ -11,16 +11,6 @@ use sottomano_widgets::{
     notification_toasts::{
         ToastContext, shell_notice::ShellNotice, toast_messages::NotificationMessage,
     },
-    panel_menus::{
-        agenda_menu::{
-            notification_group,
-            notification_group::NotificationGroupMessage,
-            quiet_schedule_group::{
-                QuietChange, QuietScheduleMessage, QuietUpdate, quiet_window::QuietPhase,
-            },
-        },
-        session_menu::idle_pause_groups::ScreenOffOverride,
-    },
 };
 
 use crate::{
@@ -126,74 +116,5 @@ impl DesktopShell {
                 &|output| toast_surfaces.get(output).copied(),
             )
             .map(Message::from)
-    }
-
-    pub fn update_notification_group(&mut self, msg: NotificationGroupMessage) -> Task<Message> {
-        match self
-            .indicator_groups
-            .panel_menus
-            .agenda
-            .notification_group
-            .update(msg)
-        {
-            notification_group::Action::Run(task) => task.map(Message::NotificationGroup),
-            notification_group::Action::ToggleDoNotDisturb => {
-                self.update_quiet_schedule(QuietScheduleMessage::ToggleQuietNow)
-            }
-        }
-    }
-
-    pub fn update_quiet_schedule(&mut self, msg: QuietScheduleMessage) -> Task<Message> {
-        let QuietUpdate { task, change } = self
-            .indicator_groups
-            .panel_menus
-            .agenda
-            .quiet_schedule_group
-            .update(msg, self.clock);
-        Task::batch([
-            task.map(Message::QuietSchedule),
-            self.apply_quiet_change(change),
-        ])
-    }
-
-    fn apply_quiet_change(&mut self, change: QuietChange) -> Task<Message> {
-        match change {
-            QuietChange::Unchanged => Task::none(),
-            QuietChange::ScreenOffAfter(timeout) => self
-                .indicator_groups
-                .panel_menus
-                .session
-                .idle_pause_groups
-                .override_screen_off(ScreenOffOverride::QuietHours(timeout))
-                .map(Message::IdleTimeouts),
-            QuietChange::ScreenOffFollowsIdleTimer => self
-                .indicator_groups
-                .panel_menus
-                .session
-                .idle_pause_groups
-                .override_screen_off(ScreenOffOverride::FollowsSlider)
-                .map(Message::IdleTimeouts),
-            QuietChange::Ended => {
-                let released = self
-                    .notifications
-                    .release_held(&ToastContext::new(
-                        &self.compositor,
-                        &self.config,
-                        self.indicator_groups.notification_settings(),
-                        QuietPhase::Inactive,
-                        self.clock,
-                    ))
-                    .map(Message::from);
-                Task::batch([
-                    released,
-                    self.indicator_groups
-                        .panel_menus
-                        .session
-                        .idle_pause_groups
-                        .override_screen_off(ScreenOffOverride::FollowsSlider)
-                        .map(Message::IdleTimeouts),
-                ])
-            }
-        }
     }
 }

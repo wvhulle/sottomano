@@ -28,6 +28,7 @@ use crate::{
         membership_changes::{MemberBaseline, membership_changes},
         shell_notice::{GroupUpdate, ShellNotice},
     },
+    panel_menus::storage_menu::menu_routing::StorageMenuInteraction,
 };
 
 #[derive(Debug)]
@@ -53,10 +54,12 @@ fn device_notice(
         Phosphor::DeviceTablet(Weight::Regular).into(),
         summary_text,
         category,
-        IndicatorGroupInteraction::MtpDevice(MtpDeviceInteraction::Expansion {
-            instance_key: device.instance_key.clone(),
-            expansion: IndicatorGroupExpansionMessage::Expand,
-        }),
+        IndicatorGroupInteraction::from(StorageMenuInteraction::MtpDevice(
+            MtpDeviceInteraction::Expansion {
+                instance_key: device.instance_key.clone(),
+                expansion: IndicatorGroupExpansionMessage::Expand,
+            },
+        )),
     )
     .with_body(html! { (device.name) })
 }

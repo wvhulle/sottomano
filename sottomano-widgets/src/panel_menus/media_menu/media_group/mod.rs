@@ -30,6 +30,7 @@ use crate::{
         subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     },
     icon_catalog::icon_handle::IconHandle,
+    panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
 
 mod lyrics_indicator;
@@ -137,6 +138,15 @@ pub enum PlayerInteraction {
 pub enum Action {
     Run(Task<MediaMessage>),
     FocusAppWindow(AppWindowFocus<MediaMessage>),
+}
+
+impl From<Action> for MenuUpdate<MediaMessage> {
+    fn from(action: Action) -> Self {
+        match action {
+            Action::Run(task) => task.into(),
+            Action::FocusAppWindow(focus) => ShellRequest::FocusAppWindow(focus).into(),
+        }
+    }
 }
 
 fn player_interaction(bus: &str, interaction: PlayerInteraction) -> MediaInteraction {

@@ -23,6 +23,7 @@ use crate::{
         indicator_group_interaction::IndicatorGroupInteraction,
         subscribed_snapshot::SubscribedSnapshot,
     },
+    panel_menus::display_menu::menu_routing::DisplayMenuInteraction,
 };
 
 pub(super) const WALLPAPER_GLYPH: Phosphor = Phosphor::Image(Weight::Regular);
@@ -80,6 +81,7 @@ impl WallpaperGroup {
         Task::none()
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         let headline_indicator = self
             .lookup
@@ -92,7 +94,9 @@ impl WallpaperGroup {
             IndicatorGroupFamily::Wallpaper,
             headline_indicator,
             &self.expansion,
-            IndicatorGroupInteraction::Wallpaper,
+            |expansion| {
+                IndicatorGroupInteraction::from(DisplayMenuInteraction::Wallpaper(expansion))
+            },
             [
                 self.lookup_listing(),
                 IndicatorListing::Listed(

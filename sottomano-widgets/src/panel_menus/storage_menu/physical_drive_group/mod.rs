@@ -21,8 +21,7 @@ use sottomano_desktop_sources::{
     },
 };
 use sottomano_toml_config::{
-    Config, event_sounds::PresenceSounds,
-    panel_menus::hardware_menu::temperature_sensors::SensorConfig,
+    event_sounds::PresenceSounds, panel_menus::hardware_menu::temperature_sensors::SensorConfig,
 };
 
 use crate::{
@@ -45,8 +44,11 @@ use crate::{
         membership_changes::{MemberBaseline, membership_changes},
         shell_notice::{GroupUpdate, ShellNotice},
     },
-    panel_menus::storage_menu::block_filesystem_discovery_indicator::{
-        block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
+    panel_menus::storage_menu::{
+        block_filesystem_discovery_indicator::{
+            block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
+        },
+        menu_routing::StorageMenuInteraction,
     },
 };
 
@@ -248,10 +250,12 @@ impl PhysicalDriveGroup {
                 HARD_DRIVES_GLYPH.into(),
                 summary_text,
                 category,
-                IndicatorGroupInteraction::Drive(DriveInteraction::DiskExpansion {
-                    disk: disk.clone(),
-                    expansion: IndicatorGroupExpansionMessage::Expand,
-                }),
+                IndicatorGroupInteraction::from(StorageMenuInteraction::PhysicalDrive(
+                    DriveInteraction::DiskExpansion {
+                        disk: disk.clone(),
+                        expansion: IndicatorGroupExpansionMessage::Expand,
+                    },
+                )),
             )
             .with_body(html! { (drive_name) })
         };
@@ -273,7 +277,7 @@ impl PhysicalDriveGroup {
     pub fn interact(
         &mut self,
         interaction: DriveInteraction,
-        config: &Config,
+        drive_sensor: &SensorConfig,
     ) -> Task<DriveMessage> {
         match interaction {
             DriveInteraction::DiscoveryExpansion(expansion) => {
@@ -285,14 +289,7 @@ impl PhysicalDriveGroup {
                 }
             }
             DriveInteraction::Refresh(source) => {
-                return self.refresh(
-                    &source,
-                    &config
-                        .panel_menus
-                        .storage
-                        .physical_drive
-                        .temperature_sensors,
-                );
+                return self.refresh(&source, drive_sensor);
             }
         }
         Task::none()

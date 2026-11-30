@@ -6,6 +6,7 @@ pub mod engine_container_indicators;
 pub mod flatpak_sandboxes_group;
 pub mod incus_instances_group;
 pub mod lxc_containers_group;
+pub mod menu_routing;
 pub mod microvm_guests_group;
 pub mod nspawn_containers_group;
 pub mod podman_engines_group;

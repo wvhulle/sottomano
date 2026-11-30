@@ -18,6 +18,7 @@ mod pointer_drag;
 mod process_load_report;
 mod shell_interactions;
 mod shell_message;
+mod shell_requests;
 mod sqlite_app_launches;
 
 use std::{

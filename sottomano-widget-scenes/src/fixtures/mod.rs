@@ -3,6 +3,14 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sottomano_widgets::{
     background_runtime::clock::Clock,
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::{
+        gaming_menu::menu_routing::GamingMenuInteraction,
+        hardware_menu::menu_routing::HardwareMenuInteraction,
+        media_menu::menu_routing::MediaMenuInteraction, menu_routing::PanelMenusInteraction,
+        network_menu::menu_routing::NetworkMenuInteraction,
+        session_menu::menu_routing::SessionMenuInteraction,
+        virtualization_menu::menu_routing::VirtualizationMenuInteraction,
+    },
 };
 
 use crate::showcase_message::ShowcaseMessage;
@@ -81,20 +89,24 @@ pub fn press_replies(
     clock: Clock,
 ) -> Vec<ShowcaseMessage> {
     match pressed_control {
-        IndicatorGroupInteraction::Tailnet(interaction) => tailnet::on_press(interaction, clock)
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
+            NetworkMenuInteraction::Tailnet(interaction),
+        )) => tailnet::on_press(interaction, clock)
             .into_iter()
             .map(ShowcaseMessage::Tailnet)
             .collect(),
-        IndicatorGroupInteraction::VpnTunnels(interaction) => vpn_tunnels::on_press(interaction)
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
+            NetworkMenuInteraction::VpnTunnels(interaction),
+        )) => vpn_tunnels::on_press(interaction)
             .into_iter()
             .map(ShowcaseMessage::VpnTunnels)
             .collect(),
-        IndicatorGroupInteraction::PodmanEngines(interaction) => {
-            podman_engines::on_press(interaction, clock)
-                .into_iter()
-                .map(ShowcaseMessage::PodmanEngines)
-                .collect()
-        }
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Virtualization(
+            VirtualizationMenuInteraction::PodmanEngines(interaction),
+        )) => podman_engines::on_press(interaction, clock)
+            .into_iter()
+            .map(ShowcaseMessage::PodmanEngines)
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -102,38 +114,48 @@ pub fn press_replies(
 #[must_use]
 pub fn hover_fetch_replies(started_fetch: &IndicatorGroupInteraction) -> Vec<ShowcaseMessage> {
     match started_fetch {
-        IndicatorGroupInteraction::Compute(interaction) => compute::on_hover(interaction)
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Hardware(
+            HardwareMenuInteraction::Compute(interaction),
+        )) => compute::on_hover(interaction)
             .into_iter()
             .map(ShowcaseMessage::Compute)
             .collect(),
-        IndicatorGroupInteraction::MemoryBoard(interaction) => memory_board::on_hover(interaction)
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Hardware(
+            HardwareMenuInteraction::MemoryBoard(interaction),
+        )) => memory_board::on_hover(interaction)
             .into_iter()
             .map(ShowcaseMessage::MemoryBoard)
             .collect(),
-        IndicatorGroupInteraction::VoiceDictation(interaction) => {
-            voice_dictation::on_hover(interaction)
-                .into_iter()
-                .map(ShowcaseMessage::VoiceDictation)
-                .collect()
-        }
-        IndicatorGroupInteraction::Tailnet(interaction) => tailnet::on_hover(interaction)
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Media(
+            MediaMenuInteraction::VoiceDictation(interaction),
+        )) => voice_dictation::on_hover(interaction)
+            .into_iter()
+            .map(ShowcaseMessage::VoiceDictation)
+            .collect(),
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
+            NetworkMenuInteraction::Tailnet(interaction),
+        )) => tailnet::on_hover(interaction)
             .into_iter()
             .map(ShowcaseMessage::Tailnet)
             .collect(),
-        IndicatorGroupInteraction::VpnTunnels(interaction) => vpn_tunnels::on_hover(interaction)
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
+            NetworkMenuInteraction::VpnTunnels(interaction),
+        )) => vpn_tunnels::on_hover(interaction)
             .into_iter()
             .map(ShowcaseMessage::VpnTunnels)
             .collect(),
-        IndicatorGroupInteraction::SteamGames(interaction) => steam_client::on_hover(interaction)
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Gaming(
+            GamingMenuInteraction::SteamGames(interaction),
+        )) => steam_client::on_hover(interaction)
             .into_iter()
             .map(ShowcaseMessage::SteamGames)
             .collect(),
-        IndicatorGroupInteraction::LoginSession(interaction) => {
-            login_session::on_hover(interaction)
-                .into_iter()
-                .map(ShowcaseMessage::LoginSession)
-                .collect()
-        }
+        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Session(
+            SessionMenuInteraction::LoginSession(interaction),
+        )) => login_session::on_hover(interaction)
+            .into_iter()
+            .map(ShowcaseMessage::LoginSession)
+            .collect(),
         _ => Vec::new(),
     }
 }

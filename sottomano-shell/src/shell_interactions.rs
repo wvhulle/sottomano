@@ -2,9 +2,7 @@ use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_widgets::{
     background_runtime::background_work::{compositor_request, copy_to_clipboard},
-    group_indicators::indicator_group_interaction::{
-        IndicatorGroupBusRequest, IndicatorGroupInteraction,
-    },
+    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_menu_state::{GroupMenuMessage, PanelPin, PanelPinDuration},
     hover_cards::PopupMessage,
     panel_menus::settings_menu::{
@@ -15,7 +13,7 @@ use sottomano_widgets::{
 };
 
 use crate::{
-    desktop_shell::{DesktopBusLink, DesktopShell},
+    desktop_shell::DesktopShell,
     shell_message::{Message, ShellInteraction},
 };
 
@@ -80,11 +78,9 @@ impl DesktopShell {
             WorkspacesMessage::HoverCard(hover_card) => self.update_hover_card(hover_card),
             WorkspacesMessage::Drag(drag) => self.update_pointer_drag(drag),
             WorkspacesMessage::RestoreOrder { output } => self.restore_workspace_order(&output),
-            WorkspacesMessage::ToggleEmptyWorkspaces => {
-                self.interact_shell_group(IndicatorGroupInteraction::SidebarSettings(
-                    SidebarSettingsMessage::ToggleEmptyWorkspaces,
-                ))
-            }
+            WorkspacesMessage::ToggleEmptyWorkspaces => self.interact_group(
+                IndicatorGroupInteraction::from(SidebarSettingsMessage::ToggleEmptyWorkspaces),
+            ),
             WorkspacesMessage::Focus(workspace_id) => {
                 compositor_request(CompositorRequest::FocusWorkspace(workspace_id))
             }
@@ -92,44 +88,11 @@ impl DesktopShell {
     }
 
     fn interact_group(&mut self, group_interaction: IndicatorGroupInteraction) -> Task<Message> {
-        match IndicatorGroupBusRequest::try_from(group_interaction) {
-            Ok(bus_request) => {
-                let DesktopBusLink::Connected(buses) = &self.desktop_buses else {
-                    return Task::none();
-                };
-                self.indicator_groups
-                    .request_on_buses(bus_request, &self.config, buses, self.clock)
-            }
-            Err(local_interaction) => self.interact_shell_group(local_interaction),
-        }
-    }
-
-    fn interact_shell_group(
-        &mut self,
-        group_interaction: IndicatorGroupInteraction,
-    ) -> Task<Message> {
         match group_interaction {
             IndicatorGroupInteraction::OutputWindows(interaction) => {
                 self.interact_output_windows(interaction)
             }
             IndicatorGroupInteraction::AppLauncher(message) => self.update_app_launcher(message),
-            IndicatorGroupInteraction::Gamepad(interaction) => self.interact_gamepad(interaction),
-            IndicatorGroupInteraction::PanelSettings(message) => {
-                self.update_panel_settings(message)
-            }
-            IndicatorGroupInteraction::OverlaySettings(message) => {
-                self.update_overlay_settings(message)
-            }
-            IndicatorGroupInteraction::TooltipSettings(message) => {
-                self.update_tooltip_settings(message)
-            }
-            IndicatorGroupInteraction::NotificationGroup(message) => {
-                self.update_notification_group(message)
-            }
-            IndicatorGroupInteraction::QuietSchedule(message) => {
-                self.update_quiet_schedule(message)
-            }
-            IndicatorGroupInteraction::Session(message) => self.update_session(message),
             IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Apply(
                 preset,
             )) => self.indicator_groups.apply_appearance_preset(preset),
@@ -143,20 +106,14 @@ impl DesktopShell {
                     .update_expansion(expansion);
                 Task::none()
             }
-            IndicatorGroupInteraction::Media(interaction) => self.interact_media(interaction),
             IndicatorGroupInteraction::Tray(message) => self.update_tray(message),
             IndicatorGroupInteraction::WindowMenuBar(interaction) => {
                 self.interact_window_menu_bar(interaction)
             }
-            IndicatorGroupInteraction::VirtualMachines(interaction) => {
-                self.interact_virtual_machines(interaction)
+            IndicatorGroupInteraction::PanelMenus(interaction) => {
+                self.interact_panel_menus(interaction)
             }
             IndicatorGroupInteraction::GroupMenus(message) => self.update_group_menus(message),
-            indicator_group_interaction => self.indicator_groups.interact(
-                indicator_group_interaction,
-                &self.config,
-                self.clock,
-            ),
         }
     }
 

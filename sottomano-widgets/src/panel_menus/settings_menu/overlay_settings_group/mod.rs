@@ -18,8 +18,9 @@ use crate::{
         indicator_state::IndicatorState,
         toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     },
-    panel_menus::settings_menu::layer_appearance_controls::{
-        AppearanceMessage, LayerAppearanceControls,
+    panel_menus::{
+        menu_update::{MenuUpdate, ShellRequest},
+        settings_menu::layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
     },
     shell_theme::shell_layer_appearance::ShellLayer,
 };
@@ -27,6 +28,17 @@ use crate::{
 pub enum Action {
     Run(Task<OverlaySettingsMessage>),
     ReflowToasts(Task<OverlaySettingsMessage>),
+}
+
+impl From<Action> for MenuUpdate<OverlaySettingsMessage> {
+    fn from(action: Action) -> Self {
+        match action {
+            Action::Run(task) => task.into(),
+            Action::ReflowToasts(task) => {
+                MenuUpdate::from(task).with_request(ShellRequest::ReflowToasts)
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

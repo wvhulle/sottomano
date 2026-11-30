@@ -1,6 +1,7 @@
 pub mod caldav_group;
 pub mod clock_group;
 pub mod location_group;
+pub mod menu_routing;
 pub mod notification_group;
 pub mod quiet_schedule_group;
 pub mod session_focus_group;

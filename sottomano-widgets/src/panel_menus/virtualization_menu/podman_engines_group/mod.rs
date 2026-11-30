@@ -43,10 +43,13 @@ use crate::{
         services_menu::ci_runs_group::discovered_systemd_services::{
             DiscoveredSystemdServices, ScopedServiceCommands,
         },
-        virtualization_menu::engine_container_indicators::{
-            EngineContainerInteraction, EngineContainers, RunningContainerIndicator,
-            StoppedContainerIndicator, container_switch_task, engine_failure_label,
-            indicators_ending_in_hidden_count,
+        virtualization_menu::{
+            engine_container_indicators::{
+                EngineContainerInteraction, EngineContainers, RunningContainerIndicator,
+                StoppedContainerIndicator, container_switch_task, engine_failure_label,
+                indicators_ending_in_hidden_count,
+            },
+            menu_routing::VirtualizationMenuInteraction,
         },
     },
 };
@@ -187,9 +190,9 @@ impl PodmanEnginesGroup {
         };
         engine_containers
             .running_indicators(|request| {
-                IndicatorGroupInteraction::PodmanEngines(
+                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::PodmanEngines(
                     EngineContainerInteraction::SwitchContainer(request),
-                )
+                ))
             })
             .into_iter()
             .zip(&listing.running.containers)
@@ -219,9 +222,9 @@ impl PodmanEnginesGroup {
         };
         engine_containers
             .stopped_indicators(|request| {
-                IndicatorGroupInteraction::PodmanEngines(
+                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::PodmanEngines(
                     EngineContainerInteraction::SwitchContainer(request),
-                )
+                ))
             })
             .into_iter()
             .zip(&listing.stopped)
@@ -296,8 +299,8 @@ impl PodmanEnginesGroup {
             ),
             &self.expansion,
             |expansion| {
-                IndicatorGroupInteraction::PodmanEngines(EngineContainerInteraction::Expansion(
-                    expansion,
+                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::PodmanEngines(
+                    EngineContainerInteraction::Expansion(expansion),
                 ))
             },
             self.indicator_listing(),

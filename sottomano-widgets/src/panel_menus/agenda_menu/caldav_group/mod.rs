@@ -33,6 +33,7 @@ use crate::{
         indicator_group_interaction::IndicatorGroupInteraction,
         subscribed_snapshot::SubscribedSnapshot,
     },
+    panel_menus::agenda_menu::menu_routing::AgendaMenuInteraction,
 };
 
 pub struct CaldavGroup {
@@ -135,6 +136,7 @@ impl CaldavGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(
         &self,
         config: &CaldavAccountConfig,
@@ -149,7 +151,7 @@ impl CaldavGroup {
                 IndicatorState::Idle,
             ),
             &self.expansion,
-            IndicatorGroupInteraction::Caldav,
+            |expansion| IndicatorGroupInteraction::from(AgendaMenuInteraction::Caldav(expansion)),
             [
                 self.upcoming_events_listing(config, clock, locale),
                 self.open_tasks_listing(config, clock),

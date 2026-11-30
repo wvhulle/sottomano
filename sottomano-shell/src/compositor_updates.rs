@@ -21,8 +21,14 @@ use sottomano_desktop_sources::{
 };
 use sottomano_widgets::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::app_launcher_menu::app_ranking::{
-        AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps, WorkspaceWindowPresence,
+    panel_menus::{
+        agenda_menu::menu_routing::{AgendaMenuInteraction, AgendaMenuMessage},
+        app_launcher_menu::app_ranking::{
+            AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps,
+            WorkspaceWindowPresence,
+        },
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        settings_menu::menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
     },
 };
 
@@ -114,7 +120,9 @@ impl DesktopShell {
                     .settings
                     .sidebar_settings_group
                     .observe_workspace_switch(&self.window_snapshot)
-                    .map(Message::SidebarSettings),
+                    .map(SettingsMenuMessage::SidebarSettings)
+                    .map(PanelMenusMessage::Settings)
+                    .map(Message::PanelMenus),
             );
         }
         if windows_changed || workspaces_changed || focus_changed {
@@ -233,16 +241,23 @@ pub(crate) fn report_missing_compositor() -> Task<Message> {
 pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
     match message {
         Message::Compositor(_)
-        | Message::SessionFocus(_)
-        | Message::CompositorStyling(_)
-        | Message::ScreenEdge(_)
-        | Message::Clock(_)
-        | Message::Interaction(ShellInteraction::Group(
-            IndicatorGroupInteraction::SessionFocus(_)
-            | IndicatorGroupInteraction::CompositorStyling(_)
-            | IndicatorGroupInteraction::ScreenEdge(_)
-            | IndicatorGroupInteraction::Clock(_),
-        )) => SwitchHeatEffect::Reheats,
+        | Message::PanelMenus(
+            PanelMenusMessage::Agenda(
+                AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
+            )
+            | PanelMenusMessage::Settings(
+                SettingsMenuMessage::CompositorStyling(_) | SettingsMenuMessage::ScreenEdge(_),
+            ),
+        )
+        | Message::Interaction(ShellInteraction::Group(IndicatorGroupInteraction::PanelMenus(
+            PanelMenusInteraction::Agenda(
+                AgendaMenuInteraction::SessionFocus(_) | AgendaMenuInteraction::Clock(_),
+            )
+            | PanelMenusInteraction::Settings(
+                SettingsMenuInteraction::CompositorStyling(_)
+                | SettingsMenuInteraction::ScreenEdge(_),
+            ),
+        ))) => SwitchHeatEffect::Reheats,
         _ => SwitchHeatEffect::Unaffected,
     }
 }

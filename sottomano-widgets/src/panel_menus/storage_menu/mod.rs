@@ -1,4 +1,5 @@
 mod block_filesystem_discovery_indicator;
+pub mod menu_routing;
 pub mod mtp_device_group;
 pub mod physical_drive_group;
 pub mod storage_space_group;

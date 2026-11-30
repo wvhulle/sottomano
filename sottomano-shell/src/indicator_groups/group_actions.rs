@@ -18,24 +18,12 @@ use sottomano_widgets::{
     group_indicators::app_window_focus::AppWindowFocus,
     group_menus::menu_node_entries::PressDismissal,
     panel_menus::{
+        agenda_menu::menu_routing::AgendaMenuMessage,
         app_launcher_menu,
         app_launcher_menu::AppLauncherMessage,
-        gaming_menu::gamepad_group::{GamepadInteraction, GamepadMessage},
-        media_menu::{
-            media_group,
-            media_group::{MediaInteraction, MediaMessage},
-        },
+        media_menu::menu_routing::MediaMenuMessage,
+        menu_routing::PanelMenusMessage,
         session_menu::{tray_group, tray_group::TrayMessage},
-        session_power_menu::{session_power_group, session_power_group::SessionMessage},
-        settings_menu::{
-            overlay_settings_group, overlay_settings_group::OverlaySettingsMessage,
-            panel_settings_group, panel_settings_group::PanelSettingsMessage,
-            tooltip_settings_group::TooltipSettingsMessage,
-        },
-        virtualization_menu::{
-            virtual_machines_group,
-            virtual_machines_group::{VirtualMachinesInteraction, VirtualMachinesMessage},
-        },
         window_menu_bar,
         window_menu_bar::{WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest},
     },
@@ -59,33 +47,6 @@ impl DesktopShell {
             }))
             .discard(),
         ])
-    }
-
-    pub(crate) fn update_tooltip_settings(
-        &mut self,
-        message: TooltipSettingsMessage,
-    ) -> Task<Message> {
-        self.indicator_groups
-            .panel_menus
-            .settings
-            .tooltip_settings_group
-            .update(message)
-            .map(Message::TooltipSettings)
-    }
-
-    pub(crate) fn update_overlay_settings(&mut self, msg: OverlaySettingsMessage) -> Task<Message> {
-        match self
-            .indicator_groups
-            .panel_menus
-            .settings
-            .overlay_settings_group
-            .update(msg)
-        {
-            overlay_settings_group::Action::Run(task) => task.map(Message::OverlaySettings),
-            overlay_settings_group::Action::ReflowToasts(task) => {
-                Task::batch([self.reflow_toasts(), task.map(Message::OverlaySettings)])
-            }
-        }
     }
 
     pub(crate) fn load_launch_tracker(&mut self, launches: Vec<Launch>) -> Task<Message> {
@@ -152,7 +113,9 @@ impl DesktopShell {
                 &self.compositor,
                 self.indicator_groups.output_windows.window_processes(),
             )
-            .map(Message::SessionFocus)
+            .map(AgendaMenuMessage::SessionFocus)
+            .map(PanelMenusMessage::Agenda)
+            .map(Message::PanelMenus)
     }
 
     pub(crate) fn update_output_windows(
@@ -185,7 +148,9 @@ impl DesktopShell {
                     .media
                     .audio_group
                     .toggle_window_mute(pid)
-                    .map(Message::Audio)
+                    .map(MediaMenuMessage::Audio)
+                    .map(PanelMenusMessage::Media)
+                    .map(Message::PanelMenus)
             }
             window_list::Action::WindowList(workspace_window_rows::Action::None) => Task::none(),
             window_list::Action::WindowList(
@@ -199,68 +164,6 @@ impl DesktopShell {
             }
         };
         Task::batch([handled, self.refocus_session()])
-    }
-
-    pub(crate) fn update_gamepad(&mut self, msg: GamepadMessage) -> Task<Message> {
-        self.indicator_groups
-            .panel_menus
-            .gaming
-            .gamepad_group
-            .update(msg, &self.config.panel_menus.gaming.gamepad)
-            .into_task()
-    }
-
-    pub(crate) fn interact_gamepad(&mut self, interaction: GamepadInteraction) -> Task<Message> {
-        self.indicator_groups
-            .panel_menus
-            .gaming
-            .gamepad_group
-            .interact(interaction)
-            .into_task()
-    }
-
-    pub(crate) fn update_media(&mut self, msg: MediaMessage) -> Task<Message> {
-        let action = self
-            .indicator_groups
-            .panel_menus
-            .media
-            .media_group
-            .update(msg, self.clock);
-        self.run_media_action(action)
-    }
-
-    pub(crate) fn interact_media(&mut self, interaction: MediaInteraction) -> Task<Message> {
-        let action = self
-            .indicator_groups
-            .panel_menus
-            .media
-            .media_group
-            .interact(interaction, self.clock);
-        self.run_media_action(action)
-    }
-
-    fn run_media_action(&self, action: media_group::Action) -> Task<Message> {
-        match action {
-            media_group::Action::Run(task) => task.map(Message::Media),
-            media_group::Action::FocusAppWindow(focus) => {
-                self.focus_app_window(focus, Message::Media)
-            }
-        }
-    }
-
-    pub(crate) fn update_session(&mut self, msg: SessionMessage) -> Task<Message> {
-        match self
-            .indicator_groups
-            .panel_menus
-            .session_power
-            .session_power_group
-            .update(msg)
-        {
-            session_power_group::Action::Run(task) => task.map(Message::Session),
-            session_power_group::Action::Performed(task) => {
-                Task::batch([self.dismiss_menu(), task.map(Message::Session)])
-            }
-        }
     }
 
     pub(crate) fn update_tray(&mut self, msg: TrayMessage) -> Task<Message> {
@@ -349,38 +252,6 @@ impl DesktopShell {
         ])
     }
 
-    pub(crate) fn update_virtual_machines(&mut self, msg: VirtualMachinesMessage) -> Task<Message> {
-        let action = self
-            .indicator_groups
-            .panel_menus
-            .virtualization
-            .virtual_machines_group
-            .update(msg, self.clock);
-        self.run_virtual_machines_action(action)
-    }
-
-    pub(crate) fn interact_virtual_machines(
-        &mut self,
-        interaction: VirtualMachinesInteraction,
-    ) -> Task<Message> {
-        let action = self
-            .indicator_groups
-            .panel_menus
-            .virtualization
-            .virtual_machines_group
-            .interact(interaction);
-        self.run_virtual_machines_action(action)
-    }
-
-    fn run_virtual_machines_action(&self, action: virtual_machines_group::Action) -> Task<Message> {
-        match action {
-            virtual_machines_group::Action::Run(task) => task.map(Message::VirtualMachines),
-            virtual_machines_group::Action::FocusAppWindow(focus) => {
-                self.focus_app_window(focus, Message::VirtualMachines)
-            }
-        }
-    }
-
     pub(crate) fn focus_app_window<M: Send + 'static>(
         &self,
         focus: AppWindowFocus<M>,
@@ -392,20 +263,5 @@ impl DesktopShell {
             return Task::done(lift(focus.unmatched));
         };
         compositor_request(CompositorRequest::FocusWindow(window))
-    }
-
-    pub(crate) fn update_panel_settings(&mut self, msg: PanelSettingsMessage) -> Task<Message> {
-        match self
-            .indicator_groups
-            .panel_menus
-            .settings
-            .panel_settings_group
-            .update(msg)
-        {
-            panel_settings_group::Action::Run(task) => task.map(Message::PanelSettings),
-            panel_settings_group::Action::Reflow(task) => {
-                Task::batch([self.reserve(), task.map(Message::PanelSettings)])
-            }
-        }
     }
 }

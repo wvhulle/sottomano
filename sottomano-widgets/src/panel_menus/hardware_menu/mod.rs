@@ -1,6 +1,7 @@
 pub mod compute_group;
 pub mod gpu_group;
 pub mod memory_board_group;
+pub mod menu_routing;
 pub mod power_group;
 
 use sottomano_toml_config::Config;

@@ -20,7 +20,13 @@ use crate::{
     hover_cards::{
         AnchorEvent, HoverCardMessage, HoverTarget, IndicatorKey, MouseGesture, PopupMessage,
     },
-    panel_menus::settings_menu::compositor_styling_group::CompositorStylingMessage,
+    panel_menus::{
+        menu_routing::PanelMenusInteraction,
+        settings_menu::{
+            compositor_styling_group::CompositorStylingMessage,
+            menu_routing::SettingsMenuInteraction,
+        },
+    },
 };
 
 fn composed_row<'indicator>() -> GroupIndicator<'indicator> {
@@ -255,8 +261,10 @@ fn pressing_a_pinned_slider_toggles_it() {
             .iter()
             .any(|event| matches!(
                 event,
-                GroupEvent::Interaction(IndicatorGroupInteraction::CompositorStyling(
-                    CompositorStylingMessage::CornerRadius(ControlMessage::Press)
+                GroupEvent::Interaction(IndicatorGroupInteraction::PanelMenus(
+                    PanelMenusInteraction::Settings(SettingsMenuInteraction::CompositorStyling(
+                        CompositorStylingMessage::CornerRadius(ControlMessage::Press)
+                    ))
                 ))
             ))
     );

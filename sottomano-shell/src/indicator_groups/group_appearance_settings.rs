@@ -10,9 +10,11 @@ use sottomano_widgets::{
     notification_toasts::{NotificationSettings, ToastContext},
     panel_menus::{
         display_menu::dark_mode_group::DarkModeInteraction,
+        menu_routing::PanelMenusMessage,
         settings_menu::{
             appearance_presets::{AppearancePreset, ShellAppearance},
             layer_appearance_controls::AppearanceMessage,
+            menu_routing::SettingsMenuMessage,
             overlay_settings_group::OverlaySettingsMessage,
             panel_settings_group::PanelSettingsMessage,
             sidebar_settings_group::SidebarSettingsMessage,
@@ -64,23 +66,31 @@ impl ShellIndicatorGroups {
         let next = preset.applied_to(current);
         let scheme_switch = (next.scheme != current.scheme).then(|| {
             Task::done(Message::from(ShellInteraction::from(
-                IndicatorGroupInteraction::DarkMode(DarkModeInteraction::SwitchScheme(next.scheme)),
+                IndicatorGroupInteraction::from(DarkModeInteraction::SwitchScheme(next.scheme)),
             )))
         });
         Task::batch(
             [
-                Task::done(Message::PanelSettings(PanelSettingsMessage::Appearance(
-                    AppearanceMessage::Adopted(next.panels),
+                Task::done(Message::PanelMenus(PanelMenusMessage::Settings(
+                    SettingsMenuMessage::PanelSettings(PanelSettingsMessage::Appearance(
+                        AppearanceMessage::Adopted(next.panels),
+                    )),
                 ))),
-                Task::done(Message::SidebarSettings(
-                    SidebarSettingsMessage::Appearance(AppearanceMessage::Adopted(next.sidebar)),
-                )),
-                Task::done(Message::OverlaySettings(
-                    OverlaySettingsMessage::Appearance(AppearanceMessage::Adopted(next.overlays)),
-                )),
-                Task::done(Message::TooltipSettings(
-                    TooltipSettingsMessage::Appearance(AppearanceMessage::Adopted(next.tooltips)),
-                )),
+                Task::done(Message::PanelMenus(PanelMenusMessage::Settings(
+                    SettingsMenuMessage::SidebarSettings(SidebarSettingsMessage::Appearance(
+                        AppearanceMessage::Adopted(next.sidebar),
+                    )),
+                ))),
+                Task::done(Message::PanelMenus(PanelMenusMessage::Settings(
+                    SettingsMenuMessage::OverlaySettings(OverlaySettingsMessage::Appearance(
+                        AppearanceMessage::Adopted(next.overlays),
+                    )),
+                ))),
+                Task::done(Message::PanelMenus(PanelMenusMessage::Settings(
+                    SettingsMenuMessage::TooltipSettings(TooltipSettingsMessage::Appearance(
+                        AppearanceMessage::Adopted(next.tooltips),
+                    )),
+                ))),
                 Task::done(Message::GroupMenuState(GroupMenuMessage::Appearance(
                     AppearanceMessage::Adopted(next.menus),
                 ))),

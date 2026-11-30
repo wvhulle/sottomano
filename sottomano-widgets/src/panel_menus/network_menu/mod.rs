@@ -3,6 +3,7 @@ mod echo_probe_window_rows;
 pub mod ethernet_ports_group;
 mod interface_address_sections;
 mod interface_group_titles;
+pub mod menu_routing;
 pub mod mobile_modems_group;
 pub mod reachability_group;
 pub mod tailnet_group;

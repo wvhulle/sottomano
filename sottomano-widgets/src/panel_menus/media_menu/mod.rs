@@ -1,5 +1,6 @@
 pub mod audio_group;
 pub mod media_group;
+pub mod menu_routing;
 pub mod voice_dictation_group;
 
 use sottomano_desktop_sources::desktop_windows_apps::desktop_entries::DesktopEntries;

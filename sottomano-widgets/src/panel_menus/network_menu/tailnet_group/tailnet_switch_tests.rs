@@ -8,8 +8,14 @@ use sottomano_desktop_sources::network_connectivity::{
 };
 
 use super::*;
-use crate::group_indicators::{
-    indicator_gestures::IndicatorGesture, indicator_group_interaction::IndicatorGroupInteraction,
+use crate::{
+    group_indicators::{
+        indicator_gestures::IndicatorGesture,
+        indicator_group_interaction::IndicatorGroupInteraction,
+    },
+    panel_menus::{
+        menu_routing::PanelMenusInteraction, network_menu::menu_routing::NetworkMenuInteraction,
+    },
 };
 
 fn tailnet_offering(exit_offer: ExitNodeOffer, exit_node_use: ExitNodeUse) -> Tailnet {
@@ -85,8 +91,10 @@ fn an_approved_offer_can_be_stopped() {
             .clone()
             .left,
         IndicatorGesture::Performs {
-            message: IndicatorGroupInteraction::Tailnet(TailnetInteraction::SwitchExitOffer(
-                ExitOfferSwitch::StopOffering
+            message: IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
+                NetworkMenuInteraction::Tailnet(TailnetInteraction::SwitchExitOffer(
+                    ExitOfferSwitch::StopOffering
+                ))
             )),
             ..
         }

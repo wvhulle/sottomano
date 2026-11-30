@@ -22,8 +22,9 @@ use crate::{
         indicator_state::IndicatorState,
         slider_control::{Action as SliderAction, ControlMessage, SliderControl},
     },
-    panel_menus::settings_menu::layer_appearance_controls::{
-        AppearanceMessage, LayerAppearanceControls,
+    panel_menus::{
+        menu_update::{MenuUpdate, ShellRequest},
+        settings_menu::layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
     },
     shell_theme::shell_layer_appearance::ShellLayer,
     window_list::{WindowRowLayout, WindowTitleLength},
@@ -81,6 +82,17 @@ impl Default for PanelLayout {
 pub enum Action {
     Run(Task<PanelSettingsMessage>),
     Reflow(Task<PanelSettingsMessage>),
+}
+
+impl From<Action> for MenuUpdate<PanelSettingsMessage> {
+    fn from(action: Action) -> Self {
+        match action {
+            Action::Run(task) => task.into(),
+            Action::Reflow(task) => {
+                MenuUpdate::from(task).with_request(ShellRequest::ReservePanelSpace)
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

@@ -1,9 +1,12 @@
 pub mod agenda_menu;
 pub mod app_launcher_menu;
+mod cross_menu_effects;
 pub mod display_menu;
 pub mod gaming_menu;
 pub mod hardware_menu;
 pub mod media_menu;
+pub mod menu_routing;
+pub mod menu_update;
 pub mod network_menu;
 pub mod services_menu;
 pub mod session_menu;

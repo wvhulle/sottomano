@@ -31,6 +31,7 @@ use crate::{
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPosition,
     },
+    panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
 
 mod virtual_machine_indicators;
@@ -61,11 +62,6 @@ pub enum VirtualMachinesInteraction {
     FocusWindow(i32),
     PowerOff(GuestPowerControl),
     PowerOn(String),
-}
-
-pub enum Action {
-    Run(Task<VirtualMachinesMessage>),
-    FocusAppWindow(AppWindowFocus<VirtualMachinesMessage>),
 }
 
 fn power_off_task(power_control: GuestPowerControl) -> Task<VirtualMachinesMessage> {
@@ -121,45 +117,51 @@ impl VirtualMachinesGroup {
             .map(VirtualMachinesMessage::Machines)
     }
 
-    pub fn update(&mut self, message: VirtualMachinesMessage, clock: Clock) -> Action {
+    pub fn update(
+        &mut self,
+        message: VirtualMachinesMessage,
+        clock: Clock,
+    ) -> MenuUpdate<VirtualMachinesMessage> {
         match message {
             VirtualMachinesMessage::Machines(delivery) => {
                 self.readout.receive(delivery, clock);
-                Action::Run(Task::none())
+                Task::none().into()
             }
             VirtualMachinesMessage::WindowNotFound(pid) => {
                 tracing::debug!("virtual machine {pid} has no window");
-                Action::Run(Task::none())
+                Task::none().into()
             }
             VirtualMachinesMessage::PowerChangeAccepted(machine_label) => {
                 tracing::info!(%machine_label, "virtual machine power change accepted");
-                Action::Run(Task::none())
+                Task::none().into()
             }
             VirtualMachinesMessage::PowerChangeRefused(failure) => {
                 tracing::warn!(%failure, "virtual machine power change refused");
-                Action::Run(Task::none())
+                Task::none().into()
             }
         }
     }
 
-    pub fn interact(&mut self, interaction: VirtualMachinesInteraction) -> Action {
+    pub fn interact(
+        &mut self,
+        interaction: VirtualMachinesInteraction,
+    ) -> MenuUpdate<VirtualMachinesMessage> {
         match interaction {
             VirtualMachinesInteraction::Expansion(expansion_message) => {
                 self.expansion.update(expansion_message);
-                Action::Run(Task::none())
+                Task::none().into()
             }
             VirtualMachinesInteraction::FocusWindow(pid) => {
-                Action::FocusAppWindow(AppWindowFocus {
+                ShellRequest::FocusAppWindow(AppWindowFocus {
                     owner: WindowOwner::Process(pid.unsigned_abs()),
                     unmatched: VirtualMachinesMessage::WindowNotFound(pid),
                 })
+                .into()
             }
             VirtualMachinesInteraction::PowerOff(power_control) => {
-                Action::Run(power_off_task(power_control))
+                power_off_task(power_control).into()
             }
-            VirtualMachinesInteraction::PowerOn(domain_name) => {
-                Action::Run(power_on_task(domain_name))
-            }
+            VirtualMachinesInteraction::PowerOn(domain_name) => power_on_task(domain_name).into(),
         }
     }
 
