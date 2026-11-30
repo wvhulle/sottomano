@@ -156,10 +156,7 @@ impl DesktopShell {
                 size: panel_edge_strip_size(position, strip.thickness),
                 exclusive_zone: Some(-1),
                 anchor: panel_edge_anchor(position),
-                layer: match rendering {
-                    EdgeShadowRendering::CompositorShadow => Layer::Background,
-                    EdgeShadowRendering::SelfDrawnFalloff => Layer::Bottom,
-                },
+                layer: Layer::Bottom,
                 margin: Some(offscreen_margin(position, strip.offscreen_depth)),
                 events_transparent: true,
                 ..base_settings(Some(output), StyledSurface::Backdrop(position).namespace())
