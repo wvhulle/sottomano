@@ -8,8 +8,8 @@ labels:
     message: request the icon from IconCatalog instead
 note: Request icons from IconCatalog with the *_icon_request constructors in theme_icons/icon_requests.rs, and draw the DrawableIcon it returns.
 ignores:
-  - sottomano-desktop-sources/src/theme_icons/**/*.rs
-  - sottomano-widgets/src/icon_catalog/**/*.rs
+  - system-readings/src/theme_icons/**/*.rs
+  - widgets/src/icon_catalog/**/*.rs
 rule:
   any:
     - kind: identifier

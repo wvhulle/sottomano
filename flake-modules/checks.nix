@@ -16,7 +16,7 @@ in
           // {
             pname = "sottomano-only-${compositor}";
             cargoArtifacts = workspaceArtifacts;
-            cargoExtraArgs = "--locked -p sottomano-shell --no-default-features --features ${compositor}";
+            cargoExtraArgs = "--locked -p sottomano --no-default-features --features ${compositor}";
             cargoClippyExtraArgs = "--all-targets";
           }
         );

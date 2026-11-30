@@ -126,7 +126,7 @@
 
       shellArgs = commonArgs // {
         pname = "sottomano";
-        cargoExtraArgs = "--locked -p sottomano-shell";
+        cargoExtraArgs = "--locked -p sottomano";
       };
 
       sourcesAffectingRecordings =
@@ -136,23 +136,23 @@
             fileset = lib.fileset.unions [
               (lib.fileset.difference cargoWorkspaceFileset (
                 lib.fileset.unions [
-                  ../sottomano-shell
-                  ../xtask
-                  ../sottomano-widgets/tests
+                  ../sottomano
+                  ../tooling/xtask
+                  ../widgets/tests
                 ]
               ))
-              ../sottomano-shell/Cargo.toml
-              ../xtask/Cargo.toml
+              ../sottomano/Cargo.toml
+              ../tooling/xtask/Cargo.toml
             ];
           };
         in
         pkgs.runCommand "sottomano-showcase-source" { } ''
           cp -r ${showcaseCrateSources} $out
           chmod -R u+w $out
-          mkdir -p $out/sottomano-shell/src $out/xtask/src
-          touch $out/sottomano-shell/src/main.rs \
-            $out/sottomano-shell/src/secret_memory_holders_main.rs \
-            $out/xtask/src/main.rs
+          mkdir -p $out/sottomano/src $out/tooling/xtask/src
+          touch $out/sottomano/src/main.rs \
+            $out/sottomano/src/secret_memory_holders_main.rs \
+            $out/tooling/xtask/src/main.rs
         '';
 
       showcaseArgs = commonArgs // {

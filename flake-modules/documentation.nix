@@ -19,7 +19,7 @@
         }
       );
 
-      demoScriptDirectory = ../sottomano-tour-recordings/src/demo_script;
+      demoScriptDirectory = ../tooling/tour-recordings/src/demo_script;
       demoNames =
         lib.concatMap
           (

@@ -1,0 +1,46 @@
+use std::sync::Arc;
+
+use iced::Task;
+use sottomano_system_readings::desktop_windows_apps::{
+    app_launch_history::Launch, desktop_entries::DesktopEntries,
+};
+use sottomano_widgets::panel_menus::{app_launcher_menu, app_launcher_menu::AppLauncherMessage};
+
+use crate::{desktop_shell::DesktopShell, shell_message::Message};
+
+impl DesktopShell {
+    pub(crate) fn load_launch_tracker(&mut self, launches: Vec<Launch>) -> Task<Message> {
+        self.launch_tracker.load_from(launches);
+        self.refresh_app_launcher()
+    }
+
+    pub(crate) fn load_desktop_entries(&mut self, entries: Arc<DesktopEntries>) -> Task<Message> {
+        self.panel_contents
+            .app_launcher_menu
+            .adopt_catalog(entries.launchable_apps());
+        self.desktop_entries = entries;
+        let reindexed_icons = self.icon_catalog.refresh().map(Message::IconCatalog);
+        let requested_icons = self.request_icons();
+        Task::batch([
+            self.refresh_app_launcher(),
+            reindexed_icons,
+            requested_icons,
+        ])
+    }
+
+    pub(crate) fn update_app_launcher(
+        &mut self,
+        launcher_message: AppLauncherMessage,
+    ) -> Task<Message> {
+        match self
+            .panel_contents
+            .app_launcher_menu
+            .update(launcher_message, &self.config)
+        {
+            app_launcher_menu::Action::Run(task) => task.map(Message::AppLauncher),
+            app_launcher_menu::Action::RunAndDismissMenu(task) => {
+                Task::batch([self.dismiss_menu(), task.map(Message::AppLauncher)])
+            }
+        }
+    }
+}

@@ -59,7 +59,7 @@ The shell reports its own load in the log, at debug level, when it receives
 `SIGUSR1`, and once more when it stops on `SIGTERM` or `SIGINT`:
 
 ```sh
-RUST_LOG=sottomano_shell=debug cargo r
+RUST_LOG=sottomano=debug cargo r
 kill -USR1 $(pgrep -x sottomano)
 ```
 
@@ -86,7 +86,7 @@ Build with `--features allocation-tally` to add allocation counts and bytes to
 the update, view and source totals:
 
 ```sh
-RUST_LOG=sottomano_shell=debug cargo r --features allocation-tally
+RUST_LOG=sottomano=debug cargo r --features allocation-tally
 ```
 
 The counter is process-wide, so allocations by other threads during an update
@@ -102,7 +102,7 @@ them explicitly:
 
 ```sh
 SOTTOMANO_TRACE_FILE=/tmp/sottomano-trace.json \
-SOTTOMANO_TRACE_FILTER=error,sottomano_shell=trace,sottomano_widgets=debug \
+SOTTOMANO_TRACE_FILTER=error,sottomano=trace,sottomano_widgets=debug \
   cargo r
 ```
 
@@ -147,7 +147,7 @@ flowchart LR
   open_config_docs_pull_request -->|config docs PR| main_branch
 ```
 
-The config docs pipeline only runs when the config crate, `xtask/` or `docs/configuration.md` change, and skips its
+The config docs pipeline only runs when the config crate, `tooling/xtask/` or `docs/configuration.md` change, and skips its
 own commits.
 
 ## VM tests
@@ -189,7 +189,7 @@ Three places share the widget fixtures:
   boots a scene in `iced_test`'s emulator on a scripted clock and plays steps.
 - `sottomano-tour-recordings` holds the demos, each a scene plus a script, and
   renders them into the recordings of the guide and the README.
-- `sottomano-widgets/tests/` holds the UI regression tests, which play their own
+- `widgets/tests/` holds the UI regression tests, which play their own
   steps on the same scenes.
 
 ## Tour recordings
@@ -203,7 +203,7 @@ build does. Nix renders as many demos at the same time as its `max-jobs`, and ea
 demo buffers up to 2 GB of frames, so pass `--max-jobs 4` on a machine whose
 `max-jobs` is higher. Their source is
 only the crates the recordings link, the workspace manifests and `.cargo/`;
-`sottomano-shell` and `xtask` contribute their `Cargo.toml` (which takes part in
+`sottomano` and `xtask` contribute their `Cargo.toml` (which takes part in
 workspace feature unification) and empty targets. Changes to the shell, xtask,
 the docs, the widget crate's tests or nix code that does not define the
 recordings keep the cached recordings.
@@ -236,7 +236,7 @@ flowchart LR
     demo_scripts --> animation_recorder
   end
 
-  subgraph widget_tests [sottomano-widgets/tests]
+  subgraph widget_tests [widgets/tests]
     ui_regressions["UI regression tests<br>screenshot hashes, tiny-skia"]
     ice_scenarios[".ice scenarios"]
   end
@@ -300,7 +300,7 @@ blinks its cursor from the real clock, so no demo types into one.
 
 ### UI regression tests
 
-`sottomano-widgets/tests/ui_regressions/` has one module per UI part: toasts,
+`widgets/tests/ui_regressions/` has one module per UI part: toasts,
 group menus, hover cards, panel faces and the bottom panel. Each test boots a
 scene, plays a few steps and compares the SHA-256 of the screenshot with
 `snapshots/<renderer>/<part>/<name>.sha256` next to the tests. A missing hash
@@ -323,7 +323,7 @@ processes it renders in, because only wgpu draws the backdrop blur.
 `cargo run -p sottomano-widget-scenes` opens the scenes in a real window with
 the iced tester attached, which switches between presets and records
 interactions as `.ice` scenarios. Scenarios saved in
-`sottomano-widgets/tests/ice/<part>/` run with `cargo test` (and so in CI), one
+`widgets/tests/ice/<part>/` run with `cargo test` (and so in CI), one
 test per directory; `expect` sees plain text widgets, not rich text such as
 toast bodies.
 

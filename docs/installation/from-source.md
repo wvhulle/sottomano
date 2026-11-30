@@ -9,7 +9,7 @@ manager: [Ubuntu](ubuntu.md#build-headers) or
 ```bash
 git clone https://codeberg.org/wvhulle/sottomano && cd sottomano
 eval "$(nix run .#icon-svg-exports)"
-cargo install --locked --path sottomano-shell
+cargo install --locked --path sottomano
 ```
 
 The icon crates embed SVGs from three icon sets — phosphor, simple-icons and

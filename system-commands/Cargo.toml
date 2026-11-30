@@ -1,0 +1,31 @@
+[package]
+name = "sottomano-system-commands"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sottomano-system-readings = { path = "../system-readings" }
+sottomano-compositor-model = { path = "../compositors/model" }
+sottomano-compositors = { path = "../compositors/connection" }
+sottomano-toml-config = { path = "../toml-config" }
+freedesktop-sound = "0.1.0"
+futures.workspace = true
+notulist-client.workspace = true
+rustix = { workspace = true, features = ["process"] }
+serde_json.workspace = true
+system-tray.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+virt = { workspace = true, optional = true }
+zbus.workspace = true
+
+[features]
+libvirt-domains = ["dep:virt", "sottomano-system-readings/libvirt-domains"]
+
+[dev-dependencies]
+sottomano-compositors = { path = "../compositors/connection", features = ["niri"] }

@@ -8,7 +8,7 @@ labels:
     message: compositor feature gate
 note: Only sottomano-compositors selects backends by feature; add the behaviour to the CompositorBackend trait and implement it in each backend crate.
 ignores:
-  - sottomano-compositors/src/**/*.rs
+  - compositors/connection/src/**/*.rs
 rule:
   kind: attribute_item
   all:

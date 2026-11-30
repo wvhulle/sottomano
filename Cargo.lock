@@ -6475,6 +6475,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "sottomano"
+version = "0.1.0"
+dependencies = [
+ "bytesize",
+ "chrono",
+ "clap",
+ "corredo",
+ "iced",
+ "iced_controller_diagram",
+ "iced_exwlshell",
+ "iced_wayland_subscriber",
+ "libm",
+ "rustix 1.1.5",
+ "signal-hook",
+ "sottomano-compositor-model",
+ "sottomano-compositors",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "sottomano-widgets",
+ "strum",
+ "tokio",
+ "tracing",
+ "tracing-chrome",
+ "tracing-subscriber",
+ "turso",
+ "wayland-client",
+ "zbus",
+]
+
+[[package]]
 name = "sottomano-compositor-model"
 version = "0.1.0"
 dependencies = [
@@ -6508,7 +6539,60 @@ dependencies = [
 ]
 
 [[package]]
-name = "sottomano-desktop-sinks"
+name = "sottomano-hyprland"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "serde",
+ "serde_json",
+ "sottomano-compositor-model",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "sottomano-niri"
+version = "0.1.0"
+dependencies = [
+ "club-kdl",
+ "futures",
+ "kdl 6.7.1",
+ "niri-ipc",
+ "serde_json",
+ "sottomano-compositor-model",
+ "sottomano-toml-config",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "sottomano-phosphor-icons"
+version = "0.1.0"
+
+[[package]]
+name = "sottomano-simple-icons"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "sottomano-sway"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "serde",
+ "serde_json",
+ "sottomano-compositor-model",
+ "swayipc-types",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "sottomano-system-commands"
 version = "0.1.0"
 dependencies = [
  "freedesktop-sound",
@@ -6518,7 +6602,7 @@ dependencies = [
  "serde_json",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-desktop-sources",
+ "sottomano-system-readings",
  "sottomano-toml-config",
  "system-tray",
  "thiserror 2.0.21",
@@ -6529,7 +6613,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sottomano-desktop-sources"
+name = "sottomano-system-readings"
 version = "0.1.0"
 dependencies = [
  "adskalman",
@@ -6597,90 +6681,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sottomano-hyprland"
-version = "0.1.0"
-dependencies = [
- "futures",
- "serde",
- "serde_json",
- "sottomano-compositor-model",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "sottomano-niri"
-version = "0.1.0"
-dependencies = [
- "club-kdl",
- "futures",
- "kdl 6.7.1",
- "niri-ipc",
- "serde_json",
- "sottomano-compositor-model",
- "sottomano-toml-config",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "sottomano-phosphor-icons"
-version = "0.1.0"
-
-[[package]]
-name = "sottomano-shell"
-version = "0.1.0"
-dependencies = [
- "bytesize",
- "chrono",
- "clap",
- "corredo",
- "iced",
- "iced_controller_diagram",
- "iced_exwlshell",
- "iced_wayland_subscriber",
- "libm",
- "rustix 1.1.5",
- "signal-hook",
- "sottomano-compositor-model",
- "sottomano-compositors",
- "sottomano-desktop-sinks",
- "sottomano-desktop-sources",
- "sottomano-toml-config",
- "sottomano-widgets",
- "strum",
- "tokio",
- "tracing",
- "tracing-chrome",
- "tracing-subscriber",
- "turso",
- "wayland-client",
- "zbus",
-]
-
-[[package]]
-name = "sottomano-simple-icons"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "sottomano-sway"
-version = "0.1.0"
-dependencies = [
- "futures",
- "serde",
- "serde_json",
- "sottomano-compositor-model",
- "swayipc-types",
- "tokio",
- "tracing",
-]
-
-[[package]]
 name = "sottomano-toml-config"
 version = "0.1.0"
 dependencies = [
@@ -6734,8 +6734,8 @@ dependencies = [
  "situo-client",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-desktop-sinks",
- "sottomano-desktop-sources",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
  "sottomano-toml-config",
  "sottomano-widgets",
  "uom",
@@ -6771,10 +6771,10 @@ dependencies = [
  "situo-client",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-desktop-sinks",
- "sottomano-desktop-sources",
  "sottomano-phosphor-icons",
  "sottomano-simple-icons",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
  "sottomano-toml-config",
  "sottomano-weather-icons",
  "sottomano-widget-scenes",

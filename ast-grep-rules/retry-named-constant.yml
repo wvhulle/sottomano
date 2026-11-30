@@ -8,7 +8,7 @@ labels:
     message: classify the failure instead
 note: Classify the failure instead and let protocol_peer_reconnects::subscribed choose the delay.
 ignores:
-  - sottomano-desktop-sources/src/system_protocol_clients/protocol_peer_reconnects.rs
+  - system-readings/src/system_protocol_clients/protocol_peer_reconnects.rs
 rule:
   kind: const_item
   all:

@@ -8,34 +8,34 @@ diagram per flow. The workflow for building, debugging and testing it is in
 
 The repository is a cargo workspace:
 
-- `sottomano-toml-config/` holds the TOML config types and their loading.
-- `sottomano-compositor-model/` holds the compositor-neutral window, workspace,
+- `toml-config/` holds the TOML config types and their loading.
+- `compositors/model/` holds the compositor-neutral window, workspace,
   output, request and styling types, and the `CompositorBackend` trait every
   compositor implements.
-- `sottomano-niri/`, `sottomano-hyprland/` and `sottomano-sway/` each implement
+- `compositors/niri/`, `compositors/hyprland/` and `compositors/sway/` each implement
   `CompositorBackend` for one compositor: its IPC events and queries, its
   requests, its window styling rules and whatever only it supports. All
   compositor-specific code lives in these three crates.
-- `sottomano-compositors/` detects the running compositor and dispatches to its
+- `compositors/connection/` detects the running compositor and dispatches to its
   backend. Other crates stay compositor-neutral by construction: none of them
   depends on a backend crate or an IPC library, `CompositorKind` keeps its
   variants private, and the `compositor-feature-cfg` ast-grep rule leaves the
   compositor features to this crate's dispatch.
-- `sottomano-desktop-sources/` holds the data sources the shell reads, as
+- `system-readings/` holds the data sources the shell reads, as
   streams, together with the bus proxies and connection handles they share.
-- `sottomano-desktop-sinks/` holds what the shell writes: commands, settings and
+- `system-commands/` holds what the shell writes: commands, settings and
   signals sent to desktop services, built on the handles from the sources crate.
 - `corredo/` holds generic iced widgets that know nothing about the shell.
-- `sottomano-widgets/` holds the panels, menus, groups, indicators and popups,
+- `widgets/` holds the panels, menus, groups, indicators and popups,
   laid out by the hierarchy in [Style](style.md#vocabulary).
   Each indicator group restores and persists its own state.
-- `sottomano-shell/` composes them into the running shell (binary `sottomano`).
+- `sottomano/` composes them into the running shell (binary `sottomano`).
   The widgets crate defines the interactions its groups emit; the shell and the
   scenes crate each wrap them in their own message type.
-- `sottomano-widget-scenes/` holds the widget fixtures and scenes, and the
+- `tooling/widget-scenes/` holds the widget fixtures and scenes, and the
   scripted session that plays steps on them, for the windowed tester, the UI
-  regression tests and the `.ice` scenarios in `sottomano-widgets/tests/`.
-- `sottomano-tour-recordings/` renders the demos of the guide and the README.
+  regression tests and the `.ice` scenarios in `widgets/tests/`.
+- `tooling/tour-recordings/` renders the demos of the guide and the README.
 
 ## Startup
 
@@ -56,11 +56,11 @@ flowchart TB
     compositor_events["compositor IPC<br>niri, sway or Hyprland backend"]
   end
 
-  subgraph sources_crate [sottomano-desktop-sources]
+  subgraph sources_crate [sottomano-system-readings]
     file_watches["inotify<br>config file, desktop entries"]
   end
 
-  subgraph shell_crate [sottomano-shell]
+  subgraph shell_crate [sottomano]
     shell_startup["shell startup"]
     message_subscriptions["message subscriptions"]
     shell_update["shell update"]
@@ -81,7 +81,7 @@ and the windowed tester.
 
 ```mermaid
 flowchart TB
-  subgraph sources_crate [sottomano-desktop-sources]
+  subgraph sources_crate [sottomano-system-readings]
     desktop_bus["D-Bus (zbus)<br>power, login session, media, …"]
     notification_server["freedesktop<br>notification server"]
     wayland_outputs["Wayland outputs"]
@@ -142,7 +142,7 @@ compositor's backend renders the rules and carries out compositor requests.
 flowchart TB
   indicator_groups["indicator groups"]
 
-  subgraph sinks_crate [sottomano-desktop-sinks]
+  subgraph sinks_crate [sottomano-system-commands]
     service_commands["service commands<br>volume, power, network, tray, …"]
     notification_signals["notification<br>signals"]
     rules_file_writes["window styling<br>rule file writes"]

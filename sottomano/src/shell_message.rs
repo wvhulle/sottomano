@@ -1,0 +1,217 @@
+use std::{collections::HashMap, sync::Arc};
+
+use iced::window::Id;
+use iced_exwlshell::{actions::RegionActionCB, to_layer_message};
+use sottomano_compositor_model::{
+    compositor_output_facts, compositor_requests::CompositorRequestFailure,
+    compositor_window_state::CompositorUpdate,
+};
+use sottomano_system_readings::{
+    delivery_cadence_drivers::ChangeWatchFailure,
+    desktop_windows_apps::{
+        app_launch_history::Launch, configured_workspace_order::ConfiguredWorkspaces,
+        desktop_entries::DesktopEntries, firefox_favicon_lookup::RawFavicon,
+    },
+    system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
+};
+use sottomano_toml_config::{Config, LoadError};
+use sottomano_widgets::{
+    background_runtime::layer_surfaces::SurfaceRequest,
+    desktop_panels::panel_slot_drag::DragMessage,
+    group_indicators::{
+        indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+    },
+    group_menus::group_menu_state::GroupMenuMessage,
+    hover_cards::{HoverCardMessage, PopupKind, PopupMessage},
+    icon_catalog::drawable_icon_catalog::CatalogMessage,
+    notification_toasts::{
+        shell_notice::ShellNotice, toast_messages::NotificationMessage,
+        typing_under_cards::TypingSignal,
+    },
+    panel_menus::{
+        app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusMessage,
+        window_menu_bar::WindowMenuBarMessage,
+    },
+    window_list::OutputWindowsMessage,
+    workspace_switcher::WorkspacesMessage,
+};
+use strum::IntoStaticStr;
+
+#[derive(Debug, Clone)]
+pub enum OutputChange {
+    Connected(String),
+    Rearranged,
+    Disconnected(String),
+    Unavailable(String),
+}
+
+#[to_layer_message(multi)]
+#[derive(Debug, IntoStaticStr)]
+pub enum Message {
+    PanelMenus(PanelMenusMessage),
+    GroupMenuState(GroupMenuMessage),
+    WindowMenuBar(WindowMenuBarMessage),
+    ConfigFileChanged(Result<(), ChangeWatchFailure>),
+    ConfigLoaded(Result<Box<Config>, Arc<LoadError>>),
+    OutputWindows(OutputWindowsMessage),
+    AppLauncher(AppLauncherMessage),
+    TrackerLoaded(Vec<Launch>),
+    DesktopEntriesLoaded(Arc<DesktopEntries>),
+    IconCatalog(CatalogMessage),
+    FaviconsResolved(HashMap<String, RawFavicon>),
+    FirefoxProfileChanged(Result<(), ChangeWatchFailure>),
+    Compositor(CompositorUpdate),
+    Redraw,
+    WindowClosed(Id),
+    PointerLeft,
+    SurfacePressed(Id),
+    HoverCardHideElapsed(PopupKind),
+    HoverCardFadeElapsed,
+    TypingUnderCards(TypingSignal),
+    Notification(NotificationMessage),
+    ShellNotices(Vec<ShellNotice>),
+    NotificationServerFailed(zbus::Error),
+    OutputsResolved(HashMap<String, compositor_output_facts::OutputInfo>),
+    Output(OutputChange),
+    ReloadDesktopEntries,
+    IconThemeChanged(String),
+    PointerDrag(DragMessage),
+    CompositorRequestFailed(CompositorRequestFailure),
+    ConfiguredWorkspacesRead(Result<ConfiguredWorkspaces, String>),
+    DesktopBus(Result<DesktopBusEvent, zbus::Error>),
+    Interaction(ShellInteraction),
+}
+
+impl From<HoverCardMessage> for Message {
+    fn from(message: HoverCardMessage) -> Self {
+        Message::Interaction(ShellInteraction::from(message))
+    }
+}
+
+impl From<SurfaceRequest> for Message {
+    fn from(surface_request: SurfaceRequest) -> Self {
+        match surface_request {
+            SurfaceRequest::Open { settings, surface } => Message::NewLayerShell {
+                settings,
+                id: surface,
+            },
+            SurfaceRequest::Close { surface } => Message::RemoveWindow(surface),
+            SurfaceRequest::InputRegions { surface, regions } => Message::SetInputRegion {
+                id: surface,
+                callback: RegionActionCB::new(move |region| {
+                    regions
+                        .iter()
+                        .filter(|rectangle| rectangle.width > 0.0 && rectangle.height > 0.0)
+                        .for_each(|rectangle| {
+                            let _ = region.add(
+                                rectangle.x as i32,
+                                rectangle.y as i32,
+                                rectangle.width.ceil() as i32,
+                                rectangle.height.ceil() as i32,
+                            );
+                        });
+                }),
+            },
+            SurfaceRequest::KeyboardInteractivity {
+                surface,
+                interactivity,
+            } => Message::KeyboardInteractivityChange {
+                id: surface,
+                keyboard_interactivity: interactivity,
+            },
+            SurfaceRequest::ActivationToken { surface, sink } => {
+                Message::RequestActivationToken { id: surface, sink }
+            }
+        }
+    }
+}
+
+impl From<NotificationMessage> for Message {
+    fn from(notification: NotificationMessage) -> Self {
+        Message::Notification(notification)
+    }
+}
+
+impl From<CompositorRequestFailure> for Message {
+    fn from(failure: CompositorRequestFailure) -> Self {
+        Message::CompositorRequestFailed(failure)
+    }
+}
+
+#[derive(Debug, Clone, IntoStaticStr)]
+pub enum ShellInteraction {
+    Group(IndicatorGroupInteraction),
+    Popup(PopupMessage),
+    Notification(NotificationMessage),
+    DismissPressed,
+    SidebarWidthChanged { window: Id, width: f32 },
+    Workspaces(WorkspacesMessage),
+    SurfaceRequest(SurfaceRequest),
+    CompositorRequestFailed(CompositorRequestFailure),
+}
+
+impl From<ShellInteraction> for Message {
+    fn from(interaction: ShellInteraction) -> Self {
+        Message::Interaction(interaction)
+    }
+}
+
+impl From<IndicatorGroupInteraction> for Message {
+    fn from(group_interaction: IndicatorGroupInteraction) -> Self {
+        Message::Interaction(ShellInteraction::Group(group_interaction))
+    }
+}
+
+impl From<IndicatorGroupInteraction> for ShellInteraction {
+    fn from(group_interaction: IndicatorGroupInteraction) -> Self {
+        ShellInteraction::Group(group_interaction)
+    }
+}
+
+impl From<WorkspacesMessage> for ShellInteraction {
+    fn from(workspaces_message: WorkspacesMessage) -> Self {
+        match workspaces_message {
+            WorkspacesMessage::HoverCard(hover_card) => ShellInteraction::from(hover_card),
+            other_message => ShellInteraction::Workspaces(other_message),
+        }
+    }
+}
+
+impl From<SurfaceRequest> for ShellInteraction {
+    fn from(surface_request: SurfaceRequest) -> Self {
+        ShellInteraction::SurfaceRequest(surface_request)
+    }
+}
+
+impl From<NotificationMessage> for ShellInteraction {
+    fn from(notification: NotificationMessage) -> Self {
+        ShellInteraction::Notification(notification)
+    }
+}
+
+impl From<CompositorRequestFailure> for ShellInteraction {
+    fn from(failure: CompositorRequestFailure) -> Self {
+        ShellInteraction::CompositorRequestFailed(failure)
+    }
+}
+
+impl From<HoverCardMessage> for ShellInteraction {
+    fn from(message: HoverCardMessage) -> Self {
+        ShellInteraction::Popup(PopupMessage::HoverCard(message))
+    }
+}
+
+impl From<GroupEvent> for ShellInteraction {
+    fn from(event: GroupEvent) -> Self {
+        match event {
+            GroupEvent::Interaction(interaction) => ShellInteraction::Group(interaction),
+            GroupEvent::Popup(popup) => ShellInteraction::Popup(popup),
+        }
+    }
+}
+
+impl From<PopupMessage> for ShellInteraction {
+    fn from(popup_message: PopupMessage) -> Self {
+        ShellInteraction::Popup(popup_message)
+    }
+}

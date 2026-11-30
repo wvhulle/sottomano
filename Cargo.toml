@@ -1,25 +1,25 @@
 [workspace]
-default-members = ["sottomano-shell", "sottomano-tour-recordings"]
+default-members = ["sottomano", "tooling/tour-recordings"]
 members = [
   "corredo",
   "db-migrations",
   "iced_controller_diagram",
-  "sottomano-toml-config",
-  "sottomano-phosphor-icons",
-  "sottomano-simple-icons",
-  "sottomano-weather-icons",
-  "sottomano-compositor-model",
-  "sottomano-niri",
-  "sottomano-hyprland",
-  "sottomano-sway",
-  "sottomano-compositors",
-  "sottomano-desktop-sources",
-  "sottomano-desktop-sinks",
-  "sottomano-widgets",
-  "sottomano-shell",
-  "sottomano-widget-scenes",
-  "sottomano-tour-recordings",
-  "xtask",
+  "toml-config",
+  "icons/phosphor",
+  "icons/simple",
+  "icons/weather",
+  "compositors/model",
+  "compositors/niri",
+  "compositors/hyprland",
+  "compositors/sway",
+  "compositors/connection",
+  "system-readings",
+  "system-commands",
+  "widgets",
+  "sottomano",
+  "tooling/widget-scenes",
+  "tooling/tour-recordings",
+  "tooling/xtask",
 ]
 resolver = "3"
 

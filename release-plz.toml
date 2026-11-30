@@ -19,7 +19,7 @@ Merging this pull request into `main` will:
 """
 
 [[package]]
-name = "sottomano-shell"
+name = "sottomano"
 changelog_path = "CHANGELOG.md"
 git_tag_name = "v{{ version }}"
 git_release_name = "v{{ version }}"
@@ -27,8 +27,8 @@ changelog_include = [
   "corredo",
   "iced_controller_diagram",
   "sottomano-db-migrations",
-  "sottomano-desktop-sinks",
-  "sottomano-desktop-sources",
+  "sottomano-system-commands",
+  "sottomano-system-readings",
   "sottomano-phosphor-icons",
   "sottomano-simple-icons",
   "sottomano-toml-config",
@@ -49,11 +49,11 @@ name = "sottomano-db-migrations"
 release = false
 
 [[package]]
-name = "sottomano-desktop-sinks"
+name = "sottomano-system-commands"
 release = false
 
 [[package]]
-name = "sottomano-desktop-sources"
+name = "sottomano-system-readings"
 release = false
 
 [[package]]

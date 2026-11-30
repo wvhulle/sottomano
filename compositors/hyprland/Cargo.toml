@@ -1,0 +1,19 @@
+[package]
+name = "sottomano-hyprland"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sottomano-compositor-model = { path = "../model" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "net"] }
+tracing.workspace = true
+
+[dev-dependencies]
+sottomano-compositor-model = { path = "../model", features = ["test-support"] }
