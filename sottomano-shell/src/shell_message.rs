@@ -30,7 +30,7 @@ use sottomano_widgets::{
     },
     panel_menus::{
         app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusMessage,
-        session_menu::tray_group::TrayMessage, window_menu_bar::WindowMenuBarMessage,
+        window_menu_bar::WindowMenuBarMessage,
     },
     window_list::OutputWindowsMessage,
     workspace_switcher::WorkspacesMessage,
@@ -50,7 +50,6 @@ pub enum OutputChange {
 pub enum Message {
     PanelMenus(PanelMenusMessage),
     GroupMenuState(GroupMenuMessage),
-    Tray(TrayMessage),
     WindowMenuBar(WindowMenuBarMessage),
     ConfigFileChanged(Result<(), ChangeWatchFailure>),
     ConfigLoaded(Result<Box<Config>, Arc<LoadError>>),

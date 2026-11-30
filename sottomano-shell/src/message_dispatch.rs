@@ -51,7 +51,6 @@ impl DesktopShell {
                 tracing::error!("notifications: server stopped, restarting: {server_failure}");
                 Task::none()
             }
-            Message::Tray(msg) => self.update_tray(msg),
             Message::WindowMenuBar(msg) => self.update_window_menu_bar(msg),
             Message::PanelMenus(message) => self.update_panel_menus(message),
             Message::GroupMenuState(msg) => self.update_group_menus(msg),

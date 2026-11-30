@@ -1,5 +1,6 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
+use sottomano_desktop_sinks::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
 
 use crate::{
     group_indicators::app_window_focus::AppWindowFocus,
@@ -14,6 +15,7 @@ pub enum ShellRequest<Message> {
     ReservePanelSpace,
     DismissMenu,
     ReleaseHeldToasts,
+    SendTrayCommand(TrayCommand),
 }
 
 impl<Message> ShellRequest<Message> {
@@ -29,6 +31,7 @@ impl<Message> ShellRequest<Message> {
             ShellRequest::ReservePanelSpace => ShellRequest::ReservePanelSpace,
             ShellRequest::DismissMenu => ShellRequest::DismissMenu,
             ShellRequest::ReleaseHeldToasts => ShellRequest::ReleaseHeldToasts,
+            ShellRequest::SendTrayCommand(command) => ShellRequest::SendTrayCommand(command),
         }
     }
 }
@@ -92,5 +95,19 @@ impl<Message: Send + 'static> MenuUpdate<Message> {
                 .map(|request| request.map(&lift))
                 .collect(),
         }
+    }
+}
+
+impl<Message: Send + 'static> FromIterator<MenuUpdate<Message>> for MenuUpdate<Message> {
+    fn from_iter<Updates: IntoIterator<Item = MenuUpdate<Message>>>(updates: Updates) -> Self {
+        updates
+            .into_iter()
+            .fold(MenuUpdate::from(Task::none()), |merged, update| {
+                MenuUpdate {
+                    task: Task::batch([merged.task, update.task]),
+                    notices: merged.notices.into_iter().chain(update.notices).collect(),
+                    requests: merged.requests.into_iter().chain(update.requests).collect(),
+                }
+            })
     }
 }

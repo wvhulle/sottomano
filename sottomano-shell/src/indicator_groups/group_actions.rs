@@ -23,7 +23,7 @@ use sottomano_widgets::{
         app_launcher_menu::AppLauncherMessage,
         media_menu::menu_routing::MediaMenuMessage,
         menu_routing::PanelMenusMessage,
-        session_menu::{tray_group, tray_group::TrayMessage},
+        session_menu::{menu_routing::SessionMenuMessage, tray_group::TrayMessage},
         window_menu_bar,
         window_menu_bar::{WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest},
     },
@@ -98,7 +98,7 @@ impl DesktopShell {
             .on_compositor_changed(
                 &placement,
                 &self.config,
-                self.indicator_groups.notification_settings(),
+                self.indicator_groups.panel_menus.notification_settings(),
                 self.clock.instant,
             )
             .map(Message::from)
@@ -166,32 +166,6 @@ impl DesktopShell {
         Task::batch([handled, self.refocus_session()])
     }
 
-    pub(crate) fn update_tray(&mut self, msg: TrayMessage) -> Task<Message> {
-        match self
-            .indicator_groups
-            .panel_menus
-            .session
-            .tray_group
-            .update(msg, self.clock)
-        {
-            tray_group::Action::None => Task::none(),
-            tray_group::Action::Run(task) => task.map(Message::Tray),
-            tray_group::Action::SendWithActivationToken(command) => {
-                self.send_tray_command_with_activation_token(command)
-            }
-            tray_group::Action::MenuItemActivated { command, dismissal } => {
-                let menu_click = self.send_tray_command_with_activation_token(command);
-                match dismissal {
-                    PressDismissal::ClosesMenu => Task::batch([self.dismiss_menu(), menu_click]),
-                    PressDismissal::KeepsMenuOpen => menu_click,
-                }
-            }
-            tray_group::Action::FocusAppWindow(focus) => {
-                self.focus_app_window(focus, Message::Tray)
-            }
-        }
-    }
-
     pub(crate) fn update_window_menu_bar(&mut self, msg: WindowMenuBarMessage) -> Task<Message> {
         let action = self.indicator_groups.window_menu_bar.update(msg);
         self.run_window_menu_bar_action(action)
@@ -229,26 +203,25 @@ impl DesktopShell {
         )
     }
 
-    fn send_tray_command_with_activation_token(&self, command: TrayCommand) -> Task<Message> {
+    pub(crate) fn send_tray_command_with_activation_token(
+        &self,
+        command: TrayCommand,
+    ) -> Task<Message> {
         let menu_output = self.menu_output();
         let Some((panel_surface, _)) = self
             .panels()
             .find(|(_, panel_output)| *panel_output == menu_output)
         else {
-            return Task::done(Message::Tray(TrayMessage::Send {
+            return Task::done(tray_send_message(
                 command,
-                token: ActivationTokenOutcome::Unavailable,
-            }));
+                ActivationTokenOutcome::Unavailable,
+            ));
         };
         let token_request = activation_token_request(panel_surface);
         Task::batch([
             Task::done(Message::from(token_request.surface_request)),
-            Task::future(token_request.token_arrival).map(move |token| {
-                Message::Tray(TrayMessage::Send {
-                    command: command.clone(),
-                    token,
-                })
-            }),
+            Task::future(token_request.token_arrival)
+                .map(move |token| tray_send_message(command.clone(), token)),
         ])
     }
 
@@ -264,4 +237,10 @@ impl DesktopShell {
         };
         compositor_request(CompositorRequest::FocusWindow(window))
     }
+}
+
+fn tray_send_message(command: TrayCommand, token: ActivationTokenOutcome) -> Message {
+    Message::PanelMenus(PanelMenusMessage::Session(SessionMenuMessage::Tray(
+        TrayMessage::Send { command, token },
+    )))
 }

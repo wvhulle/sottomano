@@ -1,11 +1,16 @@
 use iced::Task;
 use sottomano_widgets::{
     background_runtime::background_work::compositor_request,
+    group_menus::group_menu_state::GroupMenuMessage,
     notification_toasts::ToastContext,
     panel_menus::{
         agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
+        appearance_adoption::PresetAdoption,
         menu_routing::{PanelMenusBusRequest, PanelMenusInteraction, PanelMenusMessage},
         menu_update::{MenuUpdate, ShellRequest},
+        settings_menu::{
+            appearance_presets::AppearancePreset, layer_appearance_controls::AppearanceMessage,
+        },
     },
 };
 
@@ -48,6 +53,25 @@ impl DesktopShell {
         self.apply_menu_update(menu_update)
     }
 
+    pub(crate) fn adopt_appearance_preset(&mut self, preset: AppearancePreset) -> Task<Message> {
+        let menu_appearance = self.indicator_groups.group_menus.layer.appearance();
+        let PresetAdoption {
+            panel_menus_update,
+            menu_appearance: adopted_menu_appearance,
+        } = self.indicator_groups.panel_menus.adopt_appearance_preset(
+            preset,
+            menu_appearance,
+            &self.config,
+            self.clock,
+        );
+        Task::batch([
+            self.apply_menu_update(panel_menus_update),
+            self.update_group_menus(GroupMenuMessage::Appearance(AppearanceMessage::Adopted(
+                adopted_menu_appearance,
+            ))),
+        ])
+    }
+
     fn apply_menu_update(&mut self, menu_update: MenuUpdate<PanelMenusMessage>) -> Task<Message> {
         let MenuUpdate {
             task,
@@ -80,12 +104,15 @@ impl DesktopShell {
             ShellRequest::ReflowToasts => self.reflow_toasts(),
             ShellRequest::ReservePanelSpace => self.reserve(),
             ShellRequest::DismissMenu => self.dismiss_menu(),
+            ShellRequest::SendTrayCommand(command) => {
+                self.send_tray_command_with_activation_token(command)
+            }
             ShellRequest::ReleaseHeldToasts => self
                 .notifications
                 .release_held(&ToastContext::new(
                     &self.compositor,
                     &self.config,
-                    self.indicator_groups.notification_settings(),
+                    self.indicator_groups.panel_menus.notification_settings(),
                     QuietPhase::Inactive,
                     self.clock,
                 ))

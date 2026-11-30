@@ -95,7 +95,7 @@ impl DesktopShell {
             IndicatorGroupInteraction::AppLauncher(message) => self.update_app_launcher(message),
             IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Apply(
                 preset,
-            )) => self.indicator_groups.apply_appearance_preset(preset),
+            )) => self.adopt_appearance_preset(preset),
             IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Expansion(
                 expansion,
             )) => {
@@ -106,7 +106,6 @@ impl DesktopShell {
                     .update_expansion(expansion);
                 Task::none()
             }
-            IndicatorGroupInteraction::Tray(message) => self.update_tray(message),
             IndicatorGroupInteraction::WindowMenuBar(interaction) => {
                 self.interact_window_menu_bar(interaction)
             }

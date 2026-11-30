@@ -105,7 +105,7 @@ impl DesktopShell {
                 &ToastContext::new(
                     &self.compositor,
                     &self.config,
-                    self.indicator_groups.notification_settings(),
+                    self.indicator_groups.panel_menus.notification_settings(),
                     self.indicator_groups
                         .panel_menus
                         .agenda

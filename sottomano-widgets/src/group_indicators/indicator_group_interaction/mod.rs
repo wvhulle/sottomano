@@ -4,7 +4,6 @@ use crate::{
     group_menus::group_menu_state::GroupMenuMessage,
     panel_menus::{
         app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusInteraction,
-        session_menu::tray_group::TrayMessage,
         settings_menu::appearance_presets_group::AppearancePresetsMessage,
         window_menu_bar::WindowMenuBarInteraction,
     },
@@ -15,17 +14,10 @@ use crate::{
 pub enum IndicatorGroupInteraction {
     PanelMenus(PanelMenusInteraction),
     AppearancePresets(AppearancePresetsMessage),
-    Tray(TrayMessage),
     WindowMenuBar(WindowMenuBarInteraction),
     OutputWindows(OutputWindowsInteraction),
     AppLauncher(AppLauncherMessage),
     GroupMenus(GroupMenuMessage),
-}
-
-impl From<TrayMessage> for IndicatorGroupInteraction {
-    fn from(interaction: TrayMessage) -> Self {
-        IndicatorGroupInteraction::Tray(interaction)
-    }
 }
 
 impl From<WindowMenuBarInteraction> for IndicatorGroupInteraction {

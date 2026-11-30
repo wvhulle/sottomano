@@ -2,8 +2,7 @@ use iced::Subscription;
 use sottomano_desktop_sources::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
 use sottomano_widgets::{
-    group_menus::group_menu_state::MenuTopicPresence,
-    panel_menus::session_menu::tray_group::TrayGroup, window_list::OutputWindows,
+    group_menus::group_menu_state::MenuTopicPresence, window_list::OutputWindows,
 };
 
 use crate::{indicator_groups::ShellIndicatorGroups, shell_message::Message};
@@ -16,7 +15,6 @@ impl ShellIndicatorGroups {
     ) -> Subscription<Message> {
         let source_demand = |family| self.group_menus.source_demand(family);
         Subscription::batch([
-            TrayGroup::subscription().map(Message::Tray),
             OutputWindows::subscription(&config.output_windows.agents).map(Message::OutputWindows),
             self.panel_menus
                 .subscription(buses, config, source_demand)

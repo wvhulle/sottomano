@@ -40,6 +40,7 @@ use crate::{
         drawable_icon_catalog::{DrawableIconSources, IconCatalog},
         pixmap_handles::PixmapHandles,
     },
+    panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
 
 #[cfg(test)]
@@ -95,6 +96,28 @@ pub enum Action {
         dismissal: PressDismissal,
     },
     FocusAppWindow(AppWindowFocus<TrayMessage>),
+}
+
+impl From<Action> for MenuUpdate<TrayMessage> {
+    fn from(action: Action) -> Self {
+        match action {
+            Action::None => Task::none().into(),
+            Action::Run(task) => task.into(),
+            Action::SendWithActivationToken(command) => {
+                ShellRequest::SendTrayCommand(command).into()
+            }
+            Action::MenuItemActivated { command, dismissal } => {
+                let menu_click = MenuUpdate::from(ShellRequest::SendTrayCommand(command));
+                match dismissal {
+                    PressDismissal::ClosesMenu => {
+                        menu_click.with_request(ShellRequest::DismissMenu)
+                    }
+                    PressDismissal::KeepsMenuOpen => menu_click,
+                }
+            }
+            Action::FocusAppWindow(focus) => ShellRequest::FocusAppWindow(focus).into(),
+        }
+    }
 }
 impl TrayGroup {
     pub fn collapse(&mut self) {

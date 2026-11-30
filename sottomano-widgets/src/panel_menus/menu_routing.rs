@@ -230,6 +230,7 @@ impl PanelMenus {
             self.agenda
                 .subscription(buses, config, &source_demand)
                 .map(PanelMenusMessage::Agenda),
+            self.session.subscription().map(PanelMenusMessage::Session),
         ])
     }
 

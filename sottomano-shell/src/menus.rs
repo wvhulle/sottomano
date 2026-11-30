@@ -62,7 +62,7 @@ impl DesktopShell {
                 group_menus,
                 &groups.window_menu_bar,
                 &groups.app_launcher_menu,
-                &groups.shell_appearance(),
+                &menus.shell_appearance(group_menus.layer.appearance()),
             ),
         };
         GroupMenuView::new(topic, group_menus, group_contents)

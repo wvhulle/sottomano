@@ -1,5 +1,6 @@
 pub mod agenda_menu;
 pub mod app_launcher_menu;
+pub mod appearance_adoption;
 mod cross_menu_effects;
 pub mod display_menu;
 pub mod gaming_menu;

@@ -8,6 +8,7 @@ use super::{
     login_session_group::{
         LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, LoginSessionMessage,
     },
+    tray_group::{TrayGroup, TrayMessage},
 };
 use crate::{
     background_runtime::clock::Clock,
@@ -19,12 +20,14 @@ use crate::{
 pub enum SessionMenuMessage {
     IdlePause(IdlePauseMessage),
     LoginSession(LoginSessionMessage),
+    Tray(TrayMessage),
 }
 
 #[derive(Debug, Clone)]
 pub enum SessionMenuInteraction {
     IdlePause(IdlePauseInteraction),
     LoginSession(LoginSessionInteraction),
+    Tray(TrayMessage),
 }
 
 impl SessionMenu {
@@ -41,6 +44,10 @@ impl SessionMenu {
             SessionMenuMessage::LoginSession(delivery) => {
                 MenuUpdate::from(self.login_session_group.update(delivery, clock))
                     .map(SessionMenuMessage::LoginSession)
+            }
+            SessionMenuMessage::Tray(delivery) => {
+                MenuUpdate::from(self.tray_group.update(delivery, clock))
+                    .map(SessionMenuMessage::Tray)
             }
         }
     }
@@ -61,11 +68,18 @@ impl SessionMenu {
                     .interact(interaction, config, clock),
             )
             .map(SessionMenuMessage::LoginSession),
+            SessionMenuInteraction::Tray(interaction) => {
+                self.update(SessionMenuMessage::Tray(interaction), clock)
+            }
         }
     }
 
     pub fn load(&self) -> Task<SessionMenuMessage> {
         Task::batch([IdlePauseGroups::load().map(SessionMenuMessage::IdlePause)])
+    }
+
+    pub fn subscription(&self) -> Subscription<SessionMenuMessage> {
+        Subscription::batch([TrayGroup::subscription().map(SessionMenuMessage::Tray)])
     }
 
     pub fn bus_subscription(
@@ -135,5 +149,11 @@ impl From<IdlePauseInteraction> for IndicatorGroupInteraction {
 impl From<LoginSessionInteraction> for IndicatorGroupInteraction {
     fn from(interaction: LoginSessionInteraction) -> Self {
         IndicatorGroupInteraction::from(SessionMenuInteraction::LoginSession(interaction))
+    }
+}
+
+impl From<TrayMessage> for IndicatorGroupInteraction {
+    fn from(interaction: TrayMessage) -> Self {
+        IndicatorGroupInteraction::from(SessionMenuInteraction::Tray(interaction))
     }
 }
