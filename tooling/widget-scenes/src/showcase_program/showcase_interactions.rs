@@ -1,10 +1,10 @@
 use iced::Task;
-use sottomano_widgets::{
+use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_menu_state::{GroupMenuMessage, PanelPin, PanelPinDuration},
-    hover_cards::{HoverTarget, PopupMessage},
     panel_menus::settings_menu::appearance_presets_group::AppearancePresetsMessage,
 };
+use sottomano_surfaces::hover_cards::{HoverTarget, PopupMessage};
 
 use super::{
     PRESS_REPLY_LATENCY, PendingFixtureReply, ShowcaseState, configured_theme, scheme_palette,

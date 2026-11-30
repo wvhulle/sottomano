@@ -1,15 +1,13 @@
 use std::time::Duration;
 
+use sottomano_menus::panel_menus::agenda_menu::session_focus_group::SessionFocusGroup;
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::login_session_presence::{
     focus_time_ledger::{FocusProject, FocusSignal, Focused, ScreenEdge},
     logind_manager::SleepEdge,
     wayland_idle_notify::IdleEdge,
 };
 use sottomano_toml_config::Config;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::agenda_menu::session_focus_group::SessionFocusGroup,
-};
 
 use crate::showcased_group::ShowcasedGroup;
 

@@ -10,6 +10,12 @@ use iced::{
 };
 use iced_wayland_subscriber::output::{self, OutputEvent};
 use sottomano_compositors::compositor_connection;
+use sottomano_surfaces::{
+    hover_cards::HoverCardMessage,
+    notification_toasts::{
+        toast_messages::NotificationMessage, typing_under_cards::CardVisibility,
+    },
+};
 use sottomano_system_readings::{
     desktop_notifications::freedesktop_notification_server,
     desktop_windows_apps::{desktop_entry_changes, firefox_favicon_lookup},
@@ -19,12 +25,6 @@ use sottomano_system_readings::{
         protocol_peer_reconnects::subscribed,
     },
     theme_icons::icon_theme_setting::{fallback_icon_theme, icon_theme_changes},
-};
-use sottomano_widgets::{
-    hover_cards::HoverCardMessage,
-    notification_toasts::{
-        toast_messages::NotificationMessage, typing_under_cards::CardVisibility,
-    },
 };
 
 use crate::{

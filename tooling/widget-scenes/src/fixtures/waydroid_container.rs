@@ -1,17 +1,15 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::waydroid_container_group::{
+    WaydroidContainerGroup, WaydroidContainerMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_runtime_facts::ContainerMemoryUse,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     waydroid_container::{SessionLcdDensity, SessionUserName, WaydroidReadout, WaydroidState},
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::waydroid_container_group::{
-        WaydroidContainerGroup, WaydroidContainerMessage,
-    },
 };
 
 use crate::showcased_group::ShowcasedGroup;

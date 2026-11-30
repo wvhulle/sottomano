@@ -1,16 +1,16 @@
 use std::{mem, sync::Arc};
 
 use iced::{Task, font};
-use sottomano_system_readings::{
-    blocking_background_work::blocking, delivery_cadence_drivers::ChangeWatchFailure,
-};
-use sottomano_toml_config::{Config, LoadError, theme::Theme};
-use sottomano_widgets::{
+use sottomano_surfaces::{
     notification_toasts::toast_updates::StoppedChangeWatch,
     shell_theme::{
         configured_theme::configured_theme, themed_text::point_generic_font_families_at,
     },
 };
+use sottomano_system_readings::{
+    blocking_background_work::blocking, delivery_cadence_drivers::ChangeWatchFailure,
+};
+use sottomano_toml_config::{Config, LoadError, theme::Theme};
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 

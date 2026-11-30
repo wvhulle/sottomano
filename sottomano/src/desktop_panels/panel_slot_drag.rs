@@ -8,9 +8,8 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowWorkspace, WorkspaceActivity},
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
-use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::{
+use sottomano_menus::panel_menus::settings_menu::sidebar_settings_group::WorkspacesPlacement;
+use sottomano_surfaces::{
     background_runtime::background_work::compositor_request,
     desktop_panels::{
         panel_slot_drag::{DragMessage, PanelSlotContext, SlotClick},
@@ -19,9 +18,10 @@ use sottomano_widgets::{
             ActiveDrag, DragOutcome, DragTransition, DragView, DraggedPanelSlot, PointerDrag,
         },
     },
-    panel_menus::settings_menu::sidebar_settings_group::WorkspacesPlacement,
     workspace_switcher::empty_workspace_folding::shown_workspaces,
 };
+use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
+use sottomano_toml_config::screen_edges::Position;
 use tokio::time::sleep;
 
 use crate::{

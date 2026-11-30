@@ -1,10 +1,10 @@
+use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_surfaces::{
+    hover_cards::HoverTarget, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_widget_scenes::{
     scenes::guest_machine_scenes,
     script_steps::{Step, indicator_row},
-};
-use sottomano_widgets::{
-    group_indicators::indicator_group_identity::IndicatorGroupFamily,
-    group_menus::group_menu_state::GroupMenuTopic, hover_cards::HoverTarget,
 };
 
 use crate::demo_script::Demo;

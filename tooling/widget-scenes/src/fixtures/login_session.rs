@@ -1,16 +1,14 @@
 use std::num::NonZeroU32;
 
+use sottomano_menus::panel_menus::session_menu::login_session_group::{
+    LoginSessionGroup, LoginSessionInteraction, LoginSessionMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     host_machine_identity::hostname1_os_identity::{Chassis, OperatingSystemIdentity},
     login_session_presence::logind_session_facts::{SessionIdentity, VirtualTerminal},
     systemd_units_journal::graphical_session_target::{DesktopName, GraphicalSession, Xwayland},
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::session_menu::login_session_group::{
-        LoginSessionGroup, LoginSessionInteraction, LoginSessionMessage,
-    },
 };
 
 use crate::showcased_group::ShowcasedGroup;

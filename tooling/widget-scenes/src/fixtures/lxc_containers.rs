@@ -1,6 +1,10 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::lxc_containers_group::{
+    LxcContainersGroup, LxcContainersMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
@@ -8,12 +12,6 @@ use sottomano_system_readings::{
     container_runtime_facts::ContainerMemoryUse,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     lxc_containers::{LxcConfigFile, LxcContainer, LxcContainerListing},
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::lxc_containers_group::{
-        LxcContainersGroup, LxcContainersMessage,
-    },
 };
 
 use crate::showcased_group::ShowcasedGroup;

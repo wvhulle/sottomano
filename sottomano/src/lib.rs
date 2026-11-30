@@ -31,16 +31,16 @@ use iced_exwlshell::{
     settings::{ExWlSettings, LayerShellSettings, StartMode},
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
+use sottomano_surfaces::shell_theme::themed_text::resolved_font_faces;
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, ConfigFile, SecretPaths};
-use sottomano_widgets::shell_theme::themed_text::resolved_font_faces;
 use tracing_chrome::{ChromeLayerBuilder, FlushGuard};
 use tracing_subscriber::{
     EnvFilter, Layer, fmt, fmt::format::FmtSpan, layer::SubscriberExt, registry::LookupSpan,
     util::SubscriberInitExt,
 };
 
-const DEFAULT_LOG_DIRECTIVES: &str = "error,sottomano=warn,sottomano_widgets=warn,\
+const DEFAULT_LOG_DIRECTIVES: &str = "error,sottomano=warn,sottomano_menus=warn,\
                                       sottomano_system_readings=warn,exwlshellev=warn,\
                                       iced_exwlshell=warn";
 
@@ -49,7 +49,7 @@ const TRACE_FILE_VARIABLE: &str = "SOTTOMANO_TRACE_FILE";
 const TRACE_FILTER_VARIABLE: &str = "SOTTOMANO_TRACE_FILTER";
 
 const DEFAULT_TRACE_DIRECTIVES: &str =
-    "error,sottomano=debug,sottomano_widgets=debug,sottomano_system_readings=debug";
+    "error,sottomano=debug,sottomano_menus=debug,sottomano_system_readings=debug";
 
 fn log_output_layer<Subscriber>() -> impl Layer<Subscriber>
 where

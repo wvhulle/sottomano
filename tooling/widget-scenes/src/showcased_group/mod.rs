@@ -1,25 +1,11 @@
 use corredo::theming::{FrameStyle, ShadowCasting, ShadowStyle};
 use iced::Element;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_system_readings::{
-    desktop_notifications::notification_data::NotificationData,
-    desktop_windows_apps::desktop_entries::DesktopEntries,
-    screen_brightness_color::solar_switch_schedule::ColorMode,
-};
-use sottomano_toml_config::{
-    Config, panel_menus::gaming_menu::gamepad_bindings::GamepadBindingsConfig,
-    screen_edges::Position,
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
+use sottomano_menus::{
     group_indicators::{
         group_indicator::HoverFetch, indicator_group_content::IndicatorGroupContent,
     },
     group_menus::group_menu_view::MenuHandleBadge,
-    hover_cards::{
-        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
-    },
-    icon_catalog::drawable_icon_catalog::IconCatalog,
     panel_menus::{
         agenda_menu::{
             caldav_group::CaldavGroup, location_group::LocationGroup,
@@ -57,8 +43,24 @@ use sottomano_widgets::{
         },
         window_menu_bar::WindowMenuBar,
     },
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::{
+        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
+    },
+    icon_catalog::drawable_icon_catalog::IconCatalog,
     shell_theme::shell_layer_appearance::LayerAppearance,
     window_list::WindowInspection,
+};
+use sottomano_system_readings::{
+    desktop_notifications::notification_data::NotificationData,
+    desktop_windows_apps::desktop_entries::DesktopEntries,
+    screen_brightness_color::solar_switch_schedule::ColorMode,
+};
+use sottomano_toml_config::{
+    Config, panel_menus::gaming_menu::gamepad_bindings::GamepadBindingsConfig,
+    screen_edges::Position,
 };
 
 use crate::{

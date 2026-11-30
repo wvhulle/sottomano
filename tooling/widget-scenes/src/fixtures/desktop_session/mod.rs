@@ -9,6 +9,10 @@ use sottomano_compositor_model::{
         CompositorWindow, CompositorWindowLayout, CompositorWindowState, CompositorWorkspace,
     },
 };
+use sottomano_surfaces::{
+    icon_catalog::favicons::Favicons,
+    window_list::{OutputWindows, WindowRowLayout},
+};
 use sottomano_system_readings::desktop_windows_apps::{
     desktop_entries::DesktopEntries,
     terminal_emulator_windows::{
@@ -18,10 +22,6 @@ use sottomano_system_readings::desktop_windows_apps::{
         },
     },
     workspace_window_snapshot::Snapshot,
-};
-use sottomano_widgets::{
-    icon_catalog::favicons::Favicons,
-    window_list::{OutputWindows, WindowRowLayout},
 };
 
 use crate::{

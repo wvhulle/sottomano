@@ -1,6 +1,6 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 
-use sottomano_widgets::background_runtime::load_tally::note_allocation;
+use sottomano_surfaces::background_runtime::load_tally::note_allocation;
 
 struct CountingAllocator;
 

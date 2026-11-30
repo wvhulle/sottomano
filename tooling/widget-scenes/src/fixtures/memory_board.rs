@@ -1,6 +1,10 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::hardware_menu::memory_board_group::{
+    MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     cpu_memory_compute::{
@@ -15,12 +19,6 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::severity::Severity;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::hardware_menu::memory_board_group::{
-        MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardMessage,
-    },
-};
 use uom::si::{
     f64::{Ratio, ThermodynamicTemperature},
     ratio::percent,

@@ -3,6 +3,10 @@ use std::time::Duration;
 use chrono::TimeDelta;
 use rust_decimal::Decimal;
 use rusty_money::iso;
+use sottomano_menus::panel_menus::services_menu::claude_usage_group::{
+    ClaudeUsageGroup, ClaudeUsageMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     ai_usage_spend::{
@@ -20,10 +24,6 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::secrets::StoredSecret;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::services_menu::claude_usage_group::{ClaudeUsageGroup, ClaudeUsageMessage},
-};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{fixtures::sample, showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};

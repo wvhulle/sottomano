@@ -17,28 +17,30 @@ use iced::{
 use iced_controller_diagram::ControllerArtwork;
 use iced_exwlshell::SurfaceRegionsCollector;
 use iced_test::program::{Preset, Program};
-use sottomano_system_readings::{
-    desktop_windows_apps::desktop_entries::DesktopEntries,
-    screen_brightness_color::solar_switch_schedule::ColorMode,
-};
-use sottomano_toml_config::{Config, Palette, screen_edges::Position};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
+use sottomano_menus::{
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, GroupMenuState},
+    panel_menus::{
+        agenda_menu::notification_group::alert_sound_indicator::AlertSound,
+        settings_menu::appearance_presets::ShellAppearance,
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
     notification_toasts::{
         NotificationLayer, NotificationSettings, toast_messages::NotificationMessage,
-    },
-    panel_menus::{
-        agenda_menu::notification_group::alert_sound_indicator::AlertSound,
-        settings_menu::appearance_presets::ShellAppearance,
     },
     shell_theme::{
         configured_theme::configured_theme,
         themed_text::{point_generic_font_families_at, resolved_font_faces},
     },
 };
+use sottomano_system_readings::{
+    desktop_windows_apps::desktop_entries::DesktopEntries,
+    screen_brightness_color::solar_switch_schedule::ColorMode,
+};
+use sottomano_toml_config::{Config, Palette, screen_edges::Position};
 
 use crate::{
     backdrop_photo::BackdropPhotos,

@@ -1,6 +1,10 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::virtual_machines_group::{
+    VirtualMachinesGroup, VirtualMachinesMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -16,12 +20,6 @@ use sottomano_system_readings::{
         },
     },
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::virtual_machines_group::{
-        VirtualMachinesGroup, VirtualMachinesMessage,
-    },
 };
 use uom::si::{f64::Ratio, ratio::percent};
 

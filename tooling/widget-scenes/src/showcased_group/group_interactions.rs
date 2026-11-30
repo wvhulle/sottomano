@@ -1,8 +1,6 @@
 use std::ops::ControlFlow;
 
-use sottomano_toml_config::Config;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
+use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::{
         agenda_menu::menu_routing::AgendaMenuInteraction,
@@ -17,6 +15,8 @@ use sottomano_widgets::{
         virtualization_menu::menu_routing::VirtualizationMenuInteraction,
     },
 };
+use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_toml_config::Config;
 
 use crate::showcased_group::ShowcasedGroup;
 

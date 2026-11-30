@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
 use corredo::popovers::NestedMenuAction;
-use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
-    AppCategory, AppDescription, LaunchSurface, LaunchableApp, OpenAppWindows,
-};
-use sottomano_widgets::{
+use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::app_launcher_menu::{
         AppLauncherMenu, AppLauncherMessage,
@@ -13,6 +10,9 @@ use sottomano_widgets::{
             WorkspaceWindowPresence,
         },
     },
+};
+use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
+    AppCategory, AppDescription, LaunchSurface, LaunchableApp, OpenAppWindows,
 };
 
 use crate::{

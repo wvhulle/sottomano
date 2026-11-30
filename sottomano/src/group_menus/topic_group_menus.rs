@@ -1,8 +1,8 @@
-use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
-use sottomano_widgets::{
+use sottomano_menus::{
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::GroupMenuView},
     panel_menus::agenda_menu::notification_group::pending_notifications_indicator::NotificationStatus,
 };
+use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 
 use crate::desktop_shell::DesktopShell;
 

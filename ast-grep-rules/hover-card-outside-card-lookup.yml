@@ -6,7 +6,8 @@ note: Give the row its card with with_hover_card or its ReadingRow card; the she
 ignores:
   - "**/*_tests.rs"
 files:
-  - widgets/src/**/*.rs
+  - menus/src/**/*.rs
+  - surfaces/src/**/*.rs
   - sottomano/src/**/*.rs
   - tooling/widget-scenes/src/**/*.rs
   - tooling/tour-recordings/src/**/*.rs

@@ -1,13 +1,15 @@
 use std::time::Duration;
 
+use sottomano_menus::group_menus::group_menu_state::{
+    GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration,
+};
+use sottomano_surfaces::{
+    hover_cards::HoverTarget,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+};
 use sottomano_widget_scenes::{
     scenes::{group_menu_scenes, menu_tour_scenes},
     script_steps::{Step, sole_indicator_key},
-};
-use sottomano_widgets::{
-    group_indicators::indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-    group_menus::group_menu_state::{GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration},
-    hover_cards::HoverTarget,
 };
 
 use crate::demo_script::Demo;

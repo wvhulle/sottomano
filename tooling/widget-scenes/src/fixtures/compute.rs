@@ -1,5 +1,10 @@
 use std::time::Duration;
 
+use sottomano_menus::{
+    group_indicators::toggle_control::ToggleMessage,
+    panel_menus::hardware_menu::compute_group::{ComputeGroup, ComputeInteraction, ComputeMessage},
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     cpu_memory_compute::{
@@ -21,11 +26,6 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::panel_menus::hardware_menu::temperature_sensors::ThresholdOverrides;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    group_indicators::toggle_control::ToggleMessage,
-    panel_menus::hardware_menu::compute_group::{ComputeGroup, ComputeInteraction, ComputeMessage},
-};
 use uom::si::{
     f64::{Frequency, Power, Ratio, ThermodynamicTemperature},
     frequency::megahertz,

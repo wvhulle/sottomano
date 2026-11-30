@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::services_menu::ci_runs_group::{CiRunsGroup, CiRunsMessage};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     ci_runner_tasks::{
@@ -11,10 +13,6 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceAccount},
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::services_menu::ci_runs_group::{CiRunsGroup, CiRunsMessage},
 };
 use uom::si::{f64::Ratio, ratio::percent};
 

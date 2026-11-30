@@ -1,12 +1,10 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use sottomano_menus::group_indicators::indicator_group_content::IndicatorGroupContent;
+use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverTarget};
 use sottomano_toml_config::Config;
 use sottomano_widget_scenes::{
     script_steps::Step, scripted_session::ScriptedSession, showcase_program::booting_clock,
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    group_indicators::indicator_group_content::IndicatorGroupContent, hover_cards::HoverTarget,
 };
 
 use crate::demo_script::DEMOS;

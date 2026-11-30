@@ -1,6 +1,10 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_surfaces::{
+    hover_cards::HoverTarget,
+    window_list::{OutputWindowsMessage, WindowTarget, workspace_window_rows::WindowListMessage},
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -16,10 +20,6 @@ use sottomano_system_readings::{
         },
         process_tree_inspection::{CgroupScope, Inspection, Launch, LaunchBinary, Process},
     },
-};
-use sottomano_widgets::{
-    hover_cards::HoverTarget,
-    window_list::{OutputWindowsMessage, WindowTarget, workspace_window_rows::WindowListMessage},
 };
 use uom::si::{f64::Ratio, ratio::percent};
 

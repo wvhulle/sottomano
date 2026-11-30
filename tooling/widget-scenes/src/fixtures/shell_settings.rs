@@ -1,8 +1,7 @@
 use std::path::Path;
 
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
-use sottomano_widgets::{
+use sottomano_menus::{
     group_menus::group_menu_state::GroupMenuState,
     panel_menus::settings_menu::{
         compositor_styling_group::CompositorStylingGroup,
@@ -10,6 +9,7 @@ use sottomano_widgets::{
         sidebar_settings_group::SidebarSettingsGroup,
     },
 };
+use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 
 use crate::showcased_group::{ShowcasedGroup, showcased_shell_settings::ShowcasedShellSettings};
 

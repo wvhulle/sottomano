@@ -1,13 +1,10 @@
 use iced_exwlshell::SurfaceRegionsCollector;
 use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
-use sottomano_widgets::{
-    background_runtime::{clock::Clock, layer_surfaces::SurfaceRequest},
+use sottomano_menus::{
     group_indicators::{
         indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::group_menu_state::GroupMenuMessage,
-    hover_cards::{HoverCardMessage, PopupKind, PopupMessage},
-    notification_toasts::toast_messages::NotificationMessage,
     panel_menus::{
         agenda_menu::{
             caldav_group::CaldavMessage, location_group::LocationMessage,
@@ -43,6 +40,11 @@ use sottomano_widgets::{
             waydroid_container_group::WaydroidContainerMessage,
         },
     },
+};
+use sottomano_surfaces::{
+    background_runtime::{clock::Clock, layer_surfaces::SurfaceRequest},
+    hover_cards::{HoverCardMessage, PopupKind, PopupMessage},
+    notification_toasts::toast_messages::NotificationMessage,
     window_list::OutputWindowsMessage,
     workspace_switcher::WorkspacesMessage,
 };

@@ -4,11 +4,9 @@ use situo_client::{
     LocationFix, NearestPlace, ObservationCounts, PositionEstimate, RadioSource, ServingCell,
     SourceLookup, SourceLookupOutcome, UpdateSchedule, UpdateStatus, UpdateTrigger,
 };
+use sottomano_menus::panel_menus::agenda_menu::location_group::{LocationGroup, LocationMessage};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{SnapshotDelivery, weather::situo_location_fix::Location};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::agenda_menu::location_group::{LocationGroup, LocationMessage},
-};
 use uom::si::{
     angle::degree,
     f64::{Angle, Length},

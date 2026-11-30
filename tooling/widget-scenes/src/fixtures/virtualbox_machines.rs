@@ -1,6 +1,10 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::virtualbox_machines_group::{
+    VirtualBoxMachinesGroup, VirtualBoxMachinesMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
@@ -8,12 +12,6 @@ use sottomano_system_readings::{
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     virtualbox_machines::{
         VirtualBoxFrontend, VirtualBoxMachine, VirtualBoxMachineListing, VirtualBoxSettingsFile,
-    },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::virtualbox_machines_group::{
-        VirtualBoxMachinesGroup, VirtualBoxMachinesMessage,
     },
 };
 

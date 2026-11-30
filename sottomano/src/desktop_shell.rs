@@ -12,22 +12,15 @@ use sottomano_compositor_model::{
     compositor_window_state::CompositorWindowState,
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
-use sottomano_system_readings::{
-    desktop_windows_apps::{
-        app_launch_history::LaunchTracker, configured_workspace_order::ConfiguredWorkspaces,
-        desktop_entries::DesktopEntries, desktop_entry_changes, workspace_window_snapshot,
-    },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+use sottomano_menus::{
+    group_indicators::group_indicator::HoverFetch,
+    group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
 };
-use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_edges::Position};
-use sottomano_widgets::{
+use sottomano_surfaces::{
     background_runtime::{
         clock::Clock,
         load_tally::{WorkKind, WorkMeasurement, record_update, record_view},
     },
-    group_indicators::group_indicator::HoverFetch,
-    group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
     notification_toasts::{
@@ -38,6 +31,15 @@ use sottomano_widgets::{
         configured_theme::configured_theme, themed_text::point_generic_font_families_at,
     },
 };
+use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
+use sottomano_system_readings::{
+    desktop_windows_apps::{
+        app_launch_history::LaunchTracker, configured_workspace_order::ConfiguredWorkspaces,
+        desktop_entries::DesktopEntries, desktop_entry_changes, workspace_window_snapshot,
+    },
+    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+};
+use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_edges::Position};
 
 use crate::{
     compositor_updates::{SwitchHeatEffect, report_missing_compositor, switch_heat_effect},

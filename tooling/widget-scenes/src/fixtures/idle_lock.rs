@@ -1,5 +1,9 @@
 use std::time::Duration;
 
+use sottomano_menus::panel_menus::session_menu::idle_pause_groups::{
+    IdlePauseGroups, IdlePauseMessage, Timeouts,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     login_session_presence::{
@@ -10,10 +14,6 @@ use sottomano_system_readings::{
             WindowOwnership,
         },
     },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::session_menu::idle_pause_groups::{IdlePauseGroups, IdlePauseMessage, Timeouts},
 };
 
 use crate::showcased_group::ShowcasedGroup;

@@ -5,6 +5,13 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use sottomano_menus::{
+    group_indicators::unit_switch::UnitSwitchMessage,
+    panel_menus::virtualization_menu::nspawn_containers_group::{
+        NspawnContainersGroup, NspawnContainersMessage,
+    },
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
@@ -13,13 +20,6 @@ use sottomano_system_readings::{
         ContainerRegistration, NspawnContainer, NspawnContainersReadout, RegisteredContainerMachine,
     },
     systemd_units_journal::unit_active_state::{UnitActiveState, UnitActivity},
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    group_indicators::unit_switch::UnitSwitchMessage,
-    panel_menus::virtualization_menu::nspawn_containers_group::{
-        NspawnContainersGroup, NspawnContainersMessage,
-    },
 };
 
 use crate::showcased_group::ShowcasedGroup;

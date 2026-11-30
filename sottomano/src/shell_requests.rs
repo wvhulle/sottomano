@@ -1,18 +1,8 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
-use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
-use sottomano_system_readings::{
-    blocking_background_work::blocking, desktop_windows_apps::window_edge_placement,
-    system_protocol_clients::shell_command_output::blocking::run,
-};
-use sottomano_widgets::{
-    background_runtime::{
-        background_work::compositor_request,
-        layer_surfaces::{ActivationTokenOutcome, activation_token_request},
-    },
+use sottomano_menus::{
     group_indicators::app_window_focus::AppWindowFocus,
     group_menus::group_menu_state::GroupMenuMessage,
-    notification_toasts::ToastContext,
     panel_menus::{
         agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
         appearance_adoption::PresetAdoption,
@@ -23,6 +13,18 @@ use sottomano_widgets::{
             appearance_presets::AppearancePreset, layer_appearance_controls::AppearanceMessage,
         },
     },
+};
+use sottomano_surfaces::{
+    background_runtime::{
+        background_work::compositor_request,
+        layer_surfaces::{ActivationTokenOutcome, activation_token_request},
+    },
+    notification_toasts::ToastContext,
+};
+use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
+use sottomano_system_readings::{
+    blocking_background_work::blocking, desktop_windows_apps::window_edge_placement,
+    system_protocol_clients::shell_command_output::blocking::run,
 };
 
 use crate::{

@@ -5,7 +5,7 @@ recordings are in [Development](development.md).
 
 ## Vocabulary
 
-The shell is one hierarchy, and the widgets crate follows it:
+The shell is one hierarchy, and the surfaces and menus crates follow it:
 
 | Level | What it is | Where it lives |
 |---|---|---|

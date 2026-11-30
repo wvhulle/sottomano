@@ -4,6 +4,13 @@ use notulist_client::{
     EngineState, FilterStageReport, GateStageReport, InferenceTickReport, LanguageStageReport,
     OutputProblem, PipelineActivity, PipelineStage, ReconcileStageReport,
 };
+use sottomano_menus::{
+    group_indicators::unit_switch::UnitSwitchMessage,
+    panel_menus::media_menu::voice_dictation_group::{
+        VoiceDictationGroup, VoiceDictationInteraction, VoiceDictationMessage,
+    },
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     systemd_units_journal::unit_active_state::{UnitActiveState, UnitActivity},
@@ -16,13 +23,6 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::event_sounds::DictationSounds;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    group_indicators::unit_switch::UnitSwitchMessage,
-    panel_menus::media_menu::voice_dictation_group::{
-        VoiceDictationGroup, VoiceDictationInteraction, VoiceDictationMessage,
-    },
-};
 
 use crate::showcased_group::ShowcasedGroup;
 

@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
+use sottomano_menus::panel_menus::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::DeliveryCadence,
@@ -8,7 +9,6 @@ use sottomano_system_readings::{
         service_commands::{ServiceAccount, ServiceCommand, ServiceCommands},
     },
 };
-use sottomano_widgets::panel_menus::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
 
 pub struct ShownService<'fixture> {
     pub unit: &'fixture str,

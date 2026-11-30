@@ -1,11 +1,11 @@
 use iced::Task;
+use sottomano_surfaces::{
+    hover_cards::hover_card_transition::CardRetention,
+    notification_toasts::toast_updates::StoppedChangeWatch,
+};
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entry_changes,
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
-};
-use sottomano_widgets::{
-    hover_cards::hover_card_transition::CardRetention,
-    notification_toasts::toast_updates::StoppedChangeWatch,
 };
 
 use crate::{

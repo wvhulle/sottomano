@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
 use iced::{Task, window::Id};
-use sottomano_widgets::{
+use sottomano_menus::{
     group_indicators::{
-        indicator_group_content::GroupToastRequests,
+        group_notices::ShellNotice, indicator_group_content::GroupToastRequests,
         indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::group_menu_state::{GroupMenuMessage, PanelRaise},
+};
+use sottomano_surfaces::{
     hover_cards::PopupMessage,
-    notification_toasts::{
-        ToastContext, shell_notice::ShellNotice, toast_messages::NotificationMessage,
-    },
+    notification_toasts::{ToastContext, toast_messages::NotificationMessage},
 };
 
 use crate::{

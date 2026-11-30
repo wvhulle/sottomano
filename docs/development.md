@@ -102,7 +102,7 @@ them explicitly:
 
 ```sh
 SOTTOMANO_TRACE_FILE=/tmp/sottomano-trace.json \
-SOTTOMANO_TRACE_FILTER=error,sottomano=trace,sottomano_widgets=debug \
+SOTTOMANO_TRACE_FILTER=error,sottomano=trace,sottomano_menus=debug \
   cargo r
 ```
 
@@ -189,7 +189,7 @@ Three places share the widget fixtures:
   boots a scene in `iced_test`'s emulator on a scripted clock and plays steps.
 - `sottomano-tour-recordings` holds the demos, each a scene plus a script, and
   renders them into the recordings of the guide and the README.
-- `widgets/tests/` holds the UI regression tests, which play their own
+- `menus/tests/` holds the UI regression tests, which play their own
   steps on the same scenes.
 
 ## Tour recordings
@@ -236,7 +236,7 @@ flowchart LR
     demo_scripts --> animation_recorder
   end
 
-  subgraph widget_tests [widgets/tests]
+  subgraph widget_tests [menus/tests]
     ui_regressions["UI regression tests<br>screenshot hashes, tiny-skia"]
     ice_scenarios[".ice scenarios"]
   end
@@ -293,14 +293,14 @@ fire when their deadline passes on that clock, and the scripted program has no
 subscriptions.
 
 Keep that property when writing fixtures and widgets: take the clock as an
-argument, never read the system time (the widgets crate's clippy config forbids
+argument, never read the system time (the clippy configs of the surfaces and menus crates forbid
 it, also inside macros such as `vec!`), derive a fixture's sample index from the
 clock, and return deadlines instead of starting timers. iced's own text input
 blinks its cursor from the real clock, so no demo types into one.
 
 ### UI regression tests
 
-`widgets/tests/ui_regressions/` has one module per UI part: toasts,
+`menus/tests/ui_regressions/` has one module per UI part: toasts,
 group menus, hover cards, panel faces and the bottom panel. Each test boots a
 scene, plays a few steps and compares the SHA-256 of the screenshot with
 `snapshots/<renderer>/<part>/<name>.sha256` next to the tests. A missing hash
@@ -309,8 +309,8 @@ hash files the failure names and run the tests again. A failure names the file
 and the scene, so render the demo of that scene to see what changed.
 
 ```bash
-cargo test -p sottomano-widgets --test ui_regressions
-cargo test -p sottomano-widgets --test ui_regressions toasts
+cargo test -p sottomano-menus --test ui_regressions
+cargo test -p sottomano-menus --test ui_regressions toasts
 ```
 
 `.cargo/config.toml` sets `ICED_TEST_BACKEND=tiny-skia`, which `iced_test`'s
@@ -323,7 +323,7 @@ processes it renders in, because only wgpu draws the backdrop blur.
 `cargo run -p sottomano-widget-scenes` opens the scenes in a real window with
 the iced tester attached, which switches between presets and records
 interactions as `.ice` scenarios. Scenarios saved in
-`widgets/tests/ice/<part>/` run with `cargo test` (and so in CI), one
+`menus/tests/ice/<part>/` run with `cargo test` (and so in CI), one
 test per directory; `expect` sees plain text widgets, not rich text such as
 toast bodies.
 

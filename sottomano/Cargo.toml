@@ -17,13 +17,14 @@ path = "src/secret_memory_holders_main.rs"
 workspace = true
 
 [dependencies]
+sottomano-surfaces = { path = "../surfaces" }
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-compositors = { path = "../compositors/connection" }
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-system-commands = { path = "../system-commands" }
 corredo = { path = "../corredo" }
-sottomano-widgets = { path = "../widgets" }
+sottomano-menus = { path = "../menus" }
 bytesize.workspace = true
 chrono.workspace = true
 clap.workspace = true

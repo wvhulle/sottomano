@@ -1,10 +1,10 @@
 use std::path::Path;
 
-use sottomano_system_readings::theme_icons::icon_requests::{APP_ICON_SIDE_PX, app_icon_request};
-use sottomano_widgets::icon_catalog::{
+use sottomano_surfaces::icon_catalog::{
     drawable_icon_catalog::{DrawableIcon, IconFreshness, SeededIcon},
     icon_handle::IconHandle,
 };
+use sottomano_system_readings::theme_icons::icon_requests::{APP_ICON_SIDE_PX, app_icon_request};
 
 const SHOWCASE_APP_ICONS: &str = env!("SHOWCASE_APP_ICONS");
 

@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use iced::window::Id;
 use iced_exwlshell::reexport::Layer;
+use sottomano_surfaces::hover_cards::hover_card_surfaces::HoverCardPresence;
 use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::hover_cards::hover_card_surfaces::HoverCardPresence;
 
 use super::{
     OutputSurface, Surface, SurfaceRole, ToastSurfaceChanges, restack_around_hover_card,

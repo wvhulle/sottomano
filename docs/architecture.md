@@ -26,15 +26,20 @@ The repository is a cargo workspace:
 - `system-commands/` holds what the shell writes: commands, settings and
   signals sent to desktop services, built on the handles from the sources crate.
 - `corredo/` holds generic iced widgets that know nothing about the shell.
-- `widgets/` holds the panels, menus, groups, indicators and popups,
-  laid out by the hierarchy in [Style](style.md#vocabulary).
-  Each indicator group restores and persists its own state.
+- `surfaces/` holds what the panels show around the menus: panel slots, the
+  window list, the workspace switcher, hover cards, toasts, icons and theme.
+  It does not depend on the menus crate; toasts and the window list take the
+  interaction type as a type parameter.
+- `menus/` holds the panel menus, their indicator groups and indicators and the
+  group menu popup, laid out by the hierarchy in [Style](style.md#vocabulary).
+  Each indicator group restores and persists its own state, and each panel menu
+  routes its own messages.
 - `sottomano/` composes them into the running shell (binary `sottomano`).
-  The widgets crate defines the interactions its groups emit; the shell and the
+  The menus crate defines the interactions its groups emit; the shell and the
   scenes crate each wrap them in their own message type.
 - `tooling/widget-scenes/` holds the widget fixtures and scenes, and the
   scripted session that plays steps on them, for the windowed tester, the UI
-  regression tests and the `.ice` scenarios in `widgets/tests/`.
+  regression tests and the `.ice` scenarios in `menus/tests/`.
 - `tooling/tour-recordings/` renders the demos of the guide and the README.
 
 ## Startup
@@ -115,7 +120,7 @@ flowchart TB
   shell_view["shell view"]
   app_launch_store["app launch history"]
 
-  subgraph widgets_crate [sottomano-widgets]
+  subgraph widgets_crate [sottomano-menus]
     indicator_groups["indicator groups<br>update, view"]
     group_stores["per-group SQLite state<br>dark mode schedule, idle timeouts,<br>focus spans, shell settings, …"]
     indicator_groups <-->|restore / persist| group_stores

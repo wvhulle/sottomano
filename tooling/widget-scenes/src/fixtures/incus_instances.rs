@@ -1,6 +1,10 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::incus_instances_group::{
+    IncusInstancesGroup, IncusInstancesMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
@@ -10,12 +14,6 @@ use sottomano_system_readings::{
     incus_instances::{
         DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceImageDescription,
         InstanceKind,
-    },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::incus_instances_group::{
-        IncusInstancesGroup, IncusInstancesMessage,
     },
 };
 

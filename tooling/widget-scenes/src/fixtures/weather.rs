@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 use chrono::{DurationRound, TimeDelta};
+use sottomano_menus::panel_menus::agenda_menu::weather_group::{WeatherGroup, WeatherMessage};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -14,10 +16,6 @@ use sottomano_system_readings::{
         },
         open_meteo_wind::Wind,
     },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::agenda_menu::weather_group::{WeatherGroup, WeatherMessage},
 };
 use uom::si::{
     angle::degree,

@@ -1,18 +1,16 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::cgroup_memory_limits_group::{
+    CgroupMemoryLimitsGroup, CgroupMemoryLimitsMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_cgroup_memory::{
         CgroupMemorySample, MemoryBound, MemoryEventCounts, MemoryPressure, SwapUsage,
-    },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::cgroup_memory_limits_group::{
-        CgroupMemoryLimitsGroup, CgroupMemoryLimitsMessage,
     },
 };
 

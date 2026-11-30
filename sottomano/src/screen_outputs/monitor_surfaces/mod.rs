@@ -4,11 +4,11 @@ use iced::{Padding, Task, window::Id};
 use iced_exwlshell::reexport::{Anchor, Layer, LayerSize, NewLayerShellSettings};
 use sottomano_compositor_model::compositor_styling_model::StyledSurface;
 use sottomano_compositors::compositor_connection;
-use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::{
+use sottomano_surfaces::{
     background_runtime::layer_surfaces::{base_settings, input_regions},
     hover_cards::hover_card_surfaces::HoverCardPresence,
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::{
     desktop_shell::DesktopShell,

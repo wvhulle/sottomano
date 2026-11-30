@@ -1,3 +1,7 @@
+use sottomano_menus::panel_menus::display_menu::wallpaper_group::{
+    WallpaperGroup, WallpaperMessage, wallpaper_lookup::Lookup,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     wallpaper_place_article::unsplash_photo_article::{
@@ -6,12 +10,6 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::SecretPaths;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::display_menu::wallpaper_group::{
-        WallpaperGroup, WallpaperMessage, wallpaper_lookup::Lookup,
-    },
-};
 use uom::si::{angle::degree, f64::Angle};
 
 use crate::showcased_group::ShowcasedGroup;

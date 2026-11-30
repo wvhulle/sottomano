@@ -1,7 +1,6 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
+use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::{
         gaming_menu::menu_routing::GamingMenuInteraction,
@@ -12,6 +11,7 @@ use sottomano_widgets::{
         virtualization_menu::menu_routing::VirtualizationMenuInteraction,
     },
 };
+use sottomano_surfaces::background_runtime::clock::Clock;
 
 use crate::showcase_message::ShowcaseMessage;
 

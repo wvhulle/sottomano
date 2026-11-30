@@ -1,13 +1,11 @@
+use sottomano_menus::panel_menus::window_menu_bar::{WindowMenuBar, WindowMenuBarMessage};
+use sottomano_surfaces::icon_catalog::drawable_icon_catalog::IconCatalog;
 use sottomano_system_readings::desktop_windows_apps::{
     application_menu_nodes::{
         MenuItemIcon, MenuItemSensitivity, MenuKind, MenuLabel, MenuNode, ToggleCheck, ToggleMark,
     },
     dbusmenu_menu_bar_layout::DbusMenuLocation,
     focused_window_menu_bar::{FocusedMenuBar, MenuActivationRoute, MenuBarMatch, ShownMenuBar},
-};
-use sottomano_widgets::{
-    icon_catalog::drawable_icon_catalog::IconCatalog,
-    panel_menus::window_menu_bar::{WindowMenuBar, WindowMenuBarMessage},
 };
 use zbus::{names::OwnedBusName, zvariant::OwnedObjectPath};
 

@@ -1,9 +1,9 @@
 use iced::Task;
-use sottomano_widgets::{
-    panel_menus::{
-        agenda_menu::menu_routing::AgendaMenuMessage, media_menu::menu_routing::MediaMenuMessage,
-        menu_routing::PanelMenusMessage,
-    },
+use sottomano_menus::panel_menus::{
+    agenda_menu::menu_routing::AgendaMenuMessage, media_menu::menu_routing::MediaMenuMessage,
+    menu_routing::PanelMenusMessage,
+};
+use sottomano_surfaces::{
     window_list,
     window_list::{OutputWindowsInteraction, OutputWindowsMessage, workspace_window_rows},
 };

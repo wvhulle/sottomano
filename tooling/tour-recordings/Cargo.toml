@@ -13,9 +13,10 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+sottomano-surfaces = { path = "../../surfaces" }
 sottomano-toml-config = { path = "../../toml-config" }
 sottomano-widget-scenes = { path = "../widget-scenes" }
-sottomano-widgets = { path = "../../widgets" }
+sottomano-menus = { path = "../../menus" }
 clap.workspace = true
 iced.workspace = true
 image.workspace = true

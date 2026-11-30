@@ -1,11 +1,9 @@
 use std::{collections::HashMap, sync::Arc};
 
+use sottomano_menus::panel_menus::media_menu::audio_group::{AudioGroup, AudioMessage};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
     AudioState, ChannelLevels, DefaultChannel, DeviceDescription, MuteState, OutputKind, Peaks,
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::media_menu::audio_group::{AudioGroup, AudioMessage},
 };
 
 use crate::{

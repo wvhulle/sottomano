@@ -1,10 +1,10 @@
 use corredo::popovers::PopupEdgeClearance;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_toml_config::Config;
-use sottomano_widgets::{
+use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::hover_card_surfaces::HoverCardSurfaceStyle,
     notification_toasts::ToastContext,
 };
+use sottomano_toml_config::Config;
 
 use crate::panel_contents::PanelContents;
 

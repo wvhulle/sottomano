@@ -2,6 +2,10 @@ use std::{collections::BTreeMap, time::Duration};
 
 use bytesize::ByteSize;
 use chrono::TimeDelta;
+use sottomano_menus::panel_menus::network_menu::tailnet_group::{
+    TailnetGroup, TailnetInteraction, TailnetMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -18,10 +22,6 @@ use sottomano_system_readings::{
             Tailscale,
         },
     },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::network_menu::tailnet_group::{TailnetGroup, TailnetInteraction, TailnetMessage},
 };
 
 use crate::showcased_group::ShowcasedGroup;

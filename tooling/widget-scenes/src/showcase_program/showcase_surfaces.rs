@@ -5,10 +5,7 @@ use iced::{
     widget::{Column, Row, container},
 };
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::{
-    background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
-    desktop_panels::panel_frame::{inward_outlined_sides, panel_frame},
+use sottomano_menus::{
     group_indicators::indicator_group_content::GroupEvent,
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
@@ -16,6 +13,14 @@ use sottomano_widgets::{
         group_menu_view::{GroupMenuView, InspectionCard},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
+    panel_menus::{
+        agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
+        app_launcher_menu::AppLauncherMessage,
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
+    desktop_panels::panel_frame::{inward_outlined_sides, panel_frame},
     hover_cards::{
         HoverTarget, PopupKind,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},
@@ -26,12 +31,9 @@ use sottomano_widgets::{
         ToastContext, ToastSurfaceStyle, toast_messages::NotificationMessage,
         typing_under_cards::CardBackgroundFade,
     },
-    panel_menus::{
-        agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
-        app_launcher_menu::AppLauncherMessage,
-    },
     shell_theme::shell_layer_appearance::ShellLayer,
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};
 use crate::{

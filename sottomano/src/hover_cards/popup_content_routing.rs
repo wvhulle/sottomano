@@ -3,26 +3,26 @@ use corredo::popovers::{
     NestedMenuSurfaces, PopupGrowth,
 };
 use iced::Element;
-use sottomano_widgets::{
-    group_indicators::{
-        indicator_group_content::GroupEvent,
-        indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-    },
+use sottomano_menus::{
+    group_indicators::indicator_group_content::GroupEvent,
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuTopic, MenuTopicPresence},
         group_menu_view::InspectionCard,
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
-    hover_cards::{
-        HoverTarget, PopupKind, hover_card_body::Section, hover_card_surfaces::CascadingMenu,
-    },
-    icon_catalog::window_icons::WindowAssets,
     panel_menus::{
         app_launcher_menu::AppLauncherMessage, session_menu::tray_group::TrayMessage,
         session_power_menu::session_power_group::SessionMessage,
         window_menu_bar::WindowMenuBarInteraction,
     },
+};
+use sottomano_surfaces::{
+    hover_cards::{
+        HoverTarget, PopupKind, hover_card_body::Section, hover_card_surfaces::CascadingMenu,
+    },
+    icon_catalog::window_icons::WindowAssets,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};

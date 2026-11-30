@@ -1,9 +1,8 @@
 use corredo::popovers::NestedMenuPresentation;
 use iced::Size;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    group_indicators::indicator_group_identity::IndicatorGroupIdentity,
-    group_menus::group_menu_state::GroupMenuTopic,
+use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupIdentity,
 };
 
 use crate::{showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};

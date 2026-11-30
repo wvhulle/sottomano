@@ -5,8 +5,8 @@ pub(crate) mod top_panel;
 pub(crate) mod window_list;
 pub(crate) mod workspace_sidebar;
 
+use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::group_menus::group_menu_state::GroupMenuTopic;
 
 use self::{
     PanelZoneEntry::{InlineWorkspaces, Menu, OutputWindows},
@@ -65,7 +65,7 @@ pub(crate) fn composed_menu_topics() -> impl Iterator<Item = GroupMenuTopic> {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_widgets::group_menus::group_menu_state::GroupMenuTopic;
+    use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
 
     use super::{BOTTOM_PANEL, PanelZone, PanelZoneEntry::Menu, TOP_PANEL, composed_menu_topics};
 

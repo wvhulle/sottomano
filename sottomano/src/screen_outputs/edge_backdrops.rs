@@ -11,8 +11,8 @@ use sottomano_compositor_model::compositor_styling_model::{
     EdgeShadowGeometry, EdgeShadowLook, EdgeShadowRendering, EdgeShadowShape, EdgeShadowVisibility,
     StyledSurface,
 };
+use sottomano_surfaces::background_runtime::layer_surfaces::base_settings;
 use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::background_runtime::layer_surfaces::base_settings;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 

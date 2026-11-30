@@ -1,6 +1,10 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::network_menu::vpn_tunnels_group::{
+    VpnTunnelsBusRequest, VpnTunnelsGroup, VpnTunnelsInteraction, VpnTunnelsMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -10,12 +14,6 @@ use sottomano_system_readings::{
             self, PeerEndpoint, PeerStatistics, PeerTraffic, StatisticsAccess, Tunnel,
             TunnelActivity, TunnelAddress, TunnelOrigin, TunnelRole, Wireguard,
         },
-    },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::network_menu::vpn_tunnels_group::{
-        VpnTunnelsBusRequest, VpnTunnelsGroup, VpnTunnelsInteraction, VpnTunnelsMessage,
     },
 };
 use zbus::zvariant::OwnedObjectPath;

@@ -3,15 +3,15 @@ use iced::{
     widget::{Column, container},
     window::Id,
 };
-use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::{
+use sottomano_menus::panel_menus::settings_menu::sidebar_settings_group::WorkspacesPlacement;
+use sottomano_surfaces::{
     desktop_panels::{
         panel_frame::{inward_outlined_sides, panel_frame},
         region_reporter::{PointerInput, RegionRoles, region_reporter},
     },
-    panel_menus::settings_menu::sidebar_settings_group::WorkspacesPlacement,
     workspace_switcher::sidebar_column,
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
 

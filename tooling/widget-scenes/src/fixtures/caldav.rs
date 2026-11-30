@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 use chrono::{NaiveDateTime, TimeDelta, Timelike};
+use sottomano_menus::panel_menus::agenda_menu::caldav_group::{CaldavGroup, CaldavMessage};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     caldav_tasks_events::{
@@ -14,10 +16,6 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::SecretPaths;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::agenda_menu::caldav_group::{CaldavGroup, CaldavMessage},
-};
 
 use crate::showcased_group::ShowcasedGroup;
 

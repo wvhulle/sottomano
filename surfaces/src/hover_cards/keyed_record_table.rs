@@ -1,0 +1,269 @@
+use corredo::data_tables::{self as generic_table, GroupedTable, TableRow};
+use sottomano_toml_config::severity::Severity;
+
+use crate::hover_cards::value_cells::ValueCell;
+
+pub type ColumnHeading = generic_table::ColumnHeading<'static>;
+pub type TableColumns = generic_table::TableColumns<'static>;
+pub type RecordCells = generic_table::RecordCells<ValueCell, Severity>;
+pub type KeyedTableRow = TableRow<ValueCell, Severity>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TableRecord<const COLUMNS: usize> {
+    pub key: ValueCell,
+    cells: [ValueCell; COLUMNS],
+    level: Severity,
+}
+
+impl<const COLUMNS: usize> TableRecord<COLUMNS> {
+    pub fn with_cells(key: impl Into<ValueCell>, cells: [ValueCell; COLUMNS]) -> Self {
+        Self {
+            key: key.into(),
+            cells,
+            level: Severity::Normal,
+        }
+    }
+
+    #[must_use]
+    pub fn level(self, level: Severity) -> Self {
+        Self { level, ..self }
+    }
+}
+
+impl TableRecord<1> {
+    pub fn new(key: impl Into<ValueCell>, value: impl Into<ValueCell>) -> Self {
+        Self::with_cells(key, [value.into()])
+    }
+
+    #[must_use]
+    pub fn value(&self) -> &ValueCell {
+        let [value] = &self.cells;
+        value
+    }
+}
+
+impl<const COLUMNS: usize> From<TableRecord<COLUMNS>> for RecordCells {
+    fn from(record: TableRecord<COLUMNS>) -> Self {
+        RecordCells::new(record.key, record.cells, record.level)
+    }
+}
+
+pub fn record_cells<const COLUMNS: usize>(
+    records: impl IntoIterator<Item: Into<TableRecord<COLUMNS>>>,
+) -> impl Iterator<Item = RecordCells> {
+    records
+        .into_iter()
+        .map(|record| RecordCells::from(record.into()))
+}
+
+pub fn column_record_table<const COLUMNS: usize>(
+    columns: TableColumns,
+    records: impl IntoIterator<Item: Into<TableRecord<COLUMNS>>>,
+) -> GroupedTable<'static, ValueCell, Severity> {
+    GroupedTable::new(columns, record_cells(records))
+}
+
+pub fn grouped_record_table<const COLUMNS: usize>(
+    columns: TableColumns,
+    groups: impl IntoIterator<Item: IntoIterator<Item: Into<TableRecord<COLUMNS>>>>,
+) -> GroupedTable<'static, ValueCell, Severity> {
+    GroupedTable::grouped(
+        columns,
+        groups
+            .into_iter()
+            .map(|group| record_cells(group).collect()),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroUsize;
+
+    use iced::alignment::Horizontal;
+
+    use super::*;
+    use crate::hover_cards::value_cells::LabeledValue;
+
+    struct Planet {
+        name: &'static str,
+        moons: u32,
+    }
+
+    impl From<&Planet> for TableRecord<2> {
+        fn from(planet: &Planet) -> Self {
+            let level = if planet.moons == 0 {
+                Severity::Warning
+            } else {
+                Severity::Normal
+            };
+            TableRecord::with_cells(
+                planet.name,
+                [planet.moons.to_string().into(), ValueCell::Blank],
+            )
+            .level(level)
+        }
+    }
+
+    fn moon_columns() -> TableColumns {
+        TableColumns::Headed(vec![
+            ColumnHeading::titled("Moons"),
+            ColumnHeading::untitled(),
+        ])
+    }
+
+    fn planets(names: &[&'static str]) -> Vec<Planet> {
+        names.iter().map(|name| Planet { name, moons: 1 }).collect()
+    }
+
+    fn row_shapes(table: &GroupedTable<'static, ValueCell, Severity>) -> Vec<&'static str> {
+        table
+            .rows
+            .iter()
+            .map(|row| match row {
+                KeyedTableRow::Record(_) => "record",
+                KeyedTableRow::GroupSeparator => "separator",
+                KeyedTableRow::TotalRecord(_) => "total",
+                KeyedTableRow::ContinuationMarker => "continuation",
+                KeyedTableRow::OmittedRecordCount(_) => "omitted",
+            })
+            .collect()
+    }
+
+    #[test]
+    fn columns_blank_in_every_displayed_record_are_dropped() {
+        let table = column_record_table(moon_columns(), &planets(&["Mars", "Venus"]))
+            .without_blank_columns(|cell| matches!(cell, ValueCell::Blank));
+        assert_eq!(
+            table.columns,
+            TableColumns::Headed(vec![ColumnHeading::titled("Moons")])
+        );
+        assert_eq!(
+            table.rows,
+            [
+                KeyedTableRow::Record(TableRecord::with_cells("Mars", ["1".into()]).into()),
+                KeyedTableRow::Record(TableRecord::with_cells("Venus", ["1".into()]).into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn records_keep_their_key_cells_and_severity() {
+        let solar_system = [
+            Planet {
+                name: "Mars",
+                moons: 2,
+            },
+            Planet {
+                name: "Venus",
+                moons: 0,
+            },
+        ];
+        let table = column_record_table(moon_columns(), &solar_system);
+        assert_eq!(
+            table.rows,
+            [
+                KeyedTableRow::Record(
+                    TableRecord::with_cells("Mars", ["2".into(), ValueCell::Blank]).into()
+                ),
+                KeyedTableRow::Record(
+                    TableRecord::with_cells("Venus", ["0".into(), ValueCell::Blank])
+                        .level(Severity::Warning)
+                        .into()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_truncated_table_keeps_its_first_records_and_counts_the_rest() {
+        let solar_system = planets(&["Mercury", "Venus", "Earth", "Mars"]);
+        let table = column_record_table(moon_columns(), &solar_system)
+            .truncated_to(NonZeroUsize::new(2).unwrap());
+        assert_eq!(row_shapes(&table), ["record", "record", "omitted"]);
+        assert_eq!(
+            table.rows.last(),
+            Some(&KeyedTableRow::OmittedRecordCount(
+                NonZeroUsize::new(2).unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn a_table_within_its_limit_stays_untouched() {
+        let inner_planets = planets(&["Mercury", "Venus"]);
+        let table = column_record_table(moon_columns(), &inner_planets)
+            .truncated_to(NonZeroUsize::new(2).unwrap());
+        assert_eq!(row_shapes(&table), ["record", "record"]);
+    }
+
+    #[test]
+    fn markers_follow_the_records() {
+        let solar_system = planets(&["Mercury", "Venus"]);
+        let continuing = column_record_table(moon_columns(), &solar_system).marked_as_continuing();
+        assert_eq!(
+            row_shapes(&continuing),
+            ["record", "record", "continuation"]
+        );
+        let totalled = column_record_table(moon_columns(), &solar_system).with_total_record(
+            RecordCells::from(TableRecord::with_cells(
+                "Total",
+                ["2".into(), ValueCell::Blank],
+            )),
+        );
+        assert_eq!(row_shapes(&totalled), ["record", "record", "total"]);
+        assert_eq!(totalled.records().count(), 2);
+    }
+
+    #[test]
+    fn separators_fall_only_between_non_empty_groups() {
+        let inner_planets = planets(&["Mercury", "Venus"]);
+        let no_planets = planets(&[]);
+        let outer_planets = planets(&["Jupiter", "Saturn"]);
+        let table = grouped_record_table(
+            moon_columns(),
+            [
+                &no_planets,
+                &inner_planets,
+                &no_planets,
+                &outer_planets,
+                &no_planets,
+            ],
+        );
+        assert_eq!(
+            row_shapes(&table),
+            ["record", "record", "separator", "record", "record"]
+        );
+    }
+
+    #[test]
+    fn truncation_counts_records_and_never_ends_on_a_separator() {
+        let inner_planets = planets(&["Mercury", "Venus"]);
+        let outer_planets = planets(&["Jupiter", "Saturn", "Uranus"]);
+        let groups = [&inner_planets, &outer_planets];
+        let cut_inside_a_group = grouped_record_table(moon_columns(), groups)
+            .truncated_to(NonZeroUsize::new(3).unwrap());
+        assert_eq!(
+            row_shapes(&cut_inside_a_group),
+            ["record", "record", "separator", "record", "omitted"]
+        );
+        let cut_at_a_group_end = grouped_record_table(moon_columns(), groups)
+            .truncated_to(NonZeroUsize::new(2).unwrap());
+        assert_eq!(
+            row_shapes(&cut_at_a_group_end),
+            ["record", "record", "omitted"]
+        );
+    }
+
+    #[test]
+    fn a_labeled_value_becomes_a_one_cell_record() {
+        let table = column_record_table(
+            TableColumns::Unheaded(vec![Horizontal::Left]),
+            [LabeledValue::new("Error", "offline").level(Severity::Critical)],
+        );
+        let record = table.records().next().unwrap();
+        assert_eq!(record.key, ValueCell::from("Error"));
+        assert_eq!(record.cells.first(), Some(&ValueCell::from("offline")));
+        assert_eq!(record.cells.get(1), None);
+        assert_eq!(record.level, Severity::Critical);
+    }
+}

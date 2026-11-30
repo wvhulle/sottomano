@@ -6,7 +6,7 @@ labels:
   NAME:
     style: primary
     message: name it after what the widget shows or does
-note: Name the widget after what it shows or does (a pane, a list slot, a popup row). Shell concepts such as workspaces, compositors, D-Bus services or hover cards stay in sottomano-widgets, which fills corredo widgets with them.
+note: Name the widget after what it shows or does (a pane, a list slot, a popup row). Shell concepts such as workspaces, compositors, D-Bus services or hover cards stay in sottomano-surfaces and sottomano-menus, which fill corredo widgets with them.
 files:
   - corredo/src/**/*.rs
   - corredo/examples/**/*.rs

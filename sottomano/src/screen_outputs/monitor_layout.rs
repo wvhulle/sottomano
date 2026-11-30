@@ -4,14 +4,14 @@ use iced::{
     widget::{column, container, stack},
     window::Id,
 };
-use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::{
+use sottomano_menus::group_indicators::indicator_group_interaction::IndicatorGroupInteraction;
+use sottomano_surfaces::{
     desktop_panels::pointer_drag::{DragActivity, DraggedPanelSlot},
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     hover_cards::{AnchorEvent, HoverCardMessage, PopupMessage, WidgetAnchor},
     window_list::OutputWindowsInteraction,
     workspace_switcher,
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::{
     desktop_panels::{bottom_panel::BOTTOM_PANEL, top_panel::TOP_PANEL},

@@ -1,11 +1,9 @@
 use iced::Task;
-use sottomano_widgets::{
-    group_menus::group_menu_state::GroupMenuMessage,
-    hover_cards::{
-        AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
-        hover_card_surfaces::HoverEffect, hover_card_transition::CardRetention,
-        laid_out_anchors::WidgetLiveness,
-    },
+use sottomano_menus::group_menus::group_menu_state::GroupMenuMessage;
+use sottomano_surfaces::hover_cards::{
+    AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
+    hover_card_surfaces::HoverEffect, hover_card_transition::CardRetention,
+    laid_out_anchors::WidgetLiveness,
 };
 
 use super::{HOVER_FETCH_LATENCY, PendingFixtureReply, ShowcaseState};

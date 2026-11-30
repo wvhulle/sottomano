@@ -9,17 +9,7 @@ use sottomano_compositor_model::{
 use sottomano_compositors::compositor_connection::{
     CompositorKind, configured_workspace_names, missing_compositor_reason,
 };
-use sottomano_system_readings::{
-    desktop_windows_apps::{
-        app_launch_history::LaunchScope,
-        configured_workspace_order::ConfiguredWorkspaces,
-        desktop_entry_app_catalog::{LaunchableApp, open_windows_by_app},
-        focused_window_menu_bar::FocusedWindowIdentity,
-        workspace_window_snapshot,
-    },
-    theme_icons::icon_requests::{app_icon_request, window_icon_requests},
-};
-use sottomano_widgets::{
+use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::{
         agenda_menu::menu_routing::{AgendaMenuInteraction, AgendaMenuMessage},
@@ -30,6 +20,16 @@ use sottomano_widgets::{
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         settings_menu::menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
     },
+};
+use sottomano_system_readings::{
+    desktop_windows_apps::{
+        app_launch_history::LaunchScope,
+        configured_workspace_order::ConfiguredWorkspaces,
+        desktop_entry_app_catalog::{LaunchableApp, open_windows_by_app},
+        focused_window_menu_bar::FocusedWindowIdentity,
+        workspace_window_snapshot,
+    },
+    theme_icons::icon_requests::{app_icon_request, window_icon_requests},
 };
 
 use crate::{

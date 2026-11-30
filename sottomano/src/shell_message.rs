@@ -6,6 +6,26 @@ use sottomano_compositor_model::{
     compositor_output_facts, compositor_requests::CompositorRequestFailure,
     compositor_window_state::CompositorUpdate,
 };
+use sottomano_menus::{
+    group_indicators::{
+        group_notices::ShellNotice, indicator_group_content::GroupEvent,
+        indicator_group_interaction::IndicatorGroupInteraction,
+    },
+    group_menus::group_menu_state::GroupMenuMessage,
+    panel_menus::{
+        app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusMessage,
+        window_menu_bar::WindowMenuBarMessage,
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::layer_surfaces::SurfaceRequest,
+    desktop_panels::panel_slot_drag::DragMessage,
+    hover_cards::{HoverCardMessage, PopupKind, PopupMessage},
+    icon_catalog::drawable_icon_catalog::CatalogMessage,
+    notification_toasts::{toast_messages::NotificationMessage, typing_under_cards::TypingSignal},
+    window_list::OutputWindowsMessage,
+    workspace_switcher::WorkspacesMessage,
+};
 use sottomano_system_readings::{
     delivery_cadence_drivers::ChangeWatchFailure,
     desktop_windows_apps::{
@@ -15,26 +35,6 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
 };
 use sottomano_toml_config::{Config, LoadError};
-use sottomano_widgets::{
-    background_runtime::layer_surfaces::SurfaceRequest,
-    desktop_panels::panel_slot_drag::DragMessage,
-    group_indicators::{
-        indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-    },
-    group_menus::group_menu_state::GroupMenuMessage,
-    hover_cards::{HoverCardMessage, PopupKind, PopupMessage},
-    icon_catalog::drawable_icon_catalog::CatalogMessage,
-    notification_toasts::{
-        shell_notice::ShellNotice, toast_messages::NotificationMessage,
-        typing_under_cards::TypingSignal,
-    },
-    panel_menus::{
-        app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusMessage,
-        window_menu_bar::WindowMenuBarMessage,
-    },
-    window_list::OutputWindowsMessage,
-    workspace_switcher::WorkspacesMessage,
-};
 use strum::IntoStaticStr;
 
 #[derive(Debug, Clone)]

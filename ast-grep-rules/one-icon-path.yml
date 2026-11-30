@@ -9,7 +9,7 @@ labels:
 note: Request icons from IconCatalog with the *_icon_request constructors in theme_icons/icon_requests.rs, and draw the DrawableIcon it returns.
 ignores:
   - system-readings/src/theme_icons/**/*.rs
-  - widgets/src/icon_catalog/**/*.rs
+  - surfaces/src/icon_catalog/**/*.rs
 rule:
   any:
     - kind: identifier

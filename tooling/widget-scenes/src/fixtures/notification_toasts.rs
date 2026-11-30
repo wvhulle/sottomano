@@ -11,6 +11,9 @@ use sottomano_compositor_model::{
         CompositorWindow, CompositorWindowLayout, CompositorWindowState, CompositorWorkspace,
     },
 };
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, notification_toasts::toast_messages::NotificationMessage,
+};
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
         ActionTint, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
@@ -19,9 +22,6 @@ use sottomano_system_readings::desktop_notifications::{
     spec_hints::SoundRequest,
 };
 use sottomano_toml_config::severity::Severity;
-use sottomano_widgets::{
-    background_runtime::clock::Clock, notification_toasts::toast_messages::NotificationMessage,
-};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{

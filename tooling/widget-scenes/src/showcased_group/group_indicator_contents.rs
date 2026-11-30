@@ -1,8 +1,6 @@
+use sottomano_menus::group_indicators::indicator_group_content::IndicatorGroupContent;
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    group_indicators::indicator_group_content::IndicatorGroupContent,
-};
 
 use crate::showcased_group::ShowcasedGroup;
 

@@ -1,5 +1,4 @@
-use sottomano_toml_config::Config;
-use sottomano_widgets::{
+use sottomano_menus::{
     group_indicators::indicator_group_content::IndicatorGroupContent,
     group_menus::group_menu_state::GroupMenuState,
     panel_menus::settings_menu::{
@@ -8,6 +7,7 @@ use sottomano_widgets::{
         sidebar_settings_group::SidebarSettingsGroup,
     },
 };
+use sottomano_toml_config::Config;
 
 pub struct ShowcasedShellSettings {
     pub panels: PanelSettingsGroup,

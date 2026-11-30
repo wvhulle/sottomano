@@ -17,7 +17,7 @@ use signal_hook::{
     iterator::Signals,
     low_level::emulate_default_handler,
 };
-use sottomano_widgets::background_runtime::{
+use sottomano_surfaces::background_runtime::{
     clock::Clock,
     load_tally::{LoadTally, WorkTotals, take_load_tally},
 };

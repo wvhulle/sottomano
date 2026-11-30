@@ -1,15 +1,15 @@
 use std::{borrow::Cow, time::Duration};
 
+use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_surfaces::{
+    hover_cards::HoverTarget,
+    indicator_group_identity::{
+        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
+    },
+};
 use sottomano_widget_scenes::{
     scenes::{indicator_group_scenes, menu_tour_scenes},
     script_steps::{Step, indicator_row, instance_row},
-};
-use sottomano_widgets::{
-    group_indicators::indicator_group_identity::{
-        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
-    },
-    group_menus::group_menu_state::GroupMenuTopic,
-    hover_cards::HoverTarget,
 };
 
 use crate::demo_script::Demo;

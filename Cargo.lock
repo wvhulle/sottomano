@@ -6491,10 +6491,11 @@ dependencies = [
  "signal-hook",
  "sottomano-compositor-model",
  "sottomano-compositors",
+ "sottomano-menus",
+ "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
  "sottomano-toml-config",
- "sottomano-widgets",
  "strum",
  "tokio",
  "tracing",
@@ -6551,6 +6552,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "sottomano-menus"
+version = "0.1.0"
+dependencies = [
+ "bytesize",
+ "chrono",
+ "chrono-tz",
+ "corredo",
+ "fixed_decimal",
+ "futures-rx",
+ "iced",
+ "iced_controller_diagram",
+ "iced_exwlshell",
+ "iced_test",
+ "icu_decimal",
+ "icu_experimental",
+ "icu_locale_core",
+ "icu_provider",
+ "image",
+ "jiff",
+ "maud",
+ "notulist-client",
+ "reqwest",
+ "rust_decimal",
+ "rusty-money",
+ "sha2",
+ "situo-client",
+ "sottomano-compositor-model",
+ "sottomano-compositors",
+ "sottomano-phosphor-icons",
+ "sottomano-simple-icons",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "sottomano-weather-icons",
+ "sottomano-widget-scenes",
+ "strum",
+ "tokio",
+ "tracing",
+ "turso",
+ "uom",
+ "usvg 0.48.1",
+ "zbus",
+]
+
+[[package]]
 name = "sottomano-niri"
 version = "0.1.0"
 dependencies = [
@@ -6576,6 +6623,49 @@ name = "sottomano-simple-icons"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "sottomano-surfaces"
+version = "0.1.0"
+dependencies = [
+ "bytesize",
+ "chrono",
+ "chrono-tz",
+ "corredo",
+ "fixed_decimal",
+ "futures-rx",
+ "iced",
+ "iced_controller_diagram",
+ "iced_exwlshell",
+ "iced_test",
+ "icu_decimal",
+ "icu_experimental",
+ "icu_locale_core",
+ "icu_provider",
+ "image",
+ "jiff",
+ "maud",
+ "notulist-client",
+ "reqwest",
+ "rust_decimal",
+ "rusty-money",
+ "situo-client",
+ "sottomano-compositor-model",
+ "sottomano-compositors",
+ "sottomano-phosphor-icons",
+ "sottomano-simple-icons",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "sottomano-weather-icons",
+ "strum",
+ "tokio",
+ "tracing",
+ "turso",
+ "uom",
+ "usvg 0.48.1",
+ "zbus",
 ]
 
 [[package]]
@@ -6702,9 +6792,10 @@ dependencies = [
  "clap",
  "iced",
  "image",
+ "sottomano-menus",
+ "sottomano-surfaces",
  "sottomano-toml-config",
  "sottomano-widget-scenes",
- "sottomano-widgets",
  "webp-animation",
 ]
 
@@ -6734,56 +6825,12 @@ dependencies = [
  "situo-client",
  "sottomano-compositor-model",
  "sottomano-compositors",
+ "sottomano-menus",
+ "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
  "sottomano-toml-config",
- "sottomano-widgets",
  "uom",
- "zbus",
-]
-
-[[package]]
-name = "sottomano-widgets"
-version = "0.1.0"
-dependencies = [
- "bytesize",
- "chrono",
- "chrono-tz",
- "corredo",
- "fixed_decimal",
- "futures-rx",
- "iced",
- "iced_controller_diagram",
- "iced_exwlshell",
- "iced_test",
- "icu_decimal",
- "icu_experimental",
- "icu_locale_core",
- "icu_provider",
- "image",
- "jiff",
- "maud",
- "notulist-client",
- "reqwest",
- "rust_decimal",
- "rusty-money",
- "sha2",
- "situo-client",
- "sottomano-compositor-model",
- "sottomano-compositors",
- "sottomano-phosphor-icons",
- "sottomano-simple-icons",
- "sottomano-system-commands",
- "sottomano-system-readings",
- "sottomano-toml-config",
- "sottomano-weather-icons",
- "sottomano-widget-scenes",
- "strum",
- "tokio",
- "tracing",
- "turso",
- "uom",
- "usvg 0.48.1",
  "zbus",
 ]
 

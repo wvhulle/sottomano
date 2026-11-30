@@ -138,7 +138,7 @@
                 lib.fileset.unions [
                   ../sottomano
                   ../tooling/xtask
-                  ../widgets/tests
+                  ../menus/tests
                 ]
               ))
               ../sottomano/Cargo.toml

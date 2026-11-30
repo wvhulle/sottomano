@@ -1,7 +1,7 @@
-use sottomano_widgets::{
-    group_indicators::group_indicator::{
-        GroupIndicator, HoverFetch, IndicatorRefresh, RowHoverCard,
-    },
+use sottomano_menus::group_indicators::group_indicator::{
+    GroupIndicator, HoverFetch, IndicatorRefresh, RowHoverCard,
+};
+use sottomano_surfaces::{
     hover_cards::{
         CardHeader, HoverTarget, PressAction,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},

@@ -33,7 +33,8 @@ changelog_include = [
   "sottomano-simple-icons",
   "sottomano-toml-config",
   "sottomano-weather-icons",
-  "sottomano-widgets",
+  "sottomano-menus",
+  "sottomano-surfaces",
 ]
 
 [[package]]
@@ -73,7 +74,11 @@ name = "sottomano-weather-icons"
 release = false
 
 [[package]]
-name = "sottomano-widgets"
+name = "sottomano-menus"
+release = false
+
+[[package]]
+name = "sottomano-surfaces"
 release = false
 
 [[package]]

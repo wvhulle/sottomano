@@ -1,9 +1,8 @@
 use iced::Subscription;
+use sottomano_menus::group_menus::group_menu_state::MenuTopicPresence;
+use sottomano_surfaces::window_list::OutputWindows;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
-use sottomano_widgets::{
-    group_menus::group_menu_state::MenuTopicPresence, window_list::OutputWindows,
-};
 
 use crate::{panel_contents::PanelContents, shell_message::Message};
 

@@ -1,18 +1,16 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::flatpak_sandboxes_group::{
+    FlatpakSandboxesGroup, FlatpakSandboxesMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     flatpak_sandboxes::{FlatpakBranch, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing},
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::flatpak_sandboxes_group::{
-        FlatpakSandboxesGroup, FlatpakSandboxesMessage,
-    },
 };
 
 use crate::showcased_group::ShowcasedGroup;

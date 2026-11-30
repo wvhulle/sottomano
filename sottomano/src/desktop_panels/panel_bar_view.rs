@@ -8,8 +8,17 @@ use iced::{
     alignment::Vertical,
     widget::{Row, column, container, mouse_area, row},
 };
-use sottomano_toml_config::screen_edges::Position;
-use sottomano_widgets::{
+use sottomano_menus::{
+    group_indicators::indicator_group_content::GroupEvent,
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::{
+        session_power_menu::session_power_group::PowerMenuPresence,
+        settings_menu::{
+            panel_settings_group::PanelGroupFraming, sidebar_settings_group::WorkspacesPlacement,
+        },
+    },
+};
+use sottomano_surfaces::{
     desktop_panels::{
         panel_frame::{PanelGroupFrame, PanelGroupFrames, inward_outlined_sides, panel_frame},
         panel_zone_items::{FocusedGroup, PanelGroupViews, PanelZoneItem},
@@ -17,17 +26,11 @@ use sottomano_widgets::{
             PointerInput, RegionRoles, blur_clipping::blur_clipped_to_bounds, region_reporter,
         },
     },
-    group_menus::group_menu_state::GroupMenuTopic,
     hover_cards::HoverTarget,
-    panel_menus::{
-        session_power_menu::session_power_group::PowerMenuPresence,
-        settings_menu::{
-            panel_settings_group::PanelGroupFraming, sidebar_settings_group::WorkspacesPlacement,
-        },
-    },
     shell_theme::configured_scroll::configured_scroll,
     workspace_switcher::inline_strip,
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::{
     desktop_panels::{PanelBarComposition, PanelZone, PanelZoneEntry},
@@ -290,7 +293,7 @@ impl DesktopShell {
     ) -> PanelGroupViews<'view, ShellInteraction> {
         self.panel_contents
             .output_windows
-            .pill_views(
+            .pill_views::<GroupEvent>(
                 &self.window_snapshot,
                 self.window_assets(),
                 self.panel_contents
@@ -311,7 +314,7 @@ impl DesktopShell {
     ) -> Option<Element<'view, ShellInteraction>> {
         self.panel_contents
             .output_windows
-            .view(
+            .view::<GroupEvent>(
                 &self.window_snapshot,
                 self.window_assets(),
                 self.panel_contents

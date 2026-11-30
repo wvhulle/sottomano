@@ -1,6 +1,11 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::{
+    engine_container_indicators::{ContainerSwitchRequest, EngineContainerInteraction},
+    podman_engines_group::{PodmanEnginesGroup, PodmanEnginesInteraction, PodmanEnginesMessage},
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_run_state::RunChange,
@@ -11,15 +16,6 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceAccount},
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::{
-        engine_container_indicators::{ContainerSwitchRequest, EngineContainerInteraction},
-        podman_engines_group::{
-            PodmanEnginesGroup, PodmanEnginesInteraction, PodmanEnginesMessage,
-        },
-    },
 };
 use uom::si::{f64::Ratio, ratio::percent};
 

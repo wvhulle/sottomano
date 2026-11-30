@@ -1,14 +1,16 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
-use sottomano_widgets::{
-    background_runtime::background_work::{compositor_request, copy_to_clipboard},
+use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_menu_state::{GroupMenuMessage, PanelPin, PanelPinDuration},
-    hover_cards::PopupMessage,
     panel_menus::settings_menu::{
         appearance_presets_group::AppearancePresetsMessage,
         sidebar_settings_group::SidebarSettingsMessage,
     },
+};
+use sottomano_surfaces::{
+    background_runtime::background_work::{compositor_request, copy_to_clipboard},
+    hover_cards::PopupMessage,
     workspace_switcher::WorkspacesMessage,
 };
 

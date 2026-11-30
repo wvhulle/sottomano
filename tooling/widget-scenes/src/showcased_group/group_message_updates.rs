@@ -1,7 +1,7 @@
 use std::ops::ControlFlow;
 
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::event_sounds::DictationSounds;
-use sottomano_widgets::background_runtime::clock::Clock;
 
 use crate::{showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};
 

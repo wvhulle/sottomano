@@ -1,6 +1,14 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::gaming_menu::{
+    GamingMenu,
+    steam_downloads_group::SteamDownloadsMessage,
+    steam_games_group::{SteamGamesInteraction, SteamGamesMessage},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, icon_catalog::drawable_icon_catalog::IconCatalog,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -13,15 +21,6 @@ use sottomano_system_readings::{
         steam_content_activity::{SteamContentActivity, SteamContentEntry},
         steam_library_usage::{SteamLibraryFolderUsage, SteamLibraryUsage},
         steam_log_lines::SteamAppId,
-    },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    icon_catalog::drawable_icon_catalog::IconCatalog,
-    panel_menus::gaming_menu::{
-        GamingMenu,
-        steam_downloads_group::SteamDownloadsMessage,
-        steam_games_group::{SteamGamesInteraction, SteamGamesMessage},
     },
 };
 use uom::si::{f64::InformationRate, information_rate::megabit_per_second};

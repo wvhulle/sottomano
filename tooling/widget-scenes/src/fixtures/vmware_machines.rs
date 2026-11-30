@@ -1,18 +1,16 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::vmware_machines_group::{
+    VmwareMachinesGroup, VmwareMachinesMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing},
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::vmware_machines_group::{
-        VmwareMachinesGroup, VmwareMachinesMessage,
-    },
 };
 
 use crate::showcased_group::ShowcasedGroup;

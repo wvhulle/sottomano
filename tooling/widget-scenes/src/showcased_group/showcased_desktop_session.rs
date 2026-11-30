@@ -4,12 +4,8 @@ use sottomano_compositor_model::{
     compositor_styling_model::AppWindowLayout, compositor_window_facts::WorkspaceName,
     compositor_window_state::CompositorWindowState,
 };
-use sottomano_system_readings::desktop_windows_apps::{
-    configured_workspace_order::ConfiguredWorkspaces, desktop_entries::DesktopEntries,
-    workspace_window_snapshot::Snapshot,
-};
-use sottomano_toml_config::{Config, screen_edges::Position};
-use sottomano_widgets::{
+use sottomano_menus::group_indicators::indicator_group_content::GroupEvent;
+use sottomano_surfaces::{
     background_runtime::clock::Clock,
     desktop_panels::{
         panel_frame::inward_outlined_sides,
@@ -26,6 +22,11 @@ use sottomano_widgets::{
         inline_strip, sidebar_column, workspace_hover_card,
     },
 };
+use sottomano_system_readings::desktop_windows_apps::{
+    configured_workspace_order::ConfiguredWorkspaces, desktop_entries::DesktopEntries,
+    workspace_window_snapshot::Snapshot,
+};
+use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     showcase_message::ShowcaseInteraction,
@@ -116,7 +117,7 @@ impl ShowcasedDesktopSession {
         .map(|workspaces| workspaces.map(ShowcaseInteraction::from));
         let windows = self
             .output_windows
-            .view(
+            .view::<GroupEvent>(
                 snapshot,
                 WindowAssets {
                     icon_catalog: &self.icon_catalog,

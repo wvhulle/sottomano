@@ -2,10 +2,8 @@ use corredo::popovers::{
     NestedMenuLayout, NestedMenuOpenTrigger, NestedMenuPresentation, OpenGroupLimit,
     SubmenuConnector,
 };
-use sottomano_widgets::{
-    group_indicators::indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-    group_menus::group_menu_state::GroupMenuTopic,
-};
+use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity};
 
 use crate::{
     fixtures::{compute, group_menu_members, shell_settings, unchanging},

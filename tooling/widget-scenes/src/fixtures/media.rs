@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 use reqwest::Url;
+use sottomano_menus::panel_menus::media_menu::media_group::{MediaGroup, MediaMessage};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     desktop_windows_apps::desktop_entries::DesktopEntries,
@@ -13,10 +15,6 @@ use sottomano_system_readings::{
         },
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::media_menu::media_group::{MediaGroup, MediaMessage},
 };
 
 use crate::showcased_group::{ShowcasedGroup, ShowcasedMedia};

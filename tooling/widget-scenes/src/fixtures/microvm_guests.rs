@@ -1,6 +1,10 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_menus::panel_menus::virtualization_menu::microvm_guests_group::{
+    MicrovmGuestsGroup, MicrovmGuestsMessage,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
@@ -12,12 +16,6 @@ use sottomano_system_readings::{
             GuestKernelImage, HypervisorApiSocket, HypervisorLaunch, HypervisorMachineName,
             LaunchConfigFile, MicrovmHypervisor,
         },
-    },
-};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
-    panel_menus::virtualization_menu::microvm_guests_group::{
-        MicrovmGuestsGroup, MicrovmGuestsMessage,
     },
 };
 

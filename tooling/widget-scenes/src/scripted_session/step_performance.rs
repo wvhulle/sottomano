@@ -2,10 +2,9 @@ use std::time::Duration;
 
 use iced::{Point, Size, Vector, mouse::Button};
 use iced_test::instruction::{Mouse, Target};
-use sottomano_widgets::{
-    group_indicators::indicator_group_identity::IndicatorGroupIdentity,
-    group_menus::group_menu_state::{GroupMenuPin, PanelPin, PanelPinDuration},
-    hover_cards::HoverTarget,
+use sottomano_menus::group_menus::group_menu_state::{GroupMenuPin, PanelPin, PanelPinDuration};
+use sottomano_surfaces::{
+    hover_cards::HoverTarget, indicator_group_identity::IndicatorGroupIdentity,
 };
 
 use crate::{

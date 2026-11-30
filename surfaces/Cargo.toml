@@ -1,0 +1,53 @@
+[package]
+name = "sottomano-surfaces"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
+strum.workspace = true
+futures-rx.workspace = true
+sottomano-toml-config = { path = "../toml-config" }
+sottomano-phosphor-icons = { path = "../icons/phosphor" }
+sottomano-simple-icons = { path = "../icons/simple" }
+sottomano-weather-icons = { path = "../icons/weather" }
+sottomano-compositor-model = { path = "../compositors/model" }
+sottomano-compositors = { path = "../compositors/connection" }
+sottomano-system-readings = { path = "../system-readings" }
+sottomano-system-commands = { path = "../system-commands" }
+bytesize.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+fixed_decimal = { version = "0.7.3", features = ["ryu"] }
+icu_decimal = { version = "2.4.0", features = ["alloc"] }
+icu_experimental = "0.7.0"
+icu_provider = { version = "2.4.0", features = ["logging"] }
+icu_locale_core.workspace = true
+jiff.workspace = true
+maud.workspace = true
+iced.workspace = true
+iced_controller_diagram.workspace = true
+iced_exwlshell.workspace = true
+image.workspace = true
+notulist-client.workspace = true
+reqwest.workspace = true
+rust_decimal.workspace = true
+rusty-money.workspace = true
+situo-client.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+turso.workspace = true
+uom.workspace = true
+usvg.workspace = true
+zbus.workspace = true
+
+[dev-dependencies]
+sottomano-system-readings = { path = "../system-readings", features = ["test-support"] }
+iced_test.workspace = true
+
+[package.metadata.cargo-machete]
+ignored = ["icu_provider"]

@@ -3,10 +3,7 @@ pub(crate) mod surface_appearance_settings;
 
 use iced::Task;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
-use sottomano_toml_config::{Config, SecretPaths};
-use sottomano_widgets::{
-    background_runtime::clock::Clock,
+use sottomano_menus::{
     group_menus::group_menu_state::GroupMenuState,
     panel_menus::{
         PanelMenus,
@@ -16,8 +13,10 @@ use sottomano_widgets::{
         settings_menu::{menu_routing::SettingsMenuMessage, panel_settings_group::GroupCollapsing},
         window_menu_bar::WindowMenuBar,
     },
-    window_list::OutputWindows,
 };
+use sottomano_surfaces::{background_runtime::clock::Clock, window_list::OutputWindows};
+use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
+use sottomano_toml_config::{Config, SecretPaths};
 
 use crate::shell_message::Message;
 

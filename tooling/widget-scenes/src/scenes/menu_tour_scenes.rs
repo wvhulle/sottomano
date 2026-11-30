@@ -1,4 +1,4 @@
-use sottomano_widgets::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
 
 pub use crate::fixtures::window_menu_bar::{FILE_MENU_ID, FORMAT_MENU_ID};
 use crate::{

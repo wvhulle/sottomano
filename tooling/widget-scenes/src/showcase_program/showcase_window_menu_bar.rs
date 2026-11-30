@@ -1,14 +1,14 @@
 use corredo::popovers::CascadeOrientation;
 use iced::Element;
-use sottomano_widgets::{
+use sottomano_menus::{
     group_indicators::indicator_group_content::GroupEvent,
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
-    hover_cards::hover_card_surfaces::CascadingMenu,
     panel_menus::window_menu_bar::WindowMenuBarInteraction,
 };
+use sottomano_surfaces::hover_cards::hover_card_surfaces::CascadingMenu;
 
 use super::ShowcaseState;
 use crate::{

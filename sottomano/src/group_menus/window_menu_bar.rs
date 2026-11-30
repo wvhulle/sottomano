@@ -1,12 +1,12 @@
 use iced::Task;
-use sottomano_widgets::{
-    background_runtime::background_work::logged_failure_task,
+use sottomano_menus::{
     group_menus::menu_node_entries::PressDismissal,
     panel_menus::{
         window_menu_bar,
         window_menu_bar::{WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest},
     },
 };
+use sottomano_surfaces::background_runtime::background_work::logged_failure_task;
 
 use crate::{
     desktop_shell::{DesktopBusLink, DesktopShell},
