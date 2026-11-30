@@ -298,6 +298,10 @@
 
           (lib.mkIf cfg.tailnetPolicyToken.enable {
             users.groups.${controlGroupNames.tailnetPolicyReaders} = { };
+            users.users.${tailnetPolicyTokenServiceName} = {
+              isSystemUser = true;
+              group = controlGroupNames.tailnetPolicyReaders;
+            };
 
             systemd.services.${tailnetPolicyTokenServiceName} = {
               description = "Mint a read-only Tailscale policy token for sottomano";
@@ -307,7 +311,7 @@
                 Type = "oneshot";
                 ExecStart = mintTailnetPolicyTokenCommand;
                 LoadCredential = "${oauthClientCredentialName}:${cfg.tailnetPolicyToken.oauthClientEnvironmentFile}";
-                DynamicUser = true;
+                User = tailnetPolicyTokenServiceName;
                 Group = controlGroupNames.tailnetPolicyReaders;
                 RuntimeDirectory = tailnetPolicyRuntimeDirectory;
                 RuntimeDirectoryMode = "0750";
@@ -316,6 +320,12 @@
                 Restart = "on-failure";
                 RestartSec = "30s";
                 TimeoutStartSec = "2min";
+                ProtectSystem = "strict";
+                ProtectHome = "read-only";
+                PrivateTmp = true;
+                RemoveIPC = true;
+                NoNewPrivileges = true;
+                RestrictSUIDSGID = true;
                 LockPersonality = true;
                 PrivateDevices = true;
                 ProcSubset = "pid";
