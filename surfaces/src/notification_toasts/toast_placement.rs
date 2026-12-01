@@ -6,8 +6,8 @@ use sottomano_system_readings::{
         DesktopEntryHint, NotificationData, SenderWindowHint,
     },
     desktop_windows_apps::{
-        terminal_emulator_windows::WindowProcesses,
-        window_edge_placement::{FocusedWindow, Placement, WindowOwner},
+        terminal_emulator_windows::{ShellHosting, WindowProcesses},
+        window_edge_placement::{FocusedWindow, Placement, ProcessWindows, WindowOwner},
     },
 };
 use sottomano_toml_config::{
@@ -80,16 +80,17 @@ impl ToastWindow {
         let resolved = match data.window_id_hint {
             SenderWindowHint::Window(window) => Some(window),
             SenderWindowHint::TerminalShell(shell_pid) => {
-                window_processes.window_hosting_shell(shell_pid)
+                hosting_window(window_processes.shell_hosting(shell_pid))
             }
-            SenderWindowHint::Unhinted => placement
-                .window_of_process_ancestry(&data.sender_ancestry)
-                .or_else(|| match &data.desktop_entry {
-                    DesktopEntryHint::Entry(entry) => {
-                        placement.window_owned_by(&WindowOwner::App(entry.clone()))
-                    }
-                    DesktopEntryHint::Unhinted => None,
-                }),
+            SenderWindowHint::Unhinted => {
+                window_of_sender_ancestry(&data.sender_ancestry, placement, window_processes)
+                    .or_else(|| match &data.desktop_entry {
+                        DesktopEntryHint::Entry(entry) => {
+                            placement.window_owned_by(&WindowOwner::App(entry.clone()))
+                        }
+                        DesktopEntryHint::Unhinted => None,
+                    })
+            }
         };
         tracing::debug!("toast {}: window {resolved:?}", data.id);
         resolved.map_or(Self::Unanchored, Self::Anchored)
@@ -127,7 +128,7 @@ pub fn delegated_sender_window(
     match data.window_id_hint {
         SenderWindowHint::Window(window) => return Some(window),
         SenderWindowHint::TerminalShell(shell_pid) => {
-            return window_processes.window_hosting_shell(shell_pid);
+            return hosting_window(window_processes.shell_hosting(shell_pid));
         }
         SenderWindowHint::Unhinted => {}
     }
@@ -135,7 +136,54 @@ pub fn delegated_sender_window(
     if placement.process_owns_window(sender_pid) {
         return None;
     }
-    placement.window_of_process_ancestry(ancestors)
+    window_of_sender_ancestry(ancestors, placement, window_processes)
+}
+
+enum AncestorAnchor {
+    Anchors(u64),
+    Blocks,
+    PassesThrough,
+}
+
+fn hosting_window(shell_hosting: ShellHosting) -> Option<u64> {
+    match shell_hosting {
+        ShellHosting::HostedIn(window) => Some(window),
+        ShellHosting::Unhosted | ShellHosting::AmbiguouslyHosted => None,
+    }
+}
+
+fn ancestor_anchor(
+    ancestor_pid: u32,
+    placement: &Placement,
+    window_processes: &WindowProcesses,
+) -> AncestorAnchor {
+    let shell_hosting = i32::try_from(ancestor_pid).map_or(ShellHosting::Unhosted, |shell_pid| {
+        window_processes.shell_hosting(shell_pid)
+    });
+    match shell_hosting {
+        ShellHosting::HostedIn(window) => AncestorAnchor::Anchors(window),
+        ShellHosting::AmbiguouslyHosted => AncestorAnchor::Blocks,
+        ShellHosting::Unhosted => match placement.process_windows(ancestor_pid) {
+            ProcessWindows::Owns(window) => AncestorAnchor::Anchors(window),
+            ProcessWindows::OwnsSeveral => AncestorAnchor::Blocks,
+            ProcessWindows::OwnsNone => AncestorAnchor::PassesThrough,
+        },
+    }
+}
+
+fn window_of_sender_ancestry(
+    ancestry: &[u32],
+    placement: &Placement,
+    window_processes: &WindowProcesses,
+) -> Option<u64> {
+    for &ancestor_pid in ancestry {
+        match ancestor_anchor(ancestor_pid, placement, window_processes) {
+            AncestorAnchor::Anchors(window) => return Some(window),
+            AncestorAnchor::Blocks => return None,
+            AncestorAnchor::PassesThrough => {}
+        }
+    }
+    None
 }
 
 #[must_use]
@@ -243,6 +291,67 @@ mod tests {
 
     fn terminal_hosting_shells() -> WindowProcesses {
         WindowProcesses::default().with_terminal_shells(TERMINAL_WINDOW, vec![401, 402])
+    }
+
+    const SECOND_TERMINAL_WINDOW: u64 = 11;
+
+    fn desktop_with_shared_terminal_process() -> Placement {
+        let terminal_window = |id| CompositorWindow {
+            pid: WindowPid::Reported(TERMINAL_PID),
+            workspace: WindowWorkspace::OnWorkspace(1),
+            ..unplaced_compositor_window(id)
+        };
+        Placement::derive(&CompositorWindowState::indexed_by_id(
+            [unnamed_compositor_workspace(1)],
+            [
+                terminal_window(TERMINAL_WINDOW),
+                terminal_window(SECOND_TERMINAL_WINDOW),
+            ],
+        ))
+    }
+
+    fn shells_of_shared_terminal_process() -> WindowProcesses {
+        WindowProcesses::default()
+            .with_terminal_shells(TERMINAL_WINDOW, vec![401, 402])
+            .with_terminal_shells(SECOND_TERMINAL_WINDOW, vec![501])
+    }
+
+    #[test]
+    fn a_notify_send_anchors_to_the_terminal_window_hosting_its_shell() {
+        let placement = desktop_with_shared_terminal_process();
+        let processes = shells_of_shared_terminal_process();
+        assert_eq!(
+            ToastWindow::resolve(&sent_through(vec![600, 402, 300]), &placement, &processes),
+            ToastWindow::Anchored(TERMINAL_WINDOW)
+        );
+        assert_eq!(
+            ToastWindow::resolve(&sent_through(vec![700, 501, 300]), &placement, &processes),
+            ToastWindow::Anchored(SECOND_TERMINAL_WINDOW)
+        );
+    }
+
+    #[test]
+    fn a_sender_reaching_only_the_shared_terminal_process_stays_unanchored() {
+        let placement = desktop_with_shared_terminal_process();
+        let resolved = ToastWindow::resolve(
+            &sent_through(vec![800, 300]),
+            &placement,
+            &shells_of_shared_terminal_process(),
+        );
+        assert_eq!(resolved, ToastWindow::Unanchored);
+    }
+
+    #[test]
+    fn a_helper_under_a_terminal_shell_delegates_to_that_terminal_window() {
+        let placement = desktop_with_shared_terminal_process();
+        assert_eq!(
+            delegated_sender_window(
+                &sent_through(vec![700, 501, 300]),
+                &placement,
+                &shells_of_shared_terminal_process()
+            ),
+            Some(SECOND_TERMINAL_WINDOW)
+        );
     }
 
     #[test]

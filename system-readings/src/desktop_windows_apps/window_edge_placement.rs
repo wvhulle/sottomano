@@ -38,6 +38,13 @@ struct WindowIdentity {
     pid: WindowPid,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProcessWindows {
+    Owns(u64),
+    OwnsNone,
+    OwnsSeveral,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WindowOwner {
     App(String),
@@ -201,16 +208,28 @@ impl Placement {
     }
 
     #[must_use]
+    pub fn process_windows(&self, pid: u32) -> ProcessWindows {
+        let owned: Vec<u64> = self
+            .windows
+            .iter()
+            .filter(|window| window_pid_matches(window.pid, pid))
+            .map(|window| window.id)
+            .collect();
+        match owned.as_slice() {
+            [] => ProcessWindows::OwnsNone,
+            [window] => ProcessWindows::Owns(*window),
+            _ => ProcessWindows::OwnsSeveral,
+        }
+    }
+
+    #[must_use]
     pub fn window_of_process_ancestry(&self, ancestry: &[u32]) -> Option<u64> {
         ancestry
             .iter()
-            .find_map(|&ancestor_pid| {
-                let mut owned = self
-                    .windows
-                    .iter()
-                    .filter(|window| window_pid_matches(window.pid, ancestor_pid));
-                let first_owned = owned.next()?;
-                Some(owned.next().is_none().then_some(first_owned.id))
+            .find_map(|&ancestor_pid| match self.process_windows(ancestor_pid) {
+                ProcessWindows::Owns(window) => Some(Some(window)),
+                ProcessWindows::OwnsSeveral => Some(None),
+                ProcessWindows::OwnsNone => None,
             })
             .flatten()
     }

@@ -174,20 +174,29 @@ fn one_terminal_process_with_two_windows() -> super::WindowProcesses {
 #[test]
 fn a_shell_pid_names_the_window_whose_tabs_host_it() {
     let processes = one_terminal_process_with_two_windows();
-    assert_eq!(processes.window_hosting_shell(102), Some(10));
-    assert_eq!(processes.window_hosting_shell(201), Some(20));
-}
-
-#[test]
-fn an_unpaired_shell_pid_names_no_window() {
     assert_eq!(
-        one_terminal_process_with_two_windows().window_hosting_shell(999),
-        None
+        processes.shell_hosting(102),
+        super::ShellHosting::HostedIn(10)
+    );
+    assert_eq!(
+        processes.shell_hosting(201),
+        super::ShellHosting::HostedIn(20)
     );
 }
 
 #[test]
-fn a_shell_pid_listed_in_two_windows_names_no_window() {
+fn an_unpaired_shell_pid_is_unhosted() {
+    assert_eq!(
+        one_terminal_process_with_two_windows().shell_hosting(999),
+        super::ShellHosting::Unhosted
+    );
+}
+
+#[test]
+fn a_shell_pid_listed_in_two_windows_is_ambiguously_hosted() {
     let processes = one_terminal_process_with_two_windows().with_terminal_shells(30, vec![201]);
-    assert_eq!(processes.window_hosting_shell(201), None);
+    assert_eq!(
+        processes.shell_hosting(201),
+        super::ShellHosting::AmbiguouslyHosted
+    );
 }

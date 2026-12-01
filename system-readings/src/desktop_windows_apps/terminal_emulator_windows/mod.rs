@@ -46,6 +46,13 @@ struct PairedWindow {
     terminal_label: PairedTerminalLabel,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShellHosting {
+    HostedIn(u64),
+    Unhosted,
+    AmbiguouslyHosted,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WindowProcesses {
     by_window: HashMap<u64, PairedWindow>,
@@ -84,14 +91,18 @@ impl WindowProcesses {
     }
 
     #[must_use]
-    pub fn window_hosting_shell(&self, shell_pid: i32) -> Option<u64> {
-        let mut hosting_windows = self
+    pub fn shell_hosting(&self, shell_pid: i32) -> ShellHosting {
+        let hosting_windows: Vec<u64> = self
             .by_window
             .iter()
             .filter(|(_, paired)| paired.pids.contains(&shell_pid))
-            .map(|(&window, _)| window);
-        let hosting_window = hosting_windows.next()?;
-        hosting_windows.next().is_none().then_some(hosting_window)
+            .map(|(&window, _)| window)
+            .collect();
+        match hosting_windows.as_slice() {
+            [] => ShellHosting::Unhosted,
+            [window] => ShellHosting::HostedIn(*window),
+            _ => ShellHosting::AmbiguouslyHosted,
+        }
     }
 
     #[must_use]
