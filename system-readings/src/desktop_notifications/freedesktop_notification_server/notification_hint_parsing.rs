@@ -4,10 +4,12 @@ use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
 use zbus::zvariant::OwnedValue;
 
-use super::{NIRI_WINDOW_ID_HINT, WINDOW_ID_HINT};
+use super::{NIRI_WINDOW_ID_HINT, TERMINAL_SHELL_PID_HINT, WINDOW_ID_HINT};
 use crate::{
     desktop_notifications::{
-        notification_data::{ActionTint, NotifAction, NotificationProgress, ReplyPrompt},
+        notification_data::{
+            ActionTint, NotifAction, NotificationProgress, ReplyPrompt, SenderWindowHint,
+        },
         spec_hints::hint_str,
     },
     system_protocol_clients::dbus_desktop_buses::prop,
@@ -51,6 +53,13 @@ fn hint_window_id(hints: &HashMap<String, OwnedValue>, key: &str) -> Option<u64>
             tracing::warn!("notifications: hint {key} has negative window id {signed_window_id}");
         })
         .ok()
+}
+
+pub(super) fn hinted_terminal_shell(hints: &HashMap<String, OwnedValue>) -> SenderWindowHint {
+    match prop::<i32>(hints, TERMINAL_SHELL_PID_HINT) {
+        Some(shell_pid) if shell_pid > 0 => SenderWindowHint::TerminalShell(shell_pid),
+        _ => SenderWindowHint::Unhinted,
+    }
 }
 
 pub(super) fn hint_progress(hints: &HashMap<String, OwnedValue>) -> NotificationProgress {
@@ -118,6 +127,28 @@ mod tests {
         let negative = HashMap::from([("x-window-id".to_owned(), OwnedValue::from(-1_i32))]);
         assert_eq!(hinted_window_id(&textual, decimal_window), None);
         assert_eq!(hinted_window_id(&negative, decimal_window), None);
+    }
+
+    #[test]
+    fn a_terminal_shell_hint_names_the_shell_pid() {
+        let hints = HashMap::from([(
+            "x-terminal-shell-pid".to_owned(),
+            OwnedValue::from(4242_i32),
+        )]);
+        assert_eq!(
+            hinted_terminal_shell(&hints),
+            SenderWindowHint::TerminalShell(4242)
+        );
+    }
+
+    #[test]
+    fn a_missing_or_non_positive_terminal_shell_hint_is_unhinted() {
+        let zero = HashMap::from([("x-terminal-shell-pid".to_owned(), OwnedValue::from(0_i32))]);
+        assert_eq!(
+            hinted_terminal_shell(&HashMap::new()),
+            SenderWindowHint::Unhinted
+        );
+        assert_eq!(hinted_terminal_shell(&zero), SenderWindowHint::Unhinted);
     }
 
     #[test]

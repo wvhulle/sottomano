@@ -156,6 +156,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     fn serve(&mut self, toast: ToastContent<Routed>, context: &ToastContext) -> Task<Routed> {
         let ToastContext {
             placement,
+            window_processes,
             config,
             notifications,
             quiet_phase,
@@ -167,7 +168,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         let data = &toast.data;
         let id = data.id;
         let mut tasks = Vec::new();
-        if let Some(window) = delegated_sender_window(data, placement) {
+        if let Some(window) = delegated_sender_window(data, placement, window_processes) {
             let superseded: Vec<u32> = self
                 .showing()
                 .filter(|shown| shown.data.id != id)
@@ -190,7 +191,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             ),
             now,
         );
-        let window = ToastWindow::resolve(data, placement);
+        let window = ToastWindow::resolve(data, placement, window_processes);
         let place = placement_for(window, placement, *notifications, config);
         let stacked_predecessors = self.stacked_predecessors(data);
         let toast_slot = self

@@ -104,6 +104,7 @@ impl DesktopShell {
                 msg,
                 &ToastContext::new(
                     &self.compositor,
+                    self.panel_contents.output_windows.window_processes(),
                     &self.config,
                     self.panel_contents.panel_menus.notification_settings(),
                     self.panel_contents

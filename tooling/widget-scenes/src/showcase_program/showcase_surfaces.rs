@@ -33,6 +33,7 @@ use sottomano_surfaces::{
     },
     shell_theme::shell_layer_appearance::ShellLayer,
 };
+use sottomano_system_readings::desktop_windows_apps::terminal_emulator_windows::WindowProcesses;
 use sottomano_toml_config::screen_edges::Position;
 
 use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};
@@ -228,6 +229,7 @@ impl ShowcaseState {
         let unplaced = CompositorWindowState::default();
         let context = ToastContext::new(
             self.group.compositor().unwrap_or(&unplaced),
+            &WindowProcesses::default(),
             &self.config,
             self.notification_settings,
             QuietPhase::Inactive,

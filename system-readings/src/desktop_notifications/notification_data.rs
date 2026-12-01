@@ -88,6 +88,7 @@ pub enum NotificationProgress {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SenderWindowHint {
     Window(u64),
+    TerminalShell(i32),
     #[default]
     Unhinted,
 }

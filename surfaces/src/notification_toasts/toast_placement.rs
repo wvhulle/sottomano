@@ -5,7 +5,10 @@ use sottomano_system_readings::{
     desktop_notifications::notification_data::{
         DesktopEntryHint, NotificationData, SenderWindowHint,
     },
-    desktop_windows_apps::window_edge_placement::{FocusedWindow, Placement, WindowOwner},
+    desktop_windows_apps::{
+        terminal_emulator_windows::WindowProcesses,
+        window_edge_placement::{FocusedWindow, Placement, WindowOwner},
+    },
 };
 use sottomano_toml_config::{
     Config,
@@ -69,9 +72,16 @@ pub enum ToastWindow {
 }
 
 impl ToastWindow {
-    pub fn resolve(data: &NotificationData, placement: &Placement) -> Self {
+    pub fn resolve(
+        data: &NotificationData,
+        placement: &Placement,
+        window_processes: &WindowProcesses,
+    ) -> Self {
         let resolved = match data.window_id_hint {
             SenderWindowHint::Window(window) => Some(window),
+            SenderWindowHint::TerminalShell(shell_pid) => {
+                window_processes.window_hosting_shell(shell_pid)
+            }
             SenderWindowHint::Unhinted => placement
                 .window_of_process_ancestry(&data.sender_ancestry)
                 .or_else(|| match &data.desktop_entry {
@@ -109,9 +119,17 @@ impl ToastWindow {
 }
 
 #[must_use]
-pub fn delegated_sender_window(data: &NotificationData, placement: &Placement) -> Option<u64> {
-    if let SenderWindowHint::Window(window) = data.window_id_hint {
-        return Some(window);
+pub fn delegated_sender_window(
+    data: &NotificationData,
+    placement: &Placement,
+    window_processes: &WindowProcesses,
+) -> Option<u64> {
+    match data.window_id_hint {
+        SenderWindowHint::Window(window) => return Some(window),
+        SenderWindowHint::TerminalShell(shell_pid) => {
+            return window_processes.window_hosting_shell(shell_pid);
+        }
+        SenderWindowHint::Unhinted => {}
     }
     let (&sender_pid, ancestors) = data.sender_ancestry.split_first()?;
     if placement.process_owns_window(sender_pid) {
@@ -174,8 +192,10 @@ mod tests {
         compositor_window_state::{CompositorWindow, CompositorWindowState},
     };
     use sottomano_system_readings::{
-        desktop_notifications::notification_data::NotificationData,
-        desktop_windows_apps::window_edge_placement::Placement,
+        desktop_notifications::notification_data::{NotificationData, SenderWindowHint},
+        desktop_windows_apps::{
+            terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
+        },
     };
 
     use super::{AnchoredWindowFocus, ToastWindow, delegated_sender_window};
@@ -214,18 +234,59 @@ mod tests {
         }
     }
 
+    fn sent_from_terminal_shell(shell_pid: i32) -> NotificationData {
+        NotificationData {
+            window_id_hint: SenderWindowHint::TerminalShell(shell_pid),
+            ..NotificationData::default()
+        }
+    }
+
+    fn terminal_hosting_shells() -> WindowProcesses {
+        WindowProcesses::default().with_terminal_shells(TERMINAL_WINDOW, vec![401, 402])
+    }
+
     #[test]
     fn a_toast_resolves_to_the_terminal_hosting_its_notify_send() {
         let placement = desktop(BROWSER_WINDOW, 2);
-        let resolved = ToastWindow::resolve(&sent_through(vec![500, 400, 300]), &placement);
+        let resolved = ToastWindow::resolve(
+            &sent_through(vec![500, 400, 300]),
+            &placement,
+            &WindowProcesses::default(),
+        );
         assert_eq!(resolved, ToastWindow::Anchored(TERMINAL_WINDOW));
+    }
+
+    #[test]
+    fn a_terminal_shell_hint_anchors_to_the_window_hosting_that_shell() {
+        let placement = desktop(BROWSER_WINDOW, 2);
+        let resolved = ToastWindow::resolve(
+            &sent_from_terminal_shell(402),
+            &placement,
+            &terminal_hosting_shells(),
+        );
+        assert_eq!(resolved, ToastWindow::Anchored(TERMINAL_WINDOW));
+    }
+
+    #[test]
+    fn an_unpaired_terminal_shell_hint_leaves_the_toast_unanchored() {
+        let placement = desktop(BROWSER_WINDOW, 2);
+        let resolved = ToastWindow::resolve(
+            &sent_from_terminal_shell(999),
+            &placement,
+            &terminal_hosting_shells(),
+        );
+        assert_eq!(resolved, ToastWindow::Unanchored);
     }
 
     #[test]
     fn a_helper_sender_delegates_to_its_window_owning_ancestor() {
         let placement = desktop(BROWSER_WINDOW, 2);
         assert_eq!(
-            delegated_sender_window(&sent_through(vec![500, 400, 300]), &placement),
+            delegated_sender_window(
+                &sent_through(vec![500, 400, 300]),
+                &placement,
+                &WindowProcesses::default()
+            ),
             Some(TERMINAL_WINDOW)
         );
     }
@@ -234,7 +295,11 @@ mod tests {
     fn an_app_notifying_from_its_own_window_does_not_delegate() {
         let placement = desktop(BROWSER_WINDOW, 2);
         assert_eq!(
-            delegated_sender_window(&sent_through(vec![900]), &placement),
+            delegated_sender_window(
+                &sent_through(vec![900]),
+                &placement,
+                &WindowProcesses::default()
+            ),
             None
         );
     }

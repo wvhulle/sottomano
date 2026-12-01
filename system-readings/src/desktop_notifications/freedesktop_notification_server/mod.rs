@@ -20,7 +20,8 @@ use zbus::{
 };
 
 use self::notification_hint_parsing::{
-    hint_progress, hinted_window_id, parse_actions, parse_urgency, reply_prompt,
+    hint_progress, hinted_terminal_shell, hinted_window_id, parse_actions, parse_urgency,
+    reply_prompt,
 };
 use super::{
     notification_data::{
@@ -47,6 +48,7 @@ const NAME: &str = "org.freedesktop.Notifications";
 const INLINE_REPLY: &str = "inline-reply";
 const WINDOW_ID_HINT: &str = "x-window-id";
 const NIRI_WINDOW_ID_HINT: &str = "x-niri-window-id";
+const TERMINAL_SHELL_PID_HINT: &str = "x-terminal-shell-pid";
 
 struct NotificationServer {
     next_id: AtomicU32,
@@ -116,7 +118,7 @@ impl NotificationServer {
                 })
             }) {
                 Some(window) => SenderWindowHint::Window(window),
-                None => SenderWindowHint::Unhinted,
+                None => hinted_terminal_shell(&hints),
             },
             sender_ancestry: match sender {
                 OwnerProcess::Identified(pid) => process_ancestry(pid),

@@ -71,6 +71,30 @@ impl WindowProcesses {
     }
 
     #[must_use]
+    pub fn with_terminal_shells(mut self, window: u64, shell_pids: Vec<i32>) -> Self {
+        self.by_window.insert(
+            window,
+            PairedWindow {
+                shown: shell_pids.first().copied().unwrap_or_default(),
+                pids: shell_pids,
+                terminal_label: PairedTerminalLabel::Unlabelled,
+            },
+        );
+        self
+    }
+
+    #[must_use]
+    pub fn window_hosting_shell(&self, shell_pid: i32) -> Option<u64> {
+        let mut hosting_windows = self
+            .by_window
+            .iter()
+            .filter(|(_, paired)| paired.pids.contains(&shell_pid))
+            .map(|(&window, _)| window);
+        let hosting_window = hosting_windows.next()?;
+        hosting_windows.next().is_none().then_some(hosting_window)
+    }
+
+    #[must_use]
     pub fn window_terminal_pids(&self, window: u64) -> Option<&[i32]> {
         self.by_window
             .get(&window)

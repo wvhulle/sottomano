@@ -29,6 +29,7 @@ impl PanelContents {
     ) -> ToastContext<'shell> {
         ToastContext::new(
             compositor,
+            self.output_windows.window_processes(),
             config,
             self.panel_menus.notification_settings(),
             self.panel_menus.agenda.quiet_schedule_group.phase,

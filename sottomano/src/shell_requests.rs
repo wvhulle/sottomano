@@ -124,6 +124,7 @@ impl DesktopShell {
                 .notifications
                 .release_held(&ToastContext::new(
                     &self.compositor,
+                    self.panel_contents.output_windows.window_processes(),
                     &self.config,
                     self.panel_contents.panel_menus.notification_settings(),
                     QuietPhase::Inactive,

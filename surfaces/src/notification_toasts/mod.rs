@@ -37,7 +37,9 @@ use sottomano_system_readings::{
     desktop_notifications::{
         freedesktop_notification_server::NotificationSignals, notification_data::NotificationData,
     },
-    desktop_windows_apps::window_edge_placement::Placement,
+    desktop_windows_apps::{
+        terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
+    },
     theme_icons::icon_requests::IconRequest,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -91,6 +93,7 @@ pub struct ToastSurfaceStyle {
 
 pub struct ToastContext<'config> {
     pub placement: Placement,
+    pub window_processes: WindowProcesses,
     pub config: &'config Config,
     pub notifications: NotificationSettings,
     pub quiet_phase: QuietPhase,
@@ -101,6 +104,7 @@ impl<'config> ToastContext<'config> {
     #[must_use]
     pub fn new(
         compositor: &CompositorWindowState,
+        window_processes: &WindowProcesses,
         config: &'config Config,
         notifications: NotificationSettings,
         quiet_phase: QuietPhase,
@@ -108,6 +112,7 @@ impl<'config> ToastContext<'config> {
     ) -> Self {
         Self {
             placement: Placement::derive(compositor),
+            window_processes: window_processes.clone(),
             config,
             notifications,
             quiet_phase,

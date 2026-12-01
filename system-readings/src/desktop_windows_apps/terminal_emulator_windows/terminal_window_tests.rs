@@ -164,3 +164,30 @@ fn disabled_agents_leave_their_terminals_alone() {
     assert_eq!(processes, super::WindowProcesses::default());
     assert!(pairing.paired.is_empty());
 }
+
+fn one_terminal_process_with_two_windows() -> super::WindowProcesses {
+    super::WindowProcesses::default()
+        .with_terminal_shells(10, vec![101, 102])
+        .with_terminal_shells(20, vec![201])
+}
+
+#[test]
+fn a_shell_pid_names_the_window_whose_tabs_host_it() {
+    let processes = one_terminal_process_with_two_windows();
+    assert_eq!(processes.window_hosting_shell(102), Some(10));
+    assert_eq!(processes.window_hosting_shell(201), Some(20));
+}
+
+#[test]
+fn an_unpaired_shell_pid_names_no_window() {
+    assert_eq!(
+        one_terminal_process_with_two_windows().window_hosting_shell(999),
+        None
+    );
+}
+
+#[test]
+fn a_shell_pid_listed_in_two_windows_names_no_window() {
+    let processes = one_terminal_process_with_two_windows().with_terminal_shells(30, vec![201]);
+    assert_eq!(processes.window_hosting_shell(201), None);
+}
