@@ -10,7 +10,7 @@ use sottomano_menus::{
 };
 use sottomano_surfaces::{
     hover_cards::PopupMessage,
-    notification_toasts::{ToastContext, toast_messages::NotificationMessage},
+    notification_toasts::{toast_lifecycle::ToastContent, toast_messages::NotificationMessage},
 };
 
 use crate::{
@@ -86,34 +86,44 @@ impl DesktopShell {
             .into_iter()
             .filter(|notice| !watched_families.contains(&notice.family))
             .collect();
-        let context = self
-            .panel_contents
-            .toast_context(&self.compositor, &self.config, self.clock);
         self.notifications
-            .show_shell_notices(unwatched_notices, &context)
+            .show_shell_notices(
+                unwatched_notices,
+                &self.window_placement,
+                self.panel_contents.output_windows.window_processes(),
+                &self.config,
+                self.clock,
+            )
             .map(Message::from)
     }
 
-    pub fn update_notification(&mut self, msg: NotificationMessage) -> Task<Message> {
+    pub(crate) fn admit_toast(&mut self, toast: ToastContent<ShellInteraction>) -> Task<Message> {
+        self.notifications
+            .admit(
+                toast,
+                &self.window_placement,
+                self.panel_contents.output_windows.window_processes(),
+                &self.config,
+                self.clock,
+            )
+            .map(Message::from)
+    }
+
+    pub fn update_notification(
+        &mut self,
+        notification_message: NotificationMessage,
+    ) -> Task<Message> {
         let toast_surfaces: HashMap<String, Id> = self
             .notification_toast_surfaces()
             .map(|(id, output)| (output.to_owned(), id))
             .collect();
         self.notifications
             .update(
-                msg,
-                &ToastContext::new(
-                    &self.compositor,
-                    self.panel_contents.output_windows.window_processes(),
-                    &self.config,
-                    self.panel_contents.panel_menus.notification_settings(),
-                    self.panel_contents
-                        .panel_menus
-                        .agenda
-                        .quiet_schedule_group
-                        .phase,
-                    self.clock,
-                ),
+                notification_message,
+                &self.window_placement,
+                self.panel_contents.output_windows.window_processes(),
+                &self.config,
+                self.clock,
                 &|output| toast_surfaces.get(output).copied(),
             )
             .map(Message::from)

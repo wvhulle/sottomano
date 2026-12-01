@@ -5,7 +5,9 @@ use sottomano_system_readings::desktop_notifications::{
 };
 
 use crate::{
-    background_runtime::layer_surfaces::ActivationTokenOutcome, hover_cards::PointerPresence,
+    background_runtime::layer_surfaces::ActivationTokenOutcome,
+    hover_cards::PointerPresence,
+    notification_toasts::toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
 };
 
 #[derive(Debug, Clone)]
@@ -20,13 +22,23 @@ pub enum ReplyMessage {
 pub enum NotificationMessage {
     Connected(NotificationSignals),
     Served(Box<NotificationData>),
-    CloseRequested(u32),
+    Activation(ToastActivationMessage),
+    Lifecycle(ToastLifecycleMessage),
+    Preference(ToastPreferenceMessage),
+    QuietPhaseChanged(QuietPhase),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum ToastPreferenceMessage {
+    ToggleAlertSound,
+    AlertSoundLoaded(AlertSound),
+    ToggleToastArrangement,
+    ToastArrangementLoaded(ToastArrangement),
+}
+
+#[derive(Debug, Clone)]
+pub enum ToastActivationMessage {
     BodyClicked(u32),
-    HoverChanged {
-        id: u32,
-        pointer_presence: PointerPresence,
-    },
-    Dismiss(u32),
     ActionClicked {
         id: u32,
         key: String,
@@ -35,6 +47,16 @@ pub enum NotificationMessage {
         id: u32,
         token: ActivationTokenOutcome,
     },
+}
+
+#[derive(Debug, Clone)]
+pub enum ToastLifecycleMessage {
+    CloseRequested(u32),
+    HoverChanged {
+        id: u32,
+        pointer_presence: PointerPresence,
+    },
+    Dismiss(u32),
     Reply {
         id: u32,
         message: ReplyMessage,
@@ -51,11 +73,25 @@ pub enum NotificationMessage {
     },
 }
 
+impl From<ToastActivationMessage> for NotificationMessage {
+    fn from(activation: ToastActivationMessage) -> Self {
+        Self::Activation(activation)
+    }
+}
+
+impl From<ToastLifecycleMessage> for NotificationMessage {
+    fn from(lifecycle: ToastLifecycleMessage) -> Self {
+        Self::Lifecycle(lifecycle)
+    }
+}
+
 impl From<ServerEvent> for NotificationMessage {
     fn from(event: ServerEvent) -> Self {
         match event {
             ServerEvent::Notify(data) => Self::Served(data),
-            ServerEvent::CloseRequested(id) => Self::CloseRequested(id),
+            ServerEvent::CloseRequested(id) => {
+                Self::Lifecycle(ToastLifecycleMessage::CloseRequested(id))
+            }
         }
     }
 }

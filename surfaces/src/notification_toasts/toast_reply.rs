@@ -1,10 +1,11 @@
 use std::mem;
 
-use iced::{Task, window::Id};
+use iced::{Task, time::Instant, window::Id};
 use iced_exwlshell::reexport::KeyboardInteractivity;
 use sottomano_system_readings::desktop_notifications::notification_data::{Outbound, close_reason};
+use sottomano_toml_config::Config;
 
-use super::{NotificationLayer, ToastContext, toast_lifecycle::ExitPace};
+use super::{NotificationLayer, toast_lifecycle::ExitPace};
 use crate::{
     background_runtime::layer_surfaces::SurfaceRequest,
     notification_toasts::{
@@ -28,7 +29,8 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         id: u32,
         message: ReplyMessage,
         toast_surface_on: &dyn Fn(&str) -> Option<Id>,
-        context: &ToastContext,
+        config: &Config,
+        now: Instant,
     ) -> Task<Routed> {
         match message {
             ReplyMessage::PointerEntered => self.claim_keyboard(id, toast_surface_on),
@@ -40,10 +42,10 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 if let Some(notif) = self.live.iter_mut().find(|toast| toast.data.id == id) {
                     notif.reply_draft = text;
                 }
-                self.sync_countdowns(context.clock.instant);
+                self.sync_countdowns(now);
                 Task::none()
             }
-            ReplyMessage::Submitted => self.submit_reply(id, context),
+            ReplyMessage::Submitted => self.submit_reply(id, config, now),
         }
     }
 
@@ -96,7 +98,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         }
     }
 
-    fn submit_reply(&mut self, id: u32, context: &ToastContext) -> Task<Routed> {
+    fn submit_reply(&mut self, id: u32, config: &Config, now: Instant) -> Task<Routed> {
         let text = self
             .live
             .iter_mut()
@@ -106,12 +108,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         if text.trim().is_empty() {
             return Task::none();
         }
-        let withdrawn = self.withdraw_showing(
-            [id],
-            ExitPace::Dismissed,
-            context.config,
-            context.clock.instant,
-        );
+        let withdrawn = self.withdraw_showing([id], ExitPace::Dismissed, config, now);
         let closed = withdrawn
             .into_iter()
             .filter(|id| self.toast_sender_by_id(*id) == Some(ToastSender::DbusClient))

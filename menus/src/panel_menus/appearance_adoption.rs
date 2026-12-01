@@ -1,6 +1,5 @@
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, notification_toasts::NotificationSettings,
-    shell_theme::shell_layer_appearance::LayerAppearance,
+    background_runtime::clock::Clock, shell_theme::shell_layer_appearance::LayerAppearance,
 };
 use sottomano_toml_config::Config;
 
@@ -35,14 +34,6 @@ impl PanelMenus {
             overlays: self.settings.overlay_settings_group.layer.appearance(),
             tooltips: self.settings.tooltip_settings_group.layer.appearance(),
             menus: menu_appearance,
-        }
-    }
-
-    #[must_use]
-    pub fn notification_settings(&self) -> NotificationSettings {
-        NotificationSettings {
-            alert_sound: self.agenda.notification_group.alert_sound,
-            toast_arrangement: self.settings.overlay_settings_group.toast_arrangement,
         }
     }
 

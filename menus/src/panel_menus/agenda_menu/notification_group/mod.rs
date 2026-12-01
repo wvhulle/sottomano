@@ -4,13 +4,13 @@ pub mod pending_notifications_indicator;
 
 use iced::Task;
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
 };
 
 use self::{
-    alert_sound_indicator::AlertSound, pending_notifications_indicator::NotificationStatus,
+    alert_sound_indicator::{AlertSound, alert_sound_row},
+    pending_notifications_indicator::NotificationStatus,
 };
 use crate::{
     group_indicators::indicator_group_content::{
@@ -25,36 +25,20 @@ pub enum NotificationGroupMessage {
     Expansion(IndicatorGroupExpansionMessage),
     ToggleSound,
     ToggleDoNotDisturb,
-    SoundLoaded(AlertSound),
 }
 
 pub enum Action {
     Run(Task<NotificationGroupMessage>),
+    ToggleAlertSound,
     ToggleDoNotDisturb,
 }
 
+#[derive(Default)]
 pub struct NotificationGroup {
     expansion: IndicatorGroupExpansion,
-    pub alert_sound: AlertSound,
-}
-
-impl Default for NotificationGroup {
-    fn default() -> Self {
-        Self {
-            expansion: IndicatorGroupExpansion::default(),
-            alert_sound: AlertSound::Audible,
-        }
-    }
 }
 
 impl NotificationGroup {
-    pub fn load() -> Task<NotificationGroupMessage> {
-        Task::perform(
-            sqlite_singleton_flag::load(AlertSound::Audible),
-            NotificationGroupMessage::SoundLoaded,
-        )
-    }
-
     pub fn collapse(&mut self) {
         self.expansion.collapse();
     }
@@ -65,17 +49,7 @@ impl NotificationGroup {
                 self.expansion.update(menu);
                 Action::Run(Task::none())
             }
-            NotificationGroupMessage::ToggleSound => {
-                self.alert_sound = self.alert_sound.toggled();
-                Action::Run(logged_failure_task(
-                    "singleton flag: save".to_owned(),
-                    sqlite_singleton_flag::save(self.alert_sound),
-                ))
-            }
-            NotificationGroupMessage::SoundLoaded(alert_sound) => {
-                self.alert_sound = alert_sound;
-                Action::Run(Task::none())
-            }
+            NotificationGroupMessage::ToggleSound => Action::ToggleAlertSound,
             NotificationGroupMessage::ToggleDoNotDisturb => Action::ToggleDoNotDisturb,
         }
     }
@@ -83,6 +57,7 @@ impl NotificationGroup {
     pub fn group_content<'view>(
         &'view self,
         status: NotificationStatus,
+        alert_sound: AlertSound,
         quiet_schedule: &'view QuietScheduleGroup,
     ) -> IndicatorGroupContent<'view> {
         let headline_indicator = status
@@ -96,21 +71,8 @@ impl NotificationGroup {
             IndicatorListing::Listed(Vec::from([
                 status.indicator(),
                 Self::do_not_disturb_row(status.quiet_phase, quiet_schedule),
-                self.alert_sound_row(),
+                alert_sound_row(alert_sound),
             ])),
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{NotificationGroup, NotificationGroupMessage, alert_sound_indicator::AlertSound};
-
-    #[test]
-    fn a_loaded_sound_setting_reads_back_unchanged() {
-        let mut notification_group = NotificationGroup::default();
-        let _ =
-            notification_group.update(NotificationGroupMessage::SoundLoaded(AlertSound::Silent));
-        assert_eq!(notification_group.alert_sound, AlertSound::Silent);
     }
 }

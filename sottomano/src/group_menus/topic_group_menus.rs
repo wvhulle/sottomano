@@ -2,7 +2,6 @@ use sottomano_menus::{
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::GroupMenuView},
     panel_menus::agenda_menu::notification_group::pending_notifications_indicator::NotificationStatus,
 };
-use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 
 use crate::desktop_shell::DesktopShell;
 
@@ -21,11 +20,12 @@ impl DesktopShell {
             GroupMenuTopic::Network => menus
                 .network
                 .group_contents(&menus.gaming.gamepad_group, self.clock),
-            GroupMenuTopic::Agenda => {
-                menus
-                    .agenda
-                    .group_contents(config, self.notification_status(), self.clock)
-            }
+            GroupMenuTopic::Agenda => menus.agenda.group_contents(
+                config,
+                self.notification_status(),
+                self.notifications.settings.alert_sound,
+                self.clock,
+            ),
             GroupMenuTopic::Media => {
                 menus
                     .media
@@ -48,21 +48,19 @@ impl DesktopShell {
             }
             GroupMenuTopic::Virtualization => menus.virtualization.group_contents(config),
             GroupMenuTopic::Services => menus.services.group_contents(config, self.clock),
-            GroupMenuTopic::Session => {
-                let window_placement = Placement::derive(&self.compositor);
-                menus.session.group_contents(
-                    config,
-                    &self.icon_catalog,
-                    &|owner| window_placement.window_owned_by(owner).is_some(),
-                    self.clock,
-                )
-            }
+            GroupMenuTopic::Session => menus.session.group_contents(
+                config,
+                &self.icon_catalog,
+                &|owner| self.window_placement.window_owned_by(owner).is_some(),
+                self.clock,
+            ),
             GroupMenuTopic::Settings => menus.settings.group_contents(
                 config,
                 group_menus,
                 &groups.window_menu_bar,
                 &groups.app_launcher_menu,
                 &menus.shell_appearance(group_menus.layer.appearance()),
+                self.notifications.settings.toast_arrangement,
             ),
         };
         GroupMenuView::new(topic, group_menus, group_contents)
@@ -77,7 +75,7 @@ impl DesktopShell {
                 .quiet_schedule_group
                 .phase,
             live: self.notifications.live.len(),
-            held: self.notifications.held.len(),
+            held: self.notifications.held_count(),
         }
     }
 }

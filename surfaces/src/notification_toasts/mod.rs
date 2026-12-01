@@ -30,16 +30,12 @@ use iced::{
     futures::{StreamExt, stream},
     time::Instant,
 };
-use sottomano_compositor_model::{
-    compositor_requests::CompositorRequestFailure, compositor_window_state::CompositorWindowState,
-};
+use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
 use sottomano_system_readings::{
     desktop_notifications::{
         freedesktop_notification_server::NotificationSignals, notification_data::NotificationData,
     },
-    desktop_windows_apps::{
-        terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
-    },
+    desktop_windows_apps::window_edge_placement::Placement,
     theme_icons::icon_requests::IconRequest,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -50,7 +46,7 @@ use toast_card::{
 pub use toast_lifecycle::Notification;
 use toast_lifecycle::{BodyClick, ToastKind, ToastPresence};
 use toast_placement::{AnchoredToast, ToastAnchor};
-use toast_preferences::{AlertSound, QuietPhase, ToastArrangement};
+use toast_preferences::{AlertSound, ToastArrangement};
 use toast_reply::ReplyFocus;
 use tokio::time::sleep_until;
 use window_anchored_toasts::WindowAnchoredToasts;
@@ -60,8 +56,10 @@ use crate::{
     hover_cards::{PointerPresence, PopupMessage},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     notification_toasts::{
-        announced_change::ChangeToastRequest, ongoing_toast::OngoingKey,
-        toast_lifecycle::ToastSender, toast_messages::NotificationMessage,
+        announced_change::ChangeToastRequest,
+        ongoing_toast::OngoingKey,
+        toast_lifecycle::ToastSender,
+        toast_messages::{NotificationMessage, ToastLifecycleMessage},
         typing_under_cards::CardBackgroundFade,
     },
     shell_theme::shell_layer_appearance::LayerAppearance,
@@ -89,36 +87,6 @@ pub struct ToastSurfaceStyle {
     pub overlay_appearance: LayerAppearance,
     pub panel_clearance: Padding,
     pub background_fade: CardBackgroundFade,
-}
-
-pub struct ToastContext<'config> {
-    pub placement: Placement,
-    pub window_processes: WindowProcesses,
-    pub config: &'config Config,
-    pub notifications: NotificationSettings,
-    pub quiet_phase: QuietPhase,
-    pub clock: Clock,
-}
-
-impl<'config> ToastContext<'config> {
-    #[must_use]
-    pub fn new(
-        compositor: &CompositorWindowState,
-        window_processes: &WindowProcesses,
-        config: &'config Config,
-        notifications: NotificationSettings,
-        quiet_phase: QuietPhase,
-        clock: Clock,
-    ) -> Self {
-        Self {
-            placement: Placement::derive(compositor),
-            window_processes: window_processes.clone(),
-            config,
-            notifications,
-            quiet_phase,
-            clock,
-        }
-    }
 }
 
 pub trait ToastLayerHost:
@@ -159,10 +127,16 @@ enum HoveredToast {
     Hovered(u32),
 }
 
+enum ToastAdmission {
+    Showing,
+    HoldingForQuietHours { held: Vec<NotificationData> },
+}
+
 pub struct NotificationLayer<Routed> {
     signal_connection: SignalConnection,
+    pub settings: NotificationSettings,
+    admission: ToastAdmission,
     pub live: Vec<Notification<Routed>>,
-    pub held: Vec<NotificationData>,
     next_seq: u64,
     hovered: HoveredToast,
     reply_focus: ReplyFocus,
@@ -174,8 +148,9 @@ impl<Routed> Default for NotificationLayer<Routed> {
     fn default() -> Self {
         Self {
             signal_connection: SignalConnection::Awaiting,
+            settings: NotificationSettings::default(),
+            admission: ToastAdmission::Showing,
             live: Vec::new(),
-            held: Vec::new(),
             next_seq: 0,
             hovered: HoveredToast::Unhovered,
             reply_focus: ReplyFocus::default(),
@@ -186,6 +161,14 @@ impl<Routed> Default for NotificationLayer<Routed> {
 }
 
 impl<Routed: Clone> NotificationLayer<Routed> {
+    #[must_use]
+    pub fn held_count(&self) -> usize {
+        match &self.admission {
+            ToastAdmission::Showing => 0,
+            ToastAdmission::HoldingForQuietHours { held } => held.len(),
+        }
+    }
+
     #[must_use]
     pub fn icon_requests(&self) -> Vec<IconRequest> {
         self.live
@@ -297,7 +280,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
             .map_or_else(Subscription::none, |deadline| {
                 Subscription::run_with(deadline, |&deadline| {
                     stream::once(sleep_until(deadline.into()))
-                        .map(|()| NotificationMessage::ExpiryDue)
+                        .map(|()| NotificationMessage::Lifecycle(ToastLifecycleMessage::ExpiryDue))
                 })
             })
     }

@@ -1,9 +1,9 @@
 use iced::Task;
 pub use sottomano_surfaces::notification_toasts::toast_preferences::ToastArrangement;
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
+    notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
     shell_theme::{indicator_state::IndicatorState, shell_layer_appearance::ShellLayer},
 };
 use sottomano_toml_config::Config;
@@ -25,16 +25,16 @@ use crate::{
 
 pub enum Action {
     Run(Task<OverlaySettingsMessage>),
-    ReflowToasts(Task<OverlaySettingsMessage>),
+    ToggleToastArrangement,
 }
 
 impl From<Action> for MenuUpdate<OverlaySettingsMessage> {
     fn from(action: Action) -> Self {
         match action {
             Action::Run(task) => task.into(),
-            Action::ReflowToasts(task) => {
-                MenuUpdate::from(task).with_request(ShellRequest::ReflowToasts)
-            }
+            Action::ToggleToastArrangement => MenuUpdate::from(ShellRequest::Notification(
+                NotificationMessage::Preference(ToastPreferenceMessage::ToggleToastArrangement),
+            )),
         }
     }
 }
@@ -68,12 +68,10 @@ pub enum OverlaySettingsMessage {
     Expansion(IndicatorGroupExpansionMessage),
     ToggleToastSpatialLayout,
     Appearance(AppearanceMessage),
-    SpatialLayoutLoaded(ToastArrangement),
 }
 
 pub struct OverlaySettingsGroup {
     expansion: IndicatorGroupExpansion,
-    pub toast_arrangement: ToastArrangement,
     pub layer: LayerAppearanceControls,
 }
 
@@ -81,7 +79,6 @@ impl Default for OverlaySettingsGroup {
     fn default() -> Self {
         Self {
             expansion: IndicatorGroupExpansion::default(),
-            toast_arrangement: ToastArrangement::BesideSender,
             layer: LayerAppearanceControls::new(ShellLayer::Overlays),
         }
     }
@@ -89,14 +86,7 @@ impl Default for OverlaySettingsGroup {
 
 impl OverlaySettingsGroup {
     pub fn load() -> Task<OverlaySettingsMessage> {
-        Task::batch([
-            Task::perform(
-                sqlite_singleton_flag::load(ToastArrangement::BesideSender),
-                OverlaySettingsMessage::SpatialLayoutLoaded,
-            ),
-            LayerAppearanceControls::load(ShellLayer::Overlays)
-                .map(OverlaySettingsMessage::Appearance),
-        ])
+        LayerAppearanceControls::load(ShellLayer::Overlays).map(OverlaySettingsMessage::Appearance)
     }
 
     pub fn collapse(&mut self) {
@@ -113,28 +103,19 @@ impl OverlaySettingsGroup {
                 }
                 Action::Run(Task::none())
             }
-            OverlaySettingsMessage::ToggleToastSpatialLayout => {
-                self.toast_arrangement = self.toast_arrangement.toggled();
-                Action::ReflowToasts(logged_failure_task(
-                    "singleton flag: save".to_owned(),
-                    sqlite_singleton_flag::save(self.toast_arrangement),
-                ))
-            }
+            OverlaySettingsMessage::ToggleToastSpatialLayout => Action::ToggleToastArrangement,
             OverlaySettingsMessage::Appearance(msg) => Action::Run(
                 self.layer
                     .update(msg)
                     .map(OverlaySettingsMessage::Appearance),
             ),
-            OverlaySettingsMessage::SpatialLayoutLoaded(toast_arrangement) => {
-                self.toast_arrangement = toast_arrangement;
-                Action::ReflowToasts(Task::none())
-            }
         }
     }
 
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
+        toast_arrangement: ToastArrangement,
     ) -> IndicatorGroupContent<'view> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::OverlaySettings,
@@ -150,28 +131,11 @@ impl OverlaySettingsGroup {
                     .indicators(config, OverlaySettingsMessage::Appearance)
                     .into_iter()
                     .chain([GroupIndicator::toggle(
-                        toast_spatial_layout_toggle(self.toast_arrangement),
+                        toast_spatial_layout_toggle(toast_arrangement),
                         OverlaySettingsMessage::ToggleToastSpatialLayout,
                     )])
                     .collect(),
             ),
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{OverlaySettingsGroup, OverlaySettingsMessage, ToastArrangement};
-
-    #[test]
-    fn a_loaded_spatial_layout_reads_back_unchanged() {
-        let mut overlay_settings_group = OverlaySettingsGroup::default();
-        let _ = overlay_settings_group.update(OverlaySettingsMessage::SpatialLayoutLoaded(
-            ToastArrangement::ScreenCorner,
-        ));
-        assert_eq!(
-            overlay_settings_group.toast_arrangement,
-            ToastArrangement::ScreenCorner
-        );
     }
 }

@@ -16,9 +16,12 @@ use sottomano_toml_config::Config;
 use self::{
     appearance_presets_group::AppearancePresetsGroup,
     compositor_styling_group::CompositorStylingGroup,
-    launcher_settings_group::launcher_settings_group, overlay_settings_group::OverlaySettingsGroup,
-    panel_settings_group::PanelSettingsGroup, screen_edge_group::ScreenEdgeGroup,
-    sidebar_settings_group::SidebarSettingsGroup, tooltip_settings_group::TooltipSettingsGroup,
+    launcher_settings_group::launcher_settings_group,
+    overlay_settings_group::{OverlaySettingsGroup, ToastArrangement},
+    panel_settings_group::PanelSettingsGroup,
+    screen_edge_group::ScreenEdgeGroup,
+    sidebar_settings_group::SidebarSettingsGroup,
+    tooltip_settings_group::TooltipSettingsGroup,
 };
 use crate::{
     group_indicators::indicator_group_content::IndicatorGroupContent,
@@ -71,13 +74,15 @@ impl SettingsMenu {
         window_menu_bar: &'view WindowMenuBar,
         app_launcher_menu: &'view AppLauncherMenu,
         shell_appearance: &ShellAppearance,
+        toast_arrangement: ToastArrangement,
     ) -> Vec<IndicatorGroupContent<'view>> {
         vec![
             self.appearance_presets_group
                 .group_content(shell_appearance),
             self.panel_settings_group.group_content(config),
             self.sidebar_settings_group.group_content(config),
-            self.overlay_settings_group.group_content(config),
+            self.overlay_settings_group
+                .group_content(config, toast_arrangement),
             self.compositor_styling_group.group_content(config),
             self.screen_edge_group.group_content(config),
             group_menus.settings_content(config),

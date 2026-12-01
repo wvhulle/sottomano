@@ -4,7 +4,6 @@ use sottomano_menus::{
     group_indicators::app_window_focus::AppWindowFocus,
     group_menus::group_menu_state::GroupMenuMessage,
     panel_menus::{
-        agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
         appearance_adoption::PresetAdoption,
         menu_routing::{PanelMenusBusRequest, PanelMenusInteraction, PanelMenusMessage},
         menu_update::{MenuUpdate, ShellRequest},
@@ -14,16 +13,13 @@ use sottomano_menus::{
         },
     },
 };
-use sottomano_surfaces::{
-    background_runtime::{
-        background_work::compositor_request,
-        layer_surfaces::{ActivationTokenOutcome, activation_token_request},
-    },
-    notification_toasts::ToastContext,
+use sottomano_surfaces::background_runtime::{
+    background_work::compositor_request,
+    layer_surfaces::{ActivationTokenOutcome, activation_token_request},
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
 use sottomano_system_readings::{
-    blocking_background_work::blocking, desktop_windows_apps::window_edge_placement,
+    blocking_background_work::blocking,
     system_protocol_clients::shell_command_output::blocking::run,
 };
 
@@ -114,23 +110,12 @@ impl DesktopShell {
             }
             ShellRequest::Compositor(request) => compositor_request(request),
             ShellRequest::RequestIcons => self.request_icons(),
-            ShellRequest::ReflowToasts => self.reflow_toasts(),
             ShellRequest::ReservePanelSpace => self.reserve(),
             ShellRequest::DismissMenu => self.dismiss_menu(),
             ShellRequest::SendTrayCommand(command) => {
                 self.send_tray_command_with_activation_token(command)
             }
-            ShellRequest::ReleaseHeldToasts => self
-                .notifications
-                .release_held(&ToastContext::new(
-                    &self.compositor,
-                    self.panel_contents.output_windows.window_processes(),
-                    &self.config,
-                    self.panel_contents.panel_menus.notification_settings(),
-                    QuietPhase::Inactive,
-                    self.clock,
-                ))
-                .map(Message::from),
+            ShellRequest::Notification(notification) => self.update_notification(notification),
         }
     }
 
@@ -173,8 +158,7 @@ impl DesktopShell {
         focus: AppWindowFocus<M>,
         lift: fn(M) -> Message,
     ) -> Task<Message> {
-        let placement = window_edge_placement::Placement::derive(&self.compositor);
-        let Some(window) = placement.window_owned_by(&focus.owner) else {
+        let Some(window) = self.window_placement.window_owned_by(&focus.owner) else {
             tracing::debug!("no single window owned by {:?}", focus.owner);
             return Task::done(lift(focus.unmatched));
         };

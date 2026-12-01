@@ -94,16 +94,10 @@ impl DesktopShell {
             }
             Message::DesktopBus(Err(failure)) => {
                 tracing::error!("desktop buses: {failure}");
-                self.notifications
-                    .show_bus_failure(
-                        &failure,
-                        &self.panel_contents.toast_context(
-                            &self.compositor,
-                            &self.config,
-                            self.clock,
-                        ),
-                    )
-                    .map(Message::from)
+                let failure_toast = self
+                    .notifications
+                    .bus_failure_toast(&failure, self.clock.wall);
+                self.admit_toast(failure_toast)
             }
             Message::ConfiguredWorkspacesRead(Ok(configured)) => {
                 self.configured_workspaces = ConfiguredWorkspaceOrder::Read(configured);

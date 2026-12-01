@@ -1,18 +1,22 @@
-use iced::{Task, window::Id};
+use iced::{Task, time::Instant, window::Id};
 use sottomano_compositor_model::compositor_requests::{CompositorRequest, FocusFollow};
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{Outbound, Residency, close_reason},
     desktop_windows_apps::window_edge_placement::Placement,
 };
+use sottomano_toml_config::Config;
 
-use super::super::{DEFAULT_ACTION, NotificationLayer, ToastContext, toast_lifecycle::ExitPace};
+use super::super::{DEFAULT_ACTION, NotificationLayer, toast_lifecycle::ExitPace};
 use crate::{
     background_runtime::{
         background_work::compositor_request,
         layer_surfaces::{ActivationTokenOutcome, activation_token_request},
     },
     hover_cards::PopupMessage,
-    notification_toasts::{ToastLayerHost, toast_messages::NotificationMessage},
+    notification_toasts::{
+        ToastLayerHost,
+        toast_messages::{NotificationMessage, ToastActivationMessage},
+    },
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
@@ -34,18 +38,18 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             })
     }
 
-    pub(super) fn open_previewed_file(&mut self, id: u32, context: &ToastContext) -> Task<Routed> {
+    pub(super) fn open_previewed_file(
+        &mut self,
+        id: u32,
+        config: &Config,
+        now: Instant,
+    ) -> Task<Routed> {
         let Some(file) = self.previewed_file(id) else {
             return Task::none();
         };
         Task::batch([
             Task::done(Routed::from(PopupMessage::OpenUrl(file))),
-            self.close_all(
-                [id],
-                close_reason::DISMISSED,
-                context.config,
-                context.clock.instant,
-            ),
+            self.close_all([id], close_reason::DISMISSED, config, now),
         ])
     }
 
@@ -59,20 +63,16 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         &mut self,
         id: u32,
         key: &str,
-        context: &ToastContext,
+        placement: &Placement,
+        config: &Config,
+        now: Instant,
         toast_surface_on: &dyn Fn(&str) -> Option<Id>,
     ) -> Task<Routed> {
-        let placement = &context.placement;
         if let Some(routed_message) = self.routed_message_for(id, key) {
             self.snooze_ongoing_toast(id);
             return Task::batch([
                 Task::done(routed_message),
-                self.close_all(
-                    [id],
-                    close_reason::DISMISSED,
-                    context.config,
-                    context.clock.instant,
-                ),
+                self.close_all([id], close_reason::DISMISSED, config, now),
             ]);
         }
         let declares_default_action = self.showing().any(|notif| {
@@ -105,12 +105,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         if survives_action_invocation {
             activation
         } else {
-            activation.chain(self.close_all(
-                [id],
-                close_reason::DISMISSED,
-                context.config,
-                context.clock.instant,
-            ))
+            activation.chain(self.close_all([id], close_reason::DISMISSED, config, now))
         }
     }
 
@@ -125,17 +120,21 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .and_then(|toast| toast.place.assigned_output())
             .and_then(toast_surface_on);
         let Some(toast_surface) = toast_surface else {
-            return Task::done(Routed::from(NotificationMessage::DefaultActivated {
-                id,
-                token: ActivationTokenOutcome::Unavailable,
-            }));
+            return Task::done(Routed::from(NotificationMessage::Activation(
+                ToastActivationMessage::DefaultActivated {
+                    id,
+                    token: ActivationTokenOutcome::Unavailable,
+                },
+            )));
         };
 
         let token_request = activation_token_request(toast_surface);
         Task::batch([
             Task::done(Routed::from(token_request.surface_request)),
             Task::future(token_request.token_arrival).map(move |token| {
-                Routed::from(NotificationMessage::DefaultActivated { id, token })
+                Routed::from(NotificationMessage::Activation(
+                    ToastActivationMessage::DefaultActivated { id, token },
+                ))
             }),
         ])
     }
@@ -144,7 +143,8 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         &mut self,
         id: u32,
         token: ActivationTokenOutcome,
-        context: &ToastContext,
+        config: &Config,
+        now: Instant,
     ) -> Task<Routed> {
         let survives_action_invocation = self
             .showing()
@@ -165,17 +165,12 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         }
 
         outbound.extend(
-            self.withdraw_showing(
-                [id],
-                ExitPace::Dismissed,
-                context.config,
-                context.clock.instant,
-            )
-            .into_iter()
-            .map(|id| Outbound::Closed {
-                id,
-                reason: close_reason::DISMISSED,
-            }),
+            self.withdraw_showing([id], ExitPace::Dismissed, config, now)
+                .into_iter()
+                .map(|id| Outbound::Closed {
+                    id,
+                    reason: close_reason::DISMISSED,
+                }),
         );
         self.emit_in_order(outbound)
     }

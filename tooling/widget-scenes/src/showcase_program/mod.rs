@@ -1,5 +1,6 @@
 use std::{
     borrow::Cow,
+    iter,
     time::{Duration, Instant},
 };
 
@@ -29,7 +30,8 @@ use sottomano_surfaces::{
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
     notification_toasts::{
-        NotificationLayer, NotificationSettings, toast_messages::NotificationMessage,
+        NotificationLayer,
+        toast_messages::{NotificationMessage, ToastPreferenceMessage},
     },
     shell_theme::{
         configured_theme::configured_theme,
@@ -128,7 +130,6 @@ pub struct ShowcaseState {
     scene: &'static Scene,
     config: Config,
     appearance: ShellAppearance,
-    notification_settings: NotificationSettings,
     icon_catalog: IconCatalog,
     desktop_entries: DesktopEntries,
     favicons: Favicons,
@@ -162,16 +163,19 @@ impl ShowcaseState {
         let appearance = recorded_look();
         point_generic_font_families_at(&config.theme);
         let hover_card = HoverCardHost::default();
-        let notification_settings = NotificationSettings {
-            alert_sound: AlertSound::Silent,
-            ..NotificationSettings::default()
-        };
         let group = (scene.group)(clock);
-        let opening_toasts = Task::batch(group.opening_toasts().iter().map(|toast| {
-            Task::done(ShowcaseMessage::Notification(NotificationMessage::Served(
-                Box::new(toast.clone()),
-            )))
-        }));
+        let silenced_alerts = Task::done(ShowcaseMessage::Notification(
+            NotificationMessage::Preference(ToastPreferenceMessage::AlertSoundLoaded(
+                AlertSound::Silent,
+            )),
+        ));
+        let opening_toasts = Task::batch(iter::once(silenced_alerts).chain(
+            group.opening_toasts().iter().map(|toast| {
+                Task::done(ShowcaseMessage::Notification(NotificationMessage::Served(
+                    Box::new(toast.clone()),
+                )))
+            }),
+        ));
         let mut group_menus = GroupMenuState::default();
         if let GroupShown::InMenuPresented { presentation, .. } = &scene.shown {
             let _unsaved_presentation =
@@ -187,7 +191,6 @@ impl ShowcaseState {
             scene,
             config: config.clone(),
             appearance,
-            notification_settings,
             icon_catalog: IconCatalog::default(),
             desktop_entries: DesktopEntries::default(),
             favicons: Favicons::default(),

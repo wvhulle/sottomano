@@ -1,6 +1,9 @@
+mod quiet_hours_holding;
 mod shell_failure_toasts;
 mod shell_notice_serving;
 mod toast_action_invocation;
+mod toast_lifecycle_updates;
+mod toast_preference_updates;
 mod widget_toast_serving;
 
 use corredo::transitions::MotionState;
@@ -10,17 +13,20 @@ use iced::{
     time::Instant,
     window::Id,
 };
+use quiet_hours_holding::hold_while_quiet;
 use sottomano_system_commands::desktop_notifications::{
     alert_sound_policy::ToastSlot, freedesktop_notification_signals::notification_signal_sink,
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{Outbound, Residency, close_reason},
-    desktop_windows_apps::window_edge_placement::Placement,
+    desktop_windows_apps::{
+        terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
+    },
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    DEFAULT_ACTION, HoveredToast, NotificationLayer, SignalConnection, ToastContext,
+    DEFAULT_ACTION, HoveredToast, NotificationLayer, SignalConnection, ToastAdmission,
     toast_card::toast_card_icons::{self, CardIcons},
     toast_chimes::{Chime, arrival_chime, ring_chime},
     toast_lifecycle::{
@@ -31,12 +37,11 @@ use super::{
     toast_placement::{AnchoredWindowFocus, ToastWindow, delegated_sender_window, placement_for},
 };
 use crate::{
-    hover_cards::{HoverCardMessage, PointerPresence, PopupMessage},
+    background_runtime::clock::Clock,
     notification_toasts::{
-        NotificationSettings, ToastLayerHost,
+        ToastLayerHost,
         toast_lifecycle::{FadeState, ToastSender, toast_countdown::CountdownExpiry},
-        toast_messages::NotificationMessage,
-        toast_preferences::QuietPhase,
+        toast_messages::{NotificationMessage, ToastActivationMessage},
     },
 };
 
@@ -63,108 +68,98 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     pub fn update(
         &mut self,
         message: NotificationMessage,
-        context: &ToastContext,
+        placement: &Placement,
+        window_processes: &WindowProcesses,
+        config: &Config,
+        clock: Clock,
         toast_surface_on: &dyn Fn(&str) -> Option<Id>,
     ) -> Task<Routed> {
-        let handled = self.handle(message, context, toast_surface_on);
-        Task::batch([handled, self.release_orphaned_keyboard()])
-    }
-
-    fn handle(
-        &mut self,
-        message: NotificationMessage,
-        context: &ToastContext,
-        toast_surface_on: &dyn Fn(&str) -> Option<Id>,
-    ) -> Task<Routed> {
-        match message {
+        let handled = match message {
             NotificationMessage::Connected(signals) => {
                 self.signal_connection = SignalConnection::Connected(signals);
                 Task::none()
             }
-            NotificationMessage::Served(data) => self.serve(
+            NotificationMessage::Served(data) => self.admit(
                 ToastContent {
                     data: *data,
                     kind: ToastKind::Event {
-                        at: context.clock.wall,
+                        at: clock.wall,
                         source: EventSource::DbusClient,
                     },
                     body_click: BodyClick::DbusDefaultAction,
                 },
-                context,
+                placement,
+                window_processes,
+                config,
+                clock,
             ),
-            NotificationMessage::BodyClicked(id) => {
-                self.activate_action(id, DEFAULT_ACTION, context, toast_surface_on)
+            NotificationMessage::Activation(activation) => {
+                self.update_activation(activation, placement, config, clock, toast_surface_on)
             }
-            NotificationMessage::HoverChanged {
+            NotificationMessage::Lifecycle(lifecycle) => {
+                self.update_lifecycle(lifecycle, config, clock, toast_surface_on)
+            }
+            NotificationMessage::Preference(preference) => {
+                self.update_preference(preference, placement, config)
+            }
+            NotificationMessage::QuietPhaseChanged(quiet_phase) => {
+                self.change_quiet_phase(quiet_phase, placement, window_processes, config, clock)
+            }
+        };
+        Task::batch([handled, self.release_orphaned_keyboard()])
+    }
+
+    fn update_activation(
+        &mut self,
+        message: ToastActivationMessage,
+        placement: &Placement,
+        config: &Config,
+        clock: Clock,
+        toast_surface_on: &dyn Fn(&str) -> Option<Id>,
+    ) -> Task<Routed> {
+        match message {
+            ToastActivationMessage::BodyClicked(id) => self.activate_action(
                 id,
-                pointer_presence,
-            } => {
-                match pointer_presence {
-                    PointerPresence::PointedAt => self.hovered = HoveredToast::Hovered(id),
-                    PointerPresence::NotPointedAt if self.hovered == HoveredToast::Hovered(id) => {
-                        self.hovered = HoveredToast::Unhovered;
-                    }
-                    PointerPresence::NotPointedAt => {}
-                }
-                self.sync_countdowns(context.clock.instant);
-                Task::none()
+                DEFAULT_ACTION,
+                placement,
+                config,
+                clock.instant,
+                toast_surface_on,
+            ),
+            ToastActivationMessage::ActionClicked { id, key } => {
+                self.activate_action(id, &key, placement, config, clock.instant, toast_surface_on)
             }
-            NotificationMessage::Dismiss(id) => {
-                self.snooze_ongoing_toast(id);
-                self.close_all(
-                    [id],
-                    close_reason::DISMISSED,
-                    context.config,
-                    context.clock.instant,
-                )
+            ToastActivationMessage::DefaultActivated { id, token } => {
+                self.invoke_default(id, token, config, clock.instant)
             }
-            NotificationMessage::ActionClicked { id, key } => {
-                self.activate_action(id, &key, context, toast_surface_on)
-            }
-            NotificationMessage::DefaultActivated { id, token } => {
-                self.invoke_default(id, token, context)
-            }
-            NotificationMessage::CloseRequested(id) => Task::batch([
-                self.drop_held(id),
-                self.close_all(
-                    [id],
-                    close_reason::CLOSED_BY_CALL,
-                    context.config,
-                    context.clock.instant,
-                ),
-            ]),
-            NotificationMessage::ExpiryDue => self.expire(context),
-            NotificationMessage::Reply { id, message } => {
-                self.update_reply(id, message, toast_surface_on, context)
-            }
-            NotificationMessage::OpenFile(id) => self.open_previewed_file(id, context),
-            NotificationMessage::CopyFilePath(id) => self.copy_previewed_file_path(id),
-            NotificationMessage::CardsSettled { toast_ids } => self
-                .ring_settled_chimes(&toast_ids, &context.config.notification_toasts.sound_theme),
-            NotificationMessage::CardsLaidOut {
-                output,
-                toast_cards,
-            } => Task::done(Routed::from(PopupMessage::HoverCard(
-                HoverCardMessage::ToastCardsLaidOut {
-                    output,
-                    toast_cards,
-                },
-            ))),
         }
     }
 
-    fn serve(&mut self, toast: ToastContent<Routed>, context: &ToastContext) -> Task<Routed> {
-        let ToastContext {
-            placement,
-            window_processes,
-            config,
-            notifications,
-            quiet_phase,
-            clock,
-        } = context;
-        if *quiet_phase == QuietPhase::Active {
-            return self.hold_while_quiet(toast);
+    pub fn admit(
+        &mut self,
+        toast: ToastContent<Routed>,
+        placement: &Placement,
+        window_processes: &WindowProcesses,
+        config: &Config,
+        clock: Clock,
+    ) -> Task<Routed> {
+        match &mut self.admission {
+            ToastAdmission::Showing => self.show(toast, placement, window_processes, config, clock),
+            ToastAdmission::HoldingForQuietHours { held } => {
+                hold_while_quiet(held, &self.signal_connection, toast)
+            }
         }
+    }
+
+    pub(super) fn show(
+        &mut self,
+        toast: ToastContent<Routed>,
+        placement: &Placement,
+        window_processes: &WindowProcesses,
+        config: &Config,
+        clock: Clock,
+    ) -> Task<Routed> {
+        let settings = self.settings;
         let data = &toast.data;
         let id = data.id;
         let mut tasks = Vec::new();
@@ -192,7 +187,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             now,
         );
         let window = ToastWindow::resolve(data, placement, window_processes);
-        let place = placement_for(window, placement, *notifications, config);
+        let place = placement_for(window, placement, settings, config);
         let stacked_predecessors = self.stacked_predecessors(data);
         let toast_slot = self
             .showing()
@@ -202,7 +197,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .map_or(ToastSlot::Vacant, |shown_severity| ToastSlot::Occupied {
                 shown_severity,
             });
-        let chime = arrival_chime(data, toast_slot, notifications.alert_sound);
+        let chime = arrival_chime(data, toast_slot, settings.alert_sound);
         tasks.push(self.close_all(
             stacked_predecessors,
             close_reason::UNDEFINED,
@@ -250,7 +245,6 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         &mut self,
         placement: &Placement,
         config: &Config,
-        notifications: NotificationSettings,
         now: Instant,
     ) -> Task<Routed> {
         let stale: Vec<u32> = self
@@ -279,7 +273,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .collect();
         let closed = self.close_all(stale, close_reason::UNDEFINED, config, now);
         let dismissed = self.close_all(returned_to, close_reason::DISMISSED, config, now);
-        self.reposition(placement, config, notifications);
+        self.reposition(placement, config);
         Task::batch([closed, dismissed, self.release_orphaned_keyboard()])
     }
 
@@ -288,8 +282,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .retain(|toast| toast.fade_state(now) == FadeState::Visible);
     }
 
-    fn expire(&mut self, context: &ToastContext) -> Task<Routed> {
-        let now = context.clock.instant;
+    pub(super) fn expire(&mut self, config: &Config, now: Instant) -> Task<Routed> {
         let expired: Vec<u32> = self
             .showing()
             .filter(|notification| {
@@ -297,7 +290,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             })
             .map(|notification| notification.data.id)
             .collect();
-        let closed = self.close_all(expired, close_reason::EXPIRED, context.config, now);
+        let closed = self.close_all(expired, close_reason::EXPIRED, config, now);
         self.prune(now);
         closed
     }
@@ -334,7 +327,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         closing
     }
 
-    fn close_all(
+    pub(super) fn close_all(
         &mut self,
         candidates: impl IntoIterator<Item = u32>,
         reason: u32,
@@ -359,25 +352,28 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     }
 
     pub(super) fn emit_in_order(&self, outbound: Vec<Outbound>) -> Task<Routed> {
-        match &self.signal_connection {
-            SignalConnection::Connected(signals) if !outbound.is_empty() => Task::future(
-                stream::iter(outbound)
-                    .map(Ok)
-                    .forward(notification_signal_sink(signals.clone())),
-            )
-            .discard(),
-            _ => Task::none(),
-        }
+        emit_signals_in_order(&self.signal_connection, outbound)
     }
 
-    fn reposition(
-        &mut self,
-        placement: &Placement,
-        config: &Config,
-        notifications: NotificationSettings,
-    ) {
+    pub(super) fn reposition(&mut self, placement: &Placement, config: &Config) {
+        let settings = self.settings;
         self.live.iter_mut().for_each(|notif| {
-            notif.place = placement_for(notif.place.window, placement, notifications, config);
+            notif.place = placement_for(notif.place.window, placement, settings, config);
         });
+    }
+}
+
+pub(super) fn emit_signals_in_order<Routed: Send + 'static>(
+    signal_connection: &SignalConnection,
+    outbound: Vec<Outbound>,
+) -> Task<Routed> {
+    match signal_connection {
+        SignalConnection::Connected(signals) if !outbound.is_empty() => Task::future(
+            stream::iter(outbound)
+                .map(Ok)
+                .forward(notification_signal_sink(signals.clone())),
+        )
+        .discard(),
+        _ => Task::none(),
     }
 }

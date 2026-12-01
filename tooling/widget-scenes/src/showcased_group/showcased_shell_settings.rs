@@ -7,6 +7,7 @@ use sottomano_menus::{
         sidebar_settings_group::SidebarSettingsGroup,
     },
 };
+use sottomano_surfaces::notification_toasts::NotificationSettings;
 use sottomano_toml_config::Config;
 
 pub struct ShowcasedShellSettings {
@@ -25,7 +26,8 @@ impl ShowcasedShellSettings {
         vec![
             self.panels.group_content(config),
             self.sidebar.group_content(config),
-            self.overlays.group_content(config),
+            self.overlays
+                .group_content(config, NotificationSettings::default().toast_arrangement),
             self.compositor_styling.group_content(config),
             self.menus.settings_content(config),
         ]

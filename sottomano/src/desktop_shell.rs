@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
     notification_toasts::{
-        NotificationLayer, ToastSurfaceStyle,
+        NotificationLayer, NotificationSettings, ToastSurfaceStyle,
         typing_under_cards::{CardBackgroundFade, TypingUnderCards},
     },
     shell_theme::{
@@ -35,7 +35,8 @@ use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         app_launch_history::LaunchTracker, configured_workspace_order::ConfiguredWorkspaces,
-        desktop_entries::DesktopEntries, desktop_entry_changes, workspace_window_snapshot,
+        desktop_entries::DesktopEntries, desktop_entry_changes, window_edge_placement::Placement,
+        workspace_window_snapshot,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
@@ -108,6 +109,7 @@ pub struct DesktopShell {
     pub launch_tracker: LaunchTracker,
     pub compositor: CompositorWindowState,
     pub window_snapshot: workspace_window_snapshot::Snapshot,
+    pub window_placement: Placement,
     pub outputs: HashMap<String, compositor_output_facts::OutputInfo>,
     pub surfaces: BTreeMap<Id, Surface>,
     pub backdrops: BTreeMap<Id, Position>,
@@ -145,6 +147,7 @@ impl DesktopShell {
             launch_tracker: LaunchTracker::default(),
             compositor: CompositorWindowState::default(),
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
+            window_placement: Placement::derive(&CompositorWindowState::default()),
             outputs: HashMap::new(),
             surfaces: BTreeMap::new(),
             backdrops: BTreeMap::new(),
@@ -177,6 +180,7 @@ impl DesktopShell {
             Task::perform(desktop_entry_changes::load(), Message::DesktopEntriesLoaded),
             Task::perform(sqlite_app_launches::load(), Message::TrackerLoaded),
             shell.panel_contents.load(clock),
+            NotificationSettings::load().map(Message::from),
             shell.read_configured_workspace_order(),
             report_missing_compositor(),
             query_outputs(),
@@ -277,9 +281,10 @@ impl DesktopShell {
         self.notifications
             .show_widget_toasts(
                 toast_requests,
-                &self
-                    .panel_contents
-                    .toast_context(&self.compositor, &self.config, self.clock),
+                &self.window_placement,
+                self.panel_contents.output_windows.window_processes(),
+                &self.config,
+                self.clock,
             )
             .map(Message::from)
     }

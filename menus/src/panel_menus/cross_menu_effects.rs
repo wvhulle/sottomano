@@ -1,5 +1,7 @@
 use iced::Task;
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, notification_toasts::toast_messages::NotificationMessage,
+};
 use sottomano_system_readings::login_session_presence::focus_time_ledger::ScreenEdge;
 use sottomano_toml_config::Config;
 
@@ -16,18 +18,18 @@ impl PanelMenus {
         &mut self,
         change: QuietChange,
     ) -> MenuUpdate<PanelMenusMessage> {
-        match change {
-            QuietChange::Unchanged => Task::none().into(),
-            QuietChange::ScreenOffAfter(timeout) => {
-                self.override_screen_off(ScreenOffOverride::QuietHours(timeout))
+        let screen_off_override = match change {
+            QuietChange::Unchanged => return Task::none().into(),
+            QuietChange::ScreenOffAfter(timeout) => ScreenOffOverride::QuietHours(timeout),
+            QuietChange::ScreenOffFollowsIdleTimer | QuietChange::Ended => {
+                ScreenOffOverride::FollowsSlider
             }
-            QuietChange::ScreenOffFollowsIdleTimer => {
-                self.override_screen_off(ScreenOffOverride::FollowsSlider)
-            }
-            QuietChange::Ended => self
-                .override_screen_off(ScreenOffOverride::FollowsSlider)
-                .with_request(ShellRequest::ReleaseHeldToasts),
-        }
+        };
+        let quiet_phase = self.agenda.quiet_schedule_group.phase;
+        self.override_screen_off(screen_off_override)
+            .with_request(ShellRequest::Notification(
+                NotificationMessage::QuietPhaseChanged(quiet_phase),
+            ))
     }
 
     fn override_screen_off(

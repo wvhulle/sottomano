@@ -77,28 +77,20 @@ impl DesktopShell {
         watch_failure: &ChangeWatchFailure,
     ) -> Task<Message> {
         tracing::warn!("change watch: {watch_failure}");
-        self.notifications
-            .show_change_watch_failure(
-                stopped_watch,
-                watch_failure,
-                &self
-                    .panel_contents
-                    .toast_context(&self.compositor, &self.config, self.clock),
-            )
-            .map(Message::from)
+        let failure_toast = self.notifications.change_watch_failure_toast(
+            stopped_watch,
+            watch_failure,
+            self.clock.wall,
+        );
+        self.admit_toast(failure_toast)
     }
 
     pub(crate) fn reject_config(&mut self, error: &LoadError) -> Task<Message> {
         let path = &self.config_file.path;
         tracing::warn!("invalid configuration {}: {error}", path.display());
-        self.notifications
-            .show_config_error(
-                path,
-                error,
-                &self
-                    .panel_contents
-                    .toast_context(&self.compositor, &self.config, self.clock),
-            )
-            .map(Message::from)
+        let config_error_toast =
+            self.notifications
+                .config_error_toast(path, error, self.clock.wall);
+        self.admit_toast(config_error_toast)
     }
 }

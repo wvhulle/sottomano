@@ -1,4 +1,4 @@
-use std::{borrow::Cow, path::Path};
+use std::{borrow::Cow, path::Path, time::SystemTime};
 
 use iced::{Task, time::Instant};
 use maud::html;
@@ -10,7 +10,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, LoadError, severity::Severity};
 
 use super::{
-    super::{NotificationLayer, ToastContext, toast_lifecycle::ToastContent},
+    super::{NotificationLayer, toast_lifecycle::ToastContent},
     StoppedChangeWatch,
 };
 use crate::{
@@ -22,37 +22,38 @@ use crate::{
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
-    pub fn show_config_error(
-        &mut self,
+    #[must_use]
+    pub fn config_error_toast(
+        &self,
         path: &Path,
         error: &LoadError,
-        context: &ToastContext,
-    ) -> Task<Routed> {
+        raised_at: SystemTime,
+    ) -> ToastContent<Routed> {
         let body = html! {
             (error.message())
             @if let Some(line) = error.offending_line() {
                 pre { (line.number) " " (line.before) u { (line.offending) } (line.after) }
             }
         };
-        self.serve_ongoing(
+        self.ongoing_content(
             OngoingToast::new(
                 "Configuration".into(),
                 OngoingKey::ConfigFile,
                 Severity::Critical,
                 Cow::Owned(format!("Invalid configuration in {}", path.display())),
-                context.clock.wall,
+                raised_at,
                 Routed::from(PopupMessage::OpenUrl(path.display().to_string())),
             )
             .with_body(body),
-            context,
         )
     }
 
-    pub fn show_compositor_failure(
-        &mut self,
+    #[must_use]
+    pub fn compositor_failure_toast(
+        &self,
         failure: &CompositorRequestFailure,
-        context: &ToastContext,
-    ) -> Task<Routed> {
+        raised_at: SystemTime,
+    ) -> ToastContent<Routed> {
         let toast_id = self.fresh_shell_toast_id();
         let data = NotificationData {
             severity: Severity::Warning,
@@ -62,21 +63,19 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             })),
             ..NotificationData::shell_notification(toast_id, failure.summary())
         };
-        self.serve(
-            ToastContent::shell_failure(
-                data,
-                Routed::from(PopupMessage::CopyText(failure.to_string())),
-                context.clock.wall,
-            ),
-            context,
+        ToastContent::shell_failure(
+            data,
+            Routed::from(PopupMessage::CopyText(failure.to_string())),
+            raised_at,
         )
     }
 
-    pub fn show_bus_failure(
-        &mut self,
+    #[must_use]
+    pub fn bus_failure_toast(
+        &self,
         failure: &zbus::Error,
-        context: &ToastContext,
-    ) -> Task<Routed> {
+        raised_at: SystemTime,
+    ) -> ToastContent<Routed> {
         let toast_id = self.fresh_shell_toast_id();
         let data = NotificationData {
             severity: Severity::Critical,
@@ -86,22 +85,20 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             })),
             ..NotificationData::shell_notification(toast_id, "Could not connect to the D-Bus buses")
         };
-        self.serve(
-            ToastContent::shell_failure(
-                data,
-                Routed::from(PopupMessage::CopyText(failure.to_string())),
-                context.clock.wall,
-            ),
-            context,
+        ToastContent::shell_failure(
+            data,
+            Routed::from(PopupMessage::CopyText(failure.to_string())),
+            raised_at,
         )
     }
 
-    pub fn show_change_watch_failure(
-        &mut self,
+    #[must_use]
+    pub fn change_watch_failure_toast(
+        &self,
         stopped_watch: StoppedChangeWatch,
         failure: &ChangeWatchFailure,
-        context: &ToastContext,
-    ) -> Task<Routed> {
+        raised_at: SystemTime,
+    ) -> ToastContent<Routed> {
         let toast_id = self.fresh_shell_toast_id();
         let data = NotificationData {
             severity: Severity::Warning,
@@ -111,13 +108,10 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             })),
             ..NotificationData::shell_notification(toast_id, "A change watch stopped")
         };
-        self.serve(
-            ToastContent::shell_failure(
-                data,
-                Routed::from(PopupMessage::CopyText(failure.to_string())),
-                context.clock.wall,
-            ),
-            context,
+        ToastContent::shell_failure(
+            data,
+            Routed::from(PopupMessage::CopyText(failure.to_string())),
+            raised_at,
         )
     }
 

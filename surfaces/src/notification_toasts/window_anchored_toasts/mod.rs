@@ -29,7 +29,8 @@ use super::{
 use crate::{
     desktop_panels::region_reporter::{PointerInput, RegionRoles},
     notification_toasts::{
-        toast_messages::NotificationMessage, typing_under_cards::CardBackgroundFade,
+        toast_messages::{NotificationMessage, ToastLifecycleMessage},
+        typing_under_cards::CardBackgroundFade,
     },
     shell_theme::shell_layer_appearance::LayerAppearance,
 };
@@ -303,10 +304,12 @@ impl Widget<NotificationMessage, iced::Theme, iced::Renderer> for WindowAnchored
         let laid_out_cards: Vec<Rectangle> = card_rects(layout).collect();
         if state.published_cards != laid_out_cards {
             state.published_cards.clone_from(&laid_out_cards);
-            shell.publish(NotificationMessage::CardsLaidOut {
-                output: self.output.clone(),
-                toast_cards: laid_out_cards,
-            });
+            shell.publish(NotificationMessage::Lifecycle(
+                ToastLifecycleMessage::CardsLaidOut {
+                    output: self.output.clone(),
+                    toast_cards: laid_out_cards,
+                },
+            ));
         }
         state
             .reported_settled_ids
@@ -321,9 +324,11 @@ impl Widget<NotificationMessage, iced::Theme, iced::Renderer> for WindowAnchored
             .reported_settled_ids
             .extend_from_slice(&newly_settled_ids);
         if !newly_settled_ids.is_empty() {
-            shell.publish(NotificationMessage::CardsSettled {
-                toast_ids: newly_settled_ids,
-            });
+            shell.publish(NotificationMessage::Lifecycle(
+                ToastLifecycleMessage::CardsSettled {
+                    toast_ids: newly_settled_ids,
+                },
+            ));
         }
         if state.last_redraw == LastRedraw::RedrawnAt(*frame) {
             shell.request_redraw();

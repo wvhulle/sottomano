@@ -1,7 +1,7 @@
 use sottomano_surfaces::glyph_icons::phosphor::{Phosphor, Weight};
 pub use sottomano_surfaces::notification_toasts::toast_preferences::AlertSound;
 
-use super::{NotificationGroup, NotificationGroupMessage};
+use super::NotificationGroupMessage;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
@@ -31,11 +31,9 @@ fn sound_toggle(alert_sound: AlertSound) -> IconToggle {
     )
 }
 
-impl NotificationGroup {
-    pub(super) fn alert_sound_row(&self) -> GroupIndicator<'_> {
-        GroupIndicator::toggle(
-            sound_toggle(self.alert_sound),
-            NotificationGroupMessage::ToggleSound,
-        )
-    }
+pub(super) fn alert_sound_row<'view>(alert_sound: AlertSound) -> GroupIndicator<'view> {
+    GroupIndicator::toggle(
+        sound_toggle(alert_sound),
+        NotificationGroupMessage::ToggleSound,
+    )
 }

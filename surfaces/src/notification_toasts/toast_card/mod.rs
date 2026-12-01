@@ -23,7 +23,8 @@ use crate::{
     icon_catalog::drawable_icon_catalog::IconCatalog,
     localized_text::localized_durations::relative_moment_text,
     notification_toasts::{
-        toast_messages::NotificationMessage, typing_under_cards::CardBackgroundFade,
+        toast_messages::{NotificationMessage, ToastActivationMessage, ToastLifecycleMessage},
+        typing_under_cards::CardBackgroundFade,
     },
     shell_theme::{
         shell_layer_appearance::LayerAppearance,
@@ -143,16 +144,24 @@ impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
         let backdropped_card = ToastCardBackdrop::new(framed_card, style, card.background_fade);
 
         mouse_area(backdropped_card)
-            .on_enter(NotificationMessage::HoverChanged {
-                id,
-                pointer_presence: PointerPresence::PointedAt,
-            })
-            .on_exit(NotificationMessage::HoverChanged {
-                id,
-                pointer_presence: PointerPresence::NotPointedAt,
-            })
-            .on_press(NotificationMessage::BodyClicked(id))
-            .on_right_press(NotificationMessage::Dismiss(id))
+            .on_enter(NotificationMessage::Lifecycle(
+                ToastLifecycleMessage::HoverChanged {
+                    id,
+                    pointer_presence: PointerPresence::PointedAt,
+                },
+            ))
+            .on_exit(NotificationMessage::Lifecycle(
+                ToastLifecycleMessage::HoverChanged {
+                    id,
+                    pointer_presence: PointerPresence::NotPointedAt,
+                },
+            ))
+            .on_press(NotificationMessage::Activation(
+                ToastActivationMessage::BodyClicked(id),
+            ))
+            .on_right_press(NotificationMessage::Lifecycle(
+                ToastLifecycleMessage::Dismiss(id),
+            ))
             .into()
     }
 }

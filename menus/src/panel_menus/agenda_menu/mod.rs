@@ -14,7 +14,10 @@ use self::{
     caldav_group::CaldavGroup,
     clock_group::ClockGroup,
     location_group::LocationGroup,
-    notification_group::{NotificationGroup, pending_notifications_indicator::NotificationStatus},
+    notification_group::{
+        NotificationGroup, alert_sound_indicator::AlertSound,
+        pending_notifications_indicator::NotificationStatus,
+    },
     quiet_schedule_group::QuietScheduleGroup,
     session_focus_group::SessionFocusGroup,
     weather_group::WeatherGroup,
@@ -63,6 +66,7 @@ impl AgendaMenu {
         &'view self,
         config: &'view Config,
         notification_status: NotificationStatus,
+        alert_sound: AlertSound,
         clock: Clock,
     ) -> Vec<IndicatorGroupContent<'view>> {
         let locale = config.calendar.locale;
@@ -74,8 +78,11 @@ impl AgendaMenu {
             self.weather_group.group_content(config, clock),
             self.location_group.group_content(),
             self.quiet_schedule_group.group_content(config),
-            self.notification_group
-                .group_content(notification_status, &self.quiet_schedule_group),
+            self.notification_group.group_content(
+                notification_status,
+                alert_sound,
+                &self.quiet_schedule_group,
+            ),
             self.session_focus_group.group_content(config, clock),
         ]
     }

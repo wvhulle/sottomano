@@ -13,10 +13,7 @@ use sottomano_menus::{
         group_menu_view::{GroupMenuView, InspectionCard},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
-    panel_menus::{
-        agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
-        app_launcher_menu::AppLauncherMessage,
-    },
+    panel_menus::app_launcher_menu::AppLauncherMessage,
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
@@ -28,12 +25,15 @@ use sottomano_surfaces::{
     },
     icon_catalog::window_icons::WindowAssets,
     notification_toasts::{
-        ToastContext, ToastSurfaceStyle, toast_messages::NotificationMessage,
+        ToastSurfaceStyle,
+        toast_messages::{NotificationMessage, ToastLifecycleMessage},
         typing_under_cards::CardBackgroundFade,
     },
     shell_theme::shell_layer_appearance::ShellLayer,
 };
-use sottomano_system_readings::desktop_windows_apps::terminal_emulator_windows::WindowProcesses;
+use sottomano_system_readings::desktop_windows_apps::{
+    terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
+};
 use sottomano_toml_config::screen_edges::Position;
 
 use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};
@@ -200,7 +200,7 @@ impl ShowcaseState {
             .is_some_and(|due| due <= clock.instant)
         {
             tasks.push(self.route_message(ShowcaseMessage::Notification(
-                NotificationMessage::ExpiryDue,
+                NotificationMessage::Lifecycle(ToastLifecycleMessage::ExpiryDue),
             )));
         }
         Task::batch(tasks)
@@ -227,16 +227,16 @@ impl ShowcaseState {
         message: NotificationMessage,
     ) -> Task<ShowcaseMessage> {
         let unplaced = CompositorWindowState::default();
-        let context = ToastContext::new(
-            self.group.compositor().unwrap_or(&unplaced),
-            &WindowProcesses::default(),
-            &self.config,
-            self.notification_settings,
-            QuietPhase::Inactive,
-            self.clock,
-        );
+        let window_placement = Placement::derive(self.group.compositor().unwrap_or(&unplaced));
         self.notifications
-            .update(message, &context, &|_| None)
+            .update(
+                message,
+                &window_placement,
+                &WindowProcesses::default(),
+                &self.config,
+                self.clock,
+                &|_| None,
+            )
             .map(ShowcaseMessage::from)
     }
 

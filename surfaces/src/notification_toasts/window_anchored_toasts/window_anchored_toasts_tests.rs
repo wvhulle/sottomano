@@ -15,7 +15,7 @@ use super::WindowAnchoredToasts;
 use crate::{
     background_runtime::clock::Clock,
     notification_toasts::{
-        toast_messages::NotificationMessage,
+        toast_messages::{NotificationMessage, ToastLifecycleMessage},
         toast_placement::{AnchoredToast, ToastAnchor},
         typing_under_cards::CardBackgroundFade,
     },
@@ -52,7 +52,10 @@ fn unchanged_card_bounds_are_published_once() {
     let published_card_counts: Vec<usize> = simulator
         .into_messages()
         .filter_map(|message| match message {
-            NotificationMessage::CardsLaidOut { toast_cards, .. } => Some(toast_cards.len()),
+            NotificationMessage::Lifecycle(ToastLifecycleMessage::CardsLaidOut {
+                toast_cards,
+                ..
+            }) => Some(toast_cards.len()),
             _ => None,
         })
         .collect();
@@ -89,7 +92,9 @@ fn a_settled_card_is_reported_once_across_frames() {
     let settled_reports: Vec<Vec<u32>> = simulator
         .into_messages()
         .filter_map(|message| match message {
-            NotificationMessage::CardsSettled { toast_ids } => Some(toast_ids),
+            NotificationMessage::Lifecycle(ToastLifecycleMessage::CardsSettled { toast_ids }) => {
+                Some(toast_ids)
+            }
             _ => None,
         })
         .collect();
@@ -125,7 +130,12 @@ fn a_card_still_appearing_is_not_reported_settled() {
     }));
     let settled_report_count = simulator
         .into_messages()
-        .filter(|message| matches!(message, NotificationMessage::CardsSettled { .. }))
+        .filter(|message| {
+            matches!(
+                message,
+                NotificationMessage::Lifecycle(ToastLifecycleMessage::CardsSettled { .. })
+            )
+        })
         .count();
     assert_eq!(settled_report_count, 0);
 }

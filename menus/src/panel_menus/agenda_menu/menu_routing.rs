@@ -1,6 +1,8 @@
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_identity::IndicatorGroupFamily,
+    notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
@@ -11,7 +13,7 @@ use super::{
     clock_group::{ClockInteraction, ClockMessage},
     location_group::{LocationInteraction, LocationMessage},
     notification_group,
-    notification_group::{NotificationGroup, NotificationGroupMessage},
+    notification_group::NotificationGroupMessage,
     quiet_schedule_group::{QuietChange, QuietScheduleGroup, QuietScheduleMessage, QuietUpdate},
     session_focus_group::{SessionFocusGroup, SessionFocusMessage},
     weather_group::{WeatherBusRequest, WeatherInteraction, WeatherMessage},
@@ -22,7 +24,10 @@ use crate::{
         indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::PanelMenusInteraction,
+        menu_update::{MenuUpdate, ShellRequest},
+    },
 };
 
 #[derive(Debug)]
@@ -77,6 +82,11 @@ impl AgendaMenu {
                     notification_group::Action::Run(task) => {
                         MenuUpdate::from(task.map(AgendaMenuMessage::NotificationGroup))
                     }
+                    notification_group::Action::ToggleAlertSound => MenuUpdate::from(
+                        ShellRequest::Notification(NotificationMessage::Preference(
+                            ToastPreferenceMessage::ToggleAlertSound,
+                        )),
+                    ),
                     notification_group::Action::ToggleDoNotDisturb => self.update(
                         AgendaMenuMessage::QuietSchedule(QuietScheduleMessage::ToggleQuietNow),
                         clock,
@@ -144,7 +154,6 @@ impl AgendaMenu {
     pub fn load(&self, clock: Clock) -> Task<AgendaMenuMessage> {
         Task::batch([
             SessionFocusGroup::load(clock).map(AgendaMenuMessage::SessionFocus),
-            NotificationGroup::load().map(AgendaMenuMessage::NotificationGroup),
             QuietScheduleGroup::load().map(AgendaMenuMessage::QuietSchedule),
         ])
     }

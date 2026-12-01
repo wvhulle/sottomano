@@ -1,5 +1,6 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
+use sottomano_surfaces::notification_toasts::toast_messages::NotificationMessage;
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
 
 use crate::group_indicators::{
@@ -11,10 +12,9 @@ pub enum ShellRequest<Message> {
     FocusAppWindow(AppWindowFocus<Message>),
     Compositor(CompositorRequest),
     RequestIcons,
-    ReflowToasts,
     ReservePanelSpace,
     DismissMenu,
-    ReleaseHeldToasts,
+    Notification(NotificationMessage),
     SendTrayCommand(TrayCommand),
 }
 
@@ -27,10 +27,9 @@ impl<Message> ShellRequest<Message> {
             }),
             ShellRequest::Compositor(request) => ShellRequest::Compositor(request),
             ShellRequest::RequestIcons => ShellRequest::RequestIcons,
-            ShellRequest::ReflowToasts => ShellRequest::ReflowToasts,
             ShellRequest::ReservePanelSpace => ShellRequest::ReservePanelSpace,
             ShellRequest::DismissMenu => ShellRequest::DismissMenu,
-            ShellRequest::ReleaseHeldToasts => ShellRequest::ReleaseHeldToasts,
+            ShellRequest::Notification(notification) => ShellRequest::Notification(notification),
             ShellRequest::SendTrayCommand(command) => ShellRequest::SendTrayCommand(command),
         }
     }

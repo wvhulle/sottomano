@@ -12,7 +12,9 @@ use sottomano_toml_config::severity::Severity;
 
 use super::{FamilyShades, ToastCard, family_shades};
 use crate::{
-    notification_toasts::toast_messages::{NotificationMessage, ReplyMessage},
+    notification_toasts::toast_messages::{
+        NotificationMessage, ReplyMessage, ToastActivationMessage, ToastLifecycleMessage,
+    },
     shell_theme::{
         stroke_metrics::OUTLINE_WIDTH_PX,
         themed_text::{panel_text, resolved_font_faces},
@@ -44,10 +46,10 @@ impl<Routed> ToastCard<'_, Routed> {
         let app_buttons = button_actions.iter().map(|action| {
             self.action_button(
                 action.label.clone(),
-                NotificationMessage::ActionClicked {
+                NotificationMessage::Activation(ToastActivationMessage::ActionClicked {
                     id,
                     key: action.key.clone(),
-                },
+                }),
                 action_family(palette, action.tint),
             )
         });
@@ -56,12 +58,12 @@ impl<Routed> ToastCard<'_, Routed> {
                 [
                     self.action_button(
                         "Open".to_owned(),
-                        NotificationMessage::OpenFile(id),
+                        NotificationMessage::Lifecycle(ToastLifecycleMessage::OpenFile(id)),
                         proceed,
                     ),
                     self.action_button(
                         "Copy path".to_owned(),
-                        NotificationMessage::CopyFilePath(id),
+                        NotificationMessage::Lifecycle(ToastLifecycleMessage::CopyFilePath(id)),
                         proceed,
                     ),
                 ]
@@ -81,7 +83,9 @@ impl<Routed> ToastCard<'_, Routed> {
         let id = self.notif.data.id;
         let font = &self.config.theme.font;
         let radius = self.overlay_appearance.frame.corner_radius_px;
-        let reply = move |message| NotificationMessage::Reply { id, message };
+        let reply = move |message| {
+            NotificationMessage::Lifecycle(ToastLifecycleMessage::Reply { id, message })
+        };
         let family = self.urgency_family();
         let field = text_input(placeholder, &self.notif.reply_draft)
             .font(resolved_font_faces(font).regular)

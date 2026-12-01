@@ -27,6 +27,7 @@ use sottomano_system_readings::{
         configured_workspace_order::ConfiguredWorkspaces,
         desktop_entry_app_catalog::{LaunchableApp, open_windows_by_app},
         focused_window_menu_bar::FocusedWindowIdentity,
+        window_edge_placement::Placement,
         workspace_window_snapshot,
     },
     theme_icons::icon_requests::{app_icon_request, window_icon_requests},
@@ -52,14 +53,10 @@ impl DesktopShell {
     ) -> Task<Message> {
         tracing::warn!("{failure}");
         self.derive_window_snapshot();
-        self.notifications
-            .show_compositor_failure(
-                failure,
-                &self
-                    .panel_contents
-                    .toast_context(&self.compositor, &self.config, self.clock),
-            )
-            .map(Message::from)
+        let failure_toast = self
+            .notifications
+            .compositor_failure_toast(failure, self.clock.wall);
+        self.admit_toast(failure_toast)
     }
 
     pub(crate) fn read_configured_workspace_order(&self) -> Task<Message> {
@@ -80,6 +77,7 @@ impl DesktopShell {
         let windows_changed = changed(CompositorChange::Windows);
         let workspaces_changed = changed(CompositorChange::Workspaces);
         self.compositor = update.state;
+        self.window_placement = Placement::derive(&self.compositor);
         let mut tasks: Vec<Task<Message>> = self
             .launch_tracker
             .observe(&self.compositor)
