@@ -1,0 +1,43 @@
+when:
+  - repo: wvhulle/sottomano
+    event: [push, manual]
+    branch: main
+
+labels:
+  host: ryzen
+  kvm: "true"
+
+depends_on:
+  - checks
+
+variables:
+  - &nix_config
+    NIX_CONFIG: |
+      experimental-features = nix-command flakes
+      extra-system-features = kvm nixos-test
+      max-jobs = 1
+      accept-flake-config = true
+
+steps:
+  - name: require-kvm
+    image: nixos/nix:latest
+    commands:
+      - test -r /dev/kvm -a -w /dev/kvm
+
+  - name: test-niri-session
+    image: nixos/nix:latest
+    environment: *nix_config
+    commands:
+      - nix build --quiet --no-link --print-build-logs .#checks.x86_64-linux.vm-niri
+
+  - name: test-sway-session
+    image: nixos/nix:latest
+    environment: *nix_config
+    commands:
+      - nix build --quiet --no-link --print-build-logs .#checks.x86_64-linux.vm-sway
+
+  - name: test-hyprland-session
+    image: nixos/nix:latest
+    environment: *nix_config
+    commands:
+      - nix build --quiet --no-link --print-build-logs .#checks.x86_64-linux.vm-hyprland

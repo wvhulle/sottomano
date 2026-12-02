@@ -175,9 +175,9 @@ accept a software renderer. The bar there uses a large font and a
 high-contrast palette, so OCR reads it. A failing check prints the compositor's
 windows and workspaces and the user journal.
 
-The Woodpecker pipelines skip the VM tests. A Forgejo Actions workflow
-(`.forgejo/workflows/vm-tests.yaml`) runs them on pushes to `main` on a runner
-labelled `nix` with KVM.
+The Woodpecker pipeline `.woodpecker/vm-tests.yaml` runs the VM tests on pushes to
+`main` after the checks pass, on an agent with KVM. The Forgejo Actions workflow
+`.forgejo/workflows/vm-tests.yaml` is a fallback that only runs when started by hand.
 
 ## Scenes, recordings and UI regression tests
 
