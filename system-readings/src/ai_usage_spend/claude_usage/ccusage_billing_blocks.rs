@@ -8,12 +8,12 @@ use super::{Error, local_log_samples};
 use crate::{
     SnapshotDelivery, SnapshotSource,
     ai_usage_spend::{
+        calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{
             self, Agent, BillingBlock, RecentUsage, TRANSCRIPT_REREAD_MINIMUM_GAP,
         },
         claude_usage::SubscriptionCoverage,
         usage_quota::Quota,
-        working_time_forecast::SpendBudget,
     },
     delivery_cadence_drivers::{ChangeTriggerStreams, RereadSchedule},
 };

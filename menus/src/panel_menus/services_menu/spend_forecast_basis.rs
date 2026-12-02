@@ -1,4 +1,3 @@
-use chrono::Weekday;
 use rust_decimal::Decimal;
 use sottomano_surfaces::{
     hover_cards::{
@@ -8,52 +7,23 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
 };
 use sottomano_system_readings::ai_usage_spend::{
+    calendar_spend_forecast::SpendBudget,
     spend_money::{Money, usd},
-    working_time_forecast::{SpendBudget, SpendPacing},
 };
 use sottomano_toml_config::severity::Severity;
-
-const CLOCK_FORMAT: &str = "%H:%M";
 
 pub const WEEK_HEADING_FORMAT: &str = "Week Since %a %-d %b";
 
 pub const MONTH_HEADING_FORMAT: &str = "%B";
 
-pub fn spend_forecast_basis_section(
-    sources: impl IntoIterator<Item = LabeledValue>,
-    budget: &SpendBudget,
-) -> Section {
+pub fn spend_forecast_basis_section(sources: impl IntoIterator<Item = LabeledValue>) -> Section {
     Section::new(
         "Forecast Basis",
-        dictionary_table(sources.into_iter().chain(pacing_entries(&budget.pacing))),
-    )
-}
-
-fn pacing_entries(pacing: &SpendPacing) -> Vec<LabeledValue> {
-    match pacing {
-        SpendPacing::CalendarTime => vec![LabeledValue::new(
+        dictionary_table(sources.into_iter().chain([LabeledValue::new(
             "Projection",
             "cost per hour elapsed so far, every day",
-        )],
-        SpendPacing::WorkingTime(working_time) => {
-            let working_days = working_time
-                .days
-                .iter(Weekday::Mon)
-                .map(|day| day.to_string())
-                .collect::<Vec<_>>()
-                .join(", ");
-            let working_hours = format!(
-                "{}–{}",
-                working_time.hours.start.format(CLOCK_FORMAT),
-                working_time.hours.end.format(CLOCK_FORMAT)
-            );
-            vec![
-                LabeledValue::new("Working Days", working_days),
-                LabeledValue::new("Working Hours", working_hours),
-                LabeledValue::new("Projection", "cost per working hour elapsed so far"),
-            ]
-        }
-    }
+        )])),
+    )
 }
 
 #[must_use]

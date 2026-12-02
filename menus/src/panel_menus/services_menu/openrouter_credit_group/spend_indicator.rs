@@ -73,11 +73,11 @@ pub(crate) fn spend_hover_card(spend: &OpenRouterSpend, clock: Clock) -> Vec<Sec
     let monthly_budget = monthly_budget_entry(
         &spend.budget,
         &spend.month.models.total(),
-        spend.month.projected_cost(now, &spend.budget),
+        spend.month.projected_cost(now),
     );
     let span_section = |title: String, spent: &SpanSpend, threshold: Option<LabeledValue>| {
         let projected = spent
-            .projected_cost(now, &spend.budget)
+            .projected_cost(now)
             .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
         Section::new(
             title,
@@ -96,10 +96,7 @@ pub(crate) fn spend_hover_card(spend: &OpenRouterSpend, clock: Clock) -> Vec<Sec
         )
     };
     vec![
-        spend_forecast_basis_section(
-            [LabeledValue::new("Source", "OpenRouter analytics")],
-            &spend.budget,
-        ),
+        spend_forecast_basis_section([LabeledValue::new("Source", "OpenRouter analytics")]),
         span_section("Today".to_owned(), &spend.today, Some(daily_warning)),
         span_section(
             spend

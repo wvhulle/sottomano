@@ -1,10 +1,7 @@
 use std::borrow::Cow;
 
-use chrono::{
-    DateTime, Datelike, Local, NaiveDate, NaiveTime, TimeDelta, TimeZone, Utc, WeekdaySet,
-};
+use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveTime, TimeDelta, TimeZone, Utc};
 use rust_decimal::{Decimal, prelude::FromPrimitive};
-use sottomano_toml_config::{Config, calendar::WorkingHours};
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::ai_usage_spend::{spend_money::Money, usage_quota::Quota};
@@ -12,30 +9,7 @@ use crate::ai_usage_spend::{spend_money::Money, usage_quota::Quota};
 const MIN_ELAPSED_DAYS: f64 = 0.1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum SpendPacing {
-    CalendarTime,
-    WorkingTime(WorkingTime),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct WorkingTime {
-    pub days: WeekdaySet,
-    pub hours: WorkingHours,
-}
-
-impl WorkingTime {
-    #[must_use]
-    pub fn new(config: &Config, days: WeekdaySet) -> Self {
-        Self {
-            days,
-            hours: config.calendar.working_hours.clone(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SpendBudget {
-    pub pacing: SpendPacing,
     pub monthly_limit_usd: u32,
 }
 
@@ -97,41 +71,9 @@ impl CalendarSpan {
         }
     }
 
-    fn elapsed_working_days(self, now: DateTime<Local>, working_time: &WorkingTime) -> f64 {
-        let today = now.date_naive();
-        let whole_days_before_today =
-            count_working_days(self.since, today.min(self.until), working_time.days);
-        let today_is_working = self.contains(today) && working_time.days.contains(today.weekday());
-        let today_share = if today_is_working {
-            working_time.hours.elapsed_share(now.time())
-        } else {
-            0.0
-        };
-        f64::from(whole_days_before_today) + today_share
-    }
-
-    fn progress(self, now: DateTime<Local>, pacing: &SpendPacing) -> PeriodProgress {
-        match pacing {
-            SpendPacing::CalendarTime => self.calendar_progress(now),
-            SpendPacing::WorkingTime(working_time) => PeriodProgress {
-                elapsed_days: self.elapsed_working_days(now, working_time),
-                whole_days: f64::from(count_working_days(
-                    self.since,
-                    self.until,
-                    working_time.days,
-                )),
-            },
-        }
-    }
-
     #[must_use]
-    pub fn projected_cost(
-        self,
-        cost: &Money,
-        now: DateTime<Local>,
-        budget: &SpendBudget,
-    ) -> Option<Money> {
-        let progress = self.progress(now, &budget.pacing);
+    pub fn projected_cost(self, cost: &Money, now: DateTime<Local>) -> Option<Money> {
+        let progress = self.calendar_progress(now);
         let share = Decimal::from_f64(progress.elapsed_share())
             .filter(|_| progress.elapsed_days >= MIN_ELAPSED_DAYS)?;
         let projected = cost.amount().checked_div(share)?;
@@ -147,7 +89,7 @@ impl CalendarSpan {
         now: DateTime<Local>,
     ) -> Quota {
         let used = Ratio::new::<ratio>(cost.to_f64_lossy() / f64::from(budget.monthly_limit_usd));
-        self.paced_quota(label, used, &budget.pacing, now)
+        self.paced_quota(label, used, now)
     }
 
     #[must_use]
@@ -155,13 +97,12 @@ impl CalendarSpan {
         self,
         label: impl Into<Cow<'static, str>>,
         used: Ratio,
-        pacing: &SpendPacing,
         now: DateTime<Local>,
     ) -> Quota {
         Quota {
             label: label.into(),
             used,
-            elapsed: Ratio::new::<ratio>(self.progress(now, pacing).elapsed_share()),
+            elapsed: Ratio::new::<ratio>(self.calendar_progress(now).elapsed_share()),
             starts_at: local_midnight(self.since),
             resets_at: local_midnight(self.until),
         }
@@ -197,15 +138,6 @@ fn days_between(from: DateTime<Utc>, to: DateTime<Utc>) -> f64 {
     (to - from).as_seconds_f64() / TimeDelta::days(1).as_seconds_f64()
 }
 
-fn count_working_days(since: NaiveDate, until: NaiveDate, working_days: WeekdaySet) -> u32 {
-    since
-        .iter_days()
-        .take_while(|day| *day < until)
-        .filter(|day| working_days.contains(day.weekday()))
-        .map(|_| 1)
-        .sum()
-}
-
 #[cfg(test)]
 mod tests {
     use sottomano_toml_config::severity::Severity;
@@ -218,7 +150,6 @@ mod tests {
     }
 
     const CALENDAR_BUDGET: SpendBudget = SpendBudget {
-        pacing: SpendPacing::CalendarTime,
         monthly_limit_usd: 20,
     };
 

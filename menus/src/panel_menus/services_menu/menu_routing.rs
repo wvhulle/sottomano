@@ -1,4 +1,3 @@
-use chrono::WeekdaySet;
 use iced::Subscription;
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
@@ -100,7 +99,6 @@ impl ServicesMenu {
         interaction: ServicesMenuInteraction,
         config: &Config,
         clock: Clock,
-        working_days: WeekdaySet,
     ) -> MenuUpdate<ServicesMenuMessage> {
         match interaction {
             ServicesMenuInteraction::SystemdManager(interaction) => {
@@ -119,11 +117,10 @@ impl ServicesMenu {
                 MenuUpdate::from(self.claude_usage_group.interact(interaction, config))
                     .map(ServicesMenuMessage::ClaudeUsage)
             }
-            ServicesMenuInteraction::CopilotUsage(interaction) => MenuUpdate::from(
-                self.copilot_usage_group
-                    .interact(interaction, config, working_days),
-            )
-            .map(ServicesMenuMessage::CopilotUsage),
+            ServicesMenuInteraction::CopilotUsage(interaction) => {
+                MenuUpdate::from(self.copilot_usage_group.interact(interaction, config))
+                    .map(ServicesMenuMessage::CopilotUsage)
+            }
             ServicesMenuInteraction::OpenRouterCredit(interaction) => {
                 MenuUpdate::from(self.openrouter_credit_group.interact(interaction))
                     .map(ServicesMenuMessage::OpenRouterCredit)
@@ -143,15 +140,13 @@ impl ServicesMenu {
         &self,
         buses: Option<&DesktopBuses>,
         config: &Config,
-        working_days: WeekdaySet,
     ) -> Subscription<ServicesMenuMessage> {
         Subscription::batch([
             JournalEventsGroup::subscription().map(ServicesMenuMessage::JournalEvents),
             self.claude_usage_group
-                .subscription(config, working_days, buses)
+                .subscription(config, buses)
                 .map(ServicesMenuMessage::ClaudeUsage),
-            CopilotUsageGroup::subscription(config, working_days)
-                .map(ServicesMenuMessage::CopilotUsage),
+            CopilotUsageGroup::subscription(config).map(ServicesMenuMessage::CopilotUsage),
             self.openrouter_credit_group
                 .subscription(config, buses)
                 .map(ServicesMenuMessage::OpenRouterCredit),
@@ -213,12 +208,11 @@ impl ServicesMenu {
         buses: &DesktopBuses,
         config: &Config,
         clock: Clock,
-        working_days: WeekdaySet,
     ) -> MenuUpdate<ServicesMenuMessage> {
         match request {
             ServicesMenuBusRequest::ClaudeUsage(request) => MenuUpdate::from(
                 self.claude_usage_group
-                    .on_buses(request, config, working_days, buses, clock),
+                    .on_buses(request, config, buses, clock),
             )
             .map(ServicesMenuMessage::ClaudeUsage),
             ServicesMenuBusRequest::CopilotUsage(request) => {

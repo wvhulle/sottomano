@@ -10,10 +10,10 @@ use sottomano_toml_config::severity::Severity;
 use crate::{
     SnapshotDelivery, SnapshotSource,
     ai_usage_spend::{
+        calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
         spend_money::{Money, deserialize_usd, usd},
         usage_quota::Quota,
-        working_time_forecast::{CalendarSpan, SpendBudget},
     },
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
@@ -67,8 +67,8 @@ pub struct SpanSpend {
 
 impl SpanSpend {
     #[must_use]
-    pub fn projected_cost(&self, now: DateTime<Local>, budget: &SpendBudget) -> Option<Money> {
-        self.span.projected_cost(&self.models.total(), now, budget)
+    pub fn projected_cost(&self, now: DateTime<Local>) -> Option<Money> {
+        self.span.projected_cost(&self.models.total(), now)
     }
 
     fn within(span: CalendarSpan, hourly: &[Usage]) -> Self {

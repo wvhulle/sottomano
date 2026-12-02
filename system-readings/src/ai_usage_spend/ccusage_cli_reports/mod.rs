@@ -15,10 +15,10 @@ use serde::Deserialize;
 
 use crate::{
     ai_usage_spend::{
+        calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
         spend_money::{Money, usd},
         usage_quota::Quota,
-        working_time_forecast::{CalendarSpan, SpendBudget},
     },
     backing_service_availability::Availability,
     delivery_cadence_drivers::{ChangeWatchFailure, RereadSchedule},
@@ -138,8 +138,8 @@ pub struct Period {
 
 impl Period {
     #[must_use]
-    pub fn projected_cost(&self, now: DateTime<Local>, budget: &SpendBudget) -> Option<Money> {
-        self.span.projected_cost(&self.usage.cost, now, budget)
+    pub fn projected_cost(&self, now: DateTime<Local>) -> Option<Money> {
+        self.span.projected_cost(&self.usage.cost, now)
     }
 
     #[must_use]

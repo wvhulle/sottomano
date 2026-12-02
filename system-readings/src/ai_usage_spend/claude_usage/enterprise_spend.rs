@@ -15,9 +15,9 @@ use super::{
 use crate::{
     SnapshotDelivery, SnapshotSource,
     ai_usage_spend::{
+        calendar_spend_forecast::CalendarSpan,
         spend_money::{Money, minor_units_money},
         usage_quota::Quota,
-        working_time_forecast::{CalendarSpan, SpendPacing, WorkingTime},
     },
     delivery_cadence_drivers::PeriodicPolling,
     system_protocol_clients::dbus_desktop_buses::OnBus,
@@ -83,13 +83,6 @@ pub struct ClaudeEnterpriseSpend {
     pub used: Money,
     pub limit: SpendLimit,
     pub used_share: Ratio,
-    pub working_time: WorkingTime,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ClaudeEnterpriseAccount {
-    pub credentials: PathBuf,
-    pub working_time: WorkingTime,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -137,34 +130,27 @@ impl ClaudeOrganization {
 
 impl SnapshotSource for ClaudeEnterpriseSpend {
     type Error = Error;
-    type StreamInputs = OnBus<ClaudeEnterpriseAccount>;
+    type StreamInputs = OnBus<PathBuf>;
 
     const NAME: &'static str = "Enterprise credit spend";
 
     fn delivery_stream(
-        OnBus {
-            buses,
-            inputs: account,
-        }: Self::StreamInputs,
+        inputs: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let working_time = account.working_time;
         login_polls(
             PeriodicPolling::every(Duration::from_mins(5)),
-            OnBus {
-                buses,
-                inputs: account.credentials,
-            },
+            inputs,
             LoginKind::Enterprise,
-            move |key| Self::poll(key, working_time.clone()),
+            Self::poll,
         )
     }
 }
 
 impl ClaudeEnterpriseSpend {
-    async fn poll(key: PathBuf, working_time: WorkingTime) -> Result<Self, Error> {
+    async fn poll(key: PathBuf) -> Result<Self, Error> {
         let PlanReply { reply: usage, .. } =
             oauth_usage_api::fetch::<Usage>(&key, oauth_usage_api::USAGE_URL).await?;
-        ClaudeEnterpriseSpend::paced_by(usage.spend, working_time)
+        usage.spend.try_into()
     }
 
     #[must_use]
@@ -175,15 +161,18 @@ impl ClaudeEnterpriseSpend {
                 CalendarSpan::month_containing(now.date_naive()).paced_quota(
                     "Claude monthly spend limit",
                     self.used_share,
-                    &SpendPacing::WorkingTime(self.working_time.clone()),
                     now,
                 ),
             ],
             SpendLimit::Uncapped => Vec::new(),
         }
     }
+}
 
-    fn paced_by(spend: Spend, working_time: WorkingTime) -> Result<Self, Error> {
+impl TryFrom<Spend> for ClaudeEnterpriseSpend {
+    type Error = Error;
+
+    fn try_from(spend: Spend) -> Result<Self, Self::Error> {
         let limit = match spend.limit {
             Some(limit) => SpendLimit::Capped(Money::try_from(limit)?),
             None => SpendLimit::Uncapped,
@@ -197,16 +186,12 @@ impl ClaudeEnterpriseSpend {
             used: Money::try_from(spend.used)?,
             limit,
             used_share: Ratio::new::<percent>(spend.percent),
-            working_time,
         })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::WeekdaySet;
-    use sottomano_toml_config::calendar::WorkingHours;
-
     use super::*;
 
     const ENTERPRISE_USAGE: &str = r#"{
@@ -234,11 +219,7 @@ mod tests {
 
     fn enterprise_spend() -> ClaudeEnterpriseSpend {
         let usage: Usage = serde_json::from_str(ENTERPRISE_USAGE).unwrap();
-        let working_time = WorkingTime {
-            days: WeekdaySet::ALL,
-            hours: WorkingHours::default(),
-        };
-        ClaudeEnterpriseSpend::paced_by(usage.spend, working_time).unwrap()
+        usage.spend.try_into().unwrap()
     }
 
     #[test]

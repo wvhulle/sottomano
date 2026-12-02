@@ -1,3 +1,4 @@
+pub mod calendar_spend_forecast;
 pub mod ccusage_cli_reports;
 pub mod claude_usage;
 pub mod copilot_usage;
@@ -9,4 +10,3 @@ pub mod openrouter_model_rankings;
 pub mod spend_money;
 pub mod subscription_plan;
 pub mod usage_quota;
-pub mod working_time_forecast;

@@ -71,7 +71,7 @@ pub fn claude_ccusage_periods_hover_card(
     let now = clock.local();
     let period_section = |title: String, period: &Period, threshold: Option<LabeledValue>| {
         let projected = period
-            .projected_cost(now, &periods.budget)
+            .projected_cost(now)
             .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
         Section::new(
             title,
@@ -95,13 +95,10 @@ pub fn claude_ccusage_periods_hover_card(
         )
     };
     vec![
-        spend_forecast_basis_section(
-            [
-                LabeledValue::new("Source", "ccusage, local Claude Code logs"),
-                LabeledValue::new("Cost Basis", "API list prices"),
-            ],
-            &periods.budget,
-        ),
+        spend_forecast_basis_section([
+            LabeledValue::new("Source", "ccusage, local Claude Code logs"),
+            LabeledValue::new("Cost Basis", "API list prices"),
+        ]),
         period_section("Today".to_owned(), &recent.today, None),
         period_section(
             recent
@@ -124,7 +121,7 @@ pub fn claude_ccusage_periods_hover_card(
             Some(monthly_budget_entry(
                 &periods.budget,
                 &recent.month.usage.cost,
-                recent.month.projected_cost(now, &periods.budget),
+                recent.month.projected_cost(now),
             )),
         ),
     ]

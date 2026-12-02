@@ -24,9 +24,9 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     ai_usage_spend::{
+        calendar_spend_forecast::SpendBudget,
         openrouter_credits::{OpenRouterAccount, OpenRouterSpend, OpenRouterStrictBudget},
         openrouter_model_rankings::{ModelRankingInputs, OpenRouterModelRankings},
-        working_time_forecast::{SpendBudget, SpendPacing},
     },
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
 };
@@ -214,7 +214,6 @@ fn account(
         inputs: OpenRouterAccount {
             management_key,
             budget: SpendBudget {
-                pacing: SpendPacing::CalendarTime,
                 monthly_limit_usd: budget.monthly_budget_usd,
             },
             daily_warning_usd: budget.daily_warning_usd,

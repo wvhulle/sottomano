@@ -4,9 +4,6 @@ mod enterprise_spend_indicator;
 mod most_used_model_indicator;
 mod usage_windows_indicator;
 
-use std::path::PathBuf;
-
-use chrono::WeekdaySet;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
@@ -23,11 +20,11 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     ai_usage_spend::{
+        calendar_spend_forecast::SpendBudget,
         claude_usage::{
-            ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeEnterpriseAccount,
-            ClaudeEnterpriseSpend, ClaudeLocalLogs, ClaudeOrganization, ClaudeUsageWindows,
+            ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeEnterpriseSpend,
+            ClaudeLocalLogs, ClaudeOrganization, ClaudeUsageWindows,
         },
-        working_time_forecast::{SpendBudget, SpendPacing, WorkingTime},
     },
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
 };
@@ -109,7 +106,6 @@ impl ClaudeUsageGroup {
         &mut self,
         request: ClaudeUsageBusRequest,
         config: &Config,
-        working_days: WeekdaySet,
         buses: &DesktopBuses,
         clock: Clock,
     ) -> Task<ClaudeUsageMessage> {
@@ -134,12 +130,10 @@ impl ClaudeUsageGroup {
                 .map(|sample| ClaudeUsageMessage::UsageWindows(Box::new(sample)))
             }
             ClaudeUsageBusRequest::RefreshEnterpriseSpend => {
-                first_delivery::<ClaudeEnterpriseSpend>(enterprise_account(
-                    credentials,
-                    config,
-                    working_days,
-                    buses,
-                ))
+                first_delivery::<ClaudeEnterpriseSpend>(OnBus {
+                    buses: buses.clone(),
+                    inputs: credentials,
+                })
                 .map(ClaudeUsageMessage::EnterpriseSpend)
             }
         }
@@ -148,7 +142,6 @@ impl ClaudeUsageGroup {
     fn local_logs(&self, config: &Config) -> ClaudeLocalLogs {
         ClaudeLocalLogs {
             budget: SpendBudget {
-                pacing: SpendPacing::CalendarTime,
                 monthly_limit_usd: config.panel_menus.services.claude_usage.monthly_budget_usd,
             },
             credentials: self.oauth_credentials.clone(),
@@ -175,7 +168,6 @@ impl ClaudeUsageGroup {
     pub fn subscription(
         &self,
         config: &Config,
-        working_days: WeekdaySet,
         buses: Option<&DesktopBuses>,
     ) -> Subscription<ClaudeUsageMessage> {
         let local_logs = self.local_logs(config);
@@ -196,12 +188,10 @@ impl ClaudeUsageGroup {
                     inputs: key.clone(),
                 })
                 .map(|sample| ClaudeUsageMessage::UsageWindows(Box::new(sample))),
-                snapshot_subscription::<ClaudeEnterpriseSpend>(enterprise_account(
-                    key.clone(),
-                    config,
-                    working_days,
-                    buses,
-                ))
+                snapshot_subscription::<ClaudeEnterpriseSpend>(OnBus {
+                    buses: buses.clone(),
+                    inputs: key.clone(),
+                })
                 .map(ClaudeUsageMessage::EnterpriseSpend),
             ]);
         }
@@ -253,21 +243,6 @@ impl ClaudeUsageGroup {
             ClaudeUsageInteraction::Refresh(source) => self.refresh(source, config),
             ClaudeUsageInteraction::OnBuses(_) => Task::none(),
         }
-    }
-}
-
-fn enterprise_account(
-    credentials: PathBuf,
-    config: &Config,
-    working_days: WeekdaySet,
-    buses: &DesktopBuses,
-) -> OnBus<ClaudeEnterpriseAccount> {
-    OnBus {
-        buses: buses.clone(),
-        inputs: ClaudeEnterpriseAccount {
-            credentials,
-            working_time: WorkingTime::new(config, working_days),
-        },
     }
 }
 

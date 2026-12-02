@@ -167,12 +167,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::Network),
             PanelMenusInteraction::Services(interaction) => self
                 .services
-                .interact(
-                    interaction,
-                    config,
-                    clock,
-                    self.agenda.quiet_schedule_group.working_days,
-                )
+                .interact(interaction, config, clock)
                 .map(PanelMenusMessage::Services),
             PanelMenusInteraction::Media(interaction) => self
                 .media
@@ -220,7 +215,7 @@ impl PanelMenus {
                 .subscription(buses)
                 .map(PanelMenusMessage::Display),
             self.services
-                .subscription(buses, config, self.agenda.quiet_schedule_group.working_days)
+                .subscription(buses, config)
                 .map(PanelMenusMessage::Services),
             self.media
                 .subscription(config)
@@ -307,13 +302,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::Network),
             PanelMenusBusRequest::Services(request) => self
                 .services
-                .on_buses(
-                    request,
-                    buses,
-                    config,
-                    clock,
-                    self.agenda.quiet_schedule_group.working_days,
-                )
+                .on_buses(request, buses, config, clock)
                 .map(PanelMenusMessage::Services),
             PanelMenusBusRequest::Media(request) => self
                 .media

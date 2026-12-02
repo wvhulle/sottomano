@@ -1,8 +1,6 @@
-use chrono::{TimeDelta, Weekday, WeekdaySet};
-use sottomano_toml_config::calendar::WorkingHours;
+use chrono::TimeDelta;
 
 use super::*;
-use crate::ai_usage_spend::working_time_forecast::{SpendPacing, WorkingTime};
 
 const DAILY_REPORT: &str = r#"{"daily":[
     {"date":"2026-09-29","totalTokens":10,"totalCost":1.0,
@@ -15,14 +13,6 @@ const DAILY_REPORT: &str = r#"{"daily":[
             {"modelName":"claude-sonnet-5","cost":3.0}
         ]}
 ]}"#;
-
-const MONDAY_TO_FRIDAY: WeekdaySet = WeekdaySet::from_array([
-    Weekday::Mon,
-    Weekday::Tue,
-    Weekday::Wed,
-    Weekday::Thu,
-    Weekday::Fri,
-]);
 
 fn date(text: &str) -> NaiveDate {
     text.parse().unwrap()
@@ -65,20 +55,6 @@ fn an_idle_day_reports_no_usage() {
     );
 }
 
-fn budget_working(days: WeekdaySet) -> SpendBudget {
-    SpendBudget {
-        pacing: SpendPacing::WorkingTime(WorkingTime {
-            days,
-            hours: WorkingHours::default(),
-        }),
-        monthly_limit_usd: 100,
-    }
-}
-
-fn weekday_budget() -> SpendBudget {
-    budget_working(MONDAY_TO_FRIDAY)
-}
-
 fn local(text: &str) -> DateTime<Local> {
     text.parse::<chrono::NaiveDateTime>()
         .unwrap()
@@ -87,49 +63,19 @@ fn local(text: &str) -> DateTime<Local> {
 }
 
 #[test]
-fn cost_is_projected_per_elapsed_working_time_over_the_whole_period() {
-    let report: DailyReport = serde_json::from_str(DAILY_REPORT).unwrap();
-    let recent = report.recent(date("2026-10-01"));
-    let budget = weekday_budget();
-    let thursday_midday = local("2026-10-01T13:00:00");
-    let today = recent
-        .today
-        .projected_cost(thursday_midday, &budget)
-        .unwrap()
-        .to_f64_lossy();
-    assert!((today - 8.0).abs() < 1e-9);
-    let week = recent
-        .week
-        .projected_cost(thursday_midday, &budget)
-        .unwrap()
-        .to_f64_lossy();
-    assert!((week - 7.0 * 5.0 / 3.5).abs() < 1e-9);
-    let month = recent
-        .month
-        .projected_cost(thursday_midday, &budget)
-        .unwrap()
-        .to_f64_lossy();
-    assert!((month - 4.0 * 22.0 / 0.5).abs() < 1e-9);
-}
-
-#[test]
 fn calendar_pacing_counts_every_hour_of_every_day() {
     let report: DailyReport = serde_json::from_str(DAILY_REPORT).unwrap();
     let recent = report.recent(date("2026-10-01"));
-    let budget = SpendBudget {
-        pacing: SpendPacing::CalendarTime,
-        monthly_limit_usd: 100,
-    };
     let thursday_noon = local("2026-10-01T12:00:00");
     let week = recent
         .week
-        .projected_cost(thursday_noon, &budget)
+        .projected_cost(thursday_noon)
         .unwrap()
         .to_f64_lossy();
     assert!((week - 7.0 * 7.0 / 3.5).abs() < 1e-9);
     let month = recent
         .month
-        .projected_cost(thursday_noon, &budget)
+        .projected_cost(thursday_noon)
         .unwrap()
         .to_f64_lossy();
     let october_days = (local("2026-11-01T00:00:00") - local("2026-10-01T00:00:00"))
@@ -139,50 +85,12 @@ fn calendar_pacing_counts_every_hour_of_every_day() {
 }
 
 #[test]
-fn after_working_hours_today_counts_as_a_whole_day() {
+fn nothing_is_projected_before_enough_time_has_elapsed() {
     let report: DailyReport = serde_json::from_str(DAILY_REPORT).unwrap();
     let recent = report.recent(date("2026-10-01"));
-    let budget = weekday_budget();
-    let thursday_evening = local("2026-10-01T20:00:00");
-    let today = recent
-        .today
-        .projected_cost(thursday_evening, &budget)
-        .unwrap()
-        .to_f64_lossy();
-    assert!((today - 4.0).abs() < 1e-9);
-    let week = recent
-        .week
-        .projected_cost(thursday_evening, &budget)
-        .unwrap()
-        .to_f64_lossy();
-    assert!((week - 7.0 * 5.0 / 4.0).abs() < 1e-9);
-}
-
-#[test]
-fn nothing_is_projected_before_enough_working_time_has_elapsed() {
-    let report: DailyReport = serde_json::from_str(DAILY_REPORT).unwrap();
-    let budget = weekday_budget();
-    let sunday = report.recent(date("2026-11-01"));
-    assert!(
-        sunday
-            .month
-            .projected_cost(local("2026-11-01T13:00:00"), &budget)
-            .is_none()
-    );
-    let thursday = report.recent(date("2026-10-01"));
-    assert!(
-        thursday
-            .today
-            .projected_cost(local("2026-10-01T09:30:00"), &budget)
-            .is_none()
-    );
-    let no_working_days = budget_working(WeekdaySet::EMPTY);
-    assert!(
-        thursday
-            .week
-            .projected_cost(local("2026-10-01T13:00:00"), &no_working_days)
-            .is_none()
-    );
+    let first_hour = local("2026-10-01T01:00:00");
+    assert!(recent.today.projected_cost(first_hour).is_none());
+    assert!(recent.month.projected_cost(first_hour).is_none());
 }
 
 #[test]

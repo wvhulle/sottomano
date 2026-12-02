@@ -7,9 +7,9 @@ use super::Error;
 use crate::{
     SnapshotDelivery, SnapshotSource,
     ai_usage_spend::{
+        calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{self, Agent, Period, TRANSCRIPT_REREAD_MINIMUM_GAP},
         usage_quota::Quota,
-        working_time_forecast::SpendBudget,
     },
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::ChangeTriggerStreams,

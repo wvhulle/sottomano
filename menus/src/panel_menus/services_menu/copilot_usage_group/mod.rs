@@ -9,7 +9,6 @@ mod most_used_model_indicator;
 
 use std::path::PathBuf;
 
-use chrono::WeekdaySet;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
@@ -25,8 +24,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     ai_usage_spend::{
+        calendar_spend_forecast::SpendBudget,
         copilot_usage::{CopilotCcusage, CopilotFree, CopilotMetered},
-        working_time_forecast::{SpendBudget, SpendPacing, WorkingTime},
     },
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
 };
@@ -118,12 +117,8 @@ impl CopilotUsageGroup {
         }
     }
 
-    pub fn subscription(
-        config: &Config,
-        working_days: WeekdaySet,
-    ) -> Subscription<CopilotUsageMessage> {
-        snapshot_subscription::<CopilotCcusage>(cli_budget(config, working_days))
-            .map(CopilotUsageMessage::Cli)
+    pub fn subscription(config: &Config) -> Subscription<CopilotUsageMessage> {
+        snapshot_subscription::<CopilotCcusage>(cli_budget(config)).map(CopilotUsageMessage::Cli)
     }
 
     pub fn account_subscription(&self, buses: &DesktopBuses) -> Subscription<CopilotUsageMessage> {
@@ -153,7 +148,6 @@ impl CopilotUsageGroup {
         &mut self,
         interaction: CopilotUsageInteraction,
         config: &Config,
-        working_days: WeekdaySet,
     ) -> Task<CopilotUsageMessage> {
         match interaction {
             CopilotUsageInteraction::Expansion(expansion_message) => {
@@ -161,8 +155,7 @@ impl CopilotUsageGroup {
                 Task::none()
             }
             CopilotUsageInteraction::RefreshCli => {
-                first_delivery::<CopilotCcusage>(cli_budget(config, working_days))
-                    .map(CopilotUsageMessage::Cli)
+                first_delivery::<CopilotCcusage>(cli_budget(config)).map(CopilotUsageMessage::Cli)
             }
             CopilotUsageInteraction::OnBuses(_) => Task::none(),
         }
@@ -195,9 +188,8 @@ impl CopilotUsageGroup {
     }
 }
 
-fn cli_budget(config: &Config, working_days: WeekdaySet) -> SpendBudget {
+fn cli_budget(config: &Config) -> SpendBudget {
     SpendBudget {
-        pacing: SpendPacing::WorkingTime(WorkingTime::new(config, working_days)),
         monthly_limit_usd: config.panel_menus.services.copilot_usage.monthly_budget_usd,
     }
 }

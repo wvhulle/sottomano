@@ -10,6 +10,7 @@ use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
     ai_usage_spend::{
+        calendar_spend_forecast::{CalendarSpan, SpendBudget},
         ccusage_cli_reports::{BillingBlock, BlockProjection, Period, RecentUsage, Usage},
         claude_usage::{
             ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeUsageWindows,
@@ -19,7 +20,6 @@ use sottomano_system_readings::{
         model_spend_ranking::{ModelRanking, ModelSpend},
         spend_money::{Money, usd},
         subscription_plan::SubscriptionPlan,
-        working_time_forecast::{CalendarSpan, SpendBudget, SpendPacing},
     },
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
@@ -168,7 +168,6 @@ fn local_log_periods(clock: Clock) -> ClaudeCcusagePeriods {
             ),
         },
         budget: SpendBudget {
-            pacing: SpendPacing::CalendarTime,
             monthly_limit_usd: MONTHLY_BUDGET_USD,
         },
     }
