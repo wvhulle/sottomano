@@ -147,9 +147,10 @@ read-only `programs.sottomano.groups`:
   compositors compiled into the bar. Listing only yours gives a smaller build;
   the bar still finds the running one at startup, and names the missing entry
   if it runs under a compositor left out of the list.
-- `systemdUnit` (default `true`) adds a user service bound to
-  `graphical-session.target`. Disable it to start sottomano from the
-  compositor's own startup commands instead.
+- `systemdUnit` (default `true`) adds a user service started by home-manager's
+  `wayland.systemd.target`, which defaults to `graphical-session.target`.
+  Disable it to start sottomano from the compositor's own startup commands
+  instead.
 
 The home-manager modules also work with
 [standalone home-manager](https://github.com/nix-community/home-manager) on

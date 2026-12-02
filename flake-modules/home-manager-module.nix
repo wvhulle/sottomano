@@ -102,6 +102,7 @@ in
               default = true;
               description = ''
                 Whether to create a systemd user service that starts sottomano with
+                {option}`wayland.systemd.target`, which defaults to
                 graphical-session.target. Disable to spawn sottomano from a
                 compositor-specific hook instead.
               '';
@@ -258,7 +259,7 @@ in
                 CPUWeight = 500;
                 MemoryMin = lib.mkDefault "300M";
               };
-              Install.WantedBy = [ "graphical-session.target" ];
+              Install.WantedBy = [ config.wayland.systemd.target ];
             };
           };
         }
