@@ -110,10 +110,7 @@ impl DesktopShell {
                 .into_iter()
                 .collect(),
             HoverTarget::WorkspaceFolding => Section::press_actions(
-                self.panel_contents
-                    .panel_menus
-                    .settings
-                    .sidebar_settings_group
+                self.workspace_switcher
                     .empty_workspace_folding
                     .press_actions(),
             )

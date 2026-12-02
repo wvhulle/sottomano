@@ -116,6 +116,9 @@ impl DesktopShell {
                 self.send_tray_command_with_activation_token(command)
             }
             ShellRequest::Notification(notification) => self.update_notification(notification),
+            ShellRequest::WorkspaceSwitcher(switcher_message) => {
+                self.update_workspace_switcher(switcher_message)
+            }
         }
     }
 

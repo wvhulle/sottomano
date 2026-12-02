@@ -8,7 +8,6 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowWorkspace, WorkspaceActivity},
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_menus::panel_menus::settings_menu::sidebar_settings_group::WorkspacesPlacement;
 use sottomano_surfaces::{
     background_runtime::background_work::compositor_request,
     desktop_panels::{
@@ -18,14 +17,16 @@ use sottomano_surfaces::{
             ActiveDrag, DragOutcome, DragTransition, DragView, DraggedPanelSlot, PointerDrag,
         },
     },
-    workspace_switcher::empty_workspace_folding::shown_workspaces,
+    workspace_switcher::{
+        empty_workspace_folding::shown_workspaces, switcher_state::WorkspacesPlacement,
+    },
 };
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 use sottomano_toml_config::screen_edges::Position;
 use tokio::time::sleep;
 
 use crate::{
-    desktop_shell::{ConfiguredWorkspaceOrder, DesktopShell, SpringLoad},
+    desktop_shell::{DesktopShell, SpringLoad},
     shell_message::Message,
 };
 
@@ -43,9 +44,7 @@ impl DesktopShell {
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Workspace(_),
                 ..
-            }) if settings.sidebar_settings_group.workspaces_placement
-                == WorkspacesPlacement::Sidebar =>
-            {
+            }) if self.workspace_switcher.placement == WorkspacesPlacement::Sidebar => {
                 settings.sidebar_settings_group.layer.appearance()
             }
             PointerDrag::Idle
@@ -183,12 +182,7 @@ impl DesktopShell {
                         shown_workspaces(
                             snapshot,
                             &surface.output,
-                            &self
-                                .panel_contents
-                                .panel_menus
-                                .settings
-                                .sidebar_settings_group
-                                .empty_workspace_folding,
+                            &self.workspace_switcher.empty_workspace_folding,
                         )
                         .get(to)
                         .copied()
@@ -217,7 +211,7 @@ impl DesktopShell {
     }
 
     pub fn restore_workspace_order(&self, output: &str) -> Task<Message> {
-        let ConfiguredWorkspaceOrder::Read(configured) = &self.configured_workspaces else {
+        let Some(configured) = self.workspace_switcher.configured_order.read_order() else {
             return Task::none();
         };
         let snapshot = &self.window_snapshot;

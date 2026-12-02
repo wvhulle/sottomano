@@ -21,6 +21,7 @@ use sottomano_menus::{
         settings_menu::menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
     },
 };
+use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcherMessage;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         app_launch_history::LaunchScope,
@@ -63,8 +64,10 @@ impl DesktopShell {
         let config_home = self.config_home.clone();
         Task::future(async move { configured_workspace_names(&config_home).await }).and_then(
             |configured_names| {
-                Task::done(Message::ConfiguredWorkspacesRead(
-                    configured_names.map(ConfiguredWorkspaces::from_iter),
+                Task::done(Message::WorkspaceSwitcher(
+                    WorkspaceSwitcherMessage::ConfiguredOrderRead(
+                        configured_names.map(ConfiguredWorkspaces::from_iter),
+                    ),
                 ))
             },
         )
@@ -113,14 +116,9 @@ impl DesktopShell {
         }
         if workspaces_changed {
             tasks.push(
-                self.panel_contents
-                    .panel_menus
-                    .settings
-                    .sidebar_settings_group
+                self.workspace_switcher
                     .observe_workspace_switch(&self.window_snapshot)
-                    .map(SettingsMenuMessage::SidebarSettings)
-                    .map(PanelMenusMessage::Settings)
-                    .map(Message::PanelMenus),
+                    .map(Message::WorkspaceSwitcher),
             );
         }
         if windows_changed || workspaces_changed || focus_changed {

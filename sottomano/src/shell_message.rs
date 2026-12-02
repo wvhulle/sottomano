@@ -24,13 +24,13 @@ use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::CatalogMessage,
     notification_toasts::{toast_messages::NotificationMessage, typing_under_cards::TypingSignal},
     window_list::OutputWindowsMessage,
-    workspace_switcher::WorkspacesMessage,
+    workspace_switcher::{WorkspacesMessage, switcher_state::WorkspaceSwitcherMessage},
 };
 use sottomano_system_readings::{
     delivery_cadence_drivers::ChangeWatchFailure,
     desktop_windows_apps::{
-        app_launch_history::Launch, configured_workspace_order::ConfiguredWorkspaces,
-        desktop_entries::DesktopEntries, firefox_favicon_lookup::RawFavicon,
+        app_launch_history::Launch, desktop_entries::DesktopEntries,
+        firefox_favicon_lookup::RawFavicon,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
 };
@@ -77,7 +77,7 @@ pub enum Message {
     IconThemeChanged(String),
     PointerDrag(DragMessage),
     CompositorRequestFailed(CompositorRequestFailure),
-    ConfiguredWorkspacesRead(Result<ConfiguredWorkspaces, String>),
+    WorkspaceSwitcher(WorkspaceSwitcherMessage),
     DesktopBus(Result<DesktopBusEvent, zbus::Error>),
     Interaction(ShellInteraction),
 }

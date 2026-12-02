@@ -10,6 +10,7 @@ pub mod screen_edge_group;
 pub mod sidebar_settings_group;
 pub mod tooltip_settings_group;
 
+use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcher;
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::Config;
 
@@ -67,22 +68,33 @@ impl SettingsMenu {
     }
 
     #[must_use]
-    pub fn group_contents<'view>(
+    pub fn surface_settings_contents<'view>(
         &'view self,
         config: &'view Config,
-        group_menus: &'view GroupMenuState,
-        window_menu_bar: &'view WindowMenuBar,
-        app_launcher_menu: &'view AppLauncherMenu,
         shell_appearance: &ShellAppearance,
+        workspace_switcher: &WorkspaceSwitcher,
         toast_arrangement: ToastArrangement,
     ) -> Vec<IndicatorGroupContent<'view>> {
         vec![
             self.appearance_presets_group
                 .group_content(shell_appearance),
             self.panel_settings_group.group_content(config),
-            self.sidebar_settings_group.group_content(config),
+            self.sidebar_settings_group
+                .group_content(config, workspace_switcher),
             self.overlay_settings_group
                 .group_content(config, toast_arrangement),
+        ]
+    }
+
+    #[must_use]
+    pub fn menu_settings_contents<'view>(
+        &'view self,
+        config: &'view Config,
+        group_menus: &'view GroupMenuState,
+        window_menu_bar: &'view WindowMenuBar,
+        app_launcher_menu: &'view AppLauncherMenu,
+    ) -> Vec<IndicatorGroupContent<'view>> {
+        vec![
             self.compositor_styling_group.group_content(config),
             self.screen_edge_group.group_content(config),
             group_menus.settings_content(config),

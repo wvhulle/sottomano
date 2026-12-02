@@ -41,10 +41,10 @@ impl SettingsMenu {
                 MenuUpdate::from(self.panel_settings_group.update(delivery))
                     .map(SettingsMenuMessage::PanelSettings)
             }
-            SettingsMenuMessage::SidebarSettings(delivery) => {
-                MenuUpdate::from(self.sidebar_settings_group.update(delivery))
-                    .map(SettingsMenuMessage::SidebarSettings)
-            }
+            SettingsMenuMessage::SidebarSettings(delivery) => self
+                .sidebar_settings_group
+                .update(delivery)
+                .map(SettingsMenuMessage::SidebarSettings),
             SettingsMenuMessage::OverlaySettings(delivery) => {
                 MenuUpdate::from(self.overlay_settings_group.update(delivery))
                     .map(SettingsMenuMessage::OverlaySettings)
@@ -73,10 +73,10 @@ impl SettingsMenu {
                 MenuUpdate::from(self.panel_settings_group.update(interaction))
                     .map(SettingsMenuMessage::PanelSettings)
             }
-            SettingsMenuInteraction::SidebarSettings(interaction) => {
-                MenuUpdate::from(self.sidebar_settings_group.update(interaction))
-                    .map(SettingsMenuMessage::SidebarSettings)
-            }
+            SettingsMenuInteraction::SidebarSettings(interaction) => self
+                .sidebar_settings_group
+                .update(interaction)
+                .map(SettingsMenuMessage::SidebarSettings),
             SettingsMenuInteraction::OverlaySettings(interaction) => {
                 MenuUpdate::from(self.overlay_settings_group.update(interaction))
                     .map(SettingsMenuMessage::OverlaySettings)

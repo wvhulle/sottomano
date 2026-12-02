@@ -3,15 +3,12 @@ use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_menu_state::{GroupMenuMessage, PanelPin, PanelPinDuration},
-    panel_menus::settings_menu::{
-        appearance_presets_group::AppearancePresetsMessage,
-        sidebar_settings_group::SidebarSettingsMessage,
-    },
+    panel_menus::settings_menu::appearance_presets_group::AppearancePresetsMessage,
 };
 use sottomano_surfaces::{
     background_runtime::background_work::{compositor_request, copy_to_clipboard},
     hover_cards::PopupMessage,
-    workspace_switcher::WorkspacesMessage,
+    workspace_switcher::{WorkspacesMessage, switcher_state::WorkspaceSwitcherMessage},
 };
 
 use crate::{
@@ -80,13 +77,22 @@ impl DesktopShell {
             WorkspacesMessage::HoverCard(hover_card) => self.update_hover_card(hover_card),
             WorkspacesMessage::Drag(drag) => self.update_pointer_drag(drag),
             WorkspacesMessage::RestoreOrder { output } => self.restore_workspace_order(&output),
-            WorkspacesMessage::ToggleEmptyWorkspaces => self.interact_group(
-                IndicatorGroupInteraction::from(SidebarSettingsMessage::ToggleEmptyWorkspaces),
-            ),
+            WorkspacesMessage::ToggleEmptyWorkspaces => {
+                self.update_workspace_switcher(WorkspaceSwitcherMessage::ToggleTemporaryReveal)
+            }
             WorkspacesMessage::Focus(workspace_id) => {
                 compositor_request(CompositorRequest::FocusWorkspace(workspace_id))
             }
         }
+    }
+
+    pub(crate) fn update_workspace_switcher(
+        &mut self,
+        switcher_message: WorkspaceSwitcherMessage,
+    ) -> Task<Message> {
+        self.workspace_switcher
+            .update(switcher_message)
+            .map(Message::WorkspaceSwitcher)
     }
 
     fn interact_group(&mut self, group_interaction: IndicatorGroupInteraction) -> Task<Message> {

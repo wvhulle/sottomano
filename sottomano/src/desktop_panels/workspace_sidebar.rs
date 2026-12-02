@@ -3,13 +3,12 @@ use iced::{
     widget::{Column, container},
     window::Id,
 };
-use sottomano_menus::panel_menus::settings_menu::sidebar_settings_group::WorkspacesPlacement;
 use sottomano_surfaces::{
     desktop_panels::{
         panel_frame::{inward_outlined_sides, panel_frame},
         region_reporter::{PointerInput, RegionRoles, region_reporter},
     },
-    workspace_switcher::sidebar_column,
+    workspace_switcher::{sidebar_column, switcher_state::WorkspacesPlacement},
 };
 use sottomano_toml_config::screen_edges::Position;
 
@@ -36,25 +35,14 @@ impl DesktopShell {
                 .panel_settings_group
                 .float_offset_px(),
         );
-        let framed_workspaces = (self
-            .panel_contents
-            .panel_menus
-            .settings
-            .sidebar_settings_group
-            .workspaces_placement
-            == WorkspacesPlacement::Sidebar)
+        let framed_workspaces = (self.workspace_switcher.placement == WorkspacesPlacement::Sidebar)
             .then_some(&self.window_snapshot)
             .and_then(|snapshot| {
                 sidebar_column::vertical_view(
                     snapshot,
                     output,
-                    self.configured_workspaces.read_order(),
-                    &self
-                        .panel_contents
-                        .panel_menus
-                        .settings
-                        .sidebar_settings_group
-                        .empty_workspace_folding,
+                    self.workspace_switcher.configured_order.read_order(),
+                    &self.workspace_switcher.empty_workspace_folding,
                     frame_style.drawn_corners(outlined_sides),
                     self.panel_slot_context(Position::Left),
                 )

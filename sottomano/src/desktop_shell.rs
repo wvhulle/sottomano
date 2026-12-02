@@ -30,13 +30,13 @@ use sottomano_surfaces::{
     shell_theme::{
         configured_theme::configured_theme, themed_text::point_generic_font_families_at,
     },
+    workspace_switcher::switcher_state::WorkspaceSwitcher,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::{
     desktop_windows_apps::{
-        app_launch_history::LaunchTracker, configured_workspace_order::ConfiguredWorkspaces,
-        desktop_entries::DesktopEntries, desktop_entry_changes, window_edge_placement::Placement,
-        workspace_window_snapshot,
+        app_launch_history::LaunchTracker, desktop_entries::DesktopEntries, desktop_entry_changes,
+        window_edge_placement::Placement, workspace_window_snapshot,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
@@ -83,21 +83,6 @@ pub enum SpringLoad {
     Pending { _abort_on_drop: Handle },
 }
 
-pub enum ConfiguredWorkspaceOrder {
-    Unread,
-    Read(ConfiguredWorkspaces),
-}
-
-impl ConfiguredWorkspaceOrder {
-    #[must_use]
-    pub fn read_order(&self) -> Option<&ConfiguredWorkspaces> {
-        match self {
-            Self::Read(configured) => Some(configured),
-            Self::Unread => None,
-        }
-    }
-}
-
 pub struct DesktopShell {
     pub wayland: WaylandLink,
     pub desktop_buses: DesktopBusLink,
@@ -126,7 +111,7 @@ pub struct DesktopShell {
     pub typing_under_cards: TypingUnderCards,
     pub spring_load: SpringLoad,
     pub config_home: PathBuf,
-    pub configured_workspaces: ConfiguredWorkspaceOrder,
+    pub workspace_switcher: WorkspaceSwitcher,
 }
 
 impl DesktopShell {
@@ -167,7 +152,7 @@ impl DesktopShell {
             typing_under_cards: TypingUnderCards::new(clock.instant, &config.overlay_surfaces),
             spring_load: SpringLoad::Idle,
             config_home,
-            configured_workspaces: ConfiguredWorkspaceOrder::Unread,
+            workspace_switcher: WorkspaceSwitcher::default(),
             theme: configured_theme(&config.theme.palette),
             wayland,
             desktop_buses: DesktopBusLink::Disconnected,
@@ -181,6 +166,7 @@ impl DesktopShell {
             Task::perform(sqlite_app_launches::load(), Message::TrackerLoaded),
             shell.panel_contents.load(clock),
             NotificationSettings::load().map(Message::from),
+            WorkspaceSwitcher::load().map(Message::WorkspaceSwitcher),
             shell.read_configured_workspace_order(),
             report_missing_compositor(),
             query_outputs(),

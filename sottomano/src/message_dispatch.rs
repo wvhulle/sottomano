@@ -10,7 +10,7 @@ use sottomano_system_readings::{
 
 use crate::{
     desktop_panels::panel_slot_drag::ShellDrag,
-    desktop_shell::{ConfiguredWorkspaceOrder, DesktopBusLink, DesktopShell},
+    desktop_shell::{DesktopBusLink, DesktopShell},
     screen_outputs::monitor_surfaces::SurfaceRole,
     shell_message::Message,
 };
@@ -99,13 +99,8 @@ impl DesktopShell {
                     .bus_failure_toast(&failure, self.clock.wall);
                 self.admit_toast(failure_toast)
             }
-            Message::ConfiguredWorkspacesRead(Ok(configured)) => {
-                self.configured_workspaces = ConfiguredWorkspaceOrder::Read(configured);
-                Task::none()
-            }
-            Message::ConfiguredWorkspacesRead(Err(reason)) => {
-                tracing::warn!("compositor config: {reason}");
-                Task::none()
+            Message::WorkspaceSwitcher(switcher_message) => {
+                self.update_workspace_switcher(switcher_message)
             }
             Message::HoverCardHideElapsed(kind) => self.leave_popup_after_grace(kind),
             Message::TypingUnderCards(signal) => {

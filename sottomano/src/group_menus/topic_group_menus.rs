@@ -54,14 +54,22 @@ impl DesktopShell {
                 &|owner| self.window_placement.window_owned_by(owner).is_some(),
                 self.clock,
             ),
-            GroupMenuTopic::Settings => menus.settings.group_contents(
-                config,
-                group_menus,
-                &groups.window_menu_bar,
-                &groups.app_launcher_menu,
-                &menus.shell_appearance(group_menus.layer.appearance()),
-                self.notifications.settings.toast_arrangement,
-            ),
+            GroupMenuTopic::Settings => menus
+                .settings
+                .surface_settings_contents(
+                    config,
+                    &menus.shell_appearance(group_menus.layer.appearance()),
+                    &self.workspace_switcher,
+                    self.notifications.settings.toast_arrangement,
+                )
+                .into_iter()
+                .chain(menus.settings.menu_settings_contents(
+                    config,
+                    group_menus,
+                    &groups.window_menu_bar,
+                    &groups.app_launcher_menu,
+                ))
+                .collect(),
         };
         GroupMenuView::new(topic, group_menus, group_contents)
     }

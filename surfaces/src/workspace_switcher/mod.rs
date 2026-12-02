@@ -2,6 +2,7 @@ use corredo::popovers::NestedMenuOpenTrigger;
 pub mod empty_workspace_folding;
 pub mod inline_strip;
 pub mod sidebar_column;
+pub mod switcher_state;
 pub mod workspace_hover_card;
 pub mod workspace_preview;
 mod workspace_slot;

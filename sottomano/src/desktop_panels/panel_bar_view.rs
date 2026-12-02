@@ -13,9 +13,7 @@ use sottomano_menus::{
     group_menus::group_menu_state::GroupMenuTopic,
     panel_menus::{
         session_power_menu::session_power_group::PowerMenuPresence,
-        settings_menu::{
-            panel_settings_group::PanelGroupFraming, sidebar_settings_group::WorkspacesPlacement,
-        },
+        settings_menu::panel_settings_group::PanelGroupFraming,
     },
 };
 use sottomano_surfaces::{
@@ -28,7 +26,7 @@ use sottomano_surfaces::{
     },
     hover_cards::HoverTarget,
     shell_theme::configured_scroll::configured_scroll,
-    workspace_switcher::inline_strip,
+    workspace_switcher::{inline_strip, switcher_state::WorkspacesPlacement},
 };
 use sottomano_toml_config::screen_edges::Position;
 
@@ -262,24 +260,13 @@ impl DesktopShell {
         position: Position,
         output: &'view str,
     ) -> Option<Element<'view, ShellInteraction>> {
-        match self
-            .panel_contents
-            .panel_menus
-            .settings
-            .sidebar_settings_group
-            .workspaces_placement
-        {
+        match self.workspace_switcher.placement {
             WorkspacesPlacement::Sidebar => None,
             WorkspacesPlacement::BottomPanel => inline_strip::inline_view(
                 &self.window_snapshot,
                 output,
-                self.configured_workspaces.read_order(),
-                &self
-                    .panel_contents
-                    .panel_menus
-                    .settings
-                    .sidebar_settings_group
-                    .empty_workspace_folding,
+                self.workspace_switcher.configured_order.read_order(),
+                &self.workspace_switcher.empty_workspace_folding,
                 self.panel_slot_context(position),
             )
             .map(|workspaces| workspaces.map(ShellInteraction::from)),

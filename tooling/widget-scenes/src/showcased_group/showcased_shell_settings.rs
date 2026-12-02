@@ -7,7 +7,10 @@ use sottomano_menus::{
         sidebar_settings_group::SidebarSettingsGroup,
     },
 };
-use sottomano_surfaces::notification_toasts::NotificationSettings;
+use sottomano_surfaces::{
+    notification_toasts::NotificationSettings,
+    workspace_switcher::switcher_state::WorkspaceSwitcher,
+};
 use sottomano_toml_config::Config;
 
 pub struct ShowcasedShellSettings {
@@ -25,7 +28,8 @@ impl ShowcasedShellSettings {
     ) -> Vec<IndicatorGroupContent<'view>> {
         vec![
             self.panels.group_content(config),
-            self.sidebar.group_content(config),
+            self.sidebar
+                .group_content(config, &WorkspaceSwitcher::default()),
             self.overlays
                 .group_content(config, NotificationSettings::default().toast_arrangement),
             self.compositor_styling.group_content(config),
