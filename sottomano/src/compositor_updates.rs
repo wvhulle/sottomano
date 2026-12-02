@@ -1,9 +1,6 @@
-use std::{collections::HashSet, sync::Arc};
-
 use iced::Task;
 use sottomano_compositor_model::{
     compositor_requests::CompositorRequestFailure,
-    compositor_window_facts::WorkspaceName,
     compositor_window_state::{CompositorChange, CompositorUpdate},
 };
 use sottomano_compositors::compositor_connection::{
@@ -13,10 +10,6 @@ use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::{
         agenda_menu::menu_routing::{AgendaMenuInteraction, AgendaMenuMessage},
-        app_launcher_menu::app_ranking::{
-            AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps,
-            WorkspaceWindowPresence,
-        },
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         settings_menu::menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
     },
@@ -24,20 +17,15 @@ use sottomano_menus::{
 use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcherMessage;
 use sottomano_system_readings::{
     desktop_windows_apps::{
-        app_launch_history::LaunchScope,
         configured_workspace_order::ConfiguredWorkspaces,
-        desktop_entry_app_catalog::{LaunchableApp, open_windows_by_app},
-        focused_window_menu_bar::FocusedWindowIdentity,
-        terminal_emulator_windows::WindowProcesses,
-        window_edge_placement::Placement,
-        workspace_window_snapshot,
+        focused_window_menu_bar::FocusedWindowIdentity, terminal_emulator_windows::WindowProcesses,
+        window_edge_placement::Placement, workspace_window_snapshot,
     },
     theme_icons::icon_requests::{app_icon_request, window_icon_requests},
 };
 
 use crate::{
     desktop_shell::DesktopShell,
-    group_menus::sqlite_app_launches,
     shell_message::{Message, ShellInteraction},
 };
 
@@ -89,12 +77,12 @@ impl DesktopShell {
         let workspaces_changed = changed(CompositorChange::Workspaces);
         self.compositor = update.state;
         self.window_placement = Placement::derive(&self.compositor);
-        let mut tasks: Vec<Task<Message>> = self
-            .launch_tracker
-            .observe(&self.compositor)
-            .into_iter()
-            .map(|launch| Task::future(sqlite_app_launches::record(launch)).discard())
-            .collect();
+        let mut tasks: Vec<Task<Message>> = vec![
+            self.panel_contents
+                .app_launcher_menu
+                .observe_launches(&self.compositor)
+                .map(Message::AppLauncher),
+        ];
         if config_reloaded {
             tasks.push(self.read_configured_workspace_order());
         }
@@ -136,63 +124,6 @@ impl DesktopShell {
             tasks.push(self.reflow_toasts());
         }
         Task::batch(tasks)
-    }
-
-    pub(crate) fn refresh_app_launcher(&mut self) -> Task<Message> {
-        let entries = Arc::clone(&self.desktop_entries);
-        let snapshot = &self.window_snapshot;
-        let now = self.clock.utc();
-        let launchable_ranked = |scope: LaunchScope<'_>| -> Vec<LaunchableApp> {
-            let mut listed_app_ids = HashSet::new();
-            self.launch_tracker
-                .rank(scope, now)
-                .iter()
-                .filter_map(|app_id| entries.launchable_app(app_id))
-                .filter(|app| listed_app_ids.insert(app.app_id.clone()))
-                .collect()
-        };
-        let frequent_by_output = snapshot
-            .active_workspaces()
-            .map(|active| {
-                let (scope, launch_scope) = match active.name {
-                    WorkspaceName::Named(workspace) => (
-                        FrequentAppScope::ThisWorkspace,
-                        LaunchScope::NamedWorkspace(workspace),
-                    ),
-                    WorkspaceName::Unnamed => {
-                        (FrequentAppScope::AllWorkspaces, LaunchScope::EveryWorkspace)
-                    }
-                };
-                let open_app_ids: HashSet<String> = snapshot
-                    .open_app_ids(active.output)
-                    .iter()
-                    .filter_map(|app_id| entries.launchable_app(app_id))
-                    .map(|app| app.app_id)
-                    .collect();
-                let apps = launchable_ranked(launch_scope)
-                    .into_iter()
-                    .map(|app| FrequentApp {
-                        window_presence: if open_app_ids.contains(&app.app_id) {
-                            WorkspaceWindowPresence::Open
-                        } else {
-                            WorkspaceWindowPresence::Absent
-                        },
-                        app,
-                    })
-                    .collect();
-                (active.output.to_owned(), OutputFrequentApps { scope, apps })
-            })
-            .collect();
-        let usage = AppLaunchUsage {
-            frequent_by_output,
-            most_used_app_ids: launchable_ranked(LaunchScope::EveryWorkspace)
-                .into_iter()
-                .map(|app| app.app_id)
-                .collect(),
-            open_windows: open_windows_by_app(self.compositor.windows.values(), &entries),
-        };
-        self.panel_contents.app_launcher_menu.adopt_usage(usage);
-        self.request_icons()
     }
 
     pub(crate) fn request_icons(&mut self) -> Task<Message> {

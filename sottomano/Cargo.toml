@@ -26,7 +26,6 @@ sottomano-system-commands = { path = "../system-commands" }
 corredo = { path = "../corredo" }
 sottomano-menus = { path = "../menus" }
 bytesize.workspace = true
-chrono.workspace = true
 clap.workspace = true
 iced.workspace = true
 iced_controller_diagram.workspace = true
@@ -40,7 +39,6 @@ signal-hook = "0.3.18"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 tracing-chrome = "0.7.2"
 tokio.workspace = true
-turso.workspace = true
 zbus.workspace = true
 libm = "0.2.16"
 

@@ -10,7 +10,9 @@ use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 impl DesktopShell {
     pub(crate) fn load_launch_tracker(&mut self, launches: Vec<Launch>) -> Task<Message> {
-        self.launch_tracker.load_from(launches);
+        self.panel_contents
+            .app_launcher_menu
+            .adopt_launches(launches);
         self.refresh_app_launcher()
     }
 
@@ -26,6 +28,16 @@ impl DesktopShell {
             reindexed_icons,
             requested_icons,
         ])
+    }
+
+    pub(crate) fn refresh_app_launcher(&mut self) -> Task<Message> {
+        self.panel_contents.app_launcher_menu.rank_launches(
+            &self.compositor,
+            &self.window_snapshot,
+            &self.desktop_entries,
+            self.clock.utc(),
+        );
+        self.request_icons()
     }
 
     pub(crate) fn update_app_launcher(

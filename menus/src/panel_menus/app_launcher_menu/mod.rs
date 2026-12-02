@@ -1,6 +1,8 @@
 mod app_launcher_menu_entries;
 pub mod app_ranking;
+mod launch_usage;
 pub mod launcher_options;
+mod sqlite_app_launches;
 
 use corredo::popovers::{NestedMenuAction, NestedMenuState};
 use iced::Task;
@@ -16,8 +18,9 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
 };
-use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
-    AppCategory, AppDescription, LaunchSurface, LaunchableApp,
+use sottomano_system_readings::desktop_windows_apps::{
+    app_launch_history::LaunchTracker,
+    desktop_entry_app_catalog::{AppCategory, AppDescription, LaunchSurface, LaunchableApp},
 };
 use sottomano_toml_config::Config;
 
@@ -67,6 +70,7 @@ struct AppCategoryGroup {
 
 pub struct AppLauncherMenu {
     catalog: Vec<LaunchableApp>,
+    launch_tracker: LaunchTracker,
     usage: AppLaunchUsage,
     pub(crate) open_app_listing: OpenAppListing,
     pub(crate) category_app_order: CategoryAppOrder,
@@ -80,6 +84,7 @@ impl Default for AppLauncherMenu {
     fn default() -> Self {
         Self {
             catalog: Vec::new(),
+            launch_tracker: LaunchTracker::default(),
             usage: AppLaunchUsage::default(),
             open_app_listing: OpenAppListing::Listed,
             category_app_order: CategoryAppOrder::Alphabetical,

@@ -6479,7 +6479,6 @@ name = "sottomano"
 version = "0.1.0"
 dependencies = [
  "bytesize",
- "chrono",
  "clap",
  "corredo",
  "iced",
@@ -6501,7 +6500,6 @@ dependencies = [
  "tracing",
  "tracing-chrome",
  "tracing-subscriber",
- "turso",
  "wayland-client",
  "zbus",
 ]

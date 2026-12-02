@@ -6,10 +6,12 @@ use sottomano_system_readings::{
 
 const TTL_DAYS: i64 = 60;
 
-pub async fn load() -> Vec<Launch> {
-    with_state_store("launch store: load failed", read_launches)
-        .await
-        .unwrap_or_default()
+pub async fn load(now: DateTime<Utc>) -> Vec<Launch> {
+    with_state_store("launch store: load failed", async |connection| {
+        read_launches(connection, now).await
+    })
+    .await
+    .unwrap_or_default()
 }
 
 pub async fn record(launch: Launch) {
@@ -19,8 +21,11 @@ pub async fn record(launch: Launch) {
     .await;
 }
 
-async fn read_launches(connection: &turso::Connection) -> Result<Vec<Launch>, StoreError> {
-    let cutoff = (Utc::now() - Duration::days(TTL_DAYS)).to_rfc3339();
+async fn read_launches(
+    connection: &turso::Connection,
+    now: DateTime<Utc>,
+) -> Result<Vec<Launch>, StoreError> {
+    let cutoff = (now - Duration::days(TTL_DAYS)).to_rfc3339();
     connection
         .execute(
             "DELETE FROM launch_events WHERE launched_at < ?1",
@@ -66,16 +71,18 @@ async fn write_launch(connection: &turso::Connection, launch: &Launch) -> Result
 
 #[cfg(test)]
 mod tests {
-    use chrono::{Duration, Utc};
+    use chrono::{DateTime, Duration, Utc};
     use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
 
     use super::{Launch, LaunchWorkspace, read_launches, write_launch};
+
+    const LOADED_AT: DateTime<Utc> = DateTime::UNIX_EPOCH;
 
     fn firefox_on_web(minutes_ago: i64) -> Launch {
         Launch {
             workspace: LaunchWorkspace::Named("web".to_owned()),
             app_id: "firefox".to_owned(),
-            launched_at: Utc::now() - Duration::minutes(minutes_ago),
+            launched_at: LOADED_AT - Duration::minutes(minutes_ago),
         }
     }
 
@@ -85,7 +92,10 @@ mod tests {
         let launch = firefox_on_web(0);
         write_launch(&connection, &launch).await.unwrap();
 
-        assert_eq!(read_launches(&connection).await.unwrap(), vec![launch]);
+        assert_eq!(
+            read_launches(&connection, LOADED_AT).await.unwrap(),
+            vec![launch]
+        );
     }
 
     #[tokio::test]
@@ -97,7 +107,10 @@ mod tests {
         };
         write_launch(&connection, &launch).await.unwrap();
 
-        assert_eq!(read_launches(&connection).await.unwrap(), vec![launch]);
+        assert_eq!(
+            read_launches(&connection, LOADED_AT).await.unwrap(),
+            vec![launch]
+        );
     }
 
     #[tokio::test]
@@ -106,6 +119,9 @@ mod tests {
         write_launch(&connection, &firefox_on_web(5)).await.unwrap();
         write_launch(&connection, &firefox_on_web(0)).await.unwrap();
 
-        assert_eq!(read_launches(&connection).await.unwrap().len(), 2);
+        assert_eq!(
+            read_launches(&connection, LOADED_AT).await.unwrap().len(),
+            2
+        );
     }
 }

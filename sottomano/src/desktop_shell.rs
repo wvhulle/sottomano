@@ -15,6 +15,7 @@ use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_menus::{
     group_indicators::group_indicator::HoverFetch,
     group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
+    panel_menus::app_launcher_menu::AppLauncherMenu,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -35,7 +36,7 @@ use sottomano_surfaces::{
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::{
     desktop_windows_apps::{
-        app_launch_history::LaunchTracker, desktop_entries::DesktopEntries, desktop_entry_changes,
+        desktop_entries::DesktopEntries, desktop_entry_changes,
         terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
         workspace_window_snapshot,
     },
@@ -46,7 +47,6 @@ use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_e
 use crate::{
     compositor_updates::{SwitchHeatEffect, report_missing_compositor, switch_heat_effect},
     desktop_panels::panel_slot_drag::ShellDrag,
-    group_menus::sqlite_app_launches,
     notification_toasts::notification_updates::{
         AlertRescanNeed, GroupAlertScan, alert_rescan_need,
     },
@@ -92,7 +92,6 @@ pub struct DesktopShell {
     pub config: Config,
     pub theme: iced::Theme,
     pub panel_contents: PanelContents,
-    pub launch_tracker: LaunchTracker,
     pub compositor: CompositorWindowState,
     pub window_snapshot: workspace_window_snapshot::Snapshot,
     pub window_placement: Placement,
@@ -131,7 +130,6 @@ impl DesktopShell {
         let config_home = compositor_rules.config_home.clone();
         let shell = Self {
             panel_contents: PanelContents::new(&config, secrets, compositor_rules, clock),
-            launch_tracker: LaunchTracker::default(),
             compositor: CompositorWindowState::default(),
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
             window_placement: Placement::derive(&CompositorWindowState::default()),
@@ -166,7 +164,7 @@ impl DesktopShell {
         let init = Task::batch([
             Task::done(Message::ConfigLoaded(loaded)),
             Task::perform(desktop_entry_changes::load(), Message::DesktopEntriesLoaded),
-            Task::perform(sqlite_app_launches::load(), Message::TrackerLoaded),
+            AppLauncherMenu::load_launches(clock.utc()).map(Message::TrackerLoaded),
             shell.panel_contents.load(clock),
             NotificationSettings::load().map(Message::from),
             WorkspaceSwitcher::load().map(Message::WorkspaceSwitcher),
