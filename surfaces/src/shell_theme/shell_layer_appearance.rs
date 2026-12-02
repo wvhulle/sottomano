@@ -56,15 +56,21 @@ impl ShellLayer {
                 },
                 ..LayerAppearance::default()
             },
-            Self::Tooltips => Self::Overlays.default_appearance(),
-            Self::Menus => {
+            Self::Tooltips => {
                 let overlays = Self::Overlays.default_appearance();
+                LayerAppearance {
+                    frame: overlays.frame.with_corner_radius(4.0),
+                    ..overlays
+                }
+            }
+            Self::Menus => {
+                let tooltips = Self::Tooltips.default_appearance();
                 LayerAppearance {
                     frame: FrameStyle {
                         background: FrameBackground::Weak,
-                        ..overlays.frame
+                        ..tooltips.frame
                     },
-                    ..overlays
+                    ..tooltips
                 }
             }
         }
