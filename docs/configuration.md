@@ -300,10 +300,6 @@ motion = "160ms"
 [calendar]
 other_time_zones = ["Asia/Shanghai"]
 
-[calendar.working_hours]
-start = "09:00:00"
-end = "17:00:00"
-
 [launched_programs]
 terminal_command_prefix = ["kitty", "-e"]
 color_temperature_service = "screen-temperature.service"

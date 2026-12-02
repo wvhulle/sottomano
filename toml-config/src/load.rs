@@ -108,7 +108,6 @@ impl UserConfig {
             calendar: Calendar {
                 locale,
                 other_time_zones: self.calendar.other_time_zones,
-                working_hours: self.calendar.working_hours,
             },
             launched_programs: self.launched_programs,
             secrets: self.secrets,

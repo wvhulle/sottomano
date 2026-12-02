@@ -68,7 +68,6 @@ impl QuietScheduleGroup {
                 self.quiet_slider_row(config, QuietSlider::Start),
                 self.quiet_slider_row(config, QuietSlider::End),
                 self.quiet_slider_row(config, QuietSlider::ScreenOff),
-                self.working_days_row(config),
             ])),
         )
     }

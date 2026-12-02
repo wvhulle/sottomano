@@ -83,7 +83,6 @@ Hovering the estimate.
 | Follow schedule | switch: start and end do not disturb on the daily schedule | next change |
 | Quiet from, Quiet until | slider | |
 | Screen off while quiet | slider | |
-| Working days | toggle a day | schedule |
 
 ## Notifications
 

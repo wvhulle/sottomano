@@ -7,12 +7,9 @@ mod quiet_schedule_tests;
 mod quiet_slider_indicator;
 pub mod quiet_window;
 mod sqlite_quiet_hours;
-mod sqlite_working_days;
-mod working_days_indicator;
 
 use std::{ops::RangeInclusive, time::Duration};
 
-use chrono::{Weekday, WeekdaySet};
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
@@ -32,7 +29,6 @@ use self::{
     quiet_phase_timing::{EdgeTimer, QuietControl},
     quiet_window::{QuietPhase, QuietScheduleAdherence, QuietWindow},
     sqlite_quiet_hours::{QuietHoursSchedule, ScreenOffWhileQuiet},
-    sqlite_working_days::{MONDAY_TO_FRIDAY, with_day_toggled},
 };
 use crate::{
     group_indicators::{
@@ -60,8 +56,6 @@ pub enum QuietSlider {
 #[derive(Debug, Clone)]
 pub enum QuietScheduleMessage {
     ScheduleLoaded(QuietHoursSchedule),
-    WorkingDaysLoaded(WeekdaySet),
-    ToggleWorkingDay(Weekday),
     EdgeDue,
     ToggleQuietNow,
     ToggleFollowsSchedule,
@@ -84,7 +78,6 @@ pub struct QuietUpdate {
 
 pub struct QuietScheduleGroup {
     schedule_adherence: QuietScheduleAdherence,
-    pub working_days: WeekdaySet,
     start_slider: SliderControl,
     end_slider: SliderControl,
     screen_off_slider: SliderControl,
@@ -99,7 +92,6 @@ impl Default for QuietScheduleGroup {
         let defaults = QuietHoursSchedule::default();
         let mut quiet_schedule_group = Self {
             schedule_adherence: defaults.schedule_adherence,
-            working_days: MONDAY_TO_FRIDAY,
             start_slider: new_clock_slider("Quiet from", WeatherIcon::Sunset),
             end_slider: new_clock_slider("Quiet until", WeatherIcon::Sunrise),
             screen_off_slider: SliderControl::new(
@@ -127,16 +119,10 @@ impl Default for QuietScheduleGroup {
 
 impl QuietScheduleGroup {
     pub fn load() -> Task<QuietScheduleMessage> {
-        Task::batch([
-            Task::perform(
-                sqlite_quiet_hours::load(),
-                QuietScheduleMessage::ScheduleLoaded,
-            ),
-            Task::perform(
-                sqlite_working_days::load(),
-                QuietScheduleMessage::WorkingDaysLoaded,
-            ),
-        ])
+        Task::perform(
+            sqlite_quiet_hours::load(),
+            QuietScheduleMessage::ScheduleLoaded,
+        )
     }
 
     pub fn resume_subscription(buses: &DesktopBuses) -> Subscription<QuietScheduleMessage> {
@@ -250,17 +236,6 @@ impl QuietScheduleGroup {
                 self.adopt_schedule(schedule);
                 self.phase = self.phase_at(clock.local());
                 Task::none()
-            }
-            QuietScheduleMessage::WorkingDaysLoaded(working_days) => {
-                self.working_days = working_days;
-                Task::none()
-            }
-            QuietScheduleMessage::ToggleWorkingDay(day) => {
-                self.working_days = with_day_toggled(self.working_days, day);
-                logged_failure_task(
-                    "working days: save".to_owned(),
-                    sqlite_working_days::save(self.working_days),
-                )
             }
             QuietScheduleMessage::EdgeDue => {
                 let now = clock.local();
