@@ -8,6 +8,7 @@ use iced::{
         mouse, overlay, renderer,
         widget::{Operation, Tree},
     },
+    keyboard::{self, Key, key::Named},
     mouse::Cursor,
     window,
 };
@@ -96,15 +97,18 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for ScriptedFrames<'_
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        let scripted = match event {
-            Event::Window(window::Event::RedrawRequested(_)) => {
-                Event::Window(window::Event::RedrawRequested(self.now))
-            }
-            other => other.clone(),
+        let scripted_redraw = Event::Window(window::Event::RedrawRequested(self.now));
+        let delivered_event = match event {
+            Event::Window(window::Event::RedrawRequested(_))
+            | Event::Keyboard(keyboard::Event::KeyReleased {
+                key: Key::Named(Named::Tab),
+                ..
+            }) => &scripted_redraw,
+            other => other,
         };
         self.content.as_widget_mut().update(
             &mut tree.children[0],
-            &scripted,
+            delivered_event,
             layout.children().next().unwrap(),
             cursor,
             renderer,
