@@ -2,13 +2,12 @@ use std::collections::HashMap;
 
 use diesel::{ExpressionMethods, Insertable, QueryDsl, Queryable, RunQueryDsl, SqliteConnection};
 use nalgebra::{Matrix3, Vector3};
-use sottomano_db_migrations::table_schema::battery_power_models;
 
 use crate::{
     battery_power_profiles::{
         battery_time_forecast::RegressionState, power_profiles_daemon::Profile,
     },
-    sqlite_state_store::{StoreError, with_state_store},
+    sqlite_state_store::{StoreError, table_schema::battery_power_models, with_state_store},
 };
 
 #[derive(Queryable, Insertable)]

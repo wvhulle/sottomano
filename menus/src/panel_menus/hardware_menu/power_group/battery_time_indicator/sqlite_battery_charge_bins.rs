@@ -1,15 +1,14 @@
 use diesel::{ExpressionMethods, Insertable, QueryDsl, Queryable, RunQueryDsl, SqliteConnection};
-use sottomano_db_migrations::table_schema::battery_charge_bins;
 use sottomano_system_readings::{
     battery_power_profiles::battery_time_forecast::{CHARGE_BINS, ChargeCurve, PowerBin},
-    sqlite_state_store::{StoreError, with_state_store},
+    sqlite_state_store::{StoreError, table_schema::battery_charge_bins, with_state_store},
 };
 
 #[derive(Queryable, Insertable)]
 #[diesel(table_name = battery_charge_bins)]
 struct StoredChargeBin {
     battery_serial: String,
-    charge_bin: i64,
+    charge_bin: i32,
     mean_watts: f64,
     watts_variance: f64,
 }
@@ -64,7 +63,7 @@ fn write_bin(
         diesel::replace_into(battery_charge_bins::table)
             .values(StoredChargeBin {
                 battery_serial: battery.to_owned(),
-                charge_bin: i64::try_from(bin)?,
+                charge_bin: i32::try_from(bin)?,
                 mean_watts: power.mean_w,
                 watts_variance: power.variance,
             })

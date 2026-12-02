@@ -9,12 +9,15 @@ use diesel::{
     ExpressionMethods, Insertable, QueryDsl, Queryable, RunQueryDsl, SqliteConnection,
     declare_sql_function, sql_types::Text, upsert::excluded,
 };
-use sottomano_db_migrations::table_schema::{presence_spans, window_focus_spans};
 use sottomano_system_readings::{
     login_session_presence::focus_time_ledger::{
         FocusSpan, FocusUnit, LoadedSpans, PresenceSpan, SpanWrite,
     },
-    sqlite_state_store::{StoreError, with_state_store},
+    sqlite_state_store::{
+        StoreError,
+        table_schema::{presence_spans, window_focus_spans},
+        with_state_store,
+    },
 };
 
 const RETENTION: TimeDelta = TimeDelta::days(400);

@@ -2,7 +2,6 @@
 default-members = ["sottomano", "tooling/tour-recordings"]
 members = [
   "corredo",
-  "db-migrations",
   "iced_controller_diagram",
   "toml-config",
   "icons/phosphor",

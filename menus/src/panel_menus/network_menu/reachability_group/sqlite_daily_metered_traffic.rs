@@ -6,8 +6,9 @@ use diesel::{
     ExpressionMethods, Insertable, OptionalExtension, QueryDsl, Queryable, RunQueryDsl,
     SqliteConnection, dsl::sql, sql_types::BigInt, upsert::excluded,
 };
-use sottomano_db_migrations::table_schema::daily_metered_traffic;
-use sottomano_system_readings::sqlite_state_store::{StoreError, with_state_store};
+use sottomano_system_readings::sqlite_state_store::{
+    StoreError, table_schema::daily_metered_traffic, with_state_store,
+};
 
 const DAY_FORMAT: &str = "%Y-%m-%d";
 

@@ -1,0 +1,72 @@
+--- a/table_schema.rs
++++ b/table_schema.rs
+@@ -1,5 +1,3 @@
+-// @generated automatically by Diesel CLI.
+-
+ diesel::table! {
+     app_launches (workspace_name, app_id, launched_at) {
+         workspace_name -> Text,
+@@ -32,8 +30,8 @@
+     battery_charge_bins (battery_serial, charge_bin) {
+         battery_serial -> Text,
+         charge_bin -> Integer,
+-        mean_watts -> Float,
+-        watts_variance -> Float,
++        mean_watts -> Double,
++        watts_variance -> Double,
+     }
+ }
+ 
+@@ -41,23 +39,23 @@
+     battery_power_models (battery_serial, power_profile) {
+         battery_serial -> Text,
+         power_profile -> Text,
+-        base_watts -> Float,
+-        brightness_watts -> Float,
+-        load_watts -> Float,
+-        covariance_base_base -> Float,
+-        covariance_base_brightness -> Float,
+-        covariance_base_load -> Float,
+-        covariance_brightness_brightness -> Float,
+-        covariance_brightness_load -> Float,
+-        covariance_load_load -> Float,
++        base_watts -> Double,
++        brightness_watts -> Double,
++        load_watts -> Double,
++        covariance_base_base -> Double,
++        covariance_base_brightness -> Double,
++        covariance_base_load -> Double,
++        covariance_brightness_brightness -> Double,
++        covariance_brightness_load -> Double,
++        covariance_load_load -> Double,
+     }
+ }
+ 
+ diesel::table! {
+     daily_metered_traffic (day) {
+         day -> Text,
+-        received_bytes -> Integer,
+-        sent_bytes -> Integer,
++        received_bytes -> BigInt,
++        sent_bytes -> BigInt,
+     }
+ }
+ 
+@@ -107,7 +105,7 @@
+ diesel::table! {
+     rate_limit_backoffs (api_source) {
+         api_source -> Text,
+-        retry_at_unix_seconds -> Integer,
++        retry_at_unix_seconds -> BigInt,
+         failed_attempts -> Integer,
+         http_status -> Integer,
+         status_message -> Text,
+@@ -143,7 +141,7 @@
+     window_focus_spans (started_at) {
+         started_at -> Text,
+         ended_at -> Text,
+-        window_id -> Integer,
++        window_id -> BigInt,
+         app_id -> Text,
+         project_root -> Binary,
+     }

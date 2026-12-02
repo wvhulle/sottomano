@@ -1,9 +1,8 @@
 use diesel::{
     AsChangeset, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper, SqliteConnection,
 };
-use sottomano_db_migrations::table_schema::appearance_settings;
 use sottomano_system_readings::sqlite_state_store::{
-    StoreError, flag_set_when, in_state_store, with_state_store,
+    StoreError, flag_set_when, in_state_store, table_schema::appearance_settings, with_state_store,
 };
 
 use super::{GroupCollapsing, PanelGroupFraming, PanelLayout};
@@ -12,11 +11,11 @@ use super::{GroupCollapsing, PanelGroupFraming, PanelLayout};
 #[diesel(table_name = appearance_settings)]
 struct PanelLayoutColumns {
     #[diesel(column_name = panel_groups_disconnected)]
-    groups_disconnected: i64,
+    groups_disconnected: i32,
     #[diesel(column_name = panel_groups_auto_collapse)]
-    groups_auto_collapse: i64,
+    groups_auto_collapse: i32,
     #[diesel(column_name = panel_float_offset_px)]
-    float_offset_px: f64,
+    float_offset_px: f32,
 }
 
 impl From<PanelLayoutColumns> for PanelLayout {
@@ -30,7 +29,7 @@ impl From<PanelLayoutColumns> for PanelLayout {
                 0 => GroupCollapsing::StayExpanded,
                 _ => GroupCollapsing::OnFocusLoss,
             },
-            float_offset_px: columns.float_offset_px as f32,
+            float_offset_px: columns.float_offset_px,
         }
     }
 }
@@ -46,7 +45,7 @@ impl From<PanelLayout> for PanelLayoutColumns {
                 panel_layout.group_collapsing,
                 GroupCollapsing::OnFocusLoss,
             ),
-            float_offset_px: f64::from(panel_layout.float_offset_px),
+            float_offset_px: panel_layout.float_offset_px,
         }
     }
 }

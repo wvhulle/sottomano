@@ -25,13 +25,21 @@ Version control is jj, not the `git` CLI.
 
 ## State database schema
 
-Every table in `~/.local/state/sottomano/state.db` is defined in
-the `sottomano-db-migrations` crate. A schema or data change is a new Diesel
-migration `NNNN_what_changes/up.sql` with the next number in
-`db-migrations/migrations/`, together with the matching change to
-`db-migrations/src/table_schema.rs`. Never edit a migration that has shipped:
-Diesel records each applied one in `__diesel_schema_migrations` and runs every
-newer one once, all inside one transaction.
+Every table in `~/.local/state/sottomano/state.db` comes from the Diesel
+migrations in `system-readings/migrations/`, which the shell embeds and runs
+when it starts. A schema or data change is a new migration; never edit one that
+has shipped. In the devshell:
+
+```bash
+cd system-readings
+diesel migration generate what_changes
+diesel --database-url /tmp/sottomano-schema.db migration run
+```
+
+The last command also regenerates `src/sqlite_state_store/table_schema.rs`.
+`diesel.toml` applies `table_schema_wide_columns.patch` to it: SQLite's `STRICT`
+tables only know `INTEGER` and `REAL`, which Diesel reads as 32-bit, and the patch
+widens the columns that need 64 bits. Update the patch when those lines move.
 
 Tables are `STRICT` and no column is nullable; a test fails otherwise. The
 defaults of the two one-row settings tables are seeded by a migration, so

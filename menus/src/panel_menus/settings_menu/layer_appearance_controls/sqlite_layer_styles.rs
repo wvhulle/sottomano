@@ -3,13 +3,12 @@ use diesel::{
     ExpressionMethods, Insertable, OptionalExtension, QueryDsl, Queryable, RunQueryDsl,
     SqliteConnection,
 };
-use sottomano_db_migrations::table_schema::layer_styles;
 use sottomano_surfaces::{
     desktop_panels::region_reporter::BackdropBlur,
     shell_theme::shell_layer_appearance::{LayerAppearance, ShellLayer},
 };
 use sottomano_system_readings::sqlite_state_store::{
-    StoreError, flag_set_when, in_state_store, with_state_store,
+    StoreError, flag_set_when, in_state_store, table_schema::layer_styles, with_state_store,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -28,50 +27,50 @@ pub enum LayerStyleChange {
 #[diesel(table_name = layer_styles)]
 struct StoredLayerStyle {
     layer_name: String,
-    opacity: f64,
-    corner_radius_px: f64,
-    backdrop_blurred: i64,
-    shadow_cast: i64,
-    shadow_softness_px: f64,
-    shadow_opacity: f64,
-    outline_drawn: i64,
-    outline_opacity: f64,
+    opacity: f32,
+    corner_radius_px: f32,
+    backdrop_blurred: i32,
+    shadow_cast: i32,
+    shadow_softness_px: f32,
+    shadow_opacity: f32,
+    outline_drawn: i32,
+    outline_opacity: f32,
 }
 
 impl StoredLayerStyle {
     fn new(layer: ShellLayer, appearance: LayerAppearance) -> Self {
         Self {
             layer_name: layer_storage_key(layer).to_owned(),
-            opacity: f64::from(appearance.frame.opacity),
-            corner_radius_px: f64::from(appearance.frame.corner_radius_px),
+            opacity: appearance.frame.opacity,
+            corner_radius_px: appearance.frame.corner_radius_px,
             backdrop_blurred: flag_set_when(appearance.backdrop_blur, BackdropBlur::Blurred),
             shadow_cast: flag_set_when(appearance.frame.shadow.casting, ShadowCasting::Cast),
-            shadow_softness_px: f64::from(appearance.frame.shadow.softness_px),
-            shadow_opacity: f64::from(appearance.frame.shadow.opacity),
+            shadow_softness_px: appearance.frame.shadow.softness_px,
+            shadow_opacity: appearance.frame.shadow.opacity,
             outline_drawn: flag_set_when(appearance.frame.outline.tracing, OutlineTracing::Drawn),
-            outline_opacity: f64::from(appearance.frame.outline.opacity),
+            outline_opacity: appearance.frame.outline.opacity,
         }
     }
 
     fn appearance(&self, defaults: LayerAppearance) -> LayerAppearance {
         LayerAppearance {
             frame: FrameStyle {
-                opacity: self.opacity as f32,
-                corner_radius_px: self.corner_radius_px as f32,
+                opacity: self.opacity,
+                corner_radius_px: self.corner_radius_px,
                 shadow: ShadowStyle {
                     casting: match self.shadow_cast {
                         0 => ShadowCasting::Omitted,
                         _ => ShadowCasting::Cast,
                     },
-                    softness_px: self.shadow_softness_px as f32,
-                    opacity: self.shadow_opacity as f32,
+                    softness_px: self.shadow_softness_px,
+                    opacity: self.shadow_opacity,
                 },
                 outline: OutlineStyle {
                     tracing: match self.outline_drawn {
                         0 => OutlineTracing::Omitted,
                         _ => OutlineTracing::Drawn,
                     },
-                    opacity: self.outline_opacity as f32,
+                    opacity: self.outline_opacity,
                 },
                 ..defaults.frame
             },
@@ -126,10 +125,10 @@ fn write_change(
             .filter(layer_styles::layer_name.eq(layer_storage_key(layer)));
         match change {
             LayerStyleChange::Opacity(opacity) => layer_row
-                .set(layer_styles::opacity.eq(f64::from(opacity)))
+                .set(layer_styles::opacity.eq(opacity))
                 .execute(connection)?,
             LayerStyleChange::CornerRadius(radius_px) => layer_row
-                .set(layer_styles::corner_radius_px.eq(f64::from(radius_px)))
+                .set(layer_styles::corner_radius_px.eq(radius_px))
                 .execute(connection)?,
             LayerStyleChange::Blur(backdrop_blur) => layer_row
                 .set(
@@ -141,16 +140,16 @@ fn write_change(
                 .set(layer_styles::shadow_cast.eq(flag_set_when(casting, ShadowCasting::Cast)))
                 .execute(connection)?,
             LayerStyleChange::ShadowSoftness(softness_px) => layer_row
-                .set(layer_styles::shadow_softness_px.eq(f64::from(softness_px)))
+                .set(layer_styles::shadow_softness_px.eq(softness_px))
                 .execute(connection)?,
             LayerStyleChange::ShadowOpacity(opacity) => layer_row
-                .set(layer_styles::shadow_opacity.eq(f64::from(opacity)))
+                .set(layer_styles::shadow_opacity.eq(opacity))
                 .execute(connection)?,
             LayerStyleChange::Outline(tracing) => layer_row
                 .set(layer_styles::outline_drawn.eq(flag_set_when(tracing, OutlineTracing::Drawn)))
                 .execute(connection)?,
             LayerStyleChange::OutlineOpacity(opacity) => layer_row
-                .set(layer_styles::outline_opacity.eq(f64::from(opacity)))
+                .set(layer_styles::outline_opacity.eq(opacity))
                 .execute(connection)?,
         };
         Ok(())

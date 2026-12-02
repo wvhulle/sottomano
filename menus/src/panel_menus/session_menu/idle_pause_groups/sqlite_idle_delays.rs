@@ -1,10 +1,11 @@
 use std::{collections::HashMap, time::Duration};
 
 use diesel::{Insertable, Queryable, RunQueryDsl, SqliteConnection};
-use sottomano_db_migrations::table_schema::idle_action_delays;
 use sottomano_system_readings::{
     login_session_presence::idle_session_actions::IdleAction,
-    sqlite_state_store::{StoreError, in_state_store, with_state_store},
+    sqlite_state_store::{
+        StoreError, in_state_store, table_schema::idle_action_delays, with_state_store,
+    },
 };
 
 use crate::panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::IdleTimeout;
@@ -45,14 +46,14 @@ fn idle_action_store_key(action: IdleAction) -> &'static str {
 #[derive(Queryable)]
 struct StoredDelay {
     idle_action: String,
-    delay_seconds: i64,
+    delay_seconds: i32,
 }
 
 #[derive(Insertable)]
 #[diesel(table_name = idle_action_delays)]
 struct NewDelay {
     idle_action: &'static str,
-    delay_seconds: i64,
+    delay_seconds: i32,
 }
 
 pub async fn load() -> Timeouts {
@@ -92,7 +93,7 @@ fn write_timeouts(
         .map(|(action, delay)| {
             Ok(NewDelay {
                 idle_action: idle_action_store_key(*action),
-                delay_seconds: i64::try_from(delay.as_secs())?,
+                delay_seconds: i32::try_from(delay.as_secs())?,
             })
         })
         .collect::<Result<Vec<_>, StoreError>>()?;

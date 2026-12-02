@@ -5,9 +5,8 @@ use diesel::{
     AsChangeset, ExpressionMethods, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper,
     SqliteConnection,
 };
-use sottomano_db_migrations::table_schema::shell_settings;
 use sottomano_system_readings::sqlite_state_store::{
-    StoreError, flag_set_when, in_state_store, with_state_store,
+    StoreError, flag_set_when, in_state_store, table_schema::shell_settings, with_state_store,
 };
 
 use crate::{
@@ -56,26 +55,26 @@ const FOLLOW_IDLE_TIMER: &str = "follow_idle_timer";
 #[diesel(table_name = shell_settings)]
 struct QuietScheduleColumns {
     #[diesel(column_name = quiet_schedule_followed)]
-    schedule_followed: i64,
+    schedule_followed: i32,
     #[diesel(column_name = quiet_start_minute)]
-    start_minute: i64,
+    start_minute: i32,
     #[diesel(column_name = quiet_end_minute)]
-    end_minute: i64,
+    end_minute: i32,
     #[diesel(column_name = quiet_screen_off_rule)]
     screen_off_rule: String,
     #[diesel(column_name = quiet_screen_off_seconds)]
-    screen_off_seconds: i64,
+    screen_off_seconds: i32,
 }
 
 #[derive(AsChangeset)]
 #[diesel(table_name = shell_settings)]
 struct QuietWindowChange {
     #[diesel(column_name = quiet_schedule_followed)]
-    schedule_followed: i64,
+    schedule_followed: i32,
     #[diesel(column_name = quiet_start_minute)]
-    start_minute: i64,
+    start_minute: i32,
     #[diesel(column_name = quiet_end_minute)]
-    end_minute: i64,
+    end_minute: i32,
 }
 
 impl TryFrom<QuietScheduleColumns> for QuietHoursSchedule {
@@ -109,12 +108,12 @@ pub async fn save(schedule: QuietHoursSchedule) -> Result<(), StoreError> {
     in_state_store(move |connection| write_schedule(connection, schedule)).await
 }
 
-fn minutes_since_midnight(time: NaiveTime) -> i64 {
-    i64::from(time.hour() * 60 + time.minute())
+fn minutes_since_midnight(time: NaiveTime) -> i32 {
+    (time.hour() * 60 + time.minute()).cast_signed()
 }
 
-fn time_of_minutes(minutes: i64) -> NaiveTime {
-    NaiveTime::MIN + TimeDelta::minutes(minutes)
+fn time_of_minutes(minutes: i32) -> NaiveTime {
+    NaiveTime::MIN + TimeDelta::minutes(i64::from(minutes))
 }
 
 fn read_schedule(connection: &mut SqliteConnection) -> Result<QuietHoursSchedule, StoreError> {
@@ -141,7 +140,7 @@ fn write_schedule(
             .set((
                 window_change,
                 shell_settings::quiet_screen_off_rule.eq(AFTER_DELAY),
-                shell_settings::quiet_screen_off_seconds.eq(i64::try_from(delay.as_secs())?),
+                shell_settings::quiet_screen_off_seconds.eq(i32::try_from(delay.as_secs())?),
             ))
             .execute(connection)?,
         ScreenOffWhileQuiet::FollowsIdleTimer => diesel::update(shell_settings::table)

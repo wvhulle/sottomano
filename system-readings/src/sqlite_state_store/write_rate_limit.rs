@@ -4,10 +4,11 @@ use diesel::{
     ExpressionMethods, Insertable, OptionalExtension, QueryDsl, Queryable, RunQueryDsl,
     SqliteConnection,
 };
-use sottomano_db_migrations::table_schema::rate_limit_backoffs;
 
 use crate::{
-    sqlite_state_store::{StoreError, in_state_store, with_state_store},
+    sqlite_state_store::{
+        StoreError, in_state_store, table_schema::rate_limit_backoffs, with_state_store,
+    },
     system_protocol_clients::http_json_client::StatusExplanation,
 };
 
@@ -32,8 +33,8 @@ impl Backoff {
 struct StoredBackoff {
     api_source: String,
     retry_at_unix_seconds: i64,
-    failed_attempts: i64,
-    http_status: i64,
+    failed_attempts: i32,
+    http_status: i32,
     status_message: String,
 }
 
@@ -100,8 +101,8 @@ fn write_backoff(
         .values(StoredBackoff {
             api_source: source.to_owned(),
             retry_at_unix_seconds: backoff.retry_after_unix,
-            failed_attempts: i64::from(backoff.attempts),
-            http_status: i64::from(backoff.status),
+            failed_attempts: backoff.attempts.try_into()?,
+            http_status: i32::from(backoff.status),
             status_message: match &backoff.message {
                 StatusExplanation::Stated(stated) => stated.clone(),
                 StatusExplanation::Unexplained => String::new(),

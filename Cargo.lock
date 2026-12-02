@@ -6081,15 +6081,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sottomano-db-migrations"
-version = "0.1.0"
-dependencies = [
- "diesel",
- "diesel_migrations",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "sottomano-hyprland"
 version = "0.1.0"
 dependencies = [
@@ -6122,7 +6113,6 @@ dependencies = [
  "situo-client",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-db-migrations",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
@@ -6187,7 +6177,6 @@ dependencies = [
  "rusty-money",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-db-migrations",
  "sottomano-phosphor-icons",
  "sottomano-simple-icons",
  "sottomano-system-commands",
@@ -6248,6 +6237,7 @@ dependencies = [
  "chrono-tz",
  "color",
  "diesel",
+ "diesel_migrations",
  "evdev",
  "freedesktop-desktop-entry",
  "futures",
@@ -6280,7 +6270,6 @@ dependencies = [
  "situo-client",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-db-migrations",
  "sottomano-toml-config",
  "sunrise",
  "system-tray",

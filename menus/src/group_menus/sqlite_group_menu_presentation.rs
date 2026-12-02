@@ -5,8 +5,9 @@ use corredo::popovers::{
 use diesel::{
     AsChangeset, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper, SqliteConnection,
 };
-use sottomano_db_migrations::table_schema::appearance_settings;
-use sottomano_system_readings::sqlite_state_store::{StoreError, in_state_store, with_state_store};
+use sottomano_system_readings::sqlite_state_store::{
+    StoreError, in_state_store, table_schema::appearance_settings, with_state_store,
+};
 
 const fn submenu_connector_name(submenu_connector: SubmenuConnector) -> &'static str {
     match submenu_connector {

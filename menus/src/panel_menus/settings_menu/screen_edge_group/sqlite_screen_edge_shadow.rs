@@ -2,9 +2,8 @@ use diesel::{
     AsChangeset, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper, SqliteConnection,
 };
 use sottomano_compositor_model::compositor_styling_model::{EdgeShadowShape, EdgeShadowVisibility};
-use sottomano_db_migrations::table_schema::appearance_settings;
 use sottomano_system_readings::sqlite_state_store::{
-    StoreError, flag_set_when, in_state_store, with_state_store,
+    StoreError, flag_set_when, in_state_store, table_schema::appearance_settings, with_state_store,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -17,11 +16,11 @@ pub struct StoredScreenEdgeShadow {
 #[diesel(table_name = appearance_settings)]
 struct EdgeShadowColumns {
     #[diesel(column_name = edge_shadow_shown)]
-    shown: i64,
+    shown: i32,
     #[diesel(column_name = edge_shadow_opacity)]
-    opacity: f64,
+    opacity: f32,
     #[diesel(column_name = edge_shadow_reach_px)]
-    reach_px: f64,
+    reach_px: f32,
 }
 
 impl From<EdgeShadowColumns> for StoredScreenEdgeShadow {
@@ -32,8 +31,8 @@ impl From<EdgeShadowColumns> for StoredScreenEdgeShadow {
                 _ => EdgeShadowVisibility::Shown,
             },
             shape: EdgeShadowShape {
-                opacity: columns.opacity as f32,
-                reach_px: columns.reach_px as f32,
+                opacity: columns.opacity,
+                reach_px: columns.reach_px,
             },
         }
     }
@@ -43,8 +42,8 @@ impl From<StoredScreenEdgeShadow> for EdgeShadowColumns {
     fn from(stored: StoredScreenEdgeShadow) -> Self {
         Self {
             shown: flag_set_when(stored.visibility, EdgeShadowVisibility::Shown),
-            opacity: f64::from(stored.shape.opacity),
-            reach_px: f64::from(stored.shape.reach_px),
+            opacity: stored.shape.opacity,
+            reach_px: stored.shape.reach_px,
         }
     }
 }

@@ -15,7 +15,6 @@ futures-rx.workspace = true
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-compositors = { path = "../compositors/connection" }
-sottomano-db-migrations = { path = "../db-migrations" }
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-system-commands = { path = "../system-commands" }
 bytesize.workspace = true

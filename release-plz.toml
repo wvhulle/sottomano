@@ -26,7 +26,6 @@ git_release_name = "v{{ version }}"
 changelog_include = [
   "corredo",
   "iced_controller_diagram",
-  "sottomano-db-migrations",
   "sottomano-system-commands",
   "sottomano-system-readings",
   "sottomano-phosphor-icons",
@@ -43,10 +42,6 @@ release = false
 
 [[package]]
 name = "iced_controller_diagram"
-release = false
-
-[[package]]
-name = "sottomano-db-migrations"
 release = false
 
 [[package]]

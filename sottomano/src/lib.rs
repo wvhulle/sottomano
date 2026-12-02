@@ -33,6 +33,7 @@ use iced_exwlshell::{
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_surfaces::shell_theme::themed_text::resolved_font_faces;
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
+use sottomano_system_readings::sqlite_state_store::migrate_state_store;
 use sottomano_toml_config::{Config, ConfigFile, SecretPaths};
 use tracing_chrome::{ChromeLayerBuilder, FlushGuard};
 use tracing_subscriber::{
@@ -98,6 +99,9 @@ pub fn run_shell() -> Result<(), Box<dyn Error>> {
     }
 
     install_tracing_subscriber()?;
+    if let Err(migration_failure) = migrate_state_store() {
+        tracing::error!(error = %migration_failure, "could not migrate the state store");
+    }
 
     let config_home = sottomano_toml_config::config_home();
     let config_file = ConfigFile::in_config_home(&config_home);

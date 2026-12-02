@@ -1,9 +1,8 @@
 use chrono::{DateTime, Duration, Utc};
 use diesel::{ExpressionMethods, Insertable, Queryable, RunQueryDsl, SqliteConnection};
-use sottomano_db_migrations::table_schema::app_launches;
 use sottomano_system_readings::{
     desktop_windows_apps::app_launch_history::{Launch, LaunchWorkspace},
-    sqlite_state_store::{StoreError, with_state_store},
+    sqlite_state_store::{StoreError, table_schema::app_launches, with_state_store},
 };
 
 const TTL_DAYS: i64 = 60;

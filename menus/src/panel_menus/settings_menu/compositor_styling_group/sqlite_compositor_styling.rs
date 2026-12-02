@@ -5,8 +5,9 @@ use diesel::{
 use sottomano_compositor_model::compositor_styling_model::{
     AppWindowLayout, CompositorStyling, ShellBlurDepth,
 };
-use sottomano_db_migrations::table_schema::appearance_settings;
-use sottomano_system_readings::sqlite_state_store::{StoreError, in_state_store, with_state_store};
+use sottomano_system_readings::sqlite_state_store::{
+    StoreError, in_state_store, table_schema::appearance_settings, with_state_store,
+};
 
 const WINDOWS_BEHIND: &str = "windows_behind";
 const WALLPAPER_ONLY: &str = "wallpaper_only";
@@ -22,15 +23,15 @@ fn stored_depth(blur_depth: ShellBlurDepth) -> &'static str {
 #[diesel(table_name = appearance_settings)]
 struct StylingColumns {
     shell_blur_depth: String,
-    window_corner_radius_px: f64,
-    window_gaps_px: f64,
+    window_corner_radius_px: f32,
+    window_gaps_px: f32,
 }
 
 #[derive(AsChangeset)]
 #[diesel(table_name = appearance_settings)]
 struct WindowLayoutChange {
-    window_corner_radius_px: f64,
-    window_gaps_px: f64,
+    window_corner_radius_px: f32,
+    window_gaps_px: f32,
 }
 
 impl From<StylingColumns> for CompositorStyling {
@@ -41,8 +42,8 @@ impl From<StylingColumns> for CompositorStyling {
                 _ => ShellBlurDepth::WindowsBehind,
             },
             layout: AppWindowLayout {
-                window_corner_radius_px: columns.window_corner_radius_px as f32,
-                gaps_px: columns.window_gaps_px as f32,
+                window_corner_radius_px: columns.window_corner_radius_px,
+                gaps_px: columns.window_gaps_px,
             },
         }
     }
@@ -61,8 +62,8 @@ fn write_layout(
 ) -> Result<(), StoreError> {
     diesel::update(appearance_settings::table)
         .set(WindowLayoutChange {
-            window_corner_radius_px: f64::from(layout.window_corner_radius_px),
-            window_gaps_px: f64::from(layout.gaps_px),
+            window_corner_radius_px: layout.window_corner_radius_px,
+            window_gaps_px: layout.gaps_px,
         })
         .execute(connection)?;
     Ok(())

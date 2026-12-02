@@ -1,13 +1,17 @@
+pub mod table_schema;
 pub mod write_rate_limit;
 
-use std::{env, fs, io, num::TryFromIntError, path::PathBuf, time::Duration};
+#[cfg(test)]
+mod schema_constraint_tests;
+
+use std::{env, error::Error, fs, io, num::TryFromIntError, path::PathBuf, time::Duration};
 
 use chrono::ParseError;
 use diesel::{
     Connection, ConnectionError, SqliteConnection, connection::SimpleConnection,
     result::Error as DieselError,
 };
-use sottomano_db_migrations::{MigrationError, apply_pending_migrations};
+use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
 
 use crate::blocking_background_work::{Panicked, blocking_poll};
 
@@ -22,7 +26,7 @@ pub enum StoreError {
     #[error("database error: {0}")]
     Database(#[from] DieselError),
     #[error("schema migration failed: {0}")]
-    Migration(#[from] MigrationError),
+    Migration(#[from] Box<dyn Error + Send + Sync>),
     #[error("stored number is out of range: {0}")]
     OutOfRange(#[from] TryFromIntError),
     #[error("stored date or time is malformed: {0}")]
@@ -33,14 +37,21 @@ pub enum StoreError {
     Panicked(#[from] Panicked),
 }
 
+const MIGRATIONS: EmbeddedMigrations = embed_migrations!("migrations");
+
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[cfg(any(test, feature = "test-support"))]
 #[must_use]
 pub fn migrated_in_memory_store() -> SqliteConnection {
     let mut connection = SqliteConnection::establish(":memory:").unwrap();
-    apply_pending_migrations(&mut connection).unwrap();
+    connection.run_pending_migrations(MIGRATIONS).unwrap();
     connection
+}
+
+pub fn migrate_state_store() -> Result<(), StoreError> {
+    connect_state_store()?.run_pending_migrations(MIGRATIONS)?;
+    Ok(())
 }
 
 pub async fn with_state_store<T: Send + 'static>(
@@ -56,15 +67,15 @@ pub async fn with_state_store<T: Send + 'static>(
 pub async fn in_state_store<T: Send + 'static>(
     work: impl FnOnce(&mut SqliteConnection) -> Result<T, StoreError> + Send + 'static,
 ) -> Result<T, StoreError> {
-    blocking_poll(move || work(&mut connect_migrated_store()?)).await
+    blocking_poll(move || work(&mut connect_state_store()?)).await
 }
 
 #[must_use]
-pub fn flag_set_when<State: PartialEq + Copy>(state: State, set_state: State) -> i64 {
-    i64::from(state == set_state)
+pub fn flag_set_when<State: PartialEq + Copy>(state: State, set_state: State) -> i32 {
+    i32::from(state == set_state)
 }
 
-fn connect_migrated_store() -> Result<SqliteConnection, StoreError> {
+fn connect_state_store() -> Result<SqliteConnection, StoreError> {
     let path = db_path().ok_or(StoreError::MissingStateDirectory)?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -77,8 +88,6 @@ fn connect_migrated_store() -> Result<SqliteConnection, StoreError> {
         "PRAGMA busy_timeout = {}",
         BUSY_TIMEOUT.as_millis()
     ))?;
-    connection.batch_execute("PRAGMA foreign_keys = OFF")?;
-    apply_pending_migrations(&mut connection)?;
     Ok(connection)
 }
 

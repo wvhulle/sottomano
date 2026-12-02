@@ -1,7 +1,8 @@
 use diesel::{ExpressionMethods, QueryDsl, QueryResult, RunQueryDsl, SqliteConnection};
-use sottomano_db_migrations::table_schema::{appearance_settings, shell_settings};
 use sottomano_system_readings::sqlite_state_store::{
-    StoreError, flag_set_when, in_state_store, with_state_store,
+    StoreError, flag_set_when, in_state_store,
+    table_schema::{appearance_settings, shell_settings},
+    with_state_store,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,7 +39,7 @@ impl SingletonFlag {
         }
     }
 
-    fn read(self, connection: &mut SqliteConnection) -> QueryResult<i64> {
+    fn read(self, connection: &mut SqliteConnection) -> QueryResult<i32> {
         match self {
             Self::NotificationSound => shell_settings::table
                 .select(shell_settings::notification_sound_audible)
@@ -79,7 +80,7 @@ impl SingletonFlag {
         }
     }
 
-    fn write(self, connection: &mut SqliteConnection, stored_value: i64) -> QueryResult<usize> {
+    fn write(self, connection: &mut SqliteConnection, stored_value: i32) -> QueryResult<usize> {
         match self {
             Self::NotificationSound => diesel::update(shell_settings::table)
                 .set(shell_settings::notification_sound_audible.eq(stored_value))

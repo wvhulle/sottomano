@@ -1,20 +1,13 @@
 use diesel::{
-    Connection, QueryableByName, RunQueryDsl, SqliteConnection, connection::SimpleConnection,
-    sql_query, sql_types::Text,
+    QueryableByName, RunQueryDsl, connection::SimpleConnection, sql_query, sql_types::Text,
 };
 
-use crate::apply_pending_migrations;
+use super::migrated_in_memory_store;
 
 #[derive(QueryableByName)]
 struct ColumnPath {
     #[diesel(sql_type = Text)]
     column_path: String,
-}
-
-fn migrated_connection() -> SqliteConnection {
-    let mut connection = SqliteConnection::establish(":memory:").unwrap();
-    apply_pending_migrations(&mut connection).unwrap();
-    connection
 }
 
 #[test]
@@ -25,7 +18,7 @@ fn no_column_is_nullable() {
          WHERE tables.type = 'table' AND columns.\"notnull\" = 0
              AND tables.name NOT LIKE '\\_\\_diesel%' ESCAPE '\\'",
     )
-    .load::<ColumnPath>(&mut migrated_connection())
+    .load::<ColumnPath>(&mut migrated_in_memory_store())
     .unwrap()
     .into_iter()
     .map(|column| column.column_path)
@@ -40,7 +33,7 @@ fn every_table_is_strict() {
          WHERE schema = 'main' AND type = 'table' AND strict = 0
              AND name NOT LIKE 'sqlite%' AND name NOT LIKE '\\_\\_diesel%' ESCAPE '\\'",
     )
-    .load::<ColumnPath>(&mut migrated_connection())
+    .load::<ColumnPath>(&mut migrated_in_memory_store())
     .unwrap()
     .into_iter()
     .map(|table| table.column_path)
@@ -81,7 +74,7 @@ fn invalid_values_are_refused() {
     .into_iter()
     .for_each(|statement| {
         assert!(
-            migrated_connection().batch_execute(statement).is_err(),
+            migrated_in_memory_store().batch_execute(statement).is_err(),
             "accepted: {statement}"
         );
     });

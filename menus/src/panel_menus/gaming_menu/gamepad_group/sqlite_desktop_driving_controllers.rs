@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
 use diesel::{ExpressionMethods, QueryDsl, RunQueryDsl, SqliteConnection};
-use sottomano_db_migrations::table_schema::desktop_driving_controllers;
-use sottomano_system_readings::sqlite_state_store::{StoreError, in_state_store, with_state_store};
+use sottomano_system_readings::sqlite_state_store::{
+    StoreError, in_state_store, table_schema::desktop_driving_controllers, with_state_store,
+};
 
 pub async fn load() -> BTreeSet<String> {
     with_state_store(

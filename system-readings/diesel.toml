@@ -1,0 +1,7 @@
+[migrations_directory]
+dir = "migrations"
+
+[print_schema]
+file = "src/sqlite_state_store/table_schema.rs"
+patch_file = "table_schema_wide_columns.patch"
+allow_tables_to_appear_in_same_query_config = "none"
