@@ -30,7 +30,7 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::ChangeWatchFailure,
     desktop_windows_apps::{
         app_launch_history::Launch, desktop_entries::DesktopEntries,
-        firefox_favicon_lookup::RawFavicon,
+        firefox_favicon_lookup::RawFavicon, terminal_emulator_windows::WindowProcesses,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
 };
@@ -61,6 +61,7 @@ pub enum Message {
     FaviconsResolved(HashMap<String, RawFavicon>),
     FirefoxProfileChanged(Result<(), ChangeWatchFailure>),
     Compositor(CompositorUpdate),
+    WindowProcessesPaired(WindowProcesses),
     Redraw,
     WindowClosed(Id),
     PointerLeft,

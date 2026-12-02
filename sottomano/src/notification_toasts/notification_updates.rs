@@ -90,7 +90,7 @@ impl DesktopShell {
             .show_shell_notices(
                 unwatched_notices,
                 &self.window_placement,
-                self.panel_contents.output_windows.window_processes(),
+                &self.window_processes,
                 &self.config,
                 self.clock,
             )
@@ -102,7 +102,7 @@ impl DesktopShell {
             .admit(
                 toast,
                 &self.window_placement,
-                self.panel_contents.output_windows.window_processes(),
+                &self.window_processes,
                 &self.config,
                 self.clock,
             )
@@ -121,7 +121,7 @@ impl DesktopShell {
             .update(
                 notification_message,
                 &self.window_placement,
-                self.panel_contents.output_windows.window_processes(),
+                &self.window_processes,
                 &self.config,
                 self.clock,
                 &|output| toast_surfaces.get(output).copied(),

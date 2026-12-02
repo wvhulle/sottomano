@@ -14,7 +14,7 @@ impl PanelContents {
     ) -> Subscription<Message> {
         let source_demand = |family| self.group_menus.source_demand(family);
         Subscription::batch([
-            OutputWindows::subscription(&config.output_windows.agents).map(Message::OutputWindows),
+            OutputWindows::subscription().map(Message::OutputWindows),
             self.panel_menus
                 .subscription(buses, config, source_demand)
                 .map(Message::PanelMenus),

@@ -18,7 +18,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     desktop_notifications::freedesktop_notification_server,
-    desktop_windows_apps::{desktop_entry_changes, firefox_favicon_lookup},
+    desktop_windows_apps::{
+        desktop_entry_changes, firefox_favicon_lookup, terminal_emulator_windows,
+    },
     system_protocol_clients::{
         dbus_desktop_buses::desktop_bus_events,
         inotify_directory_changes::{WatchTarget, changes},
@@ -26,6 +28,7 @@ use sottomano_system_readings::{
     },
     theme_icons::icon_theme_setting::{fallback_icon_theme, icon_theme_changes},
 };
+use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
 use crate::{
     desktop_shell::{DesktopShell, WaylandLink},
@@ -114,6 +117,7 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
         Subscription::run(firefox_favicon_lookup::profile_changes)
             .map(Message::FirefoxProfileChanged),
         compositor_subscription(),
+        window_process_subscription(&state.config.output_windows.agents),
         notifications_subscription(),
         state
             .typing_under_cards
@@ -139,6 +143,17 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
 fn compositor_subscription() -> Subscription<Message> {
     use iced::futures::StreamExt;
     Subscription::run(|| compositor_connection::compositor_updates().map(Message::Compositor))
+}
+
+fn window_process_subscription(agents: &WindowAgentsConfig) -> Subscription<Message> {
+    if [agents.kitty, agents.wezterm, agents.pty_shells].contains(&TerminalAgentUse::Enabled) {
+        Subscription::run_with(agents.clone(), |agents| {
+            terminal_emulator_windows::window_pairings(agents.clone())
+        })
+        .map(Message::WindowProcessesPaired)
+    } else {
+        Subscription::none()
+    }
 }
 
 fn notifications_subscription() -> Subscription<Message> {

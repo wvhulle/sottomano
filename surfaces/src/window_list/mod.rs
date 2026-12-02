@@ -15,13 +15,10 @@ use sottomano_compositor_model::{
     compositor_window_facts::WindowPid, compositor_window_state::CompositorWindowState,
 };
 use sottomano_system_readings::{
-    desktop_windows_apps::{
-        process_tree_inspection::Watched, terminal_emulator_windows::WindowProcesses,
-        workspace_window_snapshot,
-    },
+    desktop_windows_apps::{process_tree_inspection::Watched, workspace_window_snapshot},
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::{Config, output_windows::WindowAgentsConfig};
+use sottomano_toml_config::Config;
 
 use crate::{
     background_runtime::clock::Clock,
@@ -118,8 +115,8 @@ impl From<WindowTarget> for HoverTarget {
 }
 
 impl OutputWindows {
-    pub fn subscription(agents: &WindowAgentsConfig) -> Subscription<OutputWindowsMessage> {
-        WindowList::subscription(agents).map(OutputWindowsMessage::WindowList)
+    pub fn subscription() -> Subscription<OutputWindowsMessage> {
+        WindowList::subscription().map(OutputWindowsMessage::WindowList)
     }
 
     pub fn launcher_entry_subscription(buses: &DesktopBuses) -> Subscription<OutputWindowsMessage> {
@@ -171,11 +168,6 @@ impl OutputWindows {
     pub fn interact(&mut self, interaction: OutputWindowsInteraction) -> Action {
         let OutputWindowsInteraction::WindowList(window_list_interaction) = interaction;
         Action::WindowList(self.window_list.interact(&window_list_interaction))
-    }
-
-    #[must_use]
-    pub fn window_processes(&self) -> &WindowProcesses {
-        &self.window_list.window_processes
     }
 
     pub fn observe_active_workspaces(

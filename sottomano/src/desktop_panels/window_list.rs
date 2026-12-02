@@ -59,12 +59,6 @@ impl DesktopShell {
                     .map(Message::PanelMenus)
             }
             window_list::Action::WindowList(workspace_window_rows::Action::None) => Task::none(),
-            window_list::Action::WindowList(
-                workspace_window_rows::Action::WindowProcessesPaired,
-            ) => {
-                self.derive_window_snapshot();
-                self.request_icons()
-            }
             window_list::Action::WindowList(workspace_window_rows::Action::Drag(drag)) => {
                 self.update_pointer_drag(drag)
             }
@@ -77,10 +71,7 @@ impl DesktopShell {
             .panel_menus
             .agenda
             .session_focus_group
-            .refocus(
-                &self.compositor,
-                self.panel_contents.output_windows.window_processes(),
-            )
+            .refocus(&self.compositor, &self.window_processes)
             .map(AgendaMenuMessage::SessionFocus)
             .map(PanelMenusMessage::Agenda)
             .map(Message::PanelMenus)

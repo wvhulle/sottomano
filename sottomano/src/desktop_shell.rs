@@ -36,7 +36,8 @@ use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         app_launch_history::LaunchTracker, desktop_entries::DesktopEntries, desktop_entry_changes,
-        window_edge_placement::Placement, workspace_window_snapshot,
+        terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
+        workspace_window_snapshot,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
@@ -95,6 +96,7 @@ pub struct DesktopShell {
     pub compositor: CompositorWindowState,
     pub window_snapshot: workspace_window_snapshot::Snapshot,
     pub window_placement: Placement,
+    pub window_processes: WindowProcesses,
     pub outputs: HashMap<String, compositor_output_facts::OutputInfo>,
     pub surfaces: BTreeMap<Id, Surface>,
     pub backdrops: BTreeMap<Id, Position>,
@@ -133,6 +135,7 @@ impl DesktopShell {
             compositor: CompositorWindowState::default(),
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
             window_placement: Placement::derive(&CompositorWindowState::default()),
+            window_processes: WindowProcesses::default(),
             outputs: HashMap::new(),
             surfaces: BTreeMap::new(),
             backdrops: BTreeMap::new(),
@@ -268,7 +271,7 @@ impl DesktopShell {
             .show_widget_toasts(
                 toast_requests,
                 &self.window_placement,
-                self.panel_contents.output_windows.window_processes(),
+                &self.window_processes,
                 &self.config,
                 self.clock,
             )

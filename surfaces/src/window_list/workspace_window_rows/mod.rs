@@ -18,17 +18,12 @@ use sottomano_system_readings::{
         kde_job_view_progress::{self, JobProgress},
         nix_package_facts::NixPackageFacts,
         process_tree_inspection::{Inspection, Process},
-        terminal_emulator_windows::{self, WindowProcesses},
         unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
         workspace_window_snapshot,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::{
-    Config,
-    element_visibility::ElementVisibility,
-    output_windows::{TerminalAgentUse, WindowAgentsConfig},
-};
+use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 use window_process_hover::ProcessHover;
 use workspace_slide_tracking::{
     DepartingWorkspace, OutputWorkspaces, panel_slide_band, workspace_index,
@@ -75,7 +70,6 @@ pub struct WindowList {
     pub title_length: WindowTitleLength,
     launcher: LauncherEntries,
     jobs: JobProgress,
-    pub window_processes: WindowProcesses,
     folding: Folding,
     hovered_window: ProcessHover,
     process_tree: HoverFetchedSnapshot<Process>,
@@ -104,7 +98,6 @@ pub enum WindowListMessage {
     LauncherEntriesChanged(LauncherEntries),
     JobsChanged(JobProgress),
     ProcessTreeScanned(SnapshotDelivery<Process>),
-    WindowProcessesPaired(WindowProcesses),
     ProcessInspected(Box<SnapshotDelivery<Inspection>>),
     PackageFactsRead(Box<SnapshotDelivery<NixPackageFacts>>),
 }
@@ -121,26 +114,12 @@ pub enum WindowListInteraction {
 pub enum Action {
     None,
     ToggleAudio(i32),
-    WindowProcessesPaired,
     Drag(DragMessage),
 }
 
 impl WindowList {
-    pub fn subscription(agents: &WindowAgentsConfig) -> Subscription<WindowListMessage> {
-        Subscription::batch([
-            Subscription::run(kde_job_view_progress::job_progress)
-                .map(WindowListMessage::JobsChanged),
-            if [agents.kitty, agents.wezterm, agents.pty_shells]
-                .contains(&TerminalAgentUse::Enabled)
-            {
-                Subscription::run_with(agents.clone(), |agents| {
-                    terminal_emulator_windows::window_pairings(agents.clone())
-                })
-                .map(WindowListMessage::WindowProcessesPaired)
-            } else {
-                Subscription::none()
-            },
-        ])
+    pub fn subscription() -> Subscription<WindowListMessage> {
+        Subscription::run(kde_job_view_progress::job_progress).map(WindowListMessage::JobsChanged)
     }
 
     pub fn launcher_entry_subscription(buses: &DesktopBuses) -> Subscription<WindowListMessage> {
@@ -161,10 +140,6 @@ impl WindowList {
             WindowListMessage::ProcessTreeScanned(fetched) => {
                 self.process_tree.receive(fetched, clock);
                 Action::None
-            }
-            WindowListMessage::WindowProcessesPaired(window_processes) => {
-                self.window_processes = window_processes;
-                Action::WindowProcessesPaired
             }
             WindowListMessage::ProcessInspected(fetched) => {
                 self.inspection.receive(*fetched, clock);

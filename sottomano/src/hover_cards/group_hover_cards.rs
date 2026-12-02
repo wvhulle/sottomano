@@ -79,7 +79,7 @@ impl DesktopShell {
         match target {
             HoverTarget::Window(WindowTarget::Inspect(window)) => output_windows
                 .window_list
-                .process_sections()
+                .process_sections(&self.window_processes)
                 .into_iter()
                 .chain(Section::press_actions(self.window_press_actions(*window)))
                 .collect(),

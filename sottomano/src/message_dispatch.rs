@@ -62,6 +62,9 @@ impl DesktopShell {
             Message::ConfigLoaded(Ok(config)) => self.adopt_config(*config),
             Message::ConfigLoaded(Err(error)) => self.reject_config(&error),
             Message::Compositor(update) => self.apply_compositor_update(update),
+            Message::WindowProcessesPaired(window_processes) => {
+                self.adopt_window_processes(window_processes)
+            }
             Message::WindowClosed(window) => self.forget_window(window),
             Message::PointerLeft => {
                 self.pointer_drag = ShellDrag::Idle;

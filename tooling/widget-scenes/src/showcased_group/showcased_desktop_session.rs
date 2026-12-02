@@ -24,7 +24,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::desktop_windows_apps::{
     configured_workspace_order::ConfiguredWorkspaces, desktop_entries::DesktopEntries,
-    workspace_window_snapshot::Snapshot,
+    terminal_emulator_windows::WindowProcesses, workspace_window_snapshot::Snapshot,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -145,7 +145,7 @@ impl ShowcasedDesktopSession {
             HoverTarget::Window(WindowTarget::Inspect(window)) => self
                 .output_windows
                 .window_list
-                .process_sections()
+                .process_sections(&WindowProcesses::default())
                 .into_iter()
                 .chain(Section::press_actions(window_press_actions(*window)))
                 .collect(),

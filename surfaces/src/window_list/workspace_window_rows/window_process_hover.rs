@@ -1,6 +1,7 @@
 use iced::Task;
 use sottomano_system_readings::desktop_windows_apps::{
     nix_package_facts::PackageWatch, process_tree_inspection::Watched,
+    terminal_emulator_windows::WindowProcesses,
 };
 use sottomano_toml_config::Config;
 
@@ -63,7 +64,7 @@ impl WindowList {
     }
 
     #[must_use]
-    pub fn process_sections(&self) -> Vec<Section> {
+    pub fn process_sections(&self, window_processes: &WindowProcesses) -> Vec<Section> {
         let ProcessHover::Watching(window) = self.hovered_window else {
             return Vec::new();
         };
@@ -72,8 +73,7 @@ impl WindowList {
             self.package_facts
                 .sections_described_by(nix_package_facts_sections),
             self.process_tree.sections_described_by(|tree| {
-                let kept = self
-                    .window_processes
+                let kept = window_processes
                     .window_terminal_pids(window)
                     .map_or_else(|| tree.clone(), |kept| tree.pruned_to(kept));
                 vec![Section::new(

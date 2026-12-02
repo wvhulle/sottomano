@@ -28,6 +28,7 @@ use sottomano_system_readings::{
         configured_workspace_order::ConfiguredWorkspaces,
         desktop_entry_app_catalog::{LaunchableApp, open_windows_by_app},
         focused_window_menu_bar::FocusedWindowIdentity,
+        terminal_emulator_windows::WindowProcesses,
         window_edge_placement::Placement,
         workspace_window_snapshot,
     },
@@ -42,10 +43,17 @@ use crate::{
 
 impl DesktopShell {
     pub(crate) fn derive_window_snapshot(&mut self) {
-        self.window_snapshot = workspace_window_snapshot::Snapshot::derive(
-            &self.compositor,
-            self.panel_contents.output_windows.window_processes(),
-        );
+        self.window_snapshot =
+            workspace_window_snapshot::Snapshot::derive(&self.compositor, &self.window_processes);
+    }
+
+    pub(crate) fn adopt_window_processes(
+        &mut self,
+        window_processes: WindowProcesses,
+    ) -> Task<Message> {
+        self.window_processes = window_processes;
+        self.derive_window_snapshot();
+        Task::batch([self.request_icons(), self.refocus_session()])
     }
 
     pub(crate) fn show_compositor_failure(
