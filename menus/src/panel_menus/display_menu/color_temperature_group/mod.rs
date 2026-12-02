@@ -74,9 +74,16 @@ pub enum ColorTemperatureInteraction {
     OnBuses(ColorTemperatureBusRequest),
 }
 
+fn user_service(unit_name: String) -> ScopedSystemdUnit {
+    ScopedSystemdUnit {
+        scope: SystemdUnitScope::UserSession,
+        unit_name,
+    }
+}
+
 impl ColorTemperatureGroup {
     #[must_use]
-    pub fn new(unit: String) -> Self {
+    pub fn new(service_unit_name: String) -> Self {
         Self {
             gamma: SubscribedSnapshot::default(),
             dim: SliderControl::new(
@@ -95,15 +102,14 @@ impl ColorTemperatureGroup {
             .slider_step(WARMTH_STEP)
             .readout(|value, _| format!("{}K", as_kelvin(value)))
             .label_with_gauge(|value, _| Some(format!("{}K", as_kelvin(value)))),
-            auto: UnitSwitch::new(
-                ScopedSystemdUnit {
-                    scope: SystemdUnitScope::UserSession,
-                    unit_name: unit,
-                },
-                SUN_FOLLOW,
-            ),
+            auto: UnitSwitch::new(user_service(service_unit_name), SUN_FOLLOW),
             expansion: IndicatorGroupExpansion::default(),
         }
+    }
+
+    pub fn adopt_service(&mut self, service_unit_name: &str) {
+        self.auto
+            .adopt_unit(user_service(service_unit_name.to_owned()));
     }
 
     pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<ColorTemperatureMessage> {

@@ -8,7 +8,6 @@ use sottomano_menus::{
     panel_menus::{
         PanelMenus,
         app_launcher_menu::AppLauncherMenu,
-        display_menu::color_temperature_group::ColorTemperatureGroup,
         menu_routing::PanelMenusMessage,
         settings_menu::{menu_routing::SettingsMenuMessage, panel_settings_group::GroupCollapsing},
         window_menu_bar::WindowMenuBar,
@@ -75,14 +74,6 @@ impl PanelContents {
             .map(SettingsMenuMessage::CompositorStyling)
             .map(PanelMenusMessage::Settings)
             .map(Message::PanelMenus)
-    }
-
-    pub fn adopt_config(&mut self, previous: &Config, config: &Config) {
-        let service = &config.launched_programs.color_temperature_service;
-        if *service != previous.launched_programs.color_temperature_service {
-            self.panel_menus.display.color_temperature_group =
-                ColorTemperatureGroup::new(service.clone());
-        }
     }
 
     pub fn collapse_when_auto_collapsing(&mut self) {

@@ -28,7 +28,7 @@ impl DesktopShell {
         self.typing_under_cards
             .adopt_config(&config.overlay_surfaces);
         let previous = mem::replace(&mut self.config, config);
-        self.panel_contents.adopt_config(&previous, &self.config);
+        self.panel_contents.panel_menus.adopt_config(&self.config);
         self.theme = configured_theme(&self.config.theme.palette);
         Task::batch([
             self.notifications

@@ -74,6 +74,12 @@ impl PanelMenus {
         }
     }
 
+    pub fn adopt_config(&mut self, config: &Config) {
+        self.display
+            .color_temperature_group
+            .adopt_service(&config.launched_programs.color_temperature_service);
+    }
+
     pub fn collapse_groups(&mut self) {
         self.hardware.collapse();
         self.storage.collapse();

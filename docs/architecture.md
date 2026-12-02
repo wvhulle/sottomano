@@ -32,8 +32,10 @@ The repository is a cargo workspace:
   interaction type as a type parameter.
 - `menus/` holds the panel menus, their indicator groups and indicators and the
   group menu popup, laid out by the hierarchy in [Style](style.md#vocabulary).
-  Each indicator group restores and persists its own state, and each panel menu
-  routes its own messages.
+  Each indicator group restores and persists the state it uses itself, and each
+  panel menu routes its own messages. Toast, window list and workspace switcher
+  preferences belong to those surfaces; the settings and agenda groups draw
+  their switches and request the change through `ShellRequest`.
 - `sottomano/` composes them into the running shell (binary `sottomano`).
   The menus crate defines the interactions its groups emit; the shell and the
   scenes crate each wrap them in their own message type.
@@ -112,17 +114,20 @@ flowchart TB
 
 The update step applies each message, persisting state where needed, and the
 view renders the layer-shell surfaces. Each indicator group updates and views its
-own items, restoring and persisting its state in the per-group SQLite database.
+own items. Groups and surfaces restore and persist their own state in SQLite.
 
 ```mermaid
 flowchart TB
   shell_update["shell update"]
   shell_view["shell view"]
-  app_launch_store["app launch history"]
+
+  subgraph surfaces_crate [sottomano-surfaces]
+    surface_stores["surface preferences<br>toasts, window list, workspaces"]
+  end
 
   subgraph widgets_crate [sottomano-menus]
     indicator_groups["indicator groups<br>update, view"]
-    group_stores["per-group SQLite state<br>dark mode schedule, idle timeouts,<br>focus spans, shell settings, …"]
+    group_stores["per-group SQLite state<br>dark mode schedule, idle timeouts,<br>focus spans, app launches, shell settings, …"]
     indicator_groups <-->|restore / persist| group_stores
   end
 
@@ -132,8 +137,8 @@ flowchart TB
   shell_update <-->|group messages and tasks| indicator_groups
   shell_update -->|state| shell_view
   shell_view --> layer_surfaces
-  group_stores & app_launch_store <--> state_database
-  shell_update <-->|restore / persist| app_launch_store
+  group_stores & surface_stores <--> state_database
+  shell_update <-->|surface messages and tasks| surface_stores
 ```
 
 ## Writes to the desktop

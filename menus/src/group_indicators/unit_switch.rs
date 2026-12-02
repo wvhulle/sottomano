@@ -143,6 +143,13 @@ pub enum UnitSwitchMessage {
 }
 
 impl UnitSwitch {
+    pub fn adopt_unit(&mut self, unit: ScopedSystemdUnit) {
+        if self.unit != unit {
+            self.unit = unit;
+            self.active_state = SubscribedSnapshot::default();
+        }
+    }
+
     #[must_use]
     pub fn new(unit: ScopedSystemdUnit, face: UnitSwitchFace) -> Self {
         Self {
