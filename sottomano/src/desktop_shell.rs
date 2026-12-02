@@ -224,6 +224,12 @@ impl DesktopShell {
                 .tray_group
                 .menu_state
                 .close();
+            self.panel_contents
+                .panel_menus
+                .session_power
+                .session_power_group
+                .menu_state
+                .close();
             self.panel_contents.window_menu_bar.menu_state.close();
             self.panel_contents.app_launcher_menu.close_menu();
         }
