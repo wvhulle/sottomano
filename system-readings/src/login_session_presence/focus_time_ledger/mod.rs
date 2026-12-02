@@ -20,7 +20,7 @@ use self::{away_reasons::LatestAwayReasons, window_focus_timeline::OngoingWindow
 pub use self::{
     away_reasons::ScreenEdge,
     focus_identity::{FocusIdentity, FocusProject, Focused, ProjectProbeTarget},
-    focus_units::{DailyBudget, FocusUnit, Presence, StoredFacet},
+    focus_units::{DailyBudget, FocusUnit, Presence},
     presence_accounting::{BreakCause, FocusRun, ScreenRun, TakenBreak},
     recorded_spans::{FocusSpan, LoadedSpans, PresenceSpan, SpanWrite},
     time_intervals::{Interval, LAST_DAY, LAST_HOUR, TrailingPeriod},

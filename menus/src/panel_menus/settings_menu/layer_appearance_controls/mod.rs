@@ -1,4 +1,4 @@
-mod sqlite_layer_appearance;
+mod sqlite_layer_styles;
 
 use corredo::theming::{FrameStyle, OutlineStyle, OutlineTracing, ShadowCasting, ShadowStyle};
 use iced::Task;
@@ -10,7 +10,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use self::sqlite_layer_appearance::{AppearanceSetting, AppearanceValue};
+use self::sqlite_layer_styles::LayerStyleChange;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_group_interaction::IndicatorGroupInteraction,
@@ -157,10 +157,7 @@ impl LayerAppearanceControls {
     }
 
     pub fn load(layer: ShellLayer) -> Task<AppearanceMessage> {
-        Task::perform(
-            sqlite_layer_appearance::load(layer),
-            AppearanceMessage::Loaded,
-        )
+        Task::perform(sqlite_layer_styles::load(layer), AppearanceMessage::Loaded)
     }
 
     #[must_use]
@@ -235,8 +232,7 @@ impl LayerAppearanceControls {
                     return Task::none();
                 };
                 self.persist_slider(
-                    AppearanceSetting::Opacity,
-                    value / 100.0,
+                    LayerStyleChange::Opacity(value / 100.0),
                     value,
                     AppearanceMessage::Opacity,
                 )
@@ -246,8 +242,7 @@ impl LayerAppearanceControls {
                     return Task::none();
                 };
                 self.persist_slider(
-                    AppearanceSetting::CornerRadius,
-                    value,
+                    LayerStyleChange::CornerRadius(value),
                     value,
                     AppearanceMessage::CornerRadius,
                 )
@@ -257,8 +252,7 @@ impl LayerAppearanceControls {
                     return Task::none();
                 };
                 self.persist_slider(
-                    AppearanceSetting::ShadowSoftness,
-                    value,
+                    LayerStyleChange::ShadowSoftness(value),
                     value,
                     AppearanceMessage::ShadowSoftness,
                 )
@@ -268,8 +262,7 @@ impl LayerAppearanceControls {
                     return Task::none();
                 };
                 self.persist_slider(
-                    AppearanceSetting::ShadowOpacity,
-                    value / 100.0,
+                    LayerStyleChange::ShadowOpacity(value / 100.0),
                     value,
                     AppearanceMessage::ShadowOpacity,
                 )
@@ -279,32 +272,22 @@ impl LayerAppearanceControls {
                     return Task::none();
                 };
                 self.persist_slider(
-                    AppearanceSetting::OutlineOpacity,
-                    value / 100.0,
+                    LayerStyleChange::OutlineOpacity(value / 100.0),
                     value,
                     AppearanceMessage::OutlineOpacity,
                 )
             }
             AppearanceMessage::ToggleBlur => {
                 self.backdrop_blur = self.backdrop_blur.toggled();
-                self.persist_switch(
-                    AppearanceSetting::Blurred,
-                    AppearanceValue::Blur(self.backdrop_blur),
-                )
+                self.persist_switch(LayerStyleChange::Blur(self.backdrop_blur))
             }
             AppearanceMessage::ToggleShadow => {
                 self.shadow_casting = self.shadow_casting.toggled();
-                self.persist_switch(
-                    AppearanceSetting::DropShadow,
-                    AppearanceValue::Shadow(self.shadow_casting),
-                )
+                self.persist_switch(LayerStyleChange::Shadow(self.shadow_casting))
             }
             AppearanceMessage::ToggleOutline => {
                 self.outline_tracing = self.outline_tracing.toggled();
-                self.persist_switch(
-                    AppearanceSetting::Outline,
-                    AppearanceValue::Outline(self.outline_tracing),
-                )
+                self.persist_switch(LayerStyleChange::Outline(self.outline_tracing))
             }
             AppearanceMessage::Loaded(appearance) => {
                 self.adopt_loaded(appearance);
@@ -314,7 +297,7 @@ impl LayerAppearanceControls {
                 self.adopt_loaded(appearance);
                 logged_failure_task(
                     "layer appearance: save".to_owned(),
-                    sqlite_layer_appearance::save_appearance(self.layer, appearance),
+                    sqlite_layer_styles::save_appearance(self.layer, appearance),
                 )
             }
         }
@@ -322,27 +305,18 @@ impl LayerAppearanceControls {
 
     fn persist_slider(
         &self,
-        setting: AppearanceSetting,
-        stored: f32,
+        change: LayerStyleChange,
         value: f32,
         on_control: fn(ControlMessage) -> AppearanceMessage,
     ) -> Task<AppearanceMessage> {
-        Task::future(sqlite_layer_appearance::save(
-            self.layer,
-            setting,
-            AppearanceValue::Real(stored),
-        ))
-        .map(move |store_outcome| on_control(ControlMessage::persisted(value, store_outcome)))
+        Task::future(sqlite_layer_styles::save(self.layer, change))
+            .map(move |store_outcome| on_control(ControlMessage::persisted(value, store_outcome)))
     }
 
-    fn persist_switch(
-        &self,
-        setting: AppearanceSetting,
-        switch_value: AppearanceValue,
-    ) -> Task<AppearanceMessage> {
+    fn persist_switch(&self, change: LayerStyleChange) -> Task<AppearanceMessage> {
         logged_failure_task(
             "layer appearance: save".to_owned(),
-            sqlite_layer_appearance::save(self.layer, setting, switch_value),
+            sqlite_layer_styles::save(self.layer, change),
         )
     }
 

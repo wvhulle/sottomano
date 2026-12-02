@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod favicon_lookup_tests;
+mod profile_database_queries;
 
 use std::{
     collections::HashMap,
@@ -8,12 +9,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use diesel::{QueryResult, SqliteConnection};
 use futures::Stream;
 use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowTitle},
     compositor_window_state::CompositorWindowState,
 };
 
+use self::profile_database_queries::{
+    history_pages_titled, open_read_only, origin_icon, page_icon, root_icon,
+};
 use crate::{
     blocking_background_work::blocking,
     delivery_cadence_drivers::ChangeWatchFailure,
@@ -62,32 +67,32 @@ pub fn firefox_keys(compositor: &CompositorWindowState) -> Vec<String> {
 }
 
 pub async fn resolve(titles: Vec<String>) -> HashMap<String, RawFavicon> {
-    let mut favicons_by_title = HashMap::new();
     if titles.is_empty() {
-        return favicons_by_title;
+        return HashMap::new();
     }
-    let Some(database_copies) = blocking("favicons", fresh_database_copies).await else {
-        return favicons_by_title;
-    };
-    let Some(places_database) = open_read_only(&database_copies.places).await else {
-        return favicons_by_title;
-    };
-    let Some(favicons_database) = open_read_only(&database_copies.favicons).await else {
-        return favicons_by_title;
-    };
+    blocking("favicons", move || {
+        fresh_database_copies()
+            .and_then(|database_copies| resolve_in_copies(&database_copies, titles))
+            .unwrap_or_default()
+    })
+    .await
+}
 
-    for title in titles {
-        if let Some(favicon) = resolve_one(
-            &places_database.connection,
-            &favicons_database.connection,
-            &title,
-        )
-        .await
-        {
-            favicons_by_title.insert(title, favicon);
-        }
-    }
-    favicons_by_title
+fn resolve_in_copies(
+    database_copies: &ProfileDatabaseCopies,
+    titles: Vec<String>,
+) -> Option<HashMap<String, RawFavicon>> {
+    let mut places = open_read_only(&database_copies.places)?;
+    let mut favicons = open_read_only(&database_copies.favicons)?;
+    Some(
+        titles
+            .into_iter()
+            .filter_map(|title| {
+                let favicon = resolve_one(&mut places, &mut favicons, &title)?;
+                Some((title, favicon))
+            })
+            .collect(),
+    )
 }
 
 struct ProfileDatabaseCopies {
@@ -121,108 +126,54 @@ fn fresh_database_copies() -> Option<ProfileDatabaseCopies> {
     Some(ProfileDatabaseCopies { places, favicons })
 }
 
-const PAGE_ICON_QUERY: &str = "SELECT i.data FROM moz_pages_w_icons p JOIN moz_icons_to_pages m \
-                               ON m.page_id = p.id JOIN moz_icons i ON i.id = m.icon_id WHERE \
-                               p.page_url = ?1 ORDER BY i.width DESC LIMIT 1";
-
-const ORIGIN_ICON_QUERY: &str = "SELECT i.data FROM moz_pages_w_icons p JOIN moz_icons_to_pages m \
-                                 ON m.page_id = p.id JOIN moz_icons i ON i.id = m.icon_id WHERE \
-                                 p.page_url LIKE ?1 || '%' ORDER BY i.width DESC LIMIT 1";
-
-const ROOT_ICON_QUERY: &str = "SELECT data FROM moz_icons WHERE root = 1 AND icon_url = ?1 || \
-                               '/favicon.ico' ORDER BY width DESC LIMIT 1";
-
-async fn resolve_one(
-    places: &turso::Connection,
-    favicons: &turso::Connection,
+fn resolve_one(
+    places: &mut SqliteConnection,
+    favicons: &mut SqliteConnection,
     title: &str,
 ) -> Option<RawFavicon> {
-    let urls = candidate_urls(places, title).await;
+    let urls = candidate_urls(places, title);
     if urls.is_empty() {
         tracing::debug!("favicons: no history title matches {title:?}");
         return None;
     }
-
-    let mut icon_bytes = None;
-    for url in &urls {
-        icon_bytes = icon_blob(favicons, PAGE_ICON_QUERY, url).await;
-        if icon_bytes.is_some() {
-            break;
-        }
-    }
-    if icon_bytes.is_none()
-        && let Some(origin) = urls.first().and_then(|first_url| url_origin(first_url))
-    {
-        icon_bytes = icon_blob(favicons, ORIGIN_ICON_QUERY, origin).await;
-        if icon_bytes.is_none() {
-            icon_bytes = icon_blob(favicons, ROOT_ICON_QUERY, origin).await;
-        }
-    }
-
-    if let Some(bytes) = icon_bytes {
-        let kind = classify(&bytes);
-        Some(RawFavicon { bytes, kind })
-    } else {
+    let icon_bytes = urls
+        .iter()
+        .find_map(|url| usable_icon(url, page_icon(favicons, url)))
+        .or_else(|| {
+            let origin = urls.first().and_then(|first_url| url_origin(first_url))?;
+            usable_icon(origin, origin_icon(favicons, origin))
+                .or_else(|| usable_icon(origin, root_icon(favicons, origin)))
+        });
+    if icon_bytes.is_none() {
         tracing::debug!(
             "favicons: {title:?} matched {} urls but none has an icon",
             urls.len()
         );
-        None
     }
+    icon_bytes.map(|bytes| RawFavicon {
+        kind: classify(&bytes),
+        bytes,
+    })
 }
 
-async fn candidate_urls(places: &turso::Connection, title: &str) -> Vec<String> {
-    let mut history_rows = match places
-        .query(
-            "SELECT url, title FROM moz_places WHERE title = ?1 OR (title LIKE '(%' AND title \
-             LIKE '%' || ?1) ORDER BY last_visit_date DESC LIMIT 32",
-            [title],
-        )
-        .await
-    {
-        Ok(history_rows) => history_rows,
-        Err(query_failure) => {
+fn candidate_urls(places: &mut SqliteConnection, title: &str) -> Vec<String> {
+    history_pages_titled(places, title)
+        .unwrap_or_else(|query_failure| {
             tracing::debug!("favicons: history query failed: {query_failure}");
-            return Vec::new();
-        }
-    };
-    let mut matching_urls = Vec::new();
-    loop {
-        let history_row = match history_rows.next().await {
-            Ok(Some(history_row)) => history_row,
-            Ok(None) => break,
-            Err(row_failure) => {
-                tracing::warn!("favicons: invalid history row: {row_failure}");
-                break;
-            }
-        };
-        match (history_row.get::<String>(0), history_row.get::<String>(1)) {
-            (Ok(url), Ok(stored_title)) => {
-                if strip_unread_badge(&stored_title) == title {
-                    matching_urls.push(url);
-                }
-            }
-            (Err(row_failure), _) | (_, Err(row_failure)) => {
-                tracing::warn!("favicons: invalid history row: {row_failure}");
-            }
-        }
-    }
-    matching_urls
+            Vec::new()
+        })
+        .into_iter()
+        .filter(|page| strip_unread_badge(&page.title) == title)
+        .map(|page| page.url)
+        .collect()
 }
 
-async fn icon_blob(favicons: &turso::Connection, query: &str, parameter: &str) -> Option<Vec<u8>> {
-    let first_icon_row = async { favicons.query(query, [parameter]).await?.next().await }
-        .await
+fn usable_icon(address: &str, icon_query: QueryResult<Option<Vec<u8>>>) -> Option<Vec<u8>> {
+    icon_query
         .inspect_err(|query_failure| {
-            tracing::warn!("favicons: icon query for {parameter}: {query_failure}");
+            tracing::warn!("favicons: icon query for {address}: {query_failure}");
         })
-        .ok()??;
-    first_icon_row
-        .get::<Vec<u8>>(0)
-        .inspect_err(|column_failure| {
-            tracing::warn!("favicons: icon column for {parameter}: {column_failure}");
-        })
-        .ok()
+        .ok()?
         .filter(|icon_bytes| !icon_bytes.is_empty())
 }
 
@@ -300,41 +251,6 @@ pub fn profile_changes() -> impl Stream<Item = Result<(), ChangeWatchFailure>> +
         .map(WatchTarget::File)
         .collect();
     changes(written)
-}
-
-struct OpenedProfileDatabase {
-    connection: turso::Connection,
-    _database: turso::Database,
-}
-
-async fn open_read_only(database_file: &Path) -> Option<OpenedProfileDatabase> {
-    let Some(database_path_text) = database_file.to_str() else {
-        tracing::debug!(
-            "favicons: non-unicode database path {}",
-            database_file.display()
-        );
-        return None;
-    };
-    let opened_database = async {
-        let database = turso::Builder::new_local(database_path_text)
-            .read_only(true)
-            .build()
-            .await?;
-        let connection = database.connect()?;
-        Ok::<_, turso::Error>(OpenedProfileDatabase {
-            connection,
-            _database: database,
-        })
-    }
-    .await;
-    opened_database
-        .inspect_err(|open_failure| {
-            tracing::debug!(
-                "favicons: cannot open {}: {open_failure}",
-                database_file.display()
-            );
-        })
-        .ok()
 }
 
 fn fresh_copy(profile: &Path, cache_dir: &Path, name: &str) -> Option<PathBuf> {

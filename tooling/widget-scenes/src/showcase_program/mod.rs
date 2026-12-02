@@ -181,9 +181,8 @@ impl ShowcaseState {
             let _unsaved_presentation =
                 group_menus.update(GroupMenuMessage::PresentationLoaded(*presentation));
         }
-        if let GroupShown::PinnedFrom { menu, group } = &scene.shown {
+        if let GroupShown::PinnedFrom { group, .. } = &scene.shown {
             let _unsaved_pin = group_menus.update(GroupMenuMessage::TogglePin {
-                menu: *menu,
                 entry: GroupMenuPin::Group(group.clone()),
             });
         }

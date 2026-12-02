@@ -31,7 +31,7 @@ use crate::{
         group_indicator::GroupIndicator, indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::group_menu_state::{
-        AlertPromotion, GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration, PanelRaise,
+        AlertPromotion, GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration,
     },
 };
 
@@ -168,18 +168,13 @@ impl<'view> IndicatorGroupContent<'view> {
             .collect()
     }
 
-    pub(crate) fn panel_raises(
-        &self,
-        menu: GroupMenuTopic,
-        promotion_severity: Severity,
-    ) -> Vec<PanelRaise> {
+    pub(crate) fn panel_raises(&self, promotion_severity: Severity) -> Vec<GroupMenuPin> {
         self.listing
             .iter()
             .filter(|indicator| {
                 indicator.alert_promotion(promotion_severity) == AlertPromotion::Promoted
             })
             .filter_map(|indicator| indicator.menu_pin(&self.group_identity))
-            .map(|entry| PanelRaise { menu, entry })
             .collect()
     }
 

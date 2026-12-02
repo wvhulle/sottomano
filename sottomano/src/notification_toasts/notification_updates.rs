@@ -6,7 +6,7 @@ use sottomano_menus::{
         group_notices::ShellNotice, indicator_group_content::GroupToastRequests,
         indicator_group_interaction::IndicatorGroupInteraction,
     },
-    group_menus::group_menu_state::{GroupMenuMessage, PanelRaise},
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin},
 };
 use sottomano_surfaces::{
     hover_cards::PopupMessage,
@@ -53,7 +53,7 @@ fn menu_rescan_need(menu_message: &GroupMenuMessage) -> AlertRescanNeed {
 
 pub(crate) struct GroupAlertScan {
     pub toast_requests: GroupToastRequests,
-    pub panel_raises: Vec<PanelRaise>,
+    pub panel_raises: Vec<GroupMenuPin>,
 }
 
 impl DesktopShell {

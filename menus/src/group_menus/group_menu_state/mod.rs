@@ -25,9 +25,8 @@ use crate::{
     group_menus::{
         group_menu_inspection::GroupMenuInspection,
         group_source_demand::{GroupSourceDemand, GroupSurface},
-        sqlite_group_menu_pins,
-        sqlite_group_menu_pins::{PinChange, StoredGroupInstance, StoredGroupMenuPin},
-        sqlite_group_menu_presentation,
+        sqlite_group_menu_presentation, sqlite_panel_pins,
+        sqlite_panel_pins::{PinChange, StoredGroupInstance, StoredGroupMenuPin},
     },
     panel_menus::settings_menu::layer_appearance_controls::{
         AppearanceMessage, LayerAppearanceControls,
@@ -44,16 +43,13 @@ pub use sottomano_surfaces::menu_handles::{
 
 const MENU_SOURCE_LINGER: Duration = Duration::from_secs(30);
 
-fn stored_menu_pin(pin: GroupMenuPin, menu: GroupMenuTopic) -> StoredGroupMenuPin {
-    let menu_topic = menu.storage_key().to_owned();
+fn stored_menu_pin(pin: GroupMenuPin) -> StoredGroupMenuPin {
     match pin {
         GroupMenuPin::Group(group) => StoredGroupMenuPin::Group {
-            menu_topic,
             group_family: <&'static str>::from(group.family).to_owned(),
             group_instance: StoredGroupInstance::from(&group.instance),
         },
         GroupMenuPin::Item(IndicatorKey { group, name }) => StoredGroupMenuPin::Item {
-            menu_topic,
             group_family: <&'static str>::from(group.family).to_owned(),
             group_instance: StoredGroupInstance::from(&group.instance),
             indicator_name: name.into_owned(),
@@ -77,11 +73,9 @@ pub(crate) enum IndicatorPin {
 pub enum GroupMenuMessage {
     PinsLoaded(BTreeSet<StoredGroupMenuPin>),
     TogglePin {
-        menu: GroupMenuTopic,
         entry: GroupMenuPin,
     },
     DismissAlertPin {
-        menu: GroupMenuTopic,
         entry: GroupMenuPin,
     },
     PinSaved(Result<(), Arc<StoreError>>),
@@ -98,18 +92,6 @@ pub enum GroupMenuMessage {
     PresentationLoaded(NestedMenuPresentation),
     SwitchPresentation(NestedMenuPresentation),
     Closed,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PanelRaise {
-    pub menu: GroupMenuTopic,
-    pub entry: GroupMenuPin,
-}
-
-impl PanelRaise {
-    fn stored(self) -> StoredGroupMenuPin {
-        stored_menu_pin(self.entry, self.menu)
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,7 +142,7 @@ impl GroupMenuState {
     pub fn load() -> Task<GroupMenuMessage> {
         Task::batch([
             LayerAppearanceControls::load(ShellLayer::Menus).map(GroupMenuMessage::Appearance),
-            Task::perform(sqlite_group_menu_pins::load(), GroupMenuMessage::PinsLoaded),
+            Task::perform(sqlite_panel_pins::load(), GroupMenuMessage::PinsLoaded),
             Task::perform(
                 sqlite_group_menu_presentation::load(),
                 GroupMenuMessage::PresentationLoaded,
@@ -175,7 +157,7 @@ impl GroupMenuState {
         entry: GroupMenuPin,
         alert_promotion: AlertPromotion,
     ) -> PanelPinOrigin {
-        let stored_pin = stored_menu_pin(entry.clone(), menu);
+        let stored_pin = stored_menu_pin(entry.clone());
         let duration = if self.pinned.contains(&stored_pin) {
             PanelPinDuration::Permanent
         } else if alert_promotion == AlertPromotion::Promoted
@@ -222,10 +204,10 @@ impl GroupMenuState {
     pub fn track_source_demand(
         &mut self,
         open_menu: Option<OpenGroupMenu>,
-        panel_raises: Vec<PanelRaise>,
+        panel_raises: Vec<GroupMenuPin>,
         now: Instant,
     ) {
-        self.panel_raises = panel_raises.into_iter().map(PanelRaise::stored).collect();
+        self.panel_raises = panel_raises.into_iter().map(stored_menu_pin).collect();
         self.dismissed_alert_pins
             .retain(|dismissed_pin| self.panel_raises.contains(dismissed_pin));
         self.track_open_menu(open_menu, now);
@@ -304,22 +286,20 @@ impl GroupMenuState {
                 self.pinned = pinned;
                 Task::none()
             }
-            GroupMenuMessage::TogglePin { menu, entry } => {
-                let pin = stored_menu_pin(entry, menu);
+            GroupMenuMessage::TogglePin { entry } => {
+                let pin = stored_menu_pin(entry);
                 let pin_change = if self.pinned.remove(&pin) {
                     PinChange::Unpin
                 } else {
                     self.pinned.insert(pin.clone());
                     PinChange::Pin
                 };
-                Task::perform(
-                    sqlite_group_menu_pins::save(pin, pin_change),
-                    |store_outcome| GroupMenuMessage::PinSaved(store_outcome.map_err(Arc::new)),
-                )
+                Task::perform(sqlite_panel_pins::save(pin, pin_change), |store_outcome| {
+                    GroupMenuMessage::PinSaved(store_outcome.map_err(Arc::new))
+                })
             }
-            GroupMenuMessage::DismissAlertPin { menu, entry } => {
-                self.dismissed_alert_pins
-                    .insert(stored_menu_pin(entry, menu));
+            GroupMenuMessage::DismissAlertPin { entry } => {
+                self.dismissed_alert_pins.insert(stored_menu_pin(entry));
                 Task::none()
             }
             GroupMenuMessage::PinSaved(store_outcome) => {

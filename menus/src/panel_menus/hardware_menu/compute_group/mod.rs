@@ -345,7 +345,6 @@ mod tests {
     fn collapsed_group_on_the_panel_keeps_its_load_gauge_updating() {
         let mut group_menus = GroupMenuState::default();
         let _ = group_menus.update(GroupMenuMessage::TogglePin {
-            menu: GroupMenuTopic::Hardware,
             entry: GroupMenuPin::Group(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute)),
         });
         assert_eq!(

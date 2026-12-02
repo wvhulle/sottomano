@@ -26,12 +26,16 @@ Version control is jj, not the `git` CLI.
 ## State database schema
 
 Every table in `~/.local/state/sottomano/state.db` is defined in
-the `sottomano-db-migrations` crate. A schema or data change is a new file
-named `NNNN_what_changes.sql` with the next number in `db-migrations/sql/`,
-registered in `db-migrations/src/lib.rs`; a test fails when a file is missing
-there or out of order. Never edit a file
-that has shipped: the database records the last applied number in
-`PRAGMA user_version` and runs each newer file once, inside a transaction.
+the `sottomano-db-migrations` crate. A schema or data change is a new Diesel
+migration `NNNN_what_changes/up.sql` with the next number in
+`db-migrations/migrations/`, together with the matching change to
+`db-migrations/src/table_schema.rs`. Never edit a migration that has shipped:
+Diesel records each applied one in `__diesel_schema_migrations` and runs every
+newer one once, all inside one transaction.
+
+Tables are `STRICT` and no column is nullable; a test fails otherwise. The
+defaults of the two one-row settings tables are seeded by a migration, so
+changing one in Rust needs a migration too.
 
 ## Debugging with comet
 

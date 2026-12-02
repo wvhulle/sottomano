@@ -68,7 +68,7 @@ fn a_failed_save_keeps_the_settled_corner_radius() {
     );
     let _ = appearance_controls.update(AppearanceMessage::CornerRadius(ControlMessage::persisted(
         2.0,
-        Err(StoreError::NoRow),
+        Err(StoreError::MissingStateDirectory),
     )));
     assert!(
         (appearance_controls.appearance().frame.corner_radius_px - settled).abs() < f32::EPSILON

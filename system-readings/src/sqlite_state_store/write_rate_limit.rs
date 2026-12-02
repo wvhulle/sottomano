@@ -1,7 +1,13 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use diesel::{
+    ExpressionMethods, Insertable, OptionalExtension, QueryDsl, Queryable, RunQueryDsl,
+    SqliteConnection,
+};
+use sottomano_db_migrations::table_schema::rate_limit_backoffs;
+
 use crate::{
-    sqlite_state_store::{Columns, StoreError, connect_migrated_store, with_state_store},
+    sqlite_state_store::{StoreError, in_state_store, with_state_store},
     system_protocol_clients::http_json_client::StatusExplanation,
 };
 
@@ -21,25 +27,46 @@ impl Backoff {
     }
 }
 
-pub async fn load(source: &'static str) -> Option<Backoff> {
-    let stored = match connect_migrated_store().await {
-        Ok(conn) => read_backoff(&conn, source).await,
-        Err(error) => Err(error),
-    };
-    match stored {
-        Ok(backoff) => Some(backoff),
-        Err(StoreError::NoRow) => None,
-        Err(e) => {
-            tracing::warn!("rate limit backoff: load failed for {source}: {e}");
-            None
-        }
+#[derive(Queryable, Insertable)]
+#[diesel(table_name = rate_limit_backoffs)]
+struct StoredBackoff {
+    api_source: String,
+    retry_at_unix_seconds: i64,
+    failed_attempts: i64,
+    http_status: i64,
+    status_message: String,
+}
+
+impl TryFrom<StoredBackoff> for Backoff {
+    type Error = StoreError;
+
+    fn try_from(stored: StoredBackoff) -> Result<Self, StoreError> {
+        Ok(Self {
+            retry_after_unix: stored.retry_at_unix_seconds,
+            attempts: stored.failed_attempts.try_into()?,
+            status: stored.http_status.try_into()?,
+            message: match stored.status_message.as_str() {
+                "" => StatusExplanation::Unexplained,
+                _ => StatusExplanation::Stated(stored.status_message),
+            },
+        })
     }
 }
 
+pub async fn load(source: &'static str) -> Option<Backoff> {
+    in_state_store(move |connection| read_backoff(connection, source))
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!("rate limit backoff: load failed for {source}: {error}");
+            None
+        })
+}
+
 pub async fn save(source: &'static str, backoff: &Backoff) {
+    let backoff = backoff.clone();
     with_state_store(
         &format!("rate limit backoff: save failed for {source}"),
-        async |conn| write_backoff(conn, source, backoff).await,
+        move |connection| write_backoff(connection, source, &backoff),
     )
     .await;
 }
@@ -47,63 +74,47 @@ pub async fn save(source: &'static str, backoff: &Backoff) {
 pub async fn clear(source: &'static str) {
     with_state_store(
         &format!("rate limit backoff: clear failed for {source}"),
-        async |conn| clear_backoff(conn, source).await,
+        move |connection| clear_backoff(connection, source),
     )
     .await;
 }
 
-async fn read_backoff(conn: &turso::Connection, source: &str) -> Result<Backoff, StoreError> {
-    let mut rows = conn
-        .query(
-            "SELECT retry_after_unix, attempts, status, message
-             FROM rate_limit_backoff WHERE source = ?1",
-            (source.to_string(),),
-        )
-        .await?;
-    let columns = Columns::from(&rows);
-    let row = rows.next().await?.ok_or(StoreError::NoRow)?;
-    Ok(Backoff {
-        retry_after_unix: columns.integer(&row, "retry_after_unix")?,
-        attempts: columns.ranged_integer(&row, "attempts")?,
-        status: columns.ranged_integer(&row, "status")?,
-        message: match columns.optional_text(&row, "message") {
-            Some(stated) => StatusExplanation::Stated(stated),
-            None => StatusExplanation::Unexplained,
-        },
-    })
+fn read_backoff(
+    connection: &mut SqliteConnection,
+    source: &str,
+) -> Result<Option<Backoff>, StoreError> {
+    rate_limit_backoffs::table
+        .find(source)
+        .first::<StoredBackoff>(connection)
+        .optional()?
+        .map(Backoff::try_from)
+        .transpose()
 }
 
-async fn write_backoff(
-    conn: &turso::Connection,
+fn write_backoff(
+    connection: &mut SqliteConnection,
     source: &str,
     backoff: &Backoff,
 ) -> Result<(), StoreError> {
-    conn.execute(
-        "INSERT INTO rate_limit_backoff (source, retry_after_unix, attempts, status, message)
-         VALUES (?1, ?2, ?3, ?4, ?5)
-         ON CONFLICT(source)
-         DO UPDATE SET retry_after_unix = ?2, attempts = ?3, status = ?4, message = ?5",
-        (
-            source.to_string(),
-            backoff.retry_after_unix,
-            i64::from(backoff.attempts),
-            i64::from(backoff.status),
-            match &backoff.message {
-                StatusExplanation::Stated(stated) => Some(stated.clone()),
-                StatusExplanation::Unexplained => None,
+    diesel::replace_into(rate_limit_backoffs::table)
+        .values(StoredBackoff {
+            api_source: source.to_owned(),
+            retry_at_unix_seconds: backoff.retry_after_unix,
+            failed_attempts: i64::from(backoff.attempts),
+            http_status: i64::from(backoff.status),
+            status_message: match &backoff.message {
+                StatusExplanation::Stated(stated) => stated.clone(),
+                StatusExplanation::Unexplained => String::new(),
             },
-        ),
-    )
-    .await?;
+        })
+        .execute(connection)?;
     Ok(())
 }
 
-async fn clear_backoff(conn: &turso::Connection, source: &str) -> Result<(), StoreError> {
-    conn.execute(
-        "DELETE FROM rate_limit_backoff WHERE source = ?1",
-        (source.to_string(),),
-    )
-    .await?;
+fn clear_backoff(connection: &mut SqliteConnection, source: &str) -> Result<(), StoreError> {
+    diesel::delete(rate_limit_backoffs::table)
+        .filter(rate_limit_backoffs::api_source.eq(source))
+        .execute(connection)?;
     Ok(())
 }
 
@@ -135,11 +146,30 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn backoff_survives_a_round_trip() {
-        let conn = migrated_in_memory_store().await;
-        write_backoff(&conn, "claude", &backoff()).await.unwrap();
+    #[test]
+    fn backoff_survives_a_round_trip() {
+        let mut connection = migrated_in_memory_store();
+        write_backoff(&mut connection, "claude", &backoff()).unwrap();
 
-        assert_eq!(read_backoff(&conn, "claude").await.unwrap(), backoff());
+        assert_eq!(
+            read_backoff(&mut connection, "claude").unwrap(),
+            Some(backoff())
+        );
+    }
+
+    #[test]
+    fn an_unexplained_backoff_replaces_an_explained_one() {
+        let mut connection = migrated_in_memory_store();
+        let unexplained = Backoff {
+            message: StatusExplanation::Unexplained,
+            ..backoff()
+        };
+        write_backoff(&mut connection, "claude", &backoff()).unwrap();
+        write_backoff(&mut connection, "claude", &unexplained).unwrap();
+
+        assert_eq!(
+            read_backoff(&mut connection, "claude").unwrap(),
+            Some(unexplained)
+        );
     }
 }

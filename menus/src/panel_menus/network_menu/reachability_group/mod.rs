@@ -7,7 +7,7 @@ mod connectivity_state_indicator;
 mod internet_latency_indicator;
 mod metered_volume_tally;
 mod network_throughput_indicator;
-mod sqlite_metered_volume;
+mod sqlite_daily_metered_traffic;
 
 use sottomano_surfaces::{
     background_runtime::{
@@ -37,7 +37,7 @@ use crate::{
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::network_menu::reachability_group::{
         metered_volume_tally::{MeteredVolumeTally, TallyFollowUp},
-        sqlite_metered_volume::MeteredVolumeTotals,
+        sqlite_daily_metered_traffic::MeteredVolumeTotals,
     },
 };
 
@@ -148,11 +148,11 @@ impl ReachabilityGroup {
         match self.metered_volume.observe(throughput, clock.instant) {
             TallyFollowUp::Nothing => Task::none(),
             TallyFollowUp::LoadTotals => {
-                Task::future(sqlite_metered_volume::load(today, cycle_start_day))
+                Task::future(sqlite_daily_metered_traffic::load(today, cycle_start_day))
                     .map(ReachabilityMessage::MeteredTotalsLoaded)
             }
             TallyFollowUp::SaveUnsaved(transferred) => Task::future(
-                sqlite_metered_volume::add_and_reload(today, cycle_start_day, transferred),
+                sqlite_daily_metered_traffic::add_and_reload(today, cycle_start_day, transferred),
             )
             .map(ReachabilityMessage::MeteredTotalsLoaded),
         }

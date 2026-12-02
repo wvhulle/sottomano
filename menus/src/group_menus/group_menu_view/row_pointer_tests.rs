@@ -325,7 +325,6 @@ fn a_pinned_composed_indicator_draws_its_value_on_the_panel() {
     let clock = Clock::real();
     let mut group_menus = GroupMenuState::default();
     let _ = group_menus.update(GroupMenuMessage::TogglePin {
-        menu: GroupMenuTopic::Media,
         entry: GroupMenuPin::Item(IndicatorKey {
             group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Media),
             name: "Lyrics".into(),

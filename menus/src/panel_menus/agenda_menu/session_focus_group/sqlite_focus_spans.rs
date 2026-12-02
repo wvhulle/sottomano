@@ -1,9 +1,20 @@
+use std::{
+    ffi::OsString,
+    os::unix::ffi::{OsStrExt, OsStringExt},
+    path::PathBuf,
+};
+
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
+use diesel::{
+    ExpressionMethods, Insertable, QueryDsl, Queryable, RunQueryDsl, SqliteConnection,
+    declare_sql_function, sql_types::Text, upsert::excluded,
+};
+use sottomano_db_migrations::table_schema::{presence_spans, window_focus_spans};
 use sottomano_system_readings::{
     login_session_presence::focus_time_ledger::{
-        FocusSpan, FocusUnit, LoadedSpans, PresenceSpan, SpanWrite, StoredFacet,
+        FocusSpan, FocusUnit, LoadedSpans, PresenceSpan, SpanWrite,
     },
-    sqlite_state_store::{Columns, StoreError, with_state_store},
+    sqlite_state_store::{StoreError, with_state_store},
 };
 
 const RETENTION: TimeDelta = TimeDelta::days(400);
@@ -11,163 +22,187 @@ const RETENTION: TimeDelta = TimeDelta::days(400);
 const SORTABLE_INSTANT: SecondsFormat = SecondsFormat::Nanos;
 const UTC_AS_Z: bool = true;
 
+#[declare_sql_function]
+extern "SQL" {
+    #[sql_name = "max"]
+    fn later_instant(stored_end: Text, recorded_instant: Text) -> Text;
+}
+
+#[derive(Queryable, Insertable)]
+#[diesel(table_name = window_focus_spans)]
+struct StoredFocusSpan {
+    started_at: String,
+    ended_at: String,
+    window_id: i64,
+    app_id: String,
+    project_root: Vec<u8>,
+}
+
+impl From<&FocusSpan> for StoredFocusSpan {
+    fn from(span: &FocusSpan) -> Self {
+        span.units.iter().fold(
+            Self {
+                started_at: sortable_instant(span.started_at),
+                ended_at: sortable_instant(span.ended_at),
+                window_id: span.window.cast_signed(),
+                app_id: String::new(),
+                project_root: Vec::new(),
+            },
+            |stored, unit| match unit {
+                FocusUnit::App(app_id) => Self {
+                    app_id: app_id.clone(),
+                    ..stored
+                },
+                FocusUnit::Project(root) => Self {
+                    project_root: root.as_os_str().as_bytes().to_vec(),
+                    ..stored
+                },
+            },
+        )
+    }
+}
+
+impl TryFrom<StoredFocusSpan> for FocusSpan {
+    type Error = chrono::ParseError;
+
+    fn try_from(stored: StoredFocusSpan) -> Result<Self, chrono::ParseError> {
+        let app_unit = (!stored.app_id.is_empty()).then_some(FocusUnit::App(stored.app_id));
+        let project_unit = (!stored.project_root.is_empty())
+            .then(|| FocusUnit::Project(PathBuf::from(OsString::from_vec(stored.project_root))));
+        Ok(Self {
+            window: stored.window_id.cast_unsigned(),
+            units: app_unit.into_iter().chain(project_unit).collect(),
+            started_at: stored.started_at.parse()?,
+            ended_at: stored.ended_at.parse()?,
+        })
+    }
+}
+
+#[derive(Queryable, Insertable)]
+#[diesel(table_name = presence_spans)]
+struct StoredPresenceSpan {
+    started_at: String,
+    ended_at: String,
+    presence_state: String,
+}
+
+impl From<&PresenceSpan> for StoredPresenceSpan {
+    fn from(span: &PresenceSpan) -> Self {
+        Self {
+            started_at: sortable_instant(span.started_at),
+            ended_at: sortable_instant(span.ended_at),
+            presence_state: span.state.stored_name().to_owned(),
+        }
+    }
+}
+
 pub async fn load_since(since: DateTime<Utc>, now: DateTime<Utc>) -> LoadedSpans {
-    with_state_store("focus spans: load failed", async |connection| {
-        forget_before(connection, now - RETENTION).await?;
-        read_spans(connection, since).await
+    with_state_store("focus spans: load failed", move |connection| {
+        connection.immediate_transaction(|connection| {
+            forget_before(connection, now - RETENTION)?;
+            read_spans(connection, since)
+        })
     })
     .await
     .unwrap_or_default()
 }
 
 pub async fn record(write: SpanWrite) {
-    with_state_store("focus spans: write failed", async |connection| {
-        record_span(connection, &write).await
+    with_state_store("focus spans: write failed", move |connection| {
+        record_span(connection, &write)
     })
     .await;
 }
 
-async fn forget_before(
-    connection: &turso::Connection,
+fn sortable_instant(instant: DateTime<Utc>) -> String {
+    instant.to_rfc3339_opts(SORTABLE_INSTANT, UTC_AS_Z)
+}
+
+fn forget_before(
+    connection: &mut SqliteConnection,
     cutoff: DateTime<Utc>,
 ) -> Result<(), StoreError> {
-    let cutoff = cutoff.to_rfc3339_opts(SORTABLE_INSTANT, UTC_AS_Z);
-    connection
-        .execute(
-            "DELETE FROM window_focus_span_facets WHERE span_started_at < ?1",
-            (cutoff.as_str(),),
-        )
-        .await?;
-    connection
-        .execute(
-            "DELETE FROM window_focus_spans WHERE started_at < ?1",
-            (cutoff.as_str(),),
-        )
-        .await?;
-    connection
-        .execute(
-            "DELETE FROM presence_spans WHERE started_at < ?1",
-            (cutoff.as_str(),),
-        )
-        .await?;
+    let cutoff = sortable_instant(cutoff);
+    diesel::delete(window_focus_spans::table)
+        .filter(window_focus_spans::started_at.lt(&cutoff))
+        .execute(connection)?;
+    diesel::delete(presence_spans::table)
+        .filter(presence_spans::started_at.lt(&cutoff))
+        .execute(connection)?;
     Ok(())
 }
 
-async fn read_spans(
-    connection: &turso::Connection,
+fn read_spans(
+    connection: &mut SqliteConnection,
     since: DateTime<Utc>,
 ) -> Result<LoadedSpans, StoreError> {
-    let mut rows = connection
-        .query(
-            "SELECT s.window_id, s.started_at, s.ended_at, f.facet, f.value
-             FROM window_focus_spans s
-             LEFT JOIN window_focus_span_facets f
-                 ON f.span_started_at = s.started_at
-             WHERE s.ended_at >= ?1 ORDER BY s.started_at",
-            (since.to_rfc3339_opts(SORTABLE_INSTANT, UTC_AS_Z),),
-        )
-        .await?;
-    let columns = Columns::from(&rows);
-    let mut window_focus_spans: Vec<FocusSpan> = Vec::new();
-    while let Some(row) = rows.next().await? {
-        let stored = columns
-            .optional_text(&row, "facet")
-            .zip(columns.optional_blob(&row, "value"))
-            .map(|(facet, value)| StoredFacet { facet, value });
-        let (Ok(started_at), Ok(ended_at)) = (
-            columns.text(&row, "started_at")?.parse(),
-            columns.text(&row, "ended_at")?.parse(),
-        ) else {
-            continue;
-        };
-        let decoded_unit = stored.and_then(|stored| {
-            FocusUnit::try_from(stored)
-                .inspect_err(|facet_failure| {
-                    tracing::warn!("focus spans: skipping stored facet: {facet_failure}");
+    let since = sortable_instant(since);
+    let window_focus_spans = window_focus_spans::table
+        .filter(window_focus_spans::ended_at.ge(&since))
+        .order(window_focus_spans::started_at)
+        .load::<StoredFocusSpan>(connection)?
+        .into_iter()
+        .filter_map(|stored| {
+            FocusSpan::try_from(stored)
+                .inspect_err(|error| {
+                    tracing::warn!(error = %error, "focus spans: skipping a stored focus span");
                 })
                 .ok()
-        });
-        match window_focus_spans.last_mut() {
-            Some(open_span) if open_span.started_at == started_at => {
-                open_span.units.extend(decoded_unit);
-            }
-            Some(_) | None => window_focus_spans.push(FocusSpan {
-                window: columns.integer(&row, "window_id")?.cast_unsigned(),
-                units: decoded_unit.into_iter().collect(),
+        })
+        .collect();
+    let presence_spans = presence_spans::table
+        .filter(presence_spans::ended_at.ge(&since))
+        .order(presence_spans::started_at)
+        .load::<StoredPresenceSpan>(connection)?
+        .into_iter()
+        .filter_map(|stored| {
+            let (Ok(started_at), Ok(ended_at), Ok(state)) = (
+                stored.started_at.parse(),
+                stored.ended_at.parse(),
+                stored.presence_state.parse(),
+            ) else {
+                tracing::warn!(
+                    started_at = stored.started_at,
+                    "focus spans: skipping a stored presence span"
+                );
+                return None;
+            };
+            Some(PresenceSpan {
+                state,
                 started_at,
                 ended_at,
-            }),
-        }
-    }
-
-    let mut rows = connection
-        .query(
-            "SELECT started_at, ended_at, state FROM presence_spans WHERE ended_at >= ?1 ORDER BY \
-             started_at",
-            (since.to_rfc3339_opts(SORTABLE_INSTANT, UTC_AS_Z),),
-        )
-        .await?;
-    let columns = Columns::from(&rows);
-    let mut presence_spans = Vec::new();
-    while let Some(row) = rows.next().await? {
-        let (Ok(started_at), Ok(ended_at), Ok(state)) = (
-            columns.text(&row, "started_at")?.parse(),
-            columns.text(&row, "ended_at")?.parse(),
-            columns.text(&row, "state")?.parse(),
-        ) else {
-            continue;
-        };
-        presence_spans.push(PresenceSpan {
-            state,
-            started_at,
-            ended_at,
-        });
-    }
+            })
+        })
+        .collect();
     Ok(LoadedSpans {
         window_focus_spans,
         presence_spans,
     })
 }
 
-async fn record_span(connection: &turso::Connection, write: &SpanWrite) -> Result<(), StoreError> {
+fn record_span(connection: &mut SqliteConnection, write: &SpanWrite) -> Result<(), StoreError> {
     match write {
         SpanWrite::RecordWindowFocusSpan(span) => {
-            let started_at = span.started_at.to_rfc3339_opts(SORTABLE_INSTANT, UTC_AS_Z);
-            connection
-                .execute(
-                    "INSERT INTO window_focus_spans (started_at, window_id, ended_at) VALUES (?1, \
-                     ?2, ?3) ON CONFLICT (started_at) DO UPDATE SET ended_at = max(ended_at, \
-                     excluded.ended_at)",
-                    (
-                        started_at.as_str(),
-                        span.window.cast_signed(),
-                        span.ended_at.to_rfc3339_opts(SORTABLE_INSTANT, UTC_AS_Z),
-                    ),
-                )
-                .await?;
-            for stored in span.units.iter().map(StoredFacet::from) {
-                connection
-                    .execute(
-                        "INSERT OR IGNORE INTO window_focus_span_facets (span_started_at, facet, \
-                         value) VALUES (?1, ?2, ?3)",
-                        (started_at.as_str(), stored.facet, stored.value),
-                    )
-                    .await?;
-            }
+            diesel::insert_into(window_focus_spans::table)
+                .values(StoredFocusSpan::from(span))
+                .on_conflict(window_focus_spans::started_at)
+                .do_update()
+                .set(window_focus_spans::ended_at.eq(later_instant(
+                    window_focus_spans::ended_at,
+                    excluded(window_focus_spans::ended_at),
+                )))
+                .execute(connection)?;
         }
         SpanWrite::RecordPresenceSpan(span) => {
-            connection
-                .execute(
-                    "INSERT INTO presence_spans (started_at, ended_at, state) VALUES (?1, ?2, ?3) \
-                     ON CONFLICT (started_at) DO UPDATE SET ended_at = max(ended_at, \
-                     excluded.ended_at)",
-                    (
-                        span.started_at.to_rfc3339_opts(SORTABLE_INSTANT, UTC_AS_Z),
-                        span.ended_at.to_rfc3339_opts(SORTABLE_INSTANT, UTC_AS_Z),
-                        span.state.stored_name(),
-                    ),
-                )
-                .await?;
+            diesel::insert_into(presence_spans::table)
+                .values(StoredPresenceSpan::from(span))
+                .on_conflict(presence_spans::started_at)
+                .do_update()
+                .set(presence_spans::ended_at.eq(later_instant(
+                    presence_spans::ended_at,
+                    excluded(presence_spans::ended_at),
+                )))
+                .execute(connection)?;
         }
     }
     Ok(())
@@ -175,8 +210,6 @@ async fn record_span(connection: &turso::Connection, write: &SpanWrite) -> Resul
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use chrono::TimeDelta;
     use sottomano_system_readings::{
         login_session_presence::focus_time_ledger::Presence,
@@ -201,22 +234,22 @@ mod tests {
         }
     }
 
-    async fn recorded(connection: &turso::Connection, writes: &[SpanWrite]) {
+    fn recorded(connection: &mut SqliteConnection, writes: &[SpanWrite]) {
         for write in writes {
-            record_span(connection, write).await.unwrap();
+            record_span(connection, write).unwrap();
         }
     }
 
-    #[tokio::test]
-    async fn recording_a_span_again_keeps_its_latest_end_in_any_order() {
-        let connection = migrated_in_memory_store().await;
+    #[test]
+    fn recording_a_span_again_keeps_its_latest_end_in_any_order() {
+        let mut connection = migrated_in_memory_store();
         let presence = PresenceSpan {
             state: Presence::ScreenOff,
             started_at: at(0),
             ended_at: at(0),
         };
         recorded(
-            &connection,
+            &mut connection,
             &[
                 SpanWrite::RecordWindowFocusSpan(focus_span(0)),
                 SpanWrite::RecordWindowFocusSpan(FocusSpan {
@@ -229,10 +262,9 @@ mod tests {
                 }),
                 SpanWrite::RecordPresenceSpan(presence.clone()),
             ],
-        )
-        .await;
+        );
 
-        let loaded = read_spans(&connection, at(-1)).await.unwrap();
+        let loaded = read_spans(&mut connection, at(-1)).unwrap();
         assert_eq!(
             loaded.window_focus_spans,
             vec![FocusSpan {
@@ -249,9 +281,9 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn spans_starting_within_the_same_second_stay_distinct() {
-        let connection = migrated_in_memory_store().await;
+    #[test]
+    fn spans_starting_within_the_same_second_stay_distinct() {
+        let mut connection = migrated_in_memory_store();
         let first = focus_span(0);
         let second = FocusSpan {
             window: 43,
@@ -260,51 +292,74 @@ mod tests {
             ..focus_span(0)
         };
         recorded(
-            &connection,
+            &mut connection,
             &[
                 SpanWrite::RecordWindowFocusSpan(first.clone()),
                 SpanWrite::RecordWindowFocusSpan(second.clone()),
             ],
-        )
-        .await;
-        let loaded = read_spans(&connection, at(-1)).await.unwrap();
+        );
+        let loaded = read_spans(&mut connection, at(-1)).unwrap();
         assert_eq!(loaded.window_focus_spans, vec![first, second]);
     }
 
-    #[tokio::test]
-    async fn loading_skips_spans_that_ended_before_the_window() {
-        let connection = migrated_in_memory_store().await;
+    #[test]
+    fn loading_skips_spans_that_ended_before_the_window() {
+        let mut connection = migrated_in_memory_store();
         recorded(
-            &connection,
+            &mut connection,
             &[
                 SpanWrite::RecordWindowFocusSpan(focus_span(-30)),
                 SpanWrite::RecordWindowFocusSpan(focus_span(10)),
             ],
-        )
-        .await;
-        let loaded = read_spans(&connection, at(0)).await.unwrap();
+        );
+        let loaded = read_spans(&mut connection, at(0)).unwrap();
         assert_eq!(loaded.window_focus_spans.len(), 1);
         assert_eq!(loaded.window_focus_spans[0].started_at, at(10));
     }
 
-    #[tokio::test]
-    async fn forgetting_old_spans_takes_their_facets_along() {
-        let connection = migrated_in_memory_store().await;
+    #[test]
+    fn forgetting_removes_old_spans() {
+        let mut connection = migrated_in_memory_store();
         recorded(
-            &connection,
+            &mut connection,
             &[SpanWrite::RecordWindowFocusSpan(focus_span(-30))],
-        )
-        .await;
-        forget_before(&connection, at(0)).await.unwrap();
-        let mut rows = connection
-            .query(
-                "SELECT COUNT(*) AS facets FROM window_focus_span_facets",
-                (),
-            )
-            .await
-            .unwrap();
-        let columns = Columns::from(&rows);
-        let row = rows.next().await.unwrap().unwrap();
-        assert_eq!(columns.integer(&row, "facets").unwrap(), 0);
+        );
+        forget_before(&mut connection, at(0)).unwrap();
+        assert_eq!(
+            window_focus_spans::table
+                .count()
+                .get_result::<i64>(&mut connection)
+                .unwrap(),
+            0
+        );
+    }
+
+    #[test]
+    fn a_span_outside_a_repository_and_a_non_unicode_root_round_trip() {
+        let mut connection = migrated_in_memory_store();
+        let outside_repository = FocusSpan {
+            units: vec![FocusUnit::App("kitty".to_owned())],
+            ..focus_span(0)
+        };
+        let non_unicode_root = FocusSpan {
+            units: vec![
+                FocusUnit::App("kitty".to_owned()),
+                FocusUnit::Project(PathBuf::from(OsString::from_vec(b"/code/caf\xe9".to_vec()))),
+            ],
+            ..focus_span(1)
+        };
+        recorded(
+            &mut connection,
+            &[
+                SpanWrite::RecordWindowFocusSpan(outside_repository.clone()),
+                SpanWrite::RecordWindowFocusSpan(non_unicode_root.clone()),
+            ],
+        );
+        assert_eq!(
+            read_spans(&mut connection, at(-1))
+                .unwrap()
+                .window_focus_spans,
+            [outside_repository, non_unicode_root]
+        );
     }
 }

@@ -1,6 +1,10 @@
 use iced::Task;
 use sottomano_surfaces::{
-    background_runtime::background_work::logged_failure_task,
+    background_runtime::{
+        background_work::logged_failure_task,
+        sqlite_singleton_flag,
+        sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
 };
 use sottomano_system_readings::login_session_presence::kernel_sleep_obstacles::ExternalPower;
@@ -11,12 +15,16 @@ use crate::group_indicators::{
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
 
-pub(super) mod sqlite_external_power_standby;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExternalPowerStandby {
     Permitted,
     Skipped,
+}
+
+impl SingletonFlagState for ExternalPowerStandby {
+    const STORED_FLAG: SingletonFlag = SingletonFlag::StandbyOnExternalPower;
+    const STORED_AS_SET: Self = ExternalPowerStandby::Permitted;
+    const STORED_AS_CLEARED: Self = ExternalPowerStandby::Skipped;
 }
 
 impl ExternalPowerStandby {
@@ -56,7 +64,7 @@ impl IdlePauseGroups {
         self.external_power_standby = self.external_power_standby.toggled();
         let persist = logged_failure_task(
             "standby on external power: save".to_owned(),
-            sqlite_external_power_standby::save(self.external_power_standby),
+            sqlite_singleton_flag::save(self.external_power_standby),
         );
         Task::batch([persist, self.rearm()])
     }
@@ -74,5 +82,21 @@ impl IdlePauseGroups {
             ),
             IdlePauseInteraction::ToggleExternalPowerStandby,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sottomano_surfaces::background_runtime::sqlite_singleton_flag::read_flag;
+    use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
+
+    use super::ExternalPowerStandby;
+
+    #[test]
+    fn a_fresh_store_skips_standby_on_external_power() {
+        assert_eq!(
+            ExternalPowerStandby::Skipped,
+            read_flag(&mut migrated_in_memory_store()).unwrap()
+        );
     }
 }

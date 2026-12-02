@@ -19,9 +19,10 @@ use crate::{
     },
     group_menus::{
         group_menu_state::{
-            GroupMenuPin, GroupMenuState, IndicatorPin, PanelPin, PanelPinDuration,
+            GroupMenuMessage, GroupMenuPin, GroupMenuState, IndicatorPin, PanelPin,
+            PanelPinDuration,
         },
-        group_menu_view::GroupMenuMessenger,
+        group_menu_view::{GroupMenuMessenger, menu_event},
     },
 };
 
@@ -88,7 +89,9 @@ fn group_pin<'view>(
             Phosphor::PushPin(Weight::Regular),
             layout.config.theme.font.icon_size_px,
             emphasis.secondary_glyph_color(),
-            layout.menu.toggle_pin(pinned_entry.clone()),
+            menu_event(GroupMenuMessage::TogglePin {
+                entry: pinned_entry.clone(),
+            }),
         ),
         pinned_entry,
     )
@@ -120,7 +123,9 @@ pub(crate) fn indicator_entry<'view>(
                     Phosphor::PushPin(pin_weight),
                     layout.config.theme.font.icon_size_px,
                     pin_color,
-                    layout.menu.toggle_pin(entry.clone()),
+                    menu_event(GroupMenuMessage::TogglePin {
+                        entry: entry.clone(),
+                    }),
                 ),
                 entry,
             )

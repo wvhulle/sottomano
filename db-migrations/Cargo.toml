@@ -8,9 +8,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+diesel.workspace = true
+diesel_migrations.workspace = true
 thiserror.workspace = true
-tracing.workspace = true
-turso.workspace = true
-
-[dev-dependencies]
-tokio = { workspace = true, features = ["macros", "rt"] }

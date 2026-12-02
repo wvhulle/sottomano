@@ -1,5 +1,7 @@
+use diesel::{ExpressionMethods, QueryDsl, QueryResult, RunQueryDsl, SqliteConnection};
+use sottomano_db_migrations::table_schema::{appearance_settings, shell_settings};
 use sottomano_system_readings::sqlite_state_store::{
-    StoreError, flag_set_when, in_state_store, singleton_row, with_state_store,
+    StoreError, flag_set_when, in_state_store, with_state_store,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,38 +17,106 @@ pub enum SingletonFlag {
     CategoryAppsSortedByUsage,
     WindowTitlesCapped,
     SwitchHeatBorders,
+    StandbyOnExternalPower,
 }
 
 impl SingletonFlag {
-    const fn table(self) -> &'static str {
+    const fn column(self) -> &'static str {
         match self {
-            Self::NotificationSound => "notification_sound",
-            Self::WindowMenuBarUse => "global_application_menu",
-            Self::WindowMenuBarInline => "window_menu_bar_inline",
-            Self::ToastSpatialLayout => "toast_spatial_layout",
+            Self::NotificationSound => "notification_sound_audible",
+            Self::WindowMenuBarUse => "app_menu_bar_enabled",
+            Self::WindowMenuBarInline => "app_menu_bar_inline",
+            Self::ToastSpatialLayout => "toasts_beside_sender",
             Self::WorkspacesInSidebar => "workspaces_in_sidebar",
-            Self::AutoCollapseWorkspaces => "auto_collapse_workspaces",
+            Self::AutoCollapseWorkspaces => "empty_workspaces_folded",
             Self::WindowsGroupedByLocation => "windows_grouped_by_location",
             Self::FrequentAppsHideOpen => "frequent_apps_hide_open",
-            Self::CategoryAppsSortedByUsage => "category_apps_sorted_by_usage",
+            Self::CategoryAppsSortedByUsage => "category_apps_by_usage",
             Self::WindowTitlesCapped => "window_titles_capped",
-            Self::SwitchHeatBorders => "switch_heat_borders",
+            Self::SwitchHeatBorders => "switch_heat_shown",
+            Self::StandbyOnExternalPower => "standby_on_external_power",
         }
     }
 
-    const fn column(self) -> &'static str {
+    fn read(self, connection: &mut SqliteConnection) -> QueryResult<i64> {
         match self {
-            Self::SwitchHeatBorders => "shown",
-            Self::NotificationSound
-            | Self::WindowMenuBarUse
-            | Self::WindowMenuBarInline
-            | Self::ToastSpatialLayout
-            | Self::WorkspacesInSidebar
-            | Self::AutoCollapseWorkspaces
-            | Self::WindowsGroupedByLocation
-            | Self::FrequentAppsHideOpen
-            | Self::CategoryAppsSortedByUsage
-            | Self::WindowTitlesCapped => "enabled",
+            Self::NotificationSound => shell_settings::table
+                .select(shell_settings::notification_sound_audible)
+                .first(connection),
+            Self::WindowMenuBarUse => shell_settings::table
+                .select(shell_settings::app_menu_bar_enabled)
+                .first(connection),
+            Self::WindowMenuBarInline => shell_settings::table
+                .select(shell_settings::app_menu_bar_inline)
+                .first(connection),
+            Self::ToastSpatialLayout => shell_settings::table
+                .select(shell_settings::toasts_beside_sender)
+                .first(connection),
+            Self::WorkspacesInSidebar => shell_settings::table
+                .select(shell_settings::workspaces_in_sidebar)
+                .first(connection),
+            Self::AutoCollapseWorkspaces => shell_settings::table
+                .select(shell_settings::empty_workspaces_folded)
+                .first(connection),
+            Self::WindowsGroupedByLocation => shell_settings::table
+                .select(shell_settings::windows_grouped_by_location)
+                .first(connection),
+            Self::FrequentAppsHideOpen => shell_settings::table
+                .select(shell_settings::frequent_apps_hide_open)
+                .first(connection),
+            Self::CategoryAppsSortedByUsage => shell_settings::table
+                .select(shell_settings::category_apps_by_usage)
+                .first(connection),
+            Self::WindowTitlesCapped => shell_settings::table
+                .select(shell_settings::window_titles_capped)
+                .first(connection),
+            Self::SwitchHeatBorders => appearance_settings::table
+                .select(appearance_settings::switch_heat_shown)
+                .first(connection),
+            Self::StandbyOnExternalPower => shell_settings::table
+                .select(shell_settings::standby_on_external_power)
+                .first(connection),
+        }
+    }
+
+    fn write(self, connection: &mut SqliteConnection, stored_value: i64) -> QueryResult<usize> {
+        match self {
+            Self::NotificationSound => diesel::update(shell_settings::table)
+                .set(shell_settings::notification_sound_audible.eq(stored_value))
+                .execute(connection),
+            Self::WindowMenuBarUse => diesel::update(shell_settings::table)
+                .set(shell_settings::app_menu_bar_enabled.eq(stored_value))
+                .execute(connection),
+            Self::WindowMenuBarInline => diesel::update(shell_settings::table)
+                .set(shell_settings::app_menu_bar_inline.eq(stored_value))
+                .execute(connection),
+            Self::ToastSpatialLayout => diesel::update(shell_settings::table)
+                .set(shell_settings::toasts_beside_sender.eq(stored_value))
+                .execute(connection),
+            Self::WorkspacesInSidebar => diesel::update(shell_settings::table)
+                .set(shell_settings::workspaces_in_sidebar.eq(stored_value))
+                .execute(connection),
+            Self::AutoCollapseWorkspaces => diesel::update(shell_settings::table)
+                .set(shell_settings::empty_workspaces_folded.eq(stored_value))
+                .execute(connection),
+            Self::WindowsGroupedByLocation => diesel::update(shell_settings::table)
+                .set(shell_settings::windows_grouped_by_location.eq(stored_value))
+                .execute(connection),
+            Self::FrequentAppsHideOpen => diesel::update(shell_settings::table)
+                .set(shell_settings::frequent_apps_hide_open.eq(stored_value))
+                .execute(connection),
+            Self::CategoryAppsSortedByUsage => diesel::update(shell_settings::table)
+                .set(shell_settings::category_apps_by_usage.eq(stored_value))
+                .execute(connection),
+            Self::WindowTitlesCapped => diesel::update(shell_settings::table)
+                .set(shell_settings::window_titles_capped.eq(stored_value))
+                .execute(connection),
+            Self::SwitchHeatBorders => diesel::update(appearance_settings::table)
+                .set(appearance_settings::switch_heat_shown.eq(stored_value))
+                .execute(connection),
+            Self::StandbyOnExternalPower => diesel::update(shell_settings::table)
+                .set(shell_settings::standby_on_external_power.eq(stored_value))
+                .execute(connection),
         }
     }
 }
@@ -57,60 +127,35 @@ pub trait SingletonFlagState: Copy + PartialEq {
     const STORED_AS_CLEARED: Self;
 }
 
-pub async fn load<State: SingletonFlagState>(fallback: State) -> State {
-    let stored_flag = State::STORED_FLAG;
+pub async fn load<State: SingletonFlagState + Send + 'static>(fallback: State) -> State {
     with_state_store(
-        &format!("{}: load failed", stored_flag.table()),
-        async |connection| read_flag(connection, stored_flag, fallback).await,
+        &format!("{}: load failed", State::STORED_FLAG.column()),
+        read_flag,
     )
     .await
     .unwrap_or(fallback)
 }
 
-pub async fn save<State: SingletonFlagState>(flag_state: State) -> Result<(), StoreError> {
-    let stored_flag = State::STORED_FLAG;
-    in_state_store(async |connection| write_flag(connection, stored_flag, flag_state).await).await
-}
-
-async fn read_flag<State: SingletonFlagState>(
-    connection: &turso::Connection,
-    stored_flag: SingletonFlag,
-    fallback: State,
-) -> Result<State, StoreError> {
-    let stored = singleton_row(
-        connection,
-        &format!(
-            "SELECT {} FROM {} WHERE id = 0",
-            stored_flag.column(),
-            stored_flag.table()
-        ),
-        |columns, row| {
-            Ok(match columns.integer(row, stored_flag.column())? {
-                0 => State::STORED_AS_CLEARED,
-                _ => State::STORED_AS_SET,
-            })
-        },
-    )
-    .await?;
-    Ok(stored.unwrap_or(fallback))
-}
-
-async fn write_flag<State: SingletonFlagState>(
-    connection: &turso::Connection,
-    stored_flag: SingletonFlag,
+pub async fn save<State: SingletonFlagState + Send + 'static>(
     flag_state: State,
 ) -> Result<(), StoreError> {
-    connection
-        .execute(
-            format!(
-                "INSERT INTO {table} (id, {column}) VALUES (0, ?1)
-                 ON CONFLICT(id) DO UPDATE SET {column} = ?1",
-                table = stored_flag.table(),
-                column = stored_flag.column()
-            ),
-            (flag_set_when(flag_state, State::STORED_AS_SET),),
-        )
-        .await?;
+    in_state_store(move |connection| write_flag(connection, flag_state)).await
+}
+
+pub fn read_flag<State: SingletonFlagState>(
+    connection: &mut SqliteConnection,
+) -> Result<State, StoreError> {
+    Ok(match State::STORED_FLAG.read(connection)? {
+        0 => State::STORED_AS_CLEARED,
+        _ => State::STORED_AS_SET,
+    })
+}
+
+fn write_flag<State: SingletonFlagState>(
+    connection: &mut SqliteConnection,
+    flag_state: State,
+) -> Result<(), StoreError> {
+    State::STORED_FLAG.write(connection, flag_set_when(flag_state, State::STORED_AS_SET))?;
     Ok(())
 }
 
@@ -118,9 +163,16 @@ async fn write_flag<State: SingletonFlagState>(
 mod tests {
     use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
 
-    use super::{SingletonFlag, SingletonFlagState, read_flag, write_flag};
+    use super::{SingletonFlag, read_flag};
+    use crate::{
+        notification_toasts::NotificationSettings,
+        window_list::{WindowRowLayout, WindowTitleLength},
+        workspace_switcher::{
+            empty_workspace_folding::EmptyWorkspaces, switcher_state::WorkspacesPlacement,
+        },
+    };
 
-    const ALL_FLAGS: [SingletonFlag; 11] = [
+    const ALL_FLAGS: [SingletonFlag; 12] = [
         SingletonFlag::NotificationSound,
         SingletonFlag::WindowMenuBarUse,
         SingletonFlag::WindowMenuBarInline,
@@ -132,67 +184,55 @@ mod tests {
         SingletonFlag::CategoryAppsSortedByUsage,
         SingletonFlag::WindowTitlesCapped,
         SingletonFlag::SwitchHeatBorders,
+        SingletonFlag::StandbyOnExternalPower,
     ];
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum TestLampState {
-        Lit,
-        Dark,
+    #[test]
+    fn a_fresh_store_holds_the_default_of_every_flag() {
+        let mut connection = migrated_in_memory_store();
+        let toast_defaults = NotificationSettings::default();
+        assert_eq!(
+            toast_defaults.alert_sound,
+            read_flag(&mut connection).unwrap()
+        );
+        assert_eq!(
+            toast_defaults.toast_arrangement,
+            read_flag(&mut connection).unwrap()
+        );
+        assert_eq!(
+            WindowRowLayout::default(),
+            read_flag(&mut connection).unwrap()
+        );
+        assert_eq!(
+            WindowTitleLength::default(),
+            read_flag(&mut connection).unwrap()
+        );
+        assert_eq!(
+            WorkspacesPlacement::default(),
+            read_flag(&mut connection).unwrap()
+        );
+        assert_eq!(
+            EmptyWorkspaces::default(),
+            read_flag(&mut connection).unwrap()
+        );
     }
 
-    impl SingletonFlagState for TestLampState {
-        const STORED_FLAG: SingletonFlag = SingletonFlag::NotificationSound;
-        const STORED_AS_SET: Self = TestLampState::Lit;
-        const STORED_AS_CLEARED: Self = TestLampState::Dark;
-    }
-
-    #[tokio::test]
-    async fn an_unwritten_flag_keeps_its_fallback() {
-        for stored_flag in ALL_FLAGS {
-            let connection = migrated_in_memory_store().await;
-            for fallback in [TestLampState::Lit, TestLampState::Dark] {
-                assert_eq!(
-                    read_flag(&connection, stored_flag, fallback).await.unwrap(),
-                    fallback
-                );
-            }
-        }
-    }
-
-    #[tokio::test]
-    async fn every_flag_round_trips_in_its_own_table() {
-        for stored_flag in ALL_FLAGS {
-            let connection = migrated_in_memory_store().await;
-            write_flag(&connection, stored_flag, TestLampState::Dark)
-                .await
-                .unwrap();
-            assert_eq!(
-                read_flag(&connection, stored_flag, TestLampState::Lit)
-                    .await
-                    .unwrap(),
-                TestLampState::Dark
-            );
-            write_flag(&connection, stored_flag, TestLampState::Lit)
-                .await
-                .unwrap();
-            assert_eq!(
-                read_flag(&connection, stored_flag, TestLampState::Dark)
-                    .await
-                    .unwrap(),
-                TestLampState::Lit
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn a_flag_table_refuses_a_missing_value() {
-        let connection = migrated_in_memory_store().await;
-        let refused = connection
-            .execute(
-                "INSERT INTO notification_sound (id, enabled) VALUES (0, NULL)",
-                (),
-            )
-            .await;
-        assert!(refused.is_err());
+    #[test]
+    fn every_flag_round_trips_without_touching_the_others() {
+        ALL_FLAGS.into_iter().for_each(|written_flag| {
+            let mut connection = migrated_in_memory_store();
+            let read_all =
+                |connection: &mut _| ALL_FLAGS.map(|flag| flag.read(connection).unwrap());
+            let before = read_all(&mut connection);
+            let flipped = 1 - written_flag.read(&mut connection).unwrap();
+            written_flag.write(&mut connection, flipped).unwrap();
+            let changed_flags: Vec<_> = ALL_FLAGS
+                .into_iter()
+                .zip(before.into_iter().zip(read_all(&mut connection)))
+                .filter(|(_, (old_value, new_value))| old_value != new_value)
+                .map(|(flag, _)| flag)
+                .collect();
+            assert_eq!(changed_flags, [written_flag]);
+        });
     }
 }

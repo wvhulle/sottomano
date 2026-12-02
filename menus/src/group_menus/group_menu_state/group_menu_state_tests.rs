@@ -13,7 +13,7 @@ use sottomano_toml_config::{panel_pin_setting::PanelPinSetting, severity::Severi
 use super::{
     AlertPromotion, GroupMenuMessage, GroupMenuPin, GroupMenuState, GroupMenuTopic,
     GroupSourceDemand, IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorPin,
-    MENU_SOURCE_LINGER, NestedMenuAction, OpenGroupMenu, PanelPin, PanelPinDuration, PanelRaise,
+    MENU_SOURCE_LINGER, NestedMenuAction, OpenGroupMenu, PanelPin, PanelPinDuration,
 };
 use crate::group_indicators::group_indicator::GroupIndicator;
 
@@ -46,11 +46,8 @@ fn wired_gpu_load_indicator() -> GroupMenuPin {
     })
 }
 
-fn toggle_in_hardware(entry: GroupMenuPin) -> GroupMenuMessage {
-    GroupMenuMessage::TogglePin {
-        menu: GroupMenuTopic::Hardware,
-        entry,
-    }
+fn toggle_pin(entry: GroupMenuPin) -> GroupMenuMessage {
+    GroupMenuMessage::TogglePin { entry }
 }
 
 fn hardware_menu_open() -> OpenGroupMenu {
@@ -81,7 +78,7 @@ fn player_on_bus(player: &'static str, bus: &'static str) -> IndicatorGroupIdent
 #[test]
 fn toggling_twice_unpins_the_group() {
     let mut group_menus = GroupMenuState::default();
-    let _ = group_menus.update(toggle_in_hardware(GroupMenuPin::Group(GPU_GROUP)));
+    let _ = group_menus.update(toggle_pin(GroupMenuPin::Group(GPU_GROUP)));
     assert_eq!(
         quiet_pin(
             &group_menus,
@@ -94,15 +91,7 @@ fn toggling_twice_unpins_the_group() {
             PanelPinDuration::Permanent
         )
     );
-    assert_eq!(
-        quiet_pin(
-            &group_menus,
-            GroupMenuTopic::Settings,
-            GroupMenuPin::Group(GPU_GROUP)
-        ),
-        PanelPinOrigin::Unpinned
-    );
-    let _ = group_menus.update(toggle_in_hardware(GroupMenuPin::Group(GPU_GROUP)));
+    let _ = group_menus.update(toggle_pin(GroupMenuPin::Group(GPU_GROUP)));
     assert_eq!(
         quiet_pin(
             &group_menus,
@@ -116,7 +105,7 @@ fn toggling_twice_unpins_the_group() {
 #[test]
 fn pinning_an_indicator_leaves_its_group_unpinned() {
     let mut group_menus = GroupMenuState::default();
-    let _ = group_menus.update(toggle_in_hardware(wired_gpu_load_indicator()));
+    let _ = group_menus.update(toggle_pin(wired_gpu_load_indicator()));
     assert_eq!(
         quiet_pin(
             &group_menus,
@@ -142,20 +131,13 @@ fn pinning_an_indicator_leaves_its_group_unpinned() {
 #[test]
 fn unpinning_an_expanded_group_drops_its_demand() {
     let mut group_menus = GroupMenuState::default();
-    let _ = group_menus.update(toggle_in_hardware(GroupMenuPin::Group(GPU_GROUP)));
+    let _ = group_menus.update(toggle_pin(GroupMenuPin::Group(GPU_GROUP)));
     assert_eq!(gpu_demand(&group_menus), collapsed_on_panel());
-    let _ = group_menus.update(toggle_in_hardware(GroupMenuPin::Group(GPU_GROUP)));
+    let _ = group_menus.update(toggle_pin(GroupMenuPin::Group(GPU_GROUP)));
     assert_ne!(
         gpu_demand(&group_menus).expanded_when(ExpansionState::Expanded),
         collapsed_on_panel().expanded_when(ExpansionState::Expanded)
     );
-}
-
-fn alerting_gpu_indicator() -> PanelRaise {
-    PanelRaise {
-        menu: GroupMenuTopic::Hardware,
-        entry: alerting_gpu_pin(),
-    }
 }
 
 fn alerting_gpu_pin() -> GroupMenuPin {
@@ -168,12 +150,11 @@ fn alerting_gpu_pin() -> GroupMenuPin {
 #[test]
 fn a_dismissed_alert_pin_stays_dismissed_while_its_indicator_keeps_alerting() {
     let mut group_menus = GroupMenuState::default();
-    group_menus.track_source_demand(None, vec![alerting_gpu_indicator()], Clock::real().instant);
+    group_menus.track_source_demand(None, vec![alerting_gpu_pin()], Clock::real().instant);
     let _ = group_menus.update(GroupMenuMessage::DismissAlertPin {
-        menu: GroupMenuTopic::Hardware,
         entry: alerting_gpu_pin(),
     });
-    group_menus.track_source_demand(None, vec![alerting_gpu_indicator()], Clock::real().instant);
+    group_menus.track_source_demand(None, vec![alerting_gpu_pin()], Clock::real().instant);
     assert_eq!(
         group_menus.panel_pin(
             GroupMenuTopic::Hardware,
@@ -187,13 +168,12 @@ fn a_dismissed_alert_pin_stays_dismissed_while_its_indicator_keeps_alerting() {
 #[test]
 fn a_dismissed_alert_pin_rises_again_after_its_alert_ends() {
     let mut group_menus = GroupMenuState::default();
-    group_menus.track_source_demand(None, vec![alerting_gpu_indicator()], Clock::real().instant);
+    group_menus.track_source_demand(None, vec![alerting_gpu_pin()], Clock::real().instant);
     let _ = group_menus.update(GroupMenuMessage::DismissAlertPin {
-        menu: GroupMenuTopic::Hardware,
         entry: alerting_gpu_pin(),
     });
     group_menus.track_source_demand(None, Vec::new(), Clock::real().instant);
-    group_menus.track_source_demand(None, vec![alerting_gpu_indicator()], Clock::real().instant);
+    group_menus.track_source_demand(None, vec![alerting_gpu_pin()], Clock::real().instant);
     assert_eq!(
         group_menus.panel_pin(
             GroupMenuTopic::Hardware,
@@ -217,7 +197,7 @@ fn pinning_one_sibling_indicator_leaves_the_other() {
         })
     };
     let mut group_menus = GroupMenuState::default();
-    let _ = group_menus.update(toggle_in_hardware(sibling_indicator(
+    let _ = group_menus.update(toggle_pin(sibling_indicator(
         "WireguardTunnel(WireguardTunnelTarget { interface: \"wg0\" })",
     )));
     assert_eq!(
@@ -245,7 +225,7 @@ fn pinning_one_sibling_indicator_leaves_the_other() {
 #[test]
 fn pinned_indicator_demand_is_limited_to_its_own_family() {
     let mut group_menus = GroupMenuState::default();
-    let _ = group_menus.update(toggle_in_hardware(wired_gpu_load_indicator()));
+    let _ = group_menus.update(toggle_pin(wired_gpu_load_indicator()));
     assert_ne!(
         gpu_demand(&group_menus),
         group_menus.source_demand(IndicatorGroupFamily::Compute)
@@ -255,7 +235,7 @@ fn pinned_indicator_demand_is_limited_to_its_own_family() {
 #[test]
 fn a_pinned_instance_demands_the_source_its_family_shares() {
     let mut group_menus = GroupMenuState::default();
-    let _ = group_menus.update(toggle_in_hardware(GroupMenuPin::Group(
+    let _ = group_menus.update(toggle_pin(GroupMenuPin::Group(
         IndicatorGroupIdentity::durable(IndicatorGroupFamily::EthernetPorts, "enp3s0"),
     )));
     assert_eq!(
@@ -292,7 +272,7 @@ fn a_pin_follows_its_source_not_its_position() {
     let second_port =
         IndicatorGroupIdentity::durable(IndicatorGroupFamily::EthernetPorts, "enp4s0");
     let mut group_menus = GroupMenuState::default();
-    let _ = group_menus.update(toggle_in_hardware(GroupMenuPin::Group(second_port.clone())));
+    let _ = group_menus.update(toggle_pin(GroupMenuPin::Group(second_port.clone())));
     assert_eq!(
         quiet_pin(
             &group_menus,
@@ -318,7 +298,7 @@ fn a_pin_follows_its_source_not_its_position() {
 #[test]
 fn namesake_players_share_a_pin() {
     let mut group_menus = GroupMenuState::default();
-    let _ = group_menus.update(toggle_in_hardware(GroupMenuPin::Group(player_on_bus(
+    let _ = group_menus.update(toggle_pin(GroupMenuPin::Group(player_on_bus(
         "Firefox", ":1.40",
     ))));
     assert_eq!(
@@ -371,7 +351,7 @@ fn an_open_group_survives_pinning_an_earlier_group() {
         menu: GroupMenuTopic::Hardware,
         action: NestedMenuAction::Opened(vec![GPU_GROUP]),
     });
-    let _ = group_menus.update(toggle_in_hardware(GroupMenuPin::Group(compute)));
+    let _ = group_menus.update(toggle_pin(GroupMenuPin::Group(compute)));
     assert_eq!(
         group_menus.inspection.open_groups(GroupMenuTopic::Hardware),
         [GPU_GROUP]

@@ -6,7 +6,7 @@ mod idle_timeline_indicator;
 mod pause_blocker_indicators;
 mod pause_group_elements;
 mod relative_idle_chain;
-mod sqlite_idle_timeouts;
+mod sqlite_idle_delays;
 mod stage_schedule_cards;
 
 use std::{convert::identity, time::Duration};
@@ -17,7 +17,7 @@ use iced::{
     task,
 };
 use sottomano_surfaces::background_runtime::{
-    background_work::snapshot_subscription, clock::Clock,
+    background_work::snapshot_subscription, clock::Clock, sqlite_singleton_flag,
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -35,7 +35,7 @@ use sottomano_system_readings::{
 
 use self::{
     chain_stage_indicator::HibernateDelayApply,
-    external_power_standby::{ExternalPowerStandby, sqlite_external_power_standby},
+    external_power_standby::ExternalPowerStandby,
     pause_blocker_indicators::{
         PauseBlocker, TimerArming, pause_title,
         sleep_obstacle_blockers::{
@@ -50,7 +50,7 @@ pub use self::{
         HibernateDelayDemand, ResolvedIdleChain, ScheduledAfterIdle, StageSchedule, StageSetting,
         StandbyArming, SuspendThenHibernateSupport,
     },
-    sqlite_idle_timeouts::Timeouts,
+    sqlite_idle_delays::Timeouts,
     stage_schedule_cards::ScreenOffOverride,
 };
 use crate::{
@@ -149,9 +149,9 @@ use self::chain_settings::capability_availability;
 impl IdlePauseGroups {
     pub fn load() -> Task<IdlePauseMessage> {
         Task::batch([
-            Task::perform(sqlite_idle_timeouts::load(), IdlePauseMessage::Loaded),
+            Task::perform(sqlite_idle_delays::load(), IdlePauseMessage::Loaded),
             Task::perform(
-                sqlite_external_power_standby::load(),
+                sqlite_singleton_flag::load(ExternalPowerStandby::Skipped),
                 IdlePauseMessage::ExternalPowerStandbyLoaded,
             ),
         ])
@@ -291,7 +291,7 @@ impl IdlePauseGroups {
                 Task::none()
             }
             TimerChange::Persist(value) => {
-                let persist = Task::future(sqlite_idle_timeouts::save(self.timeouts())).map(
+                let persist = Task::future(sqlite_idle_delays::save(self.timeouts())).map(
                     move |store_outcome| {
                         IdlePauseMessage::TimeoutPersisted(
                             kind,

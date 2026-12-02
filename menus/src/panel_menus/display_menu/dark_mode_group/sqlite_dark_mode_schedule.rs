@@ -1,10 +1,12 @@
 use chrono::TimeDelta;
+use diesel::{
+    AsChangeset, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper, SqliteConnection,
+};
+use sottomano_db_migrations::table_schema::shell_settings;
 use sottomano_surfaces::shell_theme::indicator_state::IndicatorState;
 use sottomano_system_readings::{
     screen_brightness_color::solar_switch_schedule::SunEventOffsets,
-    sqlite_state_store::{
-        StoreError, flag_set_when, in_state_store, singleton_row, with_state_store,
-    },
+    sqlite_state_store::{StoreError, flag_set_when, in_state_store, with_state_store},
 };
 
 use crate::group_indicators::toggle_control::SwitchPosition;
@@ -58,6 +60,42 @@ impl Default for DarkModeSchedule {
     }
 }
 
+#[derive(Queryable, Selectable, AsChangeset)]
+#[diesel(table_name = shell_settings)]
+struct DarkModeColumns {
+    dark_mode_auto_switch: i64,
+    sunrise_offset_seconds: i64,
+    sunset_offset_seconds: i64,
+}
+
+impl From<DarkModeColumns> for DarkModeSchedule {
+    fn from(columns: DarkModeColumns) -> Self {
+        Self {
+            auto_switch_arming: match columns.dark_mode_auto_switch {
+                0 => AutoSwitchArming::Disarmed,
+                _ => AutoSwitchArming::Armed,
+            },
+            sun_event_offsets: SunEventOffsets {
+                sunrise_offset: TimeDelta::seconds(columns.sunrise_offset_seconds),
+                sunset_offset: TimeDelta::seconds(columns.sunset_offset_seconds),
+            },
+        }
+    }
+}
+
+impl From<DarkModeSchedule> for DarkModeColumns {
+    fn from(schedule: DarkModeSchedule) -> Self {
+        Self {
+            dark_mode_auto_switch: flag_set_when(
+                schedule.auto_switch_arming,
+                AutoSwitchArming::Armed,
+            ),
+            sunrise_offset_seconds: schedule.sun_event_offsets.sunrise_offset.num_seconds(),
+            sunset_offset_seconds: schedule.sun_event_offsets.sunset_offset.num_seconds(),
+        }
+    }
+}
+
 pub async fn load() -> DarkModeSchedule {
     with_state_store("dark mode schedule: load failed", read_schedule)
         .await
@@ -65,45 +103,55 @@ pub async fn load() -> DarkModeSchedule {
 }
 
 pub async fn save(schedule: DarkModeSchedule) -> Result<(), StoreError> {
-    in_state_store(async |connection| write_schedule(connection, schedule).await).await
+    in_state_store(move |connection| write_schedule(connection, schedule)).await
 }
 
-async fn read_schedule(connection: &turso::Connection) -> Result<DarkModeSchedule, StoreError> {
-    let stored = singleton_row(
-        connection,
-        "SELECT armed, sunrise_offset, sunset_offset FROM dark_mode_schedule WHERE id = 0",
-        |columns, row| {
-            Ok(DarkModeSchedule {
-                auto_switch_arming: match columns.integer(row, "armed")? {
-                    0 => AutoSwitchArming::Disarmed,
-                    _ => AutoSwitchArming::Armed,
-                },
-                sun_event_offsets: SunEventOffsets {
-                    sunrise_offset: TimeDelta::seconds(columns.integer(row, "sunrise_offset")?),
-                    sunset_offset: TimeDelta::seconds(columns.integer(row, "sunset_offset")?),
-                },
-            })
-        },
-    )
-    .await?;
-    Ok(stored.unwrap_or_default())
+fn read_schedule(connection: &mut SqliteConnection) -> Result<DarkModeSchedule, StoreError> {
+    Ok(shell_settings::table
+        .select(DarkModeColumns::as_select())
+        .first(connection)?
+        .into())
 }
 
-async fn write_schedule(
-    connection: &turso::Connection,
+fn write_schedule(
+    connection: &mut SqliteConnection,
     schedule: DarkModeSchedule,
 ) -> Result<(), StoreError> {
-    connection
-        .execute(
-            "INSERT INTO dark_mode_schedule (id, armed, sunrise_offset, sunset_offset)
-         VALUES (0, ?1, ?2, ?3)
-         ON CONFLICT(id) DO UPDATE SET armed = ?1, sunrise_offset = ?2, sunset_offset = ?3",
-            (
-                flag_set_when(schedule.auto_switch_arming, AutoSwitchArming::Armed),
-                schedule.sun_event_offsets.sunrise_offset.num_seconds(),
-                schedule.sun_event_offsets.sunset_offset.num_seconds(),
-            ),
-        )
-        .await?;
+    diesel::update(shell_settings::table)
+        .set(DarkModeColumns::from(schedule))
+        .execute(connection)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::TimeDelta;
+    use sottomano_system_readings::{
+        screen_brightness_color::solar_switch_schedule::SunEventOffsets,
+        sqlite_state_store::migrated_in_memory_store,
+    };
+
+    use super::{AutoSwitchArming, DarkModeSchedule, read_schedule, write_schedule};
+
+    #[test]
+    fn a_fresh_store_holds_the_default_schedule() {
+        assert_eq!(
+            read_schedule(&mut migrated_in_memory_store()).unwrap(),
+            DarkModeSchedule::default()
+        );
+    }
+
+    #[test]
+    fn a_schedule_survives_a_round_trip() {
+        let mut connection = migrated_in_memory_store();
+        let schedule = DarkModeSchedule {
+            auto_switch_arming: AutoSwitchArming::Disarmed,
+            sun_event_offsets: SunEventOffsets {
+                sunrise_offset: TimeDelta::minutes(-30),
+                sunset_offset: TimeDelta::minutes(45),
+            },
+        };
+        write_schedule(&mut connection, schedule).unwrap();
+        assert_eq!(read_schedule(&mut connection).unwrap(), schedule);
+    }
 }

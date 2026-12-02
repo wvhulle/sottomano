@@ -60,13 +60,11 @@ impl DesktopShell {
 
     fn release_from_panel(&mut self, panel_pin: PanelPin) -> Task<Message> {
         let PanelPin {
-            menu,
-            entry,
-            duration,
+            entry, duration, ..
         } = panel_pin;
         let release = match duration {
-            PanelPinDuration::Permanent => GroupMenuMessage::TogglePin { menu, entry },
-            PanelPinDuration::UntilAlertEnds => GroupMenuMessage::DismissAlertPin { menu, entry },
+            PanelPinDuration::Permanent => GroupMenuMessage::TogglePin { entry },
+            PanelPinDuration::UntilAlertEnds => GroupMenuMessage::DismissAlertPin { entry },
             PanelPinDuration::ForcedByConfig { .. } => return Task::none(),
         };
         Task::batch([self.dismiss_popups(), self.update_group_menus(release)])

@@ -75,24 +75,4 @@ impl GroupMenuTopic {
             GroupMenuTopic::SessionPower => Phosphor::Power(Weight::Regular),
         }
     }
-
-    #[must_use]
-    pub const fn storage_key(self) -> &'static str {
-        match self {
-            GroupMenuTopic::Hardware => "hardware",
-            GroupMenuTopic::Storage => "storage",
-            GroupMenuTopic::Network => "network",
-            GroupMenuTopic::Agenda => "agenda",
-            GroupMenuTopic::Media => "media",
-            GroupMenuTopic::Gaming => "gaming",
-            GroupMenuTopic::Display => "display",
-            GroupMenuTopic::Virtualization => "virtualization",
-            GroupMenuTopic::Services => "services",
-            GroupMenuTopic::Session => "session",
-            GroupMenuTopic::Settings => "settings",
-            GroupMenuTopic::Applications => "applications",
-            GroupMenuTopic::WindowMenuBar => "application_menu",
-            GroupMenuTopic::SessionPower => "session_power",
-        }
-    }
 }

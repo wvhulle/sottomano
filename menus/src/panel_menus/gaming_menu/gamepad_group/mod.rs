@@ -9,7 +9,7 @@ mod controller_link_indicator;
 mod diagram_anchor_mapping;
 #[cfg(test)]
 mod gamepad_group_tests;
-mod sqlite_compositor_driving_controllers;
+mod sqlite_desktop_driving_controllers;
 mod steam_firmware_indicator;
 mod steam_input_route;
 mod steam_radio_indicator;
@@ -114,7 +114,7 @@ impl From<Action> for MenuUpdate<GamepadMessage> {
             }
             Action::SaveDrivingControllers(driving_controllers) => logged_failure_task(
                 "save gamepad compositor control".to_owned(),
-                sqlite_compositor_driving_controllers::save(driving_controllers),
+                sqlite_desktop_driving_controllers::save(driving_controllers),
             )
             .into(),
         }
@@ -166,7 +166,7 @@ impl GamepadGroup {
 
     pub fn load() -> Task<GamepadMessage> {
         Task::perform(
-            sqlite_compositor_driving_controllers::load(),
+            sqlite_desktop_driving_controllers::load(),
             GamepadMessage::DrivingControllersLoaded,
         )
     }

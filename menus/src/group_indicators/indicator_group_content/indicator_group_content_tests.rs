@@ -12,8 +12,7 @@ use super::{
     IndicatorListing,
 };
 use crate::{
-    group_indicators::group_indicator::GroupIndicator,
-    group_menus::group_menu_state::{GroupMenuPin, GroupMenuTopic, PanelRaise},
+    group_indicators::group_indicator::GroupIndicator, group_menus::group_menu_state::GroupMenuPin,
     panel_menus::agenda_menu::clock_group::ClockInteraction,
 };
 
@@ -44,14 +43,11 @@ fn a_critical_indicator_rises_onto_the_panel_without_a_toast() {
     let expansion = IndicatorGroupExpansion::default();
     let group = group_showing(&expansion, IndicatorState::Critical);
     assert_eq!(
-        group.panel_raises(GroupMenuTopic::Media, Severity::Critical),
-        vec![PanelRaise {
-            menu: GroupMenuTopic::Media,
-            entry: GroupMenuPin::Item(IndicatorKey {
-                group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather),
-                name: "Shown state reading".into(),
-            }),
-        }]
+        group.panel_raises(Severity::Critical),
+        vec![GroupMenuPin::Item(IndicatorKey {
+            group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather),
+            name: "Shown state reading".into(),
+        })]
     );
 }
 
@@ -59,10 +55,7 @@ fn a_critical_indicator_rises_onto_the_panel_without_a_toast() {
 fn a_warning_indicator_stays_in_its_menu_below_a_critical_threshold() {
     let expansion = IndicatorGroupExpansion::default();
     let group = group_showing(&expansion, IndicatorState::Warning);
-    assert_eq!(
-        group.panel_raises(GroupMenuTopic::Media, Severity::Critical),
-        Vec::new()
-    );
+    assert_eq!(group.panel_raises(Severity::Critical), Vec::new());
     assert_eq!(group.highest_alert_severity(), Severity::Warning);
 }
 

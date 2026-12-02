@@ -25,7 +25,7 @@ use uom::si::{
 
 use super::{
     ReachabilityBusRequest, ReachabilityGroup, ReachabilityInteraction,
-    sqlite_metered_volume::{MeteredVolumeTotals, TransferTotals},
+    sqlite_daily_metered_traffic::{MeteredVolumeTotals, TransferTotals},
 };
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},

@@ -1,5 +1,5 @@
 mod battery_time_row;
-mod sqlite_charge_power_curve;
+mod sqlite_battery_charge_bins;
 
 use std::time::{Duration, Instant};
 
@@ -78,7 +78,7 @@ impl BatteryTimeIndicator {
                 .as_ref()
                 .clone()
                 .observe(sample.state_of_charge, sample.power, since_previous);
-        Task::future(sqlite_charge_power_curve::save(
+        Task::future(sqlite_battery_charge_bins::save(
             battery.serial.clone(),
             charge_bin_index(sample.state_of_charge),
             curve.as_ref().clone(),
@@ -98,7 +98,7 @@ impl BatteryTimeIndicator {
             return Task::none();
         }
         *self = BatteryTimeIndicator::Loading;
-        Task::future(sqlite_charge_power_curve::load(serial.to_string()))
+        Task::future(sqlite_battery_charge_bins::load(serial.to_string()))
     }
 
     pub(super) fn time_for(

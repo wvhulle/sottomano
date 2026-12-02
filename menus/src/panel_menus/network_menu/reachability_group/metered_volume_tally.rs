@@ -13,7 +13,7 @@ use sottomano_system_readings::{
     restarting_counters::count_since_counter_restart,
 };
 
-use super::sqlite_metered_volume::{MeteredVolumeTotals, TransferTotals};
+use super::sqlite_daily_metered_traffic::{MeteredVolumeTotals, TransferTotals};
 
 const SAVE_INTERVAL: Duration = Duration::from_mins(1);
 

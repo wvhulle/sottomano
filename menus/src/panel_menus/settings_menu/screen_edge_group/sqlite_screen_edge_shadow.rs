@@ -1,6 +1,10 @@
+use diesel::{
+    AsChangeset, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper, SqliteConnection,
+};
 use sottomano_compositor_model::compositor_styling_model::{EdgeShadowShape, EdgeShadowVisibility};
+use sottomano_db_migrations::table_schema::appearance_settings;
 use sottomano_system_readings::sqlite_state_store::{
-    StoreError, flag_set_when, in_state_store, real, singleton_row, with_state_store,
+    StoreError, flag_set_when, in_state_store, with_state_store,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -9,8 +13,40 @@ pub struct StoredScreenEdgeShadow {
     pub shape: EdgeShadowShape,
 }
 
-fn stored_number(number: f64) -> f32 {
-    number as f32
+#[derive(Queryable, Selectable, AsChangeset)]
+#[diesel(table_name = appearance_settings)]
+struct EdgeShadowColumns {
+    #[diesel(column_name = edge_shadow_shown)]
+    shown: i64,
+    #[diesel(column_name = edge_shadow_opacity)]
+    opacity: f64,
+    #[diesel(column_name = edge_shadow_reach_px)]
+    reach_px: f64,
+}
+
+impl From<EdgeShadowColumns> for StoredScreenEdgeShadow {
+    fn from(columns: EdgeShadowColumns) -> Self {
+        Self {
+            visibility: match columns.shown {
+                0 => EdgeShadowVisibility::Hidden,
+                _ => EdgeShadowVisibility::Shown,
+            },
+            shape: EdgeShadowShape {
+                opacity: columns.opacity as f32,
+                reach_px: columns.reach_px as f32,
+            },
+        }
+    }
+}
+
+impl From<StoredScreenEdgeShadow> for EdgeShadowColumns {
+    fn from(stored: StoredScreenEdgeShadow) -> Self {
+        Self {
+            shown: flag_set_when(stored.visibility, EdgeShadowVisibility::Shown),
+            opacity: f64::from(stored.shape.opacity),
+            reach_px: f64::from(stored.shape.reach_px),
+        }
+    }
 }
 
 pub(super) async fn load() -> StoredScreenEdgeShadow {
@@ -20,46 +56,56 @@ pub(super) async fn load() -> StoredScreenEdgeShadow {
 }
 
 pub(super) async fn save(stored: StoredScreenEdgeShadow) -> Result<(), StoreError> {
-    in_state_store(async |connection| write_screen_edge_shadow(connection, stored).await).await
+    in_state_store(move |connection| write_screen_edge_shadow(connection, stored)).await
 }
 
-async fn read_screen_edge_shadow(
-    connection: &turso::Connection,
+fn read_screen_edge_shadow(
+    connection: &mut SqliteConnection,
 ) -> Result<StoredScreenEdgeShadow, StoreError> {
-    let stored = singleton_row(
-        connection,
-        "SELECT shown, opacity, reach_px FROM screen_edge_shadow WHERE id = 0",
-        |columns, row| {
-            Ok(StoredScreenEdgeShadow {
-                visibility: match columns.integer(row, "shown")? {
-                    0 => EdgeShadowVisibility::Hidden,
-                    _ => EdgeShadowVisibility::Shown,
-                },
-                shape: EdgeShadowShape {
-                    opacity: stored_number(columns.real(row, "opacity")?),
-                    reach_px: stored_number(columns.real(row, "reach_px")?),
-                },
-            })
-        },
-    )
-    .await?;
-    Ok(stored.unwrap_or_default())
+    Ok(appearance_settings::table
+        .select(EdgeShadowColumns::as_select())
+        .first(connection)?
+        .into())
 }
 
-async fn write_screen_edge_shadow(
-    connection: &turso::Connection,
+fn write_screen_edge_shadow(
+    connection: &mut SqliteConnection,
     stored: StoredScreenEdgeShadow,
 ) -> Result<(), StoreError> {
-    connection
-        .execute(
-            "INSERT INTO screen_edge_shadow (id, shown, opacity, reach_px) VALUES (0, ?1, ?2, ?3)
-             ON CONFLICT(id) DO UPDATE SET shown = ?1, opacity = ?2, reach_px = ?3",
-            (
-                flag_set_when(stored.visibility, EdgeShadowVisibility::Shown),
-                real(stored.shape.opacity),
-                real(stored.shape.reach_px),
-            ),
-        )
-        .await?;
+    diesel::update(appearance_settings::table)
+        .set(EdgeShadowColumns::from(stored))
+        .execute(connection)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use sottomano_compositor_model::compositor_styling_model::{
+        EdgeShadowShape, EdgeShadowVisibility,
+    };
+    use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
+
+    use super::{StoredScreenEdgeShadow, read_screen_edge_shadow, write_screen_edge_shadow};
+
+    #[test]
+    fn a_fresh_store_holds_the_default_shadow() {
+        assert_eq!(
+            read_screen_edge_shadow(&mut migrated_in_memory_store()).unwrap(),
+            StoredScreenEdgeShadow::default()
+        );
+    }
+
+    #[test]
+    fn a_shadow_survives_a_round_trip() {
+        let mut connection = migrated_in_memory_store();
+        let stored = StoredScreenEdgeShadow {
+            visibility: EdgeShadowVisibility::Hidden,
+            shape: EdgeShadowShape {
+                opacity: 0.25,
+                reach_px: 40.0,
+            },
+        };
+        write_screen_edge_shadow(&mut connection, stored).unwrap();
+        assert_eq!(read_screen_edge_shadow(&mut connection).unwrap(), stored);
+    }
 }

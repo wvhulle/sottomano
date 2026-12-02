@@ -14,6 +14,8 @@ pub mod session_menu;
 pub mod session_power_menu;
 pub mod settings_menu;
 pub mod storage_menu;
+#[cfg(test)]
+mod stored_flag_default_tests;
 pub mod virtualization_menu;
 pub mod window_menu_bar;
 

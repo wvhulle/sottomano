@@ -5,38 +5,25 @@ use super::{
     sqlite_panel_layout::{read_layout, write_layout},
 };
 
-#[tokio::test]
-async fn panel_layout_survives_a_round_trip() {
-    let connection = migrated_in_memory_store().await;
+#[test]
+fn panel_layout_survives_a_round_trip() {
+    let mut connection = migrated_in_memory_store();
     let stored = PanelLayout {
         group_framing: PanelGroupFraming::Disconnected,
         group_collapsing: GroupCollapsing::StayExpanded,
         float_offset_px: 3.25,
     };
-    write_layout(&connection, stored).await.unwrap();
-    assert_eq!(read_layout(&connection).await.unwrap(), stored);
+    write_layout(&mut connection, stored).unwrap();
+    assert_eq!(read_layout(&mut connection).unwrap(), stored);
 }
 
-#[tokio::test]
-async fn an_unwritten_panel_layout_keeps_its_defaults() {
-    let connection = migrated_in_memory_store().await;
+#[test]
+fn an_unwritten_panel_layout_keeps_its_defaults() {
+    let mut connection = migrated_in_memory_store();
     assert_eq!(
-        read_layout(&connection).await.unwrap(),
+        read_layout(&mut connection).unwrap(),
         PanelLayout::default()
     );
-}
-
-#[tokio::test]
-async fn the_panel_layout_table_refuses_a_missing_value() {
-    let connection = migrated_in_memory_store().await;
-    let refused = connection
-        .execute(
-            "INSERT INTO panel_layout (id, disconnected_groups, auto_collapse_groups, \
-             float_offset_px) VALUES (0, NULL, 1, 0.0)",
-            (),
-        )
-        .await;
-    assert!(refused.is_err());
 }
 
 #[test]

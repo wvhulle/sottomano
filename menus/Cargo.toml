@@ -15,11 +15,13 @@ futures-rx.workspace = true
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-compositors = { path = "../compositors/connection" }
+sottomano-db-migrations = { path = "../db-migrations" }
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-system-commands = { path = "../system-commands" }
 bytesize.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
+diesel.workspace = true
 maud.workspace = true
 iced.workspace = true
 iced_controller_diagram.workspace = true
@@ -29,7 +31,6 @@ rust_decimal.workspace = true
 situo-client.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-turso.workspace = true
 uom.workspace = true
 zbus.workspace = true
 

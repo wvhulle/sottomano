@@ -16,10 +16,12 @@ sottomano-simple-icons = { path = "../icons/simple" }
 sottomano-weather-icons = { path = "../icons/weather" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-compositors = { path = "../compositors/connection" }
+sottomano-db-migrations = { path = "../db-migrations" }
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-system-commands = { path = "../system-commands" }
 bytesize.workspace = true
 chrono.workspace = true
+diesel.workspace = true
 fixed_decimal = { version = "0.7.3", features = ["ryu"] }
 icu_decimal = { version = "2.4.0", features = ["alloc"] }
 icu_experimental = "0.7.0"
@@ -35,7 +37,6 @@ rust_decimal.workspace = true
 rusty-money.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-turso.workspace = true
 uom.workspace = true
 usvg.workspace = true
 zbus.workspace = true

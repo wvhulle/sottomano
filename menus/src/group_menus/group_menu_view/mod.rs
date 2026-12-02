@@ -31,7 +31,7 @@ use crate::{
     },
     group_menus::group_menu_state::{
         AlertPromotion, GroupMenuMessage, GroupMenuPin, GroupMenuState, GroupMenuTopic,
-        OpenGroupMenu, PanelRaise,
+        OpenGroupMenu,
     },
 };
 
@@ -111,13 +111,6 @@ pub(crate) fn menu_event(message: GroupMenuMessage) -> GroupEvent {
 }
 
 impl GroupMenuMessenger {
-    pub(crate) fn toggle_pin(&self, entry: GroupMenuPin) -> GroupEvent {
-        menu_event(GroupMenuMessage::TogglePin {
-            menu: self.topic,
-            entry,
-        })
-    }
-
     pub(crate) fn menu_action(
         &self,
     ) -> impl Fn(NestedMenuAction<IndicatorGroupIdentity>) -> GroupEvent + use<> {
@@ -206,11 +199,10 @@ impl<'view> GroupMenuView<'view> {
             .collect()
     }
 
-    pub fn panel_raises(&self, promotion_severity: Severity) -> impl Iterator<Item = PanelRaise> {
-        let menu = self.messenger.topic;
+    pub fn panel_raises(&self, promotion_severity: Severity) -> impl Iterator<Item = GroupMenuPin> {
         self.groups
             .iter()
-            .flat_map(move |member| member.panel_raises(menu, promotion_severity))
+            .flat_map(move |member| member.panel_raises(promotion_severity))
     }
 
     fn handle_view(

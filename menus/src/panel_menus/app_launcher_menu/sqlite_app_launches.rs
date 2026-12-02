@@ -1,71 +1,83 @@
 use chrono::{DateTime, Duration, Utc};
+use diesel::{ExpressionMethods, Insertable, Queryable, RunQueryDsl, SqliteConnection};
+use sottomano_db_migrations::table_schema::app_launches;
 use sottomano_system_readings::{
     desktop_windows_apps::app_launch_history::{Launch, LaunchWorkspace},
-    sqlite_state_store::{Columns, StoreError, with_state_store},
+    sqlite_state_store::{StoreError, with_state_store},
 };
 
 const TTL_DAYS: i64 = 60;
 
+#[derive(Queryable, Insertable)]
+#[diesel(table_name = app_launches)]
+struct StoredLaunch {
+    workspace_name: String,
+    app_id: String,
+    launched_at: String,
+}
+
+impl From<&Launch> for StoredLaunch {
+    fn from(launch: &Launch) -> Self {
+        Self {
+            workspace_name: launch.workspace.stored_name().to_owned(),
+            app_id: launch.app_id.clone(),
+            launched_at: launch.launched_at.to_rfc3339(),
+        }
+    }
+}
+
+impl TryFrom<StoredLaunch> for Launch {
+    type Error = chrono::ParseError;
+
+    fn try_from(stored: StoredLaunch) -> Result<Self, chrono::ParseError> {
+        Ok(Self {
+            launched_at: stored.launched_at.parse()?,
+            workspace: LaunchWorkspace::from(stored.workspace_name),
+            app_id: stored.app_id,
+        })
+    }
+}
+
 pub async fn load(now: DateTime<Utc>) -> Vec<Launch> {
-    with_state_store("launch store: load failed", async |connection| {
-        read_launches(connection, now).await
+    with_state_store("launch store: load failed", move |connection| {
+        read_launches(connection, now)
     })
     .await
     .unwrap_or_default()
 }
 
 pub async fn record(launch: Launch) {
-    with_state_store("launch store: record failed", async |connection| {
-        write_launch(connection, &launch).await
+    with_state_store("launch store: record failed", move |connection| {
+        write_launch(connection, &launch)
     })
     .await;
 }
 
-async fn read_launches(
-    connection: &turso::Connection,
+fn read_launches(
+    connection: &mut SqliteConnection,
     now: DateTime<Utc>,
 ) -> Result<Vec<Launch>, StoreError> {
     let cutoff = (now - Duration::days(TTL_DAYS)).to_rfc3339();
-    connection
-        .execute(
-            "DELETE FROM launch_events WHERE launched_at < ?1",
-            (cutoff,),
-        )
-        .await?;
-    let mut rows = connection
-        .query(
-            "SELECT workspace, app_id, launched_at FROM launch_events",
-            (),
-        )
-        .await?;
-    let columns = Columns::from(&rows);
-    let mut launches = Vec::new();
-    while let Some(row) = rows.next().await? {
-        let Ok(launched_at) = DateTime::parse_from_rfc3339(&columns.text(&row, "launched_at")?)
-        else {
-            continue;
-        };
-        launches.push(Launch {
-            workspace: LaunchWorkspace::from(columns.text(&row, "workspace")?),
-            app_id: columns.text(&row, "app_id")?,
-            launched_at: launched_at.with_timezone(&Utc),
-        });
-    }
-    Ok(launches)
+    diesel::delete(app_launches::table)
+        .filter(app_launches::launched_at.lt(cutoff))
+        .execute(connection)?;
+    Ok(app_launches::table
+        .load::<StoredLaunch>(connection)?
+        .into_iter()
+        .filter_map(|stored| {
+            Launch::try_from(stored)
+                .inspect_err(|error| {
+                    tracing::warn!(error = %error, "launch store: skipping a stored launch");
+                })
+                .ok()
+        })
+        .collect())
 }
 
-async fn write_launch(connection: &turso::Connection, launch: &Launch) -> Result<(), StoreError> {
-    connection
-        .execute(
-            "INSERT INTO launch_events (workspace, app_id, launched_at) VALUES (?1, ?2, ?3) ON \
-             CONFLICT DO NOTHING",
-            (
-                launch.workspace.stored_name().to_owned(),
-                launch.app_id.clone(),
-                launch.launched_at.to_rfc3339(),
-            ),
-        )
-        .await?;
+fn write_launch(connection: &mut SqliteConnection, launch: &Launch) -> Result<(), StoreError> {
+    diesel::insert_or_ignore_into(app_launches::table)
+        .values(StoredLaunch::from(launch))
+        .execute(connection)?;
     Ok(())
 }
 
@@ -86,42 +98,39 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn a_launch_survives_a_round_trip() {
-        let connection = migrated_in_memory_store().await;
+    #[test]
+    fn a_launch_survives_a_round_trip() {
+        let mut connection = migrated_in_memory_store();
         let launch = firefox_on_web(0);
-        write_launch(&connection, &launch).await.unwrap();
+        write_launch(&mut connection, &launch).unwrap();
 
         assert_eq!(
-            read_launches(&connection, LOADED_AT).await.unwrap(),
+            read_launches(&mut connection, LOADED_AT).unwrap(),
             vec![launch]
         );
     }
 
-    #[tokio::test]
-    async fn a_launch_on_an_unnamed_workspace_survives_a_round_trip() {
-        let connection = migrated_in_memory_store().await;
+    #[test]
+    fn a_launch_on_an_unnamed_workspace_survives_a_round_trip() {
+        let mut connection = migrated_in_memory_store();
         let launch = Launch {
             workspace: LaunchWorkspace::Unnamed,
             ..firefox_on_web(0)
         };
-        write_launch(&connection, &launch).await.unwrap();
+        write_launch(&mut connection, &launch).unwrap();
 
         assert_eq!(
-            read_launches(&connection, LOADED_AT).await.unwrap(),
+            read_launches(&mut connection, LOADED_AT).unwrap(),
             vec![launch]
         );
     }
 
-    #[tokio::test]
-    async fn repeated_launches_accumulate() {
-        let connection = migrated_in_memory_store().await;
-        write_launch(&connection, &firefox_on_web(5)).await.unwrap();
-        write_launch(&connection, &firefox_on_web(0)).await.unwrap();
+    #[test]
+    fn repeated_launches_accumulate() {
+        let mut connection = migrated_in_memory_store();
+        write_launch(&mut connection, &firefox_on_web(5)).unwrap();
+        write_launch(&mut connection, &firefox_on_web(0)).unwrap();
 
-        assert_eq!(
-            read_launches(&connection, LOADED_AT).await.unwrap().len(),
-            2
-        );
+        assert_eq!(read_launches(&mut connection, LOADED_AT).unwrap().len(), 2);
     }
 }
