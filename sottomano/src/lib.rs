@@ -99,9 +99,9 @@ pub fn run_shell() -> Result<(), Box<dyn Error>> {
     }
 
     install_tracing_subscriber()?;
-    if let Err(migration_failure) = migrate_state_store() {
-        tracing::error!(error = %migration_failure, "could not migrate the state store");
-    }
+    migrate_state_store().inspect_err(|error| {
+        tracing::error!(error = %error, "could not migrate the state store");
+    })?;
 
     let config_home = sottomano_toml_config::config_home();
     let config_file = ConfigFile::in_config_home(&config_home);

@@ -27,8 +27,8 @@ Version control is jj, not the `git` CLI.
 
 Every table in `~/.local/state/sottomano/state.db` comes from the Diesel
 migrations in `system-readings/migrations/`, which the shell embeds and runs
-when it starts. A schema or data change is a new migration; never edit one that
-has shipped. In the devshell:
+when it starts; it refuses to start when one fails. A schema or data change is a
+new migration; never edit one that has shipped. In the devshell:
 
 ```bash
 cd system-readings
