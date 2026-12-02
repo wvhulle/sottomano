@@ -9,7 +9,7 @@ use sottomano_system_readings::{
     login_session_presence::{
         idle_session_actions::IdleAction,
         kernel_sleep_obstacles::{
-            IdleActionSetting, KernelHibernation, LogindCapability, ResumeDevice,
+            ExternalPower, IdleActionSetting, KernelHibernation, LogindCapability, ResumeDevice,
             SecretMemoryHolder, ShutdownSchedule, SleepObstacles, SleepState, SleepStateSupport,
             WindowOwnership,
         },
@@ -63,5 +63,6 @@ fn hibernation_held_by_secret_memory() -> SleepObstacles {
         blocking_inhibitors: Vec::new(),
         idle_action_setting: IdleActionSetting::Ignored,
         shutdown_schedule: ShutdownSchedule::NotScheduled,
+        external_power: ExternalPower::Disconnected,
     }
 }

@@ -25,6 +25,12 @@ pub enum SuspendThenHibernateSupport {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StandbyArming {
+    SkippedOnExternalPower,
+    Armed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChainBase {
     LastInput,
     Stage(IdleAction),
@@ -42,6 +48,7 @@ pub enum StageSchedule {
         asleep_for: Duration,
     },
     UnreachableWhileAsleep,
+    SkippedOnExternalPower,
     ZeroWithoutEarlierStage,
 }
 
@@ -105,6 +112,7 @@ impl ResolvedIdleChain {
     pub fn resolve(
         settings: [StageSetting; 5],
         suspend_then_hibernate: SuspendThenHibernateSupport,
+        standby_arming: StandbyArming,
     ) -> Self {
         let hibernate_setting = settings[stage_index(IdleAction::Hibernate)];
         let standby_performs = standby_verb(hibernate_setting, suspend_then_hibernate);
@@ -133,6 +141,13 @@ impl ResolvedIdleChain {
                     if counted_from == ChainBase::LastInput =>
                 {
                     StageSchedule::ZeroWithoutEarlierStage
+                }
+                (StageSetting::After(_), MachineWakefulness::Awake, IdleAction::Sleep)
+                    if standby_arming == StandbyArming::SkippedOnExternalPower =>
+                {
+                    counted_from = ChainBase::Stage(stage);
+                    wakefulness = MachineWakefulness::Asleep;
+                    StageSchedule::SkippedOnExternalPower
                 }
                 (StageSetting::After(offset), MachineWakefulness::Awake, _) => {
                     idle_so_far += offset;
@@ -182,6 +197,7 @@ impl ResolvedIdleChain {
                     | StageSchedule::Unavailable
                     | StageSchedule::AsleepAfterStandby { .. }
                     | StageSchedule::UnreachableWhileAsleep
+                    | StageSchedule::SkippedOnExternalPower
                     | StageSchedule::ZeroWithoutEarlierStage => None,
                 })
                 .collect(),
@@ -217,6 +233,7 @@ impl ResolvedIdleChain {
             | StageSchedule::Unavailable
             | StageSchedule::AsleepAfterStandby { .. }
             | StageSchedule::UnreachableWhileAsleep
+            | StageSchedule::SkippedOnExternalPower
             | StageSchedule::ZeroWithoutEarlierStage => ScheduledAfterIdle::Disabled,
         }
     }

@@ -5,7 +5,7 @@ use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction,
     inhibit_reason_text::InhibitReason,
     kernel_sleep_obstacles::{
-        BlockingInhibitor, IdleActionSetting, InhibitedOperation, KernelHibernation,
+        BlockingInhibitor, ExternalPower, IdleActionSetting, InhibitedOperation, KernelHibernation,
         LogindCapability, ResumeDevice, SecretMemoryHolder, ShutdownSchedule, SleepObstacles,
         SleepState, SleepStateSupport, WindowOwnership,
     },
@@ -36,6 +36,7 @@ fn clear_obstacles() -> SleepObstacles {
         blocking_inhibitors: Vec::new(),
         idle_action_setting: IdleActionSetting::Ignored,
         shutdown_schedule: ShutdownSchedule::NotScheduled,
+        external_power: ExternalPower::Disconnected,
     }
 }
 

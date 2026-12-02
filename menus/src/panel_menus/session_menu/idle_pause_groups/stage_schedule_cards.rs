@@ -27,6 +27,7 @@ pub(super) fn stage_caption(stage: IdleAction, resolved: ResolvedStage) -> &'sta
     match (resolved.schedule, resolved.counted_from) {
         (StageSchedule::UnreachableWhileAsleep, _) => "never reached",
         (StageSchedule::Unavailable, _) => "unavailable",
+        (StageSchedule::SkippedOnExternalPower, _) => "on battery only",
         (StageSchedule::ZeroWithoutEarlierStage, _) => "not armed",
         (StageSchedule::AsleepAfterStandby { .. }, _) => "asleep for",
         (_, ChainBase::LastInput) => "after input",
@@ -74,6 +75,10 @@ pub(super) fn schedule_section(
         )],
         StageSchedule::UnreachableWhileAsleep => vec![
             LabeledValue::new("State", "never reached: the machine is asleep by then"),
+            counted_from,
+        ],
+        StageSchedule::SkippedOnExternalPower => vec![
+            LabeledValue::new("State", "skipped while on external power"),
             counted_from,
         ],
         StageSchedule::AfterIdle { idle_for, performs } => {

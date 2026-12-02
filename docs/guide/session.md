@@ -21,6 +21,7 @@ Each step counts from the previous enabled one: lock, screen off, standby, hiber
 |---|---|---|
 | Timeline | | when each step fires and through which mechanism |
 | One row per step | slider | |
+| Standby on mains | let idle standby run on external power, or skip it | |
 | One row per program blocking idle | | what standby does now |
 
 <div class="beside">

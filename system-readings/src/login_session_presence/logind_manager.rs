@@ -64,6 +64,8 @@ pub trait Manager {
     #[zbus(property)]
     fn sleep_operation(&self) -> zbus::Result<Vec<String>>;
     #[zbus(property)]
+    fn on_external_power(&self) -> zbus::Result<bool>;
+    #[zbus(property)]
     fn preparing_for_sleep(&self) -> zbus::Result<bool>;
     #[zbus(signal)]
     fn prepare_for_sleep(&self, start: bool) -> zbus::Result<()>;

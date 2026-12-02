@@ -178,7 +178,11 @@ impl IdlePauseGroups {
             .with_hover_card(Box::new(move |card_clock| {
                 self.pause_sections(pause, card_clock)
             }));
-        let mut rows = vec![timeout_slider];
+        let mut rows = Vec::new();
+        if pause == IdleAction::Sleep {
+            rows.push(self.external_power_standby_row());
+        }
+        rows.push(timeout_slider);
         rows.extend(self.pause_blockers_for(pause).map(move |blocker| {
             blocker
                 .indicator()

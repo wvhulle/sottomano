@@ -59,6 +59,12 @@ fn timed_stages(chain: &ResolvedIdleChain) -> Vec<TimedStage> {
                     timing: StageTiming::Awake,
                 })
             }
+            StageSchedule::AsleepAfterStandby { .. }
+                if chain.stage(IdleAction::Sleep).schedule
+                    == StageSchedule::SkippedOnExternalPower =>
+            {
+                None
+            }
             StageSchedule::AsleepAfterStandby { asleep_for } => Some(TimedStage {
                 stage,
                 counted_from: previous_idle_for,
@@ -69,6 +75,7 @@ fn timed_stages(chain: &ResolvedIdleChain) -> Vec<TimedStage> {
             StageSchedule::Off
             | StageSchedule::Unavailable
             | StageSchedule::UnreachableWhileAsleep
+            | StageSchedule::SkippedOnExternalPower
             | StageSchedule::ZeroWithoutEarlierStage => None,
         })
         .collect()
@@ -192,7 +199,7 @@ mod tests {
 
     use super::{StageTiming, TimedStage, first_stage_text, stage_spans, timed_stages};
     use crate::panel_menus::session_menu::idle_pause_groups::{
-        ResolvedIdleChain, StageSetting, SuspendThenHibernateSupport,
+        ResolvedIdleChain, StageSetting, StandbyArming, SuspendThenHibernateSupport,
     };
 
     fn minutes(count: u64) -> StageSetting {
@@ -200,7 +207,11 @@ mod tests {
     }
 
     fn resolved(settings: [StageSetting; 5]) -> ResolvedIdleChain {
-        ResolvedIdleChain::resolve(settings, SuspendThenHibernateSupport::Permitted)
+        ResolvedIdleChain::resolve(
+            settings,
+            SuspendThenHibernateSupport::Permitted,
+            StandbyArming::Armed,
+        )
     }
 
     #[test]
@@ -270,6 +281,26 @@ mod tests {
                 weight: SpanWeight::Thick,
             }
         );
+    }
+
+    #[test]
+    fn skipped_standby_and_the_hibernate_after_it_are_left_out() {
+        let chain = ResolvedIdleChain::resolve(
+            [
+                minutes(5),
+                StageSetting::Off,
+                minutes(15),
+                minutes(180),
+                StageSetting::Off,
+            ],
+            SuspendThenHibernateSupport::Permitted,
+            StandbyArming::SkippedOnExternalPower,
+        );
+        let timed_actions: Vec<IdleAction> = timed_stages(&chain)
+            .iter()
+            .map(|timed| timed.stage)
+            .collect();
+        assert_eq!(timed_actions, [IdleAction::Lock]);
     }
 
     #[test]

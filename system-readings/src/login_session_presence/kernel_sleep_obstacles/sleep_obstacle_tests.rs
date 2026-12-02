@@ -1,6 +1,7 @@
 use super::{
-    IdleActionSetting, InhibitedOperation, KernelHibernation, KernelSleepVerdict, LogindCapability,
-    ResumeDevice, ShutdownSchedule, SleepObstacles, SleepState, SleepStateSupport,
+    ExternalPower, IdleActionSetting, InhibitedOperation, KernelHibernation, KernelSleepVerdict,
+    LogindCapability, ResumeDevice, ShutdownSchedule, SleepObstacles, SleepState,
+    SleepStateSupport,
 };
 
 fn obstacles_with(capabilities: [LogindCapability; 4]) -> SleepObstacles {
@@ -20,6 +21,7 @@ fn obstacles_with(capabilities: [LogindCapability; 4]) -> SleepObstacles {
         blocking_inhibitors: Vec::new(),
         idle_action_setting: IdleActionSetting::Ignored,
         shutdown_schedule: ShutdownSchedule::NotScheduled,
+        external_power: ExternalPower::Disconnected,
     }
 }
 

@@ -1,5 +1,6 @@
 mod chain_settings;
 mod chain_stage_indicator;
+mod external_power_standby;
 pub mod idle_notify_ladder;
 mod idle_timeline_indicator;
 mod pause_blocker_indicators;
@@ -34,6 +35,7 @@ use sottomano_system_readings::{
 
 use self::{
     chain_stage_indicator::HibernateDelayApply,
+    external_power_standby::{ExternalPowerStandby, sqlite_external_power_standby},
     pause_blocker_indicators::{
         PauseBlocker, TimerArming, pause_title,
         sleep_obstacle_blockers::{
@@ -46,7 +48,7 @@ use self::{
 pub use self::{
     relative_idle_chain::{
         HibernateDelayDemand, ResolvedIdleChain, ScheduledAfterIdle, StageSchedule, StageSetting,
-        SuspendThenHibernateSupport,
+        StandbyArming, SuspendThenHibernateSupport,
     },
     sqlite_idle_timeouts::Timeouts,
     stage_schedule_cards::ScreenOffOverride,
@@ -93,6 +95,7 @@ pub struct IdlePauseGroups {
     power_down: IdlePause,
     expansion: IndicatorGroupExpansion,
     screen_off_override: ScreenOffOverride,
+    external_power_standby: ExternalPowerStandby,
     idle_watch: IdleWatch,
     sleep_obstacles: SubscribedSnapshot<SleepObstacles>,
     idle_inhibitors: SubscribedSnapshot<ScreenSaverInhibitors>,
@@ -104,6 +107,7 @@ pub struct IdlePauseGroups {
 #[derive(Debug)]
 pub enum IdlePauseMessage {
     Loaded(Timeouts),
+    ExternalPowerStandbyLoaded(ExternalPowerStandby),
     ScreenPowerChangedByIdleAction(ScreenEdge),
     SleepObstaclesFetched(Box<SnapshotDelivery<SleepObstacles>>),
     IdleInhibitorsFetched(Box<SnapshotDelivery<ScreenSaverInhibitors>>),
@@ -116,6 +120,7 @@ pub enum IdlePauseMessage {
 pub enum IdlePauseInteraction {
     Expansion(IndicatorGroupExpansionMessage),
     Timer(IdleAction, ControlMessage),
+    ToggleExternalPowerStandby,
 }
 
 impl Default for IdlePauseGroups {
@@ -128,6 +133,7 @@ impl Default for IdlePauseGroups {
             power_down: IdlePause::new(IdleAction::PowerOff),
             expansion: IndicatorGroupExpansion::default(),
             screen_off_override: ScreenOffOverride::FollowsSlider,
+            external_power_standby: ExternalPowerStandby::Skipped,
             idle_watch: IdleWatch::Disarmed,
             sleep_obstacles: SubscribedSnapshot::default(),
             idle_inhibitors: SubscribedSnapshot::default(),
@@ -142,7 +148,13 @@ use self::chain_settings::capability_availability;
 
 impl IdlePauseGroups {
     pub fn load() -> Task<IdlePauseMessage> {
-        Task::perform(sqlite_idle_timeouts::load(), IdlePauseMessage::Loaded)
+        Task::batch([
+            Task::perform(sqlite_idle_timeouts::load(), IdlePauseMessage::Loaded),
+            Task::perform(
+                sqlite_external_power_standby::load(),
+                IdlePauseMessage::ExternalPowerStandbyLoaded,
+            ),
+        ])
     }
 
     pub fn subscription(
@@ -212,6 +224,10 @@ impl IdlePauseGroups {
                 }
                 self.rearm()
             }
+            IdlePauseMessage::ExternalPowerStandbyLoaded(saved_choice) => {
+                self.external_power_standby = saved_choice;
+                self.rearm()
+            }
             IdlePauseMessage::ScreenPowerChangedByIdleAction(_) => Task::none(),
             IdlePauseMessage::SleepObstaclesFetched(delivery) => {
                 self.sleep_obstacles.receive(*delivery, clock);
@@ -256,6 +272,9 @@ impl IdlePauseGroups {
             }
             IdlePauseInteraction::Timer(kind, control_message) => {
                 self.update_timer(kind, control_message)
+            }
+            IdlePauseInteraction::ToggleExternalPowerStandby => {
+                self.toggle_external_power_standby()
             }
         }
     }

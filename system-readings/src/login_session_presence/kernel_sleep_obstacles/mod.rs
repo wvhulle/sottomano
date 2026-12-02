@@ -27,6 +27,8 @@ use kernel_hibernation_checks::{read_kernel_hibernation, read_kernel_text};
 
 const LOGIND_SERVICE: &str = "org.freedesktop.login1";
 const LOGIND_MANAGER_INTERFACE: &str = "org.freedesktop.login1.Manager";
+const UPOWER_SERVICE: &str = "org.freedesktop.UPower";
+const UPOWER_INTERFACE: &str = "org.freedesktop.UPower";
 const PREPARE_FOR_SLEEP_MEMBER: &str = "PrepareForSleep";
 const RESUME_DEVICE_PATH: &str = "/sys/power/resume";
 
@@ -167,6 +169,7 @@ pub struct SleepObstacles {
     pub blocking_inhibitors: Vec<BlockingInhibitor>,
     pub idle_action_setting: IdleActionSetting,
     pub shutdown_schedule: ShutdownSchedule,
+    pub external_power: ExternalPower,
 }
 
 impl SleepObstacles {
@@ -242,6 +245,7 @@ async fn obstacle_changes(
         &buses.system,
         [
             properties_changed_rule(LOGIND_SERVICE, LOGIND_MANAGER_INTERFACE)?,
+            properties_changed_rule(UPOWER_SERVICE, UPOWER_INTERFACE)?,
             signal_rule(
                 LOGIND_SERVICE,
                 LOGIND_MANAGER_INTERFACE,
@@ -315,6 +319,11 @@ async fn read_obstacles(readers: ObstacleReaders) -> Result<SleepObstacles, BusR
             }),
             None => ShutdownSchedule::NotScheduled,
         },
+        external_power: if manager.on_external_power().await? {
+            ExternalPower::Connected
+        } else {
+            ExternalPower::Disconnected
+        },
     })
 }
 
@@ -353,6 +362,12 @@ impl From<&str> for ResumeDevice {
             _ => ResumeDevice::Configured,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExternalPower {
+    Connected,
+    Disconnected,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

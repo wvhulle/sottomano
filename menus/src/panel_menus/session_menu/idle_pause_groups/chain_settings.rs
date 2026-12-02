@@ -70,7 +70,11 @@ impl IdlePauseGroups {
                 _ => stage_setting,
             }
         });
-        ResolvedIdleChain::resolve(settings, self.suspend_then_hibernate_support())
+        ResolvedIdleChain::resolve(
+            settings,
+            self.suspend_then_hibernate_support(),
+            self.standby_arming(),
+        )
     }
 
     #[must_use]

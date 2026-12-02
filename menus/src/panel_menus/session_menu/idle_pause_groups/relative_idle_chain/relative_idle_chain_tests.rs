@@ -6,7 +6,7 @@ use sottomano_system_readings::login_session_presence::{
 
 use super::{
     ChainBase, HibernateDelayDemand, ResolvedIdleChain, ScheduledAfterIdle, StageSchedule,
-    StageSetting, SuspendThenHibernateSupport,
+    StageSetting, StandbyArming, SuspendThenHibernateSupport,
 };
 
 fn minutes(count: u64) -> StageSetting {
@@ -14,7 +14,11 @@ fn minutes(count: u64) -> StageSetting {
 }
 
 fn resolved(settings: [StageSetting; 5]) -> ResolvedIdleChain {
-    ResolvedIdleChain::resolve(settings, SuspendThenHibernateSupport::Permitted)
+    ResolvedIdleChain::resolve(
+        settings,
+        SuspendThenHibernateSupport::Permitted,
+        StandbyArming::Armed,
+    )
 }
 
 #[test]
@@ -130,6 +134,7 @@ fn hibernate_after_standby_is_unavailable_without_suspend_then_hibernate() {
             StageSetting::Off,
         ],
         SuspendThenHibernateSupport::Refused,
+        StandbyArming::Armed,
     );
     assert_eq!(
         chain.stage(IdleAction::Hibernate).schedule,
@@ -220,4 +225,40 @@ fn logind_sleep_is_never_scheduled_by_the_chain() {
         chain.scheduled(SessionAction::Suspend),
         ScheduledAfterIdle::After(Duration::from_mins(30))
     );
+}
+
+#[test]
+fn skipped_standby_fires_neither_itself_nor_the_stages_counted_from_it() {
+    let chain = ResolvedIdleChain::resolve(
+        [
+            minutes(5),
+            StageSetting::Off,
+            minutes(30),
+            minutes(180),
+            minutes(60),
+        ],
+        SuspendThenHibernateSupport::Permitted,
+        StandbyArming::SkippedOnExternalPower,
+    );
+    let armed_stages: Vec<IdleAction> = chain
+        .armed()
+        .triggers
+        .iter()
+        .map(|trigger| trigger.tag)
+        .collect();
+    assert_eq!(armed_stages, [IdleAction::Lock]);
+    assert_eq!(
+        chain.stage(IdleAction::PowerOff).schedule,
+        StageSchedule::UnreachableWhileAsleep
+    );
+    assert_eq!(
+        chain.hibernate_delay_demand(),
+        HibernateDelayDemand::Wanted(Duration::from_mins(180))
+    );
+    for standby_action in [SessionAction::Suspend, SessionAction::SuspendThenHibernate] {
+        assert!(!matches!(
+            chain.scheduled(standby_action),
+            ScheduledAfterIdle::After(_)
+        ));
+    }
 }
