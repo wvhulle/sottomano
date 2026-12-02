@@ -10,7 +10,6 @@ workspace = true
 [dependencies]
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 strum.workspace = true
-futures-rx.workspace = true
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-phosphor-icons = { path = "../icons/phosphor" }
 sottomano-simple-icons = { path = "../icons/simple" }
@@ -21,7 +20,6 @@ sottomano-system-readings = { path = "../system-readings" }
 sottomano-system-commands = { path = "../system-commands" }
 bytesize.workspace = true
 chrono.workspace = true
-chrono-tz.workspace = true
 fixed_decimal = { version = "0.7.3", features = ["ryu"] }
 icu_decimal = { version = "2.4.0", features = ["alloc"] }
 icu_experimental = "0.7.0"
@@ -33,11 +31,8 @@ iced.workspace = true
 iced_controller_diagram.workspace = true
 iced_exwlshell.workspace = true
 image.workspace = true
-notulist-client.workspace = true
-reqwest.workspace = true
 rust_decimal.workspace = true
 rusty-money.workspace = true
-situo-client.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 turso.workspace = true
