@@ -20,6 +20,7 @@ use std::{
     env::{self, VarError},
     error::Error,
     io,
+    process::ExitCode,
     sync::Arc,
 };
 
@@ -92,16 +93,20 @@ fn install_tracing_subscriber() -> io::Result<()> {
     })
 }
 
-pub fn run_shell() -> Result<(), Box<dyn Error>> {
+const MIGRATION_FAILED_EXIT_CODE: u8 = 78;
+
+pub fn run_shell() -> Result<ExitCode, Box<dyn Error>> {
     let command_line = CommandLine::parse();
     if let Some(setup_command) = command_line.setup_command {
-        return setup_command.print(&sottomano_toml_config::config_home());
+        setup_command.print(&sottomano_toml_config::config_home())?;
+        return Ok(ExitCode::SUCCESS);
     }
 
     install_tracing_subscriber()?;
-    migrate_state_store().inspect_err(|error| {
+    if let Err(error) = migrate_state_store() {
         tracing::error!(error = %error, "could not migrate the state store");
-    })?;
+        return Ok(ExitCode::from(MIGRATION_FAILED_EXIT_CODE));
+    }
 
     let config_home = sottomano_toml_config::config_home();
     let config_file = ConfigFile::in_config_home(&config_home);
@@ -161,5 +166,5 @@ pub fn run_shell() -> Result<(), Box<dyn Error>> {
     .antialiasing(true)
     .font(font_data)
     .run()?;
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }

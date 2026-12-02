@@ -250,11 +250,14 @@ in
                 Description = "sottomano bar";
                 PartOf = [ "graphical-session.target" ];
                 After = [ "graphical-session.target" ];
+                StartLimitIntervalSec = 60;
+                StartLimitBurst = 5;
               };
               Service = {
                 ExecStart = lib.getExe packageForCompositors;
                 Restart = "on-failure";
                 RestartSec = 2;
+                RestartPreventExitStatus = 78;
                 Slice = "session.slice";
                 CPUWeight = 500;
                 MemoryMin = lib.mkDefault "300M";

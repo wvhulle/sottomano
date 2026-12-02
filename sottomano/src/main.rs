@@ -1,5 +1,5 @@
-use std::error::Error;
+use std::{error::Error, process::ExitCode};
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() -> Result<ExitCode, Box<dyn Error>> {
     sottomano::run_shell()
 }
