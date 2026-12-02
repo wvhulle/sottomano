@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     icon_catalog::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
-    window_list::{OutputWindows, WindowRowLayout, WindowTarget, WindowTitleLength},
+    window_list::{OutputWindows, WindowTarget},
     workspace_switcher::{
         empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces},
         inline_strip, sidebar_column, workspace_hover_card,
@@ -45,12 +45,7 @@ fn configured_in_fixture_order(snapshot: &Snapshot) -> ConfiguredWorkspaces {
         .collect()
 }
 
-fn undragged_slot_context(
-    config: &Config,
-    edge: Position,
-    clock: Clock,
-    window_row_layout: WindowRowLayout,
-) -> PanelSlotContext<'_> {
+fn undragged_slot_context(config: &Config, edge: Position, clock: Clock) -> PanelSlotContext<'_> {
     let panel_appearance = recorded_look().panels;
     PanelSlotContext {
         config,
@@ -64,14 +59,11 @@ fn undragged_slot_context(
         panel_float_offset_px: 0.0,
         compositor_window_gaps_px: 0.0,
         panel_frame_style: panel_appearance.frame,
-        window_row_layout,
-        window_title_length: WindowTitleLength::default(),
     }
 }
 
 pub struct ShowcasedDesktopSession {
     pub output_windows: OutputWindows,
-    pub window_row_layout: WindowRowLayout,
     pub compositor: CompositorWindowState,
     pub snapshot: Snapshot,
     pub icon_catalog: IconCatalog,
@@ -94,7 +86,7 @@ impl ShowcasedDesktopSession {
             recorded_look().sidebar.frame.drawn_corners(
                 inward_outlined_sides(Position::Left).all_when_floating(SHOWCASE_FLOAT_OFFSET_PX),
             ),
-            undragged_slot_context(config, Position::Left, clock, self.window_row_layout),
+            undragged_slot_context(config, Position::Left, clock),
         )
         .map(|workspaces| workspaces.map(ShowcaseInteraction::from))
         .into_iter()
@@ -112,7 +104,7 @@ impl ShowcasedDesktopSession {
             SHOWCASE_OUTPUT,
             Some(&configured_in_fixture_order(snapshot)),
             &EmptyWorkspaceFolding::new(EmptyWorkspaces::Shown),
-            undragged_slot_context(config, Position::Bottom, clock, self.window_row_layout),
+            undragged_slot_context(config, Position::Bottom, clock),
         )
         .map(|workspaces| workspaces.map(ShowcaseInteraction::from));
         let windows = self
@@ -127,7 +119,7 @@ impl ShowcasedDesktopSession {
                 },
                 None,
                 SHOWCASE_OUTPUT,
-                undragged_slot_context(config, Position::Bottom, clock, self.window_row_layout),
+                undragged_slot_context(config, Position::Bottom, clock),
             )
             .map(|element| element.map(ShowcaseInteraction::from));
         workspaces.into_iter().chain(windows).collect()

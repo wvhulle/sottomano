@@ -1,4 +1,3 @@
-use sottomano_surfaces::window_list::WindowRowLayout;
 use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
 
 use super::{
@@ -38,22 +37,6 @@ async fn the_panel_layout_table_refuses_a_missing_value() {
         )
         .await;
     assert!(refused.is_err());
-}
-
-#[test]
-fn windows_are_grouped_by_location_until_a_stored_layout_says_otherwise() {
-    let mut panel_settings_group = PanelSettingsGroup::default();
-    assert_eq!(
-        panel_settings_group.window_row_layout,
-        WindowRowLayout::GroupedByLocation
-    );
-    let _ = panel_settings_group.update(PanelSettingsMessage::WindowRowLayoutLoaded(
-        WindowRowLayout::Flat,
-    ));
-    assert_eq!(
-        panel_settings_group.window_row_layout,
-        WindowRowLayout::Flat
-    );
 }
 
 #[test]

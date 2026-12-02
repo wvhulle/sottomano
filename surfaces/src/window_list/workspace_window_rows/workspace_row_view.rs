@@ -118,6 +118,7 @@ impl WindowList {
                         .get(position_in_panel)
                         .copied()
                         .unwrap_or(WindowSlotPresentation::Flat),
+                    title_length: self.title_length,
                     slot_context,
                 }
             })
@@ -136,11 +137,11 @@ impl WindowList {
         let order = slot_context.drag.previewed(windows, |window_entry| {
             window_slot_key(window_entry, workspace)
         });
-        let group_positions = match slot_context.window_row_layout {
+        let group_positions = match self.row_layout {
             WindowRowLayout::Flat => Vec::new(),
             WindowRowLayout::GroupedByLocation => keyed_pill_positions(&order, icons),
         };
-        let presentations = match slot_context.window_row_layout {
+        let presentations = match self.row_layout {
             WindowRowLayout::Flat => vec![WindowSlotPresentation::Flat; order.len()],
             WindowRowLayout::GroupedByLocation => slot_presentations(&group_positions, order.len()),
         };
@@ -158,7 +159,16 @@ impl WindowList {
         PanelGroupViews {
             groups: pills
                 .iter()
-                .map(|pill| pill_view(pill, &order, &window_slots, icons, slot_context))
+                .map(|pill| {
+                    pill_view(
+                        pill,
+                        &order,
+                        &window_slots,
+                        icons,
+                        self.row_layout,
+                        slot_context,
+                    )
+                })
                 .collect(),
             focused_group: match focused_group {
                 Some(position) => FocusedGroup::At(position),
@@ -189,6 +199,7 @@ impl WindowList {
             position_in_panel: 0,
             opacity: 1.0,
             presentation: WindowSlotPresentation::Flat,
+            title_length: self.title_length,
             slot_context,
         };
         Some(
@@ -220,6 +231,7 @@ fn pill_view<'view>(
     order: &[&workspace_window_snapshot::WinEntry],
     window_slots: &[WindowSlot<'_>],
     icons: WindowAssets<'view>,
+    row_layout: WindowRowLayout,
     slot_context: PanelSlotContext<'_>,
 ) -> PanelZoneItem<'view, WindowListInteraction> {
     let PanelSlotContext {
@@ -236,7 +248,7 @@ fn pill_view<'view>(
             color: Box::new(danger_color),
         })
         .collect();
-    let ungrouped_slot_look = match slot_context.window_row_layout {
+    let ungrouped_slot_look = match row_layout {
         WindowRowLayout::Flat => UngroupedSlotLook::EdgeBand,
         WindowRowLayout::GroupedByLocation => UngroupedSlotLook::BareTile {
             tile_inset: SlotTileInset {

@@ -48,6 +48,7 @@ impl PanelContents {
         Task::batch([
             GroupMenuState::load().map(Message::GroupMenuState),
             AppLauncherMenu::load().map(Message::AppLauncher),
+            OutputWindows::load().map(Message::WindowPreference),
             WindowMenuBar::load().map(Message::WindowMenuBar),
             self.panel_menus.load(clock).map(Message::PanelMenus),
         ])

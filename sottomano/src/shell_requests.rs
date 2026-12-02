@@ -119,6 +119,7 @@ impl DesktopShell {
             ShellRequest::WorkspaceSwitcher(switcher_message) => {
                 self.update_workspace_switcher(switcher_message)
             }
+            ShellRequest::WindowPreference(preference) => self.update_window_preference(preference),
         }
     }
 

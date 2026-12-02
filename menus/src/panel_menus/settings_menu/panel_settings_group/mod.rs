@@ -5,11 +5,11 @@ mod sqlite_panel_layout;
 
 use iced::Task;
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
+    background_runtime::background_work::logged_failure_task,
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
     shell_theme::{indicator_state::IndicatorState, shell_layer_appearance::ShellLayer},
-    window_list::{WindowRowLayout, WindowTitleLength},
+    window_list::{window_preferences::WindowPreferenceMessage, workspace_window_rows::WindowList},
 };
 use sottomano_toml_config::Config;
 
@@ -83,6 +83,7 @@ impl Default for PanelLayout {
 pub enum Action {
     Run(Task<PanelSettingsMessage>),
     Reflow(Task<PanelSettingsMessage>),
+    ChangeWindowPreference(WindowPreferenceMessage),
 }
 
 impl From<Action> for MenuUpdate<PanelSettingsMessage> {
@@ -91,6 +92,9 @@ impl From<Action> for MenuUpdate<PanelSettingsMessage> {
             Action::Run(task) => task.into(),
             Action::Reflow(task) => {
                 MenuUpdate::from(task).with_request(ShellRequest::ReservePanelSpace)
+            }
+            Action::ChangeWindowPreference(preference) => {
+                ShellRequest::WindowPreference(preference).into()
             }
         }
     }
@@ -106,16 +110,12 @@ pub enum PanelSettingsMessage {
     FloatOffset(ControlMessage),
     Appearance(AppearanceMessage),
     LayoutLoaded(PanelLayout),
-    WindowRowLayoutLoaded(WindowRowLayout),
-    WindowTitleLengthLoaded(WindowTitleLength),
 }
 
 pub struct PanelSettingsGroup {
     expansion: IndicatorGroupExpansion,
     pub group_framing: PanelGroupFraming,
     pub group_collapsing: GroupCollapsing,
-    pub window_row_layout: WindowRowLayout,
-    pub window_title_length: WindowTitleLength,
     float_offset: SliderControl,
     pub layer: LayerAppearanceControls,
 }
@@ -127,8 +127,6 @@ impl Default for PanelSettingsGroup {
             expansion: IndicatorGroupExpansion::default(),
             group_framing: defaults.group_framing,
             group_collapsing: defaults.group_collapsing,
-            window_row_layout: WindowRowLayout::default(),
-            window_title_length: WindowTitleLength::default(),
             float_offset: SliderControl::new(
                 "Float offset",
                 0.0..=24.0,
@@ -149,14 +147,6 @@ impl PanelSettingsGroup {
             Task::perform(
                 sqlite_panel_layout::load(),
                 PanelSettingsMessage::LayoutLoaded,
-            ),
-            Task::perform(
-                sqlite_singleton_flag::load(WindowRowLayout::GroupedByLocation),
-                PanelSettingsMessage::WindowRowLayoutLoaded,
-            ),
-            Task::perform(
-                sqlite_singleton_flag::load(WindowTitleLength::Capped),
-                PanelSettingsMessage::WindowTitleLengthLoaded,
             ),
             LayerAppearanceControls::load(ShellLayer::Panels).map(PanelSettingsMessage::Appearance),
         ])
@@ -223,32 +213,10 @@ impl PanelSettingsGroup {
                 ))
             }
             PanelSettingsMessage::ToggleWindowRowLayout => {
-                self.window_row_layout = match self.window_row_layout {
-                    WindowRowLayout::Flat => WindowRowLayout::GroupedByLocation,
-                    WindowRowLayout::GroupedByLocation => WindowRowLayout::Flat,
-                };
-                Action::Run(logged_failure_task(
-                    "singleton flag: save".to_owned(),
-                    sqlite_singleton_flag::save(self.window_row_layout),
-                ))
-            }
-            PanelSettingsMessage::WindowRowLayoutLoaded(window_row_layout) => {
-                self.window_row_layout = window_row_layout;
-                Action::Run(Task::none())
+                Action::ChangeWindowPreference(WindowPreferenceMessage::ToggleRowLayout)
             }
             PanelSettingsMessage::ToggleWindowTitleLength => {
-                self.window_title_length = match self.window_title_length {
-                    WindowTitleLength::Capped => WindowTitleLength::Full,
-                    WindowTitleLength::Full => WindowTitleLength::Capped,
-                };
-                Action::Run(logged_failure_task(
-                    "singleton flag: save".to_owned(),
-                    sqlite_singleton_flag::save(self.window_title_length),
-                ))
-            }
-            PanelSettingsMessage::WindowTitleLengthLoaded(window_title_length) => {
-                self.window_title_length = window_title_length;
-                Action::Run(Task::none())
+                Action::ChangeWindowPreference(WindowPreferenceMessage::ToggleTitleLength)
             }
             PanelSettingsMessage::FloatOffset(control) => self.update_float_offset(control),
             PanelSettingsMessage::Appearance(msg) => {
@@ -297,6 +265,7 @@ impl PanelSettingsGroup {
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
+        window_list: &WindowList,
     ) -> IndicatorGroupContent<'view> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::PanelSettings,
@@ -326,11 +295,11 @@ impl PanelSettingsGroup {
                             PanelSettingsMessage::ToggleAutoCollapseGroups,
                         ),
                         GroupIndicator::toggle(
-                            window_row_layout_toggle(self.window_row_layout),
+                            window_row_layout_toggle(window_list.row_layout),
                             PanelSettingsMessage::ToggleWindowRowLayout,
                         ),
                         GroupIndicator::toggle(
-                            window_title_length_toggle(self.window_title_length),
+                            window_title_length_toggle(window_list.title_length),
                             PanelSettingsMessage::ToggleWindowTitleLength,
                         ),
                     ])

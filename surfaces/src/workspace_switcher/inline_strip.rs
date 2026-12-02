@@ -88,7 +88,6 @@ mod tests {
             pointer_drag::{DragEvent, DraggedPanelSlot, PanelSlotList},
         },
         shell_theme::shell_layer_appearance::ShellLayer,
-        window_list::{WindowRowLayout, WindowTitleLength},
         workspace_switcher::{
             WorkspacesMessage,
             empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces},
@@ -110,8 +109,6 @@ mod tests {
             panel_float_offset_px: 0.0,
             compositor_window_gaps_px: 0.0,
             panel_frame_style: ShellLayer::Panels.default_appearance().frame,
-            window_row_layout: WindowRowLayout::default(),
-            window_title_length: WindowTitleLength::default(),
         };
         let pager_element = inline_view(
             &window_snapshot,

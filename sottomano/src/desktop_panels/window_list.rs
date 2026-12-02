@@ -5,7 +5,10 @@ use sottomano_menus::panel_menus::{
 };
 use sottomano_surfaces::{
     window_list,
-    window_list::{OutputWindowsInteraction, OutputWindowsMessage, workspace_window_rows},
+    window_list::{
+        OutputWindowsInteraction, OutputWindowsMessage,
+        window_preferences::WindowPreferenceMessage, workspace_window_rows,
+    },
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
@@ -20,6 +23,16 @@ impl DesktopShell {
             .output_windows
             .update(window_message, self.clock);
         self.run_output_windows_action(action)
+    }
+
+    pub(crate) fn update_window_preference(
+        &mut self,
+        preference: WindowPreferenceMessage,
+    ) -> Task<Message> {
+        self.panel_contents
+            .output_windows
+            .update_preference(preference)
+            .map(Message::WindowPreference)
     }
 
     pub(crate) fn interact_output_windows(

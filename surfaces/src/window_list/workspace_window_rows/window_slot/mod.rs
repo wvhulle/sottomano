@@ -46,7 +46,7 @@ use crate::{
         themed_text::resolved_font_faces,
     },
     window_list::{
-        WindowTarget,
+        WindowTarget, WindowTitleLength,
         keyed_window_group_rows::GroupIconPlacement,
         window_row_presentation::{SlotBackdrop, WindowSlotPresentation, WindowTileMarking},
         window_title::WindowTitle,
@@ -73,6 +73,7 @@ pub(super) struct WindowSlot<'snapshot> {
     pub(super) position_in_panel: usize,
     pub(super) opacity: f32,
     pub(super) presentation: WindowSlotPresentation,
+    pub(super) title_length: WindowTitleLength,
     pub(super) slot_context: PanelSlotContext<'snapshot>,
 }
 
@@ -237,7 +238,7 @@ impl WindowSlot<'_> {
                     self.tile_marking(),
                 ),
                 config,
-                self.slot_context.window_title_length,
+                self.title_length,
             )),
             WindowCaption::Unlabelled => title_row,
         };

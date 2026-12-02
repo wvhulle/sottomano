@@ -11,7 +11,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_surfaces::{
     icon_catalog::favicons::Favicons,
-    window_list::{OutputWindows, WindowRowLayout},
+    window_list::{OutputWindows, WindowRowLayout, window_preferences::WindowPreferenceMessage},
 };
 use sottomano_system_readings::desktop_windows_apps::{
     desktop_entries::DesktopEntries,
@@ -331,9 +331,11 @@ fn session(
         shown_windows.iter().copied().map(window),
     );
     let snapshot = Snapshot::derive(&compositor, window_processes);
+    let mut output_windows = OutputWindows::default();
+    let _ = output_windows
+        .update_preference(WindowPreferenceMessage::RowLayoutLoaded(window_row_layout));
     ShowcasedDesktopSession {
-        output_windows: OutputWindows::default(),
-        window_row_layout,
+        output_windows,
         compositor,
         snapshot,
         icon_catalog: shown_windows

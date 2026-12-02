@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     hover_cards::{HoverCardMessage, PopupKind, PopupMessage},
     icon_catalog::drawable_icon_catalog::CatalogMessage,
     notification_toasts::{toast_messages::NotificationMessage, typing_under_cards::TypingSignal},
-    window_list::OutputWindowsMessage,
+    window_list::{OutputWindowsMessage, window_preferences::WindowPreferenceMessage},
     workspace_switcher::{WorkspacesMessage, switcher_state::WorkspaceSwitcherMessage},
 };
 use sottomano_system_readings::{
@@ -78,6 +78,7 @@ pub enum Message {
     PointerDrag(DragMessage),
     CompositorRequestFailed(CompositorRequestFailure),
     WorkspaceSwitcher(WorkspaceSwitcherMessage),
+    WindowPreference(WindowPreferenceMessage),
     DesktopBus(Result<DesktopBusEvent, zbus::Error>),
     Interaction(ShellInteraction),
 }

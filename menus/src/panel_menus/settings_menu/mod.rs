@@ -10,7 +10,10 @@ pub mod screen_edge_group;
 pub mod sidebar_settings_group;
 pub mod tooltip_settings_group;
 
-use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcher;
+use sottomano_surfaces::{
+    window_list::workspace_window_rows::WindowList,
+    workspace_switcher::switcher_state::WorkspaceSwitcher,
+};
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::Config;
 
@@ -73,12 +76,13 @@ impl SettingsMenu {
         config: &'view Config,
         shell_appearance: &ShellAppearance,
         workspace_switcher: &WorkspaceSwitcher,
+        window_list: &WindowList,
         toast_arrangement: ToastArrangement,
     ) -> Vec<IndicatorGroupContent<'view>> {
         vec![
             self.appearance_presets_group
                 .group_content(shell_appearance),
-            self.panel_settings_group.group_content(config),
+            self.panel_settings_group.group_content(config, window_list),
             self.sidebar_settings_group
                 .group_content(config, workspace_switcher),
             self.overlay_settings_group

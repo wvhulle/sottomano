@@ -2,6 +2,7 @@ use crate::background_runtime::sqlite_singleton_flag::{SingletonFlag, SingletonF
 mod keyed_window_group_rows;
 pub mod process_tree;
 mod window_hover_card;
+pub mod window_preferences;
 mod window_row_presentation;
 pub mod window_sounds;
 pub mod window_title;
@@ -60,11 +61,31 @@ pub enum WindowRowLayout {
     GroupedByLocation,
 }
 
+impl WindowRowLayout {
+    #[must_use]
+    pub const fn toggled(self) -> Self {
+        match self {
+            WindowRowLayout::Flat => WindowRowLayout::GroupedByLocation,
+            WindowRowLayout::GroupedByLocation => WindowRowLayout::Flat,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum WindowTitleLength {
     #[default]
     Capped,
     Full,
+}
+
+impl WindowTitleLength {
+    #[must_use]
+    pub const fn toggled(self) -> Self {
+        match self {
+            WindowTitleLength::Capped => WindowTitleLength::Full,
+            WindowTitleLength::Full => WindowTitleLength::Capped,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

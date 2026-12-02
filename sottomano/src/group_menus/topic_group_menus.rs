@@ -60,6 +60,7 @@ impl DesktopShell {
                     config,
                     &menus.shell_appearance(group_menus.layer.appearance()),
                     &self.workspace_switcher,
+                    &groups.output_windows.window_list,
                     self.notifications.settings.toast_arrangement,
                 )
                 .into_iter()

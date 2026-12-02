@@ -84,18 +84,6 @@ impl DesktopShell {
                 .app_window_layout()
                 .gaps_px,
             panel_frame_style: panel_appearance.frame,
-            window_row_layout: self
-                .panel_contents
-                .panel_menus
-                .settings
-                .panel_settings_group
-                .window_row_layout,
-            window_title_length: self
-                .panel_contents
-                .panel_menus
-                .settings
-                .panel_settings_group
-                .window_title_length,
         }
     }
 

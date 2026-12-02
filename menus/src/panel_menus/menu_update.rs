@@ -2,6 +2,7 @@ use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_surfaces::{
     notification_toasts::toast_messages::NotificationMessage,
+    window_list::window_preferences::WindowPreferenceMessage,
     workspace_switcher::switcher_state::WorkspaceSwitcherMessage,
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
@@ -19,6 +20,7 @@ pub enum ShellRequest<Message> {
     DismissMenu,
     Notification(NotificationMessage),
     WorkspaceSwitcher(WorkspaceSwitcherMessage),
+    WindowPreference(WindowPreferenceMessage),
     SendTrayCommand(TrayCommand),
 }
 
@@ -36,6 +38,9 @@ impl<Message> ShellRequest<Message> {
             ShellRequest::Notification(notification) => ShellRequest::Notification(notification),
             ShellRequest::WorkspaceSwitcher(switcher_message) => {
                 ShellRequest::WorkspaceSwitcher(switcher_message)
+            }
+            ShellRequest::WindowPreference(preference) => {
+                ShellRequest::WindowPreference(preference)
             }
             ShellRequest::SendTrayCommand(command) => ShellRequest::SendTrayCommand(command),
         }

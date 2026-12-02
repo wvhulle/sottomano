@@ -102,6 +102,7 @@ impl DesktopShell {
             Message::WorkspaceSwitcher(switcher_message) => {
                 self.update_workspace_switcher(switcher_message)
             }
+            Message::WindowPreference(preference) => self.update_window_preference(preference),
             Message::HoverCardHideElapsed(kind) => self.leave_popup_after_grace(kind),
             Message::TypingUnderCards(signal) => {
                 self.typing_under_cards.update(

@@ -43,7 +43,9 @@ use crate::{
     },
     hover_cards::{HoverCardMessage, PressAction, hover_fetched_snapshot::HoverFetchedSnapshot},
     icon_catalog::window_icons::WindowAssets,
-    window_list::{WindowTitleLength, process_tree::Folding, window_sounds::WindowSounds},
+    window_list::{
+        WindowRowLayout, WindowTitleLength, process_tree::Folding, window_sounds::WindowSounds,
+    },
 };
 
 fn maximum_window_title_width_px(config: &Config) -> f32 {
@@ -69,6 +71,8 @@ fn capped_window_title<'view, Message: 'view>(
 
 #[derive(Default)]
 pub struct WindowList {
+    pub row_layout: WindowRowLayout,
+    pub title_length: WindowTitleLength,
     launcher: LauncherEntries,
     jobs: JobProgress,
     pub window_processes: WindowProcesses,

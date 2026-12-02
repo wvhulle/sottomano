@@ -31,7 +31,7 @@ use crate::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
     shell_theme::shell_layer_appearance::ShellLayer,
-    window_list::{WindowRowLayout, WindowTitleLength},
+    window_list::WindowTitleLength,
 };
 
 #[test]
@@ -155,8 +155,6 @@ fn dragging_a_window_across_the_list_points_at_each_slot_half_then_leaves() {
         panel_float_offset_px: 0.0,
         compositor_window_gaps_px: 0.0,
         panel_frame_style: ShellLayer::Panels.default_appearance().frame,
-        window_row_layout: WindowRowLayout::default(),
-        window_title_length: WindowTitleLength::default(),
     };
     let pager_element = window_list
         .view(
