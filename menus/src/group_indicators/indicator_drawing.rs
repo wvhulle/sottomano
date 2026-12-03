@@ -68,6 +68,14 @@ impl IndicatorIcon {
             IndicatorIcon::Absent => None,
         }
     }
+
+    #[must_use]
+    pub fn in_state(self, state: IndicatorState) -> Self {
+        match self {
+            IndicatorIcon::IconGlyph { glyph, .. } => IndicatorIcon::IconGlyph { glyph, state },
+            unchanged_icon @ (IndicatorIcon::Image(_) | IndicatorIcon::Absent) => unchanged_icon,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

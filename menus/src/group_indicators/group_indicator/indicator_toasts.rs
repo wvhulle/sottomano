@@ -109,20 +109,38 @@ impl<'view> GroupIndicator<'view> {
         }
     }
 
-    pub(crate) fn shown_alert_severity(&self) -> Option<Severity> {
+    pub(crate) fn alert_severity(&self) -> Severity {
         once(self.face.icon.display_state().severity())
             .chain(quota_pace_alert_severity(&self.alerts.quota_windows))
             .chain(self.ongoing_toasts.iter().map(|toast| toast.severity))
-            .max()
-            .filter(|severity| *severity > Severity::Normal)
+            .fold(Severity::Normal, Ord::max)
+    }
+
+    #[must_use]
+    pub(crate) fn raised_to(self, alert_severity: Severity) -> Self {
+        if alert_severity > self.face.icon.display_state().severity() {
+            self.in_state(IndicatorState::from(alert_severity))
+        } else {
+            self
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn alert_raised(self) -> Self {
+        let alert_severity = self.alert_severity();
+        self.raised_to(alert_severity)
     }
 
     pub(crate) fn alert_promotion(&self, promotion_severity: Severity) -> AlertPromotion {
-        match self.shown_alert_severity() {
-            Some(alert_severity) if alert_severity >= promotion_severity => {
+        match self.alert_severity() {
+            alert_severity @ (Severity::Warning | Severity::Critical)
+                if alert_severity >= promotion_severity =>
+            {
                 AlertPromotion::Promoted
             }
-            Some(_) | None => AlertPromotion::Unpromoted,
+            Severity::Low | Severity::Normal | Severity::Warning | Severity::Critical => {
+                AlertPromotion::Unpromoted
+            }
         }
     }
 }

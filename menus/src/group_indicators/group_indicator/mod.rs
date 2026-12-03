@@ -362,10 +362,7 @@ impl<'view> GroupIndicator<'view> {
 
     #[must_use]
     pub fn in_state(self, state: IndicatorState) -> Self {
-        let icon = match self.face.icon {
-            IndicatorIcon::IconGlyph { glyph, .. } => IndicatorIcon::IconGlyph { glyph, state },
-            unchanged_icon @ (IndicatorIcon::Image(_) | IndicatorIcon::Absent) => unchanged_icon,
-        };
+        let icon = self.face.icon.in_state(state);
         let change = match self.alerts.change {
             ChangeNotice::Announced { change, glyph } => ChangeNotice::Announced {
                 change,

@@ -40,12 +40,13 @@ impl<'view> IndicatorGroupContent<'view> {
         panel_position: Position,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
-        if let IndicatorListing::Listed(listed_indicators) = &self.listing
+        let content = self.alerts_shown();
+        if let IndicatorListing::Listed(listed_indicators) = &content.listing
             && listed_indicators.is_empty()
         {
-            return self.nothing_listed_handle(config, panel_position);
+            return content.nothing_listed_handle(config, panel_position);
         }
-        let highest_alert_severity = self.highest_alert_severity();
+        let highest_alert_severity = content.listing.highest_alert_severity();
         let IndicatorGroupContent {
             group_identity,
             group_title: _,
@@ -56,7 +57,7 @@ impl<'view> IndicatorGroupContent<'view> {
             listing,
             panel_pin,
             ..
-        } = self;
+        } = content;
         let handle_target = handle_hover_target(panel_pin, &group_identity);
         let expansion_event = move |message| GroupEvent::Interaction(on_expansion(message));
         let toggle = expansion_event(IndicatorGroupExpansionMessage::Toggle);
@@ -241,7 +242,7 @@ fn indicators_row<'rows, 'view: 'rows>(
             clock,
             HoverTarget::Indicator(indicator.indicator_key(group_identity)),
             edge_indicator(
-                indicator.shown_alert_severity().unwrap_or_default(),
+                indicator.alert_severity(),
                 MenuHandleIndicator::default(),
                 reveal,
             ),

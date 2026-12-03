@@ -5,10 +5,7 @@ use corredo::{
     changing_text::{TransitionStyle, TransitioningText},
     data_tables::{AutoWidthColumn, auto_width_column, auto_width_table},
     press_actions::flash_on_press_text,
-    theming::{
-        danger_color, secondary_text_color, success_color, success_shades, text_color,
-        warning_color,
-    },
+    theming::{secondary_text_color, success_color, success_shades, text_color},
 };
 use iced::{
     Alignment, Color, Element, Padding, Theme,
@@ -27,8 +24,9 @@ use crate::{
     glyph_icons::{icon_glyph::IconGlyph, phosphor, phosphor::Phosphor},
     hover_cards::{PopupMessage, hover_card_body::SectionWidget},
     localized_text::localized_durations::duration_text,
-    shell_theme::themed_text::{
-        column_heading, panel_text, resolved_font_faces, resolved_text_face,
+    shell_theme::{
+        indicator_state::IndicatorState,
+        themed_text::{column_heading, panel_text, resolved_font_faces, resolved_text_face},
     },
     window_list::{OutputWindowsInteraction, workspace_window_rows::WindowListInteraction},
 };
@@ -116,8 +114,9 @@ fn severity_tint(
 ) -> impl Fn(&Theme) -> Color + Copy + 'static {
     move |theme| match level {
         Severity::Low | Severity::Normal => calm(theme),
-        Severity::Warning => warning_color(theme),
-        Severity::Critical => danger_color(theme),
+        severity @ (Severity::Warning | Severity::Critical) => {
+            IndicatorState::from(severity).color(theme)
+        }
     }
 }
 

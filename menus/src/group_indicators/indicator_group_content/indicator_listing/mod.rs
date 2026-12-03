@@ -1,3 +1,5 @@
+use sottomano_toml_config::severity::Severity;
+
 use crate::group_indicators::group_indicator::GroupIndicator;
 
 pub enum IndicatorListing<'view> {
@@ -29,6 +31,12 @@ impl<'view> IndicatorListing<'view> {
 
     pub fn iter(&self) -> impl Iterator<Item = &GroupIndicator<'view>> {
         self.listed_indicators().iter().chain(self.unread_sources())
+    }
+
+    pub(crate) fn highest_alert_severity(&self) -> Severity {
+        self.iter()
+            .map(GroupIndicator::alert_severity)
+            .fold(Severity::Normal, Ord::max)
     }
 
     #[must_use]

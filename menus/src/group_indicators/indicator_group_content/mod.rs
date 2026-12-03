@@ -209,12 +209,13 @@ impl<'view> IndicatorGroupContent<'view> {
             .collect()
     }
 
-    pub(crate) fn highest_alert_severity(&self) -> Severity {
-        self.listing
-            .iter()
-            .filter_map(GroupIndicator::shown_alert_severity)
-            .max()
-            .unwrap_or_default()
+    fn alerts_shown(self) -> Self {
+        let group_alert_severity = self.listing.highest_alert_severity();
+        Self {
+            headline_indicator: self.headline_indicator.raised_to(group_alert_severity),
+            listing: self.listing.map_indicators(GroupIndicator::alert_raised),
+            ..self
+        }
     }
 
     #[must_use]

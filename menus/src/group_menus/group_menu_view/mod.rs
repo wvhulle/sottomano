@@ -17,13 +17,14 @@ use sottomano_surfaces::{
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     indicator_group_identity::IndicatorGroupIdentity,
-    shell_theme::shell_layer_appearance::LayerAppearance,
+    shell_theme::{indicator_state::IndicatorState, shell_layer_appearance::LayerAppearance},
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, RowHoverCard},
+        indicator_drawing::state_glyph_view,
         indicator_group_content::{
             GroupEvent, GroupToastRequests, IndicatorGroupContent, group_panel_view::edge_indicator,
         },
@@ -214,11 +215,15 @@ impl<'view> GroupMenuView<'view> {
         let highest_alert_severity = self
             .groups
             .iter()
-            .map(IndicatorGroupContent::highest_alert_severity)
-            .max()
-            .unwrap_or_default();
+            .map(|group| group.listing.highest_alert_severity())
+            .fold(Severity::Normal, Ord::max);
         let icon_size = config.theme.font.icon_size_px;
-        let topic_glyph = IconGlyph::from(self.messenger.topic.glyph()).view(icon_size, text_color);
+        let topic_glyph = state_glyph_view(
+            IconGlyph::from(self.messenger.topic.glyph()),
+            IndicatorState::from(highest_alert_severity),
+            config,
+            1.0,
+        );
         let glyph: Element<'view, GroupEvent> = match &self.handle_badge {
             MenuHandleBadge::Unbadged => topic_glyph,
             MenuHandleBadge::ImageBadged(badge_image) => {

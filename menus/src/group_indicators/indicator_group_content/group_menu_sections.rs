@@ -21,12 +21,14 @@ impl<'view> IndicatorGroupContent<'view> {
         clock: Clock,
     ) -> Vec<Element<'view, GroupEvent>> {
         let promotion_severity = config.group_menus.alert_promotion_severity;
-        self.listing
+        let content = self.alerts_shown();
+        content
+            .listing
             .iter()
             .filter_map(|indicator| {
                 let IndicatorPin::Pinned(panel_pin) = group_menus.indicator_pin(
                     menu,
-                    &self.group_identity,
+                    &content.group_identity,
                     indicator,
                     promotion_severity,
                 ) else {
@@ -35,7 +37,7 @@ impl<'view> IndicatorGroupContent<'view> {
                 Some(fixed_view(
                     indicator,
                     HoverTarget::PinnedOnPanel(Box::new(panel_pin)),
-                    indicator.shown_alert_severity().unwrap_or_default(),
+                    indicator.alert_severity(),
                     MenuHandleIndicator::default(),
                     config,
                     panel_position,
@@ -52,7 +54,7 @@ impl<'view> IndicatorGroupContent<'view> {
             headline_indicator,
             listing,
             ..
-        } = self;
+        } = self.alerts_shown();
         GroupMenuEntry {
             group_identity,
             group_title,

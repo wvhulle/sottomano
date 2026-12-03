@@ -1,8 +1,11 @@
+use std::time::SystemTime;
+
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{HoverTarget, IndicatorKey, MouseGesture, PressAction},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    notification_toasts::ongoing_toast::{OngoingKey, OngoingToast},
     shell_theme::indicator_state::IndicatorState,
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
@@ -56,7 +59,7 @@ fn a_warning_indicator_stays_in_its_menu_below_a_critical_threshold() {
     let expansion = IndicatorGroupExpansion::default();
     let group = group_showing(&expansion, IndicatorState::Warning);
     assert_eq!(group.panel_raises(Severity::Critical), Vec::new());
-    assert_eq!(group.highest_alert_severity(), Severity::Warning);
+    assert_eq!(group.listing.highest_alert_severity(), Severity::Warning);
 }
 
 #[test]
@@ -140,4 +143,37 @@ fn an_empty_group_keeps_its_panel_handle() {
         Some(0)
     );
     let _panel_handle = empty_group.view_events(&config, Position::Top, Clock::real());
+}
+
+#[test]
+fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
+    let toasting_indicator =
+        shown_state_indicator(IndicatorState::Idle).ongoing_toasts([OngoingToast::new(
+            "Shown state reading".into(),
+            OngoingKey::ConfigFile,
+            Severity::Critical,
+            "Failed".into(),
+            SystemTime::UNIX_EPOCH,
+            ClockInteraction::Expansion(IndicatorGroupExpansionMessage::Toggle),
+        )]);
+    assert_eq!(toasting_indicator.alert_severity(), Severity::Critical);
+    let expansion = IndicatorGroupExpansion::default();
+    let shown_group = IndicatorGroupContent::expandable(
+        IndicatorGroupFamily::Weather,
+        shown_state_indicator(IndicatorState::Idle),
+        &expansion,
+        ClockInteraction::Expansion,
+        IndicatorListing::Listed(Vec::from([toasting_indicator])),
+    )
+    .alerts_shown();
+    assert_eq!(
+        shown_group.headline_indicator.face.icon.display_state(),
+        IndicatorState::Critical
+    );
+    assert!(
+        shown_group
+            .listing
+            .iter()
+            .all(|indicator| indicator.face.icon.display_state() == IndicatorState::Critical)
+    );
 }
