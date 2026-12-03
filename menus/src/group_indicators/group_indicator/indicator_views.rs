@@ -1,6 +1,7 @@
 use std::{borrow::Cow, rc::Rc};
 
 use corredo::{
+    panel_button::panel_button,
     popovers::{MenuRowEmphasis, NestedMenuOpenTrigger},
     press_actions::flat_button,
     theming::{secondary_text_color, text_color},
@@ -12,13 +13,14 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    desktop_panels::panel_slot::PanelSlot,
+    desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{HoverTarget, IndicatorKey},
+    hover_cards::{HoverTarget, IndicatorKey, hoverable},
     indicator_group_identity::IndicatorGroupIdentity,
+    shell_theme::indicator_state::Activity,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -43,13 +45,17 @@ impl<'view> GroupIndicator<'view> {
         reveal: f32,
         clock: Clock,
         hover_target: HoverTarget,
-        edge_line: Element<'view, GroupEvent>,
         panel_position: Position,
     ) -> Element<'view, GroupEvent> {
-        let content = self.placed_view(config, reveal, clock, IndicatorPlacement::Panel);
-        PanelSlot::new(content, edge_line).hovered(
-            panel_position,
+        let resting_activity = self.face.icon.display_state().activity;
+        hoverable(
             NestedMenuOpenTrigger::Hover,
+            panel_button(
+                self.placed_view(config, reveal, clock, resting_activity),
+                self.placed_view(config, reveal, clock, Activity::Engaged),
+                panel_edge(panel_position),
+            )
+            .into(),
             hover_target,
             GroupEvent::from,
         )
@@ -145,23 +151,24 @@ impl<'view> GroupIndicator<'view> {
         self.face.name.clone()
     }
 
-    pub(crate) fn placed_view(
+    fn placed_view(
         &self,
         config: &Config,
         reveal: f32,
         clock: Clock,
-        placement: IndicatorPlacement,
+        activity: Activity,
     ) -> Element<'view, GroupEvent> {
+        let look_face = self.look_face(activity);
         let content = match &self.value {
             RowValueControl::IndicatorReadout(readout) => self.with_switch_indicator(
                 config,
-                indicator_drawing(config, &self.face, readout, reveal),
+                indicator_drawing(config, &look_face, readout, reveal),
                 reveal,
             ),
-            RowValueControl::Slider { draw, .. } => draw(reveal, clock, placement),
+            RowValueControl::Slider { draw, .. } => draw(reveal, clock, IndicatorPlacement::Panel),
             RowValueControl::Drawn(value) => {
                 let composed_row = Row::with_children(
-                    face_icon(config, &self.face, reveal)
+                    face_icon(config, &look_face, reveal)
                         .into_iter()
                         .chain(value.view(reveal)),
                 )

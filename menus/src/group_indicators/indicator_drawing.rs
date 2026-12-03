@@ -211,8 +211,13 @@ pub(crate) fn badged_face_icon<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     badge: ReadoutBadge,
+    image_opacity: f32,
 ) -> Element<'view, Message> {
-    let icon = face_icon(config, face, 1.0).unwrap_or_else(|| Row::new().into());
+    let icon_opacity = match face.icon {
+        IndicatorIcon::Image(_) => image_opacity,
+        IndicatorIcon::IconGlyph { .. } | IndicatorIcon::Absent => 1.0,
+    };
+    let icon = face_icon(config, face, icon_opacity).unwrap_or_else(|| Row::new().into());
     badged(config, icon, badge, face.tint(1.0))
 }
 

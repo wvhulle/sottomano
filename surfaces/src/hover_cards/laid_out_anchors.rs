@@ -3,7 +3,7 @@ use std::sync::Weak;
 use corredo::popovers::NestedMenuOpenTrigger;
 use iced::Rectangle;
 
-use crate::hover_cards::{HoverTarget, PointerPresence};
+use crate::hover_cards::HoverTarget;
 
 #[derive(Debug, Clone)]
 pub struct WidgetAnchor {
@@ -34,7 +34,6 @@ impl WidgetAnchor {
 struct AnchorOnOutput {
     output: String,
     widget_anchor: WidgetAnchor,
-    pointing: PointerPresence,
 }
 
 #[derive(Default)]
@@ -44,36 +43,13 @@ pub struct LaidOutAnchors {
 
 impl LaidOutAnchors {
     pub fn remember(&mut self, output: &str, widget_anchor: WidgetAnchor) {
-        let pointing = self.handle_pointing(output, &widget_anchor.target);
         self.anchors.retain(|known| {
             known.output != output || known.widget_anchor.target != widget_anchor.target
         });
         self.anchors.push(AnchorOnOutput {
             output: output.to_owned(),
             widget_anchor,
-            pointing,
         });
-    }
-
-    pub fn set_pointing(&mut self, output: &str, target: &HoverTarget, pointing: PointerPresence) {
-        self.anchors
-            .iter_mut()
-            .filter(|known| known.output == output && known.widget_anchor.target == *target)
-            .for_each(|known| known.pointing = pointing);
-    }
-
-    #[must_use]
-    pub fn handle_pointing(&self, output: &str, target: &HoverTarget) -> PointerPresence {
-        if self.anchors.iter().any(|known| {
-            known.pointing == PointerPresence::PointedAt
-                && known.output == output
-                && known.widget_anchor.target == *target
-                && known.widget_anchor.widget_liveness() == WidgetLiveness::Alive
-        }) {
-            PointerPresence::PointedAt
-        } else {
-            PointerPresence::NotPointedAt
-        }
     }
 
     fn remembered_widget_anchor(
@@ -141,7 +117,7 @@ mod tests {
     use iced::{Point, Rectangle, Size};
 
     use super::{AnchorVisibility, LaidOutAnchors, WidgetAnchor};
-    use crate::hover_cards::{HoverTarget, PointerPresence, laid_out_anchors::WidgetLiveness};
+    use crate::hover_cards::{HoverTarget, laid_out_anchors::WidgetLiveness};
 
     #[expect(
         clippy::disallowed_types,
@@ -165,36 +141,6 @@ mod tests {
             visibility: AnchorVisibility::Visible,
             presence: Arc::downgrade(&LIVE_WIDGET),
         }
-    }
-
-    #[test]
-    fn pointing_at_a_handle_survives_a_new_layout_but_not_a_dropped_widget() {
-        let widget = Arc::new(());
-        let live_handle = || WidgetAnchor {
-            presence: Arc::downgrade(&widget),
-            ..handle_at(1.0)
-        };
-        let mut anchors = LaidOutAnchors::default();
-        anchors.remember("DP-1", live_handle());
-        anchors.set_pointing("DP-1", &workspace_card(), PointerPresence::PointedAt);
-        assert_eq!(
-            anchors.handle_pointing("DP-1", &workspace_card()),
-            PointerPresence::PointedAt
-        );
-        assert_eq!(
-            anchors.handle_pointing("DP-2", &workspace_card()),
-            PointerPresence::NotPointedAt
-        );
-        anchors.remember("DP-1", live_handle());
-        assert_eq!(
-            anchors.handle_pointing("DP-1", &workspace_card()),
-            PointerPresence::PointedAt
-        );
-        drop(widget);
-        assert_eq!(
-            anchors.handle_pointing("DP-1", &workspace_card()),
-            PointerPresence::NotPointedAt
-        );
     }
 
     #[test]

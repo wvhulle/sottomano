@@ -2,18 +2,18 @@ use std::iter::once;
 
 use chrono::Locale;
 use corredo::{
-    popovers::{NestedMenuAction, NestedMenuOpenTrigger},
-    theming::text_color,
+    panel_button::panel_button, popovers::NestedMenuAction, transitions::ExpansionState,
 };
 use iced::{Alignment, Element, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    desktop_panels::panel_slot::PanelSlot,
+    desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
-        CardHeader, HoverTarget, IndicatorKey, MenuHandleIndicator, PanelPinOrigin, PopupMessage,
+        CardHeader, HoverTarget, IndicatorKey, PanelPinOrigin, PopupMessage,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},
         hover_card_content::HoverCardContent,
+        hoverable,
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     indicator_group_identity::IndicatorGroupIdentity,
@@ -28,9 +28,7 @@ use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, RowHoverCard},
         indicator_drawing::state_glyph_view,
-        indicator_group_content::{
-            GroupEvent, GroupToastRequests, IndicatorGroupContent, group_panel_view::edge_indicator,
-        },
+        indicator_group_content::{GroupEvent, GroupToastRequests, IndicatorGroupContent},
         indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::group_menu_state::{
@@ -48,27 +46,6 @@ mod group_menu_layout_tests;
 mod inspection_card_tests;
 #[cfg(test)]
 mod row_pointer_tests;
-
-pub fn panel_menu_handle(
-    open_trigger: NestedMenuOpenTrigger,
-    content: Element<'_, GroupEvent>,
-    target: HoverTarget,
-    highest_alert_severity: Severity,
-    handle_indicator: MenuHandleIndicator,
-    panel_position: Position,
-) -> Element<'_, GroupEvent> {
-    let edge_indicator_view = edge_indicator(
-        highest_alert_severity,
-        handle_indicator,
-        handle_indicator.settled_reveal(),
-    );
-    PanelSlot::new(content, edge_indicator_view).hovered(
-        panel_position,
-        open_trigger,
-        target,
-        GroupEvent::from,
-    )
-}
 
 pub struct GroupMenuView<'view> {
     group_menus: &'view GroupMenuState,
@@ -213,7 +190,7 @@ impl<'view> GroupMenuView<'view> {
         &self,
         config: &'view Config,
         panel_position: Position,
-        handle_indicator: MenuHandleIndicator,
+        menu_expansion: ExpansionState,
     ) -> Element<'view, GroupEvent> {
         let highest_alert_severity = self
             .groups
@@ -221,37 +198,44 @@ impl<'view> GroupMenuView<'view> {
             .map(|group| group.listing.highest_alert_severity())
             .fold(Severity::Normal, Ord::max);
         let icon_size = config.theme.font.icon_size_px;
-        let topic_glyph = state_glyph_view(
-            IconGlyph::from(self.messenger.topic.glyph()),
-            IndicatorState {
-                activity: Activity::On,
+        let topic = self.messenger.topic;
+        let handle_badge = &self.handle_badge;
+        let handle_look = |activity: Activity| -> Element<'view, GroupEvent> {
+            let state = IndicatorState {
+                activity,
                 severity: highest_alert_severity,
-            },
-            config,
-            1.0,
-        );
-        let glyph: Element<'view, GroupEvent> = match &self.handle_badge {
-            MenuHandleBadge::Unbadged => topic_glyph,
-            MenuHandleBadge::ImageBadged(badge_image) => {
-                row![topic_glyph, badge_image.view(icon_size, 1.0)]
-                    .spacing(icon_size * 0.25)
-                    .align_y(Alignment::Center)
-                    .into()
+            };
+            let topic_glyph = state_glyph_view(IconGlyph::from(topic.glyph()), state, config, 1.0);
+            match handle_badge {
+                MenuHandleBadge::Unbadged => topic_glyph,
+                MenuHandleBadge::ImageBadged(badge_image) => row![
+                    topic_glyph,
+                    badge_image.view(icon_size, activity.image_opacity())
+                ]
+                .spacing(icon_size * 0.25)
+                .align_y(Alignment::Center)
+                .into(),
+                MenuHandleBadge::Badged(badge_glyph) => row![
+                    topic_glyph,
+                    IconGlyph::from(*badge_glyph)
+                        .with_weight(state.weight())
+                        .view(icon_size * BADGE_SCALE, move |theme| state.color(theme))
+                ]
+                .align_y(Alignment::End)
+                .into(),
             }
-            MenuHandleBadge::Badged(badge_glyph) => row![
-                topic_glyph,
-                IconGlyph::from(*badge_glyph).view(icon_size * BADGE_SCALE, text_color)
-            ]
-            .align_y(Alignment::End)
-            .into(),
         };
-        panel_menu_handle(
+        hoverable(
             self.group_menus.presentation.open_trigger,
-            glyph,
-            HoverTarget::GroupMenu(self.messenger.topic),
-            highest_alert_severity,
-            handle_indicator,
-            panel_position,
+            panel_button(
+                handle_look(Activity::On),
+                handle_look(Activity::Engaged),
+                panel_edge(panel_position),
+            )
+            .opened(menu_expansion)
+            .into(),
+            HoverTarget::GroupMenu(topic),
+            GroupEvent::from,
         )
     }
 
@@ -259,10 +243,10 @@ impl<'view> GroupMenuView<'view> {
         self,
         config: &'view Config,
         panel_position: Position,
-        handle_indicator: MenuHandleIndicator,
+        menu_expansion: ExpansionState,
         clock: Clock,
     ) -> impl Iterator<Item = Element<'view, GroupEvent>> + 'view {
-        let handle_slot = self.handle_view(config, panel_position, handle_indicator);
+        let handle_slot = self.handle_view(config, panel_position, menu_expansion);
         let topic = self.messenger.topic;
         let group_menus = self.group_menus;
         once(handle_slot).chain(self.groups.into_iter().flat_map(move |member| {

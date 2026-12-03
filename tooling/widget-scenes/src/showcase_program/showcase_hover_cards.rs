@@ -35,8 +35,6 @@ impl ShowcaseState {
                 Task::none()
             }
             HoverCardMessage::Anchor(AnchorEvent::HandlePointed { target, pointing }) => {
-                self.hover_card
-                    .set_handle_pointing(SHOWCASE_OUTPUT, &target, pointing);
                 if pointing == PointerPresence::PointedAt
                     && (self.hover_card.hover_effect(&target, SHOWCASE_OUTPUT)
                         == HoverEffect::SwitchesMenu)
@@ -46,11 +44,6 @@ impl ShowcaseState {
                 Task::none()
             }
             HoverCardMessage::Anchor(AnchorEvent::HandlePressed { target }) => {
-                self.hover_card.set_handle_pointing(
-                    SHOWCASE_OUTPUT,
-                    &target,
-                    PointerPresence::PointedAt,
-                );
                 if self.hover_card.menu.target() == Some(&target) {
                     self.close_held_open_menu();
                 } else {

@@ -16,6 +16,29 @@ pub enum Activity {
     Off,
     Pending,
     On,
+    Engaged,
+}
+
+const RESTING_IMAGE_OPACITY: f32 = 0.6;
+
+impl Activity {
+    #[must_use]
+    pub const fn weight(self) -> Weight {
+        match self {
+            Activity::Off => Weight::Light,
+            Activity::Pending => Weight::Duotone,
+            Activity::On => Weight::Regular,
+            Activity::Engaged => Weight::Fill,
+        }
+    }
+
+    #[must_use]
+    pub const fn image_opacity(self) -> f32 {
+        match self {
+            Activity::Engaged => 1.0,
+            Activity::Off | Activity::Pending | Activity::On => RESTING_IMAGE_OPACITY,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,11 +50,7 @@ pub struct IndicatorState {
 impl IndicatorState {
     #[must_use]
     pub const fn weight(self) -> Weight {
-        match self.activity {
-            Activity::Off => Weight::Light,
-            Activity::Pending => Weight::Duotone,
-            Activity::On => Weight::Regular,
-        }
+        self.activity.weight()
     }
 
     #[must_use]
@@ -44,7 +63,7 @@ impl IndicatorState {
             Severity::Normal => match self.activity {
                 Activity::Off => secondary_text_color(theme),
                 Activity::Pending => warning_color(theme),
-                Activity::On => text_color(theme),
+                Activity::On | Activity::Engaged => text_color(theme),
             },
         }
     }
@@ -59,7 +78,7 @@ impl IndicatorState {
             Severity::Normal => match self.activity {
                 Activity::Off => text::secondary,
                 Activity::Pending => text::warning,
-                Activity::On => text::base,
+                Activity::On | Activity::Engaged => text::base,
             },
         }
     }
@@ -251,25 +270,30 @@ mod tests {
     #[test]
     fn each_state_text_style_uses_its_colour() {
         let theme = configured_theme(&Palette::default());
-        [Activity::Off, Activity::Pending, Activity::On]
-            .into_iter()
-            .flat_map(|activity| {
-                [
-                    Severity::Quiet,
-                    Severity::Normal,
-                    Severity::Good,
-                    Severity::Warning,
-                    Severity::Critical,
-                ]
-                .map(|severity| IndicatorState { activity, severity })
-            })
-            .for_each(|state| {
-                assert_eq!(
-                    (state.text_style())(&theme).color,
-                    Some(state.color(&theme)),
-                    "{state:?}"
-                );
-            });
+        [
+            Activity::Off,
+            Activity::Pending,
+            Activity::On,
+            Activity::Engaged,
+        ]
+        .into_iter()
+        .flat_map(|activity| {
+            [
+                Severity::Quiet,
+                Severity::Normal,
+                Severity::Good,
+                Severity::Warning,
+                Severity::Critical,
+            ]
+            .map(|severity| IndicatorState { activity, severity })
+        })
+        .for_each(|state| {
+            assert_eq!(
+                (state.text_style())(&theme).color,
+                Some(state.color(&theme)),
+                "{state:?}"
+            );
+        });
     }
 
     #[test]
@@ -306,5 +330,28 @@ mod tests {
             .weight(),
             Weight::Regular
         );
+    }
+    #[test]
+    fn engaged_fills_and_keeps_a_raised_colour() {
+        let theme = configured_theme(&Palette::default());
+        let engaged_warning = IndicatorState {
+            activity: Activity::Engaged,
+            severity: Severity::Warning,
+        };
+        assert_eq!(engaged_warning.weight(), Weight::Fill);
+        assert_eq!(engaged_warning.color(&theme), warning_color(&theme));
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::Engaged,
+                severity: Severity::Normal
+            }
+            .color(&theme),
+            text_color(&theme)
+        );
+    }
+
+    #[test]
+    fn only_engaged_images_draw_fully_opaque() {
+        assert!(Activity::Engaged.image_opacity() > Activity::On.image_opacity());
     }
 }

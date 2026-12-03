@@ -7,11 +7,8 @@ pub mod workspace_hover_card;
 pub mod workspace_preview;
 mod workspace_slot;
 
-use corredo::{press_actions::flat_button, theming::secondary_text_color};
-use iced::{
-    Element,
-    widget::{Space, button, text},
-};
+use corredo::{panel_button::panel_button, theming::secondary_text_color};
+use iced::{Element, widget::text};
 use sottomano_system_readings::desktop_windows_apps::{
     configured_workspace_order::{ConfiguredOrderStatus, ConfiguredWorkspaces},
     workspace_window_snapshot,
@@ -28,17 +25,17 @@ use self::{
 use crate::{
     desktop_panels::{
         panel_frame::panel_frame,
-        panel_slot::{PanelSlot, dragged_slot_content},
+        panel_screen_edge::panel_edge,
+        panel_slot::dragged_slot_content,
         panel_slot_drag::{DragMessage, PanelSlotContext, SlotDragEvent},
         pointer_drag::DraggedPanelSlot,
     },
-    glyph_icons::{
-        glyph_button::glyph_button,
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
+    glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
+    hover_cards::{HoverCardMessage, HoverTarget, MouseGesture, PressAction, hoverable},
+    shell_theme::{
+        indicator_state::Activity,
+        themed_text::{panel_text, resolved_font_faces},
     },
-    hover_cards::{HoverCardMessage, HoverTarget, MouseGesture, PressAction},
-    shell_theme::{stroke_metrics::ACCENT_STROKE_PX, themed_text::panel_text},
 };
 
 #[derive(Debug, Clone)]
@@ -79,40 +76,46 @@ fn empty_workspaces_toggle<'view>(
         return None;
     }
     let font = &config.theme.font;
-    let face: Element<'view, WorkspacesMessage> = match folding.reveal {
-        EmptyWorkspaceReveal::TemporarilyRevealed => {
-            IconGlyph::from(Phosphor::CaretUp(Weight::Regular))
-                .view(font.icon_size_px, secondary_text_color)
+    let bold_face = resolved_font_faces(font).bold;
+    let face = |activity: Activity| -> Element<'view, WorkspacesMessage> {
+        match folding.reveal {
+            EmptyWorkspaceReveal::TemporarilyRevealed => {
+                IconGlyph::from(Phosphor::CaretUp(activity.weight()))
+                    .view(font.icon_size_px, secondary_text_color)
+            }
+            EmptyWorkspaceReveal::Hidden => {
+                let count_label =
+                    panel_text(font, format!("+{unused_count}")).style(|theme| text::Style {
+                        color: Some(secondary_text_color(theme)),
+                    });
+                match activity {
+                    Activity::Engaged => count_label.font(bold_face).into(),
+                    Activity::Off | Activity::Pending | Activity::On => count_label.into(),
+                }
+            }
         }
-        EmptyWorkspaceReveal::Hidden => panel_text(font, format!("+{unused_count}"))
-            .style(|theme| text::Style {
-                color: Some(secondary_text_color(theme)),
-            })
-            .into(),
     };
     Some(glyph_slot(
-        button(face)
-            .padding(0)
-            .style(flat_button(secondary_text_color))
-            .on_press(WorkspacesMessage::ToggleEmptyWorkspaces)
-            .into(),
+        face(Activity::On),
+        face(Activity::Engaged),
+        WorkspacesMessage::ToggleEmptyWorkspaces,
         HoverTarget::WorkspaceFolding,
         edge,
     ))
 }
 
-fn glyph_slot(
-    glyph: Element<'_, WorkspacesMessage>,
+fn glyph_slot<'view>(
+    at_rest: Element<'view, WorkspacesMessage>,
+    engaged: Element<'view, WorkspacesMessage>,
+    press: WorkspacesMessage,
     target: HoverTarget,
     edge: Position,
-) -> Element<'_, WorkspacesMessage> {
-    let unmarked_edge_line = Space::new()
-        .width(ACCENT_STROKE_PX)
-        .height(ACCENT_STROKE_PX)
-        .into();
-    PanelSlot::new(glyph, unmarked_edge_line).hovered(
-        edge,
+) -> Element<'view, WorkspacesMessage> {
+    hoverable(
         NestedMenuOpenTrigger::Hover,
+        panel_button(at_rest, engaged, panel_edge(edge))
+            .on_press(press)
+            .into(),
         target,
         WorkspacesMessage::HoverCard,
     )
@@ -164,15 +167,16 @@ fn order_restore<'view>(
     configured.filter(|configured| {
         configured.order_status_on(workspaces) == ConfiguredOrderStatus::Diverged
     })?;
+    let restore_glyph = |activity: Activity| -> Element<'view, WorkspacesMessage> {
+        IconGlyph::from(Phosphor::ArrowCounterClockwise(activity.weight()))
+            .view(config.theme.font.icon_size_px, secondary_text_color)
+    };
     Some(glyph_slot(
-        glyph_button(
-            Phosphor::ArrowCounterClockwise(Weight::Regular),
-            config.theme.font.icon_size_px,
-            secondary_text_color,
-            WorkspacesMessage::RestoreOrder {
-                output: output.to_owned(),
-            },
-        ),
+        restore_glyph(Activity::On),
+        restore_glyph(Activity::Engaged),
+        WorkspacesMessage::RestoreOrder {
+            output: output.to_owned(),
+        },
         HoverTarget::WorkspaceOrder,
         edge,
     ))

@@ -1,5 +1,8 @@
-use corredo::popovers::{
-    CascadeDirection, CascadeOrientation, NestedMenuAction, NestedMenuPresentation, PopupGrowth,
+use corredo::{
+    popovers::{
+        CascadeDirection, CascadeOrientation, NestedMenuAction, NestedMenuPresentation, PopupGrowth,
+    },
+    transitions::ExpansionState,
 };
 use iced::{
     Event, Point, Settings, Size, mouse,
@@ -10,7 +13,7 @@ use iced_test::{Simulator, simulator::click};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::{IndicatorKey, MenuHandleIndicator, hover_card_surfaces::SWITCH_INTENT},
+    hover_cards::{IndicatorKey, hover_card_surfaces::SWITCH_INTENT},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     shell_theme::indicator_state::{Activity, IndicatorState},
 };
@@ -361,12 +364,7 @@ fn a_pinned_composed_indicator_draws_its_value_on_the_panel() {
         )])),
     );
     let panel_views: Vec<_> = GroupMenuView::new(GroupMenuTopic::Media, &group_menus, [group])
-        .panel_views(
-            &config,
-            Position::Top,
-            MenuHandleIndicator::default(),
-            clock,
-        )
+        .panel_views(&config, Position::Top, ExpansionState::Collapsed, clock)
         .collect();
     assert_eq!(panel_views.len(), 2);
     let mut panel = Simulator::with_size(

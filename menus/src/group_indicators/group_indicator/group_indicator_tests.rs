@@ -1,7 +1,6 @@
 use iced::{
     Point, Settings, Size,
     mouse::{Button, Event as MouseEvent},
-    widget::Space,
 };
 use iced_test::Simulator;
 use sottomano_surfaces::{
@@ -225,7 +224,6 @@ fn events_from_pointing_at_pinned_slider(slider_pointing: SliderPointing) -> Vec
             1.0,
             Clock::real(),
             pinned_slider_target(),
-            Space::new().into(),
             Position::Top,
         ),
     );

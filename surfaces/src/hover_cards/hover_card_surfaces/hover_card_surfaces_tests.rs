@@ -19,7 +19,7 @@ use super::{ExpansionState, HIDE_GRACE, HideDue, HideSchedule, HoverCardHost, Ke
 use crate::{
     background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
     hover_cards::{
-        AnchorVisibility, HoverCardMessage, HoverTarget, PointerPresence, PopupKind, WidgetAnchor,
+        AnchorVisibility, HoverCardMessage, HoverTarget, PopupKind, WidgetAnchor,
         hover_card_surfaces::HoverEffect, hover_card_transition::CardRetention,
         laid_out_anchors::WidgetLiveness,
     },
@@ -322,55 +322,19 @@ fn an_open_menu_switches_on_hovering_another_handle_on_its_output_only() {
 }
 
 #[test]
-fn a_handle_indicator_shows_open_only_on_the_output_of_the_card() {
+fn a_menu_shows_open_only_on_the_output_of_its_card() {
     let host = host_holding_a_menu_open();
     assert_eq!(
-        host.handle_indicator(&workspace_card(), "DP-1")
-            .menu_expansion,
+        host.menu_expansion(&workspace_card(), "DP-1"),
         ExpansionState::Expanded
     );
     assert_eq!(
-        host.handle_indicator(&workspace_card(), "DP-2")
-            .menu_expansion,
+        host.menu_expansion(&workspace_card(), "DP-2"),
         ExpansionState::Collapsed
     );
     assert_eq!(
-        host.handle_indicator(&other_menu_handle(), "DP-1")
-            .menu_expansion,
+        host.menu_expansion(&other_menu_handle(), "DP-1"),
         ExpansionState::Collapsed
-    );
-}
-
-#[test]
-fn a_handle_indicator_follows_the_pointer_and_survives_a_new_layout() {
-    let mut host = HoverCardHost::default();
-    remember(
-        &mut host,
-        "DP-1",
-        widget_at(0.0, NestedMenuOpenTrigger::Press),
-    );
-    host.set_handle_pointing("DP-1", &workspace_card(), PointerPresence::PointedAt);
-    assert_eq!(
-        host.handle_indicator(&workspace_card(), "DP-1").pointing,
-        PointerPresence::PointedAt
-    );
-    assert_eq!(
-        host.handle_indicator(&workspace_card(), "DP-2").pointing,
-        PointerPresence::NotPointedAt
-    );
-    remember(
-        &mut host,
-        "DP-1",
-        widget_at(5.0, NestedMenuOpenTrigger::Press),
-    );
-    assert_eq!(
-        host.handle_indicator(&workspace_card(), "DP-1").pointing,
-        PointerPresence::PointedAt
-    );
-    host.set_handle_pointing("DP-1", &workspace_card(), PointerPresence::NotPointedAt);
-    assert_eq!(
-        host.handle_indicator(&workspace_card(), "DP-1").pointing,
-        PointerPresence::NotPointedAt
     );
 }
 

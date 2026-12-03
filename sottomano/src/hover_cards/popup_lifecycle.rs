@@ -155,8 +155,6 @@ impl DesktopShell {
         let Some(output) = self.surfaces.get(&surface).map(|host| host.output.clone()) else {
             return Task::none();
         };
-        self.hover_card
-            .set_handle_pointing(&output, &target, pointing);
         if pointing == PointerPresence::PointedAt
             && self.hover_card.hover_effect(&target, &output) == HoverEffect::SwitchesMenu
             && let Some(PopupPlacement { parent, .. }) =
@@ -173,11 +171,9 @@ impl DesktopShell {
         position: Position,
         target: HoverTarget,
     ) -> Task<Message> {
-        let Some(output) = self.surfaces.get(&surface).map(|host| host.output.clone()) else {
+        if !self.surfaces.contains_key(&surface) {
             return Task::none();
-        };
-        self.hover_card
-            .set_handle_pointing(&output, &target, PointerPresence::PointedAt);
+        }
         if self.hover_card.menu.target() == Some(&target) {
             return self.dismiss_menu();
         }

@@ -28,7 +28,7 @@ impl ShowcaseState {
                     &self.config,
                     self.group.position(),
                     self.group_menus.presentation.open_trigger,
-                    |target| self.hover_card.handle_indicator(target, SHOWCASE_OUTPUT),
+                    |target| self.hover_card.menu_expansion(target, SHOWCASE_OUTPUT),
                 )
                 .into_iter()
                 .map(|element| element.map(ShowcaseInteraction::from))

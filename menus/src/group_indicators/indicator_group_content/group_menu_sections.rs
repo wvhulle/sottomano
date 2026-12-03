@@ -1,11 +1,8 @@
 use iced::Element;
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{HoverTarget, MenuHandleIndicator},
-};
+use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverTarget};
 use sottomano_toml_config::{Config, screen_edges::Position};
 
-use super::{GroupEvent, IndicatorGroupContent, group_panel_view::fixed_view};
+use super::{GroupEvent, IndicatorGroupContent};
 use crate::group_menus::{
     group_menu_state::{GroupMenuState, GroupMenuTopic, IndicatorPin},
     menu_rows::group_menu_entries::GroupMenuEntry,
@@ -34,14 +31,12 @@ impl<'view> IndicatorGroupContent<'view> {
                 ) else {
                     return None;
                 };
-                Some(fixed_view(
-                    indicator,
-                    HoverTarget::PinnedOnPanel(Box::new(panel_pin)),
-                    indicator.alert_severity(),
-                    MenuHandleIndicator::default(),
+                Some(indicator.view(
                     config,
-                    panel_position,
+                    1.0,
                     clock,
+                    HoverTarget::PinnedOnPanel(Box::new(panel_pin)),
+                    panel_position,
                 ))
             })
             .collect()

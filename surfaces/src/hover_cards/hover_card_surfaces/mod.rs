@@ -11,8 +11,7 @@ use iced_exwlshell::reexport::KeyboardInteractivity;
 use crate::{
     background_runtime::layer_surfaces::{PanelEdge, SurfaceRequest},
     hover_cards::{
-        HoverCardMessage, HoverTarget, MenuHandleIndicator, PointerPresence, PopupKind,
-        WidgetAnchor,
+        HoverCardMessage, HoverTarget, PopupKind, WidgetAnchor,
         hover_card_body::hover_card_source_delivery::HoverCard,
         hover_card_transition::{CardRetention, Departed},
         laid_out_anchors::{AnchorVisibility, LaidOutAnchors, WidgetLiveness},
@@ -165,15 +164,6 @@ impl HoverCardHost {
         })
     }
 
-    pub fn set_handle_pointing(
-        &mut self,
-        output: &str,
-        target: &HoverTarget,
-        pointing: PointerPresence,
-    ) {
-        self.laid_out_anchors.set_pointing(output, target, pointing);
-    }
-
     #[must_use]
     pub fn presence_on(&self, output: &str) -> HoverCardPresence {
         if self.tooltip.presence_on(output) == HoverCardPresence::OnThisOutput
@@ -198,16 +188,13 @@ impl HoverCardHost {
     }
 
     #[must_use]
-    pub fn handle_indicator(&self, target: &HoverTarget, output: &str) -> MenuHandleIndicator {
-        MenuHandleIndicator {
-            pointing: self.laid_out_anchors.handle_pointing(output, target),
-            menu_expansion: if self.menu.target() == Some(target)
-                && self.menu.presence_on(output) == HoverCardPresence::OnThisOutput
-            {
-                ExpansionState::Expanded
-            } else {
-                ExpansionState::Collapsed
-            },
+    pub fn menu_expansion(&self, target: &HoverTarget, output: &str) -> ExpansionState {
+        if self.menu.target() == Some(target)
+            && self.menu.presence_on(output) == HoverCardPresence::OnThisOutput
+        {
+            ExpansionState::Expanded
+        } else {
+            ExpansionState::Collapsed
         }
     }
 

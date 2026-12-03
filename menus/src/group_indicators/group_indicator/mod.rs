@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::{
         ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::ai_usage_spend::usage_quota::Quota;
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
@@ -134,8 +134,6 @@ pub(crate) fn indicator_toast_severity(indicator: &GroupIndicator<'_>) -> Option
 
 #[cfg(test)]
 pub(crate) fn named_test_indicator<'indicator>(name: &'static str) -> GroupIndicator<'indicator> {
-    use sottomano_surfaces::shell_theme::indicator_state::Activity;
-
     GroupIndicator::glyph_only(
         name,
         IconGlyph::default(),
@@ -224,15 +222,28 @@ impl<'view> GroupIndicator<'view> {
         self.with_icon(IndicatorIcon::IconGlyph { glyph, state })
     }
 
+    pub(crate) fn look_face(&self, activity: Activity) -> IndicatorFace {
+        let shown_state = self.face.icon.display_state();
+        IndicatorFace {
+            icon: self.face.icon.clone().in_state(IndicatorState {
+                activity,
+                ..shown_state
+            }),
+            ..self.face.clone()
+        }
+    }
+
     pub(crate) fn handle_view(
         &self,
         config: &'view Config,
         reveal_fraction: f32,
+        activity: Activity,
     ) -> Element<'view, GroupEvent> {
+        let look_face = self.look_face(activity);
         let (badge, value) = match &self.value {
             RowValueControl::IndicatorReadout(readout) => (
                 readout.badge,
-                readout_view(config, &self.face, readout, 1.0),
+                readout_view(config, &look_face, readout, 1.0),
             ),
             RowValueControl::Drawn(value) => (ReadoutBadge::Unbadged, value.view(1.0)),
             RowValueControl::Slider { .. } => (ReadoutBadge::Unbadged, None),
@@ -248,7 +259,7 @@ impl<'view> GroupIndicator<'view> {
             Some(_) | None => Row::new().into(),
         };
         Row::with_children([
-            badged_face_icon(config, &self.face, badge),
+            badged_face_icon(config, &look_face, badge, activity.image_opacity()),
             collapsing_value,
         ])
         .align_y(Alignment::Center)

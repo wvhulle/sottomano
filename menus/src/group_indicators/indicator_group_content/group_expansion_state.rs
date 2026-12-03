@@ -2,14 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use corredo::transitions::ExpansionState;
 use iced::mouse::ScrollDelta;
-use sottomano_surfaces::hover_cards::{MenuHandleIndicator, PointerPresence};
 
 #[derive(Debug, Clone, Copy)]
 pub enum IndicatorGroupExpansionMessage {
     Toggle,
     Expand,
-    CursorEntered,
-    CursorExited,
     Collapse,
     HandleScrolled(ScrollDelta),
 }
@@ -23,7 +20,6 @@ pub enum ExpansionChange {
 #[derive(Default)]
 pub struct IndicatorGroupExpansion {
     pub state: ExpansionState,
-    cursor_pointing: PointerPresence,
 }
 
 pub struct KeyedExpansions<Key> {
@@ -74,14 +70,6 @@ impl<Key: Ord> KeyedExpansions<Key> {
 }
 
 impl IndicatorGroupExpansion {
-    #[must_use]
-    pub fn handle_indicator(&self) -> MenuHandleIndicator {
-        MenuHandleIndicator {
-            pointing: self.cursor_pointing,
-            menu_expansion: self.state,
-        }
-    }
-
     pub fn update(&mut self, msg: IndicatorGroupExpansionMessage) -> ExpansionChange {
         let previous_state = self.state;
         match msg {
@@ -92,12 +80,6 @@ impl IndicatorGroupExpansion {
                 }
             }
             IndicatorGroupExpansionMessage::Expand => self.state = ExpansionState::Expanded,
-            IndicatorGroupExpansionMessage::CursorEntered => {
-                self.cursor_pointing = PointerPresence::PointedAt;
-            }
-            IndicatorGroupExpansionMessage::CursorExited => {
-                self.cursor_pointing = PointerPresence::NotPointedAt;
-            }
             IndicatorGroupExpansionMessage::Collapse => self.state = ExpansionState::Collapsed,
             IndicatorGroupExpansionMessage::HandleScrolled(_) => {}
         }

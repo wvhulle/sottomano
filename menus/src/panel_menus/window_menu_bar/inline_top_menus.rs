@@ -1,19 +1,24 @@
-use corredo::popovers::{MenuEntry, NestedMenuOpenTrigger};
+use corredo::{
+    panel_button::panel_button,
+    popovers::{MenuEntry, NestedMenuOpenTrigger},
+    transitions::ExpansionState,
+};
 use iced::Element;
 use sottomano_surfaces::{
-    hover_cards::{HoverTarget, MenuHandleIndicator},
+    desktop_panels::panel_screen_edge::panel_edge,
+    hover_cards::{HoverTarget, hoverable},
     icon_catalog::drawable_icon_catalog::{DrawableIconSources, IconCatalog},
-    shell_theme::themed_text::panel_text,
+    shell_theme::themed_text::{panel_text, resolved_font_faces},
 };
 use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::{
     MenuLabel, MenuNode,
 };
-use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
+use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{WindowMenuBar, WindowMenuBarInteraction, menu_bar_switch::WindowMenuBarLayout};
 use crate::{
     group_indicators::indicator_group_content::GroupEvent,
-    group_menus::{group_menu_view::panel_menu_handle, menu_node_entries::menu_node_entries},
+    group_menus::menu_node_entries::menu_node_entries,
 };
 
 impl WindowMenuBar {
@@ -58,7 +63,7 @@ impl WindowMenuBar {
         config: &'view Config,
         panel_position: Position,
         open_trigger: NestedMenuOpenTrigger,
-        handle_indicator: impl Fn(&HoverTarget) -> MenuHandleIndicator,
+        menu_expansion: impl Fn(&HoverTarget) -> ExpansionState,
     ) -> Vec<Element<'view, GroupEvent>> {
         self.top_menus()
             .iter()
@@ -67,14 +72,19 @@ impl WindowMenuBar {
                     return None;
                 };
                 let hover_target = HoverTarget::WindowTopMenu(top_menu.id);
-                let top_menu_indicator = handle_indicator(&hover_target);
-                Some(panel_menu_handle(
+                let opened = menu_expansion(&hover_target);
+                let bold_face = resolved_font_faces(&config.theme.font).bold;
+                Some(hoverable(
                     open_trigger,
-                    panel_text(&config.theme.font, top_menu_label).into(),
+                    panel_button(
+                        panel_text(&config.theme.font, top_menu_label),
+                        panel_text(&config.theme.font, top_menu_label).font(bold_face),
+                        panel_edge(panel_position),
+                    )
+                    .opened(opened)
+                    .into(),
                     hover_target,
-                    Severity::Normal,
-                    top_menu_indicator,
-                    panel_position,
+                    GroupEvent::from,
                 ))
             })
             .collect()

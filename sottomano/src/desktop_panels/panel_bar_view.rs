@@ -103,7 +103,7 @@ impl DesktopShell {
                         config,
                         position,
                         self.panel_contents.group_menus.presentation.open_trigger,
-                        |target| self.hover_card.handle_indicator(target, output),
+                        |target| self.hover_card.menu_expansion(target, output),
                     )
                     .into_iter()
                     .map(|element| element.map(ShellInteraction::from))
@@ -126,7 +126,7 @@ impl DesktopShell {
                     config,
                     position,
                     self.hover_card
-                        .handle_indicator(&HoverTarget::GroupMenu(topic), output),
+                        .menu_expansion(&HoverTarget::GroupMenu(topic), output),
                     self.clock,
                 )
                 .map(|element| element.map(ShellInteraction::from))

@@ -64,7 +64,7 @@ impl ShowcaseState {
                     &self.config,
                     self.group.position(),
                     self.hover_card
-                        .handle_indicator(&HoverTarget::GroupMenu(kind), SHOWCASE_OUTPUT),
+                        .menu_expansion(&HoverTarget::GroupMenu(kind), SHOWCASE_OUTPUT),
                     self.clock,
                 )
                 .map(|element| element.map(ShowcaseInteraction::from))

@@ -1,28 +1,24 @@
 use corredo::{
-    gauges::activity_line,
     orientation::Axis,
+    panel_button::panel_button,
     popovers::NestedMenuOpenTrigger,
-    press_actions::flat_button,
-    theming::{primary_color, secondary_text_color, text_color},
-    transitions::{ExpansionState, expand_transition, reveal},
+    theming::secondary_text_color,
+    transitions::{expand_transition, reveal},
 };
 use iced::{
-    Alignment, Element, Length, Padding,
-    widget::{Row, Space, button, container, mouse_area},
+    Alignment, Element, Padding,
+    widget::{Row, container, mouse_area},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    desktop_panels::panel_slot::PanelSlot,
+    desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{HoverTarget, MenuHandleIndicator, PanelPinOrigin, PointerPresence},
+    hover_cards::{HoverTarget, PanelPinOrigin, hoverable},
     indicator_group_identity::IndicatorGroupIdentity,
-    shell_theme::{
-        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
-        stroke_metrics::ACCENT_STROKE_PX,
-    },
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
@@ -46,7 +42,6 @@ impl<'view> IndicatorGroupContent<'view> {
         {
             return content.nothing_listed_handle(config, panel_position);
         }
-        let highest_alert_severity = content.listing.highest_alert_severity();
         let IndicatorGroupContent {
             group_identity,
             group_title: _,
@@ -61,24 +56,20 @@ impl<'view> IndicatorGroupContent<'view> {
         let handle_target = handle_hover_target(panel_pin, &group_identity);
         let expansion_event = move |message| GroupEvent::Interaction(on_expansion(message));
         let toggle = expansion_event(IndicatorGroupExpansionMessage::Toggle);
-        let on_enter = expansion_event(IndicatorGroupExpansionMessage::CursorEntered);
-        let on_exit = expansion_event(IndicatorGroupExpansionMessage::CursorExited);
-        let handle_indicator = expansion.handle_indicator();
+        let resting_activity = headline_indicator.face.icon.display_state().activity;
+        let expansion_state = expansion.state;
         let expansion_duration = config.indicator_group_layout.expansion_duration;
-        let animated = expand_transition(expansion.state, expansion_duration, move |reveal| {
-            let handle: Element<'view, GroupEvent> =
-                button(headline_indicator.handle_view(config, reveal))
-                    .padding(0)
-                    .style(flat_button(text_color))
-                    .on_press(toggle.clone())
-                    .into();
-            let handle = PanelSlot::new(
-                handle,
-                edge_indicator(highest_alert_severity, handle_indicator, reveal),
-            )
-            .hovered(
-                panel_position,
+        expand_transition(expansion_state, expansion_duration, move |reveal| {
+            let handle = hoverable(
                 NestedMenuOpenTrigger::Hover,
+                panel_button(
+                    headline_indicator.handle_view(config, reveal, resting_activity),
+                    headline_indicator.handle_view(config, reveal, Activity::Engaged),
+                    panel_edge(panel_position),
+                )
+                .opened(expansion_state)
+                .on_press(toggle.clone())
+                .into(),
                 handle_target.clone(),
                 GroupEvent::from,
             );
@@ -110,11 +101,7 @@ impl<'view> IndicatorGroupContent<'view> {
                     )
                 }))
                 .into()
-        });
-        mouse_area(animated)
-            .on_enter(on_enter)
-            .on_exit(on_exit)
-            .into()
+        })
     }
     fn nothing_listed_handle(
         self,
@@ -127,27 +114,30 @@ impl<'view> IndicatorGroupContent<'view> {
             panel_pin,
             ..
         } = self;
-        let nothing_listed_marker = IconGlyph::from(Phosphor::Empty(Weight::Regular))
-            .view(config.theme.font.icon_size_px, secondary_text_color);
-        let dimmed_handle = Row::with_children([
-            headline_indicator
-                .in_state(IndicatorState {
-                    activity: Activity::Off,
-                    severity: Severity::Normal,
-                })
-                .handle_view(config, 0.0),
-            nothing_listed_marker,
-        ])
-        .spacing(config.theme.spacing.item_gap)
-        .align_y(Alignment::Center)
-        .into();
-        PanelSlot::new(
-            dimmed_handle,
-            edge_indicator(Severity::Normal, MenuHandleIndicator::default(), 0.0),
-        )
-        .hovered(
-            panel_position,
+        let dimmed_headline = headline_indicator.in_state(IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal,
+        });
+        let dimmed_handle = |nothing_listed_marker: Element<'view, GroupEvent>| {
+            Row::with_children([
+                dimmed_headline.handle_view(config, 0.0, Activity::Off),
+                nothing_listed_marker,
+            ])
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+        };
+        let marker_view = || {
+            IconGlyph::from(Phosphor::Empty(Weight::Regular))
+                .view(config.theme.font.icon_size_px, secondary_text_color)
+        };
+        hoverable(
             NestedMenuOpenTrigger::Hover,
+            panel_button(
+                dimmed_handle(marker_view()),
+                dimmed_handle(marker_view()),
+                panel_edge(panel_position),
+            )
+            .into(),
             handle_hover_target(panel_pin, &group_identity),
             GroupEvent::from,
         )
@@ -161,75 +151,6 @@ fn handle_hover_target(
     match panel_pin {
         PanelPinOrigin::Pinned(panel_pin) => HoverTarget::PinnedOnPanel(panel_pin),
         PanelPinOrigin::Unpinned => HoverTarget::GroupHeadline(Box::new(group_identity.clone())),
-    }
-}
-
-pub(crate) fn fixed_view<'view>(
-    indicator: &GroupIndicator<'view>,
-    hover_target: HoverTarget,
-    highest_alert_severity: Severity,
-    handle_indicator: MenuHandleIndicator,
-    config: &'view Config,
-    panel_position: Position,
-    clock: Clock,
-) -> Element<'view, GroupEvent> {
-    let edge_indicator_view = edge_indicator(
-        highest_alert_severity,
-        handle_indicator,
-        handle_indicator.settled_reveal(),
-    );
-    indicator.view(
-        config,
-        1.0,
-        clock,
-        hover_target,
-        edge_indicator_view,
-        panel_position,
-    )
-}
-
-pub(crate) fn edge_indicator<'view, Message: 'view>(
-    highest_alert_severity: Severity,
-    handle: MenuHandleIndicator,
-    reveal: f32,
-) -> Element<'view, Message> {
-    let thickness = ACCENT_STROKE_PX;
-    let base = match handle.pointing {
-        PointerPresence::PointedAt => 0.5,
-        PointerPresence::NotPointedAt => 0.2,
-    };
-    let revealing_opacity = base + (1.0 - base) * reveal;
-    match highest_alert_severity {
-        Severity::Quiet | Severity::Normal if handle.menu_expansion == ExpansionState::Expanded => {
-            activity_line(
-                Axis::Horizontal,
-                primary_color,
-                revealing_opacity,
-                thickness,
-            )
-        }
-        Severity::Quiet | Severity::Normal if handle.pointing == PointerPresence::PointedAt => {
-            activity_line(Axis::Horizontal, secondary_text_color, 1.0, thickness)
-        }
-        Severity::Quiet | Severity::Normal => Space::new()
-            .width(Length::Fill)
-            .height(Length::Fixed(thickness))
-            .into(),
-        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => {
-            let tint = IndicatorStateTint {
-                state: IndicatorState {
-                    activity: Activity::On,
-                    severity,
-                },
-                opacity: revealing_opacity,
-            };
-            activity_line(
-                Axis::Horizontal,
-                move |theme| tint.color(theme),
-                1.0,
-                thickness,
-            )
-        }
     }
 }
 
@@ -247,11 +168,6 @@ fn indicators_row<'rows, 'view: 'rows>(
             reveal,
             clock,
             HoverTarget::Indicator(indicator.indicator_key(group_identity)),
-            edge_indicator(
-                indicator.alert_severity(),
-                MenuHandleIndicator::default(),
-                reveal,
-            ),
             panel_position,
         )
     }))

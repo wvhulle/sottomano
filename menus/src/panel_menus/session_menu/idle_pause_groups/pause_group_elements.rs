@@ -68,7 +68,7 @@ fn headline_rank(state: IndicatorState) -> u8 {
         Severity::Warning => 1,
         Severity::Quiet | Severity::Normal | Severity::Good => match state.activity {
             Activity::Pending => 1,
-            Activity::Off | Activity::On => 0,
+            Activity::Off | Activity::On | Activity::Engaged => 0,
         },
     }
 }
