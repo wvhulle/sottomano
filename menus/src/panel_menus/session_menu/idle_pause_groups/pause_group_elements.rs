@@ -63,7 +63,11 @@ fn headline_rank(state: IndicatorState) -> u8 {
     match state {
         IndicatorState::Critical | IndicatorState::Failed => 2,
         IndicatorState::Warning | IndicatorState::Pending => 1,
-        IndicatorState::Idle | IndicatorState::Off | IndicatorState::On | IndicatorState::Live => 0,
+        IndicatorState::Idle
+        | IndicatorState::Off
+        | IndicatorState::On
+        | IndicatorState::Live
+        | IndicatorState::Good => 0,
     }
 }
 

@@ -177,3 +177,34 @@ fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
             .all(|indicator| indicator.face.icon.display_state() == IndicatorState::Critical)
     );
 }
+
+#[test]
+fn a_good_indicator_turns_its_idle_headline_good() {
+    let expansion = IndicatorGroupExpansion::default();
+    let shown_group = group_showing(&expansion, IndicatorState::Good).alerts_shown();
+    assert_eq!(shown_group.listing.highest_alert_severity(), Severity::Good);
+    assert_eq!(
+        shown_group.headline_indicator.face.icon.display_state(),
+        IndicatorState::Good
+    );
+}
+
+#[test]
+fn a_warning_outranks_a_good_indicator_in_the_headline() {
+    let expansion = IndicatorGroupExpansion::default();
+    let shown_group = IndicatorGroupContent::expandable(
+        IndicatorGroupFamily::Weather,
+        shown_state_indicator(IndicatorState::Idle),
+        &expansion,
+        ClockInteraction::Expansion,
+        IndicatorListing::Listed(Vec::from([
+            shown_state_indicator(IndicatorState::Good),
+            shown_state_indicator(IndicatorState::Warning),
+        ])),
+    )
+    .alerts_shown();
+    assert_eq!(
+        shown_group.headline_indicator.face.icon.display_state(),
+        IndicatorState::Warning
+    );
+}

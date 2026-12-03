@@ -1,5 +1,5 @@
 use corredo::theming::{
-    danger_color, primary_color, secondary_text_color, text_color, warning_color,
+    danger_color, primary_color, secondary_text_color, success_color, text_color, warning_color,
 };
 use iced::{Color, Theme, widget::text};
 use sottomano_system_readings::{
@@ -21,6 +21,7 @@ pub enum IndicatorState {
     Warning,
     On,
     Live,
+    Good,
     Critical,
 }
 
@@ -33,7 +34,10 @@ impl IndicatorState {
             IndicatorState::Pending => Weight::Duotone,
             IndicatorState::Idle => Weight::Regular,
             IndicatorState::Warning => Weight::Bold,
-            IndicatorState::On | IndicatorState::Live | IndicatorState::Critical => Weight::Fill,
+            IndicatorState::On
+            | IndicatorState::Live
+            | IndicatorState::Good
+            | IndicatorState::Critical => Weight::Fill,
         }
     }
 
@@ -44,6 +48,7 @@ impl IndicatorState {
             IndicatorState::Off => secondary_text_color(theme),
             IndicatorState::Idle | IndicatorState::On => text_color(theme),
             IndicatorState::Live => primary_color(theme),
+            IndicatorState::Good => success_color(theme),
             IndicatorState::Pending | IndicatorState::Warning => warning_color(theme),
         }
     }
@@ -55,6 +60,7 @@ impl IndicatorState {
             IndicatorState::Off => text::secondary,
             IndicatorState::Idle | IndicatorState::On => text::base,
             IndicatorState::Live => text::primary,
+            IndicatorState::Good => text::success,
             IndicatorState::Pending | IndicatorState::Warning => text::warning,
         }
     }
@@ -64,6 +70,7 @@ impl IndicatorState {
         match self {
             IndicatorState::Failed | IndicatorState::Critical => Severity::Critical,
             IndicatorState::Warning => Severity::Warning,
+            IndicatorState::Good => Severity::Good,
             IndicatorState::Off
             | IndicatorState::Idle
             | IndicatorState::Pending
@@ -152,6 +159,7 @@ impl From<Severity> for IndicatorState {
         match severity {
             Severity::Quiet => IndicatorState::Off,
             Severity::Normal => IndicatorState::Idle,
+            Severity::Good => IndicatorState::Good,
             Severity::Warning => IndicatorState::Warning,
             Severity::Critical => IndicatorState::Critical,
         }
@@ -176,6 +184,7 @@ mod tests {
             secondary_text_color(&theme)
         );
         assert_eq!(IndicatorState::Live.color(&theme), primary_color(&theme));
+        assert_eq!(IndicatorState::Good.color(&theme), success_color(&theme));
     }
 
     #[test]
@@ -186,6 +195,7 @@ mod tests {
             IndicatorState::Off,
             IndicatorState::Idle,
             IndicatorState::Live,
+            IndicatorState::Good,
             IndicatorState::Warning,
         ]
         .into_iter()

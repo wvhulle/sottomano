@@ -122,7 +122,7 @@ impl ToastLifetimeConfig {
     pub fn default_timeout_for(&self, severity: Severity) -> Option<Duration> {
         let configured = match severity {
             Severity::Quiet => self.quiet_severity_timeout,
-            Severity::Normal | Severity::Warning => self.normal_severity_timeout,
+            Severity::Normal | Severity::Good | Severity::Warning => self.normal_severity_timeout,
             Severity::Critical => self.critical_severity_timeout,
         };
         (!configured.is_zero()).then_some(configured)

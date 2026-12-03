@@ -97,3 +97,8 @@ fn mapping_messages_keeps_the_body_message_and_the_action_buttons() {
     assert_eq!(alert.action_buttons[1].on_button_pressed, 20);
     assert_eq!(alert.toast_notification_data(7).actions[0].label, "first");
 }
+
+#[test]
+fn a_good_indicator_never_raises_a_state_toast() {
+    assert!(alert_for(IndicatorState::Good, notifying_from(Severity::Quiet)).is_none());
+}

@@ -159,8 +159,18 @@ pub fn state_alert_severity(state: IndicatorState, state_toast: &StateToast) -> 
     let StateToast::NotifyFromSeverity(severity_toast) = state_toast else {
         return None;
     };
-    let severity = state.severity();
-    (severity > Severity::Normal && severity >= severity_toast.minimum_severity).then_some(severity)
+    match state.severity() {
+        alert_severity @ (Severity::Warning | Severity::Critical)
+            if alert_severity >= severity_toast.minimum_severity =>
+        {
+            Some(alert_severity)
+        }
+        Severity::Quiet
+        | Severity::Normal
+        | Severity::Good
+        | Severity::Warning
+        | Severity::Critical => None,
+    }
 }
 
 fn alerting_quota_severity(quota: &Quota) -> Option<Severity> {

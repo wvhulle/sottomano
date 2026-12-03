@@ -28,7 +28,7 @@ impl RankedActivations {
     pub fn slow_count(&self) -> usize {
         self.slowest_first
             .iter()
-            .filter(|activation| activation.severity > Severity::Normal)
+            .filter(|activation| activation.severity >= Severity::Warning)
             .count()
     }
 }

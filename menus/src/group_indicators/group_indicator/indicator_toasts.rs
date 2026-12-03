@@ -138,9 +138,11 @@ impl<'view> GroupIndicator<'view> {
             {
                 AlertPromotion::Promoted
             }
-            Severity::Quiet | Severity::Normal | Severity::Warning | Severity::Critical => {
-                AlertPromotion::Unpromoted
-            }
+            Severity::Quiet
+            | Severity::Normal
+            | Severity::Good
+            | Severity::Warning
+            | Severity::Critical => AlertPromotion::Unpromoted,
         }
     }
 }

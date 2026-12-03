@@ -63,7 +63,7 @@ impl ChargerConnection {
     #[must_use]
     pub fn indicator_state(self, unplugged_state: IndicatorState) -> IndicatorState {
         if self.feeds_from_charger() {
-            IndicatorState::Live
+            IndicatorState::Good
         } else {
             unplugged_state
         }
@@ -115,14 +115,14 @@ mod tests {
     }
 
     #[test]
-    fn plugged_in_battery_is_tinted_live() {
+    fn plugged_in_battery_is_good() {
         assert_eq!(
             ChargerConnection::Charging.indicator_state(IndicatorState::Critical),
-            IndicatorState::Live
+            IndicatorState::Good
         );
         assert_eq!(
             ChargerConnection::PluggedIdle.indicator_state(IndicatorState::Idle),
-            IndicatorState::Live
+            IndicatorState::Good
         );
         assert_eq!(
             ChargerConnection::Unplugged.indicator_state(IndicatorState::Warning),

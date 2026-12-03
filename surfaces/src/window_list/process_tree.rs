@@ -114,7 +114,7 @@ fn severity_tint(
 ) -> impl Fn(&Theme) -> Color + Copy + 'static {
     move |theme| match level {
         Severity::Quiet | Severity::Normal => calm(theme),
-        severity @ (Severity::Warning | Severity::Critical) => {
+        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => {
             IndicatorState::from(severity).color(theme)
         }
     }

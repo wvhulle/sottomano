@@ -42,7 +42,7 @@ fn near_exhaustion(growth: &MemoryGrowth) -> Option<Duration> {
         MemoryUsageTrend::Rising {
             exhaustion: ExhaustionProjection::FullWithin(remaining),
             ..
-        } if growth.filling_severity > Severity::Normal => Some(remaining),
+        } if growth.filling_severity >= Severity::Warning => Some(remaining),
         MemoryUsageTrend::Steady | MemoryUsageTrend::Rising { .. } => None,
     }
 }

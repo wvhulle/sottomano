@@ -74,7 +74,7 @@ fn urgency_sounds(data: &NotificationData) -> &'static [&'static str] {
         Severity::Critical => &["dialog-warning", "window-attention"],
         Severity::Warning => &["dialog-warning"],
         Severity::Normal if !data.actions.is_empty() => &["window-question"],
-        Severity::Normal => &["message"],
+        Severity::Normal | Severity::Good => &["message"],
         Severity::Quiet => &["dialog-information"],
     }
 }

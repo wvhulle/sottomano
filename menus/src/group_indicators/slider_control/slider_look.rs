@@ -9,7 +9,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 fn accent_for_level(level: Severity, normal: fn(&Theme) -> Color) -> Box<dyn Fn(&Theme) -> Color> {
     Box::new(move |theme| match level {
         Severity::Quiet | Severity::Normal => normal(theme),
-        severity @ (Severity::Warning | Severity::Critical) => {
+        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => {
             IndicatorState::from(severity).color(theme)
         }
     })

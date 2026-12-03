@@ -212,7 +212,7 @@ pub(crate) fn edge_indicator<'view, Message: 'view>(
             .width(Length::Fill)
             .height(Length::Fixed(thickness))
             .into(),
-        severity @ (Severity::Warning | Severity::Critical) => {
+        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => {
             let tint = IndicatorStateTint {
                 state: IndicatorState::from(severity),
                 opacity: revealing_opacity,

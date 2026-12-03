@@ -310,7 +310,8 @@ impl BatteryTime {
             | IndicatorState::Pending
             | IndicatorState::Warning
             | IndicatorState::On
-            | IndicatorState::Live => &sounds.low,
+            | IndicatorState::Live
+            | IndicatorState::Good => &sounds.low,
         };
         GroupIndicator::glyph_only(TIME_LEFT_INDICATOR_NAME, self.glyph(), self.display_state())
             .with_readout(IndicatorReadout {
