@@ -25,7 +25,7 @@ pub fn probe_window_severity(window: &ProbeWindow) -> Severity {
         Some(round_trip) if round_trip >= CRITICAL_ROUND_TRIP => Severity::Critical,
         Some(round_trip) if round_trip >= WARNING_ROUND_TRIP => Severity::Warning,
         Some(_) => Severity::Normal,
-        None if window.outcomes.is_empty() => Severity::Low,
+        None if window.outcomes.is_empty() => Severity::Quiet,
         None => Severity::Critical,
     };
     let loss_level = if loss_percent >= CRITICAL_LOSS_PERCENT {
@@ -33,7 +33,7 @@ pub fn probe_window_severity(window: &ProbeWindow) -> Severity {
     } else if loss_percent >= WARNING_LOSS_PERCENT {
         Severity::Warning
     } else {
-        Severity::Low
+        Severity::Quiet
     };
     round_trip_level.max(loss_level)
 }

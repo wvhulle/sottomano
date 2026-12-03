@@ -75,7 +75,7 @@ fn urgency_sounds(data: &NotificationData) -> &'static [&'static str] {
         Severity::Warning => &["dialog-warning"],
         Severity::Normal if !data.actions.is_empty() => &["window-question"],
         Severity::Normal => &["message"],
-        Severity::Low => &["dialog-information"],
+        Severity::Quiet => &["dialog-information"],
     }
 }
 
@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn unmapped_notifications_follow_their_urgency() {
         assert_eq!(
-            first_sound(&notification("x-app", Severity::Low)),
+            first_sound(&notification("x-app", Severity::Quiet)),
             "dialog-information"
         );
         assert_eq!(

@@ -150,7 +150,7 @@ impl IndicatorStateTint {
 impl From<Severity> for IndicatorState {
     fn from(severity: Severity) -> Self {
         match severity {
-            Severity::Low => IndicatorState::Off,
+            Severity::Quiet => IndicatorState::Off,
             Severity::Normal => IndicatorState::Idle,
             Severity::Warning => IndicatorState::Warning,
             Severity::Critical => IndicatorState::Critical,

@@ -98,7 +98,7 @@ fn task_severity(task: &OpenTask, now: DateTime<Local>) -> Severity {
         TaskDueStatus::Overdue => Severity::Critical,
         TaskDueStatus::NotYetDue => match task.priority.band() {
             Some(PriorityBand::High) => Severity::Warning,
-            Some(PriorityBand::Low) => Severity::Low,
+            Some(PriorityBand::Low) => Severity::Quiet,
             Some(PriorityBand::Medium) | None => Severity::Normal,
         },
     }

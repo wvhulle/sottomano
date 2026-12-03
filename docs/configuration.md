@@ -287,7 +287,7 @@ sound_theme = "ocean"
 fallback_corner = "bottom-right"
 
 [notification_toasts.lifetime]
-low_severity_timeout = "12s"
+quiet_severity_timeout = "12s"
 normal_severity_timeout = "20s"
 critical_severity_timeout = "0s"
 

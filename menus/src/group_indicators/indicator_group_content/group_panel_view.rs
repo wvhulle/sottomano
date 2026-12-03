@@ -197,7 +197,7 @@ pub(crate) fn edge_indicator<'view, Message: 'view>(
     };
     let revealing_opacity = base + (1.0 - base) * reveal;
     match highest_alert_severity {
-        Severity::Low | Severity::Normal if handle.menu_expansion == ExpansionState::Expanded => {
+        Severity::Quiet | Severity::Normal if handle.menu_expansion == ExpansionState::Expanded => {
             activity_line(
                 Axis::Horizontal,
                 primary_color,
@@ -205,10 +205,10 @@ pub(crate) fn edge_indicator<'view, Message: 'view>(
                 thickness,
             )
         }
-        Severity::Low | Severity::Normal if handle.pointing == PointerPresence::PointedAt => {
+        Severity::Quiet | Severity::Normal if handle.pointing == PointerPresence::PointedAt => {
             activity_line(Axis::Horizontal, secondary_text_color, 1.0, thickness)
         }
-        Severity::Low | Severity::Normal => Space::new()
+        Severity::Quiet | Severity::Normal => Space::new()
             .width(Length::Fill)
             .height(Length::Fixed(thickness))
             .into(),

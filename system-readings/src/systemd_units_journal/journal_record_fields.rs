@@ -179,7 +179,7 @@ impl JournalPriority {
             }
             JournalPriority::Error | JournalPriority::Warning => Severity::Warning,
             JournalPriority::Notice => Severity::Normal,
-            JournalPriority::Info | JournalPriority::Debug => Severity::Low,
+            JournalPriority::Info | JournalPriority::Debug => Severity::Quiet,
         }
     }
 
@@ -329,7 +329,7 @@ mod tests {
                 Some(Severity::Warning),
                 Some(Severity::Warning),
                 Some(Severity::Normal),
-                Some(Severity::Low),
+                Some(Severity::Quiet),
                 None,
                 None
             ]

@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn kernel_log_hidden_until_an_entry_reaches_warning() {
         assert_eq!(
-            kernel_log_panel_visibility(&kernel_occurrences_at(&[Severity::Normal, Severity::Low])),
+            kernel_log_panel_visibility(&kernel_occurrences_at(&[Severity::Normal, Severity::Quiet])),
             PanelVisibility::Hidden
         );
         assert_eq!(

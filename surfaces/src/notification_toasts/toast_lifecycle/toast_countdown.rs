@@ -101,7 +101,7 @@ mod tests {
 
     fn config() -> ToastLifetimeConfig {
         ToastLifetimeConfig {
-            low_severity_timeout: Duration::from_secs(8),
+            quiet_severity_timeout: Duration::from_secs(8),
             normal_severity_timeout: Duration::from_secs(12),
             critical_severity_timeout: Duration::ZERO,
         }
@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn explicit_zero_never_expires() {
-        for severity in [Severity::Low, Severity::Normal, Severity::Critical] {
+        for severity in [Severity::Quiet, Severity::Normal, Severity::Critical] {
             assert_eq!(
                 lifetime(ExpireTimeout::Never, severity, &config()),
                 ToastLifetime::Unlimited
@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn explicit_timeout_wins_over_severity_default() {
         let requested = Duration::from_millis(4_000);
-        for severity in [Severity::Low, Severity::Normal, Severity::Critical] {
+        for severity in [Severity::Quiet, Severity::Normal, Severity::Critical] {
             assert_eq!(
                 lifetime(ExpireTimeout::After(requested), severity, &config()),
                 ToastLifetime::Limited(requested)
@@ -132,7 +132,7 @@ mod tests {
     fn server_default_follows_severity() {
         let config = config();
         assert_eq!(
-            lifetime(ExpireTimeout::ServerDefault, Severity::Low, &config),
+            lifetime(ExpireTimeout::ServerDefault, Severity::Quiet, &config),
             ToastLifetime::Limited(Duration::from_secs(8))
         );
         assert_eq!(

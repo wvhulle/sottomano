@@ -100,7 +100,7 @@ impl Default for ToastPlacementConfig {
 #[allow(clippy::struct_field_names)]
 pub struct ToastLifetimeConfig {
     #[serde(with = "crate::friendly_duration")]
-    pub low_severity_timeout: Duration,
+    pub quiet_severity_timeout: Duration,
     #[serde(with = "crate::friendly_duration")]
     pub normal_severity_timeout: Duration,
     #[serde(with = "crate::friendly_duration")]
@@ -110,7 +110,7 @@ pub struct ToastLifetimeConfig {
 impl Default for ToastLifetimeConfig {
     fn default() -> Self {
         Self {
-            low_severity_timeout: Duration::from_secs(12),
+            quiet_severity_timeout: Duration::from_secs(12),
             normal_severity_timeout: Duration::from_secs(20),
             critical_severity_timeout: Duration::ZERO,
         }
@@ -121,7 +121,7 @@ impl ToastLifetimeConfig {
     #[must_use]
     pub fn default_timeout_for(&self, severity: Severity) -> Option<Duration> {
         let configured = match severity {
-            Severity::Low => self.low_severity_timeout,
+            Severity::Quiet => self.quiet_severity_timeout,
             Severity::Normal | Severity::Warning => self.normal_severity_timeout,
             Severity::Critical => self.critical_severity_timeout,
         };

@@ -69,7 +69,7 @@ impl<Message> ChangeToastRequest<Message> {
             app_name: NotifyingAppName::Unnamed,
             body: NotificationBody::from(&self.change.body),
             progress: NotificationProgress::Measured(self.change.fill),
-            severity: Severity::Low,
+            severity: Severity::Quiet,
             sound_request: SoundRequest::Suppressed,
             expire_timeout: ExpireTimeout::After(LEVEL_TOAST_LIFETIME),
             ..NotificationData::shell_notification(toast_id, self.change.summary_text)

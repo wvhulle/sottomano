@@ -42,7 +42,7 @@ struct FamilyShades {
 
 fn family_shades(palette: &Extended, severity: Severity) -> FamilyShades {
     match severity {
-        Severity::Low => FamilyShades {
+        Severity::Quiet => FamilyShades {
             weak: palette.secondary.weak,
             base: palette.secondary.base,
             strong: palette.secondary.strong,

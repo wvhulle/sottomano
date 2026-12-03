@@ -30,7 +30,7 @@ pub(super) fn parse_actions(actions: &[String]) -> Vec<NotifAction> {
 
 pub(super) fn parse_urgency(hints: &HashMap<String, OwnedValue>) -> Severity {
     match prop::<u8>(hints, "urgency") {
-        Some(0) => Severity::Low,
+        Some(0) => Severity::Quiet,
         Some(2) => Severity::Critical,
         _ => Severity::Normal,
     }
