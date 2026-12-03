@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -39,8 +39,14 @@ pub(crate) fn strict_budget_panel_visibility(budget: &OpenRouterStrictBudget) ->
 
 pub(crate) fn strict_budget_indicator(budget: &OpenRouterStrictBudget) -> GroupIndicator<'_> {
     let state = match budget.credit_standing() {
-        CreditStanding::Exhausted => IndicatorState::Critical,
-        CreditStanding::Remaining => IndicatorState::Idle,
+        CreditStanding::Exhausted => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Critical,
+        },
+        CreditStanding::Remaining => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     };
     GroupIndicator::glyph_only(
         OpenRouterStrictBudget::NAME,

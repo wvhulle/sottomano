@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use sottomano_surfaces::shell_theme::indicator_state::IndicatorState;
+use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
 use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction,
     inhibit_reason_text::InhibitReason,
@@ -11,6 +11,7 @@ use sottomano_system_readings::login_session_presence::{
     },
     screensaver_bus_idle_inhibitors::IdleInhibitor,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{
     BlockerCause, HolderProcess, HolderProcessIdentity, IdleActionBlocking, PauseBlocker,
@@ -144,7 +145,13 @@ fn a_sleep_lock_raises_standby_but_only_lists_under_hibernate() {
     let blockers = obstacle_blockers(&obstacles, TimerArming::Unarmed);
     let rising: Vec<IdleAction> = blockers
         .iter()
-        .filter(|blocker| blocker.display_state() == IndicatorState::Critical)
+        .filter(|blocker| {
+            blocker.display_state()
+                == IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Critical,
+                }
+        })
         .map(|blocker| blocker.pause)
         .collect();
     assert_eq!(rising, vec![IdleAction::Sleep]);

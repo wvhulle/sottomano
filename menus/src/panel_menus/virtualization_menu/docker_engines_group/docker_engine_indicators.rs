@@ -4,12 +4,13 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     docker_container_engine::{DockerContainerListing, DockerEngineSocket},
     podman_container_engine::libpod_running_containers::EngineReadError,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -31,7 +32,10 @@ impl<'view> UnreadableEngineIndicator<'view> {
         GroupIndicator::glyph_only(
             self.engine.owner.to_string(),
             Phosphor::Package(Weight::Regular).into(),
-            IndicatorState::Failed,
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(engine_failure_label(self.read_failure).to_owned()),

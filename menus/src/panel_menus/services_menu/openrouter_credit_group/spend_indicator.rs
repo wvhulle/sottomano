@@ -6,6 +6,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -44,11 +45,12 @@ pub(crate) fn spend_indicator(spend: &OpenRouterSpend, clock: Clock) -> GroupInd
         ReadoutLabel::Unlabeled
     };
     let quotas = spend.quotas(clock.utc());
-    let state = Quota::worst_severity(&quotas)
-        .map_or(spend.daily_severity(), |monthly| {
+    let state = IndicatorState {
+        activity: Activity::On,
+        severity: Quota::worst_severity(&quotas).map_or(spend.daily_severity(), |monthly| {
             monthly.max(spend.daily_severity())
-        })
-        .into();
+        }),
+    };
     GroupIndicator::glyph_only(
         OpenRouterSpend::NAME,
         Phosphor::Coins(Weight::Regular).into(),

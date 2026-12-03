@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::{
     microvm_guests::press_guest_power_button, sink_write_errors::GuestPowerError,
@@ -25,6 +25,7 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
+use sottomano_toml_config::severity::Severity;
 
 use self::microvm_guest_indicators::{
     MicrovmGuestIndicator, MicrovmGuestListingIndicator, MicrovmUnitIndicator,
@@ -358,9 +359,15 @@ impl MicrovmGuestsGroup {
             .get()
             .is_some_and(|probe| probe.running_count > 0)
         {
-            IndicatorState::On
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         } else {
-            IndicatorState::Off
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            }
         }
     }
 }

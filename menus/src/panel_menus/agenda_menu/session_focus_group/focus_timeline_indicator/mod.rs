@@ -13,7 +13,10 @@ impl SessionFocusGroup {
         GroupIndicator::glyph_only(
             "Timeline",
             Phosphor::ChartBar(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_label(ReadoutLabel::Labeled(
             self.focus_timeline(config)
@@ -36,7 +39,10 @@ impl SessionFocusGroup {
                 BreakLog { accounting }.focus_settings(),
             ]
         }))
-        .in_state(severity.into())
+        .in_state(IndicatorState {
+            activity: Activity::On,
+            severity,
+        })
         .with_state_toast(long_session_toast)
         .ongoing_toast_action_buttons(break_action_buttons())
     }
@@ -68,12 +74,15 @@ use sottomano_surfaces::{
     localized_text::{
         localized_durations::duration_text, localized_timeline_text::LocalizedTimelineText,
     },
-    shell_theme::{indicator_state::IndicatorState, themed_text::resolved_text_face},
+    shell_theme::{
+        indicator_state::{Activity, IndicatorState},
+        themed_text::resolved_text_face,
+    },
 };
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, BreakCause, FocusRun, FocusUnit, Interval, LAST_DAY, ScreenRun, TakenBreak,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use self::break_log::BreakLog;
 use super::{SessionFocusGroup, break_action_buttons, focus_session_indicator::FocusSession};

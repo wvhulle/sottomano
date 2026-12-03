@@ -8,9 +8,9 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::IndicatorGroupFamily,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     QuietScheduleGroup, QuietScheduleMessage, QuietSlider,
@@ -59,7 +59,10 @@ impl QuietScheduleGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::QuietSchedule.title(),
                 self.face_icon().into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             QuietScheduleMessage::Expansion,

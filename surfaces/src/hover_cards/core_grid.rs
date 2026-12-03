@@ -12,7 +12,7 @@ use crate::{
         hover_card_body::hover_card_figure_payloads::{PhysicalCoreCells, ThreadCell},
     },
     shell_theme::{
-        indicator_state::IndicatorState,
+        indicator_state::{Activity, IndicatorState},
         stroke_metrics::{OUTLINE_WIDTH_PX, SMALL_CORNER_RADIUS_PX},
     },
 };
@@ -59,7 +59,10 @@ impl<'cores> CoreCellGrid<'cores> {
 }
 
 fn thread_column(thread: ThreadCell) -> Element<'static, PopupMessage> {
-    let state = IndicatorState::from(thread.level);
+    let state = IndicatorState {
+        activity: Activity::On,
+        severity: thread.level,
+    };
     progress_bar(0.0..=1.0, thread.fill.get::<ratio>() as f32)
         .vertical()
         .length(Length::Fill)

@@ -9,11 +9,12 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::network_connectivity::tailscale_policy_file::{
     ACCESS_CONTROLS_URL, PolicyRule, PolicySshAction, PolicySshRule, TailscalePolicyFile,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{TailnetBusRequest, TailnetGroup, TailnetInteraction};
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -24,7 +25,10 @@ impl PolicyFileIndicator {
         GroupIndicator::glyph_only(
             "Policy file",
             Phosphor::Scroll(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_hover_card(Box::new(|_| Vec::new()))
     }

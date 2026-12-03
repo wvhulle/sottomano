@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::{
     incus_instances::change_instance_state, sink_write_errors::GuestPowerError,
@@ -22,6 +22,7 @@ use sottomano_system_readings::{
     container_run_state::RunChange,
     incus_instances::{DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceDaemonProbe},
 };
+use sottomano_toml_config::severity::Severity;
 
 use self::incus_instance_indicators::{
     IncusInstanceIndicator, IncusInstanceListingIndicator, UnreadableDaemonIndicator,
@@ -181,9 +182,15 @@ impl IncusInstancesGroup {
                 if WATCHED_DAEMONS.into_iter().any(|instance_daemon| {
                     self.probe_availability(instance_daemon) == Some(Availability::Available)
                 }) {
-                    IndicatorState::On
+                    IndicatorState {
+                        activity: Activity::On,
+                        severity: Severity::Normal,
+                    }
                 } else {
-                    IndicatorState::Off
+                    IndicatorState {
+                        activity: Activity::Off,
+                        severity: Severity::Normal,
+                    }
                 },
             ),
             &self.expansion,

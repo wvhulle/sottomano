@@ -8,11 +8,12 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::{
     GreeterProgram, LeaderName, SessionIdentity, SessionIdleness, SessionInfo,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, identity_refresh};
 use crate::group_indicators::{
@@ -35,7 +36,10 @@ impl<'view> LoginIndicator<'view> {
         GroupIndicator::glyph_only(
             "Login",
             Phosphor::SignIn(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label,

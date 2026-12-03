@@ -7,9 +7,10 @@ use sottomano_surfaces::{
         Section,
         hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
@@ -99,7 +100,10 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                 snapshot,
                 staleness: Staleness::StaleAfterFailure(_),
                 ..
-            } => describe(snapshot).in_state(IndicatorState::Failed),
+            } => describe(snapshot).in_state(IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical,
+            }),
             SubscribedSnapshot::Unavailable { cause } => cause.indicator(absent_glyph),
         }
     }
@@ -127,7 +131,12 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                 stale_indicators => IndicatorListing::Listed(
                     stale_indicators
                         .into_iter()
-                        .map(|stale_indicator| stale_indicator.in_state(IndicatorState::Failed))
+                        .map(|stale_indicator| {
+                            stale_indicator.in_state(IndicatorState {
+                                activity: Activity::Off,
+                                severity: Severity::Critical,
+                            })
+                        })
                         .collect(),
                 ),
             },
@@ -274,7 +283,10 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                 ..
             } => (panel_visibility(snapshot) == PanelVisibility::Shown).then(|| match staleness {
                 Staleness::Current => held_state(snapshot),
-                Staleness::StaleAfterFailure(_) => IndicatorState::Failed,
+                Staleness::StaleAfterFailure(_) => IndicatorState {
+                    activity: Activity::Off,
+                    severity: Severity::Critical,
+                },
             }),
             SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent,

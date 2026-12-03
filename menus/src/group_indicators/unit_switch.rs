@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -22,6 +22,7 @@ use sottomano_system_readings::{
         unit_active_state::{UnitActiveState, UnitActivity, UnitChangeFailure, UnitControl},
     },
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -96,9 +97,18 @@ impl UnitSwitchIndicator {
 
     fn shown_state(&self) -> IndicatorState {
         match self.activity {
-            UnitActivity::Running => IndicatorState::On,
-            UnitActivity::Starting | UnitActivity::Stopping => IndicatorState::Pending,
-            UnitActivity::Stopped => IndicatorState::Off,
+            UnitActivity::Running => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            UnitActivity::Starting | UnitActivity::Stopping => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            UnitActivity::Stopped => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         }
     }
 

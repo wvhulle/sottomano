@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -18,6 +18,7 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -114,9 +115,18 @@ impl<'view> NspawnContainerIndicator<'view> {
 
     fn state(&self) -> IndicatorState {
         match self.shown_activity {
-            UnitActivity::Running => IndicatorState::On,
-            UnitActivity::Starting | UnitActivity::Stopping => IndicatorState::Pending,
-            UnitActivity::Stopped => IndicatorState::Off,
+            UnitActivity::Running => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            UnitActivity::Starting | UnitActivity::Stopping => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            UnitActivity::Stopped => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         }
     }
 
@@ -315,7 +325,10 @@ impl NspawnContainersGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::NspawnContainers.title(),
                 nspawn_glyph.into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             NspawnContainersInteraction::Expansion,

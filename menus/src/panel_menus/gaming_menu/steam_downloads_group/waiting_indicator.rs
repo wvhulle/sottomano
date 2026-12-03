@@ -3,11 +3,12 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     localized_text::localized_durations::duration_text,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::steam_client_files::steam_content_activity::{
     QueuedUpdateHold, SteamContentEntry,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::opens_downloads;
 use crate::group_indicators::{group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel};
@@ -60,7 +61,10 @@ pub(super) fn waiting_indicator(
         GroupIndicator::glyph_only(
             installed_app.name.clone(),
             glyph.into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_label(ReadoutLabel::Labeled(label)),
     )
@@ -72,6 +76,9 @@ pub(super) fn hidden_entries_indicator<'activity>(
     opens_downloads(GroupIndicator::glyph_only(
         format!("{hidden_count} more"),
         Phosphor::DotsThree(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     ))
 }

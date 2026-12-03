@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::cpu_memory_compute::{
     pci_gpu_samples::{GpuTemperatureLimits, GpuTemperatureThreshold, PciBusId},
@@ -55,11 +55,20 @@ impl GpuTemperatureLabel {
     fn display_state(&self) -> IndicatorState {
         let reached = |threshold: GpuTemperatureThreshold| matches!(threshold, GpuTemperatureThreshold::Reported(limit) if self.current >= limit);
         if reached(self.limits.slowdown) {
-            Severity::Critical.into()
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical,
+            }
         } else if reached(self.limits.target_max) {
-            Severity::Warning.into()
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning,
+            }
         } else {
-            Severity::Normal.into()
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         }
     }
 

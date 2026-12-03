@@ -1,5 +1,3 @@
-use sottomano_surfaces::shell_theme::indicator_state::IndicatorState;
-
 use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod context_fill_indicator;
 mod generation_rate_indicator;
@@ -21,6 +19,7 @@ use sottomano_surfaces::{
         hover_fetched_snapshot::{HoverFetchedSnapshot, SnapshotFetchStage},
     },
     indicator_group_identity::IndicatorGroupFamily,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -32,7 +31,7 @@ use sottomano_system_readings::{
     systemd_units_journal::SystemdUnitScope,
     voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -255,7 +254,10 @@ impl LlamaServerGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::LlamaServer.title(),
                 Phosphor::Robot(Weight::Regular).into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             LlamaServerInteraction::Expansion,

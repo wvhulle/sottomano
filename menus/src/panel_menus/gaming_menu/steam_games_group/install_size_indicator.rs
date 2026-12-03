@@ -7,8 +7,9 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::InstalledGame;
 use crate::group_indicators::{
@@ -30,7 +31,10 @@ pub(super) fn install_size_indicator<'library>(
     GroupIndicator::glyph_only(
         "Install size",
         Phosphor::HardDrives(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(size_text(installed_app.size_on_disk_bytes, locale)),

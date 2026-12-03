@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     container_run_state::{ContainerRunState, RunChange},
@@ -20,6 +20,7 @@ use sottomano_system_readings::{
     },
     podman_container_engine::libpod_running_containers::EngineReadError,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::IncusInstancesInteraction;
 use crate::{
@@ -197,7 +198,10 @@ impl<'view> UnreadableDaemonIndicator<'view> {
         GroupIndicator::glyph_only(
             self.instance_daemon.product_name(),
             Phosphor::Package(Weight::Regular).into(),
-            IndicatorState::Failed,
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(engine_failure_label(self.read_failure).to_owned()),

@@ -38,8 +38,15 @@ impl SnapshotSource for CountedSnapshot {
 }
 
 fn counted_row(_snapshot: &CountedSnapshot) -> GroupIndicator<'_> {
-    GroupIndicator::glyph_only("Counted", IconGlyph::default(), IndicatorState::Idle)
-        .with_hover_card(Box::new(|_| Vec::new()))
+    GroupIndicator::glyph_only(
+        "Counted",
+        IconGlyph::default(),
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+    )
+    .with_hover_card(Box::new(|_| Vec::new()))
 }
 
 fn shown_state(latest: &SubscribedSnapshot<CountedSnapshot>) -> Option<IndicatorState> {
@@ -122,7 +129,13 @@ fn a_failed_fetch_keeps_the_held_snapshot_and_marks_it_failed() {
     );
     latest.receive(polled_delivery(Err(CountingFailure)), timeline.at(13));
     assert_eq!(latest.get(), Some(&CountedSnapshot { snapshot_count: 1 }));
-    assert_eq!(shown_state(&latest), Some(IndicatorState::Failed));
+    assert_eq!(
+        shown_state(&latest),
+        Some(IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Critical
+        })
+    );
 }
 
 #[test]
@@ -267,6 +280,9 @@ fn stale_entries_stay_listed_in_a_failed_state() {
             .iter()
             .map(GroupIndicator::shown_state)
             .collect::<Vec<_>>(),
-        [IndicatorState::Failed]
+        [IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Critical
+        }]
     );
 }

@@ -11,9 +11,7 @@ use crate::group_indicators::{
 
 mod firmware_upgrades_indicator;
 
-use firmware_upgrades_indicator::{
-    firmware_upgrades_badge, firmware_upgrades_panel_visibility, firmware_upgrades_state,
-};
+use firmware_upgrades_indicator::{firmware_upgrades_badge, firmware_upgrades_panel_visibility};
 use sottomano_surfaces::{
     background_runtime::{
         background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
@@ -21,13 +19,13 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::Phosphor,
     hover_cards::{hover_card_body::Section, value_cells::LabeledValue},
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade,
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     indicator_group_content::{
@@ -117,26 +115,9 @@ impl PendingUpgradesGroup {
             .visible_indicator(|upgrades| firmware_upgrades_panel_visibility(upgrades))
             .map(|upgrades| firmware_upgrades_badge(upgrades))]
     }
-
-    fn category_states(&self) -> [Option<IndicatorState>; 1] {
-        [self.firmware.shown_state(
-            |snapshot| firmware_upgrades_state(snapshot),
-            |snapshot| firmware_upgrades_panel_visibility(snapshot),
-        )]
-    }
 }
 
 impl PendingUpgradesGroup {
-    fn state(&self) -> IndicatorState {
-        self.category_states()
-            .into_iter()
-            .flatten()
-            .map(IndicatorState::severity)
-            .max()
-            .unwrap_or_default()
-            .into()
-    }
-
     fn hover_card(&self) -> Vec<Section> {
         vec![Section::new(
             "Count",
@@ -157,7 +138,10 @@ impl PendingUpgradesGroup {
         let base = GroupIndicator::glyph_only(
             "Available upgrades",
             Phosphor::ArrowCircleUp(Weight::Regular).into(),
-            self.state(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_hover_card(Box::new(move |_| self.hover_card()));
         let total: usize = self.category_badges().into_iter().flatten().sum();

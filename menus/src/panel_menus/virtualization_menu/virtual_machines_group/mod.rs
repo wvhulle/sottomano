@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::{
     qemu_virtual_machines::libvirt_domain_shutdown::{
@@ -22,6 +22,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -174,7 +175,10 @@ impl VirtualMachinesGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::VirtualMachines.title(),
                 group_glyph.into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             VirtualMachinesInteraction::Expansion,

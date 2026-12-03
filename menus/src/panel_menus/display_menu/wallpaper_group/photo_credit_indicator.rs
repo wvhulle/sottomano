@@ -4,11 +4,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::{
     PhotoCaption, PhotoCredit, Wallpaper,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::WallpaperGroup;
 use crate::group_indicators::{
@@ -29,7 +30,10 @@ impl Photo {
         GroupIndicator::glyph_only(
             "Wallpaper photo",
             SimpleIcon::Unsplash.into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: match &self.photographer {

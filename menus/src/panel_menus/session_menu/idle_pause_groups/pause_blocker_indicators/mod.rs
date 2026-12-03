@@ -1,3 +1,4 @@
+use sottomano_toml_config::severity::Severity;
 pub(super) mod sleep_obstacle_blockers;
 pub(super) mod sleep_state_answers;
 
@@ -13,7 +14,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     notification_toasts::ongoing_toast::moment_text,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction,
@@ -140,12 +141,21 @@ pub(super) fn pause_title(pause: IdleAction) -> &'static str {
 impl PauseBlocker {
     pub(super) fn display_state(&self) -> IndicatorState {
         match (self.action_blocking, self.cause) {
-            (IdleActionBlocking::StopsArmedAction, _) => IndicatorState::Critical,
+            (IdleActionBlocking::StopsArmedAction, _) => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical,
+            },
             (
                 IdleActionBlocking::LeavesActionRunning,
                 BlockerCause::LogindIdleLock | BlockerCause::ScreenSaverHold,
-            ) => IndicatorState::Idle,
-            (IdleActionBlocking::LeavesActionRunning, _) => IndicatorState::Warning,
+            ) => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            (IdleActionBlocking::LeavesActionRunning, _) => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning,
+            },
         }
     }
 
@@ -220,7 +230,10 @@ impl ScheduledShutdownIndicator<'_> {
         GroupIndicator::glyph_only(
             name,
             Phosphor::Clock(Weight::Regular).into(),
-            IndicatorState::Warning,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning,
+            },
         )
         .with_readout(IndicatorReadout {
             label,

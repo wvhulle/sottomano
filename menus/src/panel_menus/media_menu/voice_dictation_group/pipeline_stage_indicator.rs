@@ -10,11 +10,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource, voice_dictation_input::notulist_dbus_pipeline_activity::NotulistPipeline,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationSource};
 use crate::group_indicators::{
@@ -48,14 +49,23 @@ pub(crate) const NOTULIST_PIPELINE_FALLBACK_GLYPH: IconGlyph =
 
 pub fn notulist_pipeline_indicator(pipeline: &NotulistPipeline) -> GroupIndicator<'_> {
     let state = match pipeline.activity.stage {
-        PipelineStage::Idle => IndicatorState::Idle,
-        PipelineStage::Capturing => IndicatorState::Live,
+        PipelineStage::Idle => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+        PipelineStage::Capturing => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Good,
+        },
         PipelineStage::Gating
         | PipelineStage::DetectingLanguage
         | PipelineStage::Decoding
         | PipelineStage::Filtering
         | PipelineStage::Reconciling
-        | PipelineStage::CleaningText => IndicatorState::Pending,
+        | PipelineStage::CleaningText => IndicatorState {
+            activity: Activity::Pending,
+            severity: Severity::Normal,
+        },
     };
     GroupIndicator::glyph_only(
         NotulistPipeline::NAME,

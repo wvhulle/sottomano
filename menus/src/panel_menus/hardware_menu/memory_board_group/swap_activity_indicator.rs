@@ -9,6 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -70,11 +71,13 @@ pub fn swapped_processes_sections(swapped_processes: &SwappedProcesses) -> Vec<S
 }
 
 pub fn swap_activity_indicator(activity: &SwapActivity, locale: Locale) -> GroupIndicator<'_> {
-    let state = match swap_share(activity) {
-        Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => Severity::Warning,
-        _ => Severity::Normal,
-    }
-    .into();
+    let state = IndicatorState {
+        activity: Activity::On,
+        severity: match swap_share(activity) {
+            Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => Severity::Warning,
+            _ => Severity::Normal,
+        },
+    };
     GroupIndicator::glyph_only(
         SwapActivity::NAME,
         Phosphor::ArrowsClockwise(Weight::Regular).into(),
@@ -165,7 +168,7 @@ impl MemoryBoardGroup {
 mod tests {
     use sottomano_surfaces::{
         hover_cards::keyed_record_table::KeyedTableRow,
-        shell_theme::indicator_state::IndicatorState,
+        shell_theme::indicator_state::{Activity, IndicatorState},
     };
     use sottomano_system_readings::cpu_memory_compute::swap_paging_activity::SwappedProcess;
 
@@ -200,7 +203,13 @@ mod tests {
     fn a_nearly_full_swap_warns_without_a_toast() {
         let nearly_full = swap_with(31, ByteSize::b(0));
         let nearly_full_indicator = swap_activity_indicator(&nearly_full, Locale::default());
-        assert_eq!(nearly_full_indicator.shown_state(), IndicatorState::Warning);
+        assert_eq!(
+            nearly_full_indicator.shown_state(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
+        );
         assert_eq!(indicator_toast_severity(&nearly_full_indicator), None);
     }
 

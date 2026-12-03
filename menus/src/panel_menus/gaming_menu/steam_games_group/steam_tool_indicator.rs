@@ -8,11 +8,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::steam_client_files::{
     steam_app_manifests::InstalledSteamApp, steam_library_usage::SteamLibraryFolderUsage,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{LibraryEntry, SteamGamesInteraction, install_size_indicator::size_text};
 use crate::group_indicators::{
@@ -29,7 +30,10 @@ fn steam_tool_indicator<'library>(
     GroupIndicator::glyph_only(
         installed_app.name.clone(),
         Phosphor::Wrench(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .with_label(ReadoutLabel::Labeled(size_text(
         installed_app.size_on_disk_bytes,
@@ -61,7 +65,10 @@ fn tools_summary_indicator<'library>(
     GroupIndicator::glyph_only(
         "Steam tools",
         Phosphor::Wrench(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .with_label(ReadoutLabel::Labeled(format!(
         "{}, {tool_count} tools",

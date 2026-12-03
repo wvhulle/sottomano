@@ -17,7 +17,7 @@ use sottomano_surfaces::{
         weather_icons::WeatherIcon,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::screen_brightness_color::umbra_mode_writes::set_mode;
 use sottomano_system_readings::{
@@ -28,7 +28,7 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     weather::situo_location_fix::Location,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use self::{
     offset_slider_indicator::{minutes_to_time_delta, new_offset_slider, time_delta_to_minutes},
@@ -321,7 +321,10 @@ impl DarkModeGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::DarkMode.title(),
                 Phosphor::MoonStars(Weight::Regular).into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             DarkModeInteraction::Expansion,

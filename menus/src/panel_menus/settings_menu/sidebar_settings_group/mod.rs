@@ -2,13 +2,16 @@ use iced::Task;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::{indicator_state::IndicatorState, shell_layer_appearance::ShellLayer},
+    shell_theme::{
+        indicator_state::{Activity, IndicatorState},
+        shell_layer_appearance::ShellLayer,
+    },
     workspace_switcher::{
         empty_workspace_folding::EmptyWorkspaces,
         switcher_state::{WorkspaceSwitcher, WorkspaceSwitcherMessage, WorkspacesPlacement},
     },
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
     group_indicators::{
@@ -150,7 +153,10 @@ impl SidebarSettingsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::SidebarSettings.title(),
                 Phosphor::Sidebar(Weight::Regular).into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             SidebarSettingsMessage::Expansion,

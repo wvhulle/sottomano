@@ -7,11 +7,12 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
     LlamaSlot, SlotAssignment, SlotTask, SlotWork,
 };
+use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::group_indicators::{
@@ -78,7 +79,10 @@ impl<'view> ContextFill<'view> {
         GroupIndicator::glyph_only(
             format!("{} context fill", self.server),
             Phosphor::Scroll(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Unlabeled,

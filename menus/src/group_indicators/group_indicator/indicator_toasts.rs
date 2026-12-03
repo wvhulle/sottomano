@@ -110,7 +110,7 @@ impl<'view> GroupIndicator<'view> {
     }
 
     pub(crate) fn alert_severity(&self) -> Severity {
-        once(self.face.icon.display_state().severity())
+        once(self.face.icon.display_state().severity)
             .chain(quota_pace_alert_severity(&self.alerts.quota_windows))
             .chain(self.ongoing_toasts.iter().map(|toast| toast.severity))
             .fold(Severity::Normal, Ord::max)
@@ -118,8 +118,12 @@ impl<'view> GroupIndicator<'view> {
 
     #[must_use]
     pub(crate) fn raised_to(self, alert_severity: Severity) -> Self {
-        if alert_severity > self.face.icon.display_state().severity() {
-            self.in_state(IndicatorState::from(alert_severity))
+        let shown_state = self.face.icon.display_state();
+        if alert_severity > shown_state.severity {
+            self.in_state(IndicatorState {
+                severity: alert_severity,
+                ..shown_state
+            })
         } else {
             self
         }

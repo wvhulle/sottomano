@@ -8,6 +8,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::disk_storage::mounted_filesystem_usage::InodeCount;
 use sottomano_toml_config::severity::Severity;
@@ -59,7 +60,10 @@ impl InodeUsageIndicator {
         GroupIndicator::glyph_only(
             "Inodes",
             Phosphor::Files(Weight::Regular).into(),
-            self.severity().into(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: self.severity(),
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(label.clone()),

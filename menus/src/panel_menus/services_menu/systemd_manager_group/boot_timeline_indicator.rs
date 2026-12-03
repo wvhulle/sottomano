@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -150,11 +150,13 @@ pub(super) fn boot_timeline_indicator(
     let base = GroupIndicator::glyph_only(
         BootTimeline::NAME,
         Phosphor::RocketLaunch(Weight::Regular).into(),
-        match &timeline.startup_comparison {
-            PreviousBootComparison::Compared(comparison) => comparison.os_startup.severity,
-            PreviousBootComparison::NoPreviousBoot => Severity::default(),
-        }
-        .into(),
+        IndicatorState {
+            activity: Activity::On,
+            severity: match &timeline.startup_comparison {
+                PreviousBootComparison::Compared(comparison) => comparison.os_startup.severity,
+                PreviousBootComparison::NoPreviousBoot => Severity::default(),
+            },
+        },
     )
     .with_hover_card(Box::new(move |_| boot_timeline_hover_card(timeline)));
     base.with_label(ReadoutLabel::Labeled(label))
@@ -187,13 +189,15 @@ impl<'view> StartupUnits<'view> {
                 .unwrap_or_default()
         };
         let system_severity = slowest_severity(&self.timeline.system_startup.slowest_units);
-        match &self.timeline.user_startup {
-            UserStartupProgress::Finished(user) => {
-                system_severity.max(slowest_severity(&user.slowest_units))
-            }
-            UserStartupProgress::AwaitingLogin => system_severity,
+        IndicatorState {
+            activity: Activity::On,
+            severity: match &self.timeline.user_startup {
+                UserStartupProgress::Finished(user) => {
+                    system_severity.max(slowest_severity(&user.slowest_units))
+                }
+                UserStartupProgress::AwaitingLogin => system_severity,
+            },
         }
-        .into()
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

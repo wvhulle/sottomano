@@ -6,11 +6,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::network_connectivity::tailscale_status::{
     NodeCapabilities, Tailnet, Tailscale,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::TailnetGroup;
 use crate::group_indicators::{
@@ -47,7 +48,10 @@ impl<'view> OwnNodeIndicator<'view> {
         GroupIndicator::glyph_only(
             "This machine",
             Phosphor::IdentificationBadge(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(self.own_tags_text()),

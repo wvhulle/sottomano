@@ -1,10 +1,11 @@
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::media_playback_audio::mpris_players::{
     Command, CommandOffer, LoopMode, Media, PlayerSetting, QueueOrder, Status,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{PlayerInteraction, player_interaction};
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -47,7 +48,10 @@ fn previous_button(media: &Media) -> Option<TransportButton> {
     (media.capabilities.go_previous == CommandOffer::Offered).then_some(TransportButton {
         name: "Previous track",
         glyph: Phosphor::SkipBack(Weight::Fill),
-        state: IndicatorState::On,
+        state: IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
         does: "go to the previous track",
         command: Command::Previous,
     })
@@ -71,7 +75,10 @@ fn play_or_pause_button(media: &Media) -> Option<TransportButton> {
     (offered == CommandOffer::Offered).then_some(TransportButton {
         name: "Play or pause",
         glyph,
-        state: IndicatorState::On,
+        state: IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
         does,
         command,
     })
@@ -81,7 +88,10 @@ fn next_button(media: &Media) -> Option<TransportButton> {
     (media.capabilities.go_next == CommandOffer::Offered).then_some(TransportButton {
         name: "Next track",
         glyph: Phosphor::SkipForward(Weight::Fill),
-        state: IndicatorState::On,
+        state: IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
         does: "skip to the next track",
         command: Command::Next,
     })

@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     hover_cards::{HoverTarget, MenuHandleIndicator, PanelPinOrigin, PointerPresence},
     indicator_group_identity::IndicatorGroupIdentity,
     shell_theme::{
-        indicator_state::{IndicatorState, IndicatorStateTint},
+        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
         stroke_metrics::ACCENT_STROKE_PX,
     },
 };
@@ -131,7 +131,10 @@ impl<'view> IndicatorGroupContent<'view> {
             .view(config.theme.font.icon_size_px, secondary_text_color);
         let dimmed_handle = Row::with_children([
             headline_indicator
-                .in_state(IndicatorState::Off)
+                .in_state(IndicatorState {
+                    activity: Activity::Off,
+                    severity: Severity::Normal,
+                })
                 .handle_view(config, 0.0),
             nothing_listed_marker,
         ])
@@ -214,7 +217,10 @@ pub(crate) fn edge_indicator<'view, Message: 'view>(
             .into(),
         severity @ (Severity::Good | Severity::Warning | Severity::Critical) => {
             let tint = IndicatorStateTint {
-                state: IndicatorState::from(severity),
+                state: IndicatorState {
+                    activity: Activity::On,
+                    severity,
+                },
                 opacity: revealing_opacity,
             };
             activity_line(

@@ -7,9 +7,10 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::steam_client_files::steam_app_manifests::InstalledSteamApp;
+use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::opens_downloads;
@@ -34,7 +35,10 @@ pub(super) fn downloading_indicator(
         GroupIndicator::glyph_only(
             installed_app.name.clone(),
             Phosphor::DownloadSimple(Weight::Regular).into(),
-            IndicatorState::On,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(format!("{percent}%")),

@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::{
     apptainer_containers::stop_apptainer_container, sink_write_errors::GuestPowerError,
@@ -24,6 +24,7 @@ use sottomano_system_readings::{
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -83,7 +84,10 @@ impl<'view> ApptainerContainerIndicator<'view> {
         GroupIndicator::glyph_only(
             name,
             Phosphor::Flask(Weight::Regular).into(),
-            IndicatorState::On,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(approximate_memory_text(container.memory_in_use)),

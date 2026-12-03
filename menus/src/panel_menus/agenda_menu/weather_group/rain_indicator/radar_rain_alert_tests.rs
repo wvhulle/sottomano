@@ -67,7 +67,13 @@ fn a_dry_forecast_stays_on_the_panel_as_inactive() {
         .panel_visibility,
         PanelVisibility::Shown
     );
-    assert_eq!(forecast.display_state(clock), IndicatorState::Off);
+    assert_eq!(
+        forecast.display_state(clock),
+        IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal
+        }
+    );
     assert_eq!(
         forecast.glyph(),
         IconGlyph::from(Phosphor::DropSlash(Weight::Regular))
@@ -75,7 +81,10 @@ fn a_dry_forecast_stays_on_the_panel_as_inactive() {
     assert_eq!(
         RadarRainForecast::with_default_alerts(&radar_frames(clock, &[0.0, 0.2]))
             .display_state(clock),
-        IndicatorState::Idle
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal
+        }
     );
 }
 

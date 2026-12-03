@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
     icon_catalog::icon_handle::IconHandle,
     shell_theme::{
-        indicator_state::{IndicatorState, IndicatorStateTint},
+        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
         themed_text::resolved_font_faces,
     },
 };
@@ -26,7 +26,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::f64::Ratio;
 
 use super::{
@@ -41,9 +41,15 @@ use crate::group_indicators::{
 
 fn playback_state(media: &Media) -> IndicatorState {
     if media.status == Status::Playing {
-        IndicatorState::Idle
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        }
     } else {
-        IndicatorState::Off
+        IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal,
+        }
     }
 }
 
@@ -68,7 +74,10 @@ pub(super) fn track_indicator<'view>(
             rich_text(label_spans(config, media))
                 .style(
                     IndicatorStateTint {
-                        state: IndicatorState::Idle,
+                        state: IndicatorState {
+                            activity: Activity::On,
+                            severity: Severity::Normal,
+                        },
                         opacity: reveal,
                     }
                     .text_style(),

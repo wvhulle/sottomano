@@ -5,9 +5,10 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::weather::situo_location_fix::Location;
+use sottomano_toml_config::severity::Severity;
 
 use super::LocationGroup;
 use crate::group_indicators::{group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel};
@@ -20,12 +21,21 @@ impl<'view> UpdatesIndicator<'view> {
     pub fn indicator(self) -> GroupIndicator<'view> {
         let update_status = self.location.update_status;
         let state = match update_status {
-            UpdateStatus::Locating => IndicatorState::Pending,
-            UpdateStatus::Idle => IndicatorState::Idle,
+            UpdateStatus::Locating => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            UpdateStatus::Idle => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
             UpdateStatus::BeaconDbUnreachable
             | UpdateStatus::BeaconDbRefused
             | UpdateStatus::BeaconDbAnswerInvalid
-            | UpdateStatus::DaemonMalfunction => IndicatorState::Critical,
+            | UpdateStatus::DaemonMalfunction => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical,
+            },
         };
         GroupIndicator::glyph_only(
             "Updates",

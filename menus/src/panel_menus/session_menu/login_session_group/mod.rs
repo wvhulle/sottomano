@@ -1,5 +1,3 @@
-use sottomano_surfaces::shell_theme::indicator_state::IndicatorState;
-
 use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod account_indicator;
 mod compositor_indicator;
@@ -18,6 +16,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -29,7 +28,7 @@ use sottomano_system_readings::{
         user_service_manager::UserServiceManager,
     },
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -199,7 +198,10 @@ impl LoginSessionGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::LoginSession.title(),
                 Phosphor::StackSimple(Weight::Regular).into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             LoginSessionInteraction::Expansion,

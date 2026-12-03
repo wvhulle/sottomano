@@ -5,13 +5,14 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::network_connectivity::{
     interface_bus_attachment::AdapterIdentity,
     network_manager_proxies::{LinkPhase, NetworkName, RadioPower},
     wifi_connection::{AccessPointAssociation, AdapterAddressing, WifiAdapter, WifiAdapterDetails},
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{WifiAdaptersBusRequest, WifiAdaptersGroup, WifiAdaptersInteraction};
 use crate::{
@@ -34,14 +35,26 @@ impl<'view> AdapterSignalIndicator<'view> {
             AccessPointAssociation::Associated(link) => {
                 let fill = percent_fill(link.signal);
                 (
-                    IndicatorState::from(signal_level(link.signal)),
+                    IndicatorState {
+                        activity: Activity::On,
+                        severity: signal_level(link.signal),
+                    },
                     ReadoutGauge::Gauged { fill, live: fill },
                 )
             }
-            AccessPointAssociation::Unassociated => (IndicatorState::Off, ReadoutGauge::Ungauged),
+            AccessPointAssociation::Unassociated => (
+                IndicatorState {
+                    activity: Activity::Off,
+                    severity: Severity::Normal,
+                },
+                ReadoutGauge::Ungauged,
+            ),
         };
         let state = if self.adapter.link_state == LinkPhase::Switching {
-            IndicatorState::Pending
+            IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            }
         } else {
             state
         };

@@ -4,10 +4,11 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::steam_client_pages::SteamClientPage;
 use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
+use sottomano_toml_config::severity::Severity;
 
 use super::SteamGamesInteraction;
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -20,8 +21,15 @@ fn steam_page_indicator<'game>(
     page: SteamClientPage,
     press_does: &'static str,
 ) -> GroupIndicator<'game> {
-    GroupIndicator::glyph_only(name, glyph.into(), IndicatorState::Idle)
-        .on_press(press_does, SteamGamesInteraction::OpenPage(page))
+    GroupIndicator::glyph_only(
+        name,
+        glyph.into(),
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+    )
+    .on_press(press_does, SteamGamesInteraction::OpenPage(page))
 }
 
 pub(super) fn launch_indicator<'game>(app_id: SteamAppId) -> GroupIndicator<'game> {

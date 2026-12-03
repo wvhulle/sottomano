@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::battery_power_profiles::{
     battery_time_forecast::{
@@ -285,14 +285,23 @@ impl BatteryTime {
             BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate)))
                 if estimate.time < EMPTY_CRITICAL =>
             {
-                IndicatorState::Critical
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Critical,
+                }
             }
             BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate)))
                 if estimate.time < EMPTY_WARNING =>
             {
-                IndicatorState::Warning
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Warning,
+                }
             }
-            BatteryTime::Idle(_) | BatteryTime::Countdown(_) => IndicatorState::Idle,
+            BatteryTime::Idle(_) | BatteryTime::Countdown(_) => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         }
     }
 
@@ -302,16 +311,9 @@ impl BatteryTime {
         sounds: &PowerSounds,
     ) -> GroupIndicator<'indicator> {
         let label = self.label_text(locale);
-        let running_out_sound = match self.display_state() {
-            IndicatorState::Critical => &sounds.critical,
-            IndicatorState::Failed
-            | IndicatorState::Off
-            | IndicatorState::Idle
-            | IndicatorState::Pending
-            | IndicatorState::Warning
-            | IndicatorState::On
-            | IndicatorState::Live
-            | IndicatorState::Good => &sounds.low,
+        let running_out_sound = match self.display_state().severity {
+            Severity::Critical => &sounds.critical,
+            Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => &sounds.low,
         };
         GroupIndicator::glyph_only(TIME_LEFT_INDICATOR_NAME, self.glyph(), self.display_state())
             .with_readout(IndicatorReadout {

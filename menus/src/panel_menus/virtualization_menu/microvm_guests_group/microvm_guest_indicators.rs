@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     container_run_state::ContainerRunState,
@@ -16,6 +16,7 @@ use sottomano_system_readings::{
     },
     systemd_units_journal::unit_active_state::UnitActivity,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -32,9 +33,18 @@ pub(super) struct MicrovmUnitIndicator<'view> {
 impl<'view> MicrovmUnitIndicator<'view> {
     pub(super) fn indicator(self) -> GroupIndicator<'view> {
         let state = match self.activity {
-            UnitActivity::Running => IndicatorState::On,
-            UnitActivity::Starting | UnitActivity::Stopping => IndicatorState::Pending,
-            UnitActivity::Stopped => IndicatorState::Off,
+            UnitActivity::Running => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            UnitActivity::Starting | UnitActivity::Stopping => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            UnitActivity::Stopped => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         };
         GroupIndicator::glyph_only(
             self.unit.instance_name.clone(),
@@ -130,7 +140,10 @@ impl<'view> MicrovmGuestIndicator<'view> {
         GroupIndicator::glyph_only(
             self.machine.listing.machine_name.clone(),
             Phosphor::Lightning(Weight::Regular).into(),
-            IndicatorState::On,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),

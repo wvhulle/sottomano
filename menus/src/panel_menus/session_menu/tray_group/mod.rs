@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         pixmap_handles::PixmapHandles,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::{
     TrayCommand, activate_tray_item, activate_tray_item_with_token,
@@ -26,7 +26,7 @@ use sottomano_system_readings::{
     },
     theme_icons::icon_requests::{IconRequest, tray_item_icon_request},
 };
-use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
+use sottomano_toml_config::{Config, element_visibility::ElementVisibility, severity::Severity};
 
 use crate::{
     group_indicators::{
@@ -318,7 +318,10 @@ impl TrayGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Tray.title(),
                 Phosphor::DotsThreeVertical(Weight::Regular).into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             TrayMessage::Expansion,

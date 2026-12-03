@@ -1,8 +1,9 @@
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -47,7 +48,10 @@ pub fn launcher_settings_group(app_launcher_menu: &AppLauncherMenu) -> Indicator
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::LauncherSettings.title(),
             Phosphor::SquaresFour(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         ),
         &app_launcher_menu.settings_expansion,
         AppLauncherMessage::SettingsExpansion,

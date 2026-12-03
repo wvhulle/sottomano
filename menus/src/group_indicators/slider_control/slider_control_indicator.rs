@@ -1,7 +1,8 @@
 use chrono::Locale;
 use sottomano_surfaces::{
-    glyph_icons::icon_glyph::IconGlyph, notification_toasts::ongoing_toast::ChangeNotice,
-    shell_theme::indicator_state::IndicatorState,
+    glyph_icons::icon_glyph::IconGlyph,
+    notification_toasts::ongoing_toast::ChangeNotice,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio};
@@ -47,8 +48,14 @@ impl SliderControl {
     #[must_use]
     pub fn shown_state(&self) -> IndicatorState {
         match self.slider_activity {
-            SliderActivity::Active => self.severity().into(),
-            SliderActivity::Inactive => IndicatorState::Off,
+            SliderActivity::Active => IndicatorState {
+                activity: Activity::On,
+                severity: self.severity(),
+            },
+            SliderActivity::Inactive => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         }
     }
 

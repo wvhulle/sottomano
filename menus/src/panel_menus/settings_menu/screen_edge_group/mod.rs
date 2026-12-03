@@ -8,9 +8,9 @@ use sottomano_surfaces::{
     background_runtime::background_work::logged_failure_task,
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
-use sottomano_toml_config::{Config, theme::palette::Palette};
+use sottomano_toml_config::{Config, severity::Severity, theme::palette::Palette};
 
 use self::sqlite_screen_edge_shadow::StoredScreenEdgeShadow;
 use crate::group_indicators::{
@@ -222,7 +222,10 @@ impl ScreenEdgeGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::ScreenEdge.title(),
                 Phosphor::SquareHalfBottom(Weight::Regular).into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             ScreenEdgeMessage::Expansion,

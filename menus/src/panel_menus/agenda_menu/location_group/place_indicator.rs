@@ -10,9 +10,10 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::weather::situo_location_fix::Location;
+use sottomano_toml_config::severity::Severity;
 use uom::si::length::kilometer;
 
 use super::LocationGroup;
@@ -38,7 +39,15 @@ impl<'view> PlaceIndicator<'view> {
             Some(place) if !place.name.is_empty() => ReadoutLabel::Labeled(place.name.clone()),
             Some(_) | None => ReadoutLabel::Unlabeled,
         };
-        GroupIndicator::glyph_only("Place", glyph.into(), IndicatorState::Idle).with_label(label)
+        GroupIndicator::glyph_only(
+            "Place",
+            glyph.into(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+        )
+        .with_label(label)
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

@@ -4,11 +4,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::disk_storage::{
     bcachefs_filesystem_space::SnapshotDeletion, mounted_filesystem_usage::Filesystem,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{MountedFilesystem, StorageInteraction, StorageSource, StorageSpaceGroup};
 use crate::group_indicators::{
@@ -24,7 +25,10 @@ impl SnapshotDeletionIndicator {
         GroupIndicator::glyph_only(
             "Snapshot deletion",
             Phosphor::Trash(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled("in progress".to_owned()),

@@ -9,13 +9,14 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     network_connectivity::bluez_bluetooth::{AdapterPower, BluetoothAdapter},
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::BluetoothAdaptersGroup;
 use crate::group_indicators::{
@@ -83,10 +84,22 @@ impl<'view> AdapterRadioIndicator<'view> {
             }
         };
         let state = match self.adapter.power {
-            AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => IndicatorState::Pending,
-            AdapterPower::Off => IndicatorState::Off,
-            AdapterPower::On(_) if !self.kernel_errors.is_empty() => IndicatorState::Warning,
-            AdapterPower::On(_) => IndicatorState::Idle,
+            AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            AdapterPower::Off => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
+            AdapterPower::On(_) if !self.kernel_errors.is_empty() => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning,
+            },
+            AdapterPower::On(_) => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         };
         let label = match &self.naming {
             AdapterNaming::OneOfSeveral { label } if !label.is_empty() => {

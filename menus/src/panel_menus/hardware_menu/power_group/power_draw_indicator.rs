@@ -6,11 +6,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, ChargeStatus, ChargerSupply,
 };
+use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Power, power::watt};
 
 use super::{PowerGroup, PowerInteraction, battery_refresh};
@@ -88,13 +89,25 @@ impl PowerDraw {
 
     fn unplugged_state(&self) -> IndicatorState {
         if self.status != ChargeStatus::Discharging {
-            IndicatorState::Idle
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         } else if self.power > Power::new::<watt>(POWER_CRITICAL_W) {
-            IndicatorState::Critical
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical,
+            }
         } else if self.power > Power::new::<watt>(POWER_WARN_W) {
-            IndicatorState::Warning
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning,
+            }
         } else {
-            IndicatorState::Idle
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         }
     }
 }

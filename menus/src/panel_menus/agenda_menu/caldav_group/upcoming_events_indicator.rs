@@ -21,7 +21,7 @@ use sottomano_surfaces::{
         localized_durations::{relative_day_word, relative_moment_text},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -33,7 +33,9 @@ use sottomano_system_readings::{
         nextcloud_web_links::NextcloudWebRoot,
     },
 };
-use sottomano_toml_config::panel_menus::agenda_menu::caldav_account::CaldavAccountConfig;
+use sottomano_toml_config::{
+    panel_menus::agenda_menu::caldav_account::CaldavAccountConfig, severity::Severity,
+};
 
 use super::CaldavGroup;
 use crate::group_indicators::{
@@ -164,11 +166,20 @@ pub(crate) fn upcoming_events_indicator(
         .iter()
         .any(|event| event.phase(now) == EventPhase::Ongoing)
     {
-        IndicatorState::On
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        }
     } else if upcoming_events.failed_subscription_names.is_empty() {
-        IndicatorState::Idle
+        IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal,
+        }
     } else {
-        IndicatorState::Warning
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Warning,
+        }
     };
     GroupIndicator::glyph_only(
         UpcomingEventList::NAME,
@@ -278,8 +289,9 @@ mod tests {
 
     use chrono::{Local, Locale, TimeDelta, TimeZone};
     use sottomano_surfaces::{
-        background_runtime::clock::Clock, localized_text::localized_time::LocalizedTimeFormat,
-        shell_theme::indicator_state::IndicatorState,
+        background_runtime::clock::Clock,
+        localized_text::localized_time::LocalizedTimeFormat,
+        shell_theme::indicator_state::{Activity, IndicatorState},
     };
     use sottomano_system_readings::caldav_tasks_events::{
         agenda_moment_zones::AgendaMoment,
@@ -287,6 +299,7 @@ mod tests {
         caldav_server_provider::CaldavProvider,
         caldav_upcoming_events::UpcomingEventList,
     };
+    use sottomano_toml_config::severity::Severity;
 
     use crate::{
         group_indicators::{
@@ -316,7 +329,10 @@ mod tests {
             AbsenceCause::<UpcomingEventList>::Awaiting
                 .indicator(UPCOMING_EVENT_LIST_FALLBACK_GLYPH)
                 .shown_state(),
-            IndicatorState::Pending
+            IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal
+            }
         );
     }
 
@@ -331,7 +347,13 @@ mod tests {
                 .label,
             ReadoutLabel::Unlabeled
         );
-        assert_eq!(pending_indicator.shown_state(), IndicatorState::Pending);
+        assert_eq!(
+            pending_indicator.shown_state(),
+            IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal
+            }
+        );
         let card_titles: Vec<String> = (pending_indicator.card)(Clock::real())
             .iter()
             .map(|section| section.title.text().to_owned())
@@ -380,7 +402,13 @@ mod tests {
             row.shown_readout().expect("a readout indicator").label,
             ReadoutLabel::Labeled("No upcoming events".to_owned()),
         );
-        assert_eq!(row.shown_state(), IndicatorState::Idle);
+        assert_eq!(
+            row.shown_state(),
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal
+            }
+        );
     }
 
     #[test]
@@ -391,6 +419,12 @@ mod tests {
             row.shown_readout().expect("a readout indicator").label,
             ReadoutLabel::Labeled("Proton unavailable".to_owned()),
         );
-        assert_eq!(row.shown_state(), IndicatorState::Warning);
+        assert_eq!(
+            row.shown_state(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
+        );
     }
 }

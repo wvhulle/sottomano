@@ -13,6 +13,7 @@ use sottomano_surfaces::{
         ongoing_toast::{NotificationProgress, SeverityToast},
         toast_body::definition_list,
     },
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -45,12 +46,14 @@ pub fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Sect
 }
 
 pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
-    let state = match memory.percent() {
-        used if used > FULL_CRITICAL_PERCENT => Severity::Critical,
-        used if used > FULL_WARNING_PERCENT => Severity::Warning,
-        _ => Severity::Normal,
-    }
-    .into();
+    let state = IndicatorState {
+        activity: Activity::On,
+        severity: match memory.percent() {
+            used if used > FULL_CRITICAL_PERCENT => Severity::Critical,
+            used if used > FULL_WARNING_PERCENT => Severity::Warning,
+            _ => Severity::Normal,
+        },
+    };
     let fill = percent_fill(memory.percent());
     let available_bytes = memory
         .total
@@ -126,7 +129,7 @@ impl MemoryBoardGroup {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_surfaces::shell_theme::indicator_state::IndicatorState;
+    use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
 
     use super::*;
     use crate::group_indicators::group_indicator::indicator_toast_severity;
@@ -142,15 +145,24 @@ mod tests {
     fn fullness_sets_the_state() {
         assert_eq!(
             memory_indicator(&memory_at(40), Locale::default()).shown_state(),
-            IndicatorState::Idle
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal
+            }
         );
         assert_eq!(
             memory_indicator(&memory_at(80), Locale::default()).shown_state(),
-            IndicatorState::Warning
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
         );
         assert_eq!(
             memory_indicator(&memory_at(95), Locale::default()).shown_state(),
-            IndicatorState::Critical
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical
+            }
         );
     }
 

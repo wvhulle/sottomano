@@ -4,11 +4,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::network_connectivity::bluez_bluetooth::{
     AdapterPower, BluetoothAdapter,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{
     BluetoothAdaptersGroup, BluetoothInteraction, adapter_radio_indicator::power_description,
@@ -45,9 +46,18 @@ impl<'view> AdapterPowerSwitch<'view> {
     #[must_use]
     pub fn indicator(self) -> GroupIndicator<'view> {
         let state = match self.adapter.power {
-            AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => IndicatorState::Pending,
-            AdapterPower::Off => IndicatorState::Off,
-            AdapterPower::On(_) => IndicatorState::On,
+            AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            AdapterPower::Off => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
+            AdapterPower::On(_) => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         };
         GroupIndicator::glyph_only(
             "Bluetooth power",

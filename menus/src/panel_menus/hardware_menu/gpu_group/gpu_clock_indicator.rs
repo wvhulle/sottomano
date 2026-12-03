@@ -5,11 +5,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuClockSpeed, GpuClocks, GpuFanDuty, GpuPerformanceState, GpuThrottleReason, PciBusId,
 };
+use sottomano_toml_config::severity::Severity;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{f64::Frequency, frequency::megahertz},
@@ -39,7 +40,10 @@ impl GpuClockLabel {
         GroupIndicator::glyph_only(
             "GPU clock",
             Phosphor::WaveSine(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(megahertz_text(self.current)),

@@ -6,9 +6,10 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::disk_storage::ext4_sysfs_counters::Ext4Counters;
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
@@ -24,7 +25,10 @@ impl Ext4LifetimeWritesIndicator {
         GroupIndicator::glyph_only(
             "Writes",
             Phosphor::PencilSimple(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(

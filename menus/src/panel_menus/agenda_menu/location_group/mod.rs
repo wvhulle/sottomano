@@ -17,9 +17,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{SnapshotDelivery, weather::situo_location_fix::Location};
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -97,7 +98,10 @@ impl LocationGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Location.title(),
                 LOCATION_GLYPH,
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             LocationInteraction::Expansion,

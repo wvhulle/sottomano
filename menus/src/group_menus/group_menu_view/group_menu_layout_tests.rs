@@ -15,12 +15,13 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     shell_theme::{
-        indicator_state::IndicatorState, menu_row_metrics::menu_metrics,
+        indicator_state::{Activity, IndicatorState},
+        menu_row_metrics::menu_metrics,
         shell_layer_appearance::ShellLayer,
     },
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{GroupEvent, GroupMenuView, InspectionCard};
 use crate::{
@@ -152,7 +153,10 @@ pub(super) fn row_tops(
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Gpu.title(),
             IconGlyph::default(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         ),
         &expansion,
         ClockInteraction::Expansion,
@@ -187,7 +191,10 @@ fn a_group_without_indicators_leaves_the_menu() {
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Gpu.title(),
             IconGlyph::default(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         ),
         &expansion,
         ClockInteraction::Expansion,
@@ -256,7 +263,10 @@ pub(super) fn long_indicator_list_row_top(
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Media.title(),
             IconGlyph::default(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         ),
         &expansion,
         ClockInteraction::Expansion,

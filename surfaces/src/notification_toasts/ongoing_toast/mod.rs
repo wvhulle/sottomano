@@ -159,7 +159,7 @@ pub fn state_alert_severity(state: IndicatorState, state_toast: &StateToast) -> 
     let StateToast::NotifyFromSeverity(severity_toast) = state_toast else {
         return None;
     };
-    match state.severity() {
+    match state.severity {
         alert_severity @ (Severity::Warning | Severity::Critical)
             if alert_severity >= severity_toast.minimum_severity =>
         {

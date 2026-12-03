@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::Section,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource,
@@ -18,6 +18,7 @@ use sottomano_system_readings::{
         tailscale_status::ExitNodeUse,
     },
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -33,8 +34,14 @@ pub enum SwitchPosition {
 impl From<SwitchPosition> for IndicatorState {
     fn from(switch_position: SwitchPosition) -> Self {
         match switch_position {
-            SwitchPosition::On => IndicatorState::On,
-            SwitchPosition::Off => IndicatorState::Off,
+            SwitchPosition::On => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            SwitchPosition::Off => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         }
     }
 }
@@ -240,7 +247,10 @@ mod tests {
                 |snapshot| x3d_cache_preference_indicator(snapshot).shown_state(),
                 |_| PanelVisibility::Shown,
             ),
-            Some(IndicatorState::Failed)
+            Some(IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical
+            })
         );
         let shown_sections: Vec<(String, SectionSource)> = control
             .hover_card()

@@ -3,11 +3,12 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, ChargeStatus,
 };
+use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
 
 const FULL_LEVEL_PERCENT: f64 = 80.0;
@@ -63,7 +64,10 @@ impl ChargerConnection {
     #[must_use]
     pub fn indicator_state(self, unplugged_state: IndicatorState) -> IndicatorState {
         if self.feeds_from_charger() {
-            IndicatorState::Good
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Good,
+            }
         } else {
             unplugged_state
         }
@@ -117,16 +121,34 @@ mod tests {
     #[test]
     fn plugged_in_battery_is_good() {
         assert_eq!(
-            ChargerConnection::Charging.indicator_state(IndicatorState::Critical),
-            IndicatorState::Good
+            ChargerConnection::Charging.indicator_state(IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical
+            }),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Good
+            }
         );
         assert_eq!(
-            ChargerConnection::PluggedIdle.indicator_state(IndicatorState::Idle),
-            IndicatorState::Good
+            ChargerConnection::PluggedIdle.indicator_state(IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal
+            }),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Good
+            }
         );
         assert_eq!(
-            ChargerConnection::Unplugged.indicator_state(IndicatorState::Warning),
-            IndicatorState::Warning
+            ChargerConnection::Unplugged.indicator_state(IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
         );
     }
 

@@ -7,13 +7,13 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::systemd_units_journal::{
     SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_kernel_errors::KernelEntry,
     journal_oom_kills::OomKillEntry, journal_service_errors::ServiceErrorEntry,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
     group_indicators::{
@@ -25,21 +25,11 @@ use crate::{
     },
     panel_menus::services_menu::journal_events_group::{
         JournalEventsInteraction,
-        coredump_indicator::{
-            COREDUMP_LOG_GLYPH, coredump_log_indicator, coredump_log_panel_visibility,
-            coredump_log_state, live_coredumps,
-        },
-        kernel_error_indicator::{
-            KERNEL_LOG_GLYPH, kernel_log_indicator, kernel_log_panel_visibility, kernel_log_state,
-            live_kernel_occurrences,
-        },
-        oom_kill_indicator::{
-            OOM_KILL_LOG_GLYPH, live_oom_kills, oom_kill_log_indicator,
-            oom_kill_log_panel_visibility, oom_kill_log_state,
-        },
+        coredump_indicator::{COREDUMP_LOG_GLYPH, coredump_log_indicator, live_coredumps},
+        kernel_error_indicator::{KERNEL_LOG_GLYPH, kernel_log_indicator, live_kernel_occurrences},
+        oom_kill_indicator::{OOM_KILL_LOG_GLYPH, live_oom_kills, oom_kill_log_indicator},
         service_error_indicator::{
             SERVICE_ERRORS_GLYPH, live_service_errors, service_errors_indicator,
-            service_errors_panel_visibility, service_errors_state,
         },
     },
 };
@@ -77,7 +67,14 @@ impl JournalScopeGroup {
         .collect();
         IndicatorGroupContent::expandable(
             self.family(),
-            GroupIndicator::glyph_only(self.family().title(), self.icon(), self.state(now)),
+            GroupIndicator::glyph_only(
+                self.family().title(),
+                self.icon(),
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
+            ),
             &self.expansion,
             move |expansion_message| {
                 JournalEventsInteraction::Expansion(unit_scope, expansion_message)
@@ -162,31 +159,6 @@ impl JournalScopeGroup {
             OOM_KILL_LOG_GLYPH.into(),
         )
     }
-
-    fn journal_kind_states(&self, now: SystemTime) -> [Option<IndicatorState>; 4] {
-        [
-            self.kernel.shown_state(
-                |held_entries| kernel_log_state(&live_kernel_occurrences(held_entries, now)),
-                |held_entries| {
-                    kernel_log_panel_visibility(&live_kernel_occurrences(held_entries, now))
-                },
-            ),
-            self.service_errors.shown_state(
-                |held_entries| service_errors_state(&live_service_errors(held_entries, now)),
-                |held_entries| {
-                    service_errors_panel_visibility(&live_service_errors(held_entries, now))
-                },
-            ),
-            self.coredumps.shown_state(
-                |held_entries| coredump_log_state(&live_coredumps(held_entries, now)),
-                |held_entries| coredump_log_panel_visibility(&live_coredumps(held_entries, now)),
-            ),
-            self.oom_kills.shown_state(
-                |held_entries| oom_kill_log_state(&live_oom_kills(held_entries, now)),
-                |held_entries| oom_kill_log_panel_visibility(&live_oom_kills(held_entries, now)),
-            ),
-        ]
-    }
 }
 
 impl JournalScopeGroup {
@@ -195,15 +167,5 @@ impl JournalScopeGroup {
             SystemdUnitScope::SystemWide => Phosphor::Scroll(Weight::Regular).into(),
             SystemdUnitScope::UserSession => Phosphor::UserList(Weight::Regular).into(),
         }
-    }
-
-    fn state(&self, now: SystemTime) -> IndicatorState {
-        self.journal_kind_states(now)
-            .into_iter()
-            .flatten()
-            .map(IndicatorState::severity)
-            .max()
-            .unwrap_or_default()
-            .into()
     }
 }

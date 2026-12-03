@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -68,13 +68,15 @@ pub(super) fn live_service_errors(entries: &[ServiceErrorEntry], now: SystemTime
 }
 
 pub(super) fn service_errors_state(errors: &ServiceErrors) -> IndicatorState {
-    errors
-        .by_unit_oldest_first
-        .iter()
-        .map(|unit_errors| unit_errors.severity)
-        .max()
-        .unwrap_or_default()
-        .into()
+    IndicatorState {
+        activity: Activity::On,
+        severity: errors
+            .by_unit_oldest_first
+            .iter()
+            .map(|unit_errors| unit_errors.severity)
+            .max()
+            .unwrap_or_default(),
+    }
 }
 
 pub(super) fn service_errors_panel_visibility(errors: &ServiceErrors) -> PanelVisibility {

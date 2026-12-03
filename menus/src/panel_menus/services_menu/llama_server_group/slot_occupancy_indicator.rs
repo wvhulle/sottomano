@@ -5,9 +5,10 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{LlamaSlot, SlotWork};
+use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::group_indicators::{
@@ -33,9 +34,15 @@ impl<'view> SlotOccupancy<'view> {
         let busy = self.busy();
         let fill = Ratio::new::<ratio>(busy as f64 / self.slots.len() as f64);
         let state = if busy > 0 {
-            IndicatorState::On
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         } else {
-            IndicatorState::Idle
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            }
         };
         GroupIndicator::glyph_only(
             format!("{} busy slots", self.server),

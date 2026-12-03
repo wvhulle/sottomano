@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
@@ -73,12 +73,14 @@ pub(super) fn live_oom_kills(entries: &[OomKillEntry], now: SystemTime) -> Vec<O
 }
 
 pub(super) fn oom_kill_log_state(entries: &[OomKillEntry]) -> IndicatorState {
-    entries
-        .iter()
-        .map(|entry| entry.severity)
-        .max()
-        .unwrap_or_default()
-        .into()
+    IndicatorState {
+        activity: Activity::On,
+        severity: entries
+            .iter()
+            .map(|entry| entry.severity)
+            .max()
+            .unwrap_or_default(),
+    }
 }
 
 pub(super) fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> PanelVisibility {

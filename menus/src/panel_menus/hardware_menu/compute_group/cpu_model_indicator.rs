@@ -4,11 +4,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{hover_card_body::Section, vendor_logo::VendorLogo},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::host_machine_identity::udev_hardware_identity::{
     CpuModel, HardwareText,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::ComputeGroup;
 use crate::group_indicators::{
@@ -35,14 +36,21 @@ pub(super) fn cpu_model_indicator(model: &CpuModel) -> GroupIndicator<'_> {
         }
         HardwareText::Unreported => ReadoutLabel::Unlabeled,
     };
-    GroupIndicator::glyph_only("CPU model", glyph, IndicatorState::Idle)
-        .with_readout(IndicatorReadout {
-            label,
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_panel_visibility(cpu_model_panel_visibility(model))
-        .with_hover_card(Box::new(move |_| cpu_model_hover_card(model)))
+    GroupIndicator::glyph_only(
+        "CPU model",
+        glyph,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+    )
+    .with_readout(IndicatorReadout {
+        label,
+        gauge: ReadoutGauge::Ungauged,
+        badge: ReadoutBadge::Unbadged,
+    })
+    .with_panel_visibility(cpu_model_panel_visibility(model))
+    .with_hover_card(Box::new(move |_| cpu_model_hover_card(model)))
 }
 
 pub(super) fn cpu_model_hover_card(model: &CpuModel) -> Vec<Section> {

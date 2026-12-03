@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::qemu_virtual_machines::{
     qemu_command_line_arguments::{ForwardedGuestPort, NixosSystemClosure, QmpSocketAccess},
@@ -16,6 +16,7 @@ use sottomano_system_readings::qemu_virtual_machines::{
         GuestPowerControl, LaunchContext, RunningVirtualMachine, VirtualMachineOrigin,
     },
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -130,7 +131,10 @@ impl<'view> InactiveDomainIndicator<'view> {
         GroupIndicator::glyph_only(
             self.domain_name.to_owned(),
             Phosphor::DesktopTower(Weight::Regular).into(),
-            IndicatorState::Off,
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled("shut off".to_owned()),
@@ -171,9 +175,18 @@ impl<'view> VirtualMachineIndicator<'view> {
             None => ReadoutLabel::Unlabeled,
         };
         let state = match machine.run_state {
-            GuestRunState::Running | GuestRunState::Unreported => IndicatorState::Idle,
-            GuestRunState::Paused => IndicatorState::Off,
-            GuestRunState::ShuttingDown => IndicatorState::Pending,
+            GuestRunState::Running | GuestRunState::Unreported => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            GuestRunState::Paused => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
+            GuestRunState::ShuttingDown => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
         };
         GroupIndicator::glyph_only(name, Phosphor::DesktopTower(Weight::Regular).into(), state)
             .with_readout(IndicatorReadout {

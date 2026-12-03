@@ -15,8 +15,6 @@ mod failed_units_indicator;
 mod last_shutdown_indicator;
 mod slow_jobs_indicator;
 
-use failed_units_indicator::{failed_units_panel_visibility, failed_units_state};
-use slow_jobs_indicator::slow_jobs_panel_visibility;
 use sottomano_surfaces::{
     background_runtime::{
         background_work::{copy_to_clipboard, logged_failure_task, snapshot_subscription},
@@ -26,7 +24,7 @@ use sottomano_surfaces::{
     hover_cards::IndicatorKey,
     indicator_group_identity::IndicatorGroupIdentity,
     notification_toasts::ongoing_toast::OngoingKey,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::systemd_units_journal::systemd_unit_restarts::restart_failed_unit;
 use sottomano_system_readings::{
@@ -41,7 +39,7 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::{
-    Config, panel_menus::services_menu::systemd_manager::SystemdManagerConfig,
+    Config, panel_menus::services_menu::systemd_manager::SystemdManagerConfig, severity::Severity,
 };
 
 use crate::group_indicators::{
@@ -215,36 +213,19 @@ impl SystemdManagerGroup {
             indicator_listing,
         )
     }
-
-    fn current_health_states(&self) -> [Option<IndicatorState>; 4] {
-        [
-            self.slow_system_jobs
-                .visible_indicator(slow_jobs_panel_visibility)
-                .map(|_| IndicatorState::Warning),
-            self.slow_user_jobs
-                .visible_indicator(slow_jobs_panel_visibility)
-                .map(|_| IndicatorState::Warning),
-            self.failed_system
-                .visible_indicator(failed_units_panel_visibility)
-                .map(|_| failed_units_state()),
-            self.failed_user
-                .visible_indicator(failed_units_panel_visibility)
-                .map(|_| failed_units_state()),
-        ]
-    }
 }
 
 impl SystemdManagerGroup {
     fn state(&self) -> IndicatorState {
-        if self.boot.get().is_none() {
-            return IndicatorState::Pending;
+        match self.boot.get() {
+            None => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            Some(_) => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         }
-        self.current_health_states()
-            .into_iter()
-            .flatten()
-            .map(IndicatorState::severity)
-            .max()
-            .unwrap_or_default()
-            .into()
     }
 }

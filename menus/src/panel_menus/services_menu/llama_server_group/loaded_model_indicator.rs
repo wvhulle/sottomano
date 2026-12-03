@@ -5,11 +5,12 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
     LlamaModel, LlamaModelProps, LlamaModelStatus, LlamaServer,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -29,11 +30,20 @@ pub(super) fn llama_model_status_cell(status: LlamaModelStatus) -> ValueCell {
 
 pub fn llama_model_state(model: &LlamaModel) -> IndicatorState {
     match model.status {
-        LlamaModelStatus::Loading | LlamaModelStatus::Downloading => IndicatorState::Pending,
+        LlamaModelStatus::Loading | LlamaModelStatus::Downloading => IndicatorState {
+            activity: Activity::Pending,
+            severity: Severity::Normal,
+        },
         LlamaModelStatus::Sleeping | LlamaModelStatus::Unloaded | LlamaModelStatus::Downloaded => {
-            IndicatorState::Off
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            }
         }
-        LlamaModelStatus::Loaded => IndicatorState::Idle,
+        LlamaModelStatus::Loaded => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     }
 }
 
@@ -50,7 +60,13 @@ impl<'view> ServedModel<'view> {
                 llama_model_state(resident),
             ),
             Some(resident) => (ReadoutLabel::Unlabeled, llama_model_state(resident)),
-            None => (ReadoutLabel::Unlabeled, IndicatorState::Off),
+            None => (
+                ReadoutLabel::Unlabeled,
+                IndicatorState {
+                    activity: Activity::Off,
+                    severity: Severity::Normal,
+                },
+            ),
         };
         GroupIndicator::glyph_only(
             format!("{} loaded model", self.server),

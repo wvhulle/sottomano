@@ -9,7 +9,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::{
     container_power::ContainerEngineApi, sink_write_errors::GuestPowerError,
@@ -23,6 +23,7 @@ use sottomano_system_readings::{
     },
     podman_container_engine::libpod_running_containers::EngineListing,
 };
+use sottomano_toml_config::severity::Severity;
 
 use self::docker_engine_indicators::{ListedContainerIndicator, UnreadableEngineIndicator};
 use crate::{
@@ -368,9 +369,15 @@ impl DockerEnginesGroup {
             .probe_presence_count()
             .is_some_and(|presence_count| presence_count > 0);
         if any_engine_present {
-            IndicatorState::On
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         } else {
-            IndicatorState::Off
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            }
         }
     }
 }

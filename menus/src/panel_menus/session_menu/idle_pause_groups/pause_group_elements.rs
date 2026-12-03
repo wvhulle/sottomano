@@ -4,13 +4,16 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{Section, hover_card_figure_payloads::timeline_widget},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
-    shell_theme::{indicator_state::IndicatorState, themed_text::resolved_text_face},
+    shell_theme::{
+        indicator_state::{Activity, IndicatorState},
+        themed_text::resolved_text_face,
+    },
 };
 use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction, kernel_sleep_obstacles::ShutdownSchedule,
     system_hibernate_delay::HibernateDelay,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     IdlePauseGroups, IdlePauseInteraction, StageSchedule,
@@ -60,14 +63,13 @@ pub(super) fn stage_slider_glyph(stage: IdleAction) -> fn(f32, SliderActivity) -
 }
 
 fn headline_rank(state: IndicatorState) -> u8 {
-    match state {
-        IndicatorState::Critical | IndicatorState::Failed => 2,
-        IndicatorState::Warning | IndicatorState::Pending => 1,
-        IndicatorState::Idle
-        | IndicatorState::Off
-        | IndicatorState::On
-        | IndicatorState::Live
-        | IndicatorState::Good => 0,
+    match state.severity {
+        Severity::Critical => 2,
+        Severity::Warning => 1,
+        Severity::Quiet | Severity::Normal | Severity::Good => match state.activity {
+            Activity::Pending => 1,
+            Activity::Off | Activity::On => 0,
+        },
     }
 }
 
@@ -216,7 +218,10 @@ impl IdlePauseGroups {
         GroupIndicator::glyph_only(
             "Timeline",
             Phosphor::ClockCountdown(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_label(ReadoutLabel::Labeled(first_stage_text(
             &self.resolved_chain_with(IdleTimer::shown_setting),
@@ -232,7 +237,10 @@ impl IdlePauseGroups {
             .iter()
             .map(PauseBlocker::display_state)
             .max_by_key(|state| headline_rank(*state))
-            .unwrap_or(IndicatorState::Idle)
+            .unwrap_or(IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            })
     }
 
     #[must_use]

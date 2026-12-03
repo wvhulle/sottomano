@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::steam_client_files::{
     protondb_compatibility_summary::{
@@ -15,6 +15,7 @@ use sottomano_system_readings::steam_client_files::{
     },
     steam_log_lines::SteamAppId,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::SteamGamesInteraction;
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -86,7 +87,10 @@ pub(super) fn protondb_rating_indicator(
     GroupIndicator::glyph_only(
         "ProtonDB",
         Phosphor::LinuxLogo(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .with_hover_card(Box::new(move |_| {
         compatibility_summaries

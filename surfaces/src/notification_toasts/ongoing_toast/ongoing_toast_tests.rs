@@ -2,7 +2,10 @@ use chrono::TimeDelta;
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::*;
-use crate::indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity};
+use crate::{
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    shell_theme::indicator_state::Activity,
+};
 
 fn notifying_from(minimum_severity: Severity) -> StateToast {
     SeverityToast::new(minimum_severity, "summary").into()
@@ -30,16 +33,49 @@ fn alert_for(state: IndicatorState, state_toast: StateToast) -> Option<OngoingTo
 
 #[test]
 fn widgets_that_never_notify_have_no_alert() {
-    assert!(alert_for(IndicatorState::Critical, StateToast::NeverNotify).is_none());
+    assert!(
+        alert_for(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical
+            },
+            StateToast::NeverNotify
+        )
+        .is_none()
+    );
 }
 
 #[test]
 fn indicators_below_the_minimum_level_have_no_alert() {
-    assert!(alert_for(IndicatorState::Idle, notifying_from(Severity::Warning)).is_none());
-    assert!(alert_for(IndicatorState::Warning, notifying_from(Severity::Critical)).is_none());
+    assert!(
+        alert_for(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal
+            },
+            notifying_from(Severity::Warning)
+        )
+        .is_none()
+    );
+    assert!(
+        alert_for(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            },
+            notifying_from(Severity::Critical)
+        )
+        .is_none()
+    );
     assert_eq!(
-        alert_for(IndicatorState::Critical, notifying_from(Severity::Critical))
-            .map(|alert| alert.severity),
+        alert_for(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical
+            },
+            notifying_from(Severity::Critical)
+        )
+        .map(|alert| alert.severity),
         Some(Severity::Critical)
     );
 }
@@ -47,8 +83,14 @@ fn indicators_below_the_minimum_level_have_no_alert() {
 #[test]
 fn failed_indicators_alert_as_critical() {
     assert_eq!(
-        alert_for(IndicatorState::Failed, notifying_from(Severity::Warning))
-            .map(|alert| alert.severity),
+        alert_for(
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical
+            },
+            notifying_from(Severity::Warning)
+        )
+        .map(|alert| alert.severity),
         Some(Severity::Critical)
     );
 }
@@ -88,11 +130,17 @@ fn moments_on_later_days_name_their_weekday() {
 
 #[test]
 fn mapping_messages_keeps_the_body_message_and_the_action_buttons() {
-    let alert = alert_for(IndicatorState::Warning, notifying_from(Severity::Warning))
-        .expect("warning reading alerts")
-        .with_action_button(proceed_button("first", 1))
-        .with_action_button(proceed_button("second", 2))
-        .map_messages(|message| u16::from(message) * 10);
+    let alert = alert_for(
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Warning,
+        },
+        notifying_from(Severity::Warning),
+    )
+    .expect("warning reading alerts")
+    .with_action_button(proceed_button("first", 1))
+    .with_action_button(proceed_button("second", 2))
+    .map_messages(|message| u16::from(message) * 10);
     assert_eq!(alert.on_body_clicked, 0);
     assert_eq!(alert.action_buttons[1].on_button_pressed, 20);
     assert_eq!(alert.toast_notification_data(7).actions[0].label, "first");
@@ -100,5 +148,14 @@ fn mapping_messages_keeps_the_body_message_and_the_action_buttons() {
 
 #[test]
 fn a_good_indicator_never_raises_a_state_toast() {
-    assert!(alert_for(IndicatorState::Good, notifying_from(Severity::Quiet)).is_none());
+    assert!(
+        alert_for(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Good
+            },
+            notifying_from(Severity::Quiet)
+        )
+        .is_none()
+    );
 }

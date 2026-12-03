@@ -1,6 +1,8 @@
 use sottomano_surfaces::{
-    glyph_icons::icon_glyph::IconGlyph, shell_theme::indicator_state::IndicatorState,
+    glyph_icons::icon_glyph::IconGlyph,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::IndicatorListing;
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -9,7 +11,10 @@ fn named_indicator(indicator_name: &str) -> GroupIndicator<'static> {
     GroupIndicator::glyph_only(
         indicator_name.to_owned(),
         IconGlyph::default(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
 }
 

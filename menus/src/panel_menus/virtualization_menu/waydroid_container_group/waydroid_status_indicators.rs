@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     container_run_state::ContainerRunState,
@@ -13,6 +13,7 @@ use sottomano_system_readings::{
         SessionLcdDensity, SessionUserName, WaydroidListing, WaydroidReadout, WaydroidState,
     },
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::WAYDROID_CONTAINER_UNIT;
 use crate::group_indicators::{
@@ -100,8 +101,14 @@ impl<'view> WaydroidSessionIndicator<'view> {
             WaydroidState::ContainerOnly | WaydroidState::Absent => "no session".to_owned(),
         };
         let state = match self.state {
-            WaydroidState::Session { .. } => IndicatorState::On,
-            WaydroidState::ContainerOnly | WaydroidState::Absent => IndicatorState::Off,
+            WaydroidState::Session { .. } => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            WaydroidState::ContainerOnly | WaydroidState::Absent => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         };
         GroupIndicator::glyph_only(
             "Session",

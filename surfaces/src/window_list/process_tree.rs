@@ -25,7 +25,7 @@ use crate::{
     hover_cards::{PopupMessage, hover_card_body::SectionWidget},
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        indicator_state::IndicatorState,
+        indicator_state::{Activity, IndicatorState},
         themed_text::{column_heading, panel_text, resolved_font_faces, resolved_text_face},
     },
     window_list::{OutputWindowsInteraction, workspace_window_rows::WindowListInteraction},
@@ -114,9 +114,11 @@ fn severity_tint(
 ) -> impl Fn(&Theme) -> Color + Copy + 'static {
     move |theme| match level {
         Severity::Quiet | Severity::Normal => calm(theme),
-        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => {
-            IndicatorState::from(severity).color(theme)
+        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => IndicatorState {
+            activity: Activity::On,
+            severity,
         }
+        .color(theme),
     }
 }
 

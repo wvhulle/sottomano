@@ -5,11 +5,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::portable_media_devices::{
     DeviceStorage, DeviceStorageAccess, MtpReadPath, PortableMediaDevice,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     gauge::percent_fill, group_indicator::GroupIndicator, indicator_drawing::ReadoutGauge,
@@ -63,7 +64,10 @@ fn gauged_storage_indicator<'view>(used_pct: i64) -> GroupIndicator<'view> {
     GroupIndicator::glyph_only(
         STORAGE_INDICATOR_NAME,
         Phosphor::HardDrive(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .with_gauge(ReadoutGauge::Gauged { fill, live: fill })
 }
@@ -72,7 +76,10 @@ fn locked_indicator(device: &PortableMediaDevice) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         LOCKED_INDICATOR_NAME,
         Phosphor::Lock(Weight::Regular).into(),
-        IndicatorState::Off,
+        IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal,
+        },
     )
     .with_hover_card(Box::new(move |_| {
         vec![
@@ -92,7 +99,10 @@ fn held_indicator(device: &PortableMediaDevice) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         HELD_INDICATOR_NAME,
         Phosphor::LockKey(Weight::Regular).into(),
-        IndicatorState::Warning,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Warning,
+        },
     )
     .with_hover_card(Box::new(move |_| {
         vec![

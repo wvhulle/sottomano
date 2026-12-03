@@ -9,6 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -36,9 +37,11 @@ pub fn claude_enterprise_indicator(
     clock: Clock,
 ) -> GroupIndicator<'_> {
     let quota_windows = spend.quotas(clock.utc());
-    let state = Quota::worst_severity(&quota_windows)
-        .unwrap_or_else(|| level_from_used(spend.used_share))
-        .into();
+    let state = IndicatorState {
+        activity: Activity::On,
+        severity: Quota::worst_severity(&quota_windows)
+            .unwrap_or_else(|| level_from_used(spend.used_share)),
+    };
     let gauge = match spend.limit {
         SpendLimit::Capped(_) => ReadoutGauge::Gauged {
             fill: spend.used_share,

@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     },
     hover_cards::hover_card_body::Section,
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError,
@@ -24,6 +24,7 @@ use sottomano_system_readings::{
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
     waydroid_container::{WaydroidListing, WaydroidProbe, WaydroidReadout, WaydroidState},
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -281,9 +282,15 @@ impl WaydroidContainerGroup {
             .get()
             .is_some_and(|probe| probe.container_availability == Availability::Available)
         {
-            IndicatorState::On
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         } else {
-            IndicatorState::Off
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            }
         }
     }
 }

@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -78,11 +78,13 @@ fn temperature_state(temperature: &Temperature, clock: Clock) -> IndicatorState 
             .duration_since(since)
             .is_ok_and(|held| held >= SUSTAINED_CRITICAL)
     );
-    match temperature.thresholds().level(temperature.hottest()) {
-        Severity::Critical if !critical_sustained => Severity::Warning,
-        level => level,
+    IndicatorState {
+        activity: Activity::On,
+        severity: match temperature.thresholds().level(temperature.hottest()) {
+            Severity::Critical if !critical_sustained => Severity::Warning,
+            level => level,
+        },
     }
-    .into()
 }
 
 fn temperature_toast_text(temperature: &Temperature, clock: Clock, locale: Locale) -> Markup {
@@ -351,13 +353,22 @@ mod tests {
     fn critical_heat_counts_as_warning_until_sustained() {
         let clock = Clock::real();
         let fresh = hot_indicator(CriticalOnset::CriticalSince(clock.wall));
-        assert_eq!(temperature_state(&fresh, clock), IndicatorState::Warning);
+        assert_eq!(
+            temperature_state(&fresh, clock),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
+        );
         let sustained = hot_indicator(CriticalOnset::CriticalSince(
             clock.wall - SUSTAINED_CRITICAL,
         ));
         assert_eq!(
             temperature_state(&sustained, clock),
-            IndicatorState::Critical
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical
+            }
         );
     }
 }

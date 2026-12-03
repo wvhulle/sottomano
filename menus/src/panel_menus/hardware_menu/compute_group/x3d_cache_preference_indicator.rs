@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::cpu_memory_compute::amd_x3d_mode_writes::write_x3d_cache_preference;
 use sottomano_system_readings::{
@@ -15,6 +15,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{ComputeGroup, ComputeInteraction, ComputeSource, core_grid_sections::topology_facts};
 use crate::group_indicators::{
@@ -37,13 +38,20 @@ pub(crate) fn x3d_cache_preference_indicator(
         X3dCachePreference::Cache => "cache first",
         X3dCachePreference::Frequency => "clock first",
     };
-    GroupIndicator::glyph_only(X3dCachePreference::NAME, glyph, IndicatorState::Idle)
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(label.to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(|_| Vec::new()))
+    GroupIndicator::glyph_only(
+        X3dCachePreference::NAME,
+        glyph,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+    )
+    .with_readout(IndicatorReadout {
+        label: ReadoutLabel::Labeled(label.to_owned()),
+        gauge: ReadoutGauge::Ungauged,
+        badge: ReadoutBadge::Unbadged,
+    })
+    .with_hover_card(Box::new(|_| Vec::new()))
 }
 
 const fn favoured_role(preference: X3dCachePreference) -> CoreRole {

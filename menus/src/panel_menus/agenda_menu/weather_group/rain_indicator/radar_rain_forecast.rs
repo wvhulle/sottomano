@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::Section,
     localized_text::localized_durations::{duration_text, relative_moment_text},
     notification_toasts::{ongoing_toast::moment_text, toast_body::definition_list},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::weather::buienradar_rain::{
     Downpour, Rain, RainOutlook, precipitation::millimeter_per_hour,
@@ -106,7 +106,10 @@ impl RadarRainForecast<'_> {
     pub(super) fn display_state(&self, clock: Clock) -> IndicatorState {
         match self.severity(clock.local()) {
             Severity::Normal => rain_display_state(self.rain),
-            alerting => alerting.into(),
+            alerting => IndicatorState {
+                activity: Activity::On,
+                severity: alerting,
+            },
         }
     }
 
@@ -147,8 +150,14 @@ pub(super) fn rain_label_text(rain: &Rain, clock: Clock, locale: Locale) -> Opti
 
 pub(super) fn rain_display_state(rain: &Rain) -> IndicatorState {
     if rain.outlook == RainOutlook::Dry {
-        IndicatorState::Off
+        IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal,
+        }
     } else {
-        IndicatorState::Idle
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        }
     }
 }

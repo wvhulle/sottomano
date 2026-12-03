@@ -10,12 +10,13 @@ use sottomano_surfaces::{
         amount_text::{percent_text, spend_text},
         localized_quantities::Quantity,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::ai_usage_spend::{
     model_spend_ranking::{ModelRanking, ModelSpend},
     spend_money::{Money, usd},
 };
+use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::group_indicators::{
@@ -148,7 +149,10 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
         GroupIndicator::glyph_only(
             "Most used model",
             Phosphor::Sparkle(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label,
@@ -167,7 +171,10 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
         GroupIndicator::glyph_only(
             "Most used model spend",
             Phosphor::Coins(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label,

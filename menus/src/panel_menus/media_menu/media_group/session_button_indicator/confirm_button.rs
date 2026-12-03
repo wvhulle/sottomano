@@ -5,9 +5,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    shell_theme::indicator_state::{IndicatorState, IndicatorStateTint},
+    shell_theme::indicator_state::{Activity, IndicatorState, IndicatorStateTint},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 #[allow(clippy::too_many_arguments)]
 pub fn configured_confirm_button<'view, Message: 'view + Clone>(
@@ -23,12 +23,27 @@ pub fn configured_confirm_button<'view, Message: 'view + Clone>(
         let tint = IndicatorStateTint { state, opacity };
         IconGlyph::from(glyph).view(size, move |theme: &Theme| tint.color(theme))
     };
-    let idle_state = IndicatorState::Off;
+    let idle_state = IndicatorState {
+        activity: Activity::Off,
+        severity: Severity::Normal,
+    };
     button.view(
         ConfirmButtonIcons {
             idle: tinted_icon(idle_glyph.with_weight(idle_state.weight()), idle_state),
-            confirm: tinted_icon(Phosphor::Check(Weight::Bold), IndicatorState::Pending),
-            cancel: tinted_icon(Phosphor::X(Weight::Regular), IndicatorState::Off),
+            confirm: tinted_icon(
+                Phosphor::Check(Weight::Bold),
+                IndicatorState {
+                    activity: Activity::Pending,
+                    severity: Severity::Normal,
+                },
+            ),
+            cancel: tinted_icon(
+                Phosphor::X(Weight::Regular),
+                IndicatorState {
+                    activity: Activity::Off,
+                    severity: Severity::Normal,
+                },
+            ),
         },
         config.theme.spacing.item_gap,
         on_press,

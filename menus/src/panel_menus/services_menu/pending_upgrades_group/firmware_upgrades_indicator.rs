@@ -9,7 +9,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_time::LocalizedTimeFormat,
     notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::ActionTint,
@@ -68,12 +68,14 @@ pub(super) fn firmware_upgrades_panel_visibility(upgrades: &[FirmwareUpgrade]) -
 }
 
 pub(super) fn firmware_upgrades_state(upgrades: &[FirmwareUpgrade]) -> IndicatorState {
-    upgrades
-        .iter()
-        .map(FirmwareUpgrade::severity)
-        .max()
-        .unwrap_or_default()
-        .into()
+    IndicatorState {
+        activity: Activity::On,
+        severity: upgrades
+            .iter()
+            .map(FirmwareUpgrade::severity)
+            .max()
+            .unwrap_or_default(),
+    }
 }
 
 pub(super) fn firmware_upgrades_badge(upgrades: &[FirmwareUpgrade]) -> usize {

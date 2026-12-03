@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     gamepad_controller_input::{
@@ -18,6 +18,7 @@ use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
 };
+use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Frequency, frequency::megahertz, ratio::percent};
 
 use super::{GamepadGroup, wifi_band_use::WifiBandUse};
@@ -146,10 +147,19 @@ impl<'view> ControllerLinkIndicator<'view> {
         let (glyph, state) = if self.link_stability() == LinkStability::Unstable {
             (
                 Phosphor::LinkBreak(Weight::Regular),
-                IndicatorState::Warning,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Warning,
+                },
             )
         } else {
-            (Phosphor::Link(Weight::Regular), IndicatorState::Idle)
+            (
+                Phosphor::Link(Weight::Regular),
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
+            )
         };
         let label = match self.report_timing {
             MeasuredReportTiming::Pending => ReadoutLabel::Unlabeled,

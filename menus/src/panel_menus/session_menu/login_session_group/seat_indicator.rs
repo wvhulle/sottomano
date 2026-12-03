@@ -7,11 +7,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::{
     SessionIdentity, VirtualTerminal,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{LoginSessionGroup, identity_refresh};
 use crate::group_indicators::{
@@ -38,7 +39,10 @@ impl<'view> SeatIndicator<'view> {
         GroupIndicator::glyph_only(
             "Seat",
             Phosphor::Keyboard(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label,

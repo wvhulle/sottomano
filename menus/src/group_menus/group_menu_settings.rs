@@ -2,9 +2,9 @@ use corredo::popovers::{NestedMenuLayout, NestedMenuPresentation};
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
     group_indicators::{
@@ -82,7 +82,10 @@ impl GroupMenuState {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::GroupMenuSettings.title(),
                 Phosphor::ListDashes(Weight::Regular).into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.settings_expansion,
             GroupMenuMessage::SettingsExpansion,

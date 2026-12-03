@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -17,6 +17,7 @@ use sottomano_system_readings::{
         subscription_plan::SubscriptionPlan,
     },
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{
     CopilotAccountSource, CopilotUsageBusRequest, CopilotUsageGroup, CopilotUsageInteraction,
@@ -32,11 +33,20 @@ pub(crate) const COPILOT_FREE_FALLBACK_GLYPH: IconGlyph =
 
 pub fn copilot_free_indicator(free: &CopilotFree) -> GroupIndicator<'_> {
     let state = if free.chat <= 5 {
-        IndicatorState::Critical
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Critical,
+        }
     } else if free.chat <= 20 {
-        IndicatorState::Warning
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Warning,
+        }
     } else {
-        IndicatorState::Idle
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        }
     };
     GroupIndicator::glyph_only(
         CopilotFree::NAME,

@@ -8,11 +8,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource, voice_dictation_input::notulist_dbus_output_problems::NotulistOutputProblems,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationSource};
 use crate::group_indicators::{
@@ -26,9 +27,15 @@ pub(crate) const NOTULIST_OUTPUT_PROBLEMS_FALLBACK_GLYPH: IconGlyph =
 
 pub fn notulist_output_problems_indicator(output: &NotulistOutputProblems) -> GroupIndicator<'_> {
     let state = if output.problems.iter().any(OutputProblem::blocks_typing) {
-        IndicatorState::Failed
+        IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Critical,
+        }
     } else {
-        IndicatorState::Warning
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Warning,
+        }
     };
     let panel_visibility = if output.problems.is_empty() {
         PanelVisibility::Hidden
@@ -135,8 +142,20 @@ mod tests {
         };
         let discarded_indicator = notulist_output_problems_indicator(&discarded);
         let blocked_indicator = notulist_output_problems_indicator(&blocked);
-        assert_eq!(discarded_indicator.shown_state(), IndicatorState::Warning);
-        assert_eq!(blocked_indicator.shown_state(), IndicatorState::Failed);
+        assert_eq!(
+            discarded_indicator.shown_state(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
+        );
+        assert_eq!(
+            blocked_indicator.shown_state(),
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical
+            }
+        );
         assert_eq!(
             blocked_indicator
                 .shown_readout()

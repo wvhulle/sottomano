@@ -9,12 +9,13 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
     ai_usage_spend::{ccusage_cli_reports::BlockProjection, claude_usage::ClaudeCcusageBlock},
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{ClaudeLocalSource, ClaudeUsageGroup, ClaudeUsageInteraction};
 use crate::{
@@ -33,12 +34,18 @@ pub fn claude_ccusage_block_indicator(block: &ClaudeCcusageBlock) -> GroupIndica
     let (label, state, panel_visibility) = match block {
         ClaudeCcusageBlock::Active(active) => (
             ReadoutLabel::Labeled(format!("{} block", spend_text(&active.cost))),
-            level_from_cost(&active.cost).into(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: level_from_cost(&active.cost),
+            },
             PanelVisibility::Shown,
         ),
         ClaudeCcusageBlock::NoActiveBlock => (
             ReadoutLabel::Unlabeled,
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
             PanelVisibility::Hidden,
         ),
     };

@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::screen_brightness_color::umbra_mode_writes;
 use sottomano_system_readings::{
@@ -12,6 +12,7 @@ use sottomano_system_readings::{
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
     system_protocol_clients::shell_command_output::WatchedCommandError,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{DarkModeGroup, DarkModeInteraction, DarkModeSource};
 use crate::group_indicators::{
@@ -24,8 +25,15 @@ pub fn dark_mode_indicator(mode: &DarkMode) -> GroupIndicator<'_> {
         ColorMode::Dark => Phosphor::Moon(Weight::Regular).into(),
         ColorMode::Light => Phosphor::Sun(Weight::Regular).into(),
     };
-    GroupIndicator::glyph_only(DarkMode::NAME, glyph, IndicatorState::Idle)
-        .with_hover_card(Box::new(|_| Vec::new()))
+    GroupIndicator::glyph_only(
+        DarkMode::NAME,
+        glyph,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+    )
+    .with_hover_card(Box::new(|_| Vec::new()))
 }
 
 impl ToggleableSource for DarkMode {

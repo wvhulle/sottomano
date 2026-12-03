@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::network_connectivity::{
     icmp_gateway_latency::GatewayLatencies,
@@ -57,8 +57,15 @@ impl InterfaceAddressIndicator {
             AddressFamily::Ipv4 => Phosphor::NumberCircleFour(Weight::Regular).into(),
             AddressFamily::Ipv6 => Phosphor::NumberCircleSix(Weight::Regular).into(),
         };
-        GroupIndicator::glyph_only(self.family.title(), glyph, IndicatorState::Idle)
-            .with_hover_card(Box::new(|_| Vec::new()))
+        GroupIndicator::glyph_only(
+            self.family.title(),
+            glyph,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+        )
+        .with_hover_card(Box::new(|_| Vec::new()))
     }
 }
 
@@ -69,7 +76,10 @@ impl InterfaceDnsIndicator {
         GroupIndicator::glyph_only(
             "DNS",
             Phosphor::AddressBook(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_hover_card(Box::new(|_| Vec::new()))
     }

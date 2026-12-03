@@ -1,5 +1,4 @@
 use chrono::Locale;
-use sottomano_surfaces::shell_theme::indicator_state::IndicatorState;
 
 use crate::group_indicators::group_indicator::GroupIndicator;
 mod open_tasks_indicator;
@@ -14,6 +13,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     indicator_group_identity::IndicatorGroupFamily,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -25,7 +25,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{
     SecretPaths, panel_menus::agenda_menu::caldav_account::CaldavAccountConfig,
-    secrets::StoredSecret,
+    secrets::StoredSecret, severity::Severity,
 };
 
 use crate::{
@@ -151,7 +151,10 @@ impl CaldavGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Caldav.title(),
                 self.account_handle_glyph(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             |expansion| IndicatorGroupInteraction::from(AgendaMenuInteraction::Caldav(expansion)),

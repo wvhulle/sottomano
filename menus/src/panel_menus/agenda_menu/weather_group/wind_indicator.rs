@@ -5,9 +5,10 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{SnapshotSource, weather::open_meteo_wind::Wind};
+use sottomano_toml_config::severity::Severity;
 
 use super::{WeatherGroup, WeatherSource, refresh_online};
 use crate::group_indicators::{
@@ -20,9 +21,18 @@ pub(crate) const WIND_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(Weather
 
 pub fn wind_indicator(wind: &Wind) -> GroupIndicator<'_> {
     let state = match wind.beaufort() {
-        0..=6 => IndicatorState::Idle,
-        7..=8 => IndicatorState::Warning,
-        _ => IndicatorState::Critical,
+        0..=6 => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+        7..=8 => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Warning,
+        },
+        _ => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Critical,
+        },
     };
     GroupIndicator::glyph_only(Wind::NAME, WeatherIcon::StrongWind.into(), state)
         .with_readout(IndicatorReadout {

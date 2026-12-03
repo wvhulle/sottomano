@@ -7,6 +7,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::{DisplayUnit, Quantity},
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, LAST_DAY, LAST_HOUR,
@@ -115,7 +116,10 @@ impl<'view> ContextSwitchRate<'view> {
         GroupIndicator::glyph_only(
             "Context switches",
             Phosphor::Shuffle(Weight::Regular).into(),
-            self.severity(clock.utc()).into(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: self.severity(clock.utc()),
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(format!("{}/h", self.per_hour(clock.utc()))),

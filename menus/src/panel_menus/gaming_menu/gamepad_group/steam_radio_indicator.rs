@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     gamepad_controller_input::{
@@ -13,6 +13,7 @@ use sottomano_system_readings::{
     },
     steam_client_files::steam_log_lines::controller_log_lines::RadioSignalSample,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -53,13 +54,20 @@ impl SteamRadioIndicator {
         } else {
             Phosphor::CellSignalLow(Weight::Regular)
         };
-        GroupIndicator::glyph_only("Controller radio", glyph.into(), IndicatorState::Idle)
-            .with_readout(IndicatorReadout {
-                label: ReadoutLabel::Labeled(format!("{} dBm", self.signal.rssi_dbm)),
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only(
+            "Controller radio",
+            glyph.into(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+        )
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Labeled(format!("{} dBm", self.signal.rssi_dbm)),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 }
 

@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -13,6 +13,7 @@ use sottomano_system_readings::{
         block_filesystem_mounts::KernelDevice, whole_disk_space_occupancy::DiskSpaceOccupancy,
     },
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{
     DriveInteraction, DriveSource, HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
@@ -38,7 +39,10 @@ pub(crate) fn disk_space_indicator(
     GroupIndicator::glyph_only(
         DiskSpaceOccupancy::NAME,
         Phosphor::HardDrive(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .with_gauge(ReadoutGauge::Gauged { fill, live: fill })
     .with_ordinal(match marking {

@@ -20,6 +20,7 @@ use sottomano_system_readings::{
     },
     media_playback_audio::pipewire_audio::WindowAudio,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{
     WindowListInteraction, capped_window_title,
@@ -41,7 +42,7 @@ use crate::{
     },
     icon_catalog::window_icons::{WindowAssets, window_icon},
     shell_theme::{
-        indicator_state::{IndicatorState, IndicatorStateTint},
+        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
         stroke_metrics::{ACCENT_STROKE_PX, pill_corners},
         themed_text::resolved_font_faces,
     },
@@ -210,7 +211,10 @@ impl WindowSlot<'_> {
         icon: fn(Weight) -> Phosphor,
     ) -> Element<'view, WindowListInteraction> {
         let tint = IndicatorStateTint {
-            state: IndicatorState::Off,
+            state: IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
             opacity: self.opacity,
         };
         IconGlyph::from(icon(tint.state.weight())).view(
@@ -252,12 +256,20 @@ impl WindowSlot<'_> {
     fn audio_glyph<'view>(&self) -> Option<Element<'view, WindowListInteraction>> {
         let (state, icon) = match self.extras.audio {
             WindowSound::Untracked | WindowSound::Tracked(WindowAudio::Silent) => return None,
-            WindowSound::Tracked(WindowAudio::Audible) => {
-                (IndicatorState::On, Phosphor::SpeakerHigh(Weight::Regular))
-            }
-            WindowSound::Tracked(WindowAudio::Muted) => {
-                (IndicatorState::Off, Phosphor::SpeakerX(Weight::Regular))
-            }
+            WindowSound::Tracked(WindowAudio::Audible) => (
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
+                Phosphor::SpeakerHigh(Weight::Regular),
+            ),
+            WindowSound::Tracked(WindowAudio::Muted) => (
+                IndicatorState {
+                    activity: Activity::Off,
+                    severity: Severity::Normal,
+                },
+                Phosphor::SpeakerX(Weight::Regular),
+            ),
         };
         let tint = IndicatorStateTint {
             state,
@@ -369,7 +381,10 @@ impl WindowSlot<'_> {
             return self.resolved_icon(icons);
         };
         let tint = IndicatorStateTint {
-            state: IndicatorState::Idle,
+            state: IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
             opacity: self.opacity,
         };
         Some(view_simple_icon(

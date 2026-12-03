@@ -6,6 +6,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     localized_text::localized_quantities::Quantity,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -54,12 +55,14 @@ pub fn memory_stall_indicator(
     pressure: &MemoryStallPressure,
     locale: Locale,
 ) -> GroupIndicator<'_> {
-    let state = match pressure.some.last_minute.get::<percent>() {
-        stalled if stalled >= STALL_CRITICAL_PERCENT => Severity::Critical,
-        stalled if stalled >= STALL_WARNING_PERCENT => Severity::Warning,
-        _ => Severity::Normal,
-    }
-    .into();
+    let state = IndicatorState {
+        activity: Activity::On,
+        severity: match pressure.some.last_minute.get::<percent>() {
+            stalled if stalled >= STALL_CRITICAL_PERCENT => Severity::Critical,
+            stalled if stalled >= STALL_WARNING_PERCENT => Severity::Warning,
+            _ => Severity::Normal,
+        },
+    };
     GroupIndicator::glyph_only(
         MemoryStallPressure::NAME,
         Phosphor::Gauge(Weight::Regular).into(),
@@ -119,7 +122,7 @@ impl MemoryBoardGroup {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_surfaces::shell_theme::indicator_state::IndicatorState;
+    use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
     use uom::si::f64::Ratio;
 
     use super::*;
@@ -141,15 +144,24 @@ mod tests {
     fn sustained_stalls_set_the_state() {
         assert_eq!(
             memory_stall_indicator(&stalled_for(7.0), Locale::default()).shown_state(),
-            IndicatorState::Idle
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal
+            }
         );
         assert_eq!(
             memory_stall_indicator(&stalled_for(25.0), Locale::default()).shown_state(),
-            IndicatorState::Warning
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
         );
         assert_eq!(
             memory_stall_indicator(&stalled_for(50.0), Locale::default()).shown_state(),
-            IndicatorState::Critical
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical
+            }
         );
     }
 

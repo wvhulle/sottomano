@@ -11,14 +11,14 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
     cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
     system_protocol_clients::sysfs_cgroup_memory::{MemoryBound, MemoryPressure, SwapUsage},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -98,16 +98,25 @@ impl<'view> LimitedCgroupIndicator<'view> {
     fn state(&self) -> IndicatorState {
         let memory = &self.cgroup.memory;
         if self.session_oom_kills == SessionOomKills::KilledSinceFirstSeen {
-            IndicatorState::Critical
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical,
+            }
         } else if memory.exceeds_high()
             || matches!(
                 memory.stalled_percent_last_ten_seconds,
                 MemoryPressure::StalledPercent(stalled_percent) if stalled_percent > STALL_WARNING_PERCENT
             )
         {
-            IndicatorState::Warning
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning,
+            }
         } else {
-            IndicatorState::On
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         }
     }
 
@@ -208,13 +217,6 @@ impl CgroupMemoryLimitsGroup {
         }
     }
 
-    fn listed_cgroups(&self) -> &[LimitedCgroup] {
-        self.listing
-            .get()
-            .map(|listing| listing.cgroups.as_slice())
-            .unwrap_or_default()
-    }
-
     fn cgroup_indicator<'view>(
         &self,
         cgroup: &'view LimitedCgroup,
@@ -259,7 +261,10 @@ impl CgroupMemoryLimitsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::CgroupMemoryLimits.title(),
                 cgroup_glyph.into(),
-                self.state(),
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             CgroupMemoryLimitsInteraction::Expansion,
@@ -268,17 +273,6 @@ impl CgroupMemoryLimitsGroup {
                 cgroup_glyph.into(),
             ),
         )
-    }
-}
-
-impl CgroupMemoryLimitsGroup {
-    fn state(&self) -> IndicatorState {
-        self.listed_cgroups()
-            .iter()
-            .map(|cgroup| self.cgroup_indicator(cgroup).state().severity())
-            .max()
-            .unwrap_or_default()
-            .into()
     }
 }
 
@@ -339,7 +333,13 @@ mod tests {
             row.usage_text(),
             format!("{} / {}", ByteSize::gib(6), ByteSize::gib(12))
         );
-        assert_eq!(row.state(), IndicatorState::On);
+        assert_eq!(
+            row.state(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal
+            }
+        );
     }
 
     #[test]
@@ -349,15 +349,34 @@ mod tests {
             cgroup: &cgroup,
             session_oom_kills: SessionOomKills::NoneSinceFirstSeen,
         };
-        assert_eq!(row.state(), IndicatorState::Warning);
+        assert_eq!(
+            row.state(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
+        );
     }
 
     #[test]
     fn a_kill_after_the_first_indicator_is_critical() {
         let mut group = CgroupMemoryLimitsGroup::default();
         deliver_cgroup(&mut group, capped_cgroup(ByteSize::gib(6), 2));
-        assert_ne!(group.state(), IndicatorState::Critical);
+        let config = Config::default();
+        assert_ne!(
+            group
+                .group_content(&config)
+                .listing
+                .highest_alert_severity(),
+            Severity::Critical
+        );
         deliver_cgroup(&mut group, capped_cgroup(ByteSize::gib(6), 3));
-        assert_eq!(group.state(), IndicatorState::Critical);
+        assert_eq!(
+            group
+                .group_content(&config)
+                .listing
+                .highest_alert_severity(),
+            Severity::Critical
+        );
     }
 }

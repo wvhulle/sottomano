@@ -7,12 +7,13 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
     voice_dictation_input::notulist_dbus_interface_mismatch::NotulistInterfaceMismatch,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationSource};
 use crate::group_indicators::{
@@ -31,7 +32,10 @@ pub fn notulist_interface_mismatch_indicator(
     GroupIndicator::glyph_only(
         NotulistInterfaceMismatch::NAME,
         Phosphor::LinkBreak(Weight::Regular).into(),
-        IndicatorState::Failed,
+        IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Critical,
+        },
     )
     .with_hover_card(Box::new(move |_| {
         notulist_interface_mismatch_hover_card(mismatch)

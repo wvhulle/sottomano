@@ -1,6 +1,8 @@
+use sottomano_toml_config::severity::Severity;
+
 use crate::{
     background_runtime::sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,8 +68,14 @@ impl QuietPhase {
 impl From<QuietPhase> for IndicatorState {
     fn from(quiet_phase: QuietPhase) -> Self {
         match quiet_phase {
-            QuietPhase::Active => IndicatorState::On,
-            QuietPhase::Inactive => IndicatorState::Off,
+            QuietPhase::Active => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            QuietPhase::Inactive => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         }
     }
 }

@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         DrawableIcon, DrawableIconSources, IconCatalog, IconFreshness,
     },
     shell_theme::{
-        indicator_state::{IndicatorState, IndicatorStateTint},
+        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
         stroke_metrics::ACCENT_STROKE_PX,
     },
 };
@@ -28,6 +28,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{
     Config,
     panel_menus::session_menu::tray::{ClickAction, TrayRule},
+    severity::Severity,
 };
 
 use super::{TrayGroup, TrayMessage};
@@ -147,7 +148,10 @@ pub(super) fn item_view<'view>(
 ) -> Element<'view, GroupEvent> {
     let side = config.theme.font.icon_size_px;
     let tint = IndicatorStateTint {
-        state: IndicatorState::Idle,
+        state: IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
         opacity: reveal,
     };
     let glyph: Element<'view, GroupEvent> = match tray_item_drawable(icon_sources, &item.icon) {

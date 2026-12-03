@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{IndicatorKey, PanelPinOrigin},
     indicator_group_identity::IndicatorGroupInstance,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_toml_config::{panel_pin_setting::PanelPinSetting, severity::Severity};
 
@@ -363,7 +363,10 @@ fn a_config_forced_indicator_reads_as_pinned_without_a_stored_pin() {
     let forced_row = GroupIndicator::glyph_only(
         "GPU load",
         Phosphor::Cpu(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .pin_forced_by(
         PanelPinSetting::Forced,
@@ -391,7 +394,10 @@ fn a_free_pin_setting_leaves_the_indicator_unpinned() {
     let free_row = GroupIndicator::glyph_only(
         "GPU load",
         Phosphor::Cpu(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .pin_forced_by(
         PanelPinSetting::Free,

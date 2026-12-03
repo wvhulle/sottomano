@@ -16,7 +16,7 @@ use sottomano_surfaces::{
         ongoing_toast::{OngoingToast, OngoingToastActionButton, ToastBody, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::ActionTint,
@@ -199,7 +199,10 @@ pub(super) fn failed_units_name(failed: &FailedUnits) -> Cow<'static, str> {
 }
 
 pub(super) fn failed_units_state() -> IndicatorState {
-    UNIT_FAILURE_PRIORITY.severity().into()
+    IndicatorState {
+        activity: Activity::On,
+        severity: UNIT_FAILURE_PRIORITY.severity(),
+    }
 }
 
 pub(super) fn failed_units_hover_card(failed: &FailedUnits) -> Vec<Section> {

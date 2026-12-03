@@ -5,11 +5,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::{
     PhotoPlaceName, PhotoPosition, Wallpaper,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::WallpaperGroup;
 use crate::group_indicators::{
@@ -28,7 +29,10 @@ impl Place {
         GroupIndicator::glyph_only(
             "Wallpaper place",
             Phosphor::MapPin(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: match Some(&self.name) {

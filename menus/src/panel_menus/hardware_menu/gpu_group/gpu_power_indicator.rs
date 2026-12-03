@@ -5,11 +5,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuPowerDraw, GpuPowerLimit, PciBusId,
 };
+use sottomano_toml_config::severity::Severity;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{f64::Power, power::watt},
@@ -33,7 +34,10 @@ pub fn gpu_power_indicator<'indicator>(power: GpuPowerDraw) -> GroupIndicator<'i
     GroupIndicator::glyph_only(
         "GPU power",
         Phosphor::Lightning(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(watt_text(power.draw)),

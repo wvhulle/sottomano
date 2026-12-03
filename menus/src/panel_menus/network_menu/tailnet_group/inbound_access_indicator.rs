@@ -7,11 +7,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::network_connectivity::tailscale_inbound_access::{
     InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{TailnetGroup, TailnetInteraction};
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -23,7 +24,10 @@ impl InboundAccessIndicator {
         GroupIndicator::glyph_only(
             "Reachable from",
             Phosphor::ArrowsInSimple(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_hover_card(Box::new(|_| Vec::new()))
     }

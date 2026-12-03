@@ -7,7 +7,7 @@ use iced::{
 use sottomano_system_readings::desktop_windows_apps::{
     window_title_labels::WindowGroupKey, workspace_window_snapshot,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::window_row_presentation::WindowSlotPresentation;
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
         window_icons::{WindowAssets, window_icon},
     },
     shell_theme::{
-        indicator_state::{IndicatorState, IndicatorStateTint},
+        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
         themed_text::resolved_font_faces,
     },
     window_list::workspace_window_rows::WindowListInteraction,
@@ -209,7 +209,10 @@ pub(super) fn keyed_group_heading<'view>(
 ) -> Option<Element<'view, WindowListInteraction>> {
     let heading_text = keyed_group_heading_text(window_entry, icons)?;
     let tint = IndicatorStateTint {
-        state: IndicatorState::Idle,
+        state: IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
         opacity: 1.0,
     };
     let icon = window_entry

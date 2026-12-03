@@ -4,9 +4,10 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::SessionIdentity;
+use sottomano_toml_config::severity::Severity;
 
 use super::{LoginSessionGroup, identity_refresh};
 use crate::group_indicators::{
@@ -29,7 +30,10 @@ impl<'view> AccountIndicator<'view> {
         GroupIndicator::glyph_only(
             "Account",
             Phosphor::User(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label,

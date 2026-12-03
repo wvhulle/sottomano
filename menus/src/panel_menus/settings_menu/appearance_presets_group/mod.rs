@@ -2,8 +2,12 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{Section, SectionWidget},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::{indicator_state::IndicatorState, shell_layer_appearance::LookComparison},
+    shell_theme::{
+        indicator_state::{Activity, IndicatorState},
+        shell_layer_appearance::LookComparison,
+    },
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -28,8 +32,14 @@ fn preset_group_indicator<'view>(
     current: &ShellAppearance,
 ) -> GroupIndicator<'view> {
     let display_state = match preset.applied_to(*current).look_comparison(current) {
-        LookComparison::Matching => IndicatorState::On,
-        LookComparison::Differing => IndicatorState::Idle,
+        LookComparison::Matching => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+        LookComparison::Differing => IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal,
+        },
     };
     GroupIndicator::composed(
         preset.name(),
@@ -72,7 +82,10 @@ impl AppearancePresetsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::AppearancePresets.title(),
                 Phosphor::Palette(Weight::Regular).into(),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             AppearancePresetsMessage::Expansion,

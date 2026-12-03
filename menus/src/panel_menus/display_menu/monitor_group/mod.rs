@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::screen_brightness_color::clightd_backlight_writes;
 use sottomano_system_readings::{
@@ -28,7 +28,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -248,7 +248,10 @@ impl MonitorGroup {
                 None => GroupIndicator::glyph_only(
                     IndicatorGroupFamily::Monitor.title(),
                     Phosphor::Lightbulb(Weight::Regular).into(),
-                    IndicatorState::Idle,
+                    IndicatorState {
+                        activity: Activity::On,
+                        severity: Severity::Normal,
+                    },
                 ),
             },
             &self.expansion,

@@ -11,9 +11,10 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::weather::situo_location_fix::Location;
+use sottomano_toml_config::severity::Severity;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{
@@ -42,7 +43,10 @@ impl<'view> EstimateIndicator<'view> {
         GroupIndicator::glyph_only(
             "Estimate",
             Phosphor::Crosshair(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_label(ReadoutLabel::Labeled(accuracy_label))
     }

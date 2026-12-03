@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError,
@@ -22,6 +22,7 @@ use sottomano_system_readings::{
         VirtualBoxSettingsFile,
     },
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -106,7 +107,10 @@ impl<'view> VirtualBoxMachineIndicator<'view> {
         GroupIndicator::glyph_only(
             name,
             IconGlyph::SimpleIcon(SimpleIcon::VirtualBox),
-            IndicatorState::On,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),

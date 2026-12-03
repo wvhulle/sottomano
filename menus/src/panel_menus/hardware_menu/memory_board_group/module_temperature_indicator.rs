@@ -2,9 +2,10 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{hover_card_body::Section, value_cells::LabeledValue},
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::cpu_memory_compute::temperature_thresholds::celsius_text;
+use sottomano_toml_config::severity::Severity;
 use uom::si::f64::ThermodynamicTemperature;
 
 use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
@@ -25,7 +26,10 @@ impl MemoryModuleTemperatureIndicator {
         GroupIndicator::glyph_only(
             format!("Module {}", self.bus_address),
             Phosphor::ThermometerSimple(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(celsius_text(self.temperature)),

@@ -10,12 +10,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
 };
-use sottomano_toml_config::panel_menus::agenda_menu::LocalTimeConfig;
+use sottomano_toml_config::{panel_menus::agenda_menu::LocalTimeConfig, severity::Severity};
 
 use super::{ClockGroup, ClockInteraction, ClockSource};
 use crate::{
@@ -53,7 +53,10 @@ impl LocalTime {
         GroupIndicator::glyph_only(
             Self::NAME,
             Phosphor::Clock(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(

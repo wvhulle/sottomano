@@ -4,11 +4,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::disk_storage::mounted_filesystem_usage::{
     FilesystemUsage, MountAccess,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -31,7 +32,10 @@ impl<'view> MountAccessIndicator<'view> {
         GroupIndicator::glyph_only(
             "Mount",
             Phosphor::HardDrive(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(access_text(self.usage.access).to_owned()),

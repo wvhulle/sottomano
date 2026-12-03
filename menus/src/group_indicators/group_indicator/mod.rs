@@ -134,8 +134,17 @@ pub(crate) fn indicator_toast_severity(indicator: &GroupIndicator<'_>) -> Option
 
 #[cfg(test)]
 pub(crate) fn named_test_indicator<'indicator>(name: &'static str) -> GroupIndicator<'indicator> {
-    GroupIndicator::glyph_only(name, IconGlyph::default(), IndicatorState::Idle)
-        .with_hover_card(Box::new(|_| Vec::new()))
+    use sottomano_surfaces::shell_theme::indicator_state::Activity;
+
+    GroupIndicator::glyph_only(
+        name,
+        IconGlyph::default(),
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+    )
+    .with_hover_card(Box::new(|_| Vec::new()))
 }
 
 pub struct GroupIndicator<'view> {

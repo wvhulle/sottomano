@@ -8,12 +8,13 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     login_session_presence::logind_session_facts::SessionIdentity,
     systemd_units_journal::graphical_session_target::{DesktopName, GraphicalSession, Xwayland},
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{LoginSessionGroup, LoginSessionInteraction, identity_refresh};
 use crate::group_indicators::{
@@ -47,13 +48,20 @@ impl<'view> CompositorIndicator<'view> {
             DesktopName::Named(desktop_name) => ReadoutLabel::Labeled(desktop_name),
             DesktopName::Unnamed => ReadoutLabel::Unlabeled,
         };
-        GroupIndicator::glyph_only("Compositor", glyph, IndicatorState::Idle)
-            .with_readout(IndicatorReadout {
-                label,
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only(
+            "Compositor",
+            glyph,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+        )
+        .with_readout(IndicatorReadout {
+            label,
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

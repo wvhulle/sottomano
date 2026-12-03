@@ -9,6 +9,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_durations::duration_text,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     ai_usage_spend::usage_quota::Quota,
@@ -178,7 +179,10 @@ impl DailyTotalsGauge {
             None => ReadoutGauge::Ungauged,
         };
         let quotas = self.quotas();
-        let state = Quota::worst_severity(&quotas).unwrap_or_default().into();
+        let state = IndicatorState {
+            activity: Activity::On,
+            severity: Quota::worst_severity(&quotas).unwrap_or_default(),
+        };
         GroupIndicator::glyph_only(
             "Daily focus budget",
             Phosphor::HourglassMedium(Weight::Regular).into(),

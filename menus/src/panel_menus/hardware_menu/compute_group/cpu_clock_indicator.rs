@@ -6,12 +6,13 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
     cpu_memory_compute::{cpu_clock_frequency::CpuClock, cpu_core_loads::CpuCoreLoads},
 };
+use sottomano_toml_config::severity::Severity;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{f64::Frequency, frequency::gigahertz},
@@ -41,7 +42,10 @@ pub(super) fn cpu_clock_indicator(cpu_clock: &CpuClock) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         CpuClock::NAME,
         Phosphor::WaveSine(Weight::Regular).into(),
-        IndicatorState::Idle,
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     )
     .with_readout(IndicatorReadout {
         label,

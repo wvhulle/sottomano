@@ -12,11 +12,11 @@ use sottomano_surfaces::{
     },
     icon_catalog::icon_handle::IconHandle,
     shell_theme::{
-        indicator_state::{IndicatorState, IndicatorStateTint},
+        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
         themed_text::{panel_text, resolved_font_faces},
     },
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::f64::Ratio;
 
 use crate::group_indicators::gauge::Gauge;
@@ -50,7 +50,10 @@ impl IndicatorIcon {
     pub fn display_state(&self) -> IndicatorState {
         match self {
             IndicatorIcon::IconGlyph { state, .. } => *state,
-            IndicatorIcon::Image(_) | IndicatorIcon::Absent => IndicatorState::Idle,
+            IndicatorIcon::Image(_) | IndicatorIcon::Absent => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         }
     }
 
@@ -171,7 +174,11 @@ fn composed_indicator<'view, Message: 'view>(
             .into(),
         None => icon,
     };
-    if face.icon.display_state() == IndicatorState::Failed {
+    if let IndicatorState {
+        activity: Activity::Off,
+        severity: Severity::Critical,
+    } = face.icon.display_state()
+    {
         return sample;
     }
     badged(config, sample, readout.badge, tint)
@@ -189,7 +196,10 @@ pub fn face_icon<'view, Message: 'view>(
             icon,
             ordinal.to_string(),
             IndicatorStateTint {
-                state: IndicatorState::Off,
+                state: IndicatorState {
+                    activity: Activity::Off,
+                    severity: Severity::Normal,
+                },
                 opacity,
             },
         ),
@@ -229,7 +239,11 @@ fn preferred_value<'view, Message: 'view>(
     tint: IndicatorStateTint,
     preference: ReadoutPreference,
 ) -> Option<Element<'view, Message>> {
-    if face.icon.display_state() == IndicatorState::Failed {
+    if let IndicatorState {
+        activity: Activity::Off,
+        severity: Severity::Critical,
+    } = face.icon.display_state()
+    {
         return Some(failure_marker(config, tint));
     }
     match preference {

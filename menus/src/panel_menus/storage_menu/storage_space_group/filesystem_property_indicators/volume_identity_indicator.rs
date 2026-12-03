@@ -5,11 +5,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::disk_storage::{
     mounted_filesystem_usage::FilesystemUsage, udev_volume_identity::VolumePropertyKind,
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
@@ -46,7 +47,10 @@ impl<'view> VolumeIdentityIndicator<'view> {
         GroupIndicator::glyph_only(
             "Volume",
             Phosphor::IdentificationCard(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(label),

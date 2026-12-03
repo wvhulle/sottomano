@@ -1,5 +1,5 @@
 use corredo::theming::{
-    danger_color, primary_color, secondary_text_color, success_color, text_color, warning_color,
+    danger_color, secondary_text_color, success_color, text_color, warning_color,
 };
 use iced::{Color, Theme, widget::text};
 use sottomano_system_readings::{
@@ -11,71 +11,56 @@ use sottomano_toml_config::severity::Severity;
 
 use crate::glyph_icons::phosphor::Weight;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum IndicatorState {
-    Failed,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Activity {
     Off,
-    #[default]
-    Idle,
     Pending,
-    Warning,
     On,
-    Live,
-    Good,
-    Critical,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IndicatorState {
+    pub activity: Activity,
+    pub severity: Severity,
 }
 
 impl IndicatorState {
     #[must_use]
     pub const fn weight(self) -> Weight {
-        match self {
-            IndicatorState::Failed => Weight::Thin,
-            IndicatorState::Off => Weight::Light,
-            IndicatorState::Pending => Weight::Duotone,
-            IndicatorState::Idle => Weight::Regular,
-            IndicatorState::Warning => Weight::Bold,
-            IndicatorState::On
-            | IndicatorState::Live
-            | IndicatorState::Good
-            | IndicatorState::Critical => Weight::Fill,
+        match self.activity {
+            Activity::Off => Weight::Light,
+            Activity::Pending => Weight::Duotone,
+            Activity::On => Weight::Regular,
         }
     }
 
     #[must_use]
     pub fn color(self, theme: &Theme) -> Color {
-        match self {
-            IndicatorState::Failed | IndicatorState::Critical => danger_color(theme),
-            IndicatorState::Off => secondary_text_color(theme),
-            IndicatorState::Idle | IndicatorState::On => text_color(theme),
-            IndicatorState::Live => primary_color(theme),
-            IndicatorState::Good => success_color(theme),
-            IndicatorState::Pending | IndicatorState::Warning => warning_color(theme),
+        match self.severity {
+            Severity::Critical => danger_color(theme),
+            Severity::Warning => warning_color(theme),
+            Severity::Good => success_color(theme),
+            Severity::Quiet => secondary_text_color(theme),
+            Severity::Normal => match self.activity {
+                Activity::Off => secondary_text_color(theme),
+                Activity::Pending => warning_color(theme),
+                Activity::On => text_color(theme),
+            },
         }
     }
 
     #[must_use]
     pub const fn text_style(self) -> fn(&Theme) -> text::Style {
-        match self {
-            IndicatorState::Failed | IndicatorState::Critical => text::danger,
-            IndicatorState::Off => text::secondary,
-            IndicatorState::Idle | IndicatorState::On => text::base,
-            IndicatorState::Live => text::primary,
-            IndicatorState::Good => text::success,
-            IndicatorState::Pending | IndicatorState::Warning => text::warning,
-        }
-    }
-
-    #[must_use]
-    pub const fn severity(self) -> Severity {
-        match self {
-            IndicatorState::Failed | IndicatorState::Critical => Severity::Critical,
-            IndicatorState::Warning => Severity::Warning,
-            IndicatorState::Good => Severity::Good,
-            IndicatorState::Off
-            | IndicatorState::Idle
-            | IndicatorState::Pending
-            | IndicatorState::On
-            | IndicatorState::Live => Severity::Normal,
+        match self.severity {
+            Severity::Critical => text::danger,
+            Severity::Warning => text::warning,
+            Severity::Good => text::success,
+            Severity::Quiet => text::secondary,
+            Severity::Normal => match self.activity {
+                Activity::Off => text::secondary,
+                Activity::Pending => text::warning,
+                Activity::On => text::base,
+            },
         }
     }
 }
@@ -83,9 +68,18 @@ impl IndicatorState {
 impl From<LinkPhase> for IndicatorState {
     fn from(link_state: LinkPhase) -> Self {
         match link_state {
-            LinkPhase::Up => IndicatorState::On,
-            LinkPhase::Switching => IndicatorState::Pending,
-            LinkPhase::Down => IndicatorState::Off,
+            LinkPhase::Up => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            LinkPhase::Switching => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            LinkPhase::Down => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         }
     }
 }
@@ -93,8 +87,14 @@ impl From<LinkPhase> for IndicatorState {
 impl From<ContainerRunState> for IndicatorState {
     fn from(run_state: ContainerRunState) -> Self {
         match run_state {
-            ContainerRunState::Running => IndicatorState::On,
-            ContainerRunState::Stopped => IndicatorState::Off,
+            ContainerRunState::Running => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            ContainerRunState::Stopped => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         }
     }
 }
@@ -102,9 +102,18 @@ impl From<ContainerRunState> for IndicatorState {
 impl From<ExitNodeOffer> for IndicatorState {
     fn from(exit_offer: ExitNodeOffer) -> Self {
         match exit_offer {
-            ExitNodeOffer::NotOffered => IndicatorState::Off,
-            ExitNodeOffer::AwaitingApproval => IndicatorState::Pending,
-            ExitNodeOffer::Approved => IndicatorState::On,
+            ExitNodeOffer::NotOffered => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
+            ExitNodeOffer::AwaitingApproval => IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            ExitNodeOffer::Approved => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         }
     }
 }
@@ -112,8 +121,14 @@ impl From<ExitNodeOffer> for IndicatorState {
 impl From<QueueOrder> for IndicatorState {
     fn from(queue_order: QueueOrder) -> Self {
         match queue_order {
-            QueueOrder::Shuffled => IndicatorState::On,
-            QueueOrder::InOrder => IndicatorState::Off,
+            QueueOrder::Shuffled => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            QueueOrder::InOrder => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         }
     }
 }
@@ -121,8 +136,14 @@ impl From<QueueOrder> for IndicatorState {
 impl From<LoopMode> for IndicatorState {
     fn from(loop_mode: LoopMode) -> Self {
         match loop_mode {
-            LoopMode::Off => IndicatorState::Off,
-            LoopMode::Track | LoopMode::Playlist => IndicatorState::On,
+            LoopMode::Off => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
+            LoopMode::Track | LoopMode::Playlist => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         }
     }
 }
@@ -154,18 +175,6 @@ impl IndicatorStateTint {
     }
 }
 
-impl From<Severity> for IndicatorState {
-    fn from(severity: Severity) -> Self {
-        match severity {
-            Severity::Quiet => IndicatorState::Off,
-            Severity::Normal => IndicatorState::Idle,
-            Severity::Good => IndicatorState::Good,
-            Severity::Warning => IndicatorState::Warning,
-            Severity::Critical => IndicatorState::Critical,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use sottomano_toml_config::theme::palette::Palette;
@@ -174,60 +183,128 @@ mod tests {
     use crate::shell_theme::configured_theme::configured_theme;
 
     #[test]
-    fn severity_states_share_the_severity_colours() {
+    fn raised_severities_colour_any_activity() {
         let theme = configured_theme(&Palette::default());
-        assert_eq!(IndicatorState::Failed.color(&theme), danger_color(&theme));
-        assert_eq!(IndicatorState::Critical.color(&theme), danger_color(&theme));
-        assert_eq!(IndicatorState::Warning.color(&theme), warning_color(&theme));
         assert_eq!(
-            IndicatorState::Off.color(&theme),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
+            .color(&theme),
+            warning_color(&theme)
+        );
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical
+            }
+            .color(&theme),
+            danger_color(&theme)
+        );
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Good
+            }
+            .color(&theme),
+            success_color(&theme)
+        );
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Quiet
+            }
+            .color(&theme),
             secondary_text_color(&theme)
         );
-        assert_eq!(IndicatorState::Live.color(&theme), primary_color(&theme));
-        assert_eq!(IndicatorState::Good.color(&theme), success_color(&theme));
+    }
+
+    #[test]
+    fn normal_severity_colours_by_activity() {
+        let theme = configured_theme(&Palette::default());
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal
+            }
+            .color(&theme),
+            secondary_text_color(&theme)
+        );
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal
+            }
+            .color(&theme),
+            warning_color(&theme)
+        );
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal
+            }
+            .color(&theme),
+            text_color(&theme)
+        );
     }
 
     #[test]
     fn each_state_text_style_uses_its_colour() {
         let theme = configured_theme(&Palette::default());
-        [
-            IndicatorState::Failed,
-            IndicatorState::Off,
-            IndicatorState::Idle,
-            IndicatorState::Live,
-            IndicatorState::Good,
-            IndicatorState::Warning,
-        ]
-        .into_iter()
-        .for_each(|state| {
-            assert_eq!(
-                (state.text_style())(&theme).color,
-                Some(state.color(&theme)),
-                "{state:?}"
-            );
-        });
+        [Activity::Off, Activity::Pending, Activity::On]
+            .into_iter()
+            .flat_map(|activity| {
+                [
+                    Severity::Quiet,
+                    Severity::Normal,
+                    Severity::Good,
+                    Severity::Warning,
+                    Severity::Critical,
+                ]
+                .map(|severity| IndicatorState { activity, severity })
+            })
+            .for_each(|state| {
+                assert_eq!(
+                    (state.text_style())(&theme).color,
+                    Some(state.color(&theme)),
+                    "{state:?}"
+                );
+            });
     }
 
     #[test]
-    fn each_state_below_critical_has_its_own_weight() {
-        let weights = [
-            IndicatorState::Failed,
-            IndicatorState::Off,
-            IndicatorState::Idle,
-            IndicatorState::Pending,
-            IndicatorState::Warning,
-            IndicatorState::On,
-        ]
-        .map(IndicatorState::weight);
-        assert!(
-            weights
-                .iter()
-                .enumerate()
-                .all(|(index, weight)| !weights[index + 1..].contains(weight))
+    fn activities_keep_their_own_weight() {
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical
+            }
+            .weight(),
+            Weight::Light
         );
         assert_eq!(
-            IndicatorState::Critical.weight(),
-            IndicatorState::On.weight()
+            IndicatorState {
+                activity: Activity::Pending,
+                severity: Severity::Normal
+            }
+            .weight(),
+            Weight::Duotone
+        );
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning
+            }
+            .weight(),
+            Weight::Regular
+        );
+        assert_eq!(
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical
+            }
+            .weight(),
+            Weight::Regular
         );
     }
 }

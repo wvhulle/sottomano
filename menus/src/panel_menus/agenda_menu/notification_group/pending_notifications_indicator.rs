@@ -5,8 +5,9 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
+use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -30,9 +31,14 @@ impl NotificationStatus {
             QuietPhase::Inactive => Phosphor::ChatCircle(Weight::Regular).into(),
         };
         let state = match self.quiet_phase {
-            QuietPhase::Active => IndicatorState::Off,
-            QuietPhase::Inactive if self.live > 0 => IndicatorState::On,
-            QuietPhase::Inactive => IndicatorState::Idle,
+            QuietPhase::Inactive if self.live > 0 => IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            QuietPhase::Active | QuietPhase::Inactive => IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
         };
         let badge = match self.live + self.held {
             0 => ReadoutBadge::Unbadged,

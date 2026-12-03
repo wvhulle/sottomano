@@ -12,9 +12,9 @@ use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{IndicatorKey, MenuHandleIndicator, hover_card_surfaces::SWITCH_INTENT},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
 use super::{
     GroupEvent, GroupMenuView,
@@ -111,7 +111,10 @@ fn messages_after_pointing_at_row(
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Gpu.title(),
             IconGlyph::default(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         ),
         &expansion,
         ClockInteraction::Expansion,
@@ -178,7 +181,14 @@ fn compute_reveal_messages(
     let groups = [IndicatorGroupFamily::Gpu, IndicatorGroupFamily::Compute].map(|family| {
         IndicatorGroupContent::expandable(
             family,
-            GroupIndicator::glyph_only(family.title(), IconGlyph::default(), IndicatorState::Idle),
+            GroupIndicator::glyph_only(
+                family.title(),
+                IconGlyph::default(),
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
+            ),
             &expansion,
             ClockInteraction::Expansion,
             IndicatorListing::Listed(Vec::from([named_test_indicator("Smoke item")])),
@@ -336,7 +346,10 @@ fn a_pinned_composed_indicator_draws_its_value_on_the_panel() {
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Media.title(),
             IconGlyph::default(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         ),
         &expansion,
         ClockInteraction::Expansion,

@@ -9,11 +9,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource, voice_dictation_input::notulist_dbus_engine::NotulistEngine,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationInteraction, VoiceDictationSource};
 use crate::{
@@ -39,9 +40,18 @@ pub fn notulist_engine_indicator(speech: &NotulistEngine) -> GroupIndicator<'_> 
         | EngineState::SpeechModelUnavailable(_) => Phosphor::Brain(Weight::Regular).into(),
     };
     let state = match &speech.engine {
-        EngineState::LoadingSpeechModel => IndicatorState::Pending,
-        EngineState::SpeechModelReady(_) => IndicatorState::On,
-        EngineState::SpeechModelUnavailable(_) => IndicatorState::Failed,
+        EngineState::LoadingSpeechModel => IndicatorState {
+            activity: Activity::Pending,
+            severity: Severity::Normal,
+        },
+        EngineState::SpeechModelReady(_) => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+        EngineState::SpeechModelUnavailable(_) => IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Critical,
+        },
     };
     let panel_visibility = if matches!(speech.engine, EngineState::LoadingSpeechModel) {
         PanelVisibility::Hidden
@@ -282,7 +292,10 @@ mod tests {
             notulist_engine_indicator(&ready).face.icon,
             IndicatorIcon::IconGlyph {
                 glyph: SimpleIcon::HuggingFace.into(),
-                state: IndicatorState::On,
+                state: IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal
+                },
             }
         );
     }
@@ -304,7 +317,13 @@ mod tests {
             unavailable_indicator.panel_visibility,
             PanelVisibility::Shown
         );
-        assert_eq!(unavailable_indicator.shown_state(), IndicatorState::Failed);
+        assert_eq!(
+            unavailable_indicator.shown_state(),
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Critical
+            }
+        );
     }
 
     #[test]

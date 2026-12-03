@@ -8,13 +8,13 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{MouseGesture, PressAction},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_commands::media_playback_audio::mpris_player_commands;
 use sottomano_system_readings::media_playback_audio::mpris_players::{
     Command, CommandOffer, Media, SeekMode, micros,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     MediaMessage, PlayerInteraction, PlayerSession, lifted_to_player, player_fallback_message,
@@ -121,7 +121,10 @@ pub(super) fn seek_position_indicator<'view>(
         "Position",
         IndicatorIcon::IconGlyph {
             glyph: Phosphor::HourglassMedium(Weight::Regular).into(),
-            state: IndicatorState::Idle,
+            state: IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         },
         IndicatorValue::drawn(move |_| {
             let bar = session

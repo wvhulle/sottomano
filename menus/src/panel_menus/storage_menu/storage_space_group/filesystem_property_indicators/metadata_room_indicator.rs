@@ -9,6 +9,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::disk_storage::{
     bcachefs_filesystem_space::BcachefsSpace,
@@ -107,7 +108,10 @@ impl<'view> MetadataRoomIndicator<'view> {
         GroupIndicator::glyph_only(
             "Metadata room",
             Phosphor::TreeStructure(Weight::Regular).into(),
-            self.pressure().severity().into(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: self.pressure().severity(),
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(label.clone()),

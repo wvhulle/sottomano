@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -118,7 +118,10 @@ impl CompositorStylingGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::CompositorStyling.title(),
                 compositor_face(self.rules_file.compositor()),
-                IndicatorState::Idle,
+                IndicatorState {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
             ),
             &self.expansion,
             CompositorStylingMessage::Expansion,

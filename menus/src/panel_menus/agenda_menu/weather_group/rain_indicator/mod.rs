@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     },
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
     notification_toasts::ongoing_toast::{SeverityToast, StateToast, ToastBody},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 
 use self::{
@@ -277,9 +277,15 @@ impl<'forecast> RainForecast<'forecast> {
                 Some(model)
                     if model.current.condition.sky_wetness() == SkyWetness::Precipitating =>
                 {
-                    IndicatorState::Idle
+                    IndicatorState {
+                        activity: Activity::On,
+                        severity: Severity::Normal,
+                    }
                 }
-                _ => IndicatorState::Off,
+                _ => IndicatorState {
+                    activity: Activity::Off,
+                    severity: Severity::Normal,
+                },
             },
         }
     }

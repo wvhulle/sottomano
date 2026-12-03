@@ -10,6 +10,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -49,9 +50,11 @@ pub fn copilot_ccusage_indicator(ccusage: &CopilotCcusage, clock: Clock) -> Grou
         "cli".to_owned()
     };
     let quotas = ccusage.quotas(clock.utc());
-    let state = Quota::worst_severity(&quotas)
-        .unwrap_or_else(|| level_from_cost(&ccusage.period.usage.cost))
-        .into();
+    let state = IndicatorState {
+        activity: Activity::On,
+        severity: Quota::worst_severity(&quotas)
+            .unwrap_or_else(|| level_from_cost(&ccusage.period.usage.cost)),
+    };
     GroupIndicator::glyph_only(
         CopilotCcusage::NAME,
         Phosphor::TerminalWindow(Weight::Regular).into(),

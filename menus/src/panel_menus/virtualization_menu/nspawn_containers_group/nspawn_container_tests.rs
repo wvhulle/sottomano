@@ -53,7 +53,13 @@ fn a_pending_switch_overrides_the_listed_activity() {
         shown_activity: UnitActivity::Stopping,
     };
     assert_eq!(row.label(), Some("stopping".to_owned()));
-    assert_eq!(row.state(), IndicatorState::Pending);
+    assert_eq!(
+        row.state(),
+        IndicatorState {
+            activity: Activity::Pending,
+            severity: Severity::Normal
+        }
+    );
 }
 
 #[test]
@@ -70,7 +76,13 @@ fn a_stopped_container_lists_only_its_state_and_unit() {
         shown_activity: container.activity,
     };
     assert_eq!(row.detail_entries(clock).len(), 2);
-    assert_eq!(row.state(), IndicatorState::Off);
+    assert_eq!(
+        row.state(),
+        IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal
+        }
+    );
 }
 
 #[test]

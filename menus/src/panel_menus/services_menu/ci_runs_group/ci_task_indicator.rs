@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_durations::duration_text,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     ci_runner_tasks::{
@@ -22,6 +22,7 @@ use sottomano_system_readings::{
     },
     podman_container_engine::libpod_running_containers::EngineReadError,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{CANCEL_RUN_HINT, CiRunnerReference, CiRunsGroup, CiRunsInteraction};
 use crate::group_indicators::{
@@ -140,7 +141,10 @@ impl<'view> CiTaskIndicator<'view> {
         GroupIndicator::glyph_only(
             task_indicator_name(self.task),
             self.kind.runner_icon(),
-            IndicatorState::Live,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Good,
+            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(duration_text(

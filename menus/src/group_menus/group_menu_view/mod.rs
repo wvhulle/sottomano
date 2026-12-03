@@ -17,7 +17,10 @@ use sottomano_surfaces::{
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     indicator_group_identity::IndicatorGroupIdentity,
-    shell_theme::{indicator_state::IndicatorState, shell_layer_appearance::LayerAppearance},
+    shell_theme::{
+        indicator_state::{Activity, IndicatorState},
+        shell_layer_appearance::LayerAppearance,
+    },
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
@@ -220,7 +223,10 @@ impl<'view> GroupMenuView<'view> {
         let icon_size = config.theme.font.icon_size_px;
         let topic_glyph = state_glyph_view(
             IconGlyph::from(self.messenger.topic.glyph()),
-            IndicatorState::from(highest_alert_severity),
+            IndicatorState {
+                activity: Activity::On,
+                severity: highest_alert_severity,
+            },
             config,
             1.0,
         );

@@ -8,11 +8,12 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::systemd_units_journal::{
     SystemdTimestamp, user_service_manager::UserServiceManager,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, identity_refresh};
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -24,7 +25,10 @@ impl ServiceManagerIndicator {
         GroupIndicator::glyph_only(
             "Service manager",
             Phosphor::GearSix(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         )
         .with_hover_card(Box::new(|_| Self::hover_card()))
     }

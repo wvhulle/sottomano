@@ -9,11 +9,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource, voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
 };
+use sottomano_toml_config::severity::Severity;
 
 use super::{
     DICTATION_GLYPH, VoiceDictationGroup, VoiceDictationInteraction, VoiceDictationSource,
@@ -66,10 +67,22 @@ pub fn notulist_dictation_indicator(dictation: &NotulistDictation) -> GroupIndic
     }
     .into();
     let state = match dictation.phase {
-        DictationPhase::Idle => IndicatorState::Idle,
-        DictationPhase::Listening => IndicatorState::Live,
-        DictationPhase::LoadingModel | DictationPhase::Finishing => IndicatorState::Pending,
-        DictationPhase::StoppedByError(_) => IndicatorState::Failed,
+        DictationPhase::Idle => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+        DictationPhase::Listening => IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Good,
+        },
+        DictationPhase::LoadingModel | DictationPhase::Finishing => IndicatorState {
+            activity: Activity::Pending,
+            severity: Severity::Normal,
+        },
+        DictationPhase::StoppedByError(_) => IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Critical,
+        },
     };
     GroupIndicator::glyph_only(NotulistDictation::NAME, glyph, state)
         .with_hover_card(Box::new(move |_| notulist_dictation_hover_card(dictation)))

@@ -5,11 +5,12 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, ChargeStatus,
 };
+use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{PowerGroup, battery_refresh};
@@ -28,11 +29,20 @@ pub(super) const BATTERY_CHARGE_GLYPH: Phosphor = Phosphor::BatteryFull(Weight::
 
 fn capacity_state(capacity: Ratio) -> IndicatorState {
     if capacity <= Ratio::new::<percent>(15.0) {
-        IndicatorState::Critical
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Critical,
+        }
     } else if capacity <= Ratio::new::<percent>(30.0) {
-        IndicatorState::Warning
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Warning,
+        }
     } else {
-        IndicatorState::Idle
+        IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        }
     }
 }
 

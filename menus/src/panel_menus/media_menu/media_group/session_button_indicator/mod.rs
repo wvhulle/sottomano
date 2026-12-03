@@ -3,12 +3,12 @@ use corredo::press_actions::ConfirmStage;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{MouseGesture, PressAction},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::media_playback_audio::mpris_players::{
     Command, CommandOffer, Media, Status,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{PlayerInteraction, PlayerSession, lifted_to_player, player_interaction};
 use crate::{
@@ -23,7 +23,10 @@ fn stop_indicator(media: &Media) -> Option<GroupIndicator<'_>> {
     let offers_stop =
         media.capabilities.stop == CommandOffer::Offered && media.status != Status::Stopped;
     offers_stop.then(|| {
-        let state = IndicatorState::Off;
+        let state = IndicatorState {
+            activity: Activity::Off,
+            severity: Severity::Normal,
+        };
         GroupIndicator::glyph_only("Stop", Phosphor::Stop(state.weight()).into(), state).on_press(
             "stop playback",
             player_interaction(&media.bus, PlayerInteraction::Command(Command::Stop)),

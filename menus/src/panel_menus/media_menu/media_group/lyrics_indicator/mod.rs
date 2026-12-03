@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
-    shell_theme::indicator_state::{IndicatorState, IndicatorStateTint},
+    shell_theme::indicator_state::{Activity, IndicatorState, IndicatorStateTint},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -23,7 +23,7 @@ use sottomano_system_readings::{
         mpris_players::Media,
     },
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
     group_indicators::{
@@ -46,11 +46,18 @@ pub(super) fn track_lyrics_indicator(track_lyrics: &TrackLyrics) -> GroupIndicat
     let (icon, state) = match track_lyrics {
         TrackLyrics::Synced(_) => (
             Phosphor::MicrophoneStage(Weight::Regular).into(),
-            IndicatorState::Idle,
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
         ),
-        TrackLyrics::PlainOnly(_) | TrackLyrics::Instrumental | TrackLyrics::Missing => {
-            (TRACK_LYRICS_FALLBACK_GLYPH, IndicatorState::Off)
-        }
+        TrackLyrics::PlainOnly(_) | TrackLyrics::Instrumental | TrackLyrics::Missing => (
+            TRACK_LYRICS_FALLBACK_GLYPH,
+            IndicatorState {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
+        ),
     };
     GroupIndicator::glyph_only(TrackLyrics::NAME, icon, state).with_hover_card(Box::new(
         move |_| vec![lyrics_section(track_lyrics, Duration::ZERO)],
@@ -141,7 +148,10 @@ pub(super) fn current_lyric_line<'view>(
 ) -> GroupIndicator<'view> {
     let icon = IndicatorIcon::IconGlyph {
         glyph: Phosphor::MicrophoneStage(Weight::Regular).into(),
-        state: IndicatorState::Idle,
+        state: IndicatorState {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
     };
     let value = IndicatorValue::drawn(move |reveal| {
         let tinted = move |state| IndicatorStateTint {
@@ -157,8 +167,20 @@ pub(super) fn current_lyric_line<'view>(
             },
             &config.theme.font,
             KaraokeColors {
-                sung: Box::new(move |theme| tinted(IndicatorState::Live).color(theme)),
-                unsung: Box::new(move |theme| tinted(IndicatorState::Off).color(theme)),
+                sung: Box::new(move |theme| {
+                    tinted(IndicatorState {
+                        activity: Activity::On,
+                        severity: Severity::Good,
+                    })
+                    .color(theme)
+                }),
+                unsung: Box::new(move |theme| {
+                    tinted(IndicatorState {
+                        activity: Activity::Off,
+                        severity: Severity::Normal,
+                    })
+                    .color(theme)
+                }),
             },
         )
         .into()

@@ -12,6 +12,7 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, ToastBody},
         toast_body::definition_list,
     },
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -65,7 +66,10 @@ pub fn memory_growth_indicator(growth: &MemoryGrowth, locale: Locale) -> GroupIn
     GroupIndicator::glyph_only(
         MemoryGrowth::NAME,
         Phosphor::TrendUp(Weight::Regular).into(),
-        growth.filling_severity.into(),
+        IndicatorState {
+            activity: Activity::On,
+            severity: growth.filling_severity,
+        },
     )
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(label),
@@ -154,7 +158,7 @@ impl MemoryBoardGroup {
 #[cfg(test)]
 mod tests {
     use bytesize::ByteSize;
-    use sottomano_surfaces::shell_theme::indicator_state::IndicatorState;
+    use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
 
     use super::*;
     use crate::group_indicators::group_indicator::indicator_toast_severity;
@@ -183,7 +187,13 @@ mod tests {
     fn a_steady_ram_is_quiet() {
         let steady = growth_towards(MemoryUsageTrend::Steady, Severity::Normal);
         let steady_indicator = memory_growth_indicator(&steady, Locale::en_US);
-        assert_eq!(steady_indicator.shown_state(), IndicatorState::Idle);
+        assert_eq!(
+            steady_indicator.shown_state(),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal
+            }
+        );
         assert_eq!(
             steady_indicator
                 .shown_readout()
@@ -208,7 +218,10 @@ mod tests {
                 Locale::default()
             )
             .shown_state(),
-            IndicatorState::Critical
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Critical
+            }
         );
         assert_eq!(
             memory_growth_indicator(
@@ -216,7 +229,10 @@ mod tests {
                 Locale::default()
             )
             .shown_state(),
-            IndicatorState::Idle
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal
+            }
         );
     }
 }

@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::indicator_state::{Activity, IndicatorState},
 };
 use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::{
     ConnectedGamepad, GamepadPower, GamepadTransport, PhysicalGamepadLink,
@@ -65,9 +65,15 @@ impl ControllerBatteryIndicator {
             GamepadPower::NoBattery => ReadoutLabel::Unlabeled,
         };
         let state = if self.battery_level() == BatteryLevel::Low {
-            IndicatorState::Warning
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Warning,
+            }
         } else {
-            IndicatorState::Idle
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            }
         };
         GroupIndicator::glyph_only("Controller battery", glyph.into(), state)
             .with_readout(IndicatorReadout {
