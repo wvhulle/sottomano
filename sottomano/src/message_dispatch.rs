@@ -142,6 +142,8 @@ impl DesktopShell {
             | Message::RemoveWindow(_)
             | Message::RedrawWindow(_)
             | Message::SetForeignParent { .. }
+            | Message::AcceptFileDrops { .. }
+            | Message::StartFileDrag { .. }
             | Message::ExportToplevel { .. }
             | Message::UnexportToplevel(_)
             | Message::ForgetLastOutput => Task::none(),

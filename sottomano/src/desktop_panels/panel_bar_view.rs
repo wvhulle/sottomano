@@ -20,9 +20,7 @@ use sottomano_surfaces::{
     desktop_panels::{
         panel_frame::{PanelGroupFrame, PanelGroupFrames, inward_outlined_sides, panel_frame},
         panel_zone_items::{FocusedGroup, PanelGroupViews, PanelZoneItem},
-        region_reporter::{
-            PointerInput, RegionRoles, blur_clipping::blur_clipped_to_bounds, region_reporter,
-        },
+        region_reporter::{PointerInput, RegionRoles, region_reporter},
     },
     hover_cards::HoverTarget,
     shell_theme::configured_scroll::configured_scroll,
@@ -255,7 +253,7 @@ impl DesktopShell {
             FocusedGroup::At(position_in_zone) => scrolled_pills.selected(position_in_zone),
             FocusedGroup::Absent => scrolled_pills,
         };
-        container(blur_clipped_to_bounds(followed_pills))
+        container(followed_pills)
             .height(Length::Fill)
             .align_y(Vertical::Center)
             .into()

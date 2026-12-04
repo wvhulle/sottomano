@@ -1,5 +1,6 @@
 pub(super) mod scroll_motion;
 mod scroll_offset_steering;
+mod scroll_requests;
 #[cfg(test)]
 #[allow(clippy::disallowed_methods)]
 mod selection_following_scroll_tests;
@@ -22,6 +23,7 @@ pub use self::scroll_motion::ScrollPacing;
 use self::{
     scroll_motion::ScrollMotion,
     scroll_offset_steering::{FollowedSelection, PointerButton, ScrollerState, content_layout},
+    scroll_requests::ScrollRequest,
 };
 use crate::{
     orientation::Axis,
@@ -163,6 +165,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
             content_identity: self.content_identity,
             followed_selection: FollowedSelection::AwaitingJump,
             pointer_button: PointerButton::Released,
+            scroll_request: ScrollRequest::Settled,
         })
     }
 
@@ -273,6 +276,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
             let state = tree.state.downcast_mut::<ScrollerState>();
             match event {
                 Event::Window(window::Event::RedrawRequested(now)) => {
+                    self.fulfil_scroll_request(state, layout, shell);
                     self.advance_scroll(state, layout, cursor, *now, shell);
                 }
                 Event::Mouse(mouse::Event::ButtonPressed(_)) => {
@@ -339,12 +343,21 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
-        self.content.as_widget_mut().operate(
-            &mut tree.children[0],
-            content_layout(layout),
-            renderer,
-            operation,
+        operation.scrollable(
+            None,
+            layout.bounds(),
+            content_layout(layout).bounds(),
+            Vector::ZERO,
+            tree.state.downcast_mut::<ScrollerState>(),
         );
+        operation.traverse(&mut |operation| {
+            self.content.as_widget_mut().operate(
+                &mut tree.children[0],
+                content_layout(layout),
+                renderer,
+                operation,
+            );
+        });
     }
 
     fn overlay<'tree>(

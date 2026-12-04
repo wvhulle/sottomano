@@ -7,6 +7,7 @@ use iced::{
 use super::{
     NEGLIGIBLE_SCROLL_PX, ScrollOwnership, ScrollSelection, SelectionFollowingScroll, WheelAxes,
     scroll_motion::{OffsetChange, ScrollFrame, ScrollMotion},
+    scroll_requests::ScrollRequest,
 };
 use crate::{orientation::Axis, pointer_hover::hover_over_bounds, transitions::MotionState};
 
@@ -58,6 +59,7 @@ pub(super) struct ScrollerState {
     pub(super) content_identity: u64,
     pub(super) followed_selection: FollowedSelection,
     pub(super) pointer_button: PointerButton,
+    pub(super) scroll_request: ScrollRequest,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,12 +90,17 @@ pub(super) fn content_layout(layout: Layout<'_>) -> Layout<'_> {
 }
 
 impl<Message> SelectionFollowingScroll<'_, Message> {
-    fn max_offset(&self, layout: Layout<'_>) -> f32 {
+    pub(super) fn max_offset(&self, layout: Layout<'_>) -> f32 {
         let content_span = self.axis.size_span(content_layout(layout).bounds().size());
         (content_span - self.axis.size_span(layout.bounds().size())).max(0.0)
     }
 
-    fn scroll_to(&self, state: &mut ScrollerState, offset: f32, shell: &mut Shell<'_, Message>) {
+    pub(super) fn scroll_to(
+        &self,
+        state: &mut ScrollerState,
+        offset: f32,
+        shell: &mut Shell<'_, Message>,
+    ) {
         match &self.ownership {
             ScrollOwnership::SelfOwned => state.scroll_motion.set_target(offset),
             ScrollOwnership::Controlled { on_scroll, .. } => shell.publish(on_scroll(offset)),
