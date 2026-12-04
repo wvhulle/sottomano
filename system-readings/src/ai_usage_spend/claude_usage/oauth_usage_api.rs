@@ -4,7 +4,8 @@ use serde::de::DeserializeOwned;
 
 use super::{Error, oauth_retry_backoff, plan, read_credentials};
 use crate::{
-    ai_usage_spend::subscription_plan::SubscriptionPlan, system_protocol_clients::http_json_client,
+    ai_usage_spend::subscription_plan::SubscriptionPlan,
+    system_protocol_clients::http_json_client::{self, HttpJsonClient},
 };
 
 pub const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
@@ -18,6 +19,7 @@ pub struct PlanReply<Reply> {
 }
 
 pub async fn fetch<Reply: DeserializeOwned>(
+    http_client: &HttpJsonClient,
     credentials_path: &Path,
     url: &str,
 ) -> Result<PlanReply<Reply>, Error> {
@@ -29,15 +31,16 @@ pub async fn fetch<Reply: DeserializeOwned>(
     let token = oauth.access_token.as_ref().ok_or(Error::NoToken)?;
 
     let auth = format!("Bearer {token}");
-    let resp = http_json_client::get(
-        url,
-        &[
-            ("Authorization", &auth),
-            ("anthropic-beta", OAUTH_BETA),
-            ("User-Agent", CLAUDE_CODE_USER_AGENT),
-        ],
-    )
-    .await?;
+    let resp = http_client
+        .get(
+            url,
+            &[
+                ("Authorization", &auth),
+                ("anthropic-beta", OAUTH_BETA),
+                ("User-Agent", CLAUDE_CODE_USER_AGENT),
+            ],
+        )
+        .await?;
     if resp.status == 429 {
         return Err(oauth_retry_backoff::schedule_retry(resp).await);
     }

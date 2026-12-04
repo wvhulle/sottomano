@@ -20,7 +20,7 @@ use crate::{
         usage_quota::Quota,
     },
     delivery_cadence_drivers::PeriodicPolling,
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
 };
 
 #[derive(Deserialize)]
@@ -121,9 +121,10 @@ impl SnapshotSource for ClaudeOrganization {
 }
 
 impl ClaudeOrganization {
-    async fn poll(key: PathBuf) -> Result<Self, Error> {
+    async fn poll(http_client: HttpJsonClient, key: PathBuf) -> Result<Self, Error> {
         let PlanReply { reply: profile, .. } =
-            oauth_usage_api::fetch::<Profile>(&key, oauth_usage_api::PROFILE_URL).await?;
+            oauth_usage_api::fetch::<Profile>(&http_client, &key, oauth_usage_api::PROFILE_URL)
+                .await?;
         Ok(profile.organization.into())
     }
 }
@@ -147,9 +148,9 @@ impl SnapshotSource for ClaudeEnterpriseSpend {
 }
 
 impl ClaudeEnterpriseSpend {
-    async fn poll(key: PathBuf) -> Result<Self, Error> {
+    async fn poll(http_client: HttpJsonClient, key: PathBuf) -> Result<Self, Error> {
         let PlanReply { reply: usage, .. } =
-            oauth_usage_api::fetch::<Usage>(&key, oauth_usage_api::USAGE_URL).await?;
+            oauth_usage_api::fetch::<Usage>(&http_client, &key, oauth_usage_api::USAGE_URL).await?;
         usage.spend.try_into()
     }
 

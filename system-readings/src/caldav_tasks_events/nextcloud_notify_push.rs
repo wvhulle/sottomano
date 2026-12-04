@@ -19,7 +19,10 @@ use tokio_tungstenite::{
 
 use crate::{
     secret_file_reads::{SecretUnreadable, read_secret},
-    system_protocol_clients::{http_json_client, protocol_peer_reconnects::subscribed},
+    system_protocol_clients::{
+        http_json_client::{self, HttpJsonClient},
+        protocol_peer_reconnects::subscribed,
+    },
 };
 
 const CAPABILITIES_PATH: &str = "/ocs/v2.php/cloud/capabilities?format=json";
@@ -164,15 +167,16 @@ async fn advertised_websocket(
         "Basic {}",
         STANDARD.encode(format!("{}:{password}", login.user))
     );
-    let capabilities = http_json_client::get_json::<CapabilitiesEnvelope>(
-        &url,
-        &[
-            ("OCS-APIREQUEST", "true"),
-            ("Accept", "application/json"),
-            ("Authorization", &authorization),
-        ],
-    )
-    .await?;
+    let capabilities = HttpJsonClient::default()
+        .get_json::<CapabilitiesEnvelope>(
+            &url,
+            &[
+                ("OCS-APIREQUEST", "true"),
+                ("Accept", "application/json"),
+                ("Authorization", &authorization),
+            ],
+        )
+        .await?;
     let Some(notify_push) = capabilities.ocs.data.capabilities.notify_push else {
         return Err(NotifyPushFailure::Unsupported);
     };

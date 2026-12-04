@@ -33,7 +33,9 @@ use crate::{
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus, http_json_client, inotify_file_presence::path_present,
+        dbus_desktop_buses::OnBus,
+        http_json_client::{self, HttpJsonClient},
+        inotify_file_presence::path_present,
     },
 };
 
@@ -188,12 +190,14 @@ fn login_polls<S, F>(
         inputs: credentials,
     }: OnBus<PathBuf>,
     wanted: LoginKind,
-    poll: impl Fn(PathBuf) -> F + Send + Clone + 'static,
+    poll: impl Fn(HttpJsonClient, PathBuf) -> F + Send + Clone + 'static,
 ) -> impl Stream<Item = SnapshotDelivery<S>> + Send
 where
     S: SnapshotSource + PartialEq,
+    S::Error: From<http_json_client::Error>,
     F: Future<Output = Result<S, S::Error>> + Send + 'static,
 {
+    let http_client = HttpJsonClient::default();
     logins(credentials.clone())
         .map(move |kind| {
             if kind == wanted {
@@ -206,10 +210,17 @@ where
             move || {
                 let credentials = credentials.clone();
                 let poll = poll.clone();
+                let http_client = http_client.clone();
                 internet_connectivity_gate::while_online(buses.clone(), move || {
                     let credentials = credentials.clone();
                     let poll = poll.clone();
-                    polling.poll_deliveries(move || poll(credentials.clone()))
+                    let http_client = http_client.clone();
+                    polling.poll_deliveries(move || {
+                        let credentials = credentials.clone();
+                        let poll = poll.clone();
+                        let http_client = http_client.clone();
+                        async move { poll(http_client, credentials).await }
+                    })
                 })
             },
             || SnapshotDelivery::SourceUnavailable,

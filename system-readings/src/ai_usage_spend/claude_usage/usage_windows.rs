@@ -20,7 +20,8 @@ use crate::{
     },
     delivery_cadence_drivers::PeriodicPolling,
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus, http_json_client::deserialize_percent_ratio,
+        dbus_desktop_buses::OnBus,
+        http_json_client::{HttpJsonClient, deserialize_percent_ratio},
     },
 };
 
@@ -216,9 +217,9 @@ impl SnapshotSource for ClaudeUsageWindows {
 }
 
 impl ClaudeUsageWindows {
-    async fn poll(key: PathBuf) -> Result<Self, Error> {
+    async fn poll(http_client: HttpJsonClient, key: PathBuf) -> Result<Self, Error> {
         let PlanReply { plan, reply: usage } =
-            oauth_usage_api::fetch::<Usage>(&key, oauth_usage_api::USAGE_URL).await?;
+            oauth_usage_api::fetch::<Usage>(&http_client, &key, oauth_usage_api::USAGE_URL).await?;
         Ok(ClaudeUsageWindows {
             plan,
             extra: usage

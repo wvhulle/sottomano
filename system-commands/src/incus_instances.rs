@@ -2,7 +2,7 @@ use serde_json::json;
 use sottomano_system_readings::{
     container_run_state::RunChange,
     incus_instances::{INCUS_API_ROOT, InstanceDaemon},
-    system_protocol_clients::http_json_client,
+    system_protocol_clients::http_json_client::UnixSocketJsonClient,
 };
 
 use crate::sink_write_errors::GuestPowerError;
@@ -24,18 +24,18 @@ pub async fn change_instance_state(
 ) -> Result<(), GuestPowerError> {
     let state_url =
         format!("{INCUS_API_ROOT}/instances/{instance_name}/state?project={project_name}");
-    http_json_client::put_over_unix_socket(
-        &instance_daemon.socket_path(),
-        &state_url,
-        Some(&json!({
-            "action": incus_state_action(run_change),
-            "timeout": STATE_CHANGE_TIMEOUT_SECONDS,
-        })),
-    )
-    .await
-    .map(|_| ())
-    .map_err(|source| GuestPowerError::Http {
-        target: instance_name.to_owned(),
-        source,
-    })
+    UnixSocketJsonClient::new(&instance_daemon.socket_path())
+        .put(
+            &state_url,
+            Some(&json!({
+                "action": incus_state_action(run_change),
+                "timeout": STATE_CHANGE_TIMEOUT_SECONDS,
+            })),
+        )
+        .await
+        .map(|_| ())
+        .map_err(|source| GuestPowerError::Http {
+            target: instance_name.to_owned(),
+            source,
+        })
 }

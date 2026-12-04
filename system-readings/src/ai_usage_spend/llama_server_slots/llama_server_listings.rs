@@ -6,7 +6,7 @@ use super::{
     ChildInstance, DecodeRate, LlamaModel, LlamaModelStatus, LlamaServer, LlamaSlot,
     ModelFileArgument, ModelInstance, SlotAssignment, SlotTask, SlotWork,
 };
-use crate::system_protocol_clients::http_json_client;
+use crate::system_protocol_clients::http_json_client::{self, HttpJsonClient};
 
 #[derive(Deserialize)]
 pub(super) struct ModelList {
@@ -121,9 +121,13 @@ impl From<ListedSlot> for LlamaSlot {
     }
 }
 
-pub(super) async fn fetch_server(endpoint: &str) -> Result<LlamaServer, http_json_client::Error> {
-    let listed: ModelList =
-        http_json_client::get_json(&format!("{endpoint}/v1/models"), &[]).await?;
+pub(super) async fn fetch_server(
+    http_client: &HttpJsonClient,
+    endpoint: &str,
+) -> Result<LlamaServer, http_json_client::Error> {
+    let listed: ModelList = http_client
+        .get_json(&format!("{endpoint}/v1/models"), &[])
+        .await?;
     let models: Vec<LlamaModel> = listed.data.into_iter().map(LlamaModel::from).collect();
     let serving = models
         .iter()
@@ -133,13 +137,12 @@ pub(super) async fn fetch_server(endpoint: &str) -> Result<LlamaServer, http_jso
             ChildInstance::NotListening => None,
         });
     let slots = match serving {
-        Some(instance) => {
-            http_json_client::get_json::<Vec<ListedSlot>>(&instance.url("slots"), &[])
-                .await?
-                .into_iter()
-                .map(LlamaSlot::from)
-                .collect()
-        }
+        Some(instance) => http_client
+            .get_json::<Vec<ListedSlot>>(&instance.url("slots"), &[])
+            .await?
+            .into_iter()
+            .map(LlamaSlot::from)
+            .collect(),
         None => Vec::new(),
     };
     Ok(LlamaServer {

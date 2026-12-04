@@ -18,7 +18,8 @@ use crate::{
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus, http_json_client, http_json_client::deserialize_percent_ratio,
+        dbus_desktop_buses::OnBus,
+        http_json_client::{HttpJsonClient, deserialize_percent_ratio},
     },
 };
 
@@ -163,21 +164,25 @@ impl SnapshotSource for Temperature {
     fn delivery_stream(
         OnBus { buses, inputs }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(buses, move || {
-            PeriodicPolling::every(Duration::from_secs(300))
-                .poll_deliveries(move || Self::poll(inputs))
+            let http_client = http_client.clone();
+            PeriodicPolling::every(Duration::from_secs(300)).poll_deliveries(move || {
+                let http_client = http_client.clone();
+                async move { Self::poll(&http_client, inputs).await }
+            })
         })
     }
 }
 
 impl Temperature {
-    async fn poll(here: GeoCoordinates) -> Result<Self, Error> {
+    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
         let url = format!(
             "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=temperature_2m,weather_code,is_day,relative_humidity_2m,apparent_temperature&daily=temperature_2m_max,temperature_2m_min&hourly=temperature_2m,weather_code,is_day&forecast_days=2&past_hours=6&forecast_hours=12&timezone=auto&timeformat=unixtime",
             here.latitude_degrees(),
             here.longitude_degrees()
         );
-        let forecast: TemperatureForecast = http_json_client::get_json(&url, &[]).await?;
+        let forecast: TemperatureForecast = http_client.get_json(&url, &[]).await?;
         let current_condition = SkyCondition::from(forecast.current.weather_code);
         if let SkyCondition::UnrecognizedCode(unknown_code) = current_condition {
             tracing::warn!("weather: current weather code {unknown_code} is unknown");

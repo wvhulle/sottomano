@@ -18,7 +18,10 @@ use crate::{
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client},
+    system_protocol_clients::{
+        dbus_desktop_buses::OnBus,
+        http_json_client::{self, HttpJsonClient},
+    },
 };
 
 const ANALYTICS_URL: &str = "https://openrouter.ai/api/v1/analytics/query";
@@ -137,22 +140,34 @@ impl SnapshotSource for OpenRouterSpend {
     fn delivery_stream(
         OnBus { buses, inputs }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(buses, move || {
             let inputs = inputs.clone();
-            PeriodicPolling::every(Duration::from_mins(1))
-                .poll_deliveries(move || Self::poll(inputs.clone()))
+            let http_client = http_client.clone();
+            PeriodicPolling::every(Duration::from_mins(1)).poll_deliveries(move || {
+                let inputs = inputs.clone();
+                let http_client = http_client.clone();
+                async move { Self::poll(&http_client, inputs).await }
+            })
         })
     }
 }
 
 impl OpenRouterSpend {
-    async fn poll(account: OpenRouterAccount) -> Result<Self, AuthenticatedFetchError> {
+    async fn poll(
+        http_client: &HttpJsonClient,
+        account: OpenRouterAccount,
+    ) -> Result<Self, AuthenticatedFetchError> {
         let key = read_secret(&account.management_key)?;
         let today = Local::now().date_naive();
         let week = CalendarSpan::week_containing(today);
         let month = CalendarSpan::month_containing(today);
-        let hourly =
-            hourly_usage_since(&key, CalendarSpan::day(week.since.min(month.since))).await?;
+        let hourly = hourly_usage_since(
+            http_client,
+            &key,
+            CalendarSpan::day(week.since.min(month.since)),
+        )
+        .await?;
         Ok(Self {
             today: SpanSpend::within(CalendarSpan::day(today), &hourly),
             week: SpanSpend::within(week, &hourly),
@@ -248,25 +263,34 @@ impl SnapshotSource for OpenRouterStrictBudget {
     fn delivery_stream(
         OnBus { buses, inputs }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(buses, move || {
             let inputs = inputs.clone();
-            PeriodicPolling::every(Duration::from_secs(300))
-                .poll_deliveries(move || Self::poll(inputs.clone()))
+            let http_client = http_client.clone();
+            PeriodicPolling::every(Duration::from_secs(300)).poll_deliveries(move || {
+                let inputs = inputs.clone();
+                let http_client = http_client.clone();
+                async move { Self::poll(&http_client, inputs).await }
+            })
         })
     }
 }
 
 impl OpenRouterStrictBudget {
-    async fn poll(key: PathBuf) -> Result<Self, AuthenticatedFetchError> {
+    async fn poll(
+        http_client: &HttpJsonClient,
+        key: PathBuf,
+    ) -> Result<Self, AuthenticatedFetchError> {
         let key = read_secret(&key)?;
         Ok(Self {
-            credits: credits(&key).await?,
-            key_limits: key_limits(&key).await?,
+            credits: credits(http_client, &key).await?,
+            key_limits: key_limits(http_client, &key).await?,
         })
     }
 }
 
 async fn hourly_usage_since(
+    http_client: &HttpJsonClient,
     key: &str,
     first_day: CalendarSpan,
 ) -> Result<Vec<Usage>, AuthenticatedFetchError> {
@@ -279,8 +303,9 @@ async fn hourly_usage_since(
         "limit": 10000,
     });
     let auth = format!("Bearer {key}");
-    let resp =
-        http_json_client::post_json(ANALYTICS_URL, &[("Authorization", &auth)], &payload).await?;
+    let resp = http_client
+        .post_json(ANALYTICS_URL, &[("Authorization", &auth)], &payload)
+        .await?;
     if resp.status != 200 {
         return Err(http_json_client::Error::status(resp.status, resp.body).into());
     }
@@ -295,17 +320,25 @@ fn utc_hour<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DateTime<Utc>,
         .map_err(de::Error::custom)
 }
 
-async fn credits(key: &str) -> Result<Credits, AuthenticatedFetchError> {
+async fn credits(
+    http_client: &HttpJsonClient,
+    key: &str,
+) -> Result<Credits, AuthenticatedFetchError> {
     let auth = format!("Bearer {key}");
-    let envelope: Envelope<Credits> =
-        http_json_client::get_json(CREDITS_URL, &[("Authorization", &auth)]).await?;
+    let envelope: Envelope<Credits> = http_client
+        .get_json(CREDITS_URL, &[("Authorization", &auth)])
+        .await?;
     Ok(envelope.data)
 }
 
-async fn key_limits(key: &str) -> Result<Vec<KeyLimit>, AuthenticatedFetchError> {
+async fn key_limits(
+    http_client: &HttpJsonClient,
+    key: &str,
+) -> Result<Vec<KeyLimit>, AuthenticatedFetchError> {
     let auth = format!("Bearer {key}");
-    let envelope: Envelope<Vec<ApiKey>> =
-        http_json_client::get_json(KEYS_URL, &[("Authorization", &auth)]).await?;
+    let envelope: Envelope<Vec<ApiKey>> = http_client
+        .get_json(KEYS_URL, &[("Authorization", &auth)])
+        .await?;
     Ok(envelope
         .data
         .into_iter()

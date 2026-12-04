@@ -19,6 +19,7 @@ use crate::{
         procfs_conmon_sessions::ConmonSessions,
     },
     system_protocol_clients::{
+        http_json_client::UnixSocketJsonClient,
         procfs_process_tree::{CpuTickCheckpoints, ProcessTable, ProcessTreeTotals},
         sysfs_cgroup_memory::unit_working_set_of_process,
     },
@@ -61,6 +62,7 @@ impl HostProcesses {
 
 pub(crate) struct EngineSampler {
     socket_path: PathBuf,
+    engine_client: UnixSocketJsonClient,
     identities_by_id: HashMap<String, WoodpeckerStepIdentity>,
     pub(super) checkpoints_by_id: CpuTickCheckpoints<String>,
 }
@@ -68,6 +70,7 @@ pub(crate) struct EngineSampler {
 impl EngineSampler {
     pub(crate) fn new(socket_path: PathBuf) -> Self {
         Self {
+            engine_client: UnixSocketJsonClient::new(&socket_path),
             socket_path,
             identities_by_id: HashMap::new(),
             checkpoints_by_id: CpuTickCheckpoints::default(),
@@ -83,7 +86,7 @@ impl EngineSampler {
             .collect();
         for container_id in unknown_step_ids {
             if let Some(identity) =
-                fetch_woodpecker_step_identity(&self.socket_path, &container_id).await
+                fetch_woodpecker_step_identity(&self.engine_client, &container_id).await
             {
                 self.identities_by_id.insert(container_id, identity);
             }
@@ -91,18 +94,26 @@ impl EngineSampler {
     }
 
     pub(crate) async fn sample(&mut self) -> Result<EngineContainers, EngineReadError> {
-        let listed: Vec<ListedContainer> =
-            listed_containers_with_one_retry(&self.socket_path, ContainerSelection::Running)
-                .await?
-                .into_iter()
-                .filter(|listed| listed.phase() == ContainerPhase::Running)
-                .collect();
+        let listed: Vec<ListedContainer> = listed_containers_with_one_retry(
+            &self.engine_client,
+            &self.socket_path,
+            ContainerSelection::Running,
+        )
+        .await?
+        .into_iter()
+        .filter(|listed| listed.phase() == ContainerPhase::Running)
+        .collect();
         self.measured_running(listed).await
     }
 
     pub(super) async fn sample_listing(&mut self) -> Result<EngineListing, EngineReadError> {
         let phased = phased_containers(
-            listed_containers_with_one_retry(&self.socket_path, ContainerSelection::All).await?,
+            listed_containers_with_one_retry(
+                &self.engine_client,
+                &self.socket_path,
+                ContainerSelection::All,
+            )
+            .await?,
             ListedContainer::phase,
             ListedContainer::stopped_container,
         );

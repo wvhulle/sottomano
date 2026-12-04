@@ -11,7 +11,7 @@ use super::{
     WOODPECKER_STEP_LABEL, classified_engine_failure, created_by_ci_runner, engine_unix_time,
     parsed_engine_timestamp,
 };
-use crate::system_protocol_clients::http_json_client;
+use crate::system_protocol_clients::http_json_client::{self, UnixSocketJsonClient};
 
 const RUNNING_STATE: &str = "running";
 const STOPPED_STATES: [&str; 4] = ["created", "configured", "exited", "stopped"];
@@ -99,35 +99,34 @@ impl ListedContainer {
 }
 
 async fn listed_containers(
-    socket_path: &Path,
+    engine_client: &UnixSocketJsonClient,
     selection: ContainerSelection,
 ) -> Result<Vec<ListedContainer>, http_json_client::Error> {
-    http_json_client::get_json_over_unix_socket(
-        socket_path,
-        &format!(
+    engine_client
+        .get_json(&format!(
             "{LIBPOD_API_ROOT}/containers/json{}",
             selection.list_query()
-        ),
-    )
-    .await
+        ))
+        .await
 }
 
 pub(super) async fn listed_containers_with_one_retry(
+    engine_client: &UnixSocketJsonClient,
     socket_path: &Path,
     selection: ContainerSelection,
 ) -> Result<Vec<ListedContainer>, EngineReadError> {
-    let attempt = match listed_containers(socket_path, selection).await {
+    let attempt = match listed_containers(engine_client, selection).await {
         Err(http_json_client::Error::Status { status, .. })
             if status == http_json_client::TOO_MANY_REQUESTS_STATUS
                 || status >= http_json_client::SERVER_ERROR_STATUS =>
         {
-            listed_containers(socket_path, selection).await
+            listed_containers(engine_client, selection).await
         }
         Err(
             http_json_client::Error::HostNotResolved { .. }
             | http_json_client::Error::TimedOut { .. }
             | http_json_client::Error::Unreachable { .. },
-        ) => listed_containers(socket_path, selection).await,
+        ) => listed_containers(engine_client, selection).await,
         first_attempt => first_attempt,
     };
     match attempt {

@@ -2,7 +2,10 @@ use chrono::{DateTime, Utc};
 use futures::Stream;
 use serde::Deserialize;
 
-use crate::{SnapshotDelivery, SnapshotSource, system_protocol_clients::http_json_client};
+use crate::{
+    SnapshotDelivery, SnapshotSource,
+    system_protocol_clients::http_json_client::{self, HttpJsonClient},
+};
 
 const HUGGING_FACE_MODELS_API: &str = "https://huggingface.co/api/models";
 
@@ -39,7 +42,9 @@ impl SnapshotSource for HuggingFaceModelCard {
 
     fn delivery_stream(repository: String) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         SnapshotDelivery::single_read_deliveries(async move {
-            http_json_client::get_json(&model_card_url(&repository), &[]).await
+            HttpJsonClient::default()
+                .get_json(&model_card_url(&repository), &[])
+                .await
         })
     }
 }

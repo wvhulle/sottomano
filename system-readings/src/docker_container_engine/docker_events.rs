@@ -36,7 +36,10 @@ async fn opened_event_records(
         .connect_timeout(CONNECT_TIMEOUT)
         .unix_socket(socket_path)
         .build()
-        .map_err(|failure| Error::Client(failure.to_string()))?;
+        .inspect_err(|build_failure| {
+            tracing::warn!(socket = %socket_label, error = %build_failure, "http client setup failed");
+        })
+        .map_err(|_build_failure| Error::ClientSetup)?;
     let response = client
         .get(format!("{DOCKER_API_ROOT}/events"))
         .send()

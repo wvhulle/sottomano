@@ -26,7 +26,9 @@ use crate::{
         },
         systemd_service_engine_discovery::EngineOwner,
     },
-    system_protocol_clients::{http_json_client, inotify_file_presence::path_present},
+    system_protocol_clients::{
+        http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
+    },
 };
 
 mod docker_engine_sampler;
@@ -206,11 +208,9 @@ impl SnapshotSource for DockerEngineListing {
 }
 
 async fn listed_docker_names(socket_path: &Path) -> Result<DockerEngineListing, EngineReadError> {
-    let listed = http_json_client::get_json_over_unix_socket::<Vec<ListedDockerContainer>>(
-        socket_path,
-        &format!("{DOCKER_API_ROOT}/containers/json?all=1"),
-    )
-    .await;
+    let listed = UnixSocketJsonClient::new(socket_path)
+        .get_json::<Vec<ListedDockerContainer>>(&format!("{DOCKER_API_ROOT}/containers/json?all=1"))
+        .await;
     match listed {
         Ok(listed) => Ok(DockerEngineListing {
             listings: listed

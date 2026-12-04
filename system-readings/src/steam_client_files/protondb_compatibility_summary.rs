@@ -2,7 +2,10 @@ use futures::Stream;
 use serde::Deserialize;
 
 use super::steam_log_lines::SteamAppId;
-use crate::{SnapshotDelivery, SnapshotSource, system_protocol_clients::http_json_client};
+use crate::{
+    SnapshotDelivery, SnapshotSource,
+    system_protocol_clients::http_json_client::{self, HttpJsonClient},
+};
 
 const PROTONDB_SUMMARIES_API: &str = "https://www.protondb.com/api/v1/reports/summaries";
 const NOT_FOUND_STATUS: u16 = 404;
@@ -58,7 +61,9 @@ pub fn compatibility_page_url(app_id: SteamAppId) -> String {
 async fn fetched_compatibility(
     app_id: SteamAppId,
 ) -> Result<ProtonDbCompatibility, http_json_client::Error> {
-    let response = http_json_client::get(&compatibility_summary_url(app_id), &[]).await?;
+    let response = HttpJsonClient::default()
+        .get(&compatibility_summary_url(app_id), &[])
+        .await?;
     match response.status {
         200 => Ok(ProtonDbCompatibility::Rated(http_json_client::decode(
             response.body,

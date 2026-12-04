@@ -3,7 +3,7 @@ use std::path::Path;
 use sottomano_system_readings::{
     docker_container_engine::DOCKER_API_ROOT,
     podman_container_engine::libpod_running_containers::LIBPOD_API_ROOT,
-    system_protocol_clients::http_json_client,
+    system_protocol_clients::http_json_client::{self, UnixSocketJsonClient},
 };
 
 use crate::sink_write_errors::GuestPowerError;
@@ -43,7 +43,10 @@ pub async fn stop_container(
         engine_api.api_root(),
         engine_api.grace_parameter()
     );
-    match http_json_client::post_over_unix_socket(engine_socket, &stop_url).await {
+    match UnixSocketJsonClient::new(engine_socket)
+        .post(&stop_url)
+        .await
+    {
         Ok(_)
         | Err(http_json_client::Error::Status {
             status: NOT_FOUND_STATUS,
@@ -62,7 +65,8 @@ pub async fn start_container(
     container_id: &str,
 ) -> Result<(), GuestPowerError> {
     let start_url = format!("{}/containers/{container_id}/start", engine_api.api_root());
-    http_json_client::post_over_unix_socket(engine_socket, &start_url)
+    UnixSocketJsonClient::new(engine_socket)
+        .post(&start_url)
         .await
         .map(drop)
         .map_err(|source| GuestPowerError::Http {

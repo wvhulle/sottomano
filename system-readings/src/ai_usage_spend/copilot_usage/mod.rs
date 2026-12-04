@@ -23,7 +23,9 @@ use crate::{
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{SecretUnreadable, read_secret},
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus, http_json_client, inotify_file_presence::path_present,
+        dbus_desktop_buses::OnBus,
+        http_json_client::{self, HttpJsonClient},
+        inotify_file_presence::path_present,
     },
 };
 
@@ -113,21 +115,25 @@ impl UserInfo {
 fn plan_polls<S, F>(
     account: OnBus<PathBuf>,
     wanted_plan: CopilotPlan,
-    poll: impl Fn(OnBus<PathBuf>) -> F + Send + Sync + Clone + 'static,
+    poll: impl Fn(HttpJsonClient, OnBus<PathBuf>) -> F + Send + Sync + Clone + 'static,
 ) -> impl Stream<Item = SnapshotDelivery<S>> + Send
 where
     S: SnapshotSource<StreamInputs = OnBus<PathBuf>, Error = Error> + PartialEq,
     F: Future<Output = Result<S, Error>> + Send + 'static,
 {
+    let http_client = HttpJsonClient::default();
     path_present(account.inputs.clone()).while_available(
         move || {
             let account = account.clone();
             let poll = poll.clone();
+            let http_client = http_client.clone();
             internet_connectivity_gate::while_online(account.buses.clone(), move || {
                 let checked = account.inputs.clone();
                 let polled = account.clone();
                 let poll = poll.clone();
-                stream::once(async move { user_info(&checked).await })
+                let checking_client = http_client.clone();
+                let http_client = http_client.clone();
+                stream::once(async move { user_info(&checking_client, &checked).await })
                     .map_ok(move |info| {
                         let plan_availability = if info.plan_kind() == wanted_plan {
                             Availability::Available
@@ -136,12 +142,19 @@ where
                         };
                         let polled = polled.clone();
                         let poll = poll.clone();
+                        let http_client = http_client.clone();
                         stream::iter([plan_availability])
                             .while_available(
                                 move || {
                                     let polled = polled.clone();
                                     let poll = poll.clone();
-                                    USER_POLLING.poll_deliveries(move || poll(polled.clone()))
+                                    let http_client = http_client.clone();
+                                    USER_POLLING.poll_deliveries(move || {
+                                        let http_client = http_client.clone();
+                                        let polled = polled.clone();
+                                        let poll = poll.clone();
+                                        async move { poll(http_client, polled).await }
+                                    })
                                 },
                                 || SnapshotDelivery::SourceUnavailable,
                             )
@@ -158,18 +171,19 @@ where
     )
 }
 
-async fn user_info(key: &Path) -> Result<UserInfo, Error> {
+async fn user_info(http_client: &HttpJsonClient, key: &Path) -> Result<UserInfo, Error> {
     let token = read_secret(key)?;
     let auth = format!("token {token}");
-    Ok(http_json_client::get_json(
-        &format!("{API_BASE}{USER_ENDPOINT}"),
-        &[
-            ("Authorization", &auth),
-            ("Accept", "application/json"),
-            ("User-Agent", USER_AGENT),
-        ],
-    )
-    .await?)
+    Ok(http_client
+        .get_json(
+            &format!("{API_BASE}{USER_ENDPOINT}"),
+            &[
+                ("Authorization", &auth),
+                ("Accept", "application/json"),
+                ("User-Agent", USER_AGENT),
+            ],
+        )
+        .await?)
 }
 
 fn quota_reset(info: &UserInfo) -> QuotaReset {

@@ -20,7 +20,9 @@ use crate::{
     podman_container_engine::libpod_running_containers::{
         EngineReadError, classified_engine_failure, unavailable_when_socket_missing,
     },
-    system_protocol_clients::{http_json_client, inotify_file_presence::path_present},
+    system_protocol_clients::{
+        http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
+    },
 };
 
 pub const INCUS_API_ROOT: &str = "http://incus/1.0";
@@ -67,11 +69,11 @@ pub struct DaemonInstanceListing {
 async fn read_daemon_instance_listings(
     socket_path: &Path,
 ) -> Result<FamilyListings<DaemonInstanceListing>, EngineReadError> {
-    let listing: Result<InstanceListingReply, _> = http_json_client::get_json_over_unix_socket(
-        socket_path,
-        &format!("{INCUS_API_ROOT}/instances?recursion=1&all-projects=true"),
-    )
-    .await;
+    let listing: Result<InstanceListingReply, _> = UnixSocketJsonClient::new(socket_path)
+        .get_json(&format!(
+            "{INCUS_API_ROOT}/instances?recursion=1&all-projects=true"
+        ))
+        .await;
     match listing {
         Ok(listing) => {
             let mut listings: Vec<DaemonInstanceListing> = listing
@@ -258,11 +260,11 @@ impl From<ListedInstance> for DaemonInstance {
 async fn read_daemon_instances(
     socket_path: &Path,
 ) -> Result<FamilyDetails<DaemonInstance>, EngineReadError> {
-    let listing: Result<InstanceListingReply, _> = http_json_client::get_json_over_unix_socket(
-        socket_path,
-        &format!("{INCUS_API_ROOT}/instances?recursion=2&all-projects=true"),
-    )
-    .await;
+    let listing: Result<InstanceListingReply, _> = UnixSocketJsonClient::new(socket_path)
+        .get_json(&format!(
+            "{INCUS_API_ROOT}/instances?recursion=2&all-projects=true"
+        ))
+        .await;
     match listing {
         Ok(listing) => {
             let mut details: Vec<DaemonInstance> = listing

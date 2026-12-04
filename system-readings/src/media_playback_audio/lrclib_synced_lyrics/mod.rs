@@ -6,7 +6,10 @@ use serde::Deserialize;
 use crate::{
     SnapshotDelivery, SnapshotSource,
     network_connectivity::internet_connectivity_gate,
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client},
+    system_protocol_clients::{
+        dbus_desktop_buses::OnBus,
+        http_json_client::{self, HttpJsonClient},
+    },
 };
 
 mod lrc_timed_lines;
@@ -213,11 +216,10 @@ impl From<LrclibRecord> for TrackLyrics {
 }
 
 async fn fetch_track_lyrics(query: &LyricsQuery) -> Result<TrackLyrics, http_json_client::Error> {
-    let exact_lookup = http_json_client::get_json::<LrclibRecord>(
-        &query.lookup_url(),
-        &[("User-Agent", USER_AGENT)],
-    )
-    .await;
+    let http_client = HttpJsonClient::default();
+    let exact_lookup = http_client
+        .get_json::<LrclibRecord>(&query.lookup_url(), &[("User-Agent", USER_AGENT)])
+        .await;
     match exact_lookup {
         Ok(record) => Ok(TrackLyrics::from(record)),
         Err(http_json_client::Error::Status { status, .. })
@@ -225,23 +227,24 @@ async fn fetch_track_lyrics(query: &LyricsQuery) -> Result<TrackLyrics, http_jso
                 || status == http_json_client::TOO_MANY_REQUESTS_STATUS
                 || status >= http_json_client::SERVER_ERROR_STATUS =>
         {
-            search_track_lyrics(query).await
+            search_track_lyrics(&http_client, query).await
         }
         Err(
             http_json_client::Error::HostNotResolved { .. }
             | http_json_client::Error::TimedOut { .. }
             | http_json_client::Error::Unreachable { .. },
-        ) => search_track_lyrics(query).await,
+        ) => search_track_lyrics(&http_client, query).await,
         Err(lookup_failure) => Err(lookup_failure),
     }
 }
 
-async fn search_track_lyrics(query: &LyricsQuery) -> Result<TrackLyrics, http_json_client::Error> {
-    let candidate_records = http_json_client::get_json::<Vec<LrclibRecord>>(
-        &query.search_url(),
-        &[("User-Agent", USER_AGENT)],
-    )
-    .await?;
+async fn search_track_lyrics(
+    http_client: &HttpJsonClient,
+    query: &LyricsQuery,
+) -> Result<TrackLyrics, http_json_client::Error> {
+    let candidate_records = http_client
+        .get_json::<Vec<LrclibRecord>>(&query.search_url(), &[("User-Agent", USER_AGENT)])
+        .await?;
     Ok(closest_search_match(candidate_records, query))
 }
 

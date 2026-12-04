@@ -9,7 +9,7 @@ use crate::{
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client},
+    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
 };
 
 const POLICY_FILE_URL: &str = "https://api.tailscale.com/api/v2/tailnet/-/acl";
@@ -188,26 +188,35 @@ impl SnapshotSource for TailscalePolicyFile {
             inputs: token_path,
         }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(buses, move || {
             let token_path = token_path.clone();
-            PeriodicPolling::every(Duration::from_mins(5))
-                .poll_deliveries(move || Self::poll(token_path.clone()))
+            let http_client = http_client.clone();
+            PeriodicPolling::every(Duration::from_mins(5)).poll_deliveries(move || {
+                let token_path = token_path.clone();
+                let http_client = http_client.clone();
+                async move { Self::poll(&http_client, token_path).await }
+            })
         })
     }
 }
 
 impl TailscalePolicyFile {
-    async fn poll(token_path: PathBuf) -> Result<Self, AuthenticatedFetchError> {
+    async fn poll(
+        http_client: &HttpJsonClient,
+        token_path: PathBuf,
+    ) -> Result<Self, AuthenticatedFetchError> {
         let token = read_secret(&token_path)?;
         let authorization = format!("Bearer {token}");
-        let policy_file: PolicyFileJson = http_json_client::get_json(
-            POLICY_FILE_URL,
-            &[
-                ("Authorization", &authorization),
-                ("Accept", "application/json"),
-            ],
-        )
-        .await?;
+        let policy_file: PolicyFileJson = http_client
+            .get_json(
+                POLICY_FILE_URL,
+                &[
+                    ("Authorization", &authorization),
+                    ("Accept", "application/json"),
+                ],
+            )
+            .await?;
         Ok(policy_file.into())
     }
 }

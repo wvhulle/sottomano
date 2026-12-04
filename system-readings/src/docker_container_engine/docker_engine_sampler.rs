@@ -16,7 +16,7 @@ use crate::{
         classified_engine_failure, parsed_engine_timestamp, phased_containers,
     },
     system_protocol_clients::{
-        http_json_client,
+        http_json_client::UnixSocketJsonClient,
         procfs_process_tree::{CpuTickCheckpoints, ProcessTable},
         sysfs_cgroup_memory::unit_working_set_of_process,
     },
@@ -44,6 +44,7 @@ struct ContainerProcessStart {
 
 pub(crate) struct DockerEngineSampler {
     socket_path: PathBuf,
+    engine_client: UnixSocketJsonClient,
     process_starts_by_id: HashMap<String, ContainerProcessStart>,
     checkpoints_by_id: CpuTickCheckpoints<String>,
 }
@@ -51,6 +52,7 @@ pub(crate) struct DockerEngineSampler {
 impl DockerEngineSampler {
     pub(super) fn new(socket_path: PathBuf) -> Self {
         Self {
+            engine_client: UnixSocketJsonClient::new(&socket_path),
             socket_path,
             process_starts_by_id: HashMap::new(),
             checkpoints_by_id: CpuTickCheckpoints::default(),
@@ -58,11 +60,10 @@ impl DockerEngineSampler {
     }
 
     async fn listed_containers(&self) -> Result<Vec<ListedDockerContainer>, EngineReadError> {
-        match http_json_client::get_json_over_unix_socket(
-            &self.socket_path,
-            &format!("{DOCKER_API_ROOT}/containers/json?all=1"),
-        )
-        .await
+        match self
+            .engine_client
+            .get_json(&format!("{DOCKER_API_ROOT}/containers/json?all=1"))
+            .await
         {
             Ok(listed) => Ok(listed),
             Err(fetch_failure) => {
@@ -78,11 +79,9 @@ impl DockerEngineSampler {
             .map(|container| container.id.clone())
             .collect();
         for container_id in unknown_ids {
-            let inspected: Result<InspectedDockerContainer, _> =
-                http_json_client::get_json_over_unix_socket(
-                    &self.socket_path,
-                    &format!("{DOCKER_API_ROOT}/containers/{container_id}/json"),
-                )
+            let inspected: Result<InspectedDockerContainer, _> = self
+                .engine_client
+                .get_json(&format!("{DOCKER_API_ROOT}/containers/{container_id}/json"))
                 .await;
             if let Ok(inspected) = inspected
                 && inspected.state.pid > 0

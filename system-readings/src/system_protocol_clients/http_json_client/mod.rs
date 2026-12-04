@@ -1,22 +1,20 @@
-mod pinned_address_fetches;
+mod tcp_json_client;
+mod unix_socket_json_client;
 
 use std::{
     error::Error as StdError,
     fmt::{Display, Formatter, Result as FmtResult},
+    io,
     iter::successors,
-    path::Path,
     time::Duration,
 };
 
-use pinned_address_fetches::{fetched, header_map};
-use reqwest::{
-    ClientBuilder, Method,
-    header::{CONTENT_TYPE, HeaderMap},
-};
+use reqwest::header::HeaderMap;
 use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use serde_json::Value;
-use tokio::time::timeout;
 use uom::si::{f64::Ratio, ratio::percent};
+
+pub use self::{tcp_json_client::HttpJsonClient, unix_socket_json_client::UnixSocketJsonClient};
 
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
@@ -27,9 +25,10 @@ pub const SERVER_ERROR_STATUS: u16 = 500;
 pub enum Error {
     Url(String),
     Header(String),
-    Client(String),
+    ClientSetup,
     HostNotResolved {
         host: String,
+        failure: HostResolutionFailure,
     },
     TimedOut {
         host: String,
@@ -46,6 +45,25 @@ pub enum Error {
         message: StatusExplanation,
     },
     Decode(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostResolutionFailure {
+    TimedOut,
+    LookupFailed(io::ErrorKind),
+    NoAddresses,
+}
+
+impl Display for HostResolutionFailure {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        match self {
+            HostResolutionFailure::TimedOut => write!(formatter, "the lookup timed out"),
+            HostResolutionFailure::LookupFailed(error_kind) => {
+                write!(formatter, "the lookup failed: {error_kind}")
+            }
+            HostResolutionFailure::NoAddresses => write!(formatter, "it has no addresses"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,7 +92,7 @@ impl Error {
 pub fn failure_message(body: ResponseBody) -> StatusExplanation {
     decode::<FailureExplanation>(body)
         .inspect_err(|decode_failure| {
-            tracing::debug!("http failure body carries no explanation: {decode_failure}");
+            tracing::debug!(error = %decode_failure, "http failure body carries no explanation");
         })
         .map_or(StatusExplanation::Unexplained, |explanation| {
             StatusExplanation::Stated(String::from(explanation))
@@ -107,8 +125,10 @@ impl Display for Error {
         match self {
             Error::Url(url) => write!(formatter, "invalid address {url}"),
             Error::Header(name) => write!(formatter, "invalid header {name}"),
-            Error::Client(detail) => write!(formatter, "client setup failed: {detail}"),
-            Error::HostNotResolved { host } => write!(formatter, "{host} could not be resolved"),
+            Error::ClientSetup => write!(formatter, "http client setup failed"),
+            Error::HostNotResolved { host, failure } => {
+                write!(formatter, "{host} could not be resolved: {failure}")
+            }
             Error::TimedOut { host, after } => {
                 write!(
                     formatter,
@@ -155,141 +175,15 @@ impl Response {
             value
                 .to_str()
                 .inspect_err(|text_failure| {
-                    tracing::warn!("http header {name} is not visible ascii: {text_failure}");
+                    tracing::warn!(
+                        header = name,
+                        error = %text_failure,
+                        "http header is not visible ascii"
+                    );
                 })
                 .ok()
         })
     }
-}
-
-pub async fn get(url: &str, headers: &[(&str, &str)]) -> Result<Response, Error> {
-    request(&Method::GET, url, headers, None).await
-}
-
-pub async fn post_json(
-    url: &str,
-    headers: &[(&str, &str)],
-    body: &Value,
-) -> Result<Response, Error> {
-    request(&Method::POST, url, headers, Some(body)).await
-}
-
-pub async fn get_text(url: &str) -> Result<String, Error> {
-    let fetched = fetched(&Method::GET, url, HeaderMap::new(), None).await?;
-    let body =
-        String::from_utf8(fetched.body_bytes).map_err(|error| Error::Body(error.to_string()))?;
-    if !(200..300).contains(&fetched.status) {
-        return Err(Error::status(
-            fetched.status,
-            serde_json::from_str(&body)
-                .inspect_err(|parse_failure| {
-                    tracing::debug!(
-                        "http {url}: failure body {} is not json: {parse_failure}",
-                        fetched.status
-                    );
-                })
-                .map_or(ResponseBody::NotJson, ResponseBody::Json),
-        ));
-    }
-    if body.trim().is_empty() {
-        return Err(Error::Empty);
-    }
-    Ok(body)
-}
-
-pub async fn get_json<T: DeserializeOwned>(
-    url: &str,
-    headers: &[(&str, &str)],
-) -> Result<T, Error> {
-    let response = get(url, headers).await?;
-    if response.status != 200 {
-        return Err(Error::status(response.status, response.body));
-    }
-    decode(response.body)
-}
-
-struct UnixSocketReply {
-    status: u16,
-    body: ResponseBody,
-}
-
-async fn exchanged_over_unix_socket(
-    socket_path: &Path,
-    method: Method,
-    url: &str,
-    json_body: Option<&Value>,
-) -> Result<UnixSocketReply, Error> {
-    let socket_label = socket_path.display().to_string();
-    let client = ClientBuilder::new()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .unix_socket(socket_path)
-        .build()
-        .map_err(|error| Error::Client(error.to_string()))?;
-    let answered = async {
-        let request = client.request(method, url);
-        let request = match json_body {
-            Some(json_body) => request.header(CONTENT_TYPE, "application/json").body(
-                serde_json::to_vec(json_body).map_err(|error| Error::Body(error.to_string()))?,
-            ),
-            None => request,
-        };
-        let response = request.send().await.map_err(|failure| Error::Unreachable {
-            host: socket_label.clone(),
-            detail: innermost_cause(&failure),
-        })?;
-        let status = response.status().as_u16();
-        let body_bytes = response
-            .bytes()
-            .await
-            .map_err(|error| Error::Body(innermost_cause(&error)))?;
-        Ok(UnixSocketReply {
-            status,
-            body: serde_json::from_slice(&body_bytes)
-                .inspect_err(|parse_failure| {
-                    tracing::debug!(
-                        "http {url} over {socket_label}: body is not json: {parse_failure}"
-                    );
-                })
-                .map_or(ResponseBody::NotJson, ResponseBody::Json),
-        })
-    };
-    timeout(REQUEST_TIMEOUT, answered)
-        .await
-        .map_err(|_| Error::TimedOut {
-            host: socket_label.clone(),
-            after: REQUEST_TIMEOUT,
-        })?
-}
-
-pub async fn get_json_over_unix_socket<T: DeserializeOwned>(
-    socket_path: &Path,
-    url: &str,
-) -> Result<T, Error> {
-    let reply = exchanged_over_unix_socket(socket_path, Method::GET, url, None).await?;
-    if reply.status != 200 {
-        return Err(Error::status(reply.status, reply.body));
-    }
-    decode(reply.body)
-}
-
-pub async fn post_over_unix_socket(socket_path: &Path, url: &str) -> Result<u16, Error> {
-    let reply = exchanged_over_unix_socket(socket_path, Method::POST, url, None).await?;
-    if reply.status >= 400 {
-        return Err(Error::status(reply.status, reply.body));
-    }
-    Ok(reply.status)
-}
-
-pub async fn put_over_unix_socket(
-    socket_path: &Path,
-    url: &str,
-    json_body: Option<&Value>,
-) -> Result<u16, Error> {
-    let reply = exchanged_over_unix_socket(socket_path, Method::PUT, url, json_body).await?;
-    if reply.status >= 400 {
-        return Err(Error::status(reply.status, reply.body));
-    }
-    Ok(reply.status)
 }
 
 pub fn decode<T: DeserializeOwned>(body: ResponseBody) -> Result<T, Error> {
@@ -304,22 +198,4 @@ fn innermost_cause(failure: &(dyn StdError + 'static)) -> String {
     successors(Some(failure), |&cause| cause.source())
         .last()
         .map_or_else(|| failure.to_string(), ToString::to_string)
-}
-
-async fn request(
-    method: &Method,
-    url: &str,
-    headers: &[(&str, &str)],
-    json_body: Option<&Value>,
-) -> Result<Response, Error> {
-    let fetched = fetched(method, url, header_map(headers)?, json_body).await?;
-    Ok(Response {
-        status: fetched.status,
-        headers: fetched.headers,
-        body: serde_json::from_slice(&fetched.body_bytes)
-            .inspect_err(|parse_failure| {
-                tracing::debug!("http {url}: body is not json: {parse_failure}");
-            })
-            .map_or(ResponseBody::NotJson, ResponseBody::Json),
-    })
 }

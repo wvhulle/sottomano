@@ -1,11 +1,9 @@
-use std::path::Path;
-
 use serde::Deserialize;
 
 use crate::{
     ci_runner_tasks::TaskWebLog,
     podman_container_engine::libpod_running_containers::LIBPOD_API_ROOT,
-    system_protocol_clients::http_json_client,
+    system_protocol_clients::http_json_client::UnixSocketJsonClient,
 };
 
 const REPOSITORY_KEY: &str = "CI_REPO";
@@ -59,19 +57,19 @@ impl InspectedContainer {
 }
 
 pub(super) async fn fetch_woodpecker_step_identity(
-    socket_path: &Path,
+    engine_client: &UnixSocketJsonClient,
     container_id: &str,
 ) -> Option<WoodpeckerStepIdentity> {
     let url = format!("{LIBPOD_API_ROOT}/containers/{container_id}/json");
-    let inspected: InspectedContainer =
-        http_json_client::get_json_over_unix_socket(socket_path, &url)
-            .await
-            .inspect_err(|inspect_failure| {
-                tracing::debug!(
-                    "podman: inspecting container {container_id} failed: {inspect_failure}"
-                );
-            })
-            .ok()?;
+    let inspected: InspectedContainer = engine_client
+        .get_json(&url)
+        .await
+        .inspect_err(|inspect_failure| {
+            tracing::debug!(
+                "podman: inspecting container {container_id} failed: {inspect_failure}"
+            );
+        })
+        .ok()?;
     inspected.woodpecker_step_identity()
 }
 

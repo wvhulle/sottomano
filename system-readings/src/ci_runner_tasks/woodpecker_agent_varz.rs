@@ -6,7 +6,7 @@ use std::{
 use chrono::DateTime;
 use serde::Deserialize;
 
-use crate::system_protocol_clients::http_json_client;
+use crate::system_protocol_clients::http_json_client::{self, HttpJsonClient};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(super) struct AgentVarz {
@@ -33,6 +33,9 @@ impl RunningWorkflow {
     }
 }
 
-pub(super) async fn fetch_agent_varz(varz_url: &str) -> Result<AgentVarz, http_json_client::Error> {
-    http_json_client::get_json::<AgentVarz>(varz_url, &[]).await
+pub(super) async fn fetch_agent_varz(
+    http_client: &HttpJsonClient,
+    varz_url: &str,
+) -> Result<AgentVarz, http_json_client::Error> {
+    http_client.get_json::<AgentVarz>(varz_url, &[]).await
 }

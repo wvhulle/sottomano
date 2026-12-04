@@ -14,7 +14,7 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client},
+    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
 };
 
 const BEAUFORT_LOWER_BOUNDS_KM_PER_H: [f64; 12] = [
@@ -77,21 +77,25 @@ impl SnapshotSource for Wind {
     fn delivery_stream(
         OnBus { buses, inputs }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(buses, move || {
-            PeriodicPolling::every(Duration::from_secs(300))
-                .poll_deliveries(move || Self::poll(inputs))
+            let http_client = http_client.clone();
+            PeriodicPolling::every(Duration::from_secs(300)).poll_deliveries(move || {
+                let http_client = http_client.clone();
+                async move { Self::poll(&http_client, inputs).await }
+            })
         })
     }
 }
 
 impl Wind {
-    async fn poll(here: GeoCoordinates) -> Result<Self, Error> {
+    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
         let url = format!(
             "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=auto",
             here.latitude_degrees(),
             here.longitude_degrees()
         );
-        let forecast: WindForecast = http_json_client::get_json(&url, &[]).await?;
+        let forecast: WindForecast = http_client.get_json(&url, &[]).await?;
         Ok(forecast.current)
     }
 }

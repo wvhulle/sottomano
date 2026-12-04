@@ -21,7 +21,10 @@ use crate::{
         },
         running_set_changes::deliveries_on_running_set_changes,
     },
-    system_protocol_clients::{http_json_client, journal_follow::JournalFollowError},
+    system_protocol_clients::{
+        http_json_client::{self, HttpJsonClient},
+        journal_follow::JournalFollowError,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -167,14 +170,16 @@ impl SnapshotSource for WoodpeckerAgentTasks {
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         let engine_socket = watch.engine_socket;
         let varz_url = watch.varz_url;
+        let http_client = HttpJsonClient::default();
         deliveries_on_running_set_changes(
             EngineSampler::new(engine_socket.clone()),
             move |mut sampler| {
                 let varz_url = varz_url.clone();
                 let engine_socket = engine_socket.clone();
+                let http_client = http_client.clone();
                 async move {
                     let engine_read = sampler.sample().await;
-                    let runner = fetch_agent_varz(&varz_url)
+                    let runner = async { fetch_agent_varz(&http_client, &varz_url).await }
                         .await
                         .map_or_else(unreachable_agent, |varz| {
                             joined_agent_tasks(&varz, engine_read, &engine_socket)

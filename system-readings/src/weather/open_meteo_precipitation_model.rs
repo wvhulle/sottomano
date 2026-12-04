@@ -15,7 +15,7 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client},
+    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
 };
 
 const QUARTER_HOUR: TimeDelta = TimeDelta::minutes(15);
@@ -112,21 +112,25 @@ impl SnapshotSource for PrecipitationModel {
     fn delivery_stream(
         OnBus { buses, inputs }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(buses, move || {
-            PeriodicPolling::every(Duration::from_mins(15))
-                .poll_deliveries(move || Self::poll(inputs))
+            let http_client = http_client.clone();
+            PeriodicPolling::every(Duration::from_mins(15)).poll_deliveries(move || {
+                let http_client = http_client.clone();
+                async move { Self::poll(&http_client, inputs).await }
+            })
         })
     }
 }
 
 impl PrecipitationModel {
-    async fn poll(here: GeoCoordinates) -> Result<Self, Error> {
+    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
         let url = format!(
             "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=precipitation,weather_code,is_day&minutely_15=precipitation,weather_code,is_day&forecast_minutely_15=13&timezone=auto&timeformat=unixtime",
             here.latitude_degrees(),
             here.longitude_degrees()
         );
-        let response: ModelResponse = http_json_client::get_json(&url, &[]).await?;
+        let response: ModelResponse = http_client.get_json(&url, &[]).await?;
         Ok(response.into())
     }
 }

@@ -10,7 +10,7 @@ use crate::{
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client},
+    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
 };
 
 const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
@@ -144,9 +144,10 @@ impl OpenRouterModelRankings {
         let management_key = read_secret(&inputs.management_key)?;
         let authorization = format!("Bearer {management_key}");
         let benchmark_headers = [("Authorization", authorization.as_str())];
+        let http_client = HttpJsonClient::default();
         let (openrouter_listing, benchmark_listing) = try_join!(
-            http_json_client::get_json::<ModelListing<OpenRouterModel>>(OPENROUTER_MODELS_URL, &[]),
-            http_json_client::get_json::<ModelListing<ModelBenchmarkRow>>(
+            http_client.get_json::<ModelListing<OpenRouterModel>>(OPENROUTER_MODELS_URL, &[]),
+            http_client.get_json::<ModelListing<ModelBenchmarkRow>>(
                 OPENROUTER_BENCHMARKS_URL,
                 &benchmark_headers,
             ),

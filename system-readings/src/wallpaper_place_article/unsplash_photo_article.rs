@@ -7,7 +7,7 @@ use uom::si::{angle::degree, f64::Angle};
 
 use crate::{
     secret_file_reads::{AuthenticatedFetchError, read_secret},
-    system_protocol_clients::http_json_client,
+    system_protocol_clients::http_json_client::HttpJsonClient,
     wallpaper_place_article::file_name,
 };
 
@@ -191,14 +191,15 @@ async fn describe_photo(
 ) -> Result<Wallpaper, AuthenticatedFetchError> {
     let authorization = format!("Client-ID {secret}");
     let url = format!("{UNSPLASH_PHOTO_ENDPOINT}{id}");
-    let response: PhotoResponse = http_json_client::get_json(
-        &url,
-        &[
-            ("Authorization", authorization.as_str()),
-            ("User-Agent", USER_AGENT),
-        ],
-    )
-    .await?;
+    let response: PhotoResponse = HttpJsonClient::default()
+        .get_json(
+            &url,
+            &[
+                ("Authorization", authorization.as_str()),
+                ("User-Agent", USER_AGENT),
+            ],
+        )
+        .await?;
     let location = response.location;
     Ok(Wallpaper {
         file_name,
@@ -267,7 +268,9 @@ async fn nearby_search(
         .append_pair("format", "json")
         .finish();
     let url = format!("https://{language}.wikipedia.org/w/api.php?{query}");
-    Ok(http_json_client::get_json(&url, &[("User-Agent", USER_AGENT)]).await?)
+    Ok(HttpJsonClient::default()
+        .get_json(&url, &[("User-Agent", USER_AGENT)])
+        .await?)
 }
 
 fn best_article(found: SearchEnvelope, language: &str) -> PlaceArticle {

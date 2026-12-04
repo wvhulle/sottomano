@@ -5,8 +5,9 @@ use futures::Stream;
 
 use super::{CopilotPlan, Error, QuotaReset, plan_polls, user_info};
 use crate::{
-    SnapshotDelivery, SnapshotSource, ai_usage_spend::subscription_plan::SubscriptionPlan,
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    SnapshotDelivery, SnapshotSource,
+    ai_usage_spend::subscription_plan::SubscriptionPlan,
+    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -31,8 +32,8 @@ impl SnapshotSource for CopilotFree {
 }
 
 impl CopilotFree {
-    async fn poll(key: OnBus<PathBuf>) -> Result<Self, Error> {
-        let info = user_info(&key.inputs).await?;
+    async fn poll(http_client: HttpJsonClient, key: OnBus<PathBuf>) -> Result<Self, Error> {
+        let info = user_info(&http_client, &key.inputs).await?;
         let quotas = info.limited_user_quotas.as_ref().ok_or(Error::NoQuota)?;
         Ok(CopilotFree {
             plan: info.plan(),

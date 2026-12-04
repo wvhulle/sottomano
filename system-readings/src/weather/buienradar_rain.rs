@@ -11,7 +11,10 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client},
+    system_protocol_clients::{
+        dbus_desktop_buses::OnBus,
+        http_json_client::{self, HttpJsonClient},
+    },
 };
 
 pub mod precipitation {
@@ -141,9 +144,14 @@ impl SnapshotSource for Rain {
     fn delivery_stream(
         OnBus { buses, inputs }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(buses, move || {
+            let http_client = http_client.clone();
             PeriodicPolling::every(Duration::from_secs(60))
-                .poll_deliveries(move || Self::poll(inputs))
+                .poll_deliveries(move || {
+                    let http_client = http_client.clone();
+                    async move { Self::poll(&http_client, inputs).await }
+                })
                 .map(|delivery| {
                     delivery.unavailable_when(|fetch_error| {
                         matches!(fetch_error, Error::OutsideRainRadar)
@@ -154,14 +162,15 @@ impl SnapshotSource for Rain {
 }
 
 impl Rain {
-    async fn poll(here: GeoCoordinates) -> Result<Self, Error> {
+    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
         let url = format!(
             "https://graphdata.buienradar.nl/2.0/forecast/geo/Rain3Hour?lat={}&lon={}",
             here.latitude_degrees(),
             here.longitude_degrees()
         );
         let nowcast: RadarNowcast =
-            http_json_client::get_json(&url, &[])
+            http_client
+                .get_json(&url, &[])
                 .await
                 .map_err(|error| match error {
                     http_json_client::Error::Status { status: 404, .. } => Error::OutsideRainRadar,

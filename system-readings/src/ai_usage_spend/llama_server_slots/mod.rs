@@ -14,7 +14,10 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::PeriodicPolling,
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client},
+    system_protocol_clients::{
+        dbus_desktop_buses::OnBus,
+        http_json_client::{self, HttpJsonClient},
+    },
     systemd_units_journal::{
         ScopedSystemdUnit, SystemdUnitScope, service_commands::ServiceCommand,
         unit_active_state::unit_running,
@@ -223,11 +226,13 @@ impl SnapshotSource for LlamaServer {
         running.while_available(
             move || {
                 let endpoint = server.endpoint.clone();
+                let http_client = HttpJsonClient::default();
                 let mut previous = None;
                 PeriodicPolling::every(POLL_INTERVAL)
                     .poll_deliveries(move || {
                         let endpoint = endpoint.clone();
-                        async move { fetch_server(&endpoint).await }
+                        let http_client = http_client.clone();
+                        async move { fetch_server(&http_client, &endpoint).await }
                     })
                     .map(move |delivery| match delivery {
                         SnapshotDelivery::SnapshotDelivered {
@@ -286,7 +291,12 @@ impl SnapshotSource for LlamaModelProps {
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         stream::once(async move {
             SnapshotDelivery::single_read(
-                http_json_client::get_json(&instance.url("props"), &[]).await,
+                async {
+                    HttpJsonClient::default()
+                        .get_json(&instance.url("props"), &[])
+                        .await
+                }
+                .await,
             )
         })
     }

@@ -10,7 +10,7 @@ use super::{
 use crate::{
     SnapshotDelivery, SnapshotSource,
     ai_usage_spend::{subscription_plan::SubscriptionPlan, usage_quota::Quota},
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -50,8 +50,8 @@ impl SnapshotSource for CopilotMetered {
 }
 
 impl CopilotMetered {
-    async fn poll(key: OnBus<PathBuf>) -> Result<Self, Error> {
-        let info = user_info(&key.inputs).await?;
+    async fn poll(http_client: HttpJsonClient, key: OnBus<PathBuf>) -> Result<Self, Error> {
+        let info = user_info(&http_client, &key.inputs).await?;
         let (snapshot, label) = info.metered_quota().ok_or(Error::NoQuota)?;
         Ok(CopilotMetered {
             plan: info.plan(),
