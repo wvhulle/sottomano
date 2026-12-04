@@ -1,4 +1,4 @@
-use corredo::theming::{FrameStyle, ShadowCasting, ShadowStyle};
+use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::Element;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
@@ -88,10 +88,7 @@ pub fn recorded_look() -> ShellAppearance {
         panels: LayerAppearance {
             frame: FrameStyle {
                 opacity: 1.0,
-                shadow: ShadowStyle {
-                    casting: ShadowCasting::Cast,
-                    ..clear_dark.panels.frame.shadow
-                },
+                shadow_casting: ShadowCasting::Cast,
                 ..clear_dark.panels.frame
             },
             ..clear_dark.panels

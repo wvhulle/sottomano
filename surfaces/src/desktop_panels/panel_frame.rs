@@ -305,7 +305,7 @@ mod tests {
 
     #[test]
     fn a_top_panel_blurs_its_screen_edge_corners_square() {
-        let frame = panel_frame::<()>(space(), FrameStyle::default().with_corner_radius(8.0), 1.0)
+        let frame = panel_frame::<()>(space(), FrameStyle::default(), 1.0)
             .outlined_sides(inward_outlined_sides(Position::Top))
             .backdrop_blur(BackdropBlur::Blurred);
         let pill = Rectangle {

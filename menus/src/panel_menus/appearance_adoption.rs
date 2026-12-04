@@ -14,6 +14,7 @@ use super::{
         menu_routing::SettingsMenuMessage,
         overlay_settings_group::OverlaySettingsMessage,
         panel_settings_group::PanelSettingsMessage,
+        screen_edge_group::ScreenEdgeMessage,
         sidebar_settings_group::SidebarSettingsMessage,
         tooltip_settings_group::TooltipSettingsMessage,
     },
@@ -35,6 +36,7 @@ impl PanelMenus {
             tooltips: self.settings.tooltip_settings_group.layer.appearance(),
             menus: menu_appearance,
             panel_layout: self.settings.panel_settings_group.panel_layout(),
+            screen_edge_shadow: self.settings.screen_edge_group.stored_shadow(),
         }
     }
 
@@ -54,6 +56,7 @@ impl PanelMenus {
             SettingsMenuMessage::PanelSettings(PanelSettingsMessage::LayoutAdopted(
                 next.panel_layout,
             )),
+            SettingsMenuMessage::ScreenEdge(ScreenEdgeMessage::Adopted(next.screen_edge_shadow)),
             SettingsMenuMessage::SidebarSettings(SidebarSettingsMessage::Appearance(
                 AppearanceMessage::Adopted(next.sidebar),
             )),

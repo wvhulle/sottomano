@@ -1,8 +1,6 @@
 use core::f32::consts::FRAC_1_SQRT_2;
 
-use corredo::theming::{
-    FrameBackground, FrameStyle, OutlineStyle, OutlineTracing, ShadowCasting, ShadowStyle,
-};
+use corredo::theming::{FrameBackground, FrameStyle, OutlineTracing, ShadowCasting};
 use sottomano_toml_config::screen_edges::Position;
 
 use crate::desktop_panels::region_reporter::BackdropBlur;
@@ -43,15 +41,11 @@ impl ShellLayer {
                 frame: FrameStyle {
                     opacity: 0.85,
                     corner_radius_px: 12.0,
-                    shadow: ShadowStyle {
-                        casting: ShadowCasting::Cast,
-                        softness_px: 16.0,
-                        opacity: 0.35,
-                    },
-                    outline: OutlineStyle {
-                        tracing: OutlineTracing::Drawn,
-                        opacity: 1.0,
-                    },
+                    shadow_casting: ShadowCasting::Cast,
+                    shadow_softness_px: 16.0,
+                    shadow_opacity: 0.35,
+                    outline_tracing: OutlineTracing::Drawn,
+                    outline_opacity: 1.0,
                     ..FrameStyle::default()
                 },
                 ..LayerAppearance::default()
@@ -59,7 +53,10 @@ impl ShellLayer {
             Self::Tooltips => {
                 let overlays = Self::Overlays.default_appearance();
                 LayerAppearance {
-                    frame: overlays.frame.with_corner_radius(4.0),
+                    frame: FrameStyle {
+                        corner_radius_px: 4.0,
+                        ..overlays.frame
+                    },
                     ..overlays
                 }
             }
@@ -99,10 +96,7 @@ impl LayerAppearance {
         Self {
             frame: FrameStyle {
                 opacity: self.frame.opacity * remaining,
-                shadow: ShadowStyle {
-                    opacity: self.frame.shadow.opacity * remaining,
-                    ..self.frame.shadow
-                },
+                shadow_opacity: self.frame.shadow_opacity * remaining,
                 ..self.frame
             },
             backdrop_blur: if fade_level <= 0.0 {
@@ -126,11 +120,11 @@ impl LayerAppearance {
         if close(frame.opacity, other_frame.opacity)
             && close(frame.corner_radius_px, other_frame.corner_radius_px)
             && self.backdrop_blur == other.backdrop_blur
-            && frame.shadow.casting == other_frame.shadow.casting
-            && close(frame.shadow.softness_px, other_frame.shadow.softness_px)
-            && close(frame.shadow.opacity, other_frame.shadow.opacity)
-            && frame.outline.tracing == other_frame.outline.tracing
-            && close(frame.outline.opacity, other_frame.outline.opacity)
+            && frame.shadow_casting == other_frame.shadow_casting
+            && close(frame.shadow_softness_px, other_frame.shadow_softness_px)
+            && close(frame.shadow_opacity, other_frame.shadow_opacity)
+            && frame.outline_tracing == other_frame.outline_tracing
+            && close(frame.outline_opacity, other_frame.outline_opacity)
         {
             LookComparison::Matching
         } else {
@@ -155,9 +149,10 @@ mod tests {
         let resting = ShellLayer::Overlays.default_appearance();
         let faded = resting.with_background_faded(1.0);
         assert!(faded.frame.opacity <= 0.0);
-        assert!(faded.frame.shadow.opacity <= 0.0);
+        assert!(faded.frame.shadow_opacity <= 0.0);
         assert_eq!(faded.backdrop_blur, BackdropBlur::Clear);
-        assert_eq!(faded.frame.outline, resting.frame.outline);
+        assert_eq!(faded.frame.outline_tracing, resting.frame.outline_tracing);
+        assert!((faded.frame.outline_opacity - resting.frame.outline_opacity).abs() < f32::EPSILON);
     }
 
     #[test]

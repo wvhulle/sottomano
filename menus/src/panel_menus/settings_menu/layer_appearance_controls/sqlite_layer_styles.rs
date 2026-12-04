@@ -1,4 +1,4 @@
-use corredo::theming::{FrameStyle, OutlineStyle, OutlineTracing, ShadowCasting, ShadowStyle};
+use corredo::theming::{FrameStyle, OutlineTracing, ShadowCasting};
 use diesel::{
     ExpressionMethods, Insertable, OptionalExtension, QueryDsl, Queryable, RunQueryDsl,
     SqliteConnection,
@@ -44,11 +44,11 @@ impl StoredLayerStyle {
             opacity: appearance.frame.opacity,
             corner_radius_px: appearance.frame.corner_radius_px,
             backdrop_blurred: flag_set_when(appearance.backdrop_blur, BackdropBlur::Blurred),
-            shadow_cast: flag_set_when(appearance.frame.shadow.casting, ShadowCasting::Cast),
-            shadow_softness_px: appearance.frame.shadow.softness_px,
-            shadow_opacity: appearance.frame.shadow.opacity,
-            outline_drawn: flag_set_when(appearance.frame.outline.tracing, OutlineTracing::Drawn),
-            outline_opacity: appearance.frame.outline.opacity,
+            shadow_cast: flag_set_when(appearance.frame.shadow_casting, ShadowCasting::Cast),
+            shadow_softness_px: appearance.frame.shadow_softness_px,
+            shadow_opacity: appearance.frame.shadow_opacity,
+            outline_drawn: flag_set_when(appearance.frame.outline_tracing, OutlineTracing::Drawn),
+            outline_opacity: appearance.frame.outline_opacity,
         }
     }
 
@@ -57,21 +57,17 @@ impl StoredLayerStyle {
             frame: FrameStyle {
                 opacity: self.opacity,
                 corner_radius_px: self.corner_radius_px,
-                shadow: ShadowStyle {
-                    casting: match self.shadow_cast {
-                        0 => ShadowCasting::Omitted,
-                        _ => ShadowCasting::Cast,
-                    },
-                    softness_px: self.shadow_softness_px,
-                    opacity: self.shadow_opacity,
+                shadow_casting: match self.shadow_cast {
+                    0 => ShadowCasting::Omitted,
+                    _ => ShadowCasting::Cast,
                 },
-                outline: OutlineStyle {
-                    tracing: match self.outline_drawn {
-                        0 => OutlineTracing::Omitted,
-                        _ => OutlineTracing::Drawn,
-                    },
-                    opacity: self.outline_opacity,
+                shadow_softness_px: self.shadow_softness_px,
+                shadow_opacity: self.shadow_opacity,
+                outline_tracing: match self.outline_drawn {
+                    0 => OutlineTracing::Omitted,
+                    _ => OutlineTracing::Drawn,
                 },
+                outline_opacity: self.outline_opacity,
                 ..defaults.frame
             },
             backdrop_blur: match self.backdrop_blurred {
@@ -214,11 +210,11 @@ mod tests {
         assert!((sidebar.frame.opacity - 0.4).abs() < f32::EPSILON);
         assert!((sidebar.frame.corner_radius_px - 9.0).abs() < f32::EPSILON);
         assert_eq!(sidebar.backdrop_blur, BackdropBlur::Blurred);
-        assert_eq!(sidebar.frame.shadow.casting, ShadowCasting::Omitted);
-        assert!((sidebar.frame.shadow.softness_px - 33.0).abs() < f32::EPSILON);
-        assert!((sidebar.frame.shadow.opacity - 0.5).abs() < f32::EPSILON);
-        assert_eq!(sidebar.frame.outline.tracing, OutlineTracing::Omitted);
-        assert!((sidebar.frame.outline.opacity - 0.75).abs() < f32::EPSILON);
+        assert_eq!(sidebar.frame.shadow_casting, ShadowCasting::Omitted);
+        assert!((sidebar.frame.shadow_softness_px - 33.0).abs() < f32::EPSILON);
+        assert!((sidebar.frame.shadow_opacity - 0.5).abs() < f32::EPSILON);
+        assert_eq!(sidebar.frame.outline_tracing, OutlineTracing::Omitted);
+        assert!((sidebar.frame.outline_opacity - 0.75).abs() < f32::EPSILON);
 
         let panels = read_layer_appearance(&mut connection, ShellLayer::Panels, defaults).unwrap();
         assert_eq!(panels, defaults);

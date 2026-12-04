@@ -6,10 +6,7 @@ pub use theme_colors::{
     secondary_text_color, success_color, success_shades, text_color, warning_color,
 };
 mod frame_style;
-pub use frame_style::{
-    FrameBackground, FrameStyle, OutlineStyle, OutlineTracing, OutlinedSides, ShadowCasting,
-    ShadowStyle,
-};
+pub use frame_style::{FrameBackground, FrameStyle, OutlineTracing, OutlinedSides, ShadowCasting};
 mod font_faces;
 pub use font_faces::{FontFaces, TextFace};
 mod dotted_rule;

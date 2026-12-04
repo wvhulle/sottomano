@@ -1,4 +1,5 @@
-use corredo::theming::{FrameStyle, OutlineTracing, ShadowCasting, ShadowStyle};
+use corredo::theming::{FrameStyle, OutlineTracing, ShadowCasting};
+use sottomano_compositor_model::compositor_styling_model::EdgeShadowVisibility;
 use sottomano_surfaces::{
     desktop_panels::region_reporter::BackdropBlur,
     shell_theme::shell_layer_appearance::{LayerAppearance, LookComparison},
@@ -12,10 +13,7 @@ fn every_preset_blurs_and_shadows_the_sidebar() {
     let plain_sidebar = ShellAppearance {
         sidebar: LayerAppearance {
             frame: FrameStyle {
-                shadow: ShadowStyle {
-                    casting: ShadowCasting::Omitted,
-                    ..ShellAppearance::default().sidebar.frame.shadow
-                },
+                shadow_casting: ShadowCasting::Omitted,
                 ..ShellAppearance::default().sidebar.frame
             },
             backdrop_blur: BackdropBlur::Clear,
@@ -30,7 +28,7 @@ fn every_preset_blurs_and_shadows_the_sidebar() {
             "{preset:?}"
         );
         assert_eq!(
-            applied.sidebar.frame.shadow.casting,
+            applied.sidebar.frame.shadow_casting,
             ShadowCasting::Cast,
             "{preset:?}"
         );
@@ -76,7 +74,7 @@ fn floating_glass_floats_blurred_outlined_disconnected_groups() {
     );
     assert!(applied.panel_layout.float_offset_px > 0.0);
     assert_eq!(applied.panels.backdrop_blur, BackdropBlur::Blurred);
-    assert_eq!(applied.panels.frame.outline.tracing, OutlineTracing::Drawn);
+    assert_eq!(applied.panels.frame.outline_tracing, OutlineTracing::Drawn);
     assert!(applied.panels.frame.opacity > 0.5);
 }
 
@@ -108,4 +106,24 @@ fn only_the_applied_preset_is_shown() {
             .look_comparison(&office),
         LookComparison::Differing
     );
+}
+
+#[test]
+fn floating_glass_alone_hides_the_screen_edge_shadow() {
+    AppearancePreset::ALL.into_iter().for_each(|preset| {
+        let expected = match preset {
+            AppearancePreset::FloatingGlass => EdgeShadowVisibility::Hidden,
+            AppearancePreset::ClearDark
+            | AppearancePreset::BrightOffice
+            | AppearancePreset::FrostedDark => EdgeShadowVisibility::Shown,
+        };
+        assert_eq!(
+            preset
+                .applied_to(ShellAppearance::default())
+                .screen_edge_shadow
+                .visibility,
+            expected,
+            "{preset:?}"
+        );
+    });
 }

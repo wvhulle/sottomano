@@ -11,7 +11,10 @@ use sottomano_menus::{
     panel_menus::{
         agenda_menu::menu_routing::{AgendaMenuInteraction, AgendaMenuMessage},
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
-        settings_menu::menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
+        settings_menu::{
+            appearance_presets_group::AppearancePresetsMessage,
+            menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
+        },
     },
 };
 use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcherMessage;
@@ -184,15 +187,18 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
                 SettingsMenuMessage::CompositorStyling(_) | SettingsMenuMessage::ScreenEdge(_),
             ),
         )
-        | Message::Interaction(ShellInteraction::Group(IndicatorGroupInteraction::PanelMenus(
-            PanelMenusInteraction::Agenda(
-                AgendaMenuInteraction::SessionFocus(_) | AgendaMenuInteraction::Clock(_),
+        | Message::Interaction(ShellInteraction::Group(
+            IndicatorGroupInteraction::PanelMenus(
+                PanelMenusInteraction::Agenda(
+                    AgendaMenuInteraction::SessionFocus(_) | AgendaMenuInteraction::Clock(_),
+                )
+                | PanelMenusInteraction::Settings(
+                    SettingsMenuInteraction::CompositorStyling(_)
+                    | SettingsMenuInteraction::ScreenEdge(_),
+                ),
             )
-            | PanelMenusInteraction::Settings(
-                SettingsMenuInteraction::CompositorStyling(_)
-                | SettingsMenuInteraction::ScreenEdge(_),
-            ),
-        ))) => SwitchHeatEffect::Reheats,
+            | IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Apply(_)),
+        )) => SwitchHeatEffect::Reheats,
         _ => SwitchHeatEffect::Unaffected,
     }
 }

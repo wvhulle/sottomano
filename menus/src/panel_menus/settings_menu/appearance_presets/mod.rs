@@ -1,4 +1,5 @@
-use corredo::theming::{FrameStyle, OutlineStyle, OutlineTracing, ShadowCasting, ShadowStyle};
+use corredo::theming::{FrameStyle, OutlineTracing, ShadowCasting};
+use sottomano_compositor_model::compositor_styling_model::EdgeShadowVisibility;
 use sottomano_surfaces::{
     desktop_panels::region_reporter::BackdropBlur,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -6,7 +7,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 
-use super::panel_settings_group::{PanelGroupFraming, PanelLayout};
+use super::{
+    panel_settings_group::{PanelGroupFraming, PanelLayout},
+    screen_edge_group::sqlite_screen_edge_shadow::StoredScreenEdgeShadow,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShellAppearance {
@@ -17,6 +21,7 @@ pub struct ShellAppearance {
     pub tooltips: LayerAppearance,
     pub menus: LayerAppearance,
     pub panel_layout: PanelLayout,
+    pub screen_edge_shadow: StoredScreenEdgeShadow,
 }
 
 impl Default for ShellAppearance {
@@ -29,6 +34,7 @@ impl Default for ShellAppearance {
             tooltips: ShellLayer::Tooltips.default_appearance(),
             menus: ShellLayer::Menus.default_appearance(),
             panel_layout: PanelLayout::default(),
+            screen_edge_shadow: StoredScreenEdgeShadow::default(),
         }
     }
 }
@@ -56,6 +62,7 @@ impl ShellAppearance {
         ];
         if self.scheme == other.scheme
             && self.panel_layout == other.panel_layout
+            && self.screen_edge_shadow == other.screen_edge_shadow
             && layer_comparisons
                 .iter()
                 .all(|layer_comparison| *layer_comparison == LookComparison::Matching)
@@ -126,177 +133,220 @@ impl AppearancePreset {
             Self::FrostedDark => "dark colours, translucent panels frosted with blur",
             Self::FloatingGlass => {
                 "dark colours, tinted, blurred panels floating off the screen edge, outlined \
-                 disconnected groups"
+                 disconnected groups, no screen edge shadow"
             }
         }
     }
 
     #[must_use]
     pub fn applied_to(self, current: ShellAppearance) -> ShellAppearance {
-        let shaped = self.shaped_layers(current);
-        ShellAppearance {
-            sidebar: LayerAppearance {
-                frame: FrameStyle {
-                    shadow: ShadowStyle {
-                        casting: ShadowCasting::Cast,
-                        ..shaped.sidebar.frame.shadow
-                    },
-                    ..shaped.sidebar.frame
-                },
-                backdrop_blur: BackdropBlur::Blurred,
-            },
-            overlays: LayerAppearance {
-                backdrop_blur: BackdropBlur::Blurred,
-                ..shaped.overlays
-            },
-            tooltips: LayerAppearance {
-                backdrop_blur: BackdropBlur::Blurred,
-                ..shaped.tooltips
-            },
-            menus: LayerAppearance {
-                frame: FrameStyle {
-                    outline: OutlineStyle {
-                        tracing: OutlineTracing::Omitted,
-                        ..shaped.menus.frame.outline
-                    },
-                    ..shaped.menus.frame
-                },
-                backdrop_blur: BackdropBlur::Blurred,
-            },
-            ..shaped
-        }
-    }
-
-    fn shaped_layers(self, current: ShellAppearance) -> ShellAppearance {
-        let baseline = ShellAppearance::default();
-        let with_opacity = |layer: LayerAppearance, opacity: f32| LayerAppearance {
-            frame: FrameStyle {
-                opacity,
-                ..layer.frame
-            },
-            ..layer
-        };
         match self {
-            Self::ClearDark => {
-                let cleared = |layer: LayerAppearance| LayerAppearance {
-                    frame: FrameStyle {
-                        opacity: 0.0,
-                        shadow: ShadowStyle {
-                            casting: ShadowCasting::Omitted,
-                            ..layer.frame.shadow
-                        },
-                        ..layer.frame
-                    },
-                    ..layer
-                };
-                let panels = cleared(baseline.panels);
-                let sidebar = cleared(baseline.sidebar);
-                ShellAppearance {
-                    scheme: ColorMode::Dark,
-                    panels: LayerAppearance {
-                        frame: FrameStyle {
-                            outline: OutlineStyle {
-                                tracing: OutlineTracing::Omitted,
-                                ..panels.frame.outline
-                            },
-                            ..panels.frame
-                        },
-                        backdrop_blur: BackdropBlur::Clear,
-                    },
-                    sidebar: LayerAppearance {
-                        frame: FrameStyle {
-                            opacity: 0.55,
-                            outline: OutlineStyle {
-                                tracing: OutlineTracing::Drawn,
-                                ..sidebar.frame.outline
-                            },
-                            ..sidebar.frame
-                        },
-                        ..sidebar
-                    },
-                    overlays: with_opacity(baseline.overlays, 0.75),
-                    tooltips: with_opacity(baseline.tooltips, 0.75),
-                    menus: with_opacity(baseline.menus, 0.75),
-                    panel_layout: PanelLayout {
-                        group_framing: PanelGroupFraming::Joined,
-                        float_offset_px: 0.0,
-                        ..current.panel_layout
-                    },
-                }
-            }
-            Self::BrightOffice => {
-                let solid = |layer: LayerAppearance| LayerAppearance {
-                    backdrop_blur: BackdropBlur::Clear,
-                    ..with_opacity(layer, 0.95)
-                };
-                ShellAppearance {
-                    scheme: ColorMode::Light,
-                    panels: solid(baseline.panels),
-                    sidebar: solid(baseline.sidebar),
-                    overlays: solid(baseline.overlays),
-                    tooltips: solid(baseline.tooltips),
-                    menus: solid(baseline.menus),
-                    panel_layout: PanelLayout {
-                        group_framing: PanelGroupFraming::Joined,
-                        float_offset_px: 0.0,
-                        ..current.panel_layout
-                    },
-                }
-            }
-            Self::FrostedDark => {
-                let frosted = |layer: LayerAppearance, opacity: f32| LayerAppearance {
-                    backdrop_blur: BackdropBlur::Blurred,
-                    ..with_opacity(layer, opacity)
-                };
-                ShellAppearance {
-                    scheme: ColorMode::Dark,
-                    panels: frosted(baseline.panels, 0.8),
-                    sidebar: frosted(baseline.sidebar, 0.9),
-                    overlays: frosted(baseline.overlays, 0.7),
-                    tooltips: frosted(baseline.tooltips, 0.7),
-                    menus: frosted(baseline.menus, 0.7),
-                    panel_layout: PanelLayout {
-                        group_framing: PanelGroupFraming::Joined,
-                        float_offset_px: 0.0,
-                        ..current.panel_layout
-                    },
-                }
-            }
-            Self::FloatingGlass => floating_glass(current),
+            Self::ClearDark => clear_dark_look(current.panel_layout),
+            Self::BrightOffice => bright_office_look(current.panel_layout),
+            Self::FrostedDark => frosted_dark_look(current.panel_layout),
+            Self::FloatingGlass => floating_glass_look(current.panel_layout),
         }
     }
 }
 
-fn floating_glass(current: ShellAppearance) -> ShellAppearance {
+fn clear_dark_look(current_layout: PanelLayout) -> ShellAppearance {
     let baseline = ShellAppearance::default();
-    let frosted = |layer: LayerAppearance| LayerAppearance {
-        backdrop_blur: BackdropBlur::Blurred,
-        frame: FrameStyle {
-            opacity: 0.8,
-            ..layer.frame
-        },
-    };
-    let panels = frosted(baseline.panels);
     ShellAppearance {
         scheme: ColorMode::Dark,
         panels: LayerAppearance {
             frame: FrameStyle {
-                outline: OutlineStyle {
-                    tracing: OutlineTracing::Drawn,
-                    ..panels.frame.outline
-                },
-                ..panels.frame
+                opacity: 0.0,
+                shadow_casting: ShadowCasting::Omitted,
+                outline_tracing: OutlineTracing::Omitted,
+                ..baseline.panels.frame
             },
-            ..panels
+            backdrop_blur: BackdropBlur::Clear,
         },
-        sidebar: frosted(baseline.sidebar),
-        overlays: frosted(baseline.overlays),
-        tooltips: frosted(baseline.tooltips),
-        menus: frosted(baseline.menus),
+        sidebar: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.55,
+                ..baseline.sidebar.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        overlays: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.75,
+                ..baseline.overlays.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        tooltips: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.75,
+                ..baseline.tooltips.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        menus: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.75,
+                outline_tracing: OutlineTracing::Omitted,
+                ..baseline.menus.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        panel_layout: PanelLayout {
+            group_framing: PanelGroupFraming::Joined,
+            float_offset_px: 0.0,
+            ..current_layout
+        },
+        screen_edge_shadow: baseline.screen_edge_shadow,
+    }
+}
+
+fn bright_office_look(current_layout: PanelLayout) -> ShellAppearance {
+    let baseline = ShellAppearance::default();
+    ShellAppearance {
+        scheme: ColorMode::Light,
+        panels: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.95,
+                ..baseline.panels.frame
+            },
+            backdrop_blur: BackdropBlur::Clear,
+        },
+        sidebar: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.95,
+                ..baseline.sidebar.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        overlays: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.95,
+                ..baseline.overlays.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        tooltips: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.95,
+                ..baseline.tooltips.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        menus: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.95,
+                outline_tracing: OutlineTracing::Omitted,
+                ..baseline.menus.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        panel_layout: PanelLayout {
+            group_framing: PanelGroupFraming::Joined,
+            float_offset_px: 0.0,
+            ..current_layout
+        },
+        screen_edge_shadow: baseline.screen_edge_shadow,
+    }
+}
+
+fn frosted_dark_look(current_layout: PanelLayout) -> ShellAppearance {
+    let baseline = ShellAppearance::default();
+    ShellAppearance {
+        scheme: ColorMode::Dark,
+        panels: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.8,
+                ..baseline.panels.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        sidebar: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.9,
+                ..baseline.sidebar.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        overlays: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.7,
+                ..baseline.overlays.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        tooltips: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.7,
+                ..baseline.tooltips.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        menus: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.7,
+                outline_tracing: OutlineTracing::Omitted,
+                ..baseline.menus.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        panel_layout: PanelLayout {
+            group_framing: PanelGroupFraming::Joined,
+            float_offset_px: 0.0,
+            ..current_layout
+        },
+        screen_edge_shadow: baseline.screen_edge_shadow,
+    }
+}
+
+fn floating_glass_look(current_layout: PanelLayout) -> ShellAppearance {
+    let baseline = ShellAppearance::default();
+    ShellAppearance {
+        scheme: ColorMode::Dark,
+        panels: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.8,
+                outline_tracing: OutlineTracing::Drawn,
+                ..baseline.panels.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        sidebar: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.8,
+                ..baseline.sidebar.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        overlays: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.8,
+                ..baseline.overlays.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        tooltips: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.8,
+                ..baseline.tooltips.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
+        menus: LayerAppearance {
+            frame: FrameStyle {
+                opacity: 0.8,
+                outline_tracing: OutlineTracing::Omitted,
+                ..baseline.menus.frame
+            },
+            backdrop_blur: BackdropBlur::Blurred,
+        },
         panel_layout: PanelLayout {
             group_framing: PanelGroupFraming::Disconnected,
             float_offset_px: 12.0,
-            ..current.panel_layout
+            ..current_layout
+        },
+        screen_edge_shadow: StoredScreenEdgeShadow {
+            visibility: EdgeShadowVisibility::Hidden,
+            ..baseline.screen_edge_shadow
         },
     }
 }

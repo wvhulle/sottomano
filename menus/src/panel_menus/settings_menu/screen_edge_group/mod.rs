@@ -30,7 +30,7 @@ pub enum ScreenEdgeMessage {
     ToggleEdgeShadow,
     EdgeShadowOpacity(ControlMessage),
     EdgeShadowReach(ControlMessage),
-    Loaded(StoredScreenEdgeShadow),
+    Adopted(StoredScreenEdgeShadow),
 }
 
 impl From<EdgeShadowVisibility> for SwitchPosition {
@@ -90,7 +90,10 @@ impl Default for ScreenEdgeGroup {
 
 impl ScreenEdgeGroup {
     pub fn load() -> Task<ScreenEdgeMessage> {
-        Task::perform(sqlite_screen_edge_shadow::load(), ScreenEdgeMessage::Loaded)
+        Task::perform(
+            sqlite_screen_edge_shadow::load(),
+            ScreenEdgeMessage::Adopted,
+        )
     }
 
     #[must_use]
@@ -124,7 +127,8 @@ impl ScreenEdgeGroup {
         }
     }
 
-    fn stored(&self) -> StoredScreenEdgeShadow {
+    #[must_use]
+    pub fn stored_shadow(&self) -> StoredScreenEdgeShadow {
         StoredScreenEdgeShadow {
             visibility: self.visibility,
             shape: self.edge_shadow_shape(),
@@ -154,23 +158,30 @@ impl ScreenEdgeGroup {
     fn persisted_stored(&self) -> Task<ScreenEdgeMessage> {
         logged_failure_task(
             "screen edge shadow: save".to_owned(),
-            sqlite_screen_edge_shadow::save(self.stored()),
+            sqlite_screen_edge_shadow::save(self.stored_shadow()),
         )
     }
 
     fn persist_committed_opacity(&self, opacity_percent: f32) -> Task<ScreenEdgeMessage> {
-        Task::future(sqlite_screen_edge_shadow::save(self.stored())).map(move |store_outcome| {
-            ScreenEdgeMessage::EdgeShadowOpacity(ControlMessage::persisted(
-                opacity_percent,
-                store_outcome,
-            ))
-        })
+        Task::future(sqlite_screen_edge_shadow::save(self.stored_shadow())).map(
+            move |store_outcome| {
+                ScreenEdgeMessage::EdgeShadowOpacity(ControlMessage::persisted(
+                    opacity_percent,
+                    store_outcome,
+                ))
+            },
+        )
     }
 
     fn persist_committed_reach(&self, reach_px: f32) -> Task<ScreenEdgeMessage> {
-        Task::future(sqlite_screen_edge_shadow::save(self.stored())).map(move |store_outcome| {
-            ScreenEdgeMessage::EdgeShadowReach(ControlMessage::persisted(reach_px, store_outcome))
-        })
+        Task::future(sqlite_screen_edge_shadow::save(self.stored_shadow())).map(
+            move |store_outcome| {
+                ScreenEdgeMessage::EdgeShadowReach(ControlMessage::persisted(
+                    reach_px,
+                    store_outcome,
+                ))
+            },
+        )
     }
 
     pub fn update(&mut self, msg: ScreenEdgeMessage) -> Task<ScreenEdgeMessage> {
@@ -205,9 +216,9 @@ impl ScreenEdgeGroup {
                     | SliderAction::Right => Task::none(),
                 }
             }
-            ScreenEdgeMessage::Loaded(stored) => {
+            ScreenEdgeMessage::Adopted(stored) => {
                 self.adopt_stored(stored);
-                Task::none()
+                self.persisted_stored()
             }
         }
     }
@@ -262,8 +273,8 @@ mod tests {
                 reach_px: 90.0,
             },
         };
-        let _ = screen_edge_group.update(ScreenEdgeMessage::Loaded(stored));
-        assert_eq!(screen_edge_group.stored(), stored);
+        let _ = screen_edge_group.update(ScreenEdgeMessage::Adopted(stored));
+        assert_eq!(screen_edge_group.stored_shadow(), stored);
     }
 
     #[test]

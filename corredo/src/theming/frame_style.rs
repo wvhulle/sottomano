@@ -32,23 +32,6 @@ impl ShadowCasting {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ShadowStyle {
-    pub casting: ShadowCasting,
-    pub softness_px: f32,
-    pub opacity: f32,
-}
-
-impl Default for ShadowStyle {
-    fn default() -> Self {
-        Self {
-            casting: ShadowCasting::Cast,
-            softness_px: 20.0,
-            opacity: 0.3,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutlineTracing {
     Drawn,
@@ -66,27 +49,15 @@ impl OutlineTracing {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct OutlineStyle {
-    pub tracing: OutlineTracing,
-    pub opacity: f32,
-}
-
-impl Default for OutlineStyle {
-    fn default() -> Self {
-        Self {
-            tracing: OutlineTracing::Drawn,
-            opacity: 1.0,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FrameStyle {
     pub background: FrameBackground,
     pub opacity: f32,
     pub corner_radius_px: f32,
-    pub shadow: ShadowStyle,
-    pub outline: OutlineStyle,
+    pub shadow_casting: ShadowCasting,
+    pub shadow_softness_px: f32,
+    pub shadow_opacity: f32,
+    pub outline_tracing: OutlineTracing,
+    pub outline_opacity: f32,
 }
 
 impl Default for FrameStyle {
@@ -95,19 +66,16 @@ impl Default for FrameStyle {
             background: FrameBackground::Base,
             opacity: 0.8,
             corner_radius_px: 8.0,
-            shadow: ShadowStyle::default(),
-            outline: OutlineStyle::default(),
+            shadow_casting: ShadowCasting::Cast,
+            shadow_softness_px: 20.0,
+            shadow_opacity: 0.3,
+            outline_tracing: OutlineTracing::Drawn,
+            outline_opacity: 1.0,
         }
     }
 }
 
 impl FrameStyle {
-    #[must_use]
-    pub fn with_corner_radius(mut self, corner_radius_px: f32) -> Self {
-        self.corner_radius_px = corner_radius_px;
-        self
-    }
-
     #[must_use]
     pub fn corner_radius(self) -> Radius {
         Radius::from(self.corner_radius_px)
@@ -141,9 +109,9 @@ impl FrameStyle {
 
     #[must_use]
     pub fn outline_border(self, theme: &Theme, outline_width: f32) -> Border {
-        match self.outline.tracing {
+        match self.outline_tracing {
             OutlineTracing::Drawn => thin_outline(
-                background_strong_color(theme).scale_alpha(self.outline.opacity),
+                background_strong_color(theme).scale_alpha(self.outline_opacity),
                 outline_width,
             ),
             OutlineTracing::Omitted => Border::default(),
@@ -152,7 +120,7 @@ impl FrameStyle {
 
     #[must_use]
     pub fn drawn_outline_width(self, outline_width: f32) -> f32 {
-        match self.outline.tracing {
+        match self.outline_tracing {
             OutlineTracing::Drawn => outline_width,
             OutlineTracing::Omitted => 0.0,
         }
@@ -160,11 +128,11 @@ impl FrameStyle {
 
     #[must_use]
     pub fn drop_shadow(self) -> Shadow {
-        match self.shadow.casting {
+        match self.shadow_casting {
             ShadowCasting::Cast => Shadow {
-                color: Color::BLACK.scale_alpha(self.shadow.opacity),
+                color: Color::BLACK.scale_alpha(self.shadow_opacity),
                 offset: Vector::ZERO,
-                blur_radius: self.shadow.softness_px,
+                blur_radius: self.shadow_softness_px,
             },
             ShadowCasting::Omitted => Shadow::default(),
         }

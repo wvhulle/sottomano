@@ -1,6 +1,6 @@
 mod sqlite_layer_styles;
 
-use corredo::theming::{FrameStyle, OutlineStyle, OutlineTracing, ShadowCasting, ShadowStyle};
+use corredo::theming::{FrameStyle, OutlineTracing, ShadowCasting};
 use iced::Task;
 use sottomano_surfaces::{
     background_runtime::background_work::logged_failure_task,
@@ -114,8 +114,8 @@ impl LayerAppearanceControls {
         let mut appearance_controls = Self {
             layer,
             backdrop_blur: defaults.backdrop_blur,
-            shadow_casting: defaults.frame.shadow.casting,
-            outline_tracing: defaults.frame.outline.tracing,
+            shadow_casting: defaults.frame.shadow_casting,
+            outline_tracing: defaults.frame.outline_tracing,
             opacity: SliderControl::new(
                 "Opacity",
                 0.0..=100.0,
@@ -170,29 +170,25 @@ impl LayerAppearanceControls {
                     .expanding_slider
                     .synced_value
                     .reported_value(),
-                shadow: ShadowStyle {
-                    casting: self.shadow_casting,
-                    softness_px: self
-                        .shadow_softness
-                        .expanding_slider
-                        .synced_value
-                        .reported_value(),
-                    opacity: self
-                        .shadow_opacity
-                        .expanding_slider
-                        .synced_value
-                        .reported_value()
-                        / 100.0,
-                },
-                outline: OutlineStyle {
-                    tracing: self.outline_tracing,
-                    opacity: self
-                        .outline_opacity
-                        .expanding_slider
-                        .synced_value
-                        .reported_value()
-                        / 100.0,
-                },
+                shadow_casting: self.shadow_casting,
+                shadow_softness_px: self
+                    .shadow_softness
+                    .expanding_slider
+                    .synced_value
+                    .reported_value(),
+                shadow_opacity: self
+                    .shadow_opacity
+                    .expanding_slider
+                    .synced_value
+                    .reported_value()
+                    / 100.0,
+                outline_tracing: self.outline_tracing,
+                outline_opacity: self
+                    .outline_opacity
+                    .expanding_slider
+                    .synced_value
+                    .reported_value()
+                    / 100.0,
                 ..self.layer.default_appearance().frame
             },
             backdrop_blur: self.backdrop_blur,
@@ -201,19 +197,19 @@ impl LayerAppearanceControls {
 
     fn adopt_loaded(&mut self, appearance: LayerAppearance) {
         self.backdrop_blur = appearance.backdrop_blur;
-        self.shadow_casting = appearance.frame.shadow.casting;
-        self.outline_tracing = appearance.frame.outline.tracing;
+        self.shadow_casting = appearance.frame.shadow_casting;
+        self.outline_tracing = appearance.frame.outline_tracing;
         self.opacity
             .update(ControlMessage::Sample(appearance.frame.opacity * 100.0));
         self.corner_radius
             .update(ControlMessage::Sample(appearance.frame.corner_radius_px));
         self.shadow_softness
-            .update(ControlMessage::Sample(appearance.frame.shadow.softness_px));
+            .update(ControlMessage::Sample(appearance.frame.shadow_softness_px));
         self.shadow_opacity.update(ControlMessage::Sample(
-            appearance.frame.shadow.opacity * 100.0,
+            appearance.frame.shadow_opacity * 100.0,
         ));
         self.outline_opacity.update(ControlMessage::Sample(
-            appearance.frame.outline.opacity * 100.0,
+            appearance.frame.outline_opacity * 100.0,
         ));
     }
 

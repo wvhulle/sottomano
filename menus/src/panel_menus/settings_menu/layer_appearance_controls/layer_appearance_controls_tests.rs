@@ -1,6 +1,4 @@
-use corredo::theming::{
-    FrameBackground, FrameStyle, OutlineStyle, OutlineTracing, ShadowCasting, ShadowStyle,
-};
+use corredo::theming::{FrameBackground, FrameStyle, OutlineTracing, ShadowCasting};
 use sottomano_surfaces::{
     desktop_panels::region_reporter::BackdropBlur,
     shell_theme::shell_layer_appearance::{LayerAppearance, ShellLayer},
@@ -39,15 +37,11 @@ fn a_loaded_appearance_reads_back_unchanged() {
             background: FrameBackground::Base,
             opacity: 0.5,
             corner_radius_px: 3.0,
-            shadow: ShadowStyle {
-                casting: ShadowCasting::Omitted,
-                softness_px: 12.0,
-                opacity: 0.25,
-            },
-            outline: OutlineStyle {
-                tracing: OutlineTracing::Omitted,
-                opacity: 0.75,
-            },
+            shadow_casting: ShadowCasting::Omitted,
+            shadow_softness_px: 12.0,
+            shadow_opacity: 0.25,
+            outline_tracing: OutlineTracing::Omitted,
+            outline_opacity: 0.75,
         },
         backdrop_blur: BackdropBlur::Clear,
     };
