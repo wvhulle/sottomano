@@ -1,0 +1,15 @@
+id: operation-implementation
+valid:
+  - |
+    impl Widget<Message, Theme, Renderer> for Panel {}
+  - |
+    impl Scrollable for ScrollerState {}
+  - |
+    fn operate(operation: &mut dyn Operation) {}
+invalid:
+  - |
+    impl Operation for ClippingOperation<'_> {}
+  - |
+    impl<Payload: 'static> Operation for TranslatingOperation<'_, '_, Payload> {}
+  - |
+    impl Operation<Collected> for Collector {}

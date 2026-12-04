@@ -1,0 +1,10 @@
+id: operation-implementation
+language: rust
+severity: error
+message: "A custom iced Operation reaches into widget internals outside the message flow."
+note: Report geometry with sensor or selector::find, change widgets through messages and state, and publish surface regions with operation.custom payloads that the exwlshell runtime collects. Fix gaps in the runtime upstream instead of wrapping operations.
+rule:
+  kind: impl_item
+  has:
+    field: trait
+    regex: ^Operation(<.*>)?$

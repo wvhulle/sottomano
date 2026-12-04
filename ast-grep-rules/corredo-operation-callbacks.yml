@@ -2,7 +2,7 @@ id: corredo-operation-callbacks
 language: rust
 severity: error
 message: "`$CALLBACK` receives an Operation and hands widget internals to the program through a callback."
-note: Publish the geometry from Widget::operate with operation.custom(None, bounds, &mut payload), using a public payload type. Programs read it in their own Operation, as iced intends.
+note: Publish geometry from Widget::operate with operation.custom(None, bounds, &mut payload), with the payload produced by a data function such as publishes_regions.
 files:
   - corredo/src/**/*.rs
 rule:
