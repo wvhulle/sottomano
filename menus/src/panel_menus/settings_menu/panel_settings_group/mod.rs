@@ -109,7 +109,7 @@ pub enum PanelSettingsMessage {
     ToggleWindowTitleLength,
     FloatOffset(ControlMessage),
     Appearance(AppearanceMessage),
-    LayoutLoaded(PanelLayout),
+    LayoutAdopted(PanelLayout),
 }
 
 pub struct PanelSettingsGroup {
@@ -146,7 +146,7 @@ impl PanelSettingsGroup {
         Task::batch([
             Task::perform(
                 sqlite_panel_layout::load(),
-                PanelSettingsMessage::LayoutLoaded,
+                PanelSettingsMessage::LayoutAdopted,
             ),
             LayerAppearanceControls::load(ShellLayer::Panels).map(PanelSettingsMessage::Appearance),
         ])
@@ -160,7 +160,8 @@ impl PanelSettingsGroup {
             .reported_value()
     }
 
-    fn stored_layout(&self) -> PanelLayout {
+    #[must_use]
+    pub fn panel_layout(&self) -> PanelLayout {
         PanelLayout {
             group_framing: self.group_framing,
             group_collapsing: self.group_collapsing,
@@ -202,14 +203,14 @@ impl PanelSettingsGroup {
                 self.group_framing = self.group_framing.toggled();
                 Action::Run(logged_failure_task(
                     "panel layout: save".to_owned(),
-                    sqlite_panel_layout::save(self.stored_layout()),
+                    sqlite_panel_layout::save(self.panel_layout()),
                 ))
             }
             PanelSettingsMessage::ToggleAutoCollapseGroups => {
                 self.group_collapsing = self.group_collapsing.toggled();
                 Action::Run(logged_failure_task(
                     "panel layout: save".to_owned(),
-                    sqlite_panel_layout::save(self.stored_layout()),
+                    sqlite_panel_layout::save(self.panel_layout()),
                 ))
             }
             PanelSettingsMessage::ToggleWindowRowLayout => {
@@ -222,9 +223,12 @@ impl PanelSettingsGroup {
             PanelSettingsMessage::Appearance(msg) => {
                 Action::Run(self.layer.update(msg).map(PanelSettingsMessage::Appearance))
             }
-            PanelSettingsMessage::LayoutLoaded(panel_layout) => {
+            PanelSettingsMessage::LayoutAdopted(panel_layout) => {
                 self.adopt_layout(panel_layout);
-                Action::Reflow(Task::none())
+                Action::Reflow(logged_failure_task(
+                    "panel layout: save".to_owned(),
+                    sqlite_panel_layout::save(panel_layout),
+                ))
             }
         }
     }
@@ -239,7 +243,7 @@ impl PanelSettingsGroup {
         let persisting = match self.float_offset.update(control) {
             SliderAction::Commit(value) => Task::future(sqlite_panel_layout::save(PanelLayout {
                 float_offset_px: value,
-                ..self.stored_layout()
+                ..self.panel_layout()
             }))
             .map(move |store_outcome| {
                 PanelSettingsMessage::FloatOffset(ControlMessage::persisted(value, store_outcome))

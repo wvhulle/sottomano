@@ -34,7 +34,7 @@ fn a_loaded_panel_layout_reads_back_unchanged() {
         float_offset_px: 6.0,
     };
     let mut panel_settings_group = PanelSettingsGroup::default();
-    let _ = panel_settings_group.update(PanelSettingsMessage::LayoutLoaded(loaded));
+    let _ = panel_settings_group.update(PanelSettingsMessage::LayoutAdopted(loaded));
     assert_eq!(
         panel_settings_group.group_framing,
         PanelGroupFraming::Disconnected

@@ -155,11 +155,7 @@ impl<'view> GroupIndicator<'view> {
         self.face.name.clone()
     }
 
-    fn placed_view(
-        &self,
-        config: &Config,
-        clock: Clock,
-    ) -> Element<'view, GroupEvent> {
+    fn placed_view(&self, config: &Config, clock: Clock) -> Element<'view, GroupEvent> {
         let content = match &self.value {
             RowValueControl::IndicatorReadout(readout) => {
                 self.with_switch_indicator(config, indicator_drawing(config, &self.face, readout))

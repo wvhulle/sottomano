@@ -6,7 +6,7 @@ Bottom panel, left. Settings are saved in the state database, not in the config 
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Frosted dark, Clear dark, Bright office | switch to that look and the matching dark or light mode | description |
+| Frosted dark, Floating glass, Clear dark, Bright office | switch to that look and the matching dark or light mode | description |
 
 <div class="beside">
 <div class="beside-text">

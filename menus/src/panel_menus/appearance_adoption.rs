@@ -34,6 +34,7 @@ impl PanelMenus {
             overlays: self.settings.overlay_settings_group.layer.appearance(),
             tooltips: self.settings.tooltip_settings_group.layer.appearance(),
             menus: menu_appearance,
+            panel_layout: self.settings.panel_settings_group.panel_layout(),
         }
     }
 
@@ -49,6 +50,9 @@ impl PanelMenus {
         let settings_updates: Vec<MenuUpdate<PanelMenusMessage>> = [
             SettingsMenuMessage::PanelSettings(PanelSettingsMessage::Appearance(
                 AppearanceMessage::Adopted(next.panels),
+            )),
+            SettingsMenuMessage::PanelSettings(PanelSettingsMessage::LayoutAdopted(
+                next.panel_layout,
             )),
             SettingsMenuMessage::SidebarSettings(SidebarSettingsMessage::Appearance(
                 AppearanceMessage::Adopted(next.sidebar),

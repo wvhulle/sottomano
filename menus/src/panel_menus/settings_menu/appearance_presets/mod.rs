@@ -6,6 +6,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 
+use super::panel_settings_group::{PanelGroupFraming, PanelLayout};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShellAppearance {
     pub scheme: ColorMode,
@@ -14,6 +16,7 @@ pub struct ShellAppearance {
     pub overlays: LayerAppearance,
     pub tooltips: LayerAppearance,
     pub menus: LayerAppearance,
+    pub panel_layout: PanelLayout,
 }
 
 impl Default for ShellAppearance {
@@ -25,6 +28,7 @@ impl Default for ShellAppearance {
             overlays: ShellLayer::Overlays.default_appearance(),
             tooltips: ShellLayer::Tooltips.default_appearance(),
             menus: ShellLayer::Menus.default_appearance(),
+            panel_layout: PanelLayout::default(),
         }
     }
 }
@@ -51,6 +55,7 @@ impl ShellAppearance {
             self.menus.look_comparison(&other.menus),
         ];
         if self.scheme == other.scheme
+            && self.panel_layout == other.panel_layout
             && layer_comparisons
                 .iter()
                 .all(|layer_comparison| *layer_comparison == LookComparison::Matching)
@@ -67,10 +72,16 @@ pub enum AppearancePreset {
     ClearDark,
     BrightOffice,
     FrostedDark,
+    FloatingGlass,
 }
 
 impl AppearancePreset {
-    pub const ALL: [Self; 3] = [Self::ClearDark, Self::FrostedDark, Self::BrightOffice];
+    pub const ALL: [Self; 4] = [
+        Self::ClearDark,
+        Self::FrostedDark,
+        Self::FloatingGlass,
+        Self::BrightOffice,
+    ];
 
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -78,6 +89,7 @@ impl AppearancePreset {
             Self::ClearDark => "Clear dark",
             Self::BrightOffice => "Bright office",
             Self::FrostedDark => "Frosted dark",
+            Self::FloatingGlass => "Floating glass",
         }
     }
 
@@ -87,6 +99,7 @@ impl AppearancePreset {
             Self::ClearDark => Phosphor::Moon(Weight::Regular),
             Self::BrightOffice => Phosphor::Buildings(Weight::Regular),
             Self::FrostedDark => Phosphor::Snowflake(Weight::Regular),
+            Self::FloatingGlass => Phosphor::Sparkle(Weight::Regular),
         }
     }
 
@@ -96,6 +109,7 @@ impl AppearancePreset {
             Self::ClearDark => "switch to the clear dark look",
             Self::BrightOffice => "switch to the bright office look",
             Self::FrostedDark => "switch to the frosted dark look",
+            Self::FloatingGlass => "switch to the floating glass look",
         }
     }
 
@@ -110,6 +124,10 @@ impl AppearancePreset {
                 "light colours, nearly opaque panels without blur, blurred tooltips and sidebar"
             }
             Self::FrostedDark => "dark colours, translucent panels frosted with blur",
+            Self::FloatingGlass => {
+                "dark colours, tinted, blurred panels floating off the screen edge, outlined \
+                 disconnected groups"
+            }
         }
     }
 
@@ -150,6 +168,7 @@ impl AppearancePreset {
     }
 
     fn shaped_layers(self, current: ShellAppearance) -> ShellAppearance {
+        let baseline = ShellAppearance::default();
         let with_opacity = |layer: LayerAppearance, opacity: f32| LayerAppearance {
             frame: FrameStyle {
                 opacity,
@@ -170,8 +189,8 @@ impl AppearancePreset {
                     },
                     ..layer
                 };
-                let panels = cleared(current.panels);
-                let sidebar = cleared(current.sidebar);
+                let panels = cleared(baseline.panels);
+                let sidebar = cleared(baseline.sidebar);
                 ShellAppearance {
                     scheme: ColorMode::Dark,
                     panels: LayerAppearance {
@@ -195,9 +214,14 @@ impl AppearancePreset {
                         },
                         ..sidebar
                     },
-                    overlays: with_opacity(current.overlays, 0.75),
-                    tooltips: with_opacity(current.tooltips, 0.75),
-                    menus: with_opacity(current.menus, 0.75),
+                    overlays: with_opacity(baseline.overlays, 0.75),
+                    tooltips: with_opacity(baseline.tooltips, 0.75),
+                    menus: with_opacity(baseline.menus, 0.75),
+                    panel_layout: PanelLayout {
+                        group_framing: PanelGroupFraming::Joined,
+                        float_offset_px: 0.0,
+                        ..current.panel_layout
+                    },
                 }
             }
             Self::BrightOffice => {
@@ -207,11 +231,16 @@ impl AppearancePreset {
                 };
                 ShellAppearance {
                     scheme: ColorMode::Light,
-                    panels: solid(current.panels),
-                    sidebar: solid(current.sidebar),
-                    overlays: solid(current.overlays),
-                    tooltips: solid(current.tooltips),
-                    menus: solid(current.menus),
+                    panels: solid(baseline.panels),
+                    sidebar: solid(baseline.sidebar),
+                    overlays: solid(baseline.overlays),
+                    tooltips: solid(baseline.tooltips),
+                    menus: solid(baseline.menus),
+                    panel_layout: PanelLayout {
+                        group_framing: PanelGroupFraming::Joined,
+                        float_offset_px: 0.0,
+                        ..current.panel_layout
+                    },
                 }
             }
             Self::FrostedDark => {
@@ -221,101 +250,56 @@ impl AppearancePreset {
                 };
                 ShellAppearance {
                     scheme: ColorMode::Dark,
-                    panels: frosted(current.panels, 0.8),
-                    sidebar: frosted(current.sidebar, 0.9),
-                    overlays: frosted(current.overlays, 0.7),
-                    tooltips: frosted(current.tooltips, 0.7),
-                    menus: frosted(current.menus, 0.7),
+                    panels: frosted(baseline.panels, 0.8),
+                    sidebar: frosted(baseline.sidebar, 0.9),
+                    overlays: frosted(baseline.overlays, 0.7),
+                    tooltips: frosted(baseline.tooltips, 0.7),
+                    menus: frosted(baseline.menus, 0.7),
+                    panel_layout: PanelLayout {
+                        group_framing: PanelGroupFraming::Joined,
+                        float_offset_px: 0.0,
+                        ..current.panel_layout
+                    },
                 }
             }
+            Self::FloatingGlass => floating_glass(current),
         }
+    }
+}
+
+fn floating_glass(current: ShellAppearance) -> ShellAppearance {
+    let baseline = ShellAppearance::default();
+    let frosted = |layer: LayerAppearance| LayerAppearance {
+        backdrop_blur: BackdropBlur::Blurred,
+        frame: FrameStyle {
+            opacity: 0.8,
+            ..layer.frame
+        },
+    };
+    let panels = frosted(baseline.panels);
+    ShellAppearance {
+        scheme: ColorMode::Dark,
+        panels: LayerAppearance {
+            frame: FrameStyle {
+                outline: OutlineStyle {
+                    tracing: OutlineTracing::Drawn,
+                    ..panels.frame.outline
+                },
+                ..panels.frame
+            },
+            ..panels
+        },
+        sidebar: frosted(baseline.sidebar),
+        overlays: frosted(baseline.overlays),
+        tooltips: frosted(baseline.tooltips),
+        menus: frosted(baseline.menus),
+        panel_layout: PanelLayout {
+            group_framing: PanelGroupFraming::Disconnected,
+            float_offset_px: 12.0,
+            ..current.panel_layout
+        },
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use corredo::theming::{FrameStyle, ShadowCasting, ShadowStyle};
-    use sottomano_surfaces::{
-        desktop_panels::region_reporter::BackdropBlur,
-        shell_theme::shell_layer_appearance::{LayerAppearance, LookComparison},
-    };
-
-    use super::{AppearancePreset, ShellAppearance};
-
-    #[test]
-    fn every_preset_blurs_and_shadows_the_sidebar() {
-        let plain_sidebar = ShellAppearance {
-            sidebar: LayerAppearance {
-                frame: FrameStyle {
-                    shadow: ShadowStyle {
-                        casting: ShadowCasting::Omitted,
-                        ..ShellAppearance::default().sidebar.frame.shadow
-                    },
-                    ..ShellAppearance::default().sidebar.frame
-                },
-                backdrop_blur: BackdropBlur::Clear,
-            },
-            ..ShellAppearance::default()
-        };
-        for preset in AppearancePreset::ALL {
-            let applied = preset.applied_to(plain_sidebar);
-            assert_eq!(
-                applied.sidebar.backdrop_blur,
-                BackdropBlur::Blurred,
-                "{preset:?}"
-            );
-            assert_eq!(
-                applied.sidebar.frame.shadow.casting,
-                ShadowCasting::Cast,
-                "{preset:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn every_preset_blurs_behind_tooltips() {
-        let unblurred = ShellAppearance {
-            tooltips: LayerAppearance {
-                backdrop_blur: BackdropBlur::Clear,
-                ..ShellAppearance::default().tooltips
-            },
-            ..ShellAppearance::default()
-        };
-        for preset in AppearancePreset::ALL {
-            assert_eq!(
-                preset.applied_to(unblurred).tooltips.backdrop_blur,
-                BackdropBlur::Blurred,
-                "{preset:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn every_preset_is_shown_once_applied() {
-        for preset in AppearancePreset::ALL {
-            let applied = preset.applied_to(ShellAppearance::default());
-            assert_eq!(
-                preset.applied_to(applied).look_comparison(&applied),
-                LookComparison::Matching,
-                "{preset:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn only_the_applied_preset_is_shown() {
-        let office = AppearancePreset::BrightOffice.applied_to(ShellAppearance::default());
-        assert_eq!(
-            AppearancePreset::ClearDark
-                .applied_to(office)
-                .look_comparison(&office),
-            LookComparison::Differing
-        );
-        assert_eq!(
-            AppearancePreset::FrostedDark
-                .applied_to(office)
-                .look_comparison(&office),
-            LookComparison::Differing
-        );
-    }
-}
+mod appearance_presets_tests;
