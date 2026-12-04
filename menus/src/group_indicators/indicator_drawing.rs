@@ -193,8 +193,8 @@ fn preferred_value<'view, Message: 'view>(
                     config.theme.font.icon_size_px,
                     config.theme.line_widths,
                 )
-                    .live(live)
-                    .into(),
+                .live(live)
+                .into(),
             ),
             ReadoutGauge::Ungauged => label_text(config, face, &readout.label),
         },

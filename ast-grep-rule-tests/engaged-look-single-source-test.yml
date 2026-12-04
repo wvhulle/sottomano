@@ -2,6 +2,10 @@ id: engaged-look-single-source
 valid:
   - "fn rank(state: StatusLook) -> u8 { match state.activity { Activity::Off | Activity::On | Activity::Engaged => 0, Activity::Pending => 1 } }"
   - "fn look(engagement: Engagement) -> StatusLook { StatusLook::default().engaged_as(engagement) }"
+  - "fn lit(look: StatusLook) -> u8 { if let Activity::Engaged = look.activity { 1 } else { 0 } }"
+  - "fn engaged_only(activity: Activity) { let Activity::Engaged = activity else { return }; }"
+  - "fn engaged_look(look: StatusLook) -> bool { if let StatusLook { activity: Activity::Engaged, .. } = look { true } else { false } }"
 invalid:
   - "fn handle(face: &Face) -> Element { face.view(Activity::Engaged) }"
   - "fn look() -> StatusLook { StatusLook { activity: Activity::Engaged, severity: Severity::Normal } }"
+  - "fn shown_engaged() -> u8 { if let Some(look) = shown(Activity::Engaged) { 1 } else { 0 } }"

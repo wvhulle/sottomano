@@ -256,7 +256,8 @@ fn pill_view<'view>(
                 thickness: 0.0,
                 enclosure_radius: match pill {
                     WindowPill::KeyedGroup { .. } => {
-                        slot_context.panel_corner_radius_px - config.theme.line_widths.gauges_sliders_and_markers
+                        slot_context.panel_corner_radius_px
+                            - config.theme.line_widths.gauges_sliders_and_markers
                     }
                     WindowPill::LoneWindow { .. } => slot_context.panel_corner_radius_px,
                 },

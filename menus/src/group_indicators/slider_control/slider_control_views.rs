@@ -73,7 +73,7 @@ impl SliderControl {
     fn state_glyph<'view>(&self, config: &Config) -> Element<'view, ControlMessage> {
         let state = self.shown_status_look();
         self.effective_icon()
-            .with_weight(state.weight())
+            .with_weight(state.activity.weight())
             .view(config.theme.font.icon_size_px, state.glyph_color())
     }
 

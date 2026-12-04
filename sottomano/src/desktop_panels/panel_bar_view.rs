@@ -191,8 +191,8 @@ impl DesktopShell {
             panels.frame,
             self.config.theme.line_widths.outlines_and_dividers,
         )
-            .outlined_sides(outlined_sides)
-            .backdrop_blur(panels.backdrop_blur);
+        .outlined_sides(outlined_sides)
+        .backdrop_blur(panels.backdrop_blur);
         let roles = RegionRoles {
             pointer_input: PointerInput::Accepted,
             ..RegionRoles::default()

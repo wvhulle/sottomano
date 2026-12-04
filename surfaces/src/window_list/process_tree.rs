@@ -210,9 +210,9 @@ impl<'view> ProcessTree<'view> {
                                         PopupMessage::CopyText,
                                         outline_width,
                                     )
-                                        .accent(success_shades)
-                                        .hold(copy_flash)
-                                        .interaction(Interaction::Copy),
+                                    .accent(success_shades)
+                                    .hold(copy_flash)
+                                    .interaction(Interaction::Copy),
                                 ))
                         }
                         Entry::Elided { hidden } => Row::new().push(blank(caret_size)).push(
@@ -267,12 +267,7 @@ impl<'view> ProcessTree<'view> {
             )
             .identified_by(&listing.pid);
             Element::from(
-                flash_on_press_text(
-                    cell,
-                    text,
-                    PopupMessage::CopyText,
-                    outline_width,
-                )
+                flash_on_press_text(cell, text, PopupMessage::CopyText, outline_width)
                     .accent(success_shades)
                     .hold(copy_flash)
                     .interaction(Interaction::Copy),

@@ -24,7 +24,7 @@ fn stop_indicator(media: &Media) -> Option<GroupIndicator<'_>> {
             activity: Activity::Off,
             ..StatusLook::default()
         };
-        GroupIndicator::glyph_only("Stop", Phosphor::Stop(state.weight()).into())
+        GroupIndicator::glyph_only("Stop", Phosphor::Stop(state.activity.weight()).into())
             .with_status_look(state)
             .on_press(
                 "stop playback",

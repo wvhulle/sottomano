@@ -134,7 +134,8 @@ impl WidgetGallery {
             animated_text(format!("Slider at {:.0}", self.slider_value))
                 .identified_by(&"slider label"),
             inline_slider(0.0..=10.0, self.slider_value, GalleryMessage::Slid, 2.0),
-            mouse_area(toggle_switch(self.toggle_position, 1.0)).on_press(GalleryMessage::SwitchToggled),
+            mouse_area(toggle_switch(self.toggle_position, 1.0))
+                .on_press(GalleryMessage::SwitchToggled),
             FillGauge::new(self.slider_value / 10.0, primary_color, 32.0, 2.0, 1.0),
             weekday_picker(self.chosen_days, GalleryMessage::DayToggled),
             flash_on_press_text(

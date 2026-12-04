@@ -26,7 +26,10 @@ pub fn configured_confirm_button<'view, Message: 'view + Clone>(
     };
     button.view(
         ConfirmButtonIcons {
-            idle: tinted_icon(idle_glyph.with_weight(idle_state.weight()), idle_state),
+            idle: tinted_icon(
+                idle_glyph.with_weight(idle_state.activity.weight()),
+                idle_state,
+            ),
             confirm: tinted_icon(
                 Phosphor::Check(Weight::Bold),
                 StatusLook {

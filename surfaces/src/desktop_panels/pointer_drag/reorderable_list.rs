@@ -16,6 +16,6 @@ pub fn reorderable_list<'view, Message: 'view, Key: Copy + Eq + Hash + 'static>(
         panel_edge(edge),
         config.theme.line_widths.gauges_sliders_and_markers,
     )
-        .indicator_motion(config.desktop_panels.slot_drag.focus_indicator_duration)
-        .group_gap(config.theme.spacing.item_gap)
+    .indicator_motion(config.desktop_panels.slot_drag.focus_indicator_duration)
+    .group_gap(config.theme.spacing.item_gap)
 }

@@ -1,6 +1,6 @@
-use corredo::theming::thin_outline;
 use std::path::Path;
 
+use corredo::theming::thin_outline;
 use iced::{
     Alignment, Border, Element,
     theme::palette::Extended,

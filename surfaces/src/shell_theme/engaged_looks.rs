@@ -18,7 +18,7 @@ pub fn status_glyph<'view, Message: 'view>(
     side_px: f32,
 ) -> Element<'view, Message> {
     glyph
-        .with_weight(look.weight())
+        .with_weight(look.activity.weight())
         .view(side_px, look.glyph_color())
 }
 

@@ -2,12 +2,25 @@ id: engaged-look-single-source
 language: rust
 severity: error
 message: "`Activity::Engaged` is produced outside the engaged look builders."
-note: Hovered panel buttons and menu rows share one engaged look. Take an `Engagement` from `panel_button` or `MenuRowContent::icon` and turn it into a look with `StatusLook::engaged_as` or a builder in `shell_theme::engaged_looks` (glyph_looks, drawable_looks, label_looks), so every menu engages the same way.
+note: Hovered panel buttons and menu rows share one engaged look. Take an `Engagement` from `panel_button` or `MenuRowContent::icon` and turn it into a look with `StatusLook::engaged_as` or a builder in `shell_theme::engaged_looks` (glyph_looks, drawable_looks, label_looks), so every menu engages the same way. Matching on it in a pattern is fine. Values built inside macro bodies are not seen by ast-grep.
 ignores:
   - surfaces/src/shell_theme/**
 rule:
   pattern: Activity::Engaged
   not:
-    inside:
-      kind: match_pattern
-      stopBy: end
+    any:
+      - inside:
+          kind: match_pattern
+          stopBy: end
+      - inside:
+          any:
+            - kind: let_condition
+            - kind: let_declaration
+          field: pattern
+          stopBy: end
+      - inside:
+          any:
+            - kind: or_pattern
+            - kind: tuple_struct_pattern
+            - kind: struct_pattern
+          stopBy: end

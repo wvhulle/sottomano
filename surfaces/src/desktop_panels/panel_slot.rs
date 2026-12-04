@@ -8,9 +8,7 @@ use iced::{
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::{
-    hover_cards::{HoverCardMessage, HoverTarget, hoverable},
-};
+use crate::hover_cards::{HoverCardMessage, HoverTarget, hoverable};
 
 pub fn dragged_slot_content<'view, Message: 'view>(
     content: impl Into<Element<'view, Message>>,

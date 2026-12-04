@@ -162,7 +162,9 @@ fn spannable_rows<CellValue: Clone + 'static, RowLevel: Clone + 'static, Message
                 record.clone(),
             )))]
         }
-        TableRow::GroupSeparator => vec![SpannableRow::FullWidth(table_separator(separator_width_px))],
+        TableRow::GroupSeparator => {
+            vec![SpannableRow::FullWidth(table_separator(separator_width_px))]
+        }
         TableRow::TotalRecord(record) => vec![
             SpannableRow::FullWidth(table_separator(separator_width_px)),
             SpannableRow::Columned(ColumnedRow::Record(Rc::new(record.clone()))),

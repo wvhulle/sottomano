@@ -138,7 +138,6 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                         section_backing(depth),
                         row_corners,
                         SectionDivider::Absent,
-
                         self.chrome.metrics.outline_width_px,
                     ),
                     AccordionLine::Item {
@@ -165,7 +164,6 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                             section_backing(depth),
                             row_corners,
                             SectionDivider::Absent,
-
                             self.chrome.metrics.outline_width_px,
                         )
                     }

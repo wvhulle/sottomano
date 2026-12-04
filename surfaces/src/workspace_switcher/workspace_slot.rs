@@ -4,8 +4,8 @@ use corredo::{
     orientation::Axis,
     popovers::NestedMenuOpenTrigger,
     theming::{
-        ThemedColor, background_strong_color, danger_color, primary_color, primary_weak_color,
-        pill_corners, secondary_text_color, text_color,
+        ThemedColor, background_strong_color, danger_color, pill_corners, primary_color,
+        primary_weak_color, secondary_text_color, text_color,
     },
 };
 use iced::{
@@ -302,14 +302,14 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
             self.edge_line(),
             config.theme.line_widths.gauges_sliders_and_markers,
         )
-            .ticks(self.window_markers(edge).view())
-            .padded_along_panel(config.theme.spacing.item_gap)
-            .hovered(
-                edge,
-                NestedMenuOpenTrigger::Hover,
-                HoverTarget::Workspace(self.workspace.id),
-                WorkspacesMessage::HoverCard,
-            );
+        .ticks(self.window_markers(edge).view())
+        .padded_along_panel(config.theme.spacing.item_gap)
+        .hovered(
+            edge,
+            NestedMenuOpenTrigger::Hover,
+            HoverTarget::Workspace(self.workspace.id),
+            WorkspacesMessage::HoverCard,
+        );
         self.hit_area(
             container(panel_slot)
                 .style(self.drop_tint(Radius::default()))

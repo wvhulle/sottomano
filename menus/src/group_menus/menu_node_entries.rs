@@ -149,16 +149,16 @@ fn node_row_content<Message: 'static>(
                 toggle_position,
                 config.theme.line_widths.outlines_and_dividers,
             )
-                .size(icon_size)
-                .response(response),
+            .size(icon_size)
+            .response(response),
         ),
         ToggleMark::Radio => content.value(
             radio_mark(
                 toggle_position,
                 config.theme.line_widths.outlines_and_dividers,
             )
-                .size(icon_size)
-                .response(response),
+            .size(icon_size)
+            .response(response),
         ),
     }
 }

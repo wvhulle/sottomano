@@ -89,7 +89,7 @@ impl SliderControl {
                 change,
                 glyph: self
                     .effective_icon()
-                    .with_weight(self.shown_status_look().weight()),
+                    .with_weight(self.shown_status_look().activity.weight()),
             },
             None => ChangeNotice::Unannounced,
         }

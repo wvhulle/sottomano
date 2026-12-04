@@ -45,7 +45,12 @@ fn plain_context_menu(menu_state: &NestedMenuState<u32>) -> Element<'static, Gal
 fn gallery(menu_state: &NestedMenuState<u32>) -> Element<'static, GalleryMessage> {
     column![
         animated_text("animated label"),
-        flash_on_press_text(text("pressable label"), (), |()| GalleryMessage::Pressed, 1.0),
+        flash_on_press_text(
+            text("pressable label"),
+            (),
+            |()| GalleryMessage::Pressed,
+            1.0
+        ),
         inline_slider(0.0..=10.0, 5.0, GalleryMessage::Slid, 2.0),
         toggle_switch(TogglePosition::On, 1.0),
         FillGauge::new(0.5, primary_color, 16.0, 2.0, 1.0),

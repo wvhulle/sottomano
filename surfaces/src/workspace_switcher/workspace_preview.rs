@@ -1,7 +1,6 @@
-use corredo::theming::thin_outline;
 use corredo::theming::{
     background_color, background_strong_color, background_weak_color, danger_color, primary_color,
-    secondary_text_color, text_color,
+    secondary_text_color, text_color, thin_outline,
 };
 use iced::{
     Color, Element, Padding, Shadow, Theme, Vector,

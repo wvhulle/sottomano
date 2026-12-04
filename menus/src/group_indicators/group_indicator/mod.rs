@@ -366,7 +366,7 @@ impl<'view> GroupIndicator<'view> {
         let change = match self.alerts.change {
             ChangeNotice::Announced { change, glyph } => ChangeNotice::Announced {
                 change,
-                glyph: glyph.with_weight(state.weight()),
+                glyph: glyph.with_weight(state.activity.weight()),
             },
             ChangeNotice::Unannounced => ChangeNotice::Unannounced,
         };

@@ -176,7 +176,7 @@ impl WindowSlot<'_> {
             self.indicator_line(),
             config.theme.line_widths.gauges_sliders_and_markers,
         )
-            .padded_along_panel(config.theme.spacing.item_gap);
+        .padded_along_panel(config.theme.spacing.item_gap);
         let window_slot = match self.progress_ticks() {
             Some(ticks) => window_slot.ticks(ticks),
             None => window_slot,
@@ -224,7 +224,7 @@ impl WindowSlot<'_> {
             activity: Activity::Off,
             ..StatusLook::default()
         };
-        IconGlyph::from(icon(look.weight())).view(
+        IconGlyph::from(icon(look.activity.weight())).view(
             self.slot_context.config.theme.font.icon_size_px,
             glyph_color(look, self.opacity, self.slot_backdrop()),
         )
@@ -275,10 +275,12 @@ impl WindowSlot<'_> {
                 Phosphor::SpeakerX(Weight::Regular),
             ),
         };
-        Some(IconGlyph::from(icon.with_weight(state.weight())).view(
-            self.slot_context.config.theme.font.icon_size_px,
-            glyph_color(state, self.opacity, self.slot_backdrop()),
-        ))
+        Some(
+            IconGlyph::from(icon.with_weight(state.activity.weight())).view(
+                self.slot_context.config.theme.font.icon_size_px,
+                glyph_color(state, self.opacity, self.slot_backdrop()),
+            ),
+        )
     }
 
     fn indicator_line<'view>(&self) -> Element<'view, WindowListInteraction> {

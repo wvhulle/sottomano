@@ -35,7 +35,7 @@ fn shuffle_button(media: &Media) -> Option<TransportButton> {
     let state = StatusLook::from(queue_order);
     Some(TransportButton {
         name: "Shuffle",
-        glyph: Phosphor::Shuffle(state.weight()),
+        glyph: Phosphor::Shuffle(state.activity.weight()),
         state,
         does: match queue_order {
             QueueOrder::Shuffled => "play in order",
@@ -97,8 +97,8 @@ fn loop_button(media: &Media) -> Option<TransportButton> {
     Some(TransportButton {
         name: "Loop",
         glyph: match mode {
-            LoopMode::Off | LoopMode::Playlist => Phosphor::Repeat(state.weight()),
-            LoopMode::Track => Phosphor::RepeatOnce(state.weight()),
+            LoopMode::Off | LoopMode::Playlist => Phosphor::Repeat(state.activity.weight()),
+            LoopMode::Track => Phosphor::RepeatOnce(state.activity.weight()),
         },
         state,
         does: match mode.cycled() {

@@ -51,11 +51,6 @@ pub struct StatusLook {
 
 impl StatusLook {
     #[must_use]
-    pub const fn weight(self) -> Weight {
-        self.activity.weight()
-    }
-
-    #[must_use]
     pub const fn engaged_as(self, engagement: Engagement) -> Self {
         match engagement {
             Engagement::AtRest => self,
@@ -270,6 +265,7 @@ mod tests {
                 activity: Activity::Off,
                 severity: Severity::Critical
             }
+            .activity
             .weight(),
             Weight::Light
         );
@@ -278,6 +274,7 @@ mod tests {
                 activity: Activity::Pending,
                 ..StatusLook::default()
             }
+            .activity
             .weight(),
             Weight::Duotone
         );
@@ -286,6 +283,7 @@ mod tests {
                 severity: Severity::Warning,
                 ..StatusLook::default()
             }
+            .activity
             .weight(),
             Weight::Regular
         );
@@ -294,6 +292,7 @@ mod tests {
                 severity: Severity::Critical,
                 ..StatusLook::default()
             }
+            .activity
             .weight(),
             Weight::Regular
         );
@@ -305,7 +304,7 @@ mod tests {
             activity: Activity::Engaged,
             severity: Severity::Warning,
         };
-        assert_eq!(engaged_warning.weight(), Weight::Fill);
+        assert_eq!(engaged_warning.activity.weight(), Weight::Fill);
         assert_eq!(engaged_warning.glyph_color()(&theme), warning_color(&theme));
         assert_eq!(
             StatusLook {
