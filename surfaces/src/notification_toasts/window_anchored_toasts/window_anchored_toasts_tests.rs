@@ -38,7 +38,7 @@ fn unchanged_card_bounds_are_published_once() {
         "DP-1",
         vec![single_toast],
         Padding::ZERO,
-        &ShellLayer::Overlays.default_appearance(),
+        &ShellLayer::Notifications.default_appearance(),
         CardBackgroundFade::Resting,
         &config,
     );
@@ -78,7 +78,7 @@ fn a_settled_card_is_reported_once_across_frames() {
         "DP-1",
         vec![single_toast],
         Padding::ZERO,
-        &ShellLayer::Overlays.default_appearance(),
+        &ShellLayer::Notifications.default_appearance(),
         CardBackgroundFade::Resting,
         &config,
     );
@@ -117,7 +117,7 @@ fn a_card_still_appearing_is_not_reported_settled() {
         "DP-1",
         vec![appearing_toast],
         Padding::ZERO,
-        &ShellLayer::Overlays.default_appearance(),
+        &ShellLayer::Notifications.default_appearance(),
         CardBackgroundFade::Resting,
         &config,
     );

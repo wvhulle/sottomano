@@ -24,11 +24,11 @@ use crate::{
 };
 
 pub enum Action {
-    Run(Task<OverlaySettingsMessage>),
+    Run(Task<NotificationSettingsMessage>),
     ToggleToastArrangement,
 }
 
-impl From<Action> for MenuUpdate<OverlaySettingsMessage> {
+impl From<Action> for MenuUpdate<NotificationSettingsMessage> {
     fn from(action: Action) -> Self {
         match action {
             Action::Run(task) => task.into(),
@@ -64,29 +64,30 @@ fn toast_spatial_layout_toggle(toast_arrangement: ToastArrangement) -> IconToggl
 }
 
 #[derive(Debug, Clone)]
-pub enum OverlaySettingsMessage {
+pub enum NotificationSettingsMessage {
     Expansion(IndicatorGroupExpansionMessage),
     ToggleToastSpatialLayout,
     Appearance(AppearanceMessage),
 }
 
-pub struct OverlaySettingsGroup {
+pub struct NotificationSettingsGroup {
     expansion: IndicatorGroupExpansion,
     pub layer: LayerAppearanceControls,
 }
 
-impl Default for OverlaySettingsGroup {
+impl Default for NotificationSettingsGroup {
     fn default() -> Self {
         Self {
             expansion: IndicatorGroupExpansion::default(),
-            layer: LayerAppearanceControls::new(ShellLayer::Overlays),
+            layer: LayerAppearanceControls::new(ShellLayer::Notifications),
         }
     }
 }
 
-impl OverlaySettingsGroup {
-    pub fn load() -> Task<OverlaySettingsMessage> {
-        LayerAppearanceControls::load(ShellLayer::Overlays).map(OverlaySettingsMessage::Appearance)
+impl NotificationSettingsGroup {
+    pub fn load() -> Task<NotificationSettingsMessage> {
+        LayerAppearanceControls::load(ShellLayer::Notifications)
+            .map(NotificationSettingsMessage::Appearance)
     }
 
     pub fn collapse(&mut self) {
@@ -95,19 +96,19 @@ impl OverlaySettingsGroup {
         }
     }
 
-    pub fn update(&mut self, msg: OverlaySettingsMessage) -> Action {
+    pub fn update(&mut self, msg: NotificationSettingsMessage) -> Action {
         match msg {
-            OverlaySettingsMessage::Expansion(menu) => {
+            NotificationSettingsMessage::Expansion(menu) => {
                 if self.expansion.update(menu) == ExpansionChange::JustCollapsed {
                     self.layer.close();
                 }
                 Action::Run(Task::none())
             }
-            OverlaySettingsMessage::ToggleToastSpatialLayout => Action::ToggleToastArrangement,
-            OverlaySettingsMessage::Appearance(msg) => Action::Run(
+            NotificationSettingsMessage::ToggleToastSpatialLayout => Action::ToggleToastArrangement,
+            NotificationSettingsMessage::Appearance(msg) => Action::Run(
                 self.layer
                     .update(msg)
-                    .map(OverlaySettingsMessage::Appearance),
+                    .map(NotificationSettingsMessage::Appearance),
             ),
         }
     }
@@ -118,20 +119,20 @@ impl OverlaySettingsGroup {
         toast_arrangement: ToastArrangement,
     ) -> IndicatorGroupContent<'view> {
         IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::OverlaySettings,
+            IndicatorGroupFamily::NotificationSettings,
             GroupIndicator::glyph_only(
-                IndicatorGroupFamily::OverlaySettings.title(),
+                IndicatorGroupFamily::NotificationSettings.title(),
                 Phosphor::Stack(Weight::Regular).into(),
             ),
             &self.expansion,
-            OverlaySettingsMessage::Expansion,
+            NotificationSettingsMessage::Expansion,
             IndicatorListing::Listed(
                 self.layer
-                    .indicators(config, OverlaySettingsMessage::Appearance)
+                    .indicators(config, NotificationSettingsMessage::Appearance)
                     .into_iter()
                     .chain([GroupIndicator::toggle(
                         toast_spatial_layout_toggle(toast_arrangement),
-                        OverlaySettingsMessage::ToggleToastSpatialLayout,
+                        NotificationSettingsMessage::ToggleToastSpatialLayout,
                     )])
                     .collect(),
             ),

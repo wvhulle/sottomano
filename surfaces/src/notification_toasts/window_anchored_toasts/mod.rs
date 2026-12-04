@@ -41,7 +41,7 @@ impl<'view> WindowAnchoredToasts<'view> {
         output: &str,
         toasts: Vec<AnchoredToast<'view>>,
         panel_clearance: Padding,
-        overlays: &LayerAppearance,
+        notifications: &LayerAppearance,
         background_fade: CardBackgroundFade,
         config: &Config,
     ) -> Self {
@@ -52,8 +52,8 @@ impl<'view> WindowAnchoredToasts<'view> {
                 panel_clearance,
                 card_roles: RegionRoles {
                     pointer_input: PointerInput::Accepted,
-                    backdrop_blur: overlays.backdrop_blur,
-                    corner_radius: Radius::from(overlays.frame.corner_radius_px),
+                    backdrop_blur: notifications.backdrop_blur,
+                    corner_radius: Radius::from(notifications.frame.corner_radius_px),
                 },
                 ids: Vec::new(),
                 settled_ids: Vec::new(),

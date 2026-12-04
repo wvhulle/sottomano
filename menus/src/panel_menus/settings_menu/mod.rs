@@ -4,7 +4,7 @@ pub mod compositor_styling_group;
 pub mod launcher_settings_group;
 pub mod layer_appearance_controls;
 pub mod menu_routing;
-pub mod overlay_settings_group;
+pub mod notification_settings_group;
 pub mod panel_settings_group;
 pub mod screen_edge_group;
 pub mod sidebar_settings_group;
@@ -21,7 +21,7 @@ use self::{
     appearance_presets_group::AppearancePresetsGroup,
     compositor_styling_group::CompositorStylingGroup,
     launcher_settings_group::launcher_settings_group,
-    overlay_settings_group::{OverlaySettingsGroup, ToastArrangement},
+    notification_settings_group::{NotificationSettingsGroup, ToastArrangement},
     panel_settings_group::PanelSettingsGroup,
     screen_edge_group::ScreenEdgeGroup,
     sidebar_settings_group::SidebarSettingsGroup,
@@ -40,7 +40,7 @@ pub struct SettingsMenu {
     pub appearance_presets_group: AppearancePresetsGroup,
     pub panel_settings_group: PanelSettingsGroup,
     pub sidebar_settings_group: SidebarSettingsGroup,
-    pub overlay_settings_group: OverlaySettingsGroup,
+    pub notification_settings_group: NotificationSettingsGroup,
     pub tooltip_settings_group: TooltipSettingsGroup,
     pub compositor_styling_group: CompositorStylingGroup,
     pub screen_edge_group: ScreenEdgeGroup,
@@ -51,7 +51,7 @@ impl SettingsMenu {
         self.appearance_presets_group.collapse();
         self.panel_settings_group.collapse();
         self.sidebar_settings_group.collapse();
-        self.overlay_settings_group.collapse();
+        self.notification_settings_group.collapse();
         self.tooltip_settings_group.collapse();
         self.compositor_styling_group.collapse();
         self.screen_edge_group.collapse();
@@ -63,7 +63,7 @@ impl SettingsMenu {
             appearance_presets_group: AppearancePresetsGroup::default(),
             panel_settings_group: PanelSettingsGroup::default(),
             sidebar_settings_group: SidebarSettingsGroup::default(),
-            overlay_settings_group: OverlaySettingsGroup::default(),
+            notification_settings_group: NotificationSettingsGroup::default(),
             tooltip_settings_group: TooltipSettingsGroup::default(),
             compositor_styling_group: CompositorStylingGroup::new(compositor_rules),
             screen_edge_group: ScreenEdgeGroup::default(),
@@ -85,7 +85,7 @@ impl SettingsMenu {
             self.panel_settings_group.group_content(config, window_list),
             self.sidebar_settings_group
                 .group_content(config, workspace_switcher),
-            self.overlay_settings_group
+            self.notification_settings_group
                 .group_content(config, toast_arrangement),
         ]
     }

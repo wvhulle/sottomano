@@ -3,7 +3,7 @@ use iced::Task;
 use super::{
     SettingsMenu,
     compositor_styling_group::CompositorStylingMessage,
-    overlay_settings_group::{OverlaySettingsGroup, OverlaySettingsMessage},
+    notification_settings_group::{NotificationSettingsGroup, NotificationSettingsMessage},
     panel_settings_group::{PanelSettingsGroup, PanelSettingsMessage},
     screen_edge_group::{ScreenEdgeGroup, ScreenEdgeMessage},
     sidebar_settings_group::{SidebarSettingsGroup, SidebarSettingsMessage},
@@ -18,7 +18,7 @@ use crate::{
 pub enum SettingsMenuMessage {
     PanelSettings(PanelSettingsMessage),
     SidebarSettings(SidebarSettingsMessage),
-    OverlaySettings(OverlaySettingsMessage),
+    NotificationSettings(NotificationSettingsMessage),
     TooltipSettings(TooltipSettingsMessage),
     CompositorStyling(CompositorStylingMessage),
     ScreenEdge(ScreenEdgeMessage),
@@ -28,7 +28,7 @@ pub enum SettingsMenuMessage {
 pub enum SettingsMenuInteraction {
     PanelSettings(PanelSettingsMessage),
     SidebarSettings(SidebarSettingsMessage),
-    OverlaySettings(OverlaySettingsMessage),
+    NotificationSettings(NotificationSettingsMessage),
     TooltipSettings(TooltipSettingsMessage),
     CompositorStyling(CompositorStylingMessage),
     ScreenEdge(ScreenEdgeMessage),
@@ -45,9 +45,9 @@ impl SettingsMenu {
                 .sidebar_settings_group
                 .update(delivery)
                 .map(SettingsMenuMessage::SidebarSettings),
-            SettingsMenuMessage::OverlaySettings(delivery) => {
-                MenuUpdate::from(self.overlay_settings_group.update(delivery))
-                    .map(SettingsMenuMessage::OverlaySettings)
+            SettingsMenuMessage::NotificationSettings(delivery) => {
+                MenuUpdate::from(self.notification_settings_group.update(delivery))
+                    .map(SettingsMenuMessage::NotificationSettings)
             }
             SettingsMenuMessage::TooltipSettings(delivery) => {
                 MenuUpdate::from(self.tooltip_settings_group.update(delivery))
@@ -77,9 +77,9 @@ impl SettingsMenu {
                 .sidebar_settings_group
                 .update(interaction)
                 .map(SettingsMenuMessage::SidebarSettings),
-            SettingsMenuInteraction::OverlaySettings(interaction) => {
-                MenuUpdate::from(self.overlay_settings_group.update(interaction))
-                    .map(SettingsMenuMessage::OverlaySettings)
+            SettingsMenuInteraction::NotificationSettings(interaction) => {
+                MenuUpdate::from(self.notification_settings_group.update(interaction))
+                    .map(SettingsMenuMessage::NotificationSettings)
             }
             SettingsMenuInteraction::TooltipSettings(interaction) => {
                 MenuUpdate::from(self.tooltip_settings_group.update(interaction))
@@ -100,7 +100,7 @@ impl SettingsMenu {
         Task::batch([
             PanelSettingsGroup::load().map(SettingsMenuMessage::PanelSettings),
             SidebarSettingsGroup::load().map(SettingsMenuMessage::SidebarSettings),
-            OverlaySettingsGroup::load().map(SettingsMenuMessage::OverlaySettings),
+            NotificationSettingsGroup::load().map(SettingsMenuMessage::NotificationSettings),
             TooltipSettingsGroup::load().map(SettingsMenuMessage::TooltipSettings),
             self.compositor_styling_group
                 .load()
@@ -128,9 +128,9 @@ impl From<SidebarSettingsMessage> for IndicatorGroupInteraction {
     }
 }
 
-impl From<OverlaySettingsMessage> for IndicatorGroupInteraction {
-    fn from(interaction: OverlaySettingsMessage) -> Self {
-        IndicatorGroupInteraction::from(SettingsMenuInteraction::OverlaySettings(interaction))
+impl From<NotificationSettingsMessage> for IndicatorGroupInteraction {
+    fn from(interaction: NotificationSettingsMessage) -> Self {
+        IndicatorGroupInteraction::from(SettingsMenuInteraction::NotificationSettings(interaction))
     }
 }
 

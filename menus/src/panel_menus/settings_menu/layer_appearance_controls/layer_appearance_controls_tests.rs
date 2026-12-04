@@ -14,10 +14,10 @@ fn panel_controls() -> LayerAppearanceControls {
 
 #[test]
 fn a_fresh_layer_reads_its_default_appearance() {
-    let overlays = LayerAppearanceControls::new(ShellLayer::Overlays);
+    let notifications = LayerAppearanceControls::new(ShellLayer::Notifications);
     assert_eq!(
-        overlays.appearance(),
-        ShellLayer::Overlays.default_appearance()
+        notifications.appearance(),
+        ShellLayer::Notifications.default_appearance()
     );
 }
 
@@ -25,7 +25,7 @@ fn a_fresh_layer_reads_its_default_appearance() {
 fn a_menu_layer_keeps_its_own_background_through_a_load() {
     let mut menus = LayerAppearanceControls::new(ShellLayer::Menus);
     let _ = menus.update(AppearanceMessage::Loaded(
-        ShellLayer::Overlays.default_appearance(),
+        ShellLayer::Notifications.default_appearance(),
     ));
     assert_eq!(menus.appearance().frame.background, FrameBackground::Weak);
 }

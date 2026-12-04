@@ -82,7 +82,7 @@ fn layer_storage_key(layer: ShellLayer) -> &'static str {
     match layer {
         ShellLayer::Panels => "panels",
         ShellLayer::Sidebar => "sidebar",
-        ShellLayer::Overlays => "overlays",
+        ShellLayer::Notifications => "overlays",
         ShellLayer::Tooltips => "tooltips",
         ShellLayer::Menus => "menus",
     }

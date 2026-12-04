@@ -17,7 +17,7 @@ pub struct ShellAppearance {
     pub scheme: ColorMode,
     pub panels: LayerAppearance,
     pub sidebar: LayerAppearance,
-    pub overlays: LayerAppearance,
+    pub notifications: LayerAppearance,
     pub tooltips: LayerAppearance,
     pub menus: LayerAppearance,
     pub panel_layout: PanelLayout,
@@ -30,7 +30,7 @@ impl Default for ShellAppearance {
             scheme: ColorMode::Dark,
             panels: ShellLayer::Panels.default_appearance(),
             sidebar: ShellLayer::Sidebar.default_appearance(),
-            overlays: ShellLayer::Overlays.default_appearance(),
+            notifications: ShellLayer::Notifications.default_appearance(),
             tooltips: ShellLayer::Tooltips.default_appearance(),
             menus: ShellLayer::Menus.default_appearance(),
             panel_layout: PanelLayout::default(),
@@ -45,7 +45,7 @@ impl ShellAppearance {
         match shell_layer {
             ShellLayer::Panels => self.panels,
             ShellLayer::Sidebar => self.sidebar,
-            ShellLayer::Overlays => self.overlays,
+            ShellLayer::Notifications => self.notifications,
             ShellLayer::Tooltips => self.tooltips,
             ShellLayer::Menus => self.menus,
         }
@@ -56,7 +56,7 @@ impl ShellAppearance {
         let layer_comparisons = [
             self.panels.look_comparison(&other.panels),
             self.sidebar.look_comparison(&other.sidebar),
-            self.overlays.look_comparison(&other.overlays),
+            self.notifications.look_comparison(&other.notifications),
             self.tooltips.look_comparison(&other.tooltips),
             self.menus.look_comparison(&other.menus),
         ];
@@ -132,8 +132,8 @@ impl AppearancePreset {
             }
             Self::FrostedDark => "dark colours, translucent panels frosted with blur",
             Self::FloatingGlass => {
-                "dark colours, tinted, blurred panels floating off the screen edge, outlined \
-                 disconnected groups, no screen edge shadow"
+                "dark colours, glassy blurred panels and notifications floating off the screen \
+                 edge, outlined disconnected groups, no screen edge shadow"
             }
         }
     }
@@ -169,10 +169,10 @@ fn clear_dark_look(current_layout: PanelLayout) -> ShellAppearance {
             },
             backdrop_blur: BackdropBlur::Blurred,
         },
-        overlays: LayerAppearance {
+        notifications: LayerAppearance {
             frame: FrameStyle {
                 opacity: 0.75,
-                ..baseline.overlays.frame
+                ..baseline.notifications.frame
             },
             backdrop_blur: BackdropBlur::Blurred,
         },
@@ -218,10 +218,10 @@ fn bright_office_look(current_layout: PanelLayout) -> ShellAppearance {
             },
             backdrop_blur: BackdropBlur::Blurred,
         },
-        overlays: LayerAppearance {
+        notifications: LayerAppearance {
             frame: FrameStyle {
                 opacity: 0.95,
-                ..baseline.overlays.frame
+                ..baseline.notifications.frame
             },
             backdrop_blur: BackdropBlur::Blurred,
         },
@@ -267,10 +267,10 @@ fn frosted_dark_look(current_layout: PanelLayout) -> ShellAppearance {
             },
             backdrop_blur: BackdropBlur::Blurred,
         },
-        overlays: LayerAppearance {
+        notifications: LayerAppearance {
             frame: FrameStyle {
                 opacity: 0.7,
-                ..baseline.overlays.frame
+                ..baseline.notifications.frame
             },
             backdrop_blur: BackdropBlur::Blurred,
         },
@@ -304,7 +304,7 @@ fn floating_glass_look(current_layout: PanelLayout) -> ShellAppearance {
         scheme: ColorMode::Dark,
         panels: LayerAppearance {
             frame: FrameStyle {
-                opacity: 0.8,
+                opacity: 0.3,
                 outline_tracing: OutlineTracing::Drawn,
                 ..baseline.panels.frame
             },
@@ -317,10 +317,10 @@ fn floating_glass_look(current_layout: PanelLayout) -> ShellAppearance {
             },
             backdrop_blur: BackdropBlur::Blurred,
         },
-        overlays: LayerAppearance {
+        notifications: LayerAppearance {
             frame: FrameStyle {
-                opacity: 0.8,
-                ..baseline.overlays.frame
+                opacity: 0.3,
+                ..baseline.notifications.frame
             },
             backdrop_blur: BackdropBlur::Blurred,
         },

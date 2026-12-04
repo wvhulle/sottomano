@@ -213,7 +213,7 @@ impl ShowcaseState {
             &self.config,
             &self.theme,
             ToastSurfaceStyle {
-                overlay_appearance: self.appearance.overlays,
+                notification_appearance: self.appearance.notifications,
                 panel_appearance: self.appearance.panels,
                 panel_clearance: Padding::ZERO,
                 background_fade: CardBackgroundFade::Resting,

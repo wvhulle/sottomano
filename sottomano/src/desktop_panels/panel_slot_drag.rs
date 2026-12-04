@@ -40,7 +40,7 @@ impl DesktopShell {
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Window { .. },
                 ..
-            }) => settings.overlay_settings_group.layer.appearance(),
+            }) => settings.notification_settings_group.layer.appearance(),
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Workspace(_),
                 ..

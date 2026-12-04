@@ -80,7 +80,7 @@ impl<'view> GroupMenuView<'view> {
     ) -> NestedMenuSurfaces<'view, GroupEvent> {
         self.surfaces(
             &bench.config,
-            &ShellLayer::Overlays.default_appearance(),
+            &ShellLayer::Notifications.default_appearance(),
             &bench.inspection_card(),
             orientation,
         )

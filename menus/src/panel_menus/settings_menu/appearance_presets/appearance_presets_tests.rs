@@ -75,7 +75,9 @@ fn floating_glass_floats_blurred_outlined_disconnected_groups() {
     assert!(applied.panel_layout.float_offset_px > 0.0);
     assert_eq!(applied.panels.backdrop_blur, BackdropBlur::Blurred);
     assert_eq!(applied.panels.frame.outline_tracing, OutlineTracing::Drawn);
-    assert!(applied.panels.frame.opacity > 0.5);
+    assert!(
+        (applied.panels.frame.opacity - applied.notifications.frame.opacity).abs() < f32::EPSILON
+    );
 }
 
 #[test]

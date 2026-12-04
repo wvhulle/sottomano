@@ -11,7 +11,7 @@ const LOOK_MATCH_TOLERANCE: f32 = 0.005;
 pub enum ShellLayer {
     Panels,
     Sidebar,
-    Overlays,
+    Notifications,
     Tooltips,
     Menus,
 }
@@ -37,7 +37,7 @@ impl ShellLayer {
                 },
                 ..LayerAppearance::default()
             },
-            Self::Overlays => LayerAppearance {
+            Self::Notifications => LayerAppearance {
                 frame: FrameStyle {
                     opacity: 0.85,
                     corner_radius_px: 12.0,
@@ -51,13 +51,13 @@ impl ShellLayer {
                 ..LayerAppearance::default()
             },
             Self::Tooltips => {
-                let overlays = Self::Overlays.default_appearance();
+                let notifications = Self::Notifications.default_appearance();
                 LayerAppearance {
                     frame: FrameStyle {
                         corner_radius_px: 4.0,
-                        ..overlays.frame
+                        ..notifications.frame
                     },
-                    ..overlays
+                    ..notifications
                 }
             }
             Self::Menus => {
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn a_fully_faded_background_keeps_only_its_outline() {
-        let resting = ShellLayer::Overlays.default_appearance();
+        let resting = ShellLayer::Notifications.default_appearance();
         let faded = resting.with_background_faded(1.0);
         assert!(faded.frame.opacity <= 0.0);
         assert!(faded.frame.shadow_opacity <= 0.0);
@@ -157,13 +157,13 @@ mod tests {
 
     #[test]
     fn a_resting_background_keeps_its_appearance() {
-        let resting = ShellLayer::Overlays.default_appearance();
+        let resting = ShellLayer::Notifications.default_appearance();
         assert_eq!(resting.with_background_faded(0.0), resting);
     }
 
     #[test]
     fn blur_drops_as_soon_as_fading_starts() {
-        let resting = ShellLayer::Overlays.default_appearance();
+        let resting = ShellLayer::Notifications.default_appearance();
         assert_eq!(
             resting.with_background_faded(0.01).backdrop_blur,
             BackdropBlur::Clear

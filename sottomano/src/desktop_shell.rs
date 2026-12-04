@@ -325,11 +325,11 @@ impl DesktopShell {
                     &self.config,
                     &self.theme,
                     ToastSurfaceStyle {
-                        overlay_appearance: self
+                        notification_appearance: self
                             .panel_contents
                             .panel_menus
                             .settings
-                            .overlay_settings_group
+                            .notification_settings_group
                             .layer
                             .appearance(),
                         panel_appearance: self

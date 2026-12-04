@@ -12,7 +12,7 @@ use super::{
         appearance_presets::{AppearancePreset, ShellAppearance},
         layer_appearance_controls::AppearanceMessage,
         menu_routing::SettingsMenuMessage,
-        overlay_settings_group::OverlaySettingsMessage,
+        notification_settings_group::NotificationSettingsMessage,
         panel_settings_group::PanelSettingsMessage,
         screen_edge_group::ScreenEdgeMessage,
         sidebar_settings_group::SidebarSettingsMessage,
@@ -32,7 +32,7 @@ impl PanelMenus {
             scheme: self.display.dark_mode_group.scheme(),
             panels: self.settings.panel_settings_group.layer.appearance(),
             sidebar: self.settings.sidebar_settings_group.layer.appearance(),
-            overlays: self.settings.overlay_settings_group.layer.appearance(),
+            notifications: self.settings.notification_settings_group.layer.appearance(),
             tooltips: self.settings.tooltip_settings_group.layer.appearance(),
             menus: menu_appearance,
             panel_layout: self.settings.panel_settings_group.panel_layout(),
@@ -60,8 +60,8 @@ impl PanelMenus {
             SettingsMenuMessage::SidebarSettings(SidebarSettingsMessage::Appearance(
                 AppearanceMessage::Adopted(next.sidebar),
             )),
-            SettingsMenuMessage::OverlaySettings(OverlaySettingsMessage::Appearance(
-                AppearanceMessage::Adopted(next.overlays),
+            SettingsMenuMessage::NotificationSettings(NotificationSettingsMessage::Appearance(
+                AppearanceMessage::Adopted(next.notifications),
             )),
             SettingsMenuMessage::TooltipSettings(TooltipSettingsMessage::Appearance(
                 AppearanceMessage::Adopted(next.tooltips),

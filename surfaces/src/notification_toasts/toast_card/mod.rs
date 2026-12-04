@@ -72,7 +72,7 @@ pub struct ToastCard<'toast, Routed> {
     icon_catalog: &'toast IconCatalog,
     config: &'toast Config,
     theme: &'toast Theme,
-    overlay_appearance: LayerAppearance,
+    notification_appearance: LayerAppearance,
     panel_appearance: LayerAppearance,
     now: SystemTime,
     reveal: f32,
@@ -85,7 +85,7 @@ impl<'toast, Routed> ToastCard<'toast, Routed> {
         icon_catalog: &'toast IconCatalog,
         config: &'toast Config,
         theme: &'toast Theme,
-        overlay_appearance: LayerAppearance,
+        notification_appearance: LayerAppearance,
         panel_appearance: LayerAppearance,
         now: SystemTime,
     ) -> Self {
@@ -94,7 +94,7 @@ impl<'toast, Routed> ToastCard<'toast, Routed> {
             icon_catalog,
             config,
             theme,
-            overlay_appearance,
+            notification_appearance,
             panel_appearance,
             now,
             reveal: 1.0,
@@ -179,13 +179,13 @@ impl<Routed> ToastCard<'_, Routed> {
         let severity = family_shades(self.theme.extended_palette(), self.notif.data.severity);
         let opacity = match pointer_presence {
             PointerPresence::PointedAt => 1.0,
-            PointerPresence::NotPointedAt => self.overlay_appearance.frame.opacity,
+            PointerPresence::NotPointedAt => self.notification_appearance.frame.opacity,
         };
         let outline = match pointer_presence {
             PointerPresence::PointedAt => severity.strong.color,
             PointerPresence::NotPointedAt => severity.base.color,
         };
-        let shadow = self.overlay_appearance.frame.lifted_drop_shadow();
+        let shadow = self.notification_appearance.frame.lifted_drop_shadow();
         container::Style::default()
             .background(surface.color.scale_alpha(opacity * self.reveal))
             .border(
@@ -193,7 +193,7 @@ impl<Routed> ToastCard<'_, Routed> {
                     outline.scale_alpha(self.reveal),
                     self.config.theme.line_widths.outlines_and_dividers,
                 )
-                .rounded(self.overlay_appearance.frame.corner_radius_px),
+                .rounded(self.notification_appearance.frame.corner_radius_px),
             )
             .color(surface.text.scale_alpha(self.reveal))
             .shadow(Shadow {
@@ -214,7 +214,7 @@ impl<Routed> ToastCard<'_, Routed> {
         .size(font.small_text_size_px)
         .block_spacing(self.config.theme.spacing.item_gap)
         .column_gap(self.config.theme.spacing.group_gap)
-        .corner_radius(self.overlay_appearance.frame.corner_radius_px)
+        .corner_radius(self.notification_appearance.frame.corner_radius_px)
         .into()
     }
 

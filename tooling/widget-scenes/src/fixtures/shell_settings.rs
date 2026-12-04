@@ -5,8 +5,8 @@ use sottomano_menus::{
     group_menus::group_menu_state::GroupMenuState,
     panel_menus::settings_menu::{
         compositor_styling_group::CompositorStylingGroup,
-        overlay_settings_group::OverlaySettingsGroup, panel_settings_group::PanelSettingsGroup,
-        sidebar_settings_group::SidebarSettingsGroup,
+        notification_settings_group::NotificationSettingsGroup,
+        panel_settings_group::PanelSettingsGroup, sidebar_settings_group::SidebarSettingsGroup,
     },
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
@@ -19,7 +19,7 @@ pub fn surface_settings() -> ShowcasedGroup {
     ShowcasedGroup::ShellSettings(Box::new(ShowcasedShellSettings {
         panels: PanelSettingsGroup::default(),
         sidebar: SidebarSettingsGroup::default(),
-        overlays: OverlaySettingsGroup::default(),
+        notifications: NotificationSettingsGroup::default(),
         menus: GroupMenuState::default(),
         compositor_styling: CompositorStylingGroup::new(CompositorRulesFile::in_config_home(
             Path::new(UNREAD_CONFIG_HOME),

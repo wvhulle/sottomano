@@ -84,7 +84,7 @@ impl Default for NotificationSettings {
 
 #[derive(Debug, Clone, Copy)]
 pub struct ToastSurfaceStyle {
-    pub overlay_appearance: LayerAppearance,
+    pub notification_appearance: LayerAppearance,
     pub panel_appearance: LayerAppearance,
     pub panel_clearance: Padding,
     pub background_fade: CardBackgroundFade,
@@ -200,7 +200,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
         config: &'view Config,
         theme: &'view Theme,
         ToastSurfaceStyle {
-            overlay_appearance,
+            notification_appearance,
             panel_appearance,
             panel_clearance,
             background_fade,
@@ -230,7 +230,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
                         icon_catalog,
                         config,
                         theme,
-                        overlay_appearance,
+                        notification_appearance,
                         panel_appearance,
                         clock.wall,
                     )
@@ -248,7 +248,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
             output,
             toasts,
             panel_clearance,
-            &overlay_appearance,
+            &notification_appearance,
             background_fade,
             config,
         )
