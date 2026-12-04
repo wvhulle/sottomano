@@ -6,8 +6,8 @@ use iced::{
 use crate::{
     orientation::Edge,
     popovers::{
-        CascadeDirection, CascadeOrientation, ConnectorTriangle, PopupGrowth, RectangleMorph,
-        SubmenuConnector,
+        CascadeDirection, CascadeOrientation, ConnectorTriangle, PopupGrowth, PublishedRegions,
+        RectangleMorph, RegionsUnpublished, SubmenuConnector, regions_unpublished,
     },
     theming::FrameStyle,
 };
@@ -95,7 +95,7 @@ pub struct NotchedPanelRegions {
     pub role: SatelliteRole,
 }
 
-pub struct NotchedPanel<'view, Message> {
+pub struct NotchedPanel<'view, Message, Publish = RegionsUnpublished<NotchedPanelRegions>> {
     content: Element<'view, Message>,
     frame: FrameStyle,
     outline_width: f32,
@@ -103,9 +103,10 @@ pub struct NotchedPanel<'view, Message> {
     placement: NotchPlacement,
     row_top: f32,
     morph: Duration,
-    beside: Vec<NotchedPanel<'view, Message>>,
+    beside: Vec<NotchedPanel<'view, Message, Publish>>,
     parent_panel_top: f32,
     role: SatelliteRole,
+    publish: Publish,
 }
 
 #[must_use]
@@ -136,10 +137,11 @@ pub fn notched_panel<'view, Message: 'view>(
         beside: Vec::new(),
         parent_panel_top: 0.0,
         role: SatelliteRole::Submenu,
+        publish: regions_unpublished,
     }
 }
 
-impl<'view, Message: 'view> NotchedPanel<'view, Message> {
+impl<'view, Message: 'view, Publish> NotchedPanel<'view, Message, Publish> {
     #[must_use]
     pub fn frame(self, frame: FrameStyle, outline_width: f32) -> Self {
         Self {
@@ -194,16 +196,50 @@ impl<'view, Message: 'view> NotchedPanel<'view, Message> {
     }
 
     #[must_use]
-    pub fn beside(self, beside: impl IntoIterator<Item = NotchedPanel<'view, Message>>) -> Self {
+    pub fn beside(
+        self,
+        beside: impl IntoIterator<Item = NotchedPanel<'view, Message, Publish>>,
+    ) -> Self {
         Self {
             beside: beside.into_iter().collect(),
             ..self
         }
     }
+
+    #[must_use]
+    pub fn publishes_regions<Published>(
+        self,
+        publish: Published,
+    ) -> NotchedPanel<'view, Message, Published>
+    where
+        Published: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone,
+    {
+        NotchedPanel {
+            content: self.content,
+            frame: self.frame,
+            outline_width: self.outline_width,
+            corner_radius: self.corner_radius,
+            placement: self.placement,
+            row_top: self.row_top,
+            morph: self.morph,
+            beside: self
+                .beside
+                .into_iter()
+                .map(|panel| panel.publishes_regions(publish.clone()))
+                .collect(),
+            parent_panel_top: self.parent_panel_top,
+            role: self.role,
+            publish,
+        }
+    }
 }
 
-impl<'view, Message: 'view> From<NotchedPanel<'view, Message>> for Element<'view, Message> {
-    fn from(notched_panel: NotchedPanel<'view, Message>) -> Self {
+impl<'view, Message: 'view, Publish> From<NotchedPanel<'view, Message, Publish>>
+    for Element<'view, Message>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions + 'view,
+{
+    fn from(notched_panel: NotchedPanel<'view, Message, Publish>) -> Self {
         Element::new(notched_panel)
     }
 }
@@ -216,7 +252,7 @@ struct PanelMorph {
     morph: RectangleMorph,
 }
 
-impl<Message> NotchedPanel<'_, Message> {
+impl<Message, Publish> NotchedPanel<'_, Message, Publish> {
     fn row_center(&self) -> f32 {
         self.row_top + self.placement.row_height / 2.0
     }

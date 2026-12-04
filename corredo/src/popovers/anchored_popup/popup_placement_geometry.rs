@@ -49,7 +49,9 @@ fn over_notched_panel(panel: Layout<'_>, point: Point) -> bool {
         })
 }
 
-impl<'view, Message, ShownIdentity: 'static> AnchoredPopup<'view, Message, ShownIdentity> {
+impl<'view, Message, ShownIdentity: 'static, Publish>
+    AnchoredPopup<'view, Message, ShownIdentity, Publish>
+{
     pub(super) fn anchor_edge_x(&self) -> f32 {
         self.anchor.x + self.anchor.width
     }

@@ -1,4 +1,5 @@
 mod anchored_popup;
+mod published_regions;
 pub use anchored_popup::{
     AnchoredPopup, PopupEdgeClearance,
     anchored_popup_builder::anchored_popup,
@@ -7,6 +8,7 @@ pub use anchored_popup::{
         PopupRegions, PopupRendering,
     },
 };
+pub use published_regions::{PublishedRegions, RegionsUnpublished, regions_unpublished};
 mod popup_trigger;
 pub use popup_trigger::{PopupTrigger, PopupVisibility, popup_trigger};
 mod popup_cascade;

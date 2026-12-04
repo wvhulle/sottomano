@@ -25,12 +25,19 @@ use self::{
 };
 use crate::{
     orientation::Edge,
-    popovers::{ConnectedSurface, ConnectorTriangle, RectangleMorph},
+    popovers::{
+        ConnectedSurface, ConnectorTriangle, PublishedRegions, RectangleMorph, RegionsUnpublished,
+    },
     theming::FrameStyle,
     transitions::MotionState,
 };
 
-pub struct AnchoredPopup<'view, Message, ShownIdentity = ()> {
+pub struct AnchoredPopup<
+    'view,
+    Message,
+    ShownIdentity = (),
+    Publish = RegionsUnpublished<PopupRegions>,
+> {
     renderings: Vec<PopupRendering<'view, Message>>,
     anchor: Rectangle,
     side: Edge,
@@ -43,6 +50,7 @@ pub struct AnchoredPopup<'view, Message, ShownIdentity = ()> {
     frame_over: Box<dyn Fn(Rectangle) -> FrameStyle + 'view>,
     outline_width: f32,
     corner_radius_px: f32,
+    publish: Publish,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,8 +79,11 @@ struct MorphState<ShownIdentity> {
     connector: ConnectorTriangle,
 }
 
-impl<Message: Clone, ShownIdentity: Clone + PartialEq + 'static>
-    Widget<Message, iced::Theme, iced::Renderer> for AnchoredPopup<'_, Message, ShownIdentity>
+impl<Message: Clone, ShownIdentity: Clone + PartialEq + 'static, Publish>
+    Widget<Message, iced::Theme, iced::Renderer>
+    for AnchoredPopup<'_, Message, ShownIdentity, Publish>
+where
+    Publish: Fn(&PopupRegions) -> PublishedRegions,
 {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<MorphState<ShownIdentity>>()
@@ -267,27 +278,26 @@ impl<Message: Clone, ShownIdentity: Clone + PartialEq + 'static>
         let state: &MorphState<ShownIdentity> = tree.state.downcast_ref();
         let frame = self.popup_frame(state, layout);
         let origin = Vector::new(layout.bounds().x, layout.bounds().y);
-        operation.custom(
-            None,
-            layout.bounds(),
-            &mut PopupRegions {
-                surface_rows: frame.surface_rows,
-                popup_bounds: state.morph.current + origin,
-                bounds: layout.bounds(),
-                pointer_input: match frame.motion {
-                    MotionState::Settled => PopupPointerInput::Accepted,
-                    MotionState::Moving => PopupPointerInput::PassedThrough,
-                },
-                outside_press_capture: match (state.morph.motion_state(), &self.outside_press) {
-                    (MotionState::Settled, OutsidePress::Dismisses { .. }) => {
-                        OutsidePressCapture::Captured
-                    }
-                    (MotionState::Moving, _) | (_, OutsidePress::PassesThrough) => {
-                        OutsidePressCapture::PassedThrough
-                    }
-                },
+        let regions = PopupRegions {
+            surface_rows: frame.surface_rows,
+            popup_bounds: state.morph.current + origin,
+            bounds: layout.bounds(),
+            pointer_input: match frame.motion {
+                MotionState::Settled => PopupPointerInput::Accepted,
+                MotionState::Moving => PopupPointerInput::PassedThrough,
             },
-        );
+            outside_press_capture: match (state.morph.motion_state(), &self.outside_press) {
+                (MotionState::Settled, OutsidePress::Dismisses { .. }) => {
+                    OutsidePressCapture::Captured
+                }
+                (MotionState::Moving, _) | (_, OutsidePress::PassesThrough) => {
+                    OutsidePressCapture::PassedThrough
+                }
+            },
+        };
+        (self.publish)(&regions)
+            .into_iter()
+            .for_each(|mut payload| operation.custom(None, layout.bounds(), payload.as_mut()));
         self.views_mut(tree, layout).for_each(|rendering| {
             rendering.widget.as_widget_mut().operate(
                 rendering.state,

@@ -13,7 +13,7 @@ use super::{
 use crate::{
     drag_reorder::ListEndCorners,
     popovers::{
-        MenuRowContent,
+        MenuRowContent, NotchedPanelRegions, PublishedRegions,
         menu_row::{IconColumn, IconSide, SatelliteReach},
     },
     theming::{background_strong_color, background_weak_color},
@@ -43,8 +43,10 @@ pub(super) enum AccordionLine<'view, SubmenuKey, Message> {
     },
 }
 
-impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
-    MenuBuilder<'view, SubmenuKey, Message>
+impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view, Publish>
+    MenuBuilder<'view, SubmenuKey, Message, Publish>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone + 'view,
 {
     pub(super) fn accordion_lines(
         &self,

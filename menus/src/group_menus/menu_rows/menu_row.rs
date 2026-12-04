@@ -1,7 +1,8 @@
 use corredo::{
     popovers::{
         CaretPointing, CascadeOrientation, MenuEntry, NestedMenuAction, NestedMenuPresentation,
-        NestedMenuState, NestedMenuStyle, NestedMenuSurfaces, SubmenuConnector, nested_menu,
+        NestedMenuState, NestedMenuStyle, NestedMenuSurfaces, NotchedPanelRegions,
+        SubmenuConnector, nested_menu,
     },
     selection_scroll::ScrollPacing,
     theming::FrameStyle,
@@ -18,7 +19,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use crate::group_menus::cascading_layout::menu_satellite_regions::{
-    SatelliteBlur, satellite_with_regions,
+    SatelliteBlur, satellite_regions,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -87,7 +88,7 @@ where
         submenus: submenus.backdrop_blur,
         side_cards: side_cards.backdrop_blur,
     };
-    let surfaces = nested_menu(entries, menu_state, presentation, on_action)
+    nested_menu(entries, menu_state, presentation, on_action)
         .metrics(menu_metrics(config))
         .orientation(orientation)
         .caret(phosphor_caret(config))
@@ -103,13 +104,8 @@ where
             config.scrolling.wheel_line_px,
             ScrollPacing::Eased(config.scrolling.wheel_easing),
         )
-        .surfaces()?;
-    Some(NestedMenuSurfaces {
-        primary: surfaces.primary,
-        satellites: surfaces
-            .satellites
-            .into_iter()
-            .map(|satellite| satellite_with_regions(satellite, satellite_blur))
-            .collect(),
-    })
+        .publishes_regions(move |regions: &NotchedPanelRegions| {
+            satellite_regions(regions, satellite_blur)
+        })
+        .surfaces()
 }

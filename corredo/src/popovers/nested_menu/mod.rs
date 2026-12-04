@@ -5,7 +5,8 @@ use iced::{Color, Element, Theme, border::Radius, widget::Space};
 use crate::{
     popovers::{
         CascadeDirection, CascadeOrientation, MenuRowMetrics, NestedMenuAction, NestedMenuLayout,
-        NestedMenuPresentation, NestedMenuState, PopupGrowth, SubmenuConnector, cascade_row,
+        NestedMenuPresentation, NestedMenuState, NotchedPanelRegions, PopupGrowth,
+        PublishedRegions, RegionsUnpublished, SubmenuConnector, cascade_row, regions_unpublished,
     },
     selection_scroll::ScrollPacing,
     theming::FrameStyle,
@@ -86,13 +87,15 @@ pub(crate) type ActionReport<'view, SubmenuKey, Message> =
 pub(crate) type CaretGlyph<'view, Message> =
     Box<dyn Fn(CaretPointing, fn(&Theme) -> Color) -> Element<'view, Message> + 'view>;
 
-pub struct NestedMenu<'view, SubmenuKey, Message> {
+pub struct NestedMenu<'view, SubmenuKey, Message, Publish = RegionsUnpublished<NotchedPanelRegions>>
+{
     entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
     state: NestedMenuState<SubmenuKey>,
     presentation: NestedMenuPresentation,
     on_action: ActionReport<'view, SubmenuKey, Message>,
     caret: CaretGlyph<'view, Message>,
     chrome: MenuChrome,
+    publish: Publish,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -126,10 +129,11 @@ pub fn nested_menu<'view, SubmenuKey: Clone, Message: 'view>(
             wheel_line_px: DEFAULT_WHEEL_LINE_PX,
             pacing: ScrollPacing::Instant,
         },
+        publish: regions_unpublished,
     }
 }
 
-impl<'view, SubmenuKey, Message> NestedMenu<'view, SubmenuKey, Message> {
+impl<'view, SubmenuKey, Message, Publish> NestedMenu<'view, SubmenuKey, Message, Publish> {
     fn with_chrome(self, chrome: MenuChrome) -> Self {
         Self { chrome, ..self }
     }
@@ -181,10 +185,31 @@ impl<'view, SubmenuKey, Message> NestedMenu<'view, SubmenuKey, Message> {
             ..self
         }
     }
+
+    #[must_use]
+    pub fn publishes_regions<Published>(
+        self,
+        publish: Published,
+    ) -> NestedMenu<'view, SubmenuKey, Message, Published>
+    where
+        Published: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone,
+    {
+        NestedMenu {
+            entries: self.entries,
+            state: self.state,
+            presentation: self.presentation,
+            on_action: self.on_action,
+            caret: self.caret,
+            chrome: self.chrome,
+            publish,
+        }
+    }
 }
 
-impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
-    NestedMenu<'view, SubmenuKey, Message>
+impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view, Publish>
+    NestedMenu<'view, SubmenuKey, Message, Publish>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone + 'view,
 {
     #[must_use]
     pub fn surfaces(self) -> Option<NestedMenuSurfaces<'view, Message>> {
@@ -195,6 +220,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
             on_action,
             caret,
             chrome,
+            publish,
         } = self;
         if entries.is_empty() {
             return None;
@@ -205,6 +231,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
             on_action,
             caret,
             chrome,
+            publish,
         };
         Some(match presentation.layout {
             NestedMenuLayout::Cascading => builder.cascading_surfaces(entries),
@@ -213,10 +240,12 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
     }
 }
 
-impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
-    From<NestedMenu<'view, SubmenuKey, Message>> for Element<'view, Message>
+impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view, Publish>
+    From<NestedMenu<'view, SubmenuKey, Message, Publish>> for Element<'view, Message>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone + 'view,
 {
-    fn from(menu: NestedMenu<'view, SubmenuKey, Message>) -> Self {
+    fn from(menu: NestedMenu<'view, SubmenuKey, Message, Publish>) -> Self {
         let orientation = menu.chrome.orientation;
         match menu.surfaces() {
             Some(NestedMenuSurfaces {

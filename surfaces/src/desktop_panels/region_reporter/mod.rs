@@ -3,6 +3,7 @@ mod rounded_corner_rows;
 
 use core::{iter, slice};
 
+use corredo::popovers::PublishedRegions;
 use iced::{
     Element, Event, Length, Rectangle, Size, Vector,
     advanced::{
@@ -55,6 +56,14 @@ impl RegionRoles {
         self.report_with_blurred_subset(rects, rects, bounds, operation);
     }
 
+    #[must_use]
+    pub fn published(self, rects: &[Rectangle]) -> PublishedRegions {
+        vec![
+            Box::new(self.blur_rows(rects)),
+            Box::new(self.input_region_actions(rects)),
+        ]
+    }
+
     pub fn report_with_blurred_subset(
         self,
         rects: &[Rectangle],
@@ -99,11 +108,8 @@ impl RegionRoles {
     }
 }
 
-pub fn report_input_across_except(
-    surface: Rectangle,
-    holes: &[Rectangle],
-    operation: &mut dyn Operation,
-) {
+#[must_use]
+pub fn input_across_except(surface: Rectangle, holes: &[Rectangle]) -> InputRegionActions {
     let surface_without_holes = iter::once(surface.to_add())
         .chain(holes.iter().copied().map(Rectangle::to_subtract))
         .filter_map(|region_action| {
@@ -116,11 +122,7 @@ pub fn report_input_across_except(
                 .ok()
         })
         .collect();
-    operation.custom(
-        None,
-        surface,
-        &mut InputRegionActions(surface_without_holes),
-    );
+    InputRegionActions(surface_without_holes)
 }
 
 #[must_use]

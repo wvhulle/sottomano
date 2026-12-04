@@ -8,7 +8,8 @@ use super::{
 use crate::{
     drag_reorder::ListEndCorners,
     popovers::{
-        CascadeDirection, NotchRowAnchor, NotchedPanel, SatelliteRole,
+        CascadeDirection, NotchRowAnchor, NotchedPanel, NotchedPanelRegions, PublishedRegions,
+        SatelliteRole,
         menu_row::{IconColumn, IconSide, SatelliteReach},
     },
     transitions::ExpansionState,
@@ -37,8 +38,10 @@ pub(super) struct BuiltPanel<'view, SubmenuKey, Message> {
     side_card: SideCard<'view, Message>,
 }
 
-impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
-    MenuBuilder<'view, SubmenuKey, Message>
+impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view, Publish>
+    MenuBuilder<'view, SubmenuKey, Message, Publish>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone + 'view,
 {
     pub(super) fn satellite_reach(
         &self,
@@ -162,7 +165,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
         entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
         path: &[SubmenuKey],
         anchor: NotchRowAnchor,
-    ) -> NotchedPanel<'view, Message> {
+    ) -> NotchedPanel<'view, Message, Publish> {
         let depth = path.len();
         let BuiltPanel {
             rows,

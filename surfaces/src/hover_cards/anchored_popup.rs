@@ -1,17 +1,16 @@
+use std::{any::Any, iter};
+
 use corredo::popovers::{
     AnchoredPopup, OutsidePress, OutsidePressCapture, PopupEdgeClearance, PopupPointerInput,
-    PopupRegions, PopupRendering,
+    PopupRegions, PopupRendering, PublishedRegions,
 };
-use iced::{
-    Element, Point, Rectangle, Size, advanced::widget::Operation, border::Radius, time::Duration,
-};
+use iced::{Element, Point, Rectangle, Size, border::Radius, time::Duration};
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     desktop_panels::{
         panel_screen_edge::panel_edge,
-        region_reporter::{BackdropBlur, PointerInput, RegionRoles, report_input_across_except},
-        region_translation::translated_regions,
+        region_reporter::{BackdropBlur, PointerInput, RegionRoles, input_across_except},
     },
     hover_cards::hover_card_transition::ShownTarget,
     shell_theme::shell_layer_appearance::LayerAppearance,
@@ -44,12 +43,11 @@ pub struct PopupMorph {
     pub shown: ShownTarget,
 }
 
-fn report_shell_regions(
+fn shell_regions(
     regions: &PopupRegions,
     backdrop_blur: BackdropBlur,
     catch_area_holes: &[Rectangle],
-    operation: &mut dyn Operation,
-) {
+) -> PublishedRegions {
     let roles = RegionRoles {
         pointer_input: match regions.pointer_input {
             PopupPointerInput::Accepted => PointerInput::Accepted,
@@ -58,21 +56,23 @@ fn report_shell_regions(
         backdrop_blur,
         corner_radius: Radius::default(),
     };
-    if regions.outside_press_capture == OutsidePressCapture::Captured {
-        let bounds = regions.bounds;
-        report_input_across_except(
-            Rectangle::new(
+    let surface_rows = roles.published(&regions.surface_rows);
+    match regions.outside_press_capture {
+        OutsidePressCapture::Captured => {
+            let bounds = regions.bounds;
+            let catch_area = Rectangle::new(
                 Point::ORIGIN,
                 Size::new(
                     2.0f32.mul_add(bounds.x, bounds.width),
                     2.0f32.mul_add(bounds.y, bounds.height),
                 ),
-            ),
-            catch_area_holes,
-            operation,
-        );
+            );
+            let press_catcher: Box<dyn Any> =
+                Box::new(input_across_except(catch_area, catch_area_holes));
+            iter::once(press_catcher).chain(surface_rows).collect()
+        }
+        OutsidePressCapture::PassedThrough => surface_rows,
     }
-    roles.report(&regions.surface_rows, regions.bounds, operation);
 }
 
 #[must_use]
@@ -106,15 +106,11 @@ pub fn anchored_popup<'view, Message: Clone + 'view>(
             config.theme.line_widths.outlines_and_dividers,
         )
         .outside_press(outside_press)
-        .identified_by(morph.shown);
-    translated_regions(popup, move |regions: &PopupRegions, operation| {
-        report_shell_regions(
-            regions,
-            appearance.backdrop_blur,
-            &catch_area_holes,
-            operation,
-        );
-    })
+        .identified_by(morph.shown)
+        .publishes_regions(move |regions: &PopupRegions| {
+            shell_regions(regions, appearance.backdrop_blur, &catch_area_holes)
+        });
+    popup.into()
 }
 
 #[cfg(test)]

@@ -8,7 +8,8 @@ use crate::{
     orientation::Axis,
     popovers::{
         MenuRow, NestedMenuAction, NestedMenuPresentation, NestedMenuState, NotchRowAnchor,
-        NotchedPanel, RowPath, SatelliteRole, menu_row::gestured_menu_row, notched_panel,
+        NotchedPanel, NotchedPanelRegions, PublishedRegions, RowPath, SatelliteRole,
+        menu_row::gestured_menu_row, notched_panel,
     },
     selection_scroll::{ScrollEdgeFade, selection_following_scroll},
     theming::background_weak_color,
@@ -16,16 +17,19 @@ use crate::{
     width_layout::equal_width_column,
 };
 
-pub(super) struct MenuBuilder<'view, SubmenuKey, Message> {
+pub(super) struct MenuBuilder<'view, SubmenuKey, Message, Publish> {
     pub(super) state: NestedMenuState<SubmenuKey>,
     pub(super) presentation: NestedMenuPresentation,
     pub(super) on_action: ActionReport<'view, SubmenuKey, Message>,
     pub(super) caret: CaretGlyph<'view, Message>,
     pub(super) chrome: MenuChrome,
+    pub(super) publish: Publish,
 }
 
-impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
-    MenuBuilder<'view, SubmenuKey, Message>
+impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view, Publish>
+    MenuBuilder<'view, SubmenuKey, Message, Publish>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone + 'view,
 {
     pub(super) fn submenu_expansion(&self, key: &SubmenuKey) -> ExpansionState {
         if self.state.open_submenus.contains(key) {
@@ -103,12 +107,13 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
         role: SatelliteRole,
         content: Element<'view, Message>,
         row: NotchRowAnchor,
-    ) -> NotchedPanel<'view, Message> {
+    ) -> NotchedPanel<'view, Message, Publish> {
         let frame = match role {
             SatelliteRole::Submenu => self.chrome.style.submenu_frame,
             SatelliteRole::SideCard => self.chrome.style.side_card_frame,
         };
         notched_panel(content, self.chrome.orientation, row)
+            .publishes_regions(self.publish.clone())
             .role(role)
             .frame(frame, self.chrome.metrics.outline_width_px)
             .row_height(self.chrome.metrics.row_height_px)

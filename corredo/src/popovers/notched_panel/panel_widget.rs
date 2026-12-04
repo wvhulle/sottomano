@@ -16,11 +16,15 @@ use iced::{
 
 use super::{NotchSide, NotchedPanel, NotchedPanelRegions, PanelMorph, ScreenRoom};
 use crate::{
-    popovers::{ConnectedSurface, SubmenuConnector, cascade_row::drawn_extent},
+    popovers::{ConnectedSurface, PublishedRegions, SubmenuConnector, cascade_row::drawn_extent},
     transitions::MotionState,
 };
 
-impl<Message> Widget<Message, iced::Theme, iced::Renderer> for NotchedPanel<'_, Message> {
+impl<Message, Publish> Widget<Message, iced::Theme, iced::Renderer>
+    for NotchedPanel<'_, Message, Publish>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions,
+{
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<PanelMorph>()
     }
@@ -204,17 +208,16 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for NotchedPanel<'_, 
             SubmenuConnector::Shown => Radius::default(),
             SubmenuConnector::Hidden => self.panel_corners(),
         };
-        operation.custom(
-            None,
-            layout.bounds(),
-            &mut NotchedPanelRegions {
-                surface_rows: self.drawn_surface_rows(panel, origin),
-                surface_corners,
-                accepting_input: self.panel_with_gap(panel),
-                bounds: layout.bounds(),
-                role: self.role,
-            },
-        );
+        let regions = NotchedPanelRegions {
+            surface_rows: self.drawn_surface_rows(panel, origin),
+            surface_corners,
+            accepting_input: self.panel_with_gap(panel),
+            bounds: layout.bounds(),
+            role: self.role,
+        };
+        (self.publish)(&regions)
+            .into_iter()
+            .for_each(|mut payload| operation.custom(None, layout.bounds(), payload.as_mut()));
         let content_layout = layout.children().next().unwrap();
         let (content_tree, beside_trees) = tree.children.split_at_mut(1);
         self.content.as_widget_mut().operate(

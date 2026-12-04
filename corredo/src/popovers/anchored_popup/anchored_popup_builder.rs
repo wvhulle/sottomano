@@ -1,7 +1,11 @@
 use iced::{Element, Rectangle, time::Duration};
 
-use super::{AnchoredPopup, OutsidePress, PopupEdgeClearance, PopupRendering};
-use crate::{orientation::Edge, theming::FrameStyle};
+use super::{AnchoredPopup, OutsidePress, PopupEdgeClearance, PopupRegions, PopupRendering};
+use crate::{
+    orientation::Edge,
+    popovers::{PublishedRegions, regions_unpublished},
+    theming::FrameStyle,
+};
 
 const DEFAULT_GAP_PX: f32 = 8.0;
 const DEFAULT_MORPH_DURATION: Duration = Duration::from_millis(160);
@@ -34,11 +38,14 @@ impl<'view, Message: 'view> AnchoredPopup<'view, Message> {
             frame_over: Box::new(move |_| frame),
             outline_width: 0.0,
             corner_radius_px: frame.corner_radius_px,
+            publish: regions_unpublished,
         }
     }
 }
 
-impl<'view, Message: 'view, ShownIdentity> AnchoredPopup<'view, Message, ShownIdentity> {
+impl<'view, Message: 'view, ShownIdentity, Publish>
+    AnchoredPopup<'view, Message, ShownIdentity, Publish>
+{
     #[must_use]
     pub fn side(self, side: Edge) -> Self {
         Self { side, ..self }
@@ -125,7 +132,7 @@ impl<'view, Message: 'view, ShownIdentity> AnchoredPopup<'view, Message, ShownId
     pub fn identified_by<OtherIdentity>(
         self,
         shown: OtherIdentity,
-    ) -> AnchoredPopup<'view, Message, OtherIdentity> {
+    ) -> AnchoredPopup<'view, Message, OtherIdentity, Publish> {
         AnchoredPopup {
             renderings: self.renderings,
             anchor: self.anchor,
@@ -139,14 +146,42 @@ impl<'view, Message: 'view, ShownIdentity> AnchoredPopup<'view, Message, ShownId
             frame_over: self.frame_over,
             outline_width: self.outline_width,
             corner_radius_px: self.corner_radius_px,
+            publish: self.publish,
+        }
+    }
+
+    #[must_use]
+    pub fn publishes_regions<Published>(
+        self,
+        publish: Published,
+    ) -> AnchoredPopup<'view, Message, ShownIdentity, Published>
+    where
+        Published: Fn(&PopupRegions) -> PublishedRegions,
+    {
+        AnchoredPopup {
+            renderings: self.renderings,
+            anchor: self.anchor,
+            side: self.side,
+            gap_px: self.gap_px,
+            edge_clearance: self.edge_clearance,
+            leading_alignment_px: self.leading_alignment_px,
+            morph_duration: self.morph_duration,
+            shown: self.shown,
+            outside_press: self.outside_press,
+            frame_over: self.frame_over,
+            outline_width: self.outline_width,
+            corner_radius_px: self.corner_radius_px,
+            publish,
         }
     }
 }
 
-impl<'view, Message: Clone + 'view, ShownIdentity: Clone + PartialEq + 'static>
-    From<AnchoredPopup<'view, Message, ShownIdentity>> for Element<'view, Message>
+impl<'view, Message: Clone + 'view, ShownIdentity: Clone + PartialEq + 'static, Publish>
+    From<AnchoredPopup<'view, Message, ShownIdentity, Publish>> for Element<'view, Message>
+where
+    Publish: Fn(&PopupRegions) -> PublishedRegions + 'view,
 {
-    fn from(popup: AnchoredPopup<'view, Message, ShownIdentity>) -> Self {
+    fn from(popup: AnchoredPopup<'view, Message, ShownIdentity, Publish>) -> Self {
         Element::new(popup)
     }
 }

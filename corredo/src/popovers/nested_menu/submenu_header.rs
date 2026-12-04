@@ -7,7 +7,7 @@ use super::MenuBuilder;
 use crate::{
     popovers::{
         CascadeDirection, MenuEntry, MenuRow, MenuRowContent, MenuRowEmphasis, NestedMenuAction,
-        NestedMenuLayout,
+        NestedMenuLayout, NotchedPanelRegions, PublishedRegions,
         menu_row::{RowHoverReaction, RowIcon, SatelliteReach},
     },
     transitions::ExpansionState,
@@ -67,8 +67,10 @@ pub(super) fn text_caret<'view, Message: 'view>(
         .into()
 }
 
-impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
-    MenuBuilder<'view, SubmenuKey, Message>
+impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view, Publish>
+    MenuBuilder<'view, SubmenuKey, Message, Publish>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone + 'view,
 {
     pub(super) fn header_row(
         &self,
