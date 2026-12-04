@@ -48,7 +48,6 @@ fn a_loaded_appearance_reads_back_unchanged() {
                 tracing: OutlineTracing::Omitted,
                 opacity: 0.75,
             },
-            ..FrameStyle::default()
         },
         backdrop_blur: BackdropBlur::Clear,
     };

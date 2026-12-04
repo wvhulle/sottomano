@@ -162,6 +162,7 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
     pub fn view<'view>(
         &self,
         icon_size_px: f32,
+        stroke_width_px: f32,
         timeline: &PlaybackTimeline<PlaybackSession>,
     ) -> Option<Element<'view, SeekMessage>> {
         let PlaybackProgress::Timed { played, length } = timeline.progress else {
@@ -173,6 +174,7 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
                 0.0..=length.as_secs_f32(),
                 shown.as_secs_f32(),
                 SeekMessage::Drag,
+                stroke_width_px,
             )
             .icon_size(icon_size_px)
             .lagging_behind(self.lagging_position(played))

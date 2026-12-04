@@ -141,6 +141,7 @@ impl HoverCardContent<'_> {
                 .align_y(Vertical::Center),
                 (),
                 |()| PopupMessage::RefreshHoveredIndicator,
+                self.config.theme.line_widths.outlines_and_dividers,
             )
             .accent(success_shades)
             .hold(self.config.hover_cards.copy_flash_duration)

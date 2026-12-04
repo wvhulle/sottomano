@@ -16,7 +16,7 @@ use crate::{
         MenuRowContent,
         menu_row::{IconColumn, IconSide, SatelliteReach},
     },
-    theming::{background_strong_color, background_weak_color, style_metrics::OUTLINE_WIDTH_PX},
+    theming::{background_strong_color, background_weak_color},
     transitions::ExpansionState,
 };
 
@@ -138,6 +138,8 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                         section_backing(depth),
                         row_corners,
                         SectionDivider::Absent,
+
+                        self.chrome.metrics.outline_width_px,
                     ),
                     AccordionLine::Item {
                         item:
@@ -163,6 +165,8 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                             section_backing(depth),
                             row_corners,
                             SectionDivider::Absent,
+
+                            self.chrome.metrics.outline_width_px,
                         )
                     }
                     AccordionLine::Header {
@@ -195,6 +199,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                             backing,
                             row_corners,
                             section_divider,
+                            self.chrome.metrics.outline_width_px,
                         )
                     }
                 }
@@ -220,6 +225,7 @@ fn section_row<'view, Message: 'view>(
     backing: ExpansionState,
     row_corners: Radius,
     divider: SectionDivider,
+    divider_width: f32,
 ) -> Element<'view, Message> {
     let backed = container(row)
         .width(Length::Fill)
@@ -238,7 +244,7 @@ fn section_row<'view, Message: 'view>(
         SectionDivider::Above => stack![
             backed,
             container(
-                rule::horizontal(OUTLINE_WIDTH_PX).style(|theme: &Theme| rule::Style {
+                rule::horizontal(divider_width).style(|theme: &Theme| rule::Style {
                     color: background_strong_color(theme),
                     radius: Radius::default(),
                     fill_mode: rule::FillMode::Full,

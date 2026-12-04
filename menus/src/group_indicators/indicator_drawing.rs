@@ -187,7 +187,12 @@ fn preferred_value<'view, Message: 'view>(
     match preference {
         ReadoutPreference::GaugeFirst => match readout.gauge {
             ReadoutGauge::Gauged { fill, live } => Some(
-                Gauge::new(fill, look, config.theme.font.icon_size_px)
+                Gauge::new(
+                    fill,
+                    look,
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths,
+                )
                     .live(live)
                     .into(),
             ),

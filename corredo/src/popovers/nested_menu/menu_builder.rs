@@ -11,7 +11,7 @@ use crate::{
         NotchedPanel, RowPath, SatelliteRole, menu_row::gestured_menu_row, notched_panel,
     },
     selection_scroll::{ScrollEdgeFade, selection_following_scroll},
-    theming::{background_weak_color, style_metrics::OUTLINE_WIDTH_PX},
+    theming::background_weak_color,
     transitions::ExpansionState,
     width_layout::equal_width_column,
 };
@@ -57,7 +57,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
     }
 
     pub(super) fn divider_height_px(&self) -> f32 {
-        self.chrome.metrics.item_spacing_px + OUTLINE_WIDTH_PX
+        self.chrome.metrics.item_spacing_px + self.chrome.metrics.outline_width_px
     }
 
     pub(super) fn entry_height_px(&self, entry: &MenuEntry<'view, SubmenuKey, Message>) -> f32 {
@@ -72,7 +72,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
             Axis::Horizontal,
             background_weak_color,
             1.0,
-            OUTLINE_WIDTH_PX,
+            self.chrome.metrics.outline_width_px,
         ))
         .center_y(self.divider_height_px())
         .into()
@@ -89,6 +89,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
             .paced(self.chrome.pacing)
             .edge_fade(ScrollEdgeFade::within_frame(
                 self.chrome.style.submenu_frame,
+                self.chrome.metrics.outline_width_px,
                 self.chrome.style.fade_extent_px,
             ))
             .controlled(self.state.scrolled_px(depth), move |scrolled_px| {
@@ -109,7 +110,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
         };
         notched_panel(content, self.chrome.orientation, row)
             .role(role)
-            .frame(frame)
+            .frame(frame, self.chrome.metrics.outline_width_px)
             .row_height(self.chrome.metrics.row_height_px)
             .gap_to_parent(self.chrome.style.gap_to_parent_px)
             .submenu_connector(self.chrome.style.submenu_connector)

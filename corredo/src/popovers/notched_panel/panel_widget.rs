@@ -134,7 +134,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for NotchedPanel<'_, 
         }
         let frame_style = container::Style {
             shadow: self.frame.lifted_drop_shadow(),
-            ..self.frame.container_style(theme)
+            ..self.frame.container_style(theme, self.outline_width)
         };
         match self.placement.submenu_connector {
             SubmenuConnector::Shown => self.connector(panel, origin).draw_framed_surface(
@@ -142,6 +142,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for NotchedPanel<'_, 
                 theme,
                 ConnectedSurface {
                     frame: self.frame,
+                    outline_width: self.outline_width,
                     bounds: panel,
                     corners: self.panel_corners(),
                     shadow: frame_style.shadow,

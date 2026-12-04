@@ -60,6 +60,7 @@ pub enum SliderEffect {
 
 pub struct SliderLook<'view> {
     pub icon_size_px: f32,
+    pub stroke_width_px: f32,
     pub accents: SliderAccents<'view>,
 }
 

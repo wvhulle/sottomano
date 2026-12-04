@@ -101,8 +101,8 @@ pub struct ScrollEdgeFade {
 
 impl ScrollEdgeFade {
     #[must_use]
-    pub fn within_frame(frame: FrameStyle, extent_px: f32) -> Self {
-        let outline_inset_px = frame.outline_width();
+    pub fn within_frame(frame: FrameStyle, outline_width: f32, extent_px: f32) -> Self {
+        let outline_inset_px = frame.drawn_outline_width(outline_width);
         Self {
             fade_target: FadeTarget::FrameFill(frame),
             extent_px,
@@ -386,10 +386,10 @@ mod tests {
     #[test]
     fn a_band_inside_a_frame_keeps_clear_of_the_outline() {
         let frame = FrameStyle::default();
-        let outline = frame.outline_width();
+        let outline = frame.drawn_outline_width(1.0);
         assert!(outline > 0.0);
         let bounds = Rectangle::with_size(Size::new(200.0, 300.0));
-        let band = ScrollEdgeFade::within_frame(frame, 28.0).band_along(Edge::Bottom, bounds);
+        let band = ScrollEdgeFade::within_frame(frame, 1.0, 28.0).band_along(Edge::Bottom, bounds);
         assert!((band.y + band.height - (300.0 - outline)).abs() < f32::EPSILON);
         assert!((band.x - outline).abs() < f32::EPSILON);
         assert!((band.height - 28.0).abs() < f32::EPSILON);
@@ -398,14 +398,14 @@ mod tests {
     #[test]
     fn rows_stay_clear_of_the_outline_only_at_faded_edges() {
         let frame = FrameStyle::default();
-        let outline = frame.outline_width();
+        let outline = frame.drawn_outline_width(1.0);
         let clip = Rectangle::with_size(Size::new(200.0, 300.0));
         let hidden_below = HiddenScrollEdges {
             start: Flush,
             end: Overflowing,
         };
         let viewport = Rectangle::new((-50.0, -50.0).into(), Size::new(300.0, 400.0));
-        let rows_clip = ScrollEdgeFade::within_frame(frame, 28.0).clear_of_outline(
+        let rows_clip = ScrollEdgeFade::within_frame(frame, 1.0, 28.0).clear_of_outline(
             clip,
             viewport,
             Axis::Vertical,

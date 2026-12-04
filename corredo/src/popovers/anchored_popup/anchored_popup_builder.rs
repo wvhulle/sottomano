@@ -32,6 +32,7 @@ impl<'view, Message: 'view> AnchoredPopup<'view, Message> {
             shown: (),
             outside_press: OutsidePress::PassesThrough,
             frame_over: Box::new(move |_| frame),
+            outline_width: 0.0,
             corner_radius_px: frame.corner_radius_px,
         }
     }
@@ -69,19 +70,25 @@ impl<'view, Message: 'view, ShownIdentity> AnchoredPopup<'view, Message, ShownId
     }
 
     #[must_use]
-    pub fn frame(self, frame: FrameStyle) -> Self {
+    pub fn frame(self, frame: FrameStyle, outline_width: f32) -> Self {
         Self {
             frame_over: Box::new(move |_| frame),
+            outline_width,
             corner_radius_px: frame.corner_radius_px,
             ..self
         }
     }
 
     #[must_use]
-    pub fn frame_over(self, frame_over: impl Fn(Rectangle) -> FrameStyle + 'view) -> Self {
+    pub fn frame_over(
+        self,
+        frame_over: impl Fn(Rectangle) -> FrameStyle + 'view,
+        outline_width: f32,
+    ) -> Self {
         let corner_radius_px = frame_over(Rectangle::default()).corner_radius_px;
         Self {
             frame_over: Box::new(frame_over),
+            outline_width,
             corner_radius_px,
             ..self
         }
@@ -130,6 +137,7 @@ impl<'view, Message: 'view, ShownIdentity> AnchoredPopup<'view, Message, ShownId
             shown,
             outside_press: self.outside_press,
             frame_over: self.frame_over,
+            outline_width: self.outline_width,
             corner_radius_px: self.corner_radius_px,
         }
     }

@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::{
         DrawableIcon, DrawableIconSources, IconCatalog, IconFreshness,
     },
-    shell_theme::{status_look::StatusLook, stroke_metrics::ACCENT_STROKE_PX},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::{
@@ -154,7 +154,7 @@ pub(super) fn item_view<'view>(
                 Axis::Horizontal,
                 primary_color,
                 1.0,
-                ACCENT_STROKE_PX,
+                config.theme.line_widths.gauges_sliders_and_markers,
             ))
             .width(side)
             .into(),

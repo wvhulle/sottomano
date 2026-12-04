@@ -28,7 +28,7 @@ use crate::{
     },
     glyph_icons::glyph_button::DISABLED_ALPHA,
     icon_catalog::window_icons::WindowAssets,
-    shell_theme::{configured_scroll::configured_scroll, stroke_metrics::ACCENT_STROKE_PX},
+    shell_theme::configured_scroll::configured_scroll,
     window_list::{
         WindowRowLayout,
         keyed_window_group_rows::{
@@ -67,11 +67,11 @@ impl WindowList {
                     .style(pill_style)
                     .into(),
                 PanelZoneItem::TiledGroup(group_content) => container(group_content)
-                    .padding(ACCENT_STROKE_PX)
+                    .padding(config.theme.line_widths.gauges_sliders_and_markers)
                     .style(pill_style)
                     .into(),
                 PanelZoneItem::Ungrouped(window_content) => container(window_content)
-                    .padding([ACCENT_STROKE_PX, 0.0])
+                    .padding([config.theme.line_widths.gauges_sliders_and_markers, 0.0])
                     .into(),
             }
         }))
@@ -206,6 +206,7 @@ impl WindowList {
             panel_frame(
                 dragged_slot_content(window_slot.button_content(icons), config),
                 drag.ghost_frame,
+                config.theme.line_widths.outlines_and_dividers,
             )
             .into(),
         )
@@ -255,7 +256,7 @@ fn pill_view<'view>(
                 thickness: 0.0,
                 enclosure_radius: match pill {
                     WindowPill::KeyedGroup { .. } => {
-                        slot_context.panel_corner_radius_px - ACCENT_STROKE_PX
+                        slot_context.panel_corner_radius_px - config.theme.line_widths.gauges_sliders_and_markers
                     }
                     WindowPill::LoneWindow { .. } => slot_context.panel_corner_radius_px,
                 },

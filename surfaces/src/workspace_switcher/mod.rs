@@ -131,6 +131,7 @@ pub fn drag_ghost<'view>(
                 config,
             ),
             drag.ghost_frame,
+            config.theme.line_widths.outlines_and_dividers,
         )
         .into(),
     )

@@ -2,14 +2,13 @@ use core::slice;
 use std::time::{Duration, Instant};
 
 use iced::{
-    Border, Color, Element, Event, Length, Rectangle, Size, Theme,
+    Color, Element, Event, Length, Rectangle, Size, Theme,
     advanced::{
         Clipboard, Layout, Renderer as _, Shell, Widget,
         layout::{Limits, Node},
         mouse, overlay, renderer,
         widget::{Operation, Tree, tree},
     },
-    border::Radius,
     mouse::{Cursor, Interaction},
     widget::container,
     window,
@@ -19,7 +18,7 @@ use crate::{
     pointer_hover::{PointerHover, hover_over_bounds},
     theming::{
         AccentShades, primary_shades,
-        style_metrics::{OUTLINE_WIDTH_PX, PRESSABLE_OUTLINE_PADDING, SMALL_CORNER_RADIUS_PX},
+        style_metrics::{PRESSABLE_OUTLINE_PADDING, SMALL_CORNER_RADIUS_PX, thin_outline},
     },
 };
 
@@ -29,10 +28,12 @@ pub fn flash_on_press_text<'view, PressPayload: Clone + 'view, Message: 'view>(
     content: impl Into<Element<'view, Message>>,
     payload: PressPayload,
     on_press: impl Fn(PressPayload) -> Message + 'view,
+    outline_width: f32,
 ) -> FlashOnPressText<'view, PressPayload, Message> {
     FlashOnPressText {
         content: container(content).padding(PRESSABLE_OUTLINE_PADDING).into(),
         payload,
+        outline_width,
         on_press: Box::new(on_press),
         accent: primary_shades,
         hold: DEFAULT_HOLD,
@@ -71,6 +72,7 @@ impl<'view, PressPayload: Clone + 'view, Message: 'view>
 pub struct FlashOnPressText<'view, PressPayload, Message> {
     content: Element<'view, Message>,
     payload: PressPayload,
+    outline_width: f32,
     on_press: Box<dyn Fn(PressPayload) -> Message + 'view>,
     accent: fn(&Theme) -> AccentShades,
     hold: Duration,
@@ -221,11 +223,8 @@ impl<PressPayload: Clone, Message> Widget<Message, iced::Theme, iced::Renderer>
             renderer.fill_quad(
                 renderer::Quad {
                     bounds: layout.bounds(),
-                    border: Border {
-                        color: outline_color,
-                        width: OUTLINE_WIDTH_PX,
-                        radius: Radius::new(SMALL_CORNER_RADIUS_PX),
-                    },
+                    border: thin_outline(outline_color, self.outline_width)
+                        .rounded(SMALL_CORNER_RADIUS_PX),
                     ..renderer::Quad::default()
                 },
                 fill_color,

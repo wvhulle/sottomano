@@ -172,6 +172,7 @@ impl<'view> ProcessTree<'view> {
         let bold = resolved_font_faces(&monospace).bold;
         let transition = self.transition;
         let copy_flash = self.copy_flash();
+        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
         let locale = self.config.calendar.locale;
         let item_gap = self.config.theme.spacing.item_gap;
 
@@ -203,7 +204,12 @@ impl<'view> ProcessTree<'view> {
                                     severity_tint(level, secondary_text_color),
                                 ))
                                 .push(Element::from(
-                                    flash_on_press_text(cell, listing.name, PopupMessage::CopyText)
+                                    flash_on_press_text(
+                                        cell,
+                                        listing.name,
+                                        PopupMessage::CopyText,
+                                        outline_width,
+                                    )
                                         .accent(success_shades)
                                         .hold(copy_flash)
                                         .interaction(Interaction::Copy),
@@ -245,6 +251,7 @@ impl<'view> ProcessTree<'view> {
         let font = self.config.theme.monospace_font.clone();
         let transition = self.transition;
         let copy_flash = self.copy_flash();
+        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
         auto_width_column(self.heading(title), move |branch: Branch| {
             let Entry::Listed(listing) = branch.entry else {
                 return blank(0.0);
@@ -260,7 +267,12 @@ impl<'view> ProcessTree<'view> {
             )
             .identified_by(&listing.pid);
             Element::from(
-                flash_on_press_text(cell, text, PopupMessage::CopyText)
+                flash_on_press_text(
+                    cell,
+                    text,
+                    PopupMessage::CopyText,
+                    outline_width,
+                )
                     .accent(success_shades)
                     .hold(copy_flash)
                     .interaction(Interaction::Copy),

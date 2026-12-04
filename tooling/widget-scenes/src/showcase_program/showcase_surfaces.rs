@@ -270,8 +270,9 @@ impl ShowcaseState {
         let layer = self.appearance.layer(ShellLayer::from(position));
         let outlined_sides =
             inward_outlined_sides(position).all_when_floating(SHOWCASE_FLOAT_OFFSET_PX);
+        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
         let framed = |content| {
-            panel_frame(content, layer.frame)
+            panel_frame(content, layer.frame, outline_width)
                 .outlined_sides(outlined_sides)
                 .backdrop_blur(layer.backdrop_blur)
         };

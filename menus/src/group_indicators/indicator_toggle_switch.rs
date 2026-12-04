@@ -10,10 +10,13 @@ pub fn indicator_toggle_switch<'view, Message: 'view>(
     switch_position: SwitchPosition,
     response: SwitchResponse,
 ) -> Element<'view, Message> {
-    toggle_switch(match switch_position {
-        SwitchPosition::On => TogglePosition::On,
-        SwitchPosition::Off => TogglePosition::Off,
-    })
+    toggle_switch(
+        match switch_position {
+            SwitchPosition::On => TogglePosition::On,
+            SwitchPosition::Off => TogglePosition::Off,
+        },
+        config.theme.line_widths.outlines_and_dividers,
+    )
     .size(config.theme.font.icon_size_px)
     .response(response)
     .into()

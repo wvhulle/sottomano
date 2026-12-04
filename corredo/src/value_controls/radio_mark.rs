@@ -22,14 +22,16 @@ pub struct RadioMark {
     toggle_position: TogglePosition,
     response: SwitchResponse,
     size_px: f32,
+    outline_width: f32,
 }
 
 #[must_use]
-pub fn radio_mark(toggle_position: TogglePosition) -> RadioMark {
+pub fn radio_mark(toggle_position: TogglePosition, outline_width: f32) -> RadioMark {
     RadioMark {
         toggle_position,
         response: SwitchResponse::Pressable,
         size_px: DEFAULT_MARK_SIZE_PX,
+        outline_width,
     }
 }
 
@@ -74,7 +76,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for RadioMark {
         CircleQuad { centre, radius }.draw(
             renderer,
             track_color(theme, self.toggle_position, self.response),
-            track_outline(theme, self.toggle_position),
+            track_outline(theme, self.toggle_position, self.outline_width),
         );
         if self.toggle_position == TogglePosition::On {
             CircleQuad {
@@ -108,7 +110,7 @@ mod tests {
         [TogglePosition::On, TogglePosition::Off]
             .into_iter()
             .for_each(|toggle_position| {
-                let mark = radio_mark(toggle_position).size(12.0);
+                let mark = radio_mark(toggle_position, 1.0).size(12.0);
                 assert_eq!(
                     Widget::<(), Theme, iced::Renderer>::size(&mark),
                     Size::new(Length::Fixed(12.0), Length::Fixed(12.0))

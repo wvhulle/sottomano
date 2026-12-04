@@ -93,6 +93,7 @@ impl UserConfig {
                     .map_err(LoadError::Font)?,
                 palette: self.theme.palette,
                 spacing: self.theme.spacing.resolve(em_px),
+                line_widths: self.theme.line_widths.resolve(em_px),
             },
             desktop_panels: self.desktop_panels.resolve(em_px),
             group_menus: self.group_menus,
@@ -339,6 +340,18 @@ mod tests {
         fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
         let spacing = read.theme.spacing.resolve(14.0);
         assert!((spacing.surface_inset - 7.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_configured_outline_width_replaces_the_default() {
+        let file = file_containing(
+            "line-widths",
+            "[theme.line_widths]\noutlines_and_dividers = \"2px\"\n",
+        );
+        let read = file.read().unwrap();
+        fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
+        let line_widths = read.theme.line_widths.resolve(14.0);
+        assert!((line_widths.outlines_and_dividers - 2.0).abs() < f32::EPSILON);
     }
 
     #[test]

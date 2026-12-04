@@ -1,3 +1,4 @@
+use corredo::theming::{pill_corners, thin_outline};
 mod toast_card_actions;
 pub mod toast_card_icons;
 
@@ -6,7 +7,7 @@ use std::time::SystemTime;
 use chrono::{DateTime, Utc};
 use corredo::changing_text::MarkupText;
 use iced::{
-    Alignment, Color, Element, Length, Shadow, Theme, border,
+    Alignment, Color, Element, Length, Shadow, Theme,
     theme::palette::{Extended, Pair},
     widget::{Column, Row, container, mouse_area, progress_bar, space},
 };
@@ -28,7 +29,6 @@ use crate::{
     },
     shell_theme::{
         shell_layer_appearance::LayerAppearance,
-        stroke_metrics::{ACCENT_STROKE_PX, OUTLINE_WIDTH_PX, pill_corners},
         themed_text::{panel_text, resolved_font_faces, resolved_text_face},
     },
 };
@@ -194,9 +194,11 @@ impl<Routed> ToastCard<'_, Routed> {
         container::Style::default()
             .background(urgency.color.scale_alpha(opacity * self.reveal))
             .border(
-                border::rounded(self.overlay_appearance.frame.corner_radius_px)
-                    .color(urgency.color.scale_alpha(self.reveal))
-                    .width(OUTLINE_WIDTH_PX),
+                thin_outline(
+                    urgency.color.scale_alpha(self.reveal),
+                    self.config.theme.line_widths.outlines_and_dividers,
+                )
+                .rounded(self.overlay_appearance.frame.corner_radius_px),
             )
             .color(urgency.text.scale_alpha(self.reveal))
             .shadow(Shadow {
@@ -301,6 +303,7 @@ impl<Routed> ToastCard<'_, Routed> {
                 progress,
                 text,
                 self.urgency_family().weak.color,
+                self.config.theme.line_widths.gauges_sliders_and_markers,
             ));
         }
         if let ReplyPrompt::Offered {
@@ -325,13 +328,14 @@ fn progress_widget<'view>(
     progress: Ratio,
     text: Color,
     track: Color,
+    thickness: f32,
 ) -> Element<'view, NotificationMessage> {
     progress_bar(0.0..=1.0, progress.get::<ratio>() as f32)
-        .girth(ACCENT_STROKE_PX)
+        .girth(thickness)
         .style(move |_| progress_bar::Style {
             background: track.into(),
             bar: text.into(),
-            border: pill_corners(ACCENT_STROKE_PX),
+            border: pill_corners(thickness),
         })
         .into()
 }

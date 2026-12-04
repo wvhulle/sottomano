@@ -1,7 +1,8 @@
+use corredo::theming::thin_outline;
 use std::path::Path;
 
 use iced::{
-    Alignment, Border, Element, border,
+    Alignment, Border, Element,
     theme::palette::Extended,
     widget::{Row, button, mouse_area, text_input},
 };
@@ -15,10 +16,7 @@ use crate::{
     notification_toasts::toast_messages::{
         NotificationMessage, ReplyMessage, ToastActivationMessage, ToastLifecycleMessage,
     },
-    shell_theme::{
-        stroke_metrics::OUTLINE_WIDTH_PX,
-        themed_text::{panel_text, resolved_font_faces},
-    },
+    shell_theme::themed_text::{panel_text, resolved_font_faces},
 };
 
 fn action_family(palette: &Extended, tint: ActionTint) -> FamilyShades {
@@ -83,6 +81,7 @@ impl<Routed> ToastCard<'_, Routed> {
         let id = self.notif.data.id;
         let font = &self.config.theme.font;
         let radius = self.overlay_appearance.frame.corner_radius_px;
+        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
         let reply = move |message| {
             NotificationMessage::Lifecycle(ToastLifecycleMessage::Reply { id, message })
         };
@@ -98,9 +97,7 @@ impl<Routed> ToastCard<'_, Routed> {
             .on_submit(reply(ReplyMessage::Submitted))
             .style(move |_, _| text_input::Style {
                 background: family.weak.color.into(),
-                border: border::rounded(radius)
-                    .color(family.strong.color)
-                    .width(OUTLINE_WIDTH_PX),
+                border: thin_outline(family.strong.color, outline_width).rounded(radius),
                 icon: family.weak.text,
                 placeholder: family.strong.color,
                 value: family.weak.text,

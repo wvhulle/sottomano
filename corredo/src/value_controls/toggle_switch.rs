@@ -6,8 +6,8 @@ use iced::{
 use crate::{
     quad_shapes::QuadOutline,
     theming::{
-        OUTLINE_WIDTH_PX, background_strong_color, background_weak_color, primary_color,
-        primary_weak_color, secondary_text_color, text_color,
+        background_strong_color, background_weak_color, primary_color, primary_weak_color,
+        secondary_text_color, text_color, unlit_track_outline,
     },
 };
 
@@ -31,15 +31,17 @@ pub struct ToggleSwitch {
     response: SwitchResponse,
     size_px: f32,
     opacity: f32,
+    outline_width: f32,
 }
 
 #[must_use]
-pub fn toggle_switch(toggle_position: TogglePosition) -> ToggleSwitch {
+pub fn toggle_switch(toggle_position: TogglePosition, outline_width: f32) -> ToggleSwitch {
     ToggleSwitch {
         toggle_position,
         response: SwitchResponse::Pressable,
         size_px: DEFAULT_SWITCH_SIZE_PX,
         opacity: 1.0,
+        outline_width,
     }
 }
 
@@ -67,10 +69,13 @@ impl<'view, Message: 'view> From<ToggleSwitch> for Element<'view, Message> {
             response,
             size_px,
             opacity,
+            outline_width,
         } = switch;
         toggler(toggle_position == TogglePosition::On)
             .size(size_px)
-            .style(move |theme, _status| switch_style(theme, toggle_position, response, opacity))
+            .style(move |theme, _status| {
+                switch_style(theme, toggle_position, response, opacity, outline_width)
+            })
             .into()
     }
 }
@@ -80,9 +85,10 @@ fn switch_style(
     toggle_position: TogglePosition,
     response: SwitchResponse,
     opacity: f32,
+    outline_width: f32,
 ) -> toggler::Style {
     let knob_color = knob_color(theme, response);
-    let track_outline = track_outline(theme, toggle_position);
+    let track_outline = track_outline(theme, toggle_position, outline_width);
     toggler::Style {
         background: track_color(theme, toggle_position, response)
             .scale_alpha(opacity)
@@ -123,13 +129,14 @@ pub(super) fn track_color(
     }
 }
 
-pub(super) fn track_outline(theme: &Theme, toggle_position: TogglePosition) -> QuadOutline {
+pub(super) fn track_outline(
+    theme: &Theme,
+    toggle_position: TogglePosition,
+    outline_width: f32,
+) -> QuadOutline {
     match toggle_position {
         TogglePosition::On => QuadOutline::NONE,
-        TogglePosition::Off => QuadOutline {
-            color: secondary_text_color(theme),
-            width: OUTLINE_WIDTH_PX,
-        },
+        TogglePosition::Off => QuadOutline::from(unlit_track_outline(theme, outline_width)),
     }
 }
 
@@ -146,7 +153,7 @@ mod tests {
 
     #[test]
     fn a_press_on_the_switch_reaches_the_enclosing_item_button() {
-        let pressable_switch: Element<'_, ()> = button(toggle_switch(TogglePosition::On))
+        let pressable_switch: Element<'_, ()> = button(toggle_switch(TogglePosition::On, 1.0))
             .padding(0)
             .on_press(())
             .into();
@@ -187,7 +194,7 @@ mod tests {
     fn an_off_track_outline_stands_out_from_a_hovered_menu_row() {
         [Theme::Dark, Theme::Light].iter().for_each(|theme| {
             assert_ne!(
-                track_outline(theme, TogglePosition::Off).color,
+                track_outline(theme, TogglePosition::Off, 1.0).color,
                 background_strong_color(theme)
             );
         });

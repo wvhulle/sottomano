@@ -75,7 +75,7 @@ impl PagerDemo {
             (*slot, draggable)
         });
         container(
-            reorderable_list(slots, Edge::Top)
+            reorderable_list(slots, Edge::Top, 2.0)
                 .spacing(4.0)
                 .highlight(self.selected, primary_color)
                 .draggable((), &drag_view, PagerMessage::Dragged),

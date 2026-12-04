@@ -16,7 +16,7 @@ use super::{
 use crate::{
     drag_reorder::slot_group::SlotTileInset,
     orientation::{Axis, Edge},
-    theming::{ThemedColor, style_metrics::pill_corners},
+    theming::{ThemedColor, pill_corners},
     transitions::{MotionState, combined_motion, eased_animation},
 };
 

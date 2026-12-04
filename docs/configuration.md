@@ -53,6 +53,10 @@ item_gap = "4px"
 surface_inset = "10px"
 group_gap = "14px"
 
+[theme.line_widths]
+outlines_and_dividers = "1px"
+gauges_sliders_and_markers = "2px"
+
 [desktop_panels]
 height = "24px"
 

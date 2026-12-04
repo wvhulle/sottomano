@@ -145,12 +145,18 @@ fn node_row_content<Message: 'static>(
     };
     match mark {
         ToggleMark::Checkbox => content.value(
-            toggle_switch(toggle_position)
+            toggle_switch(
+                toggle_position,
+                config.theme.line_widths.outlines_and_dividers,
+            )
                 .size(icon_size)
                 .response(response),
         ),
         ToggleMark::Radio => content.value(
-            radio_mark(toggle_position)
+            radio_mark(
+                toggle_position,
+                config.theme.line_widths.outlines_and_dividers,
+            )
                 .size(icon_size)
                 .response(response),
         ),

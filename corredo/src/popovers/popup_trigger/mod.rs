@@ -70,9 +70,9 @@ impl<'view, Message: Clone + 'view> PopupTrigger<'view, Message> {
     }
 
     #[must_use]
-    pub fn frame(self, frame: FrameStyle) -> Self {
+    pub fn frame(self, frame: FrameStyle, outline_width: f32) -> Self {
         Self {
-            popup: self.popup.frame(frame),
+            popup: self.popup.frame(frame, outline_width),
             ..self
         }
     }

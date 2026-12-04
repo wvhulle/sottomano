@@ -10,6 +10,15 @@ pub(crate) struct QuadOutline {
     pub width: f32,
 }
 
+impl From<Border> for QuadOutline {
+    fn from(border: Border) -> Self {
+        Self {
+            color: border.color,
+            width: border.width,
+        }
+    }
+}
+
 impl QuadOutline {
     pub(crate) const NONE: Self = Self {
         color: Color::TRANSPARENT,

@@ -32,7 +32,7 @@ use crate::{
         slot_group::{SlotGroup, SlotTileInset},
         wheel_stepper::{WheelStep, WheelStepper},
     },
-    theming::{ThemedColor, style_metrics::ACCENT_STROKE_PX},
+    theming::ThemedColor,
 };
 
 const DEFAULT_INDICATOR_MOTION: Duration = Duration::from_millis(160);
@@ -62,6 +62,7 @@ impl UngroupedSlotLook<'_> {
 pub fn reorderable_list<'view, Message: 'view, SlotKey: Copy + Eq + Hash + 'static>(
     slots: impl IntoIterator<Item = (SlotKey, Element<'view, Message>)>,
     edge: Edge,
+    indicator_thickness: f32,
 ) -> ReorderableList<'view, Message, SlotKey> {
     let (keys, slots) = slots.into_iter().unzip();
     ReorderableList {
@@ -70,7 +71,7 @@ pub fn reorderable_list<'view, Message: 'view, SlotKey: Copy + Eq + Hash + 'stat
         edge,
         spacing: 0.0,
         motion: DEFAULT_INDICATOR_MOTION,
-        indicator_thickness: ACCENT_STROKE_PX,
+        indicator_thickness,
         highlighting: SlotHighlighting::Unhighlighted,
         ungrouped_slot_look: UngroupedSlotLook::EdgeBand,
         alarms: Vec::new(),

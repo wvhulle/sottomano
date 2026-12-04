@@ -186,7 +186,11 @@ impl DesktopShell {
                 .panel_settings_group
                 .float_offset_px(),
         );
-        let strip = panel_frame(band, panels.frame)
+        let strip = panel_frame(
+            band,
+            panels.frame,
+            self.config.theme.line_widths.outlines_and_dividers,
+        )
             .outlined_sides(outlined_sides)
             .backdrop_blur(panels.backdrop_blur);
         let roles = RegionRoles {
@@ -214,6 +218,8 @@ impl DesktopShell {
                     height_px: self.config.desktop_panels.height,
                     horizontal_padding_px: self.config.theme.spacing.item_gap
                         + panels.frame_corner_inset(),
+                    outline_width_px: self.config.theme.line_widths.outlines_and_dividers,
+                    marker_thickness_px: self.config.theme.line_widths.gauges_sliders_and_markers,
                 })
             }
         }

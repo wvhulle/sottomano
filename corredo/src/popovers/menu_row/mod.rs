@@ -111,6 +111,7 @@ pub struct MenuRowMetrics {
     pub item_spacing_px: f32,
     pub side_inset_px: f32,
     pub indent_step_px: f32,
+    pub outline_width_px: f32,
 }
 
 impl Default for MenuRowMetrics {
@@ -122,6 +123,7 @@ impl Default for MenuRowMetrics {
             item_spacing_px: 8.0,
             side_inset_px: 8.0,
             indent_step_px: 14.0,
+            outline_width_px: 1.0,
         }
     }
 }

@@ -5,7 +5,7 @@ use corredo::{
     popovers::NestedMenuOpenTrigger,
     theming::{
         ThemedColor, background_strong_color, danger_color, primary_color, primary_weak_color,
-        secondary_text_color, text_color,
+        pill_corners, secondary_text_color, text_color,
     },
 };
 use iced::{
@@ -30,11 +30,10 @@ use crate::{
         pointer_drag::{DragActivity, DraggedPanelSlot},
     },
     hover_cards::{HoverTarget, hoverable},
-    shell_theme::{
-        stroke_metrics::{ACCENT_STROKE_PX, WINDOW_MARKER_LENGTH_PX, pill_corners},
-        themed_text::panel_text,
-    },
+    shell_theme::themed_text::panel_text,
 };
+
+const WINDOW_MARKER_LENGTH_PX: f32 = 8.0;
 
 #[derive(Debug, Clone, Copy)]
 enum SlotTone {
@@ -210,7 +209,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
         ) else {
             return self.urgency_line();
         };
-        let thickness = ACCENT_STROKE_PX;
+        let thickness = config.theme.line_widths.gauges_sliders_and_markers;
         let charge_bar = progress_bar(0.0..=1.0, charge)
             .girth(thickness)
             .style(move |theme| progress_bar::Style {
@@ -234,7 +233,11 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
             panel_edge(self.slot_context.edge).running_axis(),
             self.tone.tint(danger_color),
             opacity,
-            ACCENT_STROKE_PX,
+            self.slot_context
+                .config
+                .theme
+                .line_widths
+                .gauges_sliders_and_markers,
         )
     }
 
@@ -255,7 +258,11 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
             .collect();
         ColorSegmentTrack::new(
             colors,
-            ACCENT_STROKE_PX,
+            self.slot_context
+                .config
+                .theme
+                .line_widths
+                .gauges_sliders_and_markers,
             WINDOW_MARKER_LENGTH_PX,
             if marker_edge == Position::Left {
                 Axis::Vertical
@@ -290,7 +297,11 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
 
     pub(super) fn inline_view<'view>(&self) -> Element<'view, WorkspacesMessage> {
         let PanelSlotContext { config, edge, .. } = self.slot_context;
-        let panel_slot = PanelSlot::new(self.label(), self.edge_line())
+        let panel_slot = PanelSlot::new(
+            self.label(),
+            self.edge_line(),
+            config.theme.line_widths.gauges_sliders_and_markers,
+        )
             .ticks(self.window_markers(edge).view())
             .padded_along_panel(config.theme.spacing.item_gap)
             .hovered(
@@ -316,7 +327,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
                 .width(Length::Shrink)
                 .align_x(Alignment::Center);
         let label_with_edge = row![
-            Space::new().width(ACCENT_STROKE_PX),
+            Space::new().width(config.theme.line_widths.gauges_sliders_and_markers),
             label_over_markers,
             self.edge_line(),
         ]

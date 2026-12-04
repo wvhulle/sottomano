@@ -117,6 +117,7 @@ impl<'card> HoverCardContent<'card> {
         )
         .edge_fade(ScrollEdgeFade::within_frame(
             frame,
+            self.config.theme.line_widths.outlines_and_dividers,
             self.scroll_fade_extent_px(),
         ))
         .into()

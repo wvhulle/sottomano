@@ -12,5 +12,6 @@ pub fn menu_metrics(config: &Config) -> MenuRowMetrics {
         item_spacing_px: config.theme.spacing.group_gap,
         side_inset_px: config.theme.spacing.surface_inset,
         indent_step_px: config.theme.font.icon_size_px,
+        outline_width_px: config.theme.line_widths.outlines_and_dividers,
     }
 }

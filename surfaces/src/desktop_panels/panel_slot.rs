@@ -10,7 +10,6 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     hover_cards::{HoverCardMessage, HoverTarget, hoverable},
-    shell_theme::stroke_metrics::ACCENT_STROKE_PX,
 };
 
 pub fn dragged_slot_content<'view, Message: 'view>(
@@ -28,6 +27,7 @@ pub struct PanelSlot<'view, Message> {
     indicator: Element<'view, Message>,
     ticks: SlotTicks<'view, Message>,
     along_panel_padding: f32,
+    marker_thickness: f32,
 }
 
 enum SlotTicks<'view, Message> {
@@ -37,12 +37,17 @@ enum SlotTicks<'view, Message> {
 
 impl<'view, Message: 'view> PanelSlot<'view, Message> {
     #[must_use]
-    pub fn new(content: Element<'view, Message>, indicator: Element<'view, Message>) -> Self {
+    pub fn new(
+        content: Element<'view, Message>,
+        indicator: Element<'view, Message>,
+        marker_thickness: f32,
+    ) -> Self {
         Self {
             content,
             indicator,
             ticks: SlotTicks::Unticked,
             along_panel_padding: 0.0,
+            marker_thickness,
         }
     }
 
@@ -81,12 +86,12 @@ impl<'view, Message: 'view> PanelSlot<'view, Message> {
         position: Position,
         wrap_target: impl FnOnce(Element<'view, Message>) -> Element<'view, Message>,
     ) -> Element<'view, Message> {
-        let band = ACCENT_STROKE_PX;
         let Self {
             content,
             indicator,
             ticks,
             along_panel_padding,
+            marker_thickness: band,
         } = self;
         match position {
             Position::Bottom => layered([
@@ -178,27 +183,25 @@ mod tests {
     use sottomano_toml_config::screen_edges::Position;
 
     use super::PanelSlot;
-    use crate::{
-        hover_cards::{AnchorEvent, HoverCardMessage, HoverTarget},
-        shell_theme::stroke_metrics::ACCENT_STROKE_PX,
-    };
+    use crate::hover_cards::{AnchorEvent, HoverCardMessage, HoverTarget};
 
+    const MARKER_THICKNESS_PX: f32 = 2.0;
     const ICON_SIDE_PX: f32 = 20.0;
     const BAR_THICKNESS_PX: f32 = 30.0;
 
     fn reported_anchor_in_bar(position: Position) -> Rectangle {
         let (edge_line, band_size) = match position {
             Position::Top | Position::Bottom => (
-                Space::new().width(Length::Fill).height(ACCENT_STROKE_PX),
+                Space::new().width(Length::Fill).height(MARKER_THICKNESS_PX),
                 Size::new(200.0, BAR_THICKNESS_PX),
             ),
             Position::Left => (
-                Space::new().width(ACCENT_STROKE_PX).height(Length::Fill),
+                Space::new().width(MARKER_THICKNESS_PX).height(Length::Fill),
                 Size::new(BAR_THICKNESS_PX, 200.0),
             ),
         };
         let icon = Space::new().width(ICON_SIDE_PX).height(ICON_SIDE_PX);
-        let slot = PanelSlot::new(icon.into(), edge_line.into()).hovered(
+        let slot = PanelSlot::new(icon.into(), edge_line.into(), MARKER_THICKNESS_PX).hovered(
             position,
             NestedMenuOpenTrigger::Hover,
             HoverTarget::Workspace(3),
@@ -249,10 +252,10 @@ mod tests {
     #[test]
     fn sidebar_target_ends_right_of_its_edge_line_and_excludes_the_ticks() {
         let anchor = reported_anchor_in_bar(Position::Left);
-        assert_eq!(anchor.x, ACCENT_STROKE_PX);
+        assert_eq!(anchor.x, MARKER_THICKNESS_PX);
         assert_eq!(
             anchor.x + anchor.width,
-            ACCENT_STROKE_PX + ICON_SIDE_PX + ACCENT_STROKE_PX
+            MARKER_THICKNESS_PX + ICON_SIDE_PX + MARKER_THICKNESS_PX
         );
     }
 }

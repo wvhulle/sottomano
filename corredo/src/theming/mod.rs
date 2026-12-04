@@ -15,5 +15,7 @@ pub use font_faces::{FontFaces, TextFace};
 mod dotted_rule;
 pub use dotted_rule::{DottedRule, dotted_rule};
 mod tinted_svg_icon;
-pub use style_metrics::OUTLINE_WIDTH_PX;
+pub use style_metrics::{
+    SMALL_CORNER_RADIUS_PX, pill_corners, thin_outline, unlit_track_outline,
+};
 pub use tinted_svg_icon::tinted_svg_icon;

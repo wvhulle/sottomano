@@ -41,6 +41,7 @@ pub struct AnchoredPopup<'view, Message, ShownIdentity = ()> {
     shown: ShownIdentity,
     outside_press: OutsidePress<Message>,
     frame_over: Box<dyn Fn(Rectangle) -> FrameStyle + 'view>,
+    outline_width: f32,
     corner_radius_px: f32,
 }
 
@@ -225,6 +226,7 @@ impl<Message: Clone, ShownIdentity: Clone + PartialEq + 'static>
             theme,
             ConnectedSurface {
                 frame,
+                outline_width: self.outline_width,
                 bounds: box_bounds,
                 corners: Radius::from(self.corner_radius_px),
                 shadow: frame.lifted_drop_shadow(),

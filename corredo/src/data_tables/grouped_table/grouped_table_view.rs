@@ -10,7 +10,7 @@ use iced::{
 use super::{ColumnHeading, GroupedTable, RecordCells, TableColumns, TableRow};
 use crate::{
     data_tables::{AutoWidthColumn, SpannableRow, auto_width_column, auto_width_spanning_table},
-    theming::{TextFace, background_strong_color, dotted_rule, style_metrics::OUTLINE_WIDTH_PX},
+    theming::{TextFace, background_strong_color, dotted_rule},
 };
 
 const DEFAULT_COLUMN_GAP_PX: f32 = 12.0;
@@ -32,6 +32,7 @@ pub struct GroupedTableStyle<CellValue, RowLevel, Message> {
     pub text_size_px: f32,
     pub column_gap_px: f32,
     pub row_spacing_px: f32,
+    pub separator_width_px: f32,
 }
 
 impl<RowLevel: 'static, Message: 'static> From<TextFace>
@@ -51,6 +52,7 @@ impl<RowLevel: 'static, Message: 'static> From<TextFace>
             text_size_px: face.size_px,
             column_gap_px: DEFAULT_COLUMN_GAP_PX,
             row_spacing_px: DEFAULT_ROW_SPACING_PX,
+            separator_width_px: 1.0,
         }
     }
 }
@@ -73,8 +75,8 @@ impl<CellValue, RowLevel> Clone for ColumnedRow<CellValue, RowLevel> {
     }
 }
 
-pub fn table_separator<'view, Message: 'view>() -> Element<'view, Message> {
-    rule::horizontal(OUTLINE_WIDTH_PX)
+pub fn table_separator<'view, Message: 'view>(separator_width_px: f32) -> Element<'view, Message> {
+    rule::horizontal(separator_width_px)
         .style(rule::default)
         .into()
 }
@@ -101,7 +103,9 @@ impl<CellValue: Clone + 'static, RowLevel: Clone + 'static> GroupedTable<'_, Cel
                 line_height_px,
             ))
             .chain(value_columns),
-            self.rows.iter().flat_map(spannable_rows),
+            self.rows
+                .iter()
+                .flat_map(|row| spannable_rows(row, style.separator_width_px)),
         )
         .column_gap(style.column_gap_px)
         .row_gap(style.row_spacing_px)
@@ -150,6 +154,7 @@ fn value_column<CellValue: 'static, RowLevel: 'static, Message: 'static>(
 
 fn spannable_rows<CellValue: Clone + 'static, RowLevel: Clone + 'static, Message: 'static>(
     row: &TableRow<CellValue, RowLevel>,
+    separator_width_px: f32,
 ) -> Vec<SpannableRow<'static, ColumnedRow<CellValue, RowLevel>, Message>> {
     match row {
         TableRow::Record(record) => {
@@ -157,9 +162,9 @@ fn spannable_rows<CellValue: Clone + 'static, RowLevel: Clone + 'static, Message
                 record.clone(),
             )))]
         }
-        TableRow::GroupSeparator => vec![SpannableRow::FullWidth(table_separator())],
+        TableRow::GroupSeparator => vec![SpannableRow::FullWidth(table_separator(separator_width_px))],
         TableRow::TotalRecord(record) => vec![
-            SpannableRow::FullWidth(table_separator()),
+            SpannableRow::FullWidth(table_separator(separator_width_px)),
             SpannableRow::Columned(ColumnedRow::Record(Rc::new(record.clone()))),
         ],
         TableRow::ContinuationMarker => {

@@ -32,6 +32,7 @@ const CORNER_ARC_SHARE_FOR_SHOULDER: f32 = 0.3;
 #[derive(Debug, Clone, Copy)]
 pub struct ConnectedSurface {
     pub frame: FrameStyle,
+    pub outline_width: f32,
     pub bounds: Rectangle,
     pub corners: Radius,
     pub shadow: Shadow,
@@ -181,6 +182,7 @@ impl ConnectorTriangle {
     ) {
         let ConnectedSurface {
             frame,
+            outline_width,
             bounds,
             corners,
             shadow,
@@ -203,7 +205,7 @@ impl ConnectorTriangle {
             &outline,
             drawn,
             frame.fill_color(theme),
-            frame.outline_border(theme),
+            frame.outline_border(theme, outline_width),
         );
     }
 

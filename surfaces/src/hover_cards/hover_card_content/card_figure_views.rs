@@ -71,6 +71,7 @@ impl HoverCardContent<'_> {
             hint: secondary_text_color,
             transition: self.transition(self.presence),
             copy_flash: self.config.hover_cards.copy_flash_duration,
+            flash_outline_width: self.config.theme.line_widths.outlines_and_dividers,
             press_messages: ValueCellPressMessages {
                 copy_text: PopupMessage::CopyText,
                 open_url: PopupMessage::OpenUrl,
@@ -112,6 +113,7 @@ impl HoverCardContent<'_> {
             text_size_px: self.config.theme.font.text_size_px,
             column_gap_px: self.config.theme.spacing.group_gap,
             row_spacing_px: self.config.theme.spacing.item_gap,
+            separator_width_px: self.config.theme.line_widths.outlines_and_dividers,
         }
     }
 

@@ -1,9 +1,6 @@
 use iced::{Element, Length, alignment::Vertical, widget::container};
 
-use crate::{
-    desktop_panels::panel_frame::{PanelGroupFrame, panel_frame},
-    shell_theme::stroke_metrics::ACCENT_STROKE_PX,
-};
+use crate::desktop_panels::panel_frame::{PanelGroupFrame, panel_frame};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FocusedGroup {
@@ -42,7 +39,7 @@ impl<'view, Message: 'view> PanelZoneItem<'view, Message> {
     #[must_use]
     pub fn framed(self, group_frame: &PanelGroupFrame) -> Element<'view, Message> {
         let styled_frame = |content: Element<'view, Message>| -> Element<'view, Message> {
-            panel_frame(content, group_frame.frame)
+            panel_frame(content, group_frame.frame, group_frame.outline_width_px)
                 .outlined_sides(group_frame.outlined_sides)
                 .backdrop_blur(group_frame.backdrop_blur)
                 .into()
@@ -58,13 +55,13 @@ impl<'view, Message: 'view> PanelZoneItem<'view, Message> {
             ),
             PanelZoneItem::TiledGroup(content) => styled_frame(
                 container(content)
-                    .padding(ACCENT_STROKE_PX)
+                    .padding(group_frame.marker_thickness_px)
                     .height(panel_height)
                     .align_y(Vertical::Center)
                     .into(),
             ),
             PanelZoneItem::Ungrouped(content) => container(styled_frame(content))
-                .padding([ACCENT_STROKE_PX, 0.0])
+                .padding([group_frame.marker_thickness_px, 0.0])
                 .height(panel_height)
                 .align_y(Vertical::Center)
                 .into(),

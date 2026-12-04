@@ -1,18 +1,18 @@
 use iced::{
     Color, Element, Theme,
-    widget::{progress_bar, stack},
+    widget::{container, progress_bar, stack},
 };
 
 use crate::theming::{
-    ThemedColor, background_strong_color, secondary_text_color,
-    style_metrics::{ACCENT_STROKE_PX, pill_corners},
+    ThemedColor, background_strong_color, pill_corners, secondary_text_color, unlit_track_outline,
 };
 
 pub struct FillGauge<'view> {
     fill_fraction: f32,
     live_fraction: f32,
     height: f32,
-    thickness_px: f32,
+    accent_width: f32,
+    outline_width: f32,
     live_color: ThemedColor<'view>,
 }
 
@@ -22,21 +22,16 @@ impl<'view> FillGauge<'view> {
         fill_fraction: f32,
         live_color: impl Fn(&Theme) -> Color + 'view,
         height: f32,
+        accent_width: f32,
+        outline_width: f32,
     ) -> Self {
         Self {
             fill_fraction,
             live_fraction: fill_fraction,
             height,
-            thickness_px: ACCENT_STROKE_PX,
+            accent_width,
+            outline_width,
             live_color: Box::new(live_color),
-        }
-    }
-
-    #[must_use]
-    pub fn thickness(self, thickness_px: f32) -> Self {
-        Self {
-            thickness_px,
-            ..self
         }
     }
 
@@ -45,47 +40,61 @@ impl<'view> FillGauge<'view> {
         self.live_fraction = live_fraction;
         self
     }
+}
 
-    fn vertical_bar<Message: 'view>(
-        height: f32,
-        thickness_px: f32,
-        reach: f32,
-        track_color: impl Fn(&Theme) -> Color + 'view,
-        bar_color: impl Fn(&Theme) -> Color + 'view,
-    ) -> Element<'view, Message> {
-        progress_bar(0.0..=1.0, reach)
-            .vertical()
-            .length(height)
-            .girth(thickness_px)
-            .style(move |theme: &Theme| progress_bar::Style {
-                background: track_color(theme).into(),
-                bar: bar_color(theme).into(),
-                border: pill_corners(thickness_px),
-            })
-            .into()
-    }
+fn vertical_bar<'view, Message: 'view>(
+    height: f32,
+    girth: f32,
+    reach: f32,
+    track_color: impl Fn(&Theme) -> Color + 'view,
+    bar_color: impl Fn(&Theme) -> Color + 'view,
+) -> Element<'view, Message> {
+    progress_bar(0.0..=1.0, reach)
+        .vertical()
+        .length(height)
+        .girth(girth)
+        .style(move |theme: &Theme| progress_bar::Style {
+            background: track_color(theme).into(),
+            bar: bar_color(theme).into(),
+            border: pill_corners(girth),
+        })
+        .into()
 }
 
 impl<'view, Message: 'view> From<FillGauge<'view>> for Element<'view, Message> {
     fn from(gauge: FillGauge<'view>) -> Self {
-        let live_reach = gauge.live_fraction.min(gauge.fill_fraction);
-        let live_color = gauge.live_color;
-        stack![
-            FillGauge::vertical_bar(
-                gauge.height,
-                gauge.thickness_px,
-                gauge.fill_fraction,
+        let FillGauge {
+            fill_fraction,
+            live_fraction,
+            height,
+            accent_width,
+            outline_width,
+            live_color,
+        } = gauge;
+        let outlined_girth = accent_width + 2.0 * outline_width;
+        let inner_height = height - 2.0 * outline_width;
+        container(stack![
+            vertical_bar(
+                inner_height,
+                accent_width,
+                fill_fraction,
                 background_strong_color,
                 secondary_text_color,
             ),
-            FillGauge::vertical_bar(
-                gauge.height,
-                gauge.thickness_px,
-                live_reach,
+            vertical_bar(
+                inner_height,
+                accent_width,
+                live_fraction.min(fill_fraction),
                 |_: &Theme| Color::TRANSPARENT,
                 move |theme: &Theme| live_color(theme),
             ),
-        ]
+        ])
+        .padding(outline_width)
+        .style(move |theme: &Theme| container::Style {
+            border: unlit_track_outline(theme, outline_width)
+                .rounded(pill_corners(outlined_girth).radius),
+            ..container::Style::default()
+        })
         .into()
     }
 }

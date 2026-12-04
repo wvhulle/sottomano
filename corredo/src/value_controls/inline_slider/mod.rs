@@ -10,7 +10,7 @@ use iced::{
 
 use self::slider_face::{FaceGeometry, SliderFace};
 use crate::{
-    theming::{ThemedColor, primary_color, style_metrics::ACCENT_STROKE_PX, text_color},
+    theming::{ThemedColor, primary_color, text_color},
     value_controls::SourceLag,
 };
 
@@ -46,13 +46,14 @@ pub fn inline_slider<'view, Message: Clone + 'view>(
     range: RangeInclusive<f32>,
     value: f32,
     on_change: impl Fn(f32) -> Message + 'view,
+    stroke_width_px: f32,
 ) -> InlineSlider<'view, Message> {
     InlineSlider {
         range,
         value,
         on_change: Box::new(on_change),
         icon_size_px: DEFAULT_ICON_SIZE_PX,
-        stroke_width_px: ACCENT_STROKE_PX,
+        stroke_width_px,
         source_lag: SourceLag::CaughtUp,
         step: DEFAULT_STEP,
         accents: SliderAccents::default(),
@@ -66,14 +67,6 @@ impl<'view, Message> InlineSlider<'view, Message> {
     pub fn icon_size(self, icon_size_px: f32) -> Self {
         Self {
             icon_size_px,
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn stroke_width(self, stroke_width_px: f32) -> Self {
-        Self {
-            stroke_width_px,
             ..self
         }
     }

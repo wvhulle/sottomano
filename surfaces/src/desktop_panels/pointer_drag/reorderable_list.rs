@@ -11,7 +11,11 @@ pub fn reorderable_list<'view, Message: 'view, Key: Copy + Eq + Hash + 'static>(
     edge: Position,
     config: &Config,
 ) -> ReorderableList<'view, Message, Key> {
-    generic_slot_pager(slots, panel_edge(edge))
+    generic_slot_pager(
+        slots,
+        panel_edge(edge),
+        config.theme.line_widths.gauges_sliders_and_markers,
+    )
         .indicator_motion(config.desktop_panels.slot_drag.focus_indicator_duration)
         .group_gap(config.theme.spacing.item_gap)
 }

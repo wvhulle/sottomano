@@ -16,7 +16,7 @@ fn selected_after_wheel(highlighted: u8, delta: ScrollDelta) -> Vec<u8> {
     let slots = SLOT_KEYS
         .into_iter()
         .map(|key| -> (u8, Element<'_, u8>) { (key, text(format!("slot {key}")).into()) });
-    let list: Element<'_, u8> = reorderable_list(slots, Edge::Left)
+    let list: Element<'_, u8> = reorderable_list(slots, Edge::Left, 2.0)
         .highlight(highlighted, |_| Color::WHITE)
         .on_wheel_select(|key| key)
         .into();

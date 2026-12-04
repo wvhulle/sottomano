@@ -161,6 +161,7 @@ pub struct ValueCellView<Message> {
     pub hint: fn(&Theme) -> Color,
     pub transition: TransitionStyle,
     pub copy_flash: Duration,
+    pub flash_outline_width: f32,
     pub press_messages: ValueCellPressMessages<Message>,
     pub font_style: FontStyle,
 }
@@ -180,6 +181,7 @@ impl<Message> Clone for ValueCellView<Message> {
             hint: self.hint,
             transition: self.transition,
             copy_flash: self.copy_flash,
+            flash_outline_width: self.flash_outline_width,
             press_messages: self.press_messages,
             font_style: self.font_style,
         }

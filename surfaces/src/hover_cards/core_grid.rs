@@ -1,4 +1,4 @@
-use corredo::theming::secondary_text_color;
+use corredo::theming::{SMALL_CORNER_RADIUS_PX, unlit_track_outline};
 use iced::{
     Border, Color, Element, Length,
     widget::{Row, container, progress_bar},
@@ -11,10 +11,7 @@ use crate::{
         PopupMessage,
         hover_card_body::hover_card_figure_payloads::{PhysicalCoreCells, ThreadCell},
     },
-    shell_theme::{
-        status_look::StatusLook,
-        stroke_metrics::{OUTLINE_WIDTH_PX, SMALL_CORNER_RADIUS_PX},
-    },
+    shell_theme::status_look::StatusLook,
 };
 
 pub struct CoreCellGrid<'cores> {
@@ -38,20 +35,17 @@ impl<'cores> CoreCellGrid<'cores> {
 
     fn core_cell(&self, core: &PhysicalCoreCells) -> Element<'static, PopupMessage> {
         let side = self.config.theme.font.text_size_px;
+        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
         container(
             Row::with_children(core.threads.iter().map(|thread| thread_column(*thread)))
-                .spacing(OUTLINE_WIDTH_PX)
+                .spacing(outline_width)
                 .height(Length::Fill),
         )
-        .padding(OUTLINE_WIDTH_PX)
+        .padding(outline_width)
         .width(side)
         .height(side)
-        .style(|theme| container::Style {
-            border: Border {
-                color: secondary_text_color(theme),
-                width: OUTLINE_WIDTH_PX,
-                radius: SMALL_CORNER_RADIUS_PX.into(),
-            },
+        .style(move |theme| container::Style {
+            border: unlit_track_outline(theme, outline_width).rounded(SMALL_CORNER_RADIUS_PX),
             ..container::Style::default()
         })
         .into()

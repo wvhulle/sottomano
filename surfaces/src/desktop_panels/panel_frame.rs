@@ -42,6 +42,8 @@ pub struct PanelGroupFrame {
     pub backdrop_blur: BackdropBlur,
     pub height_px: f32,
     pub horizontal_padding_px: f32,
+    pub outline_width_px: f32,
+    pub marker_thickness_px: f32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -53,10 +55,12 @@ pub enum PanelGroupFrames {
 pub fn panel_frame<'view, Message>(
     content: impl Into<Element<'view, Message>>,
     frame: FrameStyle,
+    outline_width: f32,
 ) -> PanelFrame<'view, Message> {
     PanelFrame {
         content: content.into(),
         frame,
+        outline_width,
         outlined_sides: OutlinedSides::ALL,
         backdrop_blur: BackdropBlur::Clear,
     }
@@ -65,6 +69,7 @@ pub fn panel_frame<'view, Message>(
 pub struct PanelFrame<'view, Message> {
     content: Element<'view, Message>,
     frame: FrameStyle,
+    outline_width: f32,
     outlined_sides: OutlinedSides,
     backdrop_blur: BackdropBlur,
 }
@@ -83,7 +88,7 @@ impl<Message> PanelFrame<'_, Message> {
     }
 
     fn outline_clearance(&self) -> Padding {
-        let outline_width = self.frame.outline_width();
+        let outline_width = self.frame.drawn_outline_width(self.outline_width);
         let cleared = |side_tracing: OutlineTracing| match side_tracing {
             OutlineTracing::Drawn => outline_width,
             OutlineTracing::Omitted => 0.0,
@@ -201,7 +206,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for PanelFrame<'_, Me
     ) {
         let bounds = layout.bounds();
         let radius = self.drawn_radius();
-        let resolved_frame = self.frame.container_style(theme);
+        let resolved_frame = self.frame.container_style(theme, self.outline_width);
         Self::draw_fill(renderer, &resolved_frame, bounds, radius);
         let framed_style = renderer::Style {
             text_color: resolved_frame.text_color.unwrap_or(style.text_color),
@@ -300,7 +305,7 @@ mod tests {
 
     #[test]
     fn a_top_panel_blurs_its_screen_edge_corners_square() {
-        let frame = panel_frame::<()>(space(), FrameStyle::default().with_corner_radius(8.0))
+        let frame = panel_frame::<()>(space(), FrameStyle::default().with_corner_radius(8.0), 1.0)
             .outlined_sides(inward_outlined_sides(Position::Top))
             .backdrop_blur(BackdropBlur::Blurred);
         let pill = Rectangle {
@@ -319,8 +324,8 @@ mod tests {
     #[test]
     fn a_bottom_panel_clears_the_outline_on_every_side_but_the_screen_edge() {
         let frame_style = FrameStyle::default();
-        let outline_width = frame_style.outline_width();
-        let frame = panel_frame::<()>(space(), frame_style)
+        let outline_width = frame_style.drawn_outline_width(1.0);
+        let frame = panel_frame::<()>(space(), frame_style, 1.0)
             .outlined_sides(inward_outlined_sides(Position::Bottom));
         assert_eq!(
             frame.outline_clearance(),

@@ -98,6 +98,7 @@ pub struct NotchedPanelRegions {
 pub struct NotchedPanel<'view, Message> {
     content: Element<'view, Message>,
     frame: FrameStyle,
+    outline_width: f32,
     corner_radius: f32,
     placement: NotchPlacement,
     row_top: f32,
@@ -118,6 +119,7 @@ pub fn notched_panel<'view, Message: 'view>(
         content: content.into(),
         corner_radius: frame.corner_radius().top_left,
         frame,
+        outline_width: 0.0,
         row_top: row.row_top(0.0),
         placement: NotchPlacement {
             side: match orientation.direction {
@@ -139,10 +141,11 @@ pub fn notched_panel<'view, Message: 'view>(
 
 impl<'view, Message: 'view> NotchedPanel<'view, Message> {
     #[must_use]
-    pub fn frame(self, frame: FrameStyle) -> Self {
+    pub fn frame(self, frame: FrameStyle, outline_width: f32) -> Self {
         Self {
             corner_radius: frame.corner_radius().top_left,
             frame,
+            outline_width,
             ..self
         }
     }

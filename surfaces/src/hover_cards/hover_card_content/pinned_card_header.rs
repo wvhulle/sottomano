@@ -1,6 +1,6 @@
 use corredo::{
     popovers::anchor_marker,
-    theming::{OUTLINE_WIDTH_PX, primary_weak_color, text_color},
+    theming::{primary_weak_color, text_color},
 };
 use iced::{
     Background, Element, Length,
@@ -46,14 +46,14 @@ impl HoverCardContent<'_> {
                 .padding(self.edge_row_padding())
                 .into();
         Some(
-            Column::with_children([header_row, Self::separator_rule(), unpin])
+            Column::with_children([header_row, self.separator_rule(), unpin])
                 .spacing(self.config.theme.spacing.item_gap)
                 .into(),
         )
     }
 
-    fn separator_rule() -> Element<'static, PopupMessage> {
-        rule::horizontal(OUTLINE_WIDTH_PX)
+    fn separator_rule(&self) -> Element<'static, PopupMessage> {
+        rule::horizontal(self.config.theme.line_widths.outlines_and_dividers)
             .style(rule::default)
             .into()
     }

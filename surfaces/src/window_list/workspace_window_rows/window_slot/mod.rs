@@ -5,7 +5,9 @@ use corredo::{
     gauges::activity_line,
     orientation::Axis,
     popovers::NestedMenuOpenTrigger,
-    theming::{background_color, background_strong_color, danger_color, warning_color},
+    theming::{
+        background_color, background_strong_color, danger_color, pill_corners, warning_color,
+    },
 };
 use iced::{
     Alignment, Element, Padding,
@@ -42,7 +44,6 @@ use crate::{
     icon_catalog::window_icons::{WindowAssets, window_icon},
     shell_theme::{
         status_look::{Activity, StatusLook},
-        stroke_metrics::{ACCENT_STROKE_PX, pill_corners},
         themed_text::resolved_font_faces,
     },
     window_list::{
@@ -170,7 +171,11 @@ impl WindowSlot<'_> {
         let config = self.slot_context.config;
         let edge = self.slot_context.edge;
         let window = self.window_entry.id;
-        let window_slot = PanelSlot::new(self.button_content(icons), self.indicator_line())
+        let window_slot = PanelSlot::new(
+            self.button_content(icons),
+            self.indicator_line(),
+            config.theme.line_widths.gauges_sliders_and_markers,
+        )
             .padded_along_panel(config.theme.spacing.item_gap);
         let window_slot = match self.progress_ticks() {
             Some(ticks) => window_slot.ticks(ticks),
@@ -182,7 +187,12 @@ impl WindowSlot<'_> {
             None => window_slot,
         };
         let glyph_slot = |icon: fn(Weight) -> Phosphor, target: WindowTarget| {
-            PanelSlot::new(self.secondary_glyph(icon), self.indicator_line()).hovered(
+            PanelSlot::new(
+                self.secondary_glyph(icon),
+                self.indicator_line(),
+                config.theme.line_widths.gauges_sliders_and_markers,
+            )
+            .hovered(
                 edge,
                 NestedMenuOpenTrigger::Hover,
                 target.into(),
@@ -280,7 +290,11 @@ impl WindowSlot<'_> {
             Axis::Horizontal,
             danger_color,
             severity * self.opacity,
-            ACCENT_STROKE_PX,
+            self.slot_context
+                .config
+                .theme
+                .line_widths
+                .gauges_sliders_and_markers,
         )
     }
 
@@ -288,7 +302,12 @@ impl WindowSlot<'_> {
         let LauncherProgress::Shown(fraction) = self.extras.progress else {
             return None;
         };
-        let thickness = ACCENT_STROKE_PX;
+        let thickness = self
+            .slot_context
+            .config
+            .theme
+            .line_widths
+            .gauges_sliders_and_markers;
         let opacity = self.opacity;
         Some(
             progress_bar(0.0..=1.0, fraction)

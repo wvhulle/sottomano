@@ -51,6 +51,7 @@ impl DesktopShell {
                 panel_frame(
                     container(workspaces.map(ShellInteraction::from)),
                     frame_style,
+                    self.config.theme.line_widths.outlines_and_dividers,
                 )
                 .outlined_sides(outlined_sides)
                 .backdrop_blur(sidebar.backdrop_blur)

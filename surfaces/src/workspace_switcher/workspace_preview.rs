@@ -1,9 +1,10 @@
+use corredo::theming::thin_outline;
 use corredo::theming::{
     background_color, background_strong_color, background_weak_color, danger_color, primary_color,
     secondary_text_color, text_color,
 };
 use iced::{
-    Border, Color, Element, Padding, Shadow, Theme, Vector,
+    Color, Element, Padding, Shadow, Theme, Vector,
     alignment::Vertical,
     border::Radius,
     widget::{Column, Row as RowWidget, Stack, button, button::Status, container, text::Wrapping},
@@ -25,7 +26,6 @@ use crate::{
         favicons::Favicons,
         window_icons::{WindowAssets, window_icon},
     },
-    shell_theme::stroke_metrics::OUTLINE_WIDTH_PX,
     window_list::window_title::WindowTitle,
 };
 
@@ -143,6 +143,7 @@ impl<'view> WorkspaceSchematic<'view> {
             WindowTiling::Tiled => TileLayer::Tiled,
         };
 
+        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
         button(content)
             .width(width)
             .height(height)
@@ -159,15 +160,15 @@ impl<'view> WorkspaceSchematic<'view> {
                 button::Style {
                     background: Some(fill.into()),
                     text_color: text_color(theme),
-                    border: Border {
-                        color: if hovered {
+                    border: thin_outline(
+                        if hovered {
                             primary_color(theme)
                         } else {
                             outline(theme)
                         },
-                        width: OUTLINE_WIDTH_PX,
-                        radius,
-                    },
+                        outline_width,
+                    )
+                    .rounded(radius),
                     shadow: floating_lift(theme, tile_layer),
                     ..button::Style::default()
                 }

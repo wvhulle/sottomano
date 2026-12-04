@@ -3,8 +3,8 @@ use iced::{
 };
 
 use crate::theming::{
-    background_color, background_strong_color, background_weak_color,
-    style_metrics::OUTLINE_WIDTH_PX, text_color,
+    background_color, background_strong_color, background_weak_color, style_metrics::thin_outline,
+    text_color,
 };
 
 const SHADOW_DROP_PER_SOFTNESS: f32 = 0.25;
@@ -87,7 +87,6 @@ pub struct FrameStyle {
     pub corner_radius_px: f32,
     pub shadow: ShadowStyle,
     pub outline: OutlineStyle,
-    pub outline_width_px: f32,
 }
 
 impl Default for FrameStyle {
@@ -98,7 +97,6 @@ impl Default for FrameStyle {
             corner_radius_px: 8.0,
             shadow: ShadowStyle::default(),
             outline: OutlineStyle::default(),
-            outline_width_px: OUTLINE_WIDTH_PX,
         }
     }
 }
@@ -121,12 +119,12 @@ impl FrameStyle {
     }
 
     #[must_use]
-    pub fn container_style(self, theme: &Theme) -> container::Style {
+    pub fn container_style(self, theme: &Theme, outline_width: f32) -> container::Style {
         container::Style::default()
             .background(self.fill_color(theme))
             .border(Border {
                 radius: self.corner_radius(),
-                ..self.outline_border(theme)
+                ..self.outline_border(theme, outline_width)
             })
             .shadow(self.drop_shadow())
             .color(text_color(theme))
@@ -142,21 +140,20 @@ impl FrameStyle {
     }
 
     #[must_use]
-    pub fn outline_border(self, theme: &Theme) -> Border {
+    pub fn outline_border(self, theme: &Theme, outline_width: f32) -> Border {
         match self.outline.tracing {
-            OutlineTracing::Drawn => Border {
-                color: background_strong_color(theme).scale_alpha(self.outline.opacity),
-                width: self.outline_width_px,
-                radius: Radius::default(),
-            },
+            OutlineTracing::Drawn => thin_outline(
+                background_strong_color(theme).scale_alpha(self.outline.opacity),
+                outline_width,
+            ),
             OutlineTracing::Omitted => Border::default(),
         }
     }
 
     #[must_use]
-    pub fn outline_width(self) -> f32 {
+    pub fn drawn_outline_width(self, outline_width: f32) -> f32 {
         match self.outline.tracing {
-            OutlineTracing::Drawn => self.outline_width_px,
+            OutlineTracing::Drawn => outline_width,
             OutlineTracing::Omitted => 0.0,
         }
     }

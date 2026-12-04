@@ -101,7 +101,10 @@ pub fn anchored_popup<'view, Message: Clone + 'view>(
             config.theme.spacing.surface_inset + config.theme.font.icon_size_px / 2.0,
         )
         .morph_duration(morph.duration)
-        .frame_over(move |_| appearance.frame)
+        .frame_over(
+            move |_| appearance.frame,
+            config.theme.line_widths.outlines_and_dividers,
+        )
         .outside_press(outside_press)
         .identified_by(morph.shown);
     translated_regions(popup, move |regions: &PopupRegions, operation| {
@@ -199,7 +202,10 @@ mod tests {
             ORIENTATION,
             NotchRowAnchor::FromPrimaryTop(0.0),
         )
-        .frame(appearance.frame)
+        .frame(
+            appearance.frame,
+            config.theme.line_widths.outlines_and_dividers,
+        )
         .row_height(config.desktop_panels.height)
         .gap_to_parent(config.theme.spacing.item_gap)
         .into();

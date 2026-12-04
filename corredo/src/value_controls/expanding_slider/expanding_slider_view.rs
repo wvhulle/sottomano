@@ -141,9 +141,12 @@ fn slider_element<'view, Message: Clone + 'view>(
 ) -> Element<'view, Message> {
     let released = on_message(SliderGesture::Release);
     let dragged = Rc::clone(&on_message);
-    inline_slider(range, position.shown, move |value| {
-        dragged(SliderGesture::Drag(value))
-    })
+    inline_slider(
+        range,
+        position.shown,
+        move |value| dragged(SliderGesture::Drag(value)),
+        look.stroke_width_px,
+    )
     .icon_size(look.icon_size_px)
     .lagging_behind(position.source_lag)
     .step(position.step)
