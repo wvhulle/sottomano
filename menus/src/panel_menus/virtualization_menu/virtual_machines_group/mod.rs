@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     qemu_virtual_machines::libvirt_domain_shutdown::{
@@ -175,7 +175,7 @@ impl VirtualMachinesGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::VirtualMachines.title(),
                 group_glyph.into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

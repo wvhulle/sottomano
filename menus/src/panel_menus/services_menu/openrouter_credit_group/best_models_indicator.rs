@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         amount_text::spend_text,
         localized_quantities::{DisplayUnit, Quantity},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -53,7 +53,7 @@ pub(crate) fn best_models_indicator(rankings: &OpenRouterModelRankings) -> Group
     GroupIndicator::glyph_only(
         OpenRouterModelRankings::NAME,
         Phosphor::Ranking(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

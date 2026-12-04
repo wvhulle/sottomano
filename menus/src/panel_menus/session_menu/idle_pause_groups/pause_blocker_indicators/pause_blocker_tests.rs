@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
+use sottomano_surfaces::shell_theme::status_look::{Activity, StatusLook};
 use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction,
     inhibit_reason_text::InhibitReason,
@@ -146,8 +146,8 @@ fn a_sleep_lock_raises_standby_but_only_lists_under_hibernate() {
     let rising: Vec<IdleAction> = blockers
         .iter()
         .filter(|blocker| {
-            blocker.display_state()
-                == IndicatorState {
+            blocker.status_look()
+                == StatusLook {
                     activity: Activity::On,
                     severity: Severity::Critical,
                 }

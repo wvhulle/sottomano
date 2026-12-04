@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuClockSpeed, GpuClocks, GpuFanDuty, GpuPerformanceState, GpuThrottleReason, PciBusId,
@@ -40,7 +40,7 @@ impl GpuClockLabel {
         GroupIndicator::glyph_only(
             "GPU clock",
             Phosphor::WaveSine(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

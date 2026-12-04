@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource, voice_dictation_input::notulist_dbus_pipeline_activity::NotulistPipeline,
@@ -49,11 +49,11 @@ pub(crate) const NOTULIST_PIPELINE_FALLBACK_GLYPH: IconGlyph =
 
 pub fn notulist_pipeline_indicator(pipeline: &NotulistPipeline) -> GroupIndicator<'_> {
     let state = match pipeline.activity.stage {
-        PipelineStage::Idle => IndicatorState {
+        PipelineStage::Idle => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
-        PipelineStage::Capturing => IndicatorState {
+        PipelineStage::Capturing => StatusLook {
             activity: Activity::On,
             severity: Severity::Good,
         },
@@ -62,7 +62,7 @@ pub fn notulist_pipeline_indicator(pipeline: &NotulistPipeline) -> GroupIndicato
         | PipelineStage::Decoding
         | PipelineStage::Filtering
         | PipelineStage::Reconciling
-        | PipelineStage::CleaningText => IndicatorState {
+        | PipelineStage::CleaningText => StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal,
         },

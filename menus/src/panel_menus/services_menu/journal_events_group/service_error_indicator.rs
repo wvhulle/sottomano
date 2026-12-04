@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -67,8 +67,8 @@ pub(super) fn live_service_errors(entries: &[ServiceErrorEntry], now: SystemTime
     unexpired_events(entries, now).collect()
 }
 
-pub(super) fn service_errors_state(errors: &ServiceErrors) -> IndicatorState {
-    IndicatorState {
+pub(super) fn service_errors_state(errors: &ServiceErrors) -> StatusLook {
+    StatusLook {
         activity: Activity::On,
         severity: errors
             .by_unit_oldest_first

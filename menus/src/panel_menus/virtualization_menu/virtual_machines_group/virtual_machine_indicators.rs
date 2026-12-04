@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::qemu_virtual_machines::{
     qemu_command_line_arguments::{ForwardedGuestPort, NixosSystemClosure, QmpSocketAccess},
@@ -131,7 +131,7 @@ impl<'view> InactiveDomainIndicator<'view> {
         GroupIndicator::glyph_only(
             self.domain_name.to_owned(),
             Phosphor::DesktopTower(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -175,15 +175,15 @@ impl<'view> VirtualMachineIndicator<'view> {
             None => ReadoutLabel::Unlabeled,
         };
         let state = match machine.run_state {
-            GuestRunState::Running | GuestRunState::Unreported => IndicatorState {
+            GuestRunState::Running | GuestRunState::Unreported => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            GuestRunState::Paused => IndicatorState {
+            GuestRunState::Paused => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
-            GuestRunState::ShuttingDown => IndicatorState {
+            GuestRunState::ShuttingDown => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },

@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::cpu_memory_compute::{
     cpu_clock_frequency::{ClockLimitKind, CpuClock},
@@ -125,7 +125,7 @@ impl<'view> ClockLimitCauses<'view> {
         GroupIndicator::glyph_only(
             "CPU clock limits",
             Phosphor::Gauge(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: self.severity(),
             },

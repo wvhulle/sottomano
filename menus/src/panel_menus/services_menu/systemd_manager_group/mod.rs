@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     hover_cards::IndicatorKey,
     indicator_group_identity::IndicatorGroupIdentity,
     notification_toasts::ongoing_toast::OngoingKey,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::systemd_units_journal::systemd_unit_restarts::restart_failed_unit;
 use sottomano_system_readings::{
@@ -216,13 +216,13 @@ impl SystemdManagerGroup {
 }
 
 impl SystemdManagerGroup {
-    fn state(&self) -> IndicatorState {
+    fn state(&self) -> StatusLook {
         match self.boot.get() {
-            None => IndicatorState {
+            None => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            Some(_) => IndicatorState {
+            Some(_) => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

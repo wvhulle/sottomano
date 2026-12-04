@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     gamepad_controller_input::{
@@ -57,7 +57,7 @@ impl SteamRadioIndicator {
         GroupIndicator::glyph_only(
             "Controller radio",
             glyph.into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

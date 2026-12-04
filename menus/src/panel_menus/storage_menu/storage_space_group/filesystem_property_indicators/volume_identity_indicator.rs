@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::{
     mounted_filesystem_usage::FilesystemUsage, udev_volume_identity::VolumePropertyKind,
@@ -47,7 +47,7 @@ impl<'view> VolumeIdentityIndicator<'view> {
         GroupIndicator::glyph_only(
             "Volume",
             Phosphor::IdentificationCard(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::systemd_units_journal::{
     SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_kernel_errors::KernelEntry,
@@ -70,7 +70,7 @@ impl JournalScopeGroup {
             GroupIndicator::glyph_only(
                 self.family().title(),
                 self.icon(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

@@ -3,7 +3,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, ChargeStatus,
@@ -62,9 +62,9 @@ impl ChargerConnection {
     }
 
     #[must_use]
-    pub fn indicator_state(self, unplugged_state: IndicatorState) -> IndicatorState {
+    pub fn status_look(self, unplugged_state: StatusLook) -> StatusLook {
         if self.feeds_from_charger() {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Good,
             }
@@ -121,31 +121,31 @@ mod tests {
     #[test]
     fn plugged_in_battery_is_good() {
         assert_eq!(
-            ChargerConnection::Charging.indicator_state(IndicatorState {
+            ChargerConnection::Charging.status_look(StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical
             }),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Good
             }
         );
         assert_eq!(
-            ChargerConnection::PluggedIdle.indicator_state(IndicatorState {
+            ChargerConnection::PluggedIdle.status_look(StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal
             }),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Good
             }
         );
         assert_eq!(
-            ChargerConnection::Unplugged.indicator_state(IndicatorState {
+            ChargerConnection::Unplugged.status_look(StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }

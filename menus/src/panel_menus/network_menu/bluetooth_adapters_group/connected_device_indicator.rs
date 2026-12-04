@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     battery_power_profiles::upower_battery_state::ChargeStatus,
@@ -187,19 +187,19 @@ impl<'view> ConnectedDeviceIndicator<'view> {
     pub fn indicator(self) -> GroupIndicator<'view> {
         let state =
             if self.battery_drain_to(CRITICAL_BATTERY_PERCENT) == BatteryDrain::BelowThreshold {
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Critical,
                 }
             } else if self.battery_drain_to(LOW_BATTERY_PERCENT) == BatteryDrain::BelowThreshold
                 || self.connection_stability() == ConnectionStability::Unstable
             {
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Warning,
                 }
             } else {
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 }

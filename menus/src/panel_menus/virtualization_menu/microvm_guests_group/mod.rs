@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     microvm_guests::press_guest_power_button, sink_write_errors::GuestPowerError,
@@ -245,7 +245,7 @@ impl MicrovmGuestsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::MicrovmGuests.title(),
                 microvm_glyph(),
-                self.shown_state(),
+                self.shown_status_look(),
             ),
             &self.expansion,
             MicrovmGuestsInteraction::Expansion,
@@ -353,18 +353,18 @@ impl MicrovmGuestsGroup {
 }
 
 impl MicrovmGuestsGroup {
-    fn shown_state(&self) -> IndicatorState {
+    fn shown_status_look(&self) -> StatusLook {
         if self
             .probe
             .get()
             .is_some_and(|probe| probe.running_count > 0)
         {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             }
         } else {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             }

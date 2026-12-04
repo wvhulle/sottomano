@@ -15,7 +15,7 @@ use sottomano_surfaces::{
         ongoing_toast::{OngoingToast, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::systemd_units_journal::{
     SystemdUnitScope,
@@ -130,7 +130,7 @@ pub(super) fn slow_jobs_indicator(jobs: &SlowJobs) -> GroupIndicator<'_> {
     let base = GroupIndicator::glyph_only(
         slow_jobs_name(jobs),
         Phosphor::HourglassMedium(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         },

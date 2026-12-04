@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_durations::duration_text,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -70,7 +70,7 @@ pub(super) fn last_shutdown_indicator(
     let base = GroupIndicator::glyph_only(
         LastShutdown::NAME,
         Phosphor::Power(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: shutdown
                 .slowest_stops

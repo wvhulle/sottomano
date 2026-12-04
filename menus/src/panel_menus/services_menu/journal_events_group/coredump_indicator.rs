@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
@@ -76,8 +76,8 @@ pub(super) fn live_coredumps(entries: &[CoredumpEntry], now: SystemTime) -> Vec<
     unexpired_events(entries, now).cloned().collect()
 }
 
-pub(super) fn coredump_log_state(entries: &[CoredumpEntry]) -> IndicatorState {
-    IndicatorState {
+pub(super) fn coredump_log_state(entries: &[CoredumpEntry]) -> StatusLook {
+    StatusLook {
         activity: Activity::On,
         severity: entries
             .iter()

@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -71,7 +71,7 @@ pub fn swapped_processes_sections(swapped_processes: &SwappedProcesses) -> Vec<S
 }
 
 pub fn swap_activity_indicator(activity: &SwapActivity, locale: Locale) -> GroupIndicator<'_> {
-    let state = IndicatorState {
+    let state = StatusLook {
         activity: Activity::On,
         severity: match swap_share(activity) {
             Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => Severity::Warning,
@@ -168,7 +168,7 @@ impl MemoryBoardGroup {
 mod tests {
     use sottomano_surfaces::{
         hover_cards::keyed_record_table::KeyedTableRow,
-        shell_theme::indicator_state::{Activity, IndicatorState},
+        shell_theme::status_look::{Activity, StatusLook},
     };
     use sottomano_system_readings::cpu_memory_compute::swap_paging_activity::SwappedProcess;
 
@@ -204,8 +204,8 @@ mod tests {
         let nearly_full = swap_with(31, ByteSize::b(0));
         let nearly_full_indicator = swap_activity_indicator(&nearly_full, Locale::default());
         assert_eq!(
-            nearly_full_indicator.shown_state(),
-            IndicatorState {
+            nearly_full_indicator.shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }

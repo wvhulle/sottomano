@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     flatpak_sandboxes::stop_flatpak_instance, sink_write_errors::GuestPowerError,
@@ -88,7 +88,7 @@ impl<'view> FlatpakSandboxIndicator<'view> {
                 self.sandbox.listing.application_id, self.sandbox.listing.instance_id
             ),
             sandbox_icon(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

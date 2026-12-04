@@ -3,8 +3,8 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::{Section, SectionWidget},
     indicator_group_identity::IndicatorGroupFamily,
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
         shell_layer_appearance::LookComparison,
+        status_look::{Activity, StatusLook},
     },
 };
 use sottomano_toml_config::severity::Severity;
@@ -31,25 +31,23 @@ fn preset_group_indicator<'view>(
     preset: AppearancePreset,
     current: &ShellAppearance,
 ) -> GroupIndicator<'view> {
-    let display_state = match preset.applied_to(*current).look_comparison(current) {
-        LookComparison::Matching => IndicatorState {
+    let status_look = match preset.applied_to(*current).look_comparison(current) {
+        LookComparison::Matching => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
-        LookComparison::Differing => IndicatorState {
+        LookComparison::Differing => StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         },
     };
     GroupIndicator::composed(
         preset.name(),
-        IndicatorIcon::IconGlyph {
-            glyph: preset.icon().into(),
-            state: display_state,
-        },
+        IndicatorIcon::Glyph(preset.icon().into()),
         IndicatorValue::Nothing,
         Box::new(|_| Vec::new()),
     )
+    .with_status_look(status_look)
     .with_hover_card(Box::new(move |_| {
         vec![Section::new(
             "Description",
@@ -82,7 +80,7 @@ impl AppearancePresetsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::AppearancePresets.title(),
                 Phosphor::Palette(Weight::Regular).into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

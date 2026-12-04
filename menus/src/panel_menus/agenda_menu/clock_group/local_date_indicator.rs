@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
 use sottomano_toml_config::severity::Severity;
@@ -76,7 +76,7 @@ impl LocalDate {
         GroupIndicator::glyph_only(
             Self::NAME,
             Phosphor::CalendarBlank(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

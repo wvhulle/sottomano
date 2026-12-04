@@ -13,10 +13,10 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::{
         ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::ai_usage_spend::usage_quota::Quota;
-use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
+use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting, severity::Severity};
 
 use crate::group_indicators::{
     indicator_drawing::{
@@ -31,8 +31,6 @@ use crate::group_indicators::{
 
 #[cfg(test)]
 mod group_indicator_tests;
-#[cfg(test)]
-use sottomano_toml_config::severity::Severity;
 
 mod indicator_controls;
 mod indicator_toasts;
@@ -46,9 +44,9 @@ pub enum PanelVisibility {
     Hidden,
 }
 
-type DrawItem<'view> = Box<dyn Fn(f32) -> Element<'view, GroupEvent> + 'view>;
+type DrawItem<'view> = Box<dyn Fn() -> Element<'view, GroupEvent> + 'view>;
 type DrawControl<'view> =
-    Box<dyn Fn(f32, Clock, IndicatorPlacement) -> Element<'view, GroupEvent> + 'view>;
+    Box<dyn Fn(Clock, IndicatorPlacement) -> Element<'view, GroupEvent> + 'view>;
 
 type AdjustByScroll<'view> = Rc<dyn Fn(ScrollDelta) -> IndicatorGroupInteraction + 'view>;
 
@@ -97,14 +95,14 @@ pub enum IndicatorValue<'view> {
 }
 
 impl<'view> IndicatorValue<'view> {
-    pub fn drawn(draw: impl Fn(f32) -> Element<'view, GroupEvent> + 'view) -> Self {
+    pub fn drawn(draw: impl Fn() -> Element<'view, GroupEvent> + 'view) -> Self {
         IndicatorValue::Drawn(Box::new(draw))
     }
 
-    fn view(&self, reveal: f32) -> Option<Element<'view, GroupEvent>> {
+    fn view(&self) -> Option<Element<'view, GroupEvent>> {
         match self {
             IndicatorValue::Nothing => None,
-            IndicatorValue::Drawn(draw) => Some(draw(reveal)),
+            IndicatorValue::Drawn(draw) => Some(draw()),
         }
     }
 }
@@ -129,7 +127,7 @@ pub(crate) enum IndicatorPinning {
 pub(crate) fn indicator_toast_severity(indicator: &GroupIndicator<'_>) -> Option<Severity> {
     use sottomano_surfaces::notification_toasts::ongoing_toast::state_alert_severity;
 
-    state_alert_severity(indicator.shown_state(), &indicator.alerts.state_toast)
+    state_alert_severity(indicator.shown_status_look(), &indicator.alerts.state_toast)
 }
 
 #[cfg(test)]
@@ -137,7 +135,7 @@ pub(crate) fn named_test_indicator<'indicator>(name: &'static str) -> GroupIndic
     GroupIndicator::glyph_only(
         name,
         IconGlyph::default(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
@@ -192,9 +190,9 @@ impl<'view> GroupIndicator<'view> {
     pub fn glyph_only(
         name: impl Into<Cow<'static, str>>,
         glyph: IconGlyph,
-        state: IndicatorState,
+        state: StatusLook,
     ) -> Self {
-        Self::icon_only(name, IndicatorIcon::IconGlyph { glyph, state })
+        Self::icon_only(name, IndicatorIcon::Glyph(glyph)).with_status_look(state)
     }
 
     #[must_use]
@@ -203,6 +201,10 @@ impl<'view> GroupIndicator<'view> {
             IndicatorFace {
                 name: name.into(),
                 icon,
+                status_look: StatusLook {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
                 ordinal: IdentityOrdinal::Unnumbered,
             },
             RowValueControl::IndicatorReadout(IndicatorReadout {
@@ -218,17 +220,15 @@ impl<'view> GroupIndicator<'view> {
 
     #[must_use]
     pub fn with_headline_glyph(self, glyph: IconGlyph) -> Self {
-        let state = self.shown_state();
-        self.with_icon(IndicatorIcon::IconGlyph { glyph, state })
+        self.with_icon(IndicatorIcon::Glyph(glyph))
     }
 
     pub(crate) fn look_face(&self, activity: Activity) -> IndicatorFace {
-        let shown_state = self.face.icon.display_state();
         IndicatorFace {
-            icon: self.face.icon.clone().in_state(IndicatorState {
+            status_look: StatusLook {
                 activity,
-                ..shown_state
-            }),
+                ..self.face.status_look
+            },
             ..self.face.clone()
         }
     }
@@ -241,11 +241,10 @@ impl<'view> GroupIndicator<'view> {
     ) -> Element<'view, GroupEvent> {
         let look_face = self.look_face(activity);
         let (badge, value) = match &self.value {
-            RowValueControl::IndicatorReadout(readout) => (
-                readout.badge,
-                readout_view(config, &look_face, readout, 1.0),
-            ),
-            RowValueControl::Drawn(value) => (ReadoutBadge::Unbadged, value.view(1.0)),
+            RowValueControl::IndicatorReadout(readout) => {
+                (readout.badge, readout_view(config, &look_face, readout))
+            }
+            RowValueControl::Drawn(value) => (ReadoutBadge::Unbadged, value.view()),
             RowValueControl::Slider { .. } => (ReadoutBadge::Unbadged, None),
         };
         let hidden = 1.0 - reveal_fraction;
@@ -259,7 +258,7 @@ impl<'view> GroupIndicator<'view> {
             Some(_) | None => Row::new().into(),
         };
         Row::with_children([
-            badged_face_icon(config, &look_face, badge, activity.image_opacity()),
+            badged_face_icon(config, &look_face, badge),
             collapsing_value,
         ])
         .align_y(Alignment::Center)
@@ -381,8 +380,7 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub fn in_state(self, state: IndicatorState) -> Self {
-        let icon = self.face.icon.in_state(state);
+    pub fn with_status_look(self, state: StatusLook) -> Self {
         let change = match self.alerts.change {
             ChangeNotice::Announced { change, glyph } => ChangeNotice::Announced {
                 change,
@@ -391,7 +389,10 @@ impl<'view> GroupIndicator<'view> {
             ChangeNotice::Unannounced => ChangeNotice::Unannounced,
         };
         Self {
-            face: IndicatorFace { icon, ..self.face },
+            face: IndicatorFace {
+                status_look: state,
+                ..self.face
+            },
             alerts: IndicatorAlerts {
                 change,
                 ..self.alerts

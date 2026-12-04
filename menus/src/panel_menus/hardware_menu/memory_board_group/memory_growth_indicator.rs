@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, ToastBody},
         toast_body::definition_list,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -66,7 +66,7 @@ pub fn memory_growth_indicator(growth: &MemoryGrowth, locale: Locale) -> GroupIn
     GroupIndicator::glyph_only(
         MemoryGrowth::NAME,
         Phosphor::TrendUp(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: growth.filling_severity,
         },
@@ -158,7 +158,7 @@ impl MemoryBoardGroup {
 #[cfg(test)]
 mod tests {
     use bytesize::ByteSize;
-    use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
+    use sottomano_surfaces::shell_theme::status_look::{Activity, StatusLook};
 
     use super::*;
     use crate::group_indicators::group_indicator::indicator_toast_severity;
@@ -188,8 +188,8 @@ mod tests {
         let steady = growth_towards(MemoryUsageTrend::Steady, Severity::Normal);
         let steady_indicator = memory_growth_indicator(&steady, Locale::en_US);
         assert_eq!(
-            steady_indicator.shown_state(),
-            IndicatorState {
+            steady_indicator.shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal
             }
@@ -217,8 +217,8 @@ mod tests {
                 &growth_towards(full_within(Duration::from_secs(30)), Severity::Critical),
                 Locale::default()
             )
-            .shown_state(),
-            IndicatorState {
+            .shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical
             }
@@ -228,8 +228,8 @@ mod tests {
                 &growth_towards(full_within(Duration::from_secs(3_600)), Severity::Normal),
                 Locale::default()
             )
-            .shown_state(),
-            IndicatorState {
+            .shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal
             }

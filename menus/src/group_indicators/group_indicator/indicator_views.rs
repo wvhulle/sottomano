@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{HoverTarget, IndicatorKey, hoverable},
     indicator_group_identity::IndicatorGroupIdentity,
-    shell_theme::indicator_state::Activity,
+    shell_theme::status_look::Activity,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -42,17 +42,16 @@ impl<'view> GroupIndicator<'view> {
     pub(crate) fn view(
         &self,
         config: &Config,
-        reveal: f32,
         clock: Clock,
         hover_target: HoverTarget,
         panel_position: Position,
     ) -> Element<'view, GroupEvent> {
-        let resting_activity = self.face.icon.display_state().activity;
+        let resting_activity = self.face.status_look.activity;
         hoverable(
             NestedMenuOpenTrigger::Hover,
             panel_button(
-                self.placed_view(config, reveal, clock, resting_activity),
-                self.placed_view(config, reveal, clock, Activity::Engaged),
+                self.placed_view(config, clock, resting_activity),
+                self.placed_view(config, clock, Activity::Engaged),
                 panel_edge(panel_position),
             )
             .into(),
@@ -62,17 +61,17 @@ impl<'view> GroupIndicator<'view> {
     }
 
     pub(crate) fn menu_icon(&self, config: &Config) -> Element<'view, GroupEvent> {
-        face_icon(config, &self.face, 1.0).unwrap_or_else(|| Space::new().into())
+        face_icon(config, &self.face).unwrap_or_else(|| Space::new().into())
     }
 
     pub(crate) fn menu_value(&self, config: &Config, clock: Clock) -> Element<'view, GroupEvent> {
         let empty = || -> Element<'view, GroupEvent> { Space::new().into() };
         match &self.value {
             RowValueControl::IndicatorReadout(readout) => {
-                readout_view(config, &self.face, readout, 1.0).unwrap_or_else(empty)
+                readout_view(config, &self.face, readout).unwrap_or_else(empty)
             }
-            RowValueControl::Slider { draw, .. } => draw(1.0, clock, IndicatorPlacement::Menu),
-            RowValueControl::Drawn(value) => value.view(1.0).unwrap_or_else(empty),
+            RowValueControl::Slider { draw, .. } => draw(clock, IndicatorPlacement::Menu),
+            RowValueControl::Drawn(value) => value.view().unwrap_or_else(empty),
         }
     }
 
@@ -80,20 +79,17 @@ impl<'view> GroupIndicator<'view> {
         &self,
         config: &Config,
         switched_content: Element<'view, GroupEvent>,
-        opacity: f32,
     ) -> Element<'view, GroupEvent> {
         let power_indicator = match self.power_control {
             IndicatorPowerControl::Absent => return switched_content,
             IndicatorPowerControl::Switch(switch_position) => {
-                indicator_toggle_switch(config, switch_position, SwitchResponse::Pressable, opacity)
+                indicator_toggle_switch(config, switch_position, SwitchResponse::Pressable)
             }
             IndicatorPowerControl::InertSwitch(switch_position) => {
-                indicator_toggle_switch(config, switch_position, SwitchResponse::Inert, opacity)
+                indicator_toggle_switch(config, switch_position, SwitchResponse::Inert)
             }
             IndicatorPowerControl::StopGlyph => IconGlyph::from(Phosphor::Stop(Weight::Fill))
-                .view(config.theme.font.icon_size_px, move |theme| {
-                    secondary_text_color(theme).scale_alpha(opacity)
-                }),
+                .view(config.theme.font.icon_size_px, secondary_text_color),
         };
         row![switched_content, power_indicator]
             .spacing(config.theme.spacing.item_gap)
@@ -106,7 +102,7 @@ impl<'view> GroupIndicator<'view> {
         config: &Config,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
-        self.with_switch_indicator(config, self.menu_value(config, clock), 1.0)
+        self.with_switch_indicator(config, self.menu_value(config, clock))
     }
 
     pub(crate) fn row_emphasis(
@@ -154,28 +150,25 @@ impl<'view> GroupIndicator<'view> {
     fn placed_view(
         &self,
         config: &Config,
-        reveal: f32,
         clock: Clock,
         activity: Activity,
     ) -> Element<'view, GroupEvent> {
         let look_face = self.look_face(activity);
         let content = match &self.value {
-            RowValueControl::IndicatorReadout(readout) => self.with_switch_indicator(
-                config,
-                indicator_drawing(config, &look_face, readout, reveal),
-                reveal,
-            ),
-            RowValueControl::Slider { draw, .. } => draw(reveal, clock, IndicatorPlacement::Panel),
+            RowValueControl::IndicatorReadout(readout) => {
+                self.with_switch_indicator(config, indicator_drawing(config, &look_face, readout))
+            }
+            RowValueControl::Slider { draw, .. } => draw(clock, IndicatorPlacement::Panel),
             RowValueControl::Drawn(value) => {
                 let composed_row = Row::with_children(
-                    face_icon(config, &look_face, reveal)
+                    face_icon(config, &look_face)
                         .into_iter()
-                        .chain(value.view(reveal)),
+                        .chain(value.view()),
                 )
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into();
-                self.with_switch_indicator(config, composed_row, reveal)
+                self.with_switch_indicator(config, composed_row)
             }
         };
         let mut element = content;

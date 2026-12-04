@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::{
     GreeterProgram, LeaderName, SessionIdentity, SessionIdleness, SessionInfo,
@@ -36,7 +36,7 @@ impl<'view> LoginIndicator<'view> {
         GroupIndicator::glyph_only(
             "Login",
             Phosphor::SignIn(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

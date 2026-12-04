@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     notification_toasts::ongoing_toast::moment_text,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction,
@@ -139,20 +139,20 @@ pub(super) fn pause_title(pause: IdleAction) -> &'static str {
 }
 
 impl PauseBlocker {
-    pub(super) fn display_state(&self) -> IndicatorState {
+    pub(super) fn status_look(&self) -> StatusLook {
         match (self.action_blocking, self.cause) {
-            (IdleActionBlocking::StopsArmedAction, _) => IndicatorState {
+            (IdleActionBlocking::StopsArmedAction, _) => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical,
             },
             (
                 IdleActionBlocking::LeavesActionRunning,
                 BlockerCause::LogindIdleLock | BlockerCause::ScreenSaverHold,
-            ) => IndicatorState {
+            ) => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            (IdleActionBlocking::LeavesActionRunning, _) => IndicatorState {
+            (IdleActionBlocking::LeavesActionRunning, _) => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             },
@@ -163,7 +163,7 @@ impl PauseBlocker {
         GroupIndicator::glyph_only(
             self.holder.clone(),
             Phosphor::Warning(Weight::Regular).into(),
-            self.display_state(),
+            self.status_look(),
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(self.blocked_phrase().into_owned()),
@@ -230,7 +230,7 @@ impl ScheduledShutdownIndicator<'_> {
         GroupIndicator::glyph_only(
             name,
             Phosphor::Clock(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             },

@@ -17,7 +17,7 @@ use sottomano_surfaces::{
         weather_icons::WeatherIcon,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::screen_brightness_color::umbra_mode_writes::set_mode;
 use sottomano_system_readings::{
@@ -321,7 +321,7 @@ impl DarkModeGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::DarkMode.title(),
                 Phosphor::MoonStars(Weight::Regular).into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

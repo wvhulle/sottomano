@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     hover_cards::hover_card_body::Section,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::ci_runner_tasks::RunnerAccess;
 use sottomano_toml_config::severity::Severity;
@@ -20,7 +20,7 @@ impl<'view> CiRunnerFailureIndicator<'view> {
         GroupIndicator::glyph_only(
             self.watched.runner_label.to_owned(),
             self.watched.kind.runner_icon(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical,
             },

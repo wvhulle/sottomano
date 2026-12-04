@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -113,17 +113,17 @@ impl<'view> NspawnContainerIndicator<'view> {
         }
     }
 
-    fn state(&self) -> IndicatorState {
+    fn state(&self) -> StatusLook {
         match self.shown_activity {
-            UnitActivity::Running => IndicatorState {
+            UnitActivity::Running => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            UnitActivity::Starting | UnitActivity::Stopping => IndicatorState {
+            UnitActivity::Starting | UnitActivity::Stopping => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            UnitActivity::Stopped => IndicatorState {
+            UnitActivity::Stopped => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -325,7 +325,7 @@ impl NspawnContainersGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::NspawnContainers.title(),
                 nspawn_glyph.into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

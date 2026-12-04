@@ -271,7 +271,7 @@ impl AudioGroup {
             None => audio_content(GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Audio.title(),
                 Phosphor::Equalizer(Weight::Regular).into(),
-                self.sink_control.shown_state(),
+                self.sink_control.shown_status_look(),
             )),
         }
     }

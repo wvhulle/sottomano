@@ -55,7 +55,7 @@ fn a_pending_switch_overrides_the_listed_activity() {
     assert_eq!(row.label(), Some("stopping".to_owned()));
     assert_eq!(
         row.state(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal
         }
@@ -78,7 +78,7 @@ fn a_stopped_container_lists_only_its_state_and_unit() {
     assert_eq!(row.detail_entries(clock).len(), 2);
     assert_eq!(
         row.state(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal
         }

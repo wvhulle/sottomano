@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::Phosphor,
     hover_cards::{hover_card_body::Section, value_cells::LabeledValue},
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade,
@@ -138,7 +138,7 @@ impl PendingUpgradesGroup {
         let base = GroupIndicator::glyph_only(
             "Available upgrades",
             Phosphor::ArrowCircleUp(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

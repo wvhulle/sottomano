@@ -3,7 +3,7 @@ use corredo::press_actions::ConfirmStage;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{MouseGesture, PressAction},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::media_playback_audio::mpris_players::{
     Command, CommandOffer, Media, Status,
@@ -23,7 +23,7 @@ fn stop_indicator(media: &Media) -> Option<GroupIndicator<'_>> {
     let offers_stop =
         media.capabilities.stop == CommandOffer::Offered && media.status != Status::Stopped;
     offers_stop.then(|| {
-        let state = IndicatorState {
+        let state = StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         };
@@ -48,13 +48,12 @@ fn quit_indicator<'view>(
         GroupIndicator::composed(
             "Quit",
             IndicatorIcon::Absent,
-            IndicatorValue::drawn(move |reveal| {
+            IndicatorValue::drawn(move || {
                 lifted_to_player(
                     bus,
                     configured_confirm_button(
                         &session.quit_button,
                         config,
-                        reveal,
                         Phosphor::Power(Weight::Regular),
                         PlayerInteraction::Quit,
                         PlayerInteraction::CancelQuit,

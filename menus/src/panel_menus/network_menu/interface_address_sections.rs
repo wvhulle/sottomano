@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::{
     icmp_gateway_latency::GatewayLatencies,
@@ -60,7 +60,7 @@ impl InterfaceAddressIndicator {
         GroupIndicator::glyph_only(
             self.family.title(),
             glyph,
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -76,7 +76,7 @@ impl InterfaceDnsIndicator {
         GroupIndicator::glyph_only(
             "DNS",
             Phosphor::AddressBook(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     apptainer_containers::stop_apptainer_container, sink_write_errors::GuestPowerError,
@@ -84,7 +84,7 @@ impl<'view> ApptainerContainerIndicator<'view> {
         GroupIndicator::glyph_only(
             name,
             Phosphor::Flask(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

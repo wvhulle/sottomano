@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::icon_glyph::IconGlyph,
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::sink_write_errors::GuestPowerError;
 use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
@@ -210,11 +210,11 @@ where
                 Family::FAMILY.title(),
                 Family::group_glyph(),
                 match self.probe.get() {
-                    Some(probe) if Family::running_count(probe) > 0 => IndicatorState {
+                    Some(probe) if Family::running_count(probe) > 0 => StatusLook {
                         activity: Activity::On,
                         severity: Severity::Normal,
                     },
-                    Some(_) | None => IndicatorState {
+                    Some(_) | None => StatusLook {
                         activity: Activity::Off,
                         severity: Severity::Normal,
                     },

@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::network_connectivity::tailscale_status::{
     ExitNodeOffer, ExitOfferControl, ExitOfferSwitch, Tailnet,
@@ -41,7 +41,7 @@ impl<'view> ExitOfferIndicator<'view> {
         GroupIndicator::glyph_only(
             "Offer as exit node",
             Phosphor::Broadcast(Weight::Regular).into(),
-            IndicatorState::from(self.tailnet.exit_offer),
+            StatusLook::from(self.tailnet.exit_offer),
         )
         .with_readout(IndicatorReadout {
             label,

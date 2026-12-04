@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::weather::open_meteo_pollen::{Allergen, AllergenConcentration};
 use sottomano_toml_config::severity::Severity;
@@ -77,17 +77,17 @@ pub fn allergen_indicator(concentration: &AllergenConcentration) -> GroupIndicat
     .into();
     let thresholds = ConcentrationThresholds::recommended_for(concentration.allergen);
     let state = if concentration.grains_per_cubic_metre >= thresholds.high {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Critical,
         }
     } else if concentration.grains_per_cubic_metre >= thresholds.moderate {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         }
     } else {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         }

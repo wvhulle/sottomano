@@ -3,8 +3,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
         shell_layer_appearance::ShellLayer,
+        status_look::{Activity, StatusLook},
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -77,7 +77,7 @@ impl TooltipSettingsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::TooltipSettings.title(),
                 Phosphor::ChatCenteredText(Weight::Regular).into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

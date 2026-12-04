@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::screen_brightness_color::gammarelay_color_writes;
 use sottomano_system_readings::{
@@ -269,7 +269,7 @@ impl ColorTemperatureGroup {
             warmth_content(GroupIndicator::glyph_only(
                 IndicatorGroupFamily::ColorTemperature.title(),
                 Phosphor::ThermometerHot(Weight::Regular).into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

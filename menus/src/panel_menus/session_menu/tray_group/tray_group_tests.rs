@@ -57,7 +57,6 @@ fn an_item_needing_attention_keeps_a_finite_width_while_revealed() {
             },
             &item,
             &TrayItemWindow::NotOpen,
-            1.0,
         ),
         1.0,
         Axis::Horizontal,

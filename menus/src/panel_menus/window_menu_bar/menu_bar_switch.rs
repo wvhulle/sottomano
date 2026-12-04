@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{Section, SectionWidget},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::desktop_windows_apps::x11_window_menu_properties::X11MenuLookupError;
 use sottomano_toml_config::severity::Severity;
@@ -114,7 +114,7 @@ impl<'failure> MenuLookupFailureIndicator<'failure> {
         GroupIndicator::glyph_only(
             "Menu lookup",
             Phosphor::Warning(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical,
             },
@@ -156,11 +156,11 @@ impl WindowMenuBar {
                 IndicatorGroupFamily::WindowMenuBarSwitch.title(),
                 Phosphor::CursorClick(Weight::Regular).into(),
                 match self.lookup_failure() {
-                    Some(_) => IndicatorState {
+                    Some(_) => StatusLook {
                         activity: Activity::Off,
                         severity: Severity::Critical,
                     },
-                    None => IndicatorState {
+                    None => StatusLook {
                         activity: Activity::On,
                         severity: Severity::Normal,
                     },

@@ -1,6 +1,6 @@
 use corredo::gauges::FillGauge;
-use iced::{Element, Theme};
-use sottomano_surfaces::shell_theme::indicator_state::IndicatorStateTint;
+use iced::Element;
+use sottomano_surfaces::shell_theme::status_look::StatusLook;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{
@@ -22,17 +22,17 @@ pub fn percent_text(fraction: Ratio) -> String {
 
 pub struct Gauge {
     fill: Ratio,
-    tint: IndicatorStateTint,
+    look: StatusLook,
     height: f32,
     live: Ratio,
 }
 
 impl Gauge {
     #[must_use]
-    pub fn new(fill: Ratio, tint: IndicatorStateTint, height: f32) -> Self {
+    pub fn new(fill: Ratio, look: StatusLook, height: f32) -> Self {
         Self {
             fill,
-            tint,
+            look,
             height,
             live: fill,
         }
@@ -52,10 +52,9 @@ fn bar_reach(fill: Ratio) -> f32 {
 
 impl<'view, Message: 'view> From<Gauge> for Element<'view, Message> {
     fn from(gauge: Gauge) -> Self {
-        let tint = gauge.tint;
         FillGauge::new(
             bar_reach(gauge.fill),
-            move |theme: &Theme| tint.color(theme),
+            gauge.look.glyph_color(),
             gauge.height,
         )
         .live(bar_reach(gauge.live))

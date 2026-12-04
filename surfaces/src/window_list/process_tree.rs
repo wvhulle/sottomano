@@ -25,7 +25,7 @@ use crate::{
     hover_cards::{PopupMessage, hover_card_body::SectionWidget},
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
+        status_look::{Activity, StatusLook},
         themed_text::{column_heading, panel_text, resolved_font_faces, resolved_text_face},
     },
     window_list::{OutputWindowsInteraction, workspace_window_rows::WindowListInteraction},
@@ -108,17 +108,14 @@ impl Listing {
     }
 }
 
-fn severity_tint(
-    level: Severity,
-    calm: fn(&Theme) -> Color,
-) -> impl Fn(&Theme) -> Color + Copy + 'static {
-    move |theme| match level {
-        Severity::Quiet | Severity::Normal => calm(theme),
-        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => IndicatorState {
+fn severity_tint(level: Severity, calm: fn(&Theme) -> Color) -> fn(&Theme) -> Color {
+    match level {
+        Severity::Quiet | Severity::Normal => calm,
+        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => StatusLook {
             activity: Activity::On,
             severity,
         }
-        .color(theme),
+        .glyph_color(),
     }
 }
 

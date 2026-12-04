@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_durations::duration_text,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     ai_usage_spend::usage_quota::Quota,
@@ -179,7 +179,7 @@ impl DailyTotalsGauge {
             None => ReadoutGauge::Ungauged,
         };
         let quotas = self.quotas();
-        let state = IndicatorState {
+        let state = StatusLook {
             activity: Activity::On,
             severity: Quota::worst_severity(&quotas).unwrap_or_default(),
         };

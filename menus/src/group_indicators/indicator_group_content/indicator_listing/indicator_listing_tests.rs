@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -11,7 +11,7 @@ fn named_indicator(indicator_name: &str) -> GroupIndicator<'static> {
     GroupIndicator::glyph_only(
         indicator_name.to_owned(),
         IconGlyph::default(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

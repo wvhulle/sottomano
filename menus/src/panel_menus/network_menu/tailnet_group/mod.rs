@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     },
     hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::network_connectivity::tailscale_cli_switches::{
     open_admin, switch_exit_offer, switch_exit_routing, switch_tailscale,
@@ -305,7 +305,7 @@ impl TailnetGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Tailnet.title(),
                 SimpleIcon::Tailscale.into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

@@ -3,7 +3,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::screen_brightness_color::clight_calibration_writes;
 use sottomano_system_readings::{
@@ -26,14 +26,14 @@ pub fn auto_brightness_indicator(brightness: &AutoBrightness) -> GroupIndicator<
     let (glyph, state): (IconGlyph, _) = match brightness.calibration {
         BrightnessCalibration::FromWebcam => (
             Phosphor::Eye(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
         ),
         BrightnessCalibration::Fixed => (
             Phosphor::EyeSlash(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },

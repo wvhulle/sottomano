@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -150,7 +150,7 @@ pub(super) fn boot_timeline_indicator(
     let base = GroupIndicator::glyph_only(
         BootTimeline::NAME,
         Phosphor::RocketLaunch(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: match &timeline.startup_comparison {
                 PreviousBootComparison::Compared(comparison) => comparison.os_startup.severity,
@@ -179,7 +179,7 @@ impl<'view> StartupUnits<'view> {
             .expect("fewer than usize::MAX units are slow to start")
     }
 
-    fn state(&self) -> IndicatorState {
+    fn state(&self) -> StatusLook {
         let slowest_severity = |ranked: &RankedActivations| -> Severity {
             ranked
                 .slowest_first
@@ -189,7 +189,7 @@ impl<'view> StartupUnits<'view> {
                 .unwrap_or_default()
         };
         let system_severity = slowest_severity(&self.timeline.system_startup.slowest_units);
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: match &self.timeline.user_startup {
                 UserStartupProgress::Finished(user) => {

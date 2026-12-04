@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{HoverTarget, PanelPinOrigin, hoverable},
     indicator_group_identity::IndicatorGroupIdentity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
@@ -56,7 +56,7 @@ impl<'view> IndicatorGroupContent<'view> {
         let handle_target = handle_hover_target(panel_pin, &group_identity);
         let expansion_event = move |message| GroupEvent::Interaction(on_expansion(message));
         let toggle = expansion_event(IndicatorGroupExpansionMessage::Toggle);
-        let resting_activity = headline_indicator.face.icon.display_state().activity;
+        let resting_activity = headline_indicator.face.status_look.activity;
         let expansion_state = expansion.state;
         let expansion_duration = config.indicator_group_layout.expansion_duration;
         expand_transition(expansion_state, expansion_duration, move |reveal| {
@@ -94,7 +94,6 @@ impl<'view> IndicatorGroupContent<'view> {
                             config,
                             &group_identity,
                             listing.iter(),
-                            reveal,
                             clock,
                             panel_position,
                         ),
@@ -114,7 +113,7 @@ impl<'view> IndicatorGroupContent<'view> {
             panel_pin,
             ..
         } = self;
-        let dimmed_headline = headline_indicator.in_state(IndicatorState {
+        let dimmed_headline = headline_indicator.with_status_look(StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         });
@@ -158,14 +157,12 @@ fn indicators_row<'rows, 'view: 'rows>(
     config: &Config,
     group_identity: &IndicatorGroupIdentity,
     rows: impl IntoIterator<Item = &'rows GroupIndicator<'view>>,
-    reveal: f32,
     clock: Clock,
     panel_position: Position,
 ) -> Element<'view, GroupEvent> {
     Row::with_children(rows.into_iter().map(|indicator| {
         indicator.view(
             config,
-            reveal,
             clock,
             HoverTarget::Indicator(indicator.indicator_key(group_identity)),
             panel_position,

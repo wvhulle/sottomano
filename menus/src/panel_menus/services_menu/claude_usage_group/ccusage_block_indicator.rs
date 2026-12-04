@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -34,7 +34,7 @@ pub fn claude_ccusage_block_indicator(block: &ClaudeCcusageBlock) -> GroupIndica
     let (label, state, panel_visibility) = match block {
         ClaudeCcusageBlock::Active(active) => (
             ReadoutLabel::Labeled(format!("{} block", spend_text(&active.cost))),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: level_from_cost(&active.cost),
             },
@@ -42,7 +42,7 @@ pub fn claude_ccusage_block_indicator(block: &ClaudeCcusageBlock) -> GroupIndica
         ),
         ClaudeCcusageBlock::NoActiveBlock => (
             ReadoutLabel::Unlabeled,
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

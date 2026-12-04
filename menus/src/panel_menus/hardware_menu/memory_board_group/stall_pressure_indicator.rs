@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -55,7 +55,7 @@ pub fn memory_stall_indicator(
     pressure: &MemoryStallPressure,
     locale: Locale,
 ) -> GroupIndicator<'_> {
-    let state = IndicatorState {
+    let state = StatusLook {
         activity: Activity::On,
         severity: match pressure.some.last_minute.get::<percent>() {
             stalled if stalled >= STALL_CRITICAL_PERCENT => Severity::Critical,
@@ -122,7 +122,7 @@ impl MemoryBoardGroup {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
+    use sottomano_surfaces::shell_theme::status_look::{Activity, StatusLook};
     use uom::si::f64::Ratio;
 
     use super::*;
@@ -143,22 +143,22 @@ mod tests {
     #[test]
     fn sustained_stalls_set_the_state() {
         assert_eq!(
-            memory_stall_indicator(&stalled_for(7.0), Locale::default()).shown_state(),
-            IndicatorState {
+            memory_stall_indicator(&stalled_for(7.0), Locale::default()).shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal
             }
         );
         assert_eq!(
-            memory_stall_indicator(&stalled_for(25.0), Locale::default()).shown_state(),
-            IndicatorState {
+            memory_stall_indicator(&stalled_for(25.0), Locale::default()).shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }
         );
         assert_eq!(
-            memory_stall_indicator(&stalled_for(50.0), Locale::default()).shown_state(),
-            IndicatorState {
+            memory_stall_indicator(&stalled_for(50.0), Locale::default()).shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical
             }

@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     },
     icon_catalog::icon_handle::IconHandle,
     shell_theme::{
-        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
+        status_look::{Activity, StatusLook},
         themed_text::{panel_text, resolved_font_faces},
     },
 };
@@ -23,60 +23,34 @@ use crate::group_indicators::gauge::Gauge;
 
 pub(crate) fn state_glyph_view<'view, Message: 'view>(
     glyph: IconGlyph,
-    state: IndicatorState,
+    look: StatusLook,
     config: &Config,
-    opacity: f32,
 ) -> Element<'view, Message> {
-    let tint = IndicatorStateTint { state, opacity };
     glyph
-        .with_weight(state.weight())
-        .view(config.theme.font.icon_size_px, move |theme| {
-            tint.color(theme)
-        })
+        .with_weight(look.weight())
+        .view(config.theme.font.icon_size_px, look.glyph_color())
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum IndicatorIcon {
-    IconGlyph {
-        glyph: IconGlyph,
-        state: IndicatorState,
-    },
+    Glyph(IconGlyph),
     Image(IconHandle),
     Absent,
 }
 
 impl IndicatorIcon {
-    #[must_use]
-    pub fn display_state(&self) -> IndicatorState {
-        match self {
-            IndicatorIcon::IconGlyph { state, .. } => *state,
-            IndicatorIcon::Image(_) | IndicatorIcon::Absent => IndicatorState {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        }
-    }
-
     pub(crate) fn view<'view, Message: 'view>(
         &self,
         config: &Config,
-        opacity: f32,
+        look: StatusLook,
     ) -> Option<Element<'view, Message>> {
-        let side = config.theme.font.icon_size_px;
         match self {
-            IndicatorIcon::IconGlyph { glyph, state } => {
-                Some(state_glyph_view(*glyph, *state, config, opacity))
-            }
-            IndicatorIcon::Image(handle) => Some(handle.view(side, opacity)),
+            IndicatorIcon::Glyph(glyph) => Some(state_glyph_view(*glyph, look, config)),
+            IndicatorIcon::Image(handle) => Some(handle.view(
+                config.theme.font.icon_size_px,
+                look.activity.image_opacity(),
+            )),
             IndicatorIcon::Absent => None,
-        }
-    }
-
-    #[must_use]
-    pub fn in_state(self, state: IndicatorState) -> Self {
-        match self {
-            IndicatorIcon::IconGlyph { glyph, .. } => IndicatorIcon::IconGlyph { glyph, state },
-            unchanged_icon @ (IndicatorIcon::Image(_) | IndicatorIcon::Absent) => unchanged_icon,
         }
     }
 }
@@ -91,16 +65,8 @@ pub enum IdentityOrdinal {
 pub struct IndicatorFace {
     pub name: Cow<'static, str>,
     pub icon: IndicatorIcon,
+    pub status_look: StatusLook,
     pub ordinal: IdentityOrdinal,
-}
-
-impl IndicatorFace {
-    fn tint(&self, opacity: f32) -> IndicatorStateTint {
-        IndicatorStateTint {
-            state: self.icon.display_state(),
-            opacity,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -138,69 +104,55 @@ pub fn indicator_drawing<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     readout: &IndicatorReadout,
-    opacity: f32,
 ) -> Element<'view, Message> {
-    composed_indicator(
-        config,
-        face,
-        readout,
-        opacity,
-        ReadoutPreference::GaugeFirst,
-    )
+    composed_indicator(config, face, readout, ReadoutPreference::GaugeFirst)
 }
 
 pub fn labeled_indicator<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     readout: &IndicatorReadout,
-    opacity: f32,
 ) -> Element<'view, Message> {
-    composed_indicator(config, face, readout, opacity, ReadoutPreference::LabelOnly)
+    composed_indicator(config, face, readout, ReadoutPreference::LabelOnly)
 }
 
 fn composed_indicator<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     readout: &IndicatorReadout,
-    opacity: f32,
     preference: ReadoutPreference,
 ) -> Element<'view, Message> {
-    let tint = face.tint(opacity);
-    let icon = face_icon(config, face, opacity).unwrap_or_else(|| Row::new().into());
-    let sample = match preferred_value(config, face, readout, tint, preference) {
+    let icon = face_icon(config, face).unwrap_or_else(|| Row::new().into());
+    let sample = match preferred_value(config, face, readout, preference) {
         Some(value) => row![icon, value]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .into(),
         None => icon,
     };
-    if let IndicatorState {
+    if let StatusLook {
         activity: Activity::Off,
         severity: Severity::Critical,
-    } = face.icon.display_state()
+    } = face.status_look
     {
         return sample;
     }
-    badged(config, sample, readout.badge, tint)
+    badged(config, sample, readout.badge, face.status_look)
 }
 
 pub fn face_icon<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
-    opacity: f32,
 ) -> Option<Element<'view, Message>> {
-    let icon = face.icon.view(config, opacity)?;
+    let icon = face.icon.view(config, face.status_look)?;
     Some(match face.ordinal {
         IdentityOrdinal::Numbered(ordinal) => superscripted(
             config,
             icon,
             ordinal.to_string(),
-            IndicatorStateTint {
-                state: IndicatorState {
-                    activity: Activity::Off,
-                    severity: Severity::Normal,
-                },
-                opacity,
+            StatusLook {
+                activity: Activity::Off,
+                severity: Severity::Normal,
             },
         ),
         IdentityOrdinal::Unnumbered => icon,
@@ -211,14 +163,9 @@ pub(crate) fn badged_face_icon<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     badge: ReadoutBadge,
-    image_opacity: f32,
 ) -> Element<'view, Message> {
-    let icon_opacity = match face.icon {
-        IndicatorIcon::Image(_) => image_opacity,
-        IndicatorIcon::IconGlyph { .. } | IndicatorIcon::Absent => 1.0,
-    };
-    let icon = face_icon(config, face, icon_opacity).unwrap_or_else(|| Row::new().into());
-    badged(config, icon, badge, face.tint(1.0))
+    let icon = face_icon(config, face).unwrap_or_else(|| Row::new().into());
+    badged(config, icon, badge, face.status_look)
 }
 
 #[must_use]
@@ -226,41 +173,34 @@ pub fn readout_view<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     readout: &IndicatorReadout,
-    opacity: f32,
 ) -> Option<Element<'view, Message>> {
-    preferred_value(
-        config,
-        face,
-        readout,
-        face.tint(opacity),
-        ReadoutPreference::GaugeFirst,
-    )
+    preferred_value(config, face, readout, ReadoutPreference::GaugeFirst)
 }
 
 fn preferred_value<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     readout: &IndicatorReadout,
-    tint: IndicatorStateTint,
     preference: ReadoutPreference,
 ) -> Option<Element<'view, Message>> {
-    if let IndicatorState {
+    let look = face.status_look;
+    if let StatusLook {
         activity: Activity::Off,
         severity: Severity::Critical,
-    } = face.icon.display_state()
+    } = look
     {
-        return Some(failure_marker(config, tint));
+        return Some(failure_marker(config, look));
     }
     match preference {
         ReadoutPreference::GaugeFirst => match readout.gauge {
             ReadoutGauge::Gauged { fill, live } => Some(
-                Gauge::new(fill, tint, config.theme.font.icon_size_px)
+                Gauge::new(fill, look, config.theme.font.icon_size_px)
                     .live(live)
                     .into(),
             ),
-            ReadoutGauge::Ungauged => label_text(config, face, &readout.label, tint),
+            ReadoutGauge::Ungauged => label_text(config, face, &readout.label),
         },
-        ReadoutPreference::LabelOnly => label_text(config, face, &readout.label, tint),
+        ReadoutPreference::LabelOnly => label_text(config, face, &readout.label),
     }
 }
 
@@ -268,7 +208,6 @@ fn label_text<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     label: &ReadoutLabel,
-    tint: IndicatorStateTint,
 ) -> Option<Element<'view, Message>> {
     let ReadoutLabel::Labeled(label) = label else {
         return None;
@@ -280,7 +219,7 @@ fn label_text<'view, Message: 'view>(
     Some(
         steady_width_text(
             shape,
-            panel_text(&config.theme.font, label.clone()).style(tint.text_style()),
+            panel_text(&config.theme.font, label.clone()).style(face.status_look.text_style()),
         )
         .into(),
     )
@@ -288,22 +227,20 @@ fn label_text<'view, Message: 'view>(
 
 fn failure_marker<'view, Message: 'view>(
     config: &Config,
-    tint: IndicatorStateTint,
+    look: StatusLook,
 ) -> Element<'view, Message> {
     IconGlyph::from(Phosphor::Warning(Weight::Thin))
-        .view(config.theme.font.icon_size_px, move |theme| {
-            tint.color(theme)
-        })
+        .view(config.theme.font.icon_size_px, look.glyph_color())
 }
 
 fn badged<'view, Message: 'view>(
     config: &Config,
     sample: Element<'view, Message>,
     badge: ReadoutBadge,
-    tint: IndicatorStateTint,
+    look: StatusLook,
 ) -> Element<'view, Message> {
     match badge {
-        ReadoutBadge::Counted(count) => superscripted(config, sample, count.to_string(), tint),
+        ReadoutBadge::Counted(count) => superscripted(config, sample, count.to_string(), look),
         ReadoutBadge::Unbadged => sample,
     }
 }
@@ -312,12 +249,12 @@ fn superscripted<'view, Message: 'view>(
     config: &Config,
     marked: Element<'view, Message>,
     digits: String,
-    tint: IndicatorStateTint,
+    look: StatusLook,
 ) -> Element<'view, Message> {
     let superscript = text(digits)
         .size(config.theme.font.small_text_size_px)
         .font(resolved_font_faces(&config.theme.font).regular)
-        .style(tint.text_style());
+        .style(look.text_style());
     Row::with_children([marked, superscript.into()])
         .align_y(Alignment::Start)
         .into()

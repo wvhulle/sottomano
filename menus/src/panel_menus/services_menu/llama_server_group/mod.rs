@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         hover_fetched_snapshot::{HoverFetchedSnapshot, SnapshotFetchStage},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -254,7 +254,7 @@ impl LlamaServerGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::LlamaServer.title(),
                 Phosphor::Robot(Weight::Regular).into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

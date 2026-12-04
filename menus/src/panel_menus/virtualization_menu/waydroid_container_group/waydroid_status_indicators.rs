@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     container_run_state::ContainerRunState,
@@ -101,11 +101,11 @@ impl<'view> WaydroidSessionIndicator<'view> {
             WaydroidState::ContainerOnly | WaydroidState::Absent => "no session".to_owned(),
         };
         let state = match self.state {
-            WaydroidState::Session { .. } => IndicatorState {
+            WaydroidState::Session { .. } => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            WaydroidState::ContainerOnly | WaydroidState::Absent => IndicatorState {
+            WaydroidState::ContainerOnly | WaydroidState::Absent => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },

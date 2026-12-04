@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -63,12 +63,12 @@ pub(crate) fn disk_transfer_indicator(transfer: &DiskTransfer) -> GroupIndicator
         DiskTransferDirection::Write => "Disk writes",
     };
     let state = if transfer.rate <= background_rate() {
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         }
     } else {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         }
@@ -83,7 +83,7 @@ pub(crate) fn disk_activity_indicator(activity: &DiskActivity) -> GroupIndicator
     GroupIndicator::glyph_only(
         DiskActivity::NAME,
         transfer_icon(&activity.read),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

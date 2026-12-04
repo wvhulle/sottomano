@@ -239,8 +239,8 @@ fn a_model_without_radar_names_the_type_only_while_wet() {
         IconGlyph::from(Phosphor::DropSlash(Weight::Regular))
     );
     assert_eq!(
-        clear_forecast.display_state(clock),
-        IndicatorState {
+        clear_forecast.status_look(clock),
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal
         }

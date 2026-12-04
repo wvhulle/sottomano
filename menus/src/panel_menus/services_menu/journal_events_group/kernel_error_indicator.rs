@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
@@ -82,8 +82,8 @@ pub(super) fn live_kernel_occurrences(
     KernelOccurrence::merged_oldest_first(unexpired_events(entries, now))
 }
 
-pub(super) fn kernel_log_state(occurrences: &[KernelOccurrence]) -> IndicatorState {
-    IndicatorState {
+pub(super) fn kernel_log_state(occurrences: &[KernelOccurrence]) -> StatusLook {
+    StatusLook {
         activity: Activity::On,
         severity: occurrences
             .iter()

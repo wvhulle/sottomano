@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     },
     hover_cards::hover_card_body::Section,
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError,
@@ -197,7 +197,7 @@ impl WaydroidContainerGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::WaydroidContainer.title(),
                 IconGlyph::SimpleIcon(SimpleIcon::Android),
-                self.shown_state(),
+                self.shown_status_look(),
             ),
             &self.expansion,
             WaydroidContainerInteraction::Expansion,
@@ -276,18 +276,18 @@ impl WaydroidContainerGroup {
 }
 
 impl WaydroidContainerGroup {
-    fn shown_state(&self) -> IndicatorState {
+    fn shown_status_look(&self) -> StatusLook {
         if self
             .probe
             .get()
             .is_some_and(|probe| probe.container_availability == Availability::Available)
         {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             }
         } else {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             }

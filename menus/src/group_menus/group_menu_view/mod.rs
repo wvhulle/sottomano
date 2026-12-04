@@ -18,8 +18,8 @@ use sottomano_surfaces::{
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     indicator_group_identity::IndicatorGroupIdentity,
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
         shell_layer_appearance::LayerAppearance,
+        status_look::{Activity, StatusLook},
     },
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
@@ -201,11 +201,11 @@ impl<'view> GroupMenuView<'view> {
         let topic = self.messenger.topic;
         let handle_badge = &self.handle_badge;
         let handle_look = |activity: Activity| -> Element<'view, GroupEvent> {
-            let state = IndicatorState {
+            let state = StatusLook {
                 activity,
                 severity: highest_alert_severity,
             };
-            let topic_glyph = state_glyph_view(IconGlyph::from(topic.glyph()), state, config, 1.0);
+            let topic_glyph = state_glyph_view(IconGlyph::from(topic.glyph()), state, config);
             match handle_badge {
                 MenuHandleBadge::Unbadged => topic_glyph,
                 MenuHandleBadge::ImageBadged(badge_image) => row![
@@ -219,7 +219,7 @@ impl<'view> GroupMenuView<'view> {
                     topic_glyph,
                     IconGlyph::from(*badge_glyph)
                         .with_weight(state.weight())
-                        .view(icon_size * BADGE_SCALE, move |theme| state.color(theme))
+                        .view(icon_size * BADGE_SCALE, state.glyph_color())
                 ]
                 .align_y(Alignment::End)
                 .into(),

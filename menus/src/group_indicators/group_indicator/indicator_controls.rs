@@ -3,8 +3,9 @@ use std::{borrow::Cow, rc::Rc};
 use sottomano_surfaces::{
     hover_cards::{MouseGesture, PressAction},
     notification_toasts::ongoing_toast::IndicatorAlerts,
+    shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     DescribeCard, GroupIndicator, HoverFetch, IndicatorPinning, IndicatorPlacement,
@@ -42,12 +43,10 @@ impl<'view> GroupIndicator<'view> {
                 adjust_by_scroll: Rc::new(move |delta| {
                     scrolled_control(ControlMessage::Scroll(delta)).into()
                 }),
-                draw: Box::new(move |reveal, _, placement| {
+                draw: Box::new(move |_, placement| {
                     let on_control = Rc::clone(&on_control);
                     let slider_view = match placement {
-                        IndicatorPlacement::Panel => {
-                            slider.view(config, shown_indicator.clone(), reveal)
-                        }
+                        IndicatorPlacement::Panel => slider.view(config, shown_indicator.clone()),
                         IndicatorPlacement::Menu => slider.menu_view(config),
                     };
                     slider_view
@@ -75,6 +74,10 @@ impl<'view> GroupIndicator<'view> {
             IndicatorFace {
                 name: name.into(),
                 icon,
+                status_look: StatusLook {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
                 ordinal: IdentityOrdinal::Unnumbered,
             },
             RowValueControl::Drawn(value),

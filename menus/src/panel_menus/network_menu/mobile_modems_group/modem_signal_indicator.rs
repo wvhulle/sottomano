@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::{
     modem_manager_mobile::{
@@ -40,15 +40,15 @@ impl<'view> ModemSignalIndicator<'view> {
             SignalQuality::Unmeasured => (Severity::Normal, ReadoutGauge::Ungauged),
         };
         let state = match self.modem.link_state() {
-            LinkPhase::Switching => IndicatorState {
+            LinkPhase::Switching => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            LinkPhase::Up => IndicatorState {
+            LinkPhase::Up => StatusLook {
                 activity: Activity::On,
                 severity: signal_severity,
             },
-            LinkPhase::Down => IndicatorState {
+            LinkPhase::Down => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },

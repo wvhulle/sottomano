@@ -33,7 +33,7 @@ use crate::{
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{HoverCardMessage, HoverTarget, MouseGesture, PressAction, hoverable},
     shell_theme::{
-        indicator_state::Activity,
+        status_look::Activity,
         themed_text::{panel_text, resolved_font_faces},
     },
 };

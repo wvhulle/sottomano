@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, ToastBody, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, FocusUnit, Interval, ScreenRun, UnitTotal,
@@ -195,7 +195,7 @@ impl<'view> FocusSession<'view> {
         GroupIndicator::glyph_only(
             "Current focus",
             Phosphor::UserFocus(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: self.severity(clock.utc()),
             },

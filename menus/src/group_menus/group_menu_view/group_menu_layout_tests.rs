@@ -15,9 +15,9 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
         menu_row_metrics::menu_metrics,
         shell_layer_appearance::ShellLayer,
+        status_look::{Activity, StatusLook},
     },
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
@@ -153,7 +153,7 @@ pub(super) fn row_tops(
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Gpu.title(),
             IconGlyph::default(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -191,7 +191,7 @@ fn a_group_without_indicators_leaves_the_menu() {
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Gpu.title(),
             IconGlyph::default(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -263,7 +263,7 @@ pub(super) fn long_indicator_list_row_top(
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Media.title(),
             IconGlyph::default(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

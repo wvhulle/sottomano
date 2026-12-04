@@ -9,7 +9,6 @@ pub fn indicator_toggle_switch<'view, Message: 'view>(
     config: &Config,
     switch_position: SwitchPosition,
     response: SwitchResponse,
-    opacity: f32,
 ) -> Element<'view, Message> {
     toggle_switch(match switch_position {
         SwitchPosition::On => TogglePosition::On,
@@ -17,6 +16,5 @@ pub fn indicator_toggle_switch<'view, Message: 'view>(
     })
     .size(config.theme.font.icon_size_px)
     .response(response)
-    .opacity(opacity)
     .into()
 }

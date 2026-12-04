@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{IndicatorKey, hover_card_surfaces::SWITCH_INTENT},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
@@ -114,7 +114,7 @@ fn messages_after_pointing_at_row(
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Gpu.title(),
             IconGlyph::default(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -187,7 +187,7 @@ fn compute_reveal_messages(
             GroupIndicator::glyph_only(
                 family.title(),
                 IconGlyph::default(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },
@@ -349,7 +349,7 @@ fn a_pinned_composed_indicator_draws_its_value_on_the_panel() {
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Media.title(),
             IconGlyph::default(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -359,7 +359,7 @@ fn a_pinned_composed_indicator_draws_its_value_on_the_panel() {
         IndicatorListing::Listed(Vec::from([GroupIndicator::composed_pinnable(
             "Lyrics",
             IndicatorIcon::Absent,
-            IndicatorValue::drawn(|_| text("the sung line").into()),
+            IndicatorValue::drawn(|| text("the sung line").into()),
             Box::new(|_| Vec::new()),
         )])),
     );

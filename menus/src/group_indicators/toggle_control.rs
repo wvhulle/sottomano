@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::Section,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource,
@@ -31,14 +31,14 @@ pub enum SwitchPosition {
     Off,
 }
 
-impl From<SwitchPosition> for IndicatorState {
+impl From<SwitchPosition> for StatusLook {
     fn from(switch_position: SwitchPosition) -> Self {
         match switch_position {
-            SwitchPosition::On => IndicatorState {
+            SwitchPosition::On => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            SwitchPosition::Off => IndicatorState {
+            SwitchPosition::Off => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -125,7 +125,7 @@ impl IconToggle {
         GroupIndicator::glyph_only(
             self.name,
             self.icon.with_weight(Weight::Regular).into(),
-            IndicatorState::from(self.switch_position),
+            StatusLook::from(self.switch_position),
         )
         .with_hover_card(Box::new(|_| Vec::new()))
     }
@@ -243,11 +243,11 @@ mod tests {
 
         assert!(control.sample.get().is_none());
         assert_eq!(
-            control.sample.shown_state(
-                |snapshot| x3d_cache_preference_indicator(snapshot).shown_state(),
+            control.sample.shown_status_look(
+                |snapshot| x3d_cache_preference_indicator(snapshot).shown_status_look(),
                 |_| PanelVisibility::Shown,
             ),
-            Some(IndicatorState {
+            Some(StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical
             })

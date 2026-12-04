@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::{Quantity, localized_decimal},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::{
     bcachefs_filesystem_space::BcachefsSpace,
@@ -80,7 +80,7 @@ impl<'view> CompressionSettingIndicator<'view> {
         GroupIndicator::glyph_only(
             "Compression",
             Phosphor::ArrowsInSimple(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

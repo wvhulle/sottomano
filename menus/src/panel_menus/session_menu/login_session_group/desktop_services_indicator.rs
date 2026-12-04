@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::systemd_units_journal::{
     SystemdTimestamp, graphical_session_target::GraphicalSessionTarget,
@@ -22,7 +22,7 @@ impl DesktopServicesIndicator {
         GroupIndicator::glyph_only(
             "Desktop services",
             Phosphor::ListChecks(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

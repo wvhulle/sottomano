@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::network_connectivity::{
     modem_manager_mobile::{Mobile, ModemFailure, ModemState},
@@ -36,7 +36,7 @@ impl<'view> ModemConnectionSwitch<'view> {
         GroupIndicator::glyph_only(
             "Connection",
             glyph,
-            IndicatorState::from(self.modem.link_state()),
+            StatusLook::from(self.modem.link_state()),
         )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }

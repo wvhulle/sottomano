@@ -42,7 +42,7 @@ use crate::{
     },
     icon_catalog::window_icons::{WindowAssets, window_icon},
     shell_theme::{
-        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
+        status_look::{Activity, StatusLook},
         stroke_metrics::{ACCENT_STROKE_PX, pill_corners},
         themed_text::resolved_font_faces,
     },
@@ -79,12 +79,13 @@ pub(super) struct WindowSlot<'snapshot> {
 }
 
 fn glyph_color(
-    tint: IndicatorStateTint,
+    look: StatusLook,
+    opacity: f32,
     slot_backdrop: SlotBackdrop,
 ) -> impl Fn(&iced::Theme) -> iced::Color {
     move |theme| match slot_backdrop {
-        SlotBackdrop::OpaqueTile => background_color(theme).scale_alpha(tint.opacity),
-        SlotBackdrop::Bare => tint.color(theme),
+        SlotBackdrop::OpaqueTile => background_color(theme).scale_alpha(opacity),
+        SlotBackdrop::Bare => (look.glyph_color())(theme).scale_alpha(opacity),
     }
 }
 
@@ -210,16 +211,13 @@ impl WindowSlot<'_> {
         &self,
         icon: fn(Weight) -> Phosphor,
     ) -> Element<'view, WindowListInteraction> {
-        let tint = IndicatorStateTint {
-            state: IndicatorState {
-                activity: Activity::Off,
-                severity: Severity::Normal,
-            },
-            opacity: self.opacity,
+        let look = StatusLook {
+            activity: Activity::Off,
+            severity: Severity::Normal,
         };
-        IconGlyph::from(icon(tint.state.weight())).view(
+        IconGlyph::from(icon(look.weight())).view(
             self.slot_context.config.theme.font.icon_size_px,
-            glyph_color(tint, self.slot_backdrop()),
+            glyph_color(look, self.opacity, self.slot_backdrop()),
         )
     }
 
@@ -257,27 +255,23 @@ impl WindowSlot<'_> {
         let (state, icon) = match self.extras.audio {
             WindowSound::Untracked | WindowSound::Tracked(WindowAudio::Silent) => return None,
             WindowSound::Tracked(WindowAudio::Audible) => (
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },
                 Phosphor::SpeakerHigh(Weight::Regular),
             ),
             WindowSound::Tracked(WindowAudio::Muted) => (
-                IndicatorState {
+                StatusLook {
                     activity: Activity::Off,
                     severity: Severity::Normal,
                 },
                 Phosphor::SpeakerX(Weight::Regular),
             ),
         };
-        let tint = IndicatorStateTint {
-            state,
-            opacity: self.opacity,
-        };
         Some(IconGlyph::from(icon.with_weight(state.weight())).view(
             self.slot_context.config.theme.font.icon_size_px,
-            glyph_color(tint, self.slot_backdrop()),
+            glyph_color(state, self.opacity, self.slot_backdrop()),
         ))
     }
 
@@ -380,17 +374,17 @@ impl WindowSlot<'_> {
         else {
             return self.resolved_icon(icons);
         };
-        let tint = IndicatorStateTint {
-            state: IndicatorState {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-            opacity: self.opacity,
-        };
         Some(view_simple_icon(
             brand_icon,
             self.slot_context.config.theme.font.icon_size_px,
-            glyph_color(tint, self.slot_backdrop()),
+            glyph_color(
+                StatusLook {
+                    activity: Activity::On,
+                    severity: Severity::Normal,
+                },
+                self.opacity,
+                self.slot_backdrop(),
+            ),
         ))
     }
 

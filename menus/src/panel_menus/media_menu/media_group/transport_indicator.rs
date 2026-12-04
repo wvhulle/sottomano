@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::media_playback_audio::mpris_players::{
     Command, CommandOffer, LoopMode, Media, PlayerSetting, QueueOrder, Status,
@@ -13,7 +13,7 @@ use crate::group_indicators::group_indicator::GroupIndicator;
 struct TransportButton {
     name: &'static str,
     glyph: Phosphor,
-    state: IndicatorState,
+    state: StatusLook,
     does: &'static str,
     command: Command,
 }
@@ -31,7 +31,7 @@ fn shuffle_button(media: &Media) -> Option<TransportButton> {
     let PlayerSetting::Controllable(queue_order) = media.queue_order else {
         return None;
     };
-    let state = IndicatorState::from(queue_order);
+    let state = StatusLook::from(queue_order);
     Some(TransportButton {
         name: "Shuffle",
         glyph: Phosphor::Shuffle(state.weight()),
@@ -48,7 +48,7 @@ fn previous_button(media: &Media) -> Option<TransportButton> {
     (media.capabilities.go_previous == CommandOffer::Offered).then_some(TransportButton {
         name: "Previous track",
         glyph: Phosphor::SkipBack(Weight::Fill),
-        state: IndicatorState {
+        state: StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
@@ -75,7 +75,7 @@ fn play_or_pause_button(media: &Media) -> Option<TransportButton> {
     (offered == CommandOffer::Offered).then_some(TransportButton {
         name: "Play or pause",
         glyph,
-        state: IndicatorState {
+        state: StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
@@ -88,7 +88,7 @@ fn next_button(media: &Media) -> Option<TransportButton> {
     (media.capabilities.go_next == CommandOffer::Offered).then_some(TransportButton {
         name: "Next track",
         glyph: Phosphor::SkipForward(Weight::Fill),
-        state: IndicatorState {
+        state: StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
@@ -101,7 +101,7 @@ fn loop_button(media: &Media) -> Option<TransportButton> {
     let PlayerSetting::Controllable(mode) = media.loop_mode else {
         return None;
     };
-    let state = IndicatorState::from(mode);
+    let state = StatusLook::from(mode);
     Some(TransportButton {
         name: "Loop",
         glyph: match mode {

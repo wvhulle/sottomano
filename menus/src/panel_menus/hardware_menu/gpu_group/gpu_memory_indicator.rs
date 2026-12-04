@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuMemory, GpuProcessMemory, GpuProcessName, GpuProcesses, PciBusId, SharedGpuMemory,
@@ -44,7 +44,7 @@ pub fn gpu_memory_indicator<'indicator>(memory: GpuMemory) -> GroupIndicator<'in
     GroupIndicator::glyph_only(
         name,
         Phosphor::Memory(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

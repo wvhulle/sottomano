@@ -33,7 +33,6 @@ impl<'view> IndicatorGroupContent<'view> {
                 };
                 Some(indicator.view(
                     config,
-                    1.0,
                     clock,
                     HoverTarget::PinnedOnPanel(Box::new(panel_pin)),
                     panel_position,

@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
     LlamaSlot, SlotAssignment, SlotTask, SlotWork,
@@ -79,7 +79,7 @@ impl<'view> ContextFill<'view> {
         GroupIndicator::glyph_only(
             format!("{} context fill", self.server),
             Phosphor::Scroll(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

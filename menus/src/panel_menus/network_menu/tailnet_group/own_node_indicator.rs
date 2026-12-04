@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::tailscale_status::{
     NodeCapabilities, Tailnet, Tailscale,
@@ -48,7 +48,7 @@ impl<'view> OwnNodeIndicator<'view> {
         GroupIndicator::glyph_only(
             "This machine",
             Phosphor::IdentificationBadge(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
@@ -76,7 +76,7 @@ impl ZoneTime {
         GroupIndicator::glyph_only(
             city_name(self.time_zone),
             Phosphor::GlobeHemisphereWest(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

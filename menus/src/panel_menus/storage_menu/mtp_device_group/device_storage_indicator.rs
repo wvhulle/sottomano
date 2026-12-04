@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::portable_media_devices::{
     DeviceStorage, DeviceStorageAccess, MtpReadPath, PortableMediaDevice,
@@ -64,7 +64,7 @@ fn gauged_storage_indicator<'view>(used_pct: i64) -> GroupIndicator<'view> {
     GroupIndicator::glyph_only(
         STORAGE_INDICATOR_NAME,
         Phosphor::HardDrive(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
@@ -76,7 +76,7 @@ fn locked_indicator(device: &PortableMediaDevice) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         LOCKED_INDICATOR_NAME,
         Phosphor::Lock(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         },
@@ -99,7 +99,7 @@ fn held_indicator(device: &PortableMediaDevice) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         HELD_INDICATOR_NAME,
         Phosphor::LockKey(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         },

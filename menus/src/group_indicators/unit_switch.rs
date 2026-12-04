@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -95,17 +95,17 @@ impl UnitSwitchIndicator {
             .on_switch_press(switch_position, press_does, pressed)
     }
 
-    fn shown_state(&self) -> IndicatorState {
+    fn shown_status_look(&self) -> StatusLook {
         match self.activity {
-            UnitActivity::Running => IndicatorState {
+            UnitActivity::Running => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            UnitActivity::Starting | UnitActivity::Stopping => IndicatorState {
+            UnitActivity::Starting | UnitActivity::Stopping => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            UnitActivity::Stopped => IndicatorState {
+            UnitActivity::Stopped => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -124,7 +124,7 @@ impl UnitSwitchIndicator {
         GroupIndicator::glyph_only(
             self.toggle.name.clone(),
             self.shown_glyph,
-            self.shown_state(),
+            self.shown_status_look(),
         )
         .with_hover_card(Box::new(move |_| Self::status_sections(activity)))
     }

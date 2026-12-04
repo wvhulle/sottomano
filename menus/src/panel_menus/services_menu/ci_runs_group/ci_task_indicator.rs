@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_durations::duration_text,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     ci_runner_tasks::{
@@ -141,7 +141,7 @@ impl<'view> CiTaskIndicator<'view> {
         GroupIndicator::glyph_only(
             task_indicator_name(self.task),
             self.kind.runner_icon(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Good,
             },

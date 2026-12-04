@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -58,7 +58,7 @@ pub fn inference_hardware_indicator(engine: &DictationEngine) -> GroupIndicator<
     GroupIndicator::glyph_only(
         "Inference hardware",
         inference_device_glyph(engine),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

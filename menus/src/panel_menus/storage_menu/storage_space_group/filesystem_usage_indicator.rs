@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource, disk_storage::mounted_filesystem_usage::FilesystemUsage,
@@ -47,7 +47,7 @@ pub(crate) fn filesystem_usage_indicator(usage: &FilesystemUsage) -> GroupIndica
     GroupIndicator::glyph_only(
         FilesystemUsage::NAME,
         Phosphor::Folders(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: free_space_severity(usage),
         },

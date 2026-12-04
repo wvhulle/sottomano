@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         ongoing_toast::{NotificationProgress, SeverityToast},
         toast_body::definition_list,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -46,7 +46,7 @@ pub fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Sect
 }
 
 pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
-    let state = IndicatorState {
+    let state = StatusLook {
         activity: Activity::On,
         severity: match memory.percent() {
             used if used > FULL_CRITICAL_PERCENT => Severity::Critical,
@@ -129,7 +129,7 @@ impl MemoryBoardGroup {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
+    use sottomano_surfaces::shell_theme::status_look::{Activity, StatusLook};
 
     use super::*;
     use crate::group_indicators::group_indicator::indicator_toast_severity;
@@ -144,22 +144,22 @@ mod tests {
     #[test]
     fn fullness_sets_the_state() {
         assert_eq!(
-            memory_indicator(&memory_at(40), Locale::default()).shown_state(),
-            IndicatorState {
+            memory_indicator(&memory_at(40), Locale::default()).shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal
             }
         );
         assert_eq!(
-            memory_indicator(&memory_at(80), Locale::default()).shown_state(),
-            IndicatorState {
+            memory_indicator(&memory_at(80), Locale::default()).shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }
         );
         assert_eq!(
-            memory_indicator(&memory_at(95), Locale::default()).shown_state(),
-            IndicatorState {
+            memory_indicator(&memory_at(95), Locale::default()).shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical
             }

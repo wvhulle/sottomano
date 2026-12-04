@@ -189,7 +189,7 @@ mod tests {
     use sottomano_surfaces::{
         glyph_icons::icon_glyph::IconGlyph,
         indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupTitle},
-        shell_theme::indicator_state::{Activity, IndicatorState},
+        shell_theme::status_look::{Activity, StatusLook},
     };
     use sottomano_toml_config::severity::Severity;
 
@@ -206,7 +206,7 @@ mod tests {
             headline_indicator: GroupIndicator::glyph_only(
                 title.to_owned(),
                 IconGlyph::default(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

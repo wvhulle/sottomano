@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::network_connectivity::{
     tailscale_exit_nodes::{
@@ -52,7 +52,7 @@ impl<'view> ExitNodeChoiceIndicator<'view> {
         GroupIndicator::glyph_only(
             format!("Exit via {}", self.exit_node_option.name),
             Phosphor::SignOut(Weight::Regular).into(),
-            IndicatorState::from(SwitchPosition::from(self.exit_node_option.node_use)),
+            StatusLook::from(SwitchPosition::from(self.exit_node_option.node_use)),
         )
         .with_readout(IndicatorReadout {
             label,
@@ -108,7 +108,7 @@ impl<'view> ExitNodeLanAccessIndicator<'view> {
         GroupIndicator::glyph_only(
             "LAN while exiting",
             Phosphor::HouseLine(Weight::Regular).into(),
-            IndicatorState::from(SwitchPosition::from(self.exit_node_choices.lan_access)),
+            StatusLook::from(SwitchPosition::from(self.exit_node_choices.lan_access)),
         )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }

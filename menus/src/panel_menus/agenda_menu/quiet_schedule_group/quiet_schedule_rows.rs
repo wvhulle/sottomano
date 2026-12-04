@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::IndicatorGroupFamily,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -59,7 +59,7 @@ impl QuietScheduleGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::QuietSchedule.title(),
                 self.face_icon().into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

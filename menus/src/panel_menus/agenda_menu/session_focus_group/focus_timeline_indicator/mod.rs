@@ -13,7 +13,7 @@ impl SessionFocusGroup {
         GroupIndicator::glyph_only(
             "Timeline",
             Phosphor::ChartBar(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -39,7 +39,7 @@ impl SessionFocusGroup {
                 BreakLog { accounting }.focus_settings(),
             ]
         }))
-        .in_state(IndicatorState {
+        .with_status_look(StatusLook {
             activity: Activity::On,
             severity,
         })
@@ -75,7 +75,7 @@ use sottomano_surfaces::{
         localized_durations::duration_text, localized_timeline_text::LocalizedTimelineText,
     },
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
+        status_look::{Activity, StatusLook},
         themed_text::resolved_text_face,
     },
 };

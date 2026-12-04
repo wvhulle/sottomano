@@ -31,7 +31,7 @@ use crate::{
         announced_change::{AnnouncedChange, ChangeToastRequest},
         toast_body::definition_list,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 
 #[must_use]
@@ -155,7 +155,7 @@ impl Default for IndicatorAlerts {
 }
 
 #[must_use]
-pub fn state_alert_severity(state: IndicatorState, state_toast: &StateToast) -> Option<Severity> {
+pub fn state_alert_severity(state: StatusLook, state_toast: &StateToast) -> Option<Severity> {
     let StateToast::NotifyFromSeverity(severity_toast) = state_toast else {
         return None;
     };
@@ -188,7 +188,7 @@ pub fn quota_pace_alert_severity(quota_windows: &[Quota]) -> Option<Severity> {
 pub struct RowNotice<'alerts, Message> {
     pub indicator: IndicatorKey,
     pub widget_name: Cow<'static, str>,
-    pub state: IndicatorState,
+    pub state: StatusLook,
     pub alerts: &'alerts IndicatorAlerts,
     pub on_body_clicked: Message,
 }

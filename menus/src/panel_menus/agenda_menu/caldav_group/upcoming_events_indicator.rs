@@ -21,7 +21,7 @@ use sottomano_surfaces::{
         localized_durations::{relative_day_word, relative_moment_text},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -166,17 +166,17 @@ pub(crate) fn upcoming_events_indicator(
         .iter()
         .any(|event| event.phase(now) == EventPhase::Ongoing)
     {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         }
     } else if upcoming_events.failed_subscription_names.is_empty() {
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         }
     } else {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         }
@@ -291,7 +291,7 @@ mod tests {
     use sottomano_surfaces::{
         background_runtime::clock::Clock,
         localized_text::localized_time::LocalizedTimeFormat,
-        shell_theme::indicator_state::{Activity, IndicatorState},
+        shell_theme::status_look::{Activity, StatusLook},
     };
     use sottomano_system_readings::caldav_tasks_events::{
         agenda_moment_zones::AgendaMoment,
@@ -328,8 +328,8 @@ mod tests {
         assert_eq!(
             AbsenceCause::<UpcomingEventList>::Awaiting
                 .indicator(UPCOMING_EVENT_LIST_FALLBACK_GLYPH)
-                .shown_state(),
-            IndicatorState {
+                .shown_status_look(),
+            StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal
             }
@@ -348,8 +348,8 @@ mod tests {
             ReadoutLabel::Unlabeled
         );
         assert_eq!(
-            pending_indicator.shown_state(),
-            IndicatorState {
+            pending_indicator.shown_status_look(),
+            StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal
             }
@@ -403,8 +403,8 @@ mod tests {
             ReadoutLabel::Labeled("No upcoming events".to_owned()),
         );
         assert_eq!(
-            row.shown_state(),
-            IndicatorState {
+            row.shown_status_look(),
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal
             }
@@ -420,8 +420,8 @@ mod tests {
             ReadoutLabel::Labeled("Proton unavailable".to_owned()),
         );
         assert_eq!(
-            row.shown_state(),
-            IndicatorState {
+            row.shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }

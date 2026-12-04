@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::{
         OngoingToast, OngoingToastActionButton, RowNotice, quota_pace_alert_severity,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -66,8 +66,8 @@ impl<'view> GroupIndicator<'view> {
         }
     }
 
-    pub fn shown_state(&self) -> IndicatorState {
-        self.face.icon.display_state()
+    pub fn shown_status_look(&self) -> StatusLook {
+        self.face.status_look
     }
 
     #[must_use]
@@ -88,7 +88,7 @@ impl<'view> GroupIndicator<'view> {
         let notice = RowNotice {
             indicator: self.indicator_key(group),
             widget_name: self.face.name.clone(),
-            state: self.face.icon.display_state(),
+            state: self.face.status_look,
             alerts: &self.alerts,
             on_body_clicked,
         };
@@ -110,7 +110,7 @@ impl<'view> GroupIndicator<'view> {
     }
 
     pub(crate) fn alert_severity(&self) -> Severity {
-        once(self.face.icon.display_state().severity)
+        once(self.face.status_look.severity)
             .chain(quota_pace_alert_severity(&self.alerts.quota_windows))
             .chain(self.ongoing_toasts.iter().map(|toast| toast.severity))
             .fold(Severity::Normal, Ord::max)
@@ -118,11 +118,11 @@ impl<'view> GroupIndicator<'view> {
 
     #[must_use]
     pub(crate) fn raised_to(self, alert_severity: Severity) -> Self {
-        let shown_state = self.face.icon.display_state();
-        if alert_severity > shown_state.severity {
-            self.in_state(IndicatorState {
+        let shown_status_look = self.face.status_look;
+        if alert_severity > shown_status_look.severity {
+            self.with_status_look(StatusLook {
                 severity: alert_severity,
-                ..shown_state
+                ..shown_status_look
             })
         } else {
             self

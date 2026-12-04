@@ -4,7 +4,7 @@ use chrono::Locale;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     localized_text::localized_durations::duration_text,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::login_session_presence::system_hibernate_delay::HibernateDelay;
 use sottomano_toml_config::severity::Severity;
@@ -35,31 +35,31 @@ pub(super) fn system_hibernate_delay_row<'row>(
     apply_progress: &HibernateDelayApply,
     locale: Locale,
 ) -> GroupIndicator<'row> {
-    let (readout_text, display_state) = match (system_delay, apply_progress) {
+    let (readout_text, status_look) = match (system_delay, apply_progress) {
         (_, HibernateDelayApply::Applying) => (
             "applying…".to_owned(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
         ),
         (HibernateDelay::Configured(delay), _) if delay == wanted_delay => (
             duration_text(delay, locale),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
         ),
         (HibernateDelay::Configured(delay), _) => (
             duration_text(delay, locale),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             },
         ),
         (HibernateDelay::BatteryEstimated, _) => (
             "battery estimate".to_owned(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             },
@@ -68,7 +68,7 @@ pub(super) fn system_hibernate_delay_row<'row>(
     GroupIndicator::glyph_only(
         "System hibernate delay",
         Phosphor::Snowflake(Weight::Regular).into(),
-        display_state,
+        status_look,
     )
     .with_readout(labeled_readout(readout_text))
 }
@@ -77,7 +77,7 @@ pub(super) fn hibernate_delay_failure_row<'row>(failure_text: &str) -> GroupIndi
     GroupIndicator::glyph_only(
         "Hibernate delay not changed",
         Phosphor::Warning(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical,
         },

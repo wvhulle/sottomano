@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::battery_power_profiles::{
     battery_time_forecast::{
@@ -280,12 +280,12 @@ impl BatteryTime {
         }
     }
 
-    fn display_state(self) -> IndicatorState {
+    fn status_look(self) -> StatusLook {
         match self {
             BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate)))
                 if estimate.time < EMPTY_CRITICAL =>
             {
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Critical,
                 }
@@ -293,12 +293,12 @@ impl BatteryTime {
             BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate)))
                 if estimate.time < EMPTY_WARNING =>
             {
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Warning,
                 }
             }
-            BatteryTime::Idle(_) | BatteryTime::Countdown(_) => IndicatorState {
+            BatteryTime::Idle(_) | BatteryTime::Countdown(_) => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -311,11 +311,11 @@ impl BatteryTime {
         sounds: &PowerSounds,
     ) -> GroupIndicator<'indicator> {
         let label = self.label_text(locale);
-        let running_out_sound = match self.display_state().severity {
+        let running_out_sound = match self.status_look().severity {
             Severity::Critical => &sounds.critical,
             Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => &sounds.low,
         };
-        GroupIndicator::glyph_only(TIME_LEFT_INDICATOR_NAME, self.glyph(), self.display_state())
+        GroupIndicator::glyph_only(TIME_LEFT_INDICATOR_NAME, self.glyph(), self.status_look())
             .with_readout(IndicatorReadout {
                 label: ReadoutLabel::Labeled(label.clone()),
                 gauge: ReadoutGauge::Ungauged,

@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError, vmware_machines::stop_vmware_machine,
@@ -45,7 +45,7 @@ impl<'view> VmwareMachineListingIndicator<'view> {
         GroupIndicator::glyph_only(
             self.listing.machine_name.clone(),
             Phosphor::Desktop(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -80,7 +80,7 @@ impl<'view> VmwareMachineIndicator<'view> {
         GroupIndicator::glyph_only(
             self.machine.listing.machine_name.clone(),
             Phosphor::Desktop(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -54,17 +54,17 @@ fn severity(throughput: &Throughput) -> Severity {
     }
 }
 
-fn throughput_state(throughput: &Throughput) -> IndicatorState {
+fn throughput_state(throughput: &Throughput) -> StatusLook {
     let severity = severity(throughput);
     if throughput.interfaces.is_empty()
         || (throughput.link_usage() == LinkUsage::Idle && severity == Severity::Normal)
     {
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         }
     } else {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity,
         }
@@ -136,7 +136,7 @@ pub(super) fn interface_throughput_indicator(
     GroupIndicator::glyph_only(
         InterfaceThroughput::NAME,
         Phosphor::ArrowsDownUp(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

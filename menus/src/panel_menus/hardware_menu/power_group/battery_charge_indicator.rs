@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, ChargeStatus,
@@ -27,19 +27,19 @@ pub const CHARGE_INDICATOR_NAME: &str = "Charge";
 
 pub(super) const BATTERY_CHARGE_GLYPH: Phosphor = Phosphor::BatteryFull(Weight::Regular);
 
-fn capacity_state(capacity: Ratio) -> IndicatorState {
+fn capacity_state(capacity: Ratio) -> StatusLook {
     if capacity <= Ratio::new::<percent>(15.0) {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Critical,
         }
     } else if capacity <= Ratio::new::<percent>(30.0) {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         }
     } else {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         }
@@ -51,7 +51,7 @@ pub fn battery_indicator(battery: &Battery) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         CHARGE_INDICATOR_NAME,
         connection.battery_glyph(battery.capacity),
-        connection.indicator_state(capacity_state(battery.capacity)),
+        connection.status_look(capacity_state(battery.capacity)),
     )
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Unlabeled,

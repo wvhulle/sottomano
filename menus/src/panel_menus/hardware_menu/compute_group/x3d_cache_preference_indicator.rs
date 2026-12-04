@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::cpu_memory_compute::amd_x3d_mode_writes::write_x3d_cache_preference;
 use sottomano_system_readings::{
@@ -41,7 +41,7 @@ pub(crate) fn x3d_cache_preference_indicator(
     GroupIndicator::glyph_only(
         X3dCachePreference::NAME,
         glyph,
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

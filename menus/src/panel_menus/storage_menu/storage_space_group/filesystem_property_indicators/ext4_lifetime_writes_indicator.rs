@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::ext4_sysfs_counters::Ext4Counters;
 use sottomano_toml_config::severity::Severity;
@@ -25,7 +25,7 @@ impl Ext4LifetimeWritesIndicator {
         GroupIndicator::glyph_only(
             "Writes",
             Phosphor::PencilSimple(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

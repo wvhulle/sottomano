@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::{
     network_manager_proxies::{LinkPhase, NmConnectionSwitch},
@@ -217,7 +217,7 @@ fn undetermined_hover_card(tunnel: &Tunnel) -> Vec<Section> {
     )]
 }
 
-fn client_state(tunnel: &Tunnel) -> IndicatorState {
+fn client_state(tunnel: &Tunnel) -> StatusLook {
     match tunnel.statistics_access {
         StatisticsAccess::Read
             if tunnel
@@ -225,37 +225,37 @@ fn client_state(tunnel: &Tunnel) -> IndicatorState {
                 .iter()
                 .any(|peer| peer.traffic.peer_link() == PeerLink::Connected) =>
         {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             }
         }
-        StatisticsAccess::Read => IndicatorState {
+        StatisticsAccess::Read => StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal,
         },
         StatisticsAccess::TunnelDown
         | StatisticsAccess::NeedsNetAdmin
-        | StatisticsAccess::Unreadable(_) => IndicatorState {
+        | StatisticsAccess::Unreadable(_) => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
     }
 }
 
-fn server_state(tunnel: &Tunnel) -> IndicatorState {
+fn server_state(tunnel: &Tunnel) -> StatusLook {
     match tunnel.statistics_access {
-        StatisticsAccess::Read if tunnel.connected_peers() > 0 => IndicatorState {
+        StatisticsAccess::Read if tunnel.connected_peers() > 0 => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
-        StatisticsAccess::Read => IndicatorState {
+        StatisticsAccess::Read => StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         },
         StatisticsAccess::TunnelDown
         | StatisticsAccess::NeedsNetAdmin
-        | StatisticsAccess::Unreadable(_) => IndicatorState {
+        | StatisticsAccess::Unreadable(_) => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
@@ -277,18 +277,18 @@ pub(super) fn tunnel_indicator(tunnel: &Tunnel) -> GroupIndicator<'_> {
         TunnelRole::Undetermined => Phosphor::Path(Weight::Regular).into(),
     };
     let state = match tunnel.tunnel_phase() {
-        LinkPhase::Switching => IndicatorState {
+        LinkPhase::Switching => StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal,
         },
-        LinkPhase::Down => IndicatorState {
+        LinkPhase::Down => StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         },
         LinkPhase::Up => match tunnel.role {
             TunnelRole::Server { .. } => server_state(tunnel),
             TunnelRole::Client => client_state(tunnel),
-            TunnelRole::Undetermined => IndicatorState {
+            TunnelRole::Undetermined => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

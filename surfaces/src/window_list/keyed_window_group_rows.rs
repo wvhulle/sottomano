@@ -7,7 +7,7 @@ use iced::{
 use sottomano_system_readings::desktop_windows_apps::{
     window_title_labels::WindowGroupKey, workspace_window_snapshot,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use super::window_row_presentation::WindowSlotPresentation;
 use crate::{
@@ -15,10 +15,7 @@ use crate::{
         icon_handle::IconHandle,
         window_icons::{WindowAssets, window_icon},
     },
-    shell_theme::{
-        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
-        themed_text::resolved_font_faces,
-    },
+    shell_theme::themed_text::resolved_font_faces,
     window_list::workspace_window_rows::WindowListInteraction,
 };
 
@@ -208,13 +205,6 @@ pub(super) fn keyed_group_heading<'view>(
     config: &Config,
 ) -> Option<Element<'view, WindowListInteraction>> {
     let heading_text = keyed_group_heading_text(window_entry, icons)?;
-    let tint = IndicatorStateTint {
-        state: IndicatorState {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-        opacity: 1.0,
-    };
     let icon = window_entry
         .group_key()
         .filter(|group_key| GroupIconPlacement::from(*group_key) == GroupIconPlacement::OnHeading)
@@ -234,7 +224,7 @@ pub(super) fn keyed_group_heading<'view>(
                 text(heading_text)
                     .size(config.theme.font.text_size_px)
                     .font(resolved_font_faces(&config.theme.font).italic)
-                    .style(tint.text_style()),
+                    .style(text::base),
             )
             .spacing(config.theme.spacing.item_gap)
             .padding([0.0, config.theme.spacing.item_gap])

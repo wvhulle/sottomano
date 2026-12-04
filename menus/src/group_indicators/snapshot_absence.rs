@@ -1,7 +1,7 @@
 use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::hover_card_body::{Section, hover_card_source_delivery::SourceDelivery},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::SnapshotSource;
 use sottomano_toml_config::severity::Severity;
@@ -22,22 +22,22 @@ pub enum AbsenceCause<S: SnapshotSource> {
 impl<S: SnapshotSource> AbsenceCause<S> {
     #[must_use]
     pub fn indicator(&self, absent_glyph: IconGlyph) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(S::NAME, absent_glyph, self.shown_state())
+        GroupIndicator::glyph_only(S::NAME, absent_glyph, self.shown_status_look())
             .with_hover_card(Box::new(move |_| vec![self.source_state()]))
     }
 
     #[must_use]
-    pub fn shown_state(&self) -> IndicatorState {
+    pub fn shown_status_look(&self) -> StatusLook {
         match self {
-            AbsenceCause::Awaiting => IndicatorState {
+            AbsenceCause::Awaiting => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            AbsenceCause::SourceAbsent => IndicatorState {
+            AbsenceCause::SourceAbsent => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
-            AbsenceCause::FetchFailed(_) => IndicatorState {
+            AbsenceCause::FetchFailed(_) => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical,
             },
@@ -65,7 +65,7 @@ pub fn failed_source_indicator<S: SnapshotSource>(
     GroupIndicator::glyph_only(
         S::NAME,
         absent_glyph,
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical,
         },
@@ -85,7 +85,7 @@ pub fn awaiting_source_indicator<'view, S: SnapshotSource>(
     GroupIndicator::glyph_only(
         S::NAME,
         absent_glyph,
-        IndicatorState {
+        StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal,
         },

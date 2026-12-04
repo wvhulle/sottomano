@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     hover_cards::{HoverTarget, IndicatorKey, MouseGesture, PressAction},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     notification_toasts::ongoing_toast::{OngoingKey, OngoingToast},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
@@ -19,28 +19,32 @@ use crate::{
     panel_menus::agenda_menu::clock_group::ClockInteraction,
 };
 
-fn shown_state_indicator<'indicator>(shown_state: IndicatorState) -> GroupIndicator<'indicator> {
-    GroupIndicator::glyph_only("Shown state reading", IconGlyph::default(), shown_state)
-        .with_hover_card(Box::new(|_| Vec::new()))
+fn shown_state_indicator<'indicator>(shown_status_look: StatusLook) -> GroupIndicator<'indicator> {
+    GroupIndicator::glyph_only(
+        "Shown state reading",
+        IconGlyph::default(),
+        shown_status_look,
+    )
+    .with_hover_card(Box::new(|_| Vec::new()))
 }
 
 fn group_showing(
     expansion: &IndicatorGroupExpansion,
-    shown_state: IndicatorState,
+    shown_status_look: StatusLook,
 ) -> IndicatorGroupContent<'_> {
     IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Weather,
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Weather.title(),
             IconGlyph::default(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
         ),
         expansion,
         ClockInteraction::Expansion,
-        IndicatorListing::Listed(Vec::from([shown_state_indicator(shown_state)])),
+        IndicatorListing::Listed(Vec::from([shown_state_indicator(shown_status_look)])),
     )
 }
 
@@ -49,7 +53,7 @@ fn a_critical_indicator_rises_onto_the_panel_without_a_toast() {
     let expansion = IndicatorGroupExpansion::default();
     let group = group_showing(
         &expansion,
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Critical,
         },
@@ -68,7 +72,7 @@ fn a_warning_indicator_stays_in_its_menu_below_a_critical_threshold() {
     let expansion = IndicatorGroupExpansion::default();
     let group = group_showing(
         &expansion,
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         },
@@ -86,14 +90,14 @@ fn an_indicator_card_lists_the_current_press() {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::VpnTunnels.title(),
                 IconGlyph::default(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },
             ),
             &expansion,
             ClockInteraction::Expansion,
-            IndicatorListing::Listed(Vec::from([shown_state_indicator(IndicatorState {
+            IndicatorListing::Listed(Vec::from([shown_state_indicator(StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             })
@@ -146,7 +150,7 @@ fn an_empty_group_keeps_its_panel_handle() {
         GroupIndicator::glyph_only(
             IndicatorGroupFamily::Weather.title(),
             IconGlyph::default(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -171,7 +175,7 @@ fn an_empty_group_keeps_its_panel_handle() {
 
 #[test]
 fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
-    let toasting_indicator = shown_state_indicator(IndicatorState {
+    let toasting_indicator = shown_state_indicator(StatusLook {
         activity: Activity::On,
         severity: Severity::Normal,
     })
@@ -187,7 +191,7 @@ fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
     let expansion = IndicatorGroupExpansion::default();
     let shown_group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Weather,
-        shown_state_indicator(IndicatorState {
+        shown_state_indicator(StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         }),
@@ -197,8 +201,8 @@ fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
     )
     .alerts_shown();
     assert_eq!(
-        shown_group.headline_indicator.face.icon.display_state(),
-        IndicatorState {
+        shown_group.headline_indicator.face.status_look,
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Critical
         }
@@ -207,8 +211,8 @@ fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
         shown_group
             .listing
             .iter()
-            .all(|indicator| indicator.face.icon.display_state()
-                == IndicatorState {
+            .all(|indicator| indicator.face.status_look
+                == StatusLook {
                     activity: Activity::On,
                     severity: Severity::Critical
                 })
@@ -220,7 +224,7 @@ fn a_good_indicator_turns_its_idle_headline_good() {
     let expansion = IndicatorGroupExpansion::default();
     let shown_group = group_showing(
         &expansion,
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Good,
         },
@@ -228,8 +232,8 @@ fn a_good_indicator_turns_its_idle_headline_good() {
     .alerts_shown();
     assert_eq!(shown_group.listing.highest_alert_severity(), Severity::Good);
     assert_eq!(
-        shown_group.headline_indicator.face.icon.display_state(),
-        IndicatorState {
+        shown_group.headline_indicator.face.status_look,
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Good
         }
@@ -241,18 +245,18 @@ fn a_warning_outranks_a_good_indicator_in_the_headline() {
     let expansion = IndicatorGroupExpansion::default();
     let shown_group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Weather,
-        shown_state_indicator(IndicatorState {
+        shown_state_indicator(StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         }),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::from([
-            shown_state_indicator(IndicatorState {
+            shown_state_indicator(StatusLook {
                 activity: Activity::On,
                 severity: Severity::Good,
             }),
-            shown_state_indicator(IndicatorState {
+            shown_state_indicator(StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             }),
@@ -260,8 +264,8 @@ fn a_warning_outranks_a_good_indicator_in_the_headline() {
     )
     .alerts_shown();
     assert_eq!(
-        shown_group.headline_indicator.face.icon.display_state(),
-        IndicatorState {
+        shown_group.headline_indicator.face.status_look,
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning
         }
@@ -270,14 +274,14 @@ fn a_warning_outranks_a_good_indicator_in_the_headline() {
 
 #[test]
 fn raising_a_pending_headline_keeps_it_pending() {
-    let raised_headline = shown_state_indicator(IndicatorState {
+    let raised_headline = shown_state_indicator(StatusLook {
         activity: Activity::Pending,
         severity: Severity::Normal,
     })
     .raised_to(Severity::Warning);
     assert_eq!(
-        raised_headline.face.icon.display_state(),
-        IndicatorState {
+        raised_headline.face.status_look,
+        StatusLook {
             activity: Activity::Pending,
             severity: Severity::Warning
         }

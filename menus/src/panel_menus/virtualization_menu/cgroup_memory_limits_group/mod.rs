@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -95,10 +95,10 @@ impl LimitedCgroupIndicator<'_> {
 }
 
 impl<'view> LimitedCgroupIndicator<'view> {
-    fn state(&self) -> IndicatorState {
+    fn state(&self) -> StatusLook {
         let memory = &self.cgroup.memory;
         if self.session_oom_kills == SessionOomKills::KilledSinceFirstSeen {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical,
             }
@@ -108,12 +108,12 @@ impl<'view> LimitedCgroupIndicator<'view> {
                 MemoryPressure::StalledPercent(stalled_percent) if stalled_percent > STALL_WARNING_PERCENT
             )
         {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             }
         } else {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             }
@@ -261,7 +261,7 @@ impl CgroupMemoryLimitsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::CgroupMemoryLimits.title(),
                 cgroup_glyph.into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },
@@ -335,7 +335,7 @@ mod tests {
         );
         assert_eq!(
             row.state(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal
             }
@@ -351,7 +351,7 @@ mod tests {
         };
         assert_eq!(
             row.state(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }

@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::bluez_bluetooth::{
     AdapterPower, BluetoothAdapter,
@@ -46,15 +46,15 @@ impl<'view> AdapterPowerSwitch<'view> {
     #[must_use]
     pub fn indicator(self) -> GroupIndicator<'view> {
         let state = match self.adapter.power {
-            AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => IndicatorState {
+            AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            AdapterPower::Off => IndicatorState {
+            AdapterPower::Off => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
-            AdapterPower::On(_) => IndicatorState {
+            AdapterPower::On(_) => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

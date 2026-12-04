@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -102,11 +102,11 @@ fn peer_table_row(peer: &Peer) -> TableRecord<7> {
 
 pub(super) fn tailscale_indicator(tailscale: &Tailscale, clock: Clock) -> GroupIndicator<'_> {
     let state = match tailscale {
-        Tailscale::Stopped => IndicatorState {
+        Tailscale::Stopped => StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         },
-        Tailscale::Starting => IndicatorState {
+        Tailscale::Starting => StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal,
         },
@@ -115,12 +115,12 @@ pub(super) fn tailscale_indicator(tailscale: &Tailscale, clock: Clock) -> GroupI
                 || key_expiry_urgency(tailnet.key_expiry, clock.utc())
                     == KeyExpiryUrgency::ExpiresSoon =>
         {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             }
         }
-        Tailscale::Running(_) => IndicatorState {
+        Tailscale::Running(_) => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

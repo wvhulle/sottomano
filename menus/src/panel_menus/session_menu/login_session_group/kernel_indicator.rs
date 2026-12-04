@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
         vendor_logo::{DistributionIds, VendorLogo},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::host_machine_identity::hostname1_os_identity::{
     Chassis, OperatingSystemIdentity,
@@ -47,7 +47,7 @@ impl<'view> KernelIndicator<'view> {
         GroupIndicator::glyph_only(
             "Kernel",
             glyph,
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

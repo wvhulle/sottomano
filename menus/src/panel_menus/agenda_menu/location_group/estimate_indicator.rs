@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::weather::situo_location_fix::Location;
 use sottomano_toml_config::severity::Severity;
@@ -43,7 +43,7 @@ impl<'view> EstimateIndicator<'view> {
         GroupIndicator::glyph_only(
             "Estimate",
             Phosphor::Crosshair(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

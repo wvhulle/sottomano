@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         vendor_logo::VendorLogo,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -41,7 +41,7 @@ pub fn gpu_load_indicator(snapshot: &GpuSnapshot) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         GpuSnapshot::NAME,
         glyph,
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

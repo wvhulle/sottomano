@@ -2,7 +2,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{Section, SectionWidget},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::delivery_cadence_drivers::ChangeWatchFailure;
 use sottomano_toml_config::severity::Severity;
@@ -32,7 +32,7 @@ impl<'failure> ControllerDiscoveryFailureIndicator<'failure> {
         GroupIndicator::glyph_only(
             "Controller discovery",
             Phosphor::GameController(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical,
             },

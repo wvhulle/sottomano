@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::cpu_memory_compute::cpu_power_draw::CpuPower;
 use sottomano_toml_config::severity::Severity;
@@ -50,7 +50,7 @@ pub(super) fn cpu_power_indicator(power: &CpuPower) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         "CPU power draw",
         Phosphor::Lightning(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

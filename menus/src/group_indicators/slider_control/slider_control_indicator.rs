@@ -2,7 +2,7 @@ use chrono::Locale;
 use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
     notification_toasts::ongoing_toast::ChangeNotice,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio};
@@ -46,13 +46,13 @@ impl SliderControl {
     }
 
     #[must_use]
-    pub fn shown_state(&self) -> IndicatorState {
+    pub fn shown_status_look(&self) -> StatusLook {
         match self.slider_activity {
-            SliderActivity::Active => IndicatorState {
+            SliderActivity::Active => StatusLook {
                 activity: Activity::On,
                 severity: self.severity(),
             },
-            SliderActivity::Inactive => IndicatorState {
+            SliderActivity::Inactive => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -89,7 +89,7 @@ impl SliderControl {
                 change,
                 glyph: self
                     .effective_icon()
-                    .with_weight(self.shown_state().weight()),
+                    .with_weight(self.shown_status_look().weight()),
             },
             None => ChangeNotice::Unannounced,
         }
@@ -97,19 +97,21 @@ impl SliderControl {
 
     #[must_use]
     pub fn indicator(&self, locale: Locale) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(self.name.clone(), self.effective_icon(), self.shown_state())
-            .with_readout(self.indicator_readout(locale))
-            .with_change_notice(self.change_notice(locale))
-            .with_hover_card(Box::new(|_| self.readout_hover_card()))
+        GroupIndicator::glyph_only(
+            self.name.clone(),
+            self.effective_icon(),
+            self.shown_status_look(),
+        )
+        .with_readout(self.indicator_readout(locale))
+        .with_change_notice(self.change_notice(locale))
+        .with_hover_card(Box::new(|_| self.readout_hover_card()))
     }
 
     pub(crate) fn indicator_face(&self) -> IndicatorFace {
         IndicatorFace {
             name: self.name.clone(),
-            icon: IndicatorIcon::IconGlyph {
-                glyph: self.effective_icon(),
-                state: self.shown_state(),
-            },
+            icon: IndicatorIcon::Glyph(self.effective_icon()),
+            status_look: self.shown_status_look(),
             ordinal: IdentityOrdinal::Unnumbered,
         }
     }

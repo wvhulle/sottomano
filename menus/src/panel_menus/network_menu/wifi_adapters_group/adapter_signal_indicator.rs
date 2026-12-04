@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::{
     interface_bus_attachment::AdapterIdentity,
@@ -35,7 +35,7 @@ impl<'view> AdapterSignalIndicator<'view> {
             AccessPointAssociation::Associated(link) => {
                 let fill = percent_fill(link.signal);
                 (
-                    IndicatorState {
+                    StatusLook {
                         activity: Activity::On,
                         severity: signal_level(link.signal),
                     },
@@ -43,7 +43,7 @@ impl<'view> AdapterSignalIndicator<'view> {
                 )
             }
             AccessPointAssociation::Unassociated => (
-                IndicatorState {
+                StatusLook {
                     activity: Activity::Off,
                     severity: Severity::Normal,
                 },
@@ -51,7 +51,7 @@ impl<'view> AdapterSignalIndicator<'view> {
             ),
         };
         let state = if self.adapter.link_state == LinkPhase::Switching {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             }

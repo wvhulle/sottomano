@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         },
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::gamepad_controller_input::{
     evdev_gamepad_devices::{
@@ -297,11 +297,11 @@ impl ConnectedControllerIndicator<'_> {
 impl<'view> ConnectedControllerIndicator<'view> {
     pub fn indicator(self) -> GroupIndicator<'view> {
         let state = match self.custody {
-            ControllerCustody::Compositor => IndicatorState {
+            ControllerCustody::Compositor => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            ControllerCustody::HandedOver => IndicatorState {
+            ControllerCustody::HandedOver => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },

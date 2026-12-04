@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -151,7 +151,7 @@ impl CaldavGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Caldav.title(),
                 self.account_handle_glyph(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

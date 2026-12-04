@@ -221,7 +221,6 @@ fn events_from_pointing_at_pinned_slider(slider_pointing: SliderPointing) -> Vec
         Size::new(200.0, 100.0),
         indicator.view(
             &config,
-            1.0,
             Clock::real(),
             pinned_slider_target(),
             Position::Top,

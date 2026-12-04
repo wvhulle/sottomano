@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::screen_brightness_color::clightd_backlight_writes;
 use sottomano_system_readings::{
@@ -248,7 +248,7 @@ impl MonitorGroup {
                 None => GroupIndicator::glyph_only(
                     IndicatorGroupFamily::Monitor.title(),
                     Phosphor::Lightbulb(Weight::Regular).into(),
-                    IndicatorState {
+                    StatusLook {
                         activity: Activity::On,
                         severity: Severity::Normal,
                     },

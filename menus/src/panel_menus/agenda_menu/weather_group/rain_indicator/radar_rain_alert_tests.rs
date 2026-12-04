@@ -68,8 +68,8 @@ fn a_dry_forecast_stays_on_the_panel_as_inactive() {
         PanelVisibility::Shown
     );
     assert_eq!(
-        forecast.display_state(clock),
-        IndicatorState {
+        forecast.status_look(clock),
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal
         }
@@ -80,8 +80,8 @@ fn a_dry_forecast_stays_on_the_panel_as_inactive() {
     );
     assert_eq!(
         RadarRainForecast::with_default_alerts(&radar_frames(clock, &[0.0, 0.2]))
-            .display_state(clock),
-        IndicatorState {
+            .status_look(clock),
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal
         }

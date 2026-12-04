@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 
 use super::{NotificationGroup, NotificationGroupMessage};
@@ -20,7 +20,7 @@ fn do_not_disturb_indicator<'indicator>(status: DoNotDisturbStatus) -> GroupIndi
     GroupIndicator::glyph_only(
         "Do not disturb",
         Phosphor::Prohibit(Weight::Regular).into(),
-        IndicatorState::from(status.quiet_phase),
+        StatusLook::from(status.quiet_phase),
     )
     .with_hover_card(Box::new(|_| Vec::new()))
 }

@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::{
     ArticleSummary, PlaceArticle, WikipediaArticle,
@@ -29,7 +29,7 @@ impl Article {
         GroupIndicator::glyph_only(
             "Wallpaper article",
             SimpleIcon::Wikipedia.into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

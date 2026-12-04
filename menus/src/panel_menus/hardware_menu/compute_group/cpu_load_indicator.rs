@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -136,7 +136,7 @@ pub(super) fn cpu_usage_indicator(usage: &CpuUsage) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         CpuUsage::NAME,
         Phosphor::Cpu(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: busy_level(usage.busy),
         },

@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     login_session_presence::logind_session_facts::SessionIdentity,
@@ -51,7 +51,7 @@ impl<'view> CompositorIndicator<'view> {
         GroupIndicator::glyph_only(
             "Compositor",
             glyph,
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

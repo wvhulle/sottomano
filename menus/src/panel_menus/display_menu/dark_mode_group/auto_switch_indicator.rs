@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::{
     ColorMode, ModeSwitch, SolarSwitchSchedule, SunEventOffsets, SunOutlook,
@@ -73,7 +73,7 @@ impl AutoSwitchToggle {
         GroupIndicator::glyph_only(
             "Dark mode auto-switch",
             Phosphor::Clock(Weight::Regular).into(),
-            IndicatorState::from(self.saved_schedule.auto_switch_arming),
+            StatusLook::from(self.saved_schedule.auto_switch_arming),
         )
         .with_readout(IndicatorReadout {
             label,

@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         localized_quantities::{DisplayUnit, Quantity},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::host_machine_identity::{
     fwupd_firmware_upgrades::FirmwareReleaseDate,
@@ -167,7 +167,7 @@ impl MemorySlotIndicator {
         GroupIndicator::glyph_only(
             self.matching_module_bank.bank_title(),
             Phosphor::Memory(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

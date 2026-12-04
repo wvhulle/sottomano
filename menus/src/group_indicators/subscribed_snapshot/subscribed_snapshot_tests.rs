@@ -5,7 +5,7 @@ use std::{
 
 use iced::futures::{Stream, stream};
 use sottomano_surfaces::{
-    glyph_icons::icon_glyph::IconGlyph, shell_theme::indicator_state::IndicatorState,
+    glyph_icons::icon_glyph::IconGlyph, shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling};
 
@@ -41,7 +41,7 @@ fn counted_row(_snapshot: &CountedSnapshot) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         "Counted",
         IconGlyph::default(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
@@ -49,9 +49,9 @@ fn counted_row(_snapshot: &CountedSnapshot) -> GroupIndicator<'_> {
     .with_hover_card(Box::new(|_| Vec::new()))
 }
 
-fn shown_state(latest: &SubscribedSnapshot<CountedSnapshot>) -> Option<IndicatorState> {
-    latest.shown_state(
-        |snapshot| counted_row(snapshot).shown_state(),
+fn shown_status_look(latest: &SubscribedSnapshot<CountedSnapshot>) -> Option<StatusLook> {
+    latest.shown_status_look(
+        |snapshot| counted_row(snapshot).shown_status_look(),
         |_| PanelVisibility::Shown,
     )
 }
@@ -130,8 +130,8 @@ fn a_failed_fetch_keeps_the_held_snapshot_and_marks_it_failed() {
     latest.receive(polled_delivery(Err(CountingFailure)), timeline.at(13));
     assert_eq!(latest.get(), Some(&CountedSnapshot { snapshot_count: 1 }));
     assert_eq!(
-        shown_state(&latest),
-        Some(IndicatorState {
+        shown_status_look(&latest),
+        Some(StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical
         })
@@ -187,7 +187,7 @@ fn a_vanished_source_drops_its_snapshot_and_awaits_again() {
     );
     latest.receive(SnapshotDelivery::SourceUnavailable, timeline.at(11));
     assert!(latest.awaits_first_delivery());
-    assert_eq!(shown_state(&latest), None);
+    assert_eq!(shown_status_look(&latest), None);
 }
 
 fn listed_and_unread_counts(latest: &SubscribedSnapshot<CountedSnapshot>) -> [usize; 2] {
@@ -278,9 +278,9 @@ fn stale_entries_stay_listed_in_a_failed_state() {
         listing
             .listed_indicators()
             .iter()
-            .map(GroupIndicator::shown_state)
+            .map(GroupIndicator::shown_status_look)
             .collect::<Vec<_>>(),
-        [IndicatorState {
+        [StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical
         }]

@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     docker_container_engine::{DockerContainerListing, DockerEngineSocket},
@@ -32,7 +32,7 @@ impl<'view> UnreadableEngineIndicator<'view> {
         GroupIndicator::glyph_only(
             self.engine.owner.to_string(),
             Phosphor::Package(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical,
             },

@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::network_connectivity::{
     ethernet_connection::{ConnectionProfile, Link, PortLink, PortState},
@@ -42,7 +42,7 @@ impl<'view> PortConnectionSwitch<'view> {
         GroupIndicator::glyph_only(
             "Connection",
             icon,
-            IndicatorState::from(self.port_state.link_state),
+            StatusLook::from(self.port_state.link_state),
         )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }

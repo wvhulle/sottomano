@@ -4,14 +4,14 @@ use uom::si::{f64::Ratio, ratio::percent};
 use super::*;
 use crate::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-    shell_theme::indicator_state::Activity,
+    shell_theme::status_look::Activity,
 };
 
 fn notifying_from(minimum_severity: Severity) -> StateToast {
     SeverityToast::new(minimum_severity, "summary").into()
 }
 
-fn alert_for(state: IndicatorState, state_toast: StateToast) -> Option<OngoingToast<u8>> {
+fn alert_for(state: StatusLook, state_toast: StateToast) -> Option<OngoingToast<u8>> {
     let alerts = IndicatorAlerts {
         state_toast,
         ..IndicatorAlerts::default()
@@ -35,7 +35,7 @@ fn alert_for(state: IndicatorState, state_toast: StateToast) -> Option<OngoingTo
 fn widgets_that_never_notify_have_no_alert() {
     assert!(
         alert_for(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical
             },
@@ -49,7 +49,7 @@ fn widgets_that_never_notify_have_no_alert() {
 fn indicators_below_the_minimum_level_have_no_alert() {
     assert!(
         alert_for(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal
             },
@@ -59,7 +59,7 @@ fn indicators_below_the_minimum_level_have_no_alert() {
     );
     assert!(
         alert_for(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             },
@@ -69,7 +69,7 @@ fn indicators_below_the_minimum_level_have_no_alert() {
     );
     assert_eq!(
         alert_for(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical
             },
@@ -84,7 +84,7 @@ fn indicators_below_the_minimum_level_have_no_alert() {
 fn failed_indicators_alert_as_critical() {
     assert_eq!(
         alert_for(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical
             },
@@ -131,7 +131,7 @@ fn moments_on_later_days_name_their_weekday() {
 #[test]
 fn mapping_messages_keeps_the_body_message_and_the_action_buttons() {
     let alert = alert_for(
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         },
@@ -150,7 +150,7 @@ fn mapping_messages_keeps_the_body_message_and_the_action_buttons() {
 fn a_good_indicator_never_raises_a_state_toast() {
     assert!(
         alert_for(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Good
             },

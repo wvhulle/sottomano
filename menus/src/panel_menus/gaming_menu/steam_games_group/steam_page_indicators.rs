@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::steam_client_pages::SteamClientPage;
 use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
@@ -24,7 +24,7 @@ fn steam_page_indicator<'game>(
     GroupIndicator::glyph_only(
         name,
         glyph.into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

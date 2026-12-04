@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource, voice_dictation_input::notulist_dbus_engine::NotulistEngine,
@@ -40,15 +40,15 @@ pub fn notulist_engine_indicator(speech: &NotulistEngine) -> GroupIndicator<'_> 
         | EngineState::SpeechModelUnavailable(_) => Phosphor::Brain(Weight::Regular).into(),
     };
     let state = match &speech.engine {
-        EngineState::LoadingSpeechModel => IndicatorState {
+        EngineState::LoadingSpeechModel => StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal,
         },
-        EngineState::SpeechModelReady(_) => IndicatorState {
+        EngineState::SpeechModelReady(_) => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
-        EngineState::SpeechModelUnavailable(_) => IndicatorState {
+        EngineState::SpeechModelUnavailable(_) => StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical,
         },
@@ -290,13 +290,7 @@ mod tests {
         };
         assert_eq!(
             notulist_engine_indicator(&ready).face.icon,
-            IndicatorIcon::IconGlyph {
-                glyph: SimpleIcon::HuggingFace.into(),
-                state: IndicatorState {
-                    activity: Activity::On,
-                    severity: Severity::Normal
-                },
-            }
+            IndicatorIcon::Glyph(SimpleIcon::HuggingFace.into())
         );
     }
 
@@ -318,8 +312,8 @@ mod tests {
             PanelVisibility::Shown
         );
         assert_eq!(
-            unavailable_indicator.shown_state(),
-            IndicatorState {
+            unavailable_indicator.shown_status_look(),
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical
             }

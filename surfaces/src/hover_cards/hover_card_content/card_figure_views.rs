@@ -30,7 +30,7 @@ use crate::{
         value_cells::{ValueCell, ValueCellPressMessages, ValueCellView},
     },
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
+        status_look::{Activity, StatusLook},
         themed_text::{column_heading, panel_text},
     },
     window_list::process_tree::{Folding, ProcessTree},
@@ -88,7 +88,7 @@ impl HoverCardContent<'_> {
         GroupedTableStyle {
             key_cell: Rc::new(move |record| key_view.key(record.key.clone(), secondary_text_color)),
             value_cell: Rc::new(move |record, position| {
-                let state = IndicatorState {
+                let state = StatusLook {
                     activity: Activity::On,
                     severity: record.level,
                 };
@@ -98,7 +98,7 @@ impl HoverCardContent<'_> {
                         .get(position)
                         .cloned()
                         .unwrap_or(ValueCell::Blank),
-                    move |theme| state.color(theme),
+                    state.glyph_color(),
                     &record.key,
                 )
             }),
@@ -140,7 +140,7 @@ impl HoverCardContent<'_> {
                     drawn.callout(
                         callout.anchor,
                         panel_text(font, callout.label.clone()).style(
-                            IndicatorState {
+                            StatusLook {
                                 activity: Activity::On,
                                 severity: callout.level,
                             }

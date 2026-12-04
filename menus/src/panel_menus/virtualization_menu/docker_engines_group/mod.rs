@@ -9,7 +9,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     container_power::ContainerEngineApi, sink_write_errors::GuestPowerError,
@@ -253,7 +253,7 @@ impl DockerEnginesGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::DockerEngines.title(),
                 docker_glyph(),
-                self.shown_state(),
+                self.shown_status_look(),
             ),
             &self.expansion,
             |expansion| {
@@ -364,17 +364,17 @@ impl DockerEnginesGroup {
 }
 
 impl DockerEnginesGroup {
-    fn shown_state(&self) -> IndicatorState {
+    fn shown_status_look(&self) -> StatusLook {
         let any_engine_present = self
             .probe_presence_count()
             .is_some_and(|presence_count| presence_count > 0);
         if any_engine_present {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             }
         } else {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             }

@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -70,7 +70,7 @@ impl PerCoreSample for CoreTemperature {
     }
 }
 
-fn temperature_state(temperature: &Temperature, clock: Clock) -> IndicatorState {
+fn temperature_state(temperature: &Temperature, clock: Clock) -> StatusLook {
     let critical_sustained = matches!(
         temperature.critical_since,
         CriticalOnset::CriticalSince(since) if clock
@@ -78,7 +78,7 @@ fn temperature_state(temperature: &Temperature, clock: Clock) -> IndicatorState 
             .duration_since(since)
             .is_ok_and(|held| held >= SUSTAINED_CRITICAL)
     );
-    IndicatorState {
+    StatusLook {
         activity: Activity::On,
         severity: match temperature.thresholds().level(temperature.hottest()) {
             Severity::Critical if !critical_sustained => Severity::Warning,
@@ -355,7 +355,7 @@ mod tests {
         let fresh = hot_indicator(CriticalOnset::CriticalSince(clock.wall));
         assert_eq!(
             temperature_state(&fresh, clock),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }
@@ -365,7 +365,7 @@ mod tests {
         ));
         assert_eq!(
             temperature_state(&sustained, clock),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical
             }

@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError,
@@ -107,7 +107,7 @@ impl<'view> VirtualBoxMachineIndicator<'view> {
         GroupIndicator::glyph_only(
             name,
             IconGlyph::SimpleIcon(SimpleIcon::VirtualBox),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

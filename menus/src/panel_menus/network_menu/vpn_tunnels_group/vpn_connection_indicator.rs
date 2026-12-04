@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::{
     network_manager_proxies::{AddressAssignment, NmConnectionSwitch},
@@ -19,27 +19,27 @@ use crate::group_indicators::{group_indicator::GroupIndicator, toggle_control::S
 
 fn vpn_connection_indicator(connection: &VpnConnection) -> GroupIndicator<'_> {
     let state = match &connection.activity {
-        VpnActivity::Inactive => IndicatorState {
+        VpnActivity::Inactive => StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         },
         VpnActivity::Active(tunnel) => match tunnel.vpn_state {
-            VpnState::Activated => IndicatorState {
+            VpnState::Activated => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            VpnState::Failed => IndicatorState {
+            VpnState::Failed => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             },
-            VpnState::Disconnected => IndicatorState {
+            VpnState::Disconnected => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
             VpnState::Preparing
             | VpnState::NeedsAuthentication
             | VpnState::Connecting
-            | VpnState::AwaitingAddress => IndicatorState {
+            | VpnState::AwaitingAddress => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },

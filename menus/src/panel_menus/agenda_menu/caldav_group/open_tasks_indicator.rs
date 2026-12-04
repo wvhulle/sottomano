@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -117,7 +117,7 @@ pub(crate) fn open_tasks_indicator(open_tasks: &OpenTaskList, clock: Clock) -> G
     let (label, state) = if overdue_count > 0 {
         (
             ReadoutLabel::Labeled(overdue_count.to_string()),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             },
@@ -125,7 +125,7 @@ pub(crate) fn open_tasks_indicator(open_tasks: &OpenTaskList, clock: Clock) -> G
     } else {
         (
             ReadoutLabel::Unlabeled,
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

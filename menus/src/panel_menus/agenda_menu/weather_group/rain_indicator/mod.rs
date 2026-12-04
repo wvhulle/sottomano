@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     },
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
     notification_toasts::ongoing_toast::{SeverityToast, StateToast, ToastBody},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 
 use self::{
@@ -236,7 +236,7 @@ impl<'forecast> RainForecast<'forecast> {
             Some(label) if !label.is_empty() => ReadoutLabel::Labeled(label),
             Some(_) | None => ReadoutLabel::Unlabeled,
         };
-        GroupIndicator::glyph_only("Rain", self.glyph(), self.display_state(clock))
+        GroupIndicator::glyph_only("Rain", self.glyph(), self.status_look(clock))
             .with_readout(IndicatorReadout {
                 label,
                 gauge: ReadoutGauge::Ungauged,
@@ -270,19 +270,19 @@ impl<'forecast> RainForecast<'forecast> {
             .then(|| model.current.condition.to_string())
     }
 
-    fn display_state(&self, clock: Clock) -> IndicatorState {
+    fn status_look(&self, clock: Clock) -> StatusLook {
         match self.radar_forecast() {
-            Some(radar) => radar.display_state(clock),
+            Some(radar) => radar.status_look(clock),
             None => match self.sources.model() {
                 Some(model)
                     if model.current.condition.sky_wetness() == SkyWetness::Precipitating =>
                 {
-                    IndicatorState {
+                    StatusLook {
                         activity: Activity::On,
                         severity: Severity::Normal,
                     }
                 }
-                _ => IndicatorState {
+                _ => StatusLook {
                     activity: Activity::Off,
                     severity: Severity::Normal,
                 },

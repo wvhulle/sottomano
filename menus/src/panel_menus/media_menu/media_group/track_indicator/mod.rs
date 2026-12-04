@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
     icon_catalog::icon_handle::IconHandle,
     shell_theme::{
-        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
+        status_look::{Activity, StatusLook},
         themed_text::resolved_font_faces,
     },
 };
@@ -39,14 +39,14 @@ use crate::group_indicators::{
     subscribed_snapshot::SubscribedSnapshot,
 };
 
-fn playback_state(media: &Media) -> IndicatorState {
+fn playback_state(media: &Media) -> StatusLook {
     if media.status == Status::Playing {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Good,
         }
     } else {
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Normal,
         }
@@ -62,23 +62,19 @@ pub(super) fn track_indicator<'view>(
         || media.capabilities.raise == CommandOffer::Offered;
     let icon = match cover_art {
         SessionCoverArt::Loaded(art) => IndicatorIcon::Image(art.handle.clone()),
-        SessionCoverArt::NotLoaded => IndicatorIcon::IconGlyph {
-            glyph: Phosphor::VinylRecord(Weight::Regular).into(),
-            state: playback_state(media),
-        },
+        SessionCoverArt::NotLoaded => {
+            IndicatorIcon::Glyph(Phosphor::VinylRecord(Weight::Regular).into())
+        }
     };
     let track = GroupIndicator::composed(
         "Track",
         icon,
-        IndicatorValue::drawn(move |reveal| {
+        IndicatorValue::drawn(move || {
             rich_text(label_spans(config, media))
                 .style(
-                    IndicatorStateTint {
-                        state: IndicatorState {
-                            activity: Activity::On,
-                            severity: Severity::Normal,
-                        },
-                        opacity: reveal,
+                    StatusLook {
+                        activity: Activity::On,
+                        severity: Severity::Normal,
                     }
                     .text_style(),
                 )
@@ -86,7 +82,8 @@ pub(super) fn track_indicator<'view>(
                 .into()
         }),
         Box::new(|_| Vec::new()),
-    );
+    )
+    .with_status_look(playback_state(media));
     if raisable {
         track.on_press(
             RAISE_PLAYER_HINT,
@@ -169,7 +166,7 @@ mod tests {
         let spotify = titled_player("Spotify", Status::Playing);
         assert!(matches!(
             player_headline_indicator(&spotify, None).face.icon,
-            IndicatorIcon::IconGlyph { glyph, .. } if glyph == IconGlyph::from(SimpleIcon::Spotify)
+            IndicatorIcon::Glyph(glyph) if glyph == IconGlyph::from(SimpleIcon::Spotify)
         ));
     }
 
@@ -178,7 +175,7 @@ mod tests {
         let unbranded = titled_player("Unbranded test player", Status::Playing);
         assert!(matches!(
             player_headline_indicator(&unbranded, None).face.icon,
-            IndicatorIcon::IconGlyph { glyph, .. }
+            IndicatorIcon::Glyph(glyph)
                 if glyph == IconGlyph::from(Phosphor::MusicNotes(Weight::Regular))
         ));
     }
@@ -187,7 +184,7 @@ mod tests {
     fn playing_media_is_good_and_paused_media_is_off() {
         assert_eq!(
             playback_state(&titled_player("Playing player", Status::Playing)),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Good,
             }

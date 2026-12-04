@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -39,7 +39,7 @@ pub fn temperature_indicator(temperature: &Temperature) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         Temperature::NAME,
         glyph,
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

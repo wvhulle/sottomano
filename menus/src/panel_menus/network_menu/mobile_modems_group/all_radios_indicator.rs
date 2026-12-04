@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::IndicatorState,
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::network_connectivity::network_manager_proxies::RadioPower;
 
@@ -31,7 +31,7 @@ impl AllMobileRadiosSwitch {
         GroupIndicator::glyph_only(
             "All mobile radios",
             glyph,
-            IndicatorState::from(SwitchPosition::from(self.radio_power)),
+            StatusLook::from(SwitchPosition::from(self.radio_power)),
         )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }

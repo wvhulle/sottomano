@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::{SeverityToast, ToastBody},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -44,7 +44,7 @@ pub(crate) fn drive_health_indicator(health: &DriveHealth) -> GroupIndicator<'_>
     GroupIndicator::glyph_only(
         DriveHealth::NAME,
         Phosphor::Thermometer(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: health.temperature_level().max(error_level),
         },

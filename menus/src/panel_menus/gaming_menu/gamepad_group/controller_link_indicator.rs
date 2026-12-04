@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     gamepad_controller_input::{
@@ -147,7 +147,7 @@ impl<'view> ControllerLinkIndicator<'view> {
         let (glyph, state) = if self.link_stability() == LinkStability::Unstable {
             (
                 Phosphor::LinkBreak(Weight::Regular),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Warning,
                 },
@@ -155,7 +155,7 @@ impl<'view> ControllerLinkIndicator<'view> {
         } else {
             (
                 Phosphor::Link(Weight::Regular),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

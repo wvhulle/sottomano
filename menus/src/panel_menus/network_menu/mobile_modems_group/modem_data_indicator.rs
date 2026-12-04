@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::modem_manager_mobile::{
     BearerTraffic, Mobile,
@@ -23,7 +23,7 @@ impl<'view> ModemDataIndicator<'view> {
         GroupIndicator::glyph_only(
             "Mobile data",
             Phosphor::ArrowsDownUp(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

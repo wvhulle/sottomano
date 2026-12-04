@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -50,7 +50,7 @@ pub(super) fn uplink_connectivity_indicator(uplink: &UplinkConnectivity) -> Grou
     GroupIndicator::glyph_only(
         UplinkConnectivity::NAME,
         glyph.into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: severity(uplink.connectivity),
         },

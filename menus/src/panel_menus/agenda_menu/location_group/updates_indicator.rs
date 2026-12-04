@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::weather::situo_location_fix::Location;
 use sottomano_toml_config::severity::Severity;
@@ -21,18 +21,18 @@ impl<'view> UpdatesIndicator<'view> {
     pub fn indicator(self) -> GroupIndicator<'view> {
         let update_status = self.location.update_status;
         let state = match update_status {
-            UpdateStatus::Locating => IndicatorState {
+            UpdateStatus::Locating => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            UpdateStatus::Idle => IndicatorState {
+            UpdateStatus::Idle => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
             UpdateStatus::BeaconDbUnreachable
             | UpdateStatus::BeaconDbRefused
             | UpdateStatus::BeaconDbAnswerInvalid
-            | UpdateStatus::DaemonMalfunction => IndicatorState {
+            | UpdateStatus::DaemonMalfunction => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical,
             },

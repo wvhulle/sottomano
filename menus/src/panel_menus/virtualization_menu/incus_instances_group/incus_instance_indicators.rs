@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     container_run_state::{ContainerRunState, RunChange},
@@ -198,7 +198,7 @@ impl<'view> UnreadableDaemonIndicator<'view> {
         GroupIndicator::glyph_only(
             self.instance_daemon.product_name(),
             Phosphor::Package(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical,
             },

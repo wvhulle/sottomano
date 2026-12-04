@@ -42,28 +42,28 @@ impl Activity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct IndicatorState {
+pub struct StatusLook {
     pub activity: Activity,
     pub severity: Severity,
 }
 
-impl IndicatorState {
+impl StatusLook {
     #[must_use]
     pub const fn weight(self) -> Weight {
         self.activity.weight()
     }
 
     #[must_use]
-    pub fn color(self, theme: &Theme) -> Color {
+    pub const fn glyph_color(self) -> fn(&Theme) -> Color {
         match self.severity {
-            Severity::Critical => danger_color(theme),
-            Severity::Warning => warning_color(theme),
-            Severity::Good => success_color(theme),
-            Severity::Quiet => secondary_text_color(theme),
+            Severity::Critical => danger_color,
+            Severity::Warning => warning_color,
+            Severity::Good => success_color,
+            Severity::Quiet => secondary_text_color,
             Severity::Normal => match self.activity {
-                Activity::Off => secondary_text_color(theme),
-                Activity::Pending => warning_color(theme),
-                Activity::On | Activity::Engaged => text_color(theme),
+                Activity::Off => secondary_text_color,
+                Activity::Pending => warning_color,
+                Activity::On | Activity::Engaged => text_color,
             },
         }
     }
@@ -84,18 +84,18 @@ impl IndicatorState {
     }
 }
 
-impl From<LinkPhase> for IndicatorState {
+impl From<LinkPhase> for StatusLook {
     fn from(link_state: LinkPhase) -> Self {
         match link_state {
-            LinkPhase::Up => IndicatorState {
+            LinkPhase::Up => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            LinkPhase::Switching => IndicatorState {
+            LinkPhase::Switching => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            LinkPhase::Down => IndicatorState {
+            LinkPhase::Down => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -103,14 +103,14 @@ impl From<LinkPhase> for IndicatorState {
     }
 }
 
-impl From<ContainerRunState> for IndicatorState {
+impl From<ContainerRunState> for StatusLook {
     fn from(run_state: ContainerRunState) -> Self {
         match run_state {
-            ContainerRunState::Running => IndicatorState {
+            ContainerRunState::Running => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            ContainerRunState::Stopped => IndicatorState {
+            ContainerRunState::Stopped => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -118,18 +118,18 @@ impl From<ContainerRunState> for IndicatorState {
     }
 }
 
-impl From<ExitNodeOffer> for IndicatorState {
+impl From<ExitNodeOffer> for StatusLook {
     fn from(exit_offer: ExitNodeOffer) -> Self {
         match exit_offer {
-            ExitNodeOffer::NotOffered => IndicatorState {
+            ExitNodeOffer::NotOffered => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
-            ExitNodeOffer::AwaitingApproval => IndicatorState {
+            ExitNodeOffer::AwaitingApproval => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            ExitNodeOffer::Approved => IndicatorState {
+            ExitNodeOffer::Approved => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -137,14 +137,14 @@ impl From<ExitNodeOffer> for IndicatorState {
     }
 }
 
-impl From<QueueOrder> for IndicatorState {
+impl From<QueueOrder> for StatusLook {
     fn from(queue_order: QueueOrder) -> Self {
         match queue_order {
-            QueueOrder::Shuffled => IndicatorState {
+            QueueOrder::Shuffled => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            QueueOrder::InOrder => IndicatorState {
+            QueueOrder::InOrder => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -152,44 +152,17 @@ impl From<QueueOrder> for IndicatorState {
     }
 }
 
-impl From<LoopMode> for IndicatorState {
+impl From<LoopMode> for StatusLook {
     fn from(loop_mode: LoopMode) -> Self {
         match loop_mode {
-            LoopMode::Off => IndicatorState {
+            LoopMode::Off => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
-            LoopMode::Track | LoopMode::Playlist => IndicatorState {
+            LoopMode::Track | LoopMode::Playlist => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct IndicatorStateTint {
-    pub state: IndicatorState,
-    pub opacity: f32,
-}
-
-impl IndicatorStateTint {
-    #[must_use]
-    pub const fn opaque(state: IndicatorState) -> Self {
-        Self {
-            state,
-            opacity: 1.0,
-        }
-    }
-
-    #[must_use]
-    pub fn color(self, theme: &Theme) -> Color {
-        self.state.color(theme).scale_alpha(self.opacity)
-    }
-
-    pub fn text_style(self) -> impl Fn(&Theme) -> text::Style + Copy {
-        move |theme| text::Style {
-            color: Some(self.color(theme)),
         }
     }
 }
@@ -205,35 +178,35 @@ mod tests {
     fn raised_severities_colour_any_activity() {
         let theme = configured_theme(&Palette::default());
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }
-            .color(&theme),
+            .glyph_color()(&theme),
             warning_color(&theme)
         );
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical
             }
-            .color(&theme),
+            .glyph_color()(&theme),
             danger_color(&theme)
         );
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Good
             }
-            .color(&theme),
+            .glyph_color()(&theme),
             success_color(&theme)
         );
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Quiet
             }
-            .color(&theme),
+            .glyph_color()(&theme),
             secondary_text_color(&theme)
         );
     }
@@ -242,27 +215,27 @@ mod tests {
     fn normal_severity_colours_by_activity() {
         let theme = configured_theme(&Palette::default());
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal
             }
-            .color(&theme),
+            .glyph_color()(&theme),
             secondary_text_color(&theme)
         );
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal
             }
-            .color(&theme),
+            .glyph_color()(&theme),
             warning_color(&theme)
         );
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal
             }
-            .color(&theme),
+            .glyph_color()(&theme),
             text_color(&theme)
         );
     }
@@ -285,12 +258,12 @@ mod tests {
                 Severity::Warning,
                 Severity::Critical,
             ]
-            .map(|severity| IndicatorState { activity, severity })
+            .map(|severity| StatusLook { activity, severity })
         })
         .for_each(|state| {
             assert_eq!(
                 (state.text_style())(&theme).color,
-                Some(state.color(&theme)),
+                Some(state.glyph_color()(&theme)),
                 "{state:?}"
             );
         });
@@ -299,7 +272,7 @@ mod tests {
     #[test]
     fn activities_keep_their_own_weight() {
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical
             }
@@ -307,7 +280,7 @@ mod tests {
             Weight::Light
         );
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal
             }
@@ -315,7 +288,7 @@ mod tests {
             Weight::Duotone
         );
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }
@@ -323,7 +296,7 @@ mod tests {
             Weight::Regular
         );
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical
             }
@@ -334,18 +307,18 @@ mod tests {
     #[test]
     fn engaged_fills_and_keeps_a_raised_colour() {
         let theme = configured_theme(&Palette::default());
-        let engaged_warning = IndicatorState {
+        let engaged_warning = StatusLook {
             activity: Activity::Engaged,
             severity: Severity::Warning,
         };
         assert_eq!(engaged_warning.weight(), Weight::Fill);
-        assert_eq!(engaged_warning.color(&theme), warning_color(&theme));
+        assert_eq!(engaged_warning.glyph_color()(&theme), warning_color(&theme));
         assert_eq!(
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Engaged,
                 severity: Severity::Normal
             }
-            .color(&theme),
+            .glyph_color()(&theme),
             text_color(&theme)
         );
     }

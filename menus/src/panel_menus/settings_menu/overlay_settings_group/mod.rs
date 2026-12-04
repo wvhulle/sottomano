@@ -5,8 +5,8 @@ use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupFamily,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
         shell_layer_appearance::ShellLayer,
+        status_look::{Activity, StatusLook},
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -125,7 +125,7 @@ impl OverlaySettingsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::OverlaySettings.title(),
                 Phosphor::Stack(Weight::Regular).into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

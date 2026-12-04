@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
@@ -53,7 +53,7 @@ impl LocalTime {
         GroupIndicator::glyph_only(
             Self::NAME,
             Phosphor::Clock(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::steam_client_files::{
     steam_app_manifests::InstalledSteamApp, steam_library_usage::SteamLibraryFolderUsage,
@@ -30,7 +30,7 @@ fn steam_tool_indicator<'library>(
     GroupIndicator::glyph_only(
         installed_app.name.clone(),
         Phosphor::Wrench(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
@@ -65,7 +65,7 @@ fn tools_summary_indicator<'library>(
     GroupIndicator::glyph_only(
         "Steam tools",
         Phosphor::Wrench(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

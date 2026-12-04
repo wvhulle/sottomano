@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource, voice_dictation_input::notulist_dbus_output_problems::NotulistOutputProblems,
@@ -27,12 +27,12 @@ pub(crate) const NOTULIST_OUTPUT_PROBLEMS_FALLBACK_GLYPH: IconGlyph =
 
 pub fn notulist_output_problems_indicator(output: &NotulistOutputProblems) -> GroupIndicator<'_> {
     let state = if output.problems.iter().any(OutputProblem::blocks_typing) {
-        IndicatorState {
+        StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical,
         }
     } else {
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         }
@@ -143,15 +143,15 @@ mod tests {
         let discarded_indicator = notulist_output_problems_indicator(&discarded);
         let blocked_indicator = notulist_output_problems_indicator(&blocked);
         assert_eq!(
-            discarded_indicator.shown_state(),
-            IndicatorState {
+            discarded_indicator.shown_status_look(),
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning
             }
         );
         assert_eq!(
-            blocked_indicator.shown_state(),
-            IndicatorState {
+            blocked_indicator.shown_status_look(),
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical
             }

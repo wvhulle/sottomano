@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource, voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
@@ -67,19 +67,19 @@ pub fn notulist_dictation_indicator(dictation: &NotulistDictation) -> GroupIndic
     }
     .into();
     let state = match dictation.phase {
-        DictationPhase::Idle => IndicatorState {
+        DictationPhase::Idle => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },
-        DictationPhase::Listening => IndicatorState {
+        DictationPhase::Listening => StatusLook {
             activity: Activity::On,
             severity: Severity::Good,
         },
-        DictationPhase::LoadingModel | DictationPhase::Finishing => IndicatorState {
+        DictationPhase::LoadingModel | DictationPhase::Finishing => StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal,
         },
-        DictationPhase::StoppedByError(_) => IndicatorState {
+        DictationPhase::StoppedByError(_) => StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical,
         },

@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     network_connectivity::bluez_bluetooth::{AdapterPower, BluetoothAdapter},
@@ -84,19 +84,19 @@ impl<'view> AdapterRadioIndicator<'view> {
             }
         };
         let state = match self.adapter.power {
-            AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => IndicatorState {
+            AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => StatusLook {
                 activity: Activity::Pending,
                 severity: Severity::Normal,
             },
-            AdapterPower::Off => IndicatorState {
+            AdapterPower::Off => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
-            AdapterPower::On(_) if !self.kernel_errors.is_empty() => IndicatorState {
+            AdapterPower::On(_) if !self.kernel_errors.is_empty() => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             },
-            AdapterPower::On(_) => IndicatorState {
+            AdapterPower::On(_) => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

@@ -26,18 +26,13 @@ impl SliderControl {
         &'view self,
         config: &'view Config,
         shown_indicator: SliderShownIndicator,
-        reveal: f32,
     ) -> Element<'view, ControlMessage> {
         let SliderShownIndicator { face, readout } = shown_indicator;
         self.expanding_slider.view(
             ExpandingSliderParts {
                 collapsed: Box::new(move || match self.label_format {
-                    SliderLabelFormat::Labeled(_) => {
-                        labeled_indicator(config, &face, &readout, reveal)
-                    }
-                    SliderLabelFormat::Unlabeled => {
-                        indicator_drawing(config, &face, &readout, reveal)
-                    }
+                    SliderLabelFormat::Labeled(_) => labeled_indicator(config, &face, &readout),
+                    SliderLabelFormat::Unlabeled => indicator_drawing(config, &face, &readout),
                 }),
                 face: Box::new(move || self.state_glyph(config)),
                 readout: Box::new(move || self.readout_view(config)),
@@ -76,12 +71,10 @@ impl SliderControl {
     }
 
     fn state_glyph<'view>(&self, config: &Config) -> Element<'view, ControlMessage> {
-        let state = self.shown_state();
+        let state = self.shown_status_look();
         self.effective_icon()
             .with_weight(state.weight())
-            .view(config.theme.font.icon_size_px, move |theme| {
-                state.color(theme)
-            })
+            .view(config.theme.font.icon_size_px, state.glyph_color())
     }
 
     fn readout_view<'view>(&self, config: &Config) -> Element<'view, ControlMessage> {

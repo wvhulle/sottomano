@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::steam_client_files::running_steam_games::RunningSteamGame;
 use sottomano_toml_config::severity::Severity;
@@ -16,7 +16,7 @@ pub(super) fn running_game_indicator(running_game: &RunningSteamGame) -> GroupIn
     GroupIndicator::glyph_only(
         "Running game",
         Phosphor::Play(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

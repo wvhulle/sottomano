@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::tailscale_inbound_access::{
     InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
@@ -24,7 +24,7 @@ impl InboundAccessIndicator {
         GroupIndicator::glyph_only(
             "Reachable from",
             Phosphor::ArrowsInSimple(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

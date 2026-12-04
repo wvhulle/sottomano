@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::screen_brightness_color::umbra_mode_writes;
 use sottomano_system_readings::{
@@ -28,7 +28,7 @@ pub fn dark_mode_indicator(mode: &DarkMode) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         DarkMode::NAME,
         glyph,
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

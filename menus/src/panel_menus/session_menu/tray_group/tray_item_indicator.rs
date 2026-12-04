@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         DrawableIcon, DrawableIconSources, IconCatalog, IconFreshness,
     },
     shell_theme::{
-        indicator_state::{Activity, IndicatorState, IndicatorStateTint},
+        status_look::{Activity, StatusLook},
         stroke_metrics::ACCENT_STROKE_PX,
     },
 };
@@ -144,22 +144,15 @@ pub(super) fn item_view<'view>(
     icon_sources: DrawableIconSources<'_>,
     item: &TrayItem,
     item_window: &TrayItemWindow,
-    reveal: f32,
 ) -> Element<'view, GroupEvent> {
     let side = config.theme.font.icon_size_px;
-    let tint = IndicatorStateTint {
-        state: IndicatorState {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-        opacity: reveal,
+    let look = StatusLook {
+        activity: Activity::On,
+        severity: Severity::Normal,
     };
     let glyph: Element<'view, GroupEvent> = match tray_item_drawable(icon_sources, &item.icon) {
-        Some(drawable_icon) => {
-            drawable_icon.view_with_symbolic_tint(side, reveal, move |theme| tint.color(theme))
-        }
-        None => IconGlyph::from(Phosphor::Question(Weight::Regular))
-            .view(side, move |theme| tint.color(theme)),
+        Some(drawable_icon) => drawable_icon.view_with_symbolic_tint(side, 1.0, look.glyph_color()),
+        None => IconGlyph::from(Phosphor::Question(Weight::Regular)).view(side, look.glyph_color()),
     };
 
     let marked: Element<'view, GroupEvent> = if item.status == Status::NeedsAttention {
@@ -168,7 +161,7 @@ pub(super) fn item_view<'view>(
             container(activity_line(
                 Axis::Horizontal,
                 primary_color,
-                reveal,
+                1.0,
                 ACCENT_STROKE_PX,
             ))
             .width(side)
@@ -217,12 +210,12 @@ impl TrayGroup {
                 GroupIndicator::composed(
                     item.name.clone(),
                     IndicatorIcon::Absent,
-                    IndicatorValue::drawn(move |reveal| {
+                    IndicatorValue::drawn(move || {
                         let icon_sources = DrawableIconSources {
                             icon_catalog,
                             pixmap_handles: &self.pixmap_handles,
                         };
-                        item_view(config, icon_sources, item, &item_window, reveal)
+                        item_view(config, icon_sources, item, &item_window)
                     }),
                     Box::new(move |_| self.items.hover_card_with(Self::item_hover_card(item))),
                 )

@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Frequency, frequency::hertz};
@@ -25,7 +25,7 @@ impl<'view> GenerationRate<'view> {
         GroupIndicator::glyph_only(
             format!("{} generation rate", self.server),
             Phosphor::Lightning(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

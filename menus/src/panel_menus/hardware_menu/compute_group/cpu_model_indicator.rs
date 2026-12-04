@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{hover_card_body::Section, vendor_logo::VendorLogo},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::host_machine_identity::udev_hardware_identity::{
     CpuModel, HardwareText,
@@ -39,7 +39,7 @@ pub(super) fn cpu_model_indicator(model: &CpuModel) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only(
         "CPU model",
         glyph,
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

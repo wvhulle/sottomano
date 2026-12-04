@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState, IndicatorStateTint},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -46,14 +46,14 @@ pub(super) fn track_lyrics_indicator(track_lyrics: &TrackLyrics) -> GroupIndicat
     let (icon, state) = match track_lyrics {
         TrackLyrics::Synced(_) => (
             Phosphor::MicrophoneStage(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
         ),
         TrackLyrics::PlainOnly(_) | TrackLyrics::Instrumental | TrackLyrics::Missing => (
             TRACK_LYRICS_FALLBACK_GLYPH,
-            IndicatorState {
+            StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },
@@ -146,18 +146,8 @@ pub(super) fn current_lyric_line<'view>(
     timed_line: &'view TimedLyricLine,
     sampled_at: Instant,
 ) -> GroupIndicator<'view> {
-    let icon = IndicatorIcon::IconGlyph {
-        glyph: Phosphor::MicrophoneStage(Weight::Regular).into(),
-        state: IndicatorState {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    };
-    let value = IndicatorValue::drawn(move |reveal| {
-        let tinted = move |state| IndicatorStateTint {
-            state,
-            opacity: reveal,
-        };
+    let icon = IndicatorIcon::Glyph(Phosphor::MicrophoneStage(Weight::Regular).into());
+    let value = IndicatorValue::drawn(move || {
         KaraokeLyricLine::new(
             timed_line,
             PlaybackPosition {
@@ -167,20 +157,20 @@ pub(super) fn current_lyric_line<'view>(
             },
             &config.theme.font,
             KaraokeColors {
-                sung: Box::new(move |theme| {
-                    tinted(IndicatorState {
+                sung: Box::new(
+                    StatusLook {
                         activity: Activity::On,
                         severity: Severity::Good,
-                    })
-                    .color(theme)
-                }),
-                unsung: Box::new(move |theme| {
-                    tinted(IndicatorState {
+                    }
+                    .glyph_color(),
+                ),
+                unsung: Box::new(
+                    StatusLook {
                         activity: Activity::Off,
                         severity: Severity::Normal,
-                    })
-                    .color(theme)
-                }),
+                    }
+                    .glyph_color(),
+                ),
             },
         )
         .into()

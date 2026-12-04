@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::mounted_filesystem_usage::{
     FilesystemUsage, MountAccess,
@@ -32,7 +32,7 @@ impl<'view> MountAccessIndicator<'view> {
         GroupIndicator::glyph_only(
             "Mount",
             Phosphor::HardDrive(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

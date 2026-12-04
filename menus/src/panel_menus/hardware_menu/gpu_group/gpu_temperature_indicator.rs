@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::cpu_memory_compute::{
     pci_gpu_samples::{GpuTemperatureLimits, GpuTemperatureThreshold, PciBusId},
@@ -35,7 +35,7 @@ pub struct GpuTemperatureLabel {
 impl GpuTemperatureLabel {
     pub fn indicator<'indicator>(self) -> GroupIndicator<'indicator> {
         let label = celsius_text(self.current);
-        let state = self.display_state();
+        let state = self.status_look();
         GroupIndicator::glyph_only(
             "GPU temperature",
             Phosphor::ThermometerSimple(Weight::Regular).into(),
@@ -52,20 +52,20 @@ impl GpuTemperatureLabel {
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
-    fn display_state(&self) -> IndicatorState {
+    fn status_look(&self) -> StatusLook {
         let reached = |threshold: GpuTemperatureThreshold| matches!(threshold, GpuTemperatureThreshold::Reported(limit) if self.current >= limit);
         if reached(self.limits.slowdown) {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Critical,
             }
         } else if reached(self.limits.target_max) {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
             }
         } else {
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             }

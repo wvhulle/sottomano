@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource, disk_storage::block_filesystem_mounts::BlockFilesystemDiscovery,
@@ -19,7 +19,7 @@ pub(super) fn block_filesystem_discovery_indicator(
     GroupIndicator::glyph_only(
         BlockFilesystemDiscovery::NAME,
         Phosphor::Folders(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

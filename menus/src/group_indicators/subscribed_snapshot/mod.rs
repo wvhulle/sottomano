@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         Section,
         hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
 use sottomano_toml_config::severity::Severity;
@@ -100,7 +100,7 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                 snapshot,
                 staleness: Staleness::StaleAfterFailure(_),
                 ..
-            } => describe(snapshot).in_state(IndicatorState {
+            } => describe(snapshot).with_status_look(StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Critical,
             }),
@@ -132,7 +132,7 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                     stale_indicators
                         .into_iter()
                         .map(|stale_indicator| {
-                            stale_indicator.in_state(IndicatorState {
+                            stale_indicator.with_status_look(StatusLook {
                                 activity: Activity::Off,
                                 severity: Severity::Critical,
                             })
@@ -271,11 +271,11 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
             .filter(|snapshot| panel_visibility(snapshot) == PanelVisibility::Shown)
     }
 
-    pub fn shown_state(
+    pub fn shown_status_look(
         &self,
-        held_state: impl FnOnce(&S) -> IndicatorState,
+        held_state: impl FnOnce(&S) -> StatusLook,
         panel_visibility: impl FnOnce(&S) -> PanelVisibility,
-    ) -> Option<IndicatorState> {
+    ) -> Option<StatusLook> {
         match self {
             SubscribedSnapshot::Available {
                 snapshot,
@@ -283,7 +283,7 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                 ..
             } => (panel_visibility(snapshot) == PanelVisibility::Shown).then(|| match staleness {
                 Staleness::Current => held_state(snapshot),
-                Staleness::StaleAfterFailure(_) => IndicatorState {
+                Staleness::StaleAfterFailure(_) => StatusLook {
                     activity: Activity::Off,
                     severity: Severity::Critical,
                 },
@@ -291,7 +291,7 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
             SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent,
             } => None,
-            SubscribedSnapshot::Unavailable { cause } => Some(cause.shown_state()),
+            SubscribedSnapshot::Unavailable { cause } => Some(cause.shown_status_look()),
         }
     }
 }

@@ -2,7 +2,7 @@ use chrono::TimeDelta;
 use diesel::{
     AsChangeset, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper, SqliteConnection,
 };
-use sottomano_surfaces::shell_theme::indicator_state::{Activity, IndicatorState};
+use sottomano_surfaces::shell_theme::status_look::{Activity, StatusLook};
 use sottomano_system_readings::{
     screen_brightness_color::solar_switch_schedule::SunEventOffsets,
     sqlite_state_store::{
@@ -38,14 +38,14 @@ impl From<AutoSwitchArming> for SwitchPosition {
     }
 }
 
-impl From<AutoSwitchArming> for IndicatorState {
+impl From<AutoSwitchArming> for StatusLook {
     fn from(auto_switch_arming: AutoSwitchArming) -> Self {
         match auto_switch_arming {
-            AutoSwitchArming::Armed => IndicatorState {
+            AutoSwitchArming::Armed => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
-            AutoSwitchArming::Disarmed => IndicatorState {
+            AutoSwitchArming::Disarmed => StatusLook {
                 activity: Activity::Off,
                 severity: Severity::Normal,
             },

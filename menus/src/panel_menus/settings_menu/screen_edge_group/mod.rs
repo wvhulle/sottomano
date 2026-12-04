@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     background_runtime::background_work::logged_failure_task,
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::{Config, severity::Severity, theme::palette::Palette};
 
@@ -222,7 +222,7 @@ impl ScreenEdgeGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::ScreenEdge.title(),
                 Phosphor::SquareHalfBottom(Weight::Regular).into(),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },

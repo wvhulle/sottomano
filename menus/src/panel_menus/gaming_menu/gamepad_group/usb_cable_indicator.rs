@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::{
     GamepadTransport, PhysicalGamepadLink, UsbCableState,
@@ -32,14 +32,14 @@ impl UsbCableIndicator {
         let (label, state) = match self.role {
             UsbCableRole::InputAndCharging => (
                 ReadoutLabel::Unlabeled,
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Normal,
                 },
             ),
             UsbCableRole::ChargingOnly => (
                 ReadoutLabel::Labeled("charging only".to_owned()),
-                IndicatorState {
+                StatusLook {
                     activity: Activity::On,
                     severity: Severity::Warning,
                 },

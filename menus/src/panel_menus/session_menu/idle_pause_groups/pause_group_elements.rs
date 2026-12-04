@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::{Section, hover_card_figure_payloads::timeline_widget},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
     shell_theme::{
-        indicator_state::{Activity, IndicatorState},
+        status_look::{Activity, StatusLook},
         themed_text::resolved_text_face,
     },
 };
@@ -62,7 +62,7 @@ pub(super) fn stage_slider_glyph(stage: IdleAction) -> fn(f32, SliderActivity) -
     }
 }
 
-fn headline_rank(state: IndicatorState) -> u8 {
+fn headline_rank(state: StatusLook) -> u8 {
     match state.severity {
         Severity::Critical => 2,
         Severity::Warning => 1,
@@ -218,7 +218,7 @@ impl IdlePauseGroups {
         GroupIndicator::glyph_only(
             "Timeline",
             Phosphor::ClockCountdown(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },
@@ -232,12 +232,12 @@ impl IdlePauseGroups {
         }))
     }
 
-    fn headline_state(&self) -> IndicatorState {
+    fn headline_state(&self) -> StatusLook {
         self.pause_blockers
             .iter()
-            .map(PauseBlocker::display_state)
+            .map(PauseBlocker::status_look)
             .max_by_key(|state| headline_rank(*state))
-            .unwrap_or(IndicatorState {
+            .unwrap_or(StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             })

@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -44,7 +44,7 @@ pub fn runtime_configuration_indicator(engine: &DictationEngine) -> GroupIndicat
     GroupIndicator::glyph_only(
         "Runtime configuration",
         Phosphor::SlidersHorizontal(Weight::Regular).into(),
-        IndicatorState {
+        StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
         },

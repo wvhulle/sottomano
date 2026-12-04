@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     container_power::{ContainerEngineApi, start_container, stop_container},
@@ -179,7 +179,7 @@ impl HiddenContainersIndicator {
         GroupIndicator::glyph_only(
             format!("{} more", self.hidden_count),
             Phosphor::DotsThree(Weight::Regular).into(),
-            IndicatorState {
+            StatusLook {
                 activity: Activity::On,
                 severity: Severity::Normal,
             },

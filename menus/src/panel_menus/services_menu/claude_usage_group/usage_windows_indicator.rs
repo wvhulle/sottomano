@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::indicator_state::{Activity, IndicatorState},
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -43,7 +43,7 @@ pub fn claude_usage_windows_indicator(
 ) -> GroupIndicator<'_> {
     let quota_windows = windows.quotas(clock.utc());
     let fullest_used = windows.fullest_window_used();
-    let state = IndicatorState {
+    let state = StatusLook {
         activity: Activity::On,
         severity: Quota::worst_severity(&quota_windows)
             .unwrap_or_else(|| level_from_used(fullest_used)),
