@@ -1,6 +1,7 @@
 use std::{borrow::Cow, rc::Rc};
 
 use corredo::{
+    engagement::Engagement,
     panel_button::panel_button,
     popovers::{MenuRowEmphasis, NestedMenuOpenTrigger},
     press_actions::flat_button,
@@ -20,7 +21,6 @@ use sottomano_surfaces::{
     },
     hover_cards::{HoverTarget, IndicatorKey, hoverable},
     indicator_group_identity::IndicatorGroupIdentity,
-    shell_theme::status_look::Activity,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -30,7 +30,7 @@ use super::{
 };
 use crate::{
     group_indicators::{
-        indicator_drawing::{face_icon, indicator_drawing, readout_view},
+        indicator_drawing::{IndicatorFace, face_icon, indicator_drawing, readout_view},
         indicator_gestures::IndicatorGesture,
         indicator_group_content::GroupEvent,
         indicator_toggle_switch::indicator_toggle_switch,
@@ -46,12 +46,10 @@ impl<'view> GroupIndicator<'view> {
         hover_target: HoverTarget,
         panel_position: Position,
     ) -> Element<'view, GroupEvent> {
-        let resting_activity = self.face.status_look.activity;
         hoverable(
             NestedMenuOpenTrigger::Hover,
             panel_button(
-                self.placed_view(config, clock, resting_activity),
-                self.placed_view(config, clock, Activity::Engaged),
+                |engagement| self.placed_view(config, clock, engagement),
                 panel_edge(panel_position),
             )
             .into(),
@@ -60,8 +58,18 @@ impl<'view> GroupIndicator<'view> {
         )
     }
 
-    pub(crate) fn menu_icon(&self, config: &Config) -> Element<'view, GroupEvent> {
-        face_icon(config, &self.face).unwrap_or_else(|| Space::new().into())
+    pub(crate) fn menu_icon(
+        &self,
+        config: &'view Config,
+    ) -> impl Fn(Engagement) -> Element<'view, GroupEvent> + 'view {
+        let face = self.face.clone();
+        move |engagement| {
+            let engaged_face = IndicatorFace {
+                status_look: face.status_look.engaged_as(engagement),
+                ..face.clone()
+            };
+            face_icon(config, &engaged_face).unwrap_or_else(|| Space::new().into())
+        }
     }
 
     pub(crate) fn menu_value(&self, config: &Config, clock: Clock) -> Element<'view, GroupEvent> {
@@ -151,9 +159,9 @@ impl<'view> GroupIndicator<'view> {
         &self,
         config: &Config,
         clock: Clock,
-        activity: Activity,
+        engagement: Engagement,
     ) -> Element<'view, GroupEvent> {
-        let look_face = self.look_face(activity);
+        let look_face = self.look_face(engagement);
         let content = match &self.value {
             RowValueControl::IndicatorReadout(readout) => {
                 self.with_switch_indicator(config, indicator_drawing(config, &look_face, readout))

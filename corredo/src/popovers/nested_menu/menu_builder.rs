@@ -1,14 +1,14 @@
 use std::rc::Rc;
 
-use iced::{Element, widget::container};
+use iced::{Element, border::Radius, widget::container};
 
 use super::{ActionReport, CaretGlyph, MenuChrome, MenuEntry};
 use crate::{
     gauges::activity_line,
     orientation::Axis,
     popovers::{
-        NestedMenuAction, NestedMenuPresentation, NestedMenuState, NotchRowAnchor, NotchedPanel,
-        SatelliteRole, notched_panel,
+        MenuRow, NestedMenuAction, NestedMenuPresentation, NestedMenuState, NotchRowAnchor,
+        NotchedPanel, RowPath, SatelliteRole, menu_row::gestured_menu_row, notched_panel,
     },
     selection_scroll::{ScrollEdgeFade, selection_following_scroll},
     theming::{background_weak_color, style_metrics::OUTLINE_WIDTH_PX},
@@ -33,6 +33,27 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
         } else {
             ExpansionState::Collapsed
         }
+    }
+
+    pub(super) fn tracked_row(
+        &self,
+        row: MenuRow<'view, Message>,
+        row_corners: Radius,
+        panel: &[SubmenuKey],
+        position: usize,
+    ) -> Element<'view, Message> {
+        let row_path = RowPath {
+            panel: panel.to_vec(),
+            position,
+        };
+        gestured_menu_row(
+            row,
+            self.chrome.metrics,
+            row_corners,
+            self.state.pointed_engagement(&row_path),
+            (self.on_action)(NestedMenuAction::Hovered(row_path.clone())),
+            (self.on_action)(NestedMenuAction::Unhovered(row_path)),
+        )
     }
 
     pub(super) fn divider_height_px(&self) -> f32 {

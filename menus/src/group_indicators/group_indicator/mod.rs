@@ -1,6 +1,6 @@
 use std::{borrow::Cow, rc::Rc};
 
-use corredo::{orientation::Axis, transitions::reveal};
+use corredo::{engagement::Engagement, orientation::Axis, transitions::reveal};
 use iced::{
     Alignment, Element, Padding,
     mouse::ScrollDelta,
@@ -223,12 +223,9 @@ impl<'view> GroupIndicator<'view> {
         self.with_icon(IndicatorIcon::Glyph(glyph))
     }
 
-    pub(crate) fn look_face(&self, activity: Activity) -> IndicatorFace {
+    pub(crate) fn look_face(&self, engagement: Engagement) -> IndicatorFace {
         IndicatorFace {
-            status_look: StatusLook {
-                activity,
-                ..self.face.status_look
-            },
+            status_look: self.face.status_look.engaged_as(engagement),
             ..self.face.clone()
         }
     }
@@ -237,9 +234,9 @@ impl<'view> GroupIndicator<'view> {
         &self,
         config: &'view Config,
         reveal_fraction: f32,
-        activity: Activity,
+        engagement: Engagement,
     ) -> Element<'view, GroupEvent> {
-        let look_face = self.look_face(activity);
+        let look_face = self.look_face(engagement);
         let (badge, value) = match &self.value {
             RowValueControl::IndicatorReadout(readout) => {
                 (readout.badge, readout_view(config, &look_face, readout))

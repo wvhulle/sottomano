@@ -10,6 +10,7 @@ use iced::{
 };
 
 use crate::{
+    engagement::Engagement,
     orientation::{Axis, Edge},
     pointer_hover::{PointerHover, hover_over_bounds},
     transitions::ExpansionState,
@@ -44,13 +45,12 @@ impl ButtonLook {
 }
 
 pub fn panel_button<'view, Message>(
-    at_rest: impl Into<Element<'view, Message>>,
-    engaged: impl Into<Element<'view, Message>>,
+    looks: impl Fn(Engagement) -> Element<'view, Message>,
     edge: Edge,
 ) -> PanelButton<'view, Message> {
     PanelButton {
-        at_rest: at_rest.into(),
-        engaged: engaged.into(),
+        at_rest: looks(Engagement::AtRest),
+        engaged: looks(Engagement::Engaged),
         edge,
         opened: ExpansionState::Collapsed,
         press: ButtonPress::Inert,
@@ -305,8 +305,15 @@ mod tests {
     const PANEL_SIZE: Size = Size::new(200.0, 30.0);
     const INSIDE_BUTTON: Point = Point::new(20.0, 15.0);
 
+    fn labelled_looks(engagement: Engagement) -> Element<'static, ()> {
+        match engagement {
+            Engagement::AtRest => text(AT_REST_LABEL).into(),
+            Engagement::Engaged => text(ENGAGED_LABEL).into(),
+        }
+    }
+
     fn top_panel_button(opened: ExpansionState) -> Element<'static, ()> {
-        panel_button(text(AT_REST_LABEL), text(ENGAGED_LABEL), Edge::Top)
+        panel_button(labelled_looks, Edge::Top)
             .opened(opened)
             .on_press(())
             .into()
@@ -357,11 +364,9 @@ mod tests {
 
     #[test]
     fn a_sidebar_button_keeps_its_content_width() {
-        let sidebar_button: PanelButton<'_, ()> =
-            panel_button(text(AT_REST_LABEL), text(ENGAGED_LABEL), Edge::Left);
+        let sidebar_button: PanelButton<'_, ()> = panel_button(labelled_looks, Edge::Left);
         assert_eq!(sidebar_button.size().width, Length::Shrink);
-        let top_bar_button: PanelButton<'_, ()> =
-            panel_button(text(AT_REST_LABEL), text(ENGAGED_LABEL), Edge::Top);
+        let top_bar_button: PanelButton<'_, ()> = panel_button(labelled_looks, Edge::Top);
         assert_eq!(top_bar_button.size().height, Length::Fill);
     }
 }

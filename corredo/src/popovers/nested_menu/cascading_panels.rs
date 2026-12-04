@@ -9,7 +9,7 @@ use crate::{
     drag_reorder::ListEndCorners,
     popovers::{
         CascadeDirection, NotchRowAnchor, NotchedPanel, SatelliteRole,
-        menu_row::{IconColumn, IconSide, SatelliteReach, gestured_menu_row},
+        menu_row::{IconColumn, IconSide, SatelliteReach},
     },
     transitions::ExpansionState,
 };
@@ -115,7 +115,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                             };
                         }
                         row.content = row.content.within(icon_column, caret_column, icon_side);
-                        wrapping.applied(gestured_menu_row(row, self.chrome.metrics, row_corners))
+                        wrapping.applied(self.tracked_row(row, row_corners, ancestors, position))
                     }
                     MenuEntry::Submenu(MenuSubmenu {
                         key,
@@ -129,7 +129,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                             SubmenuContents::Entries => self.submenu_expansion(&key),
                             SubmenuContents::Nothing => ExpansionState::Collapsed,
                         };
-                        let row = gestured_menu_row(
+                        let row = self.tracked_row(
                             self.header_row(
                                 header.within(icon_column, caret_column, icon_side),
                                 &path,
@@ -137,8 +137,9 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                                 satellite_reach,
                                 submenu_contents,
                             ),
-                            self.chrome.metrics,
                             row_corners,
+                            ancestors,
+                            position,
                         );
                         if expansion_state == ExpansionState::Expanded {
                             panel.open_submenu = OpenSubmenu::Open {

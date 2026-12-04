@@ -2,7 +2,7 @@ use std::{iter::once, time::Duration};
 
 use corredo::{
     popovers::{MenuEntry, MenuItem, MenuRow, MenuRowContent, NestedMenuAction, NestedMenuState},
-    theming::{background_strong_color, text_color},
+    theming::background_strong_color,
 };
 use iced::{
     Element, Task,
@@ -10,19 +10,20 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::background_work::logged_failure_task,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     localized_text::localized_durations::duration_text,
-    shell_theme::themed_text::resolved_text_face,
+    shell_theme::{
+        engaged_looks::glyph_looks,
+        status_look::{Activity, StatusLook},
+        themed_text::resolved_text_face,
+    },
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
 use sottomano_system_readings::login_session_presence::{
     logind_action_permissions::{self, ActionAuthorisation, Permissions},
     session_power_actions::SessionAction,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 use tokio::time::sleep;
 
 use crate::panel_menus::{
@@ -72,10 +73,14 @@ impl SessionMenuEntry {
         MenuItem::new(
             MenuRow::new(
                 MenuRowContent::new(self.action.verb())
-                    .icon(
-                        IconGlyph::from(session_action_icon(self.action))
-                            .view(config.theme.font.icon_size_px, text_color),
-                    )
+                    .icon(glyph_looks(
+                        session_action_icon(self.action).into(),
+                        StatusLook {
+                            activity: Activity::On,
+                            severity: Severity::Normal,
+                        },
+                        config.theme.font.icon_size_px,
+                    ))
                     .value(value),
             )
             .on_press(SessionMessage::Press(self.action)),

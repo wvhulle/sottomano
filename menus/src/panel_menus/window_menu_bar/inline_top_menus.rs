@@ -8,12 +8,15 @@ use sottomano_surfaces::{
     desktop_panels::panel_screen_edge::panel_edge,
     hover_cards::{HoverTarget, hoverable},
     icon_catalog::drawable_icon_catalog::{DrawableIconSources, IconCatalog},
-    shell_theme::themed_text::{panel_text, resolved_font_faces},
+    shell_theme::{
+        engaged_looks::label_looks,
+        status_look::{Activity, StatusLook},
+    },
 };
 use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::{
     MenuLabel, MenuNode,
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
 use super::{WindowMenuBar, WindowMenuBarInteraction, menu_bar_switch::WindowMenuBarLayout};
 use crate::{
@@ -73,12 +76,17 @@ impl WindowMenuBar {
                 };
                 let hover_target = HoverTarget::WindowTopMenu(top_menu.id);
                 let opened = menu_expansion(&hover_target);
-                let bold_face = resolved_font_faces(&config.theme.font).bold;
                 Some(hoverable(
                     open_trigger,
                     panel_button(
-                        panel_text(&config.theme.font, top_menu_label),
-                        panel_text(&config.theme.font, top_menu_label).font(bold_face),
+                        label_looks(
+                            top_menu_label.clone(),
+                            &config.theme.font,
+                            StatusLook {
+                                activity: Activity::On,
+                                severity: Severity::Normal,
+                            },
+                        ),
                         panel_edge(panel_position),
                     )
                     .opened(opened)

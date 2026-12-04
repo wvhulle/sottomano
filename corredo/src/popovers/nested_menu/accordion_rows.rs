@@ -14,7 +14,7 @@ use crate::{
     drag_reorder::ListEndCorners,
     popovers::{
         MenuRowContent,
-        menu_row::{IconColumn, IconSide, SatelliteReach, gestured_menu_row},
+        menu_row::{IconColumn, IconSide, SatelliteReach},
     },
     theming::{background_strong_color, background_weak_color, style_metrics::OUTLINE_WIDTH_PX},
     transitions::ExpansionState,
@@ -159,11 +159,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                                 .within(icon_column, IconColumn::Omitted, IconSide::Leading);
                         row.content.indent_levels = depth;
                         section_row(
-                            wrapping.applied(gestured_menu_row(
-                                row,
-                                self.chrome.metrics,
-                                row_corners,
-                            )),
+                            wrapping.applied(self.tracked_row(row, row_corners, &[], position)),
                             section_backing(depth),
                             row_corners,
                             SectionDivider::Absent,
@@ -184,7 +180,7 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                             ExpansionState::Collapsed => section_backing(depth),
                         };
                         section_row(
-                            gestured_menu_row(
+                            self.tracked_row(
                                 self.header_row(
                                     header,
                                     &path,
@@ -192,8 +188,9 @@ impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view>
                                     SatelliteReach::Closed,
                                     submenu_contents,
                                 ),
-                                self.chrome.metrics,
                                 row_corners,
+                                &[],
+                                position,
                             ),
                             backing,
                             row_corners,

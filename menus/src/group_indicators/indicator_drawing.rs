@@ -12,6 +12,7 @@ use sottomano_surfaces::{
     },
     icon_catalog::icon_handle::IconHandle,
     shell_theme::{
+        engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
         themed_text::{panel_text, resolved_font_faces},
     },
@@ -20,16 +21,6 @@ use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::f64::Ratio;
 
 use crate::group_indicators::gauge::Gauge;
-
-pub(crate) fn state_glyph_view<'view, Message: 'view>(
-    glyph: IconGlyph,
-    look: StatusLook,
-    config: &Config,
-) -> Element<'view, Message> {
-    glyph
-        .with_weight(look.weight())
-        .view(config.theme.font.icon_size_px, look.glyph_color())
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum IndicatorIcon {
@@ -45,7 +36,9 @@ impl IndicatorIcon {
         look: StatusLook,
     ) -> Option<Element<'view, Message>> {
         match self {
-            IndicatorIcon::Glyph(glyph) => Some(state_glyph_view(*glyph, look, config)),
+            IndicatorIcon::Glyph(glyph) => {
+                Some(status_glyph(*glyph, look, config.theme.font.icon_size_px))
+            }
             IndicatorIcon::Image(handle) => Some(handle.view(
                 config.theme.font.icon_size_px,
                 look.activity.image_opacity(),

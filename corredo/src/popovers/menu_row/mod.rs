@@ -14,7 +14,10 @@ mod row_emphasis;
 use pointer_tracked_row::PointerTrackedRow;
 pub use row_emphasis::MenuRowEmphasis;
 
-use crate::{popovers::CascadeDirection, press_actions::flat_button, theming::TextFace};
+use crate::{
+    engagement::Engagement, popovers::CascadeDirection, press_actions::flat_button,
+    theming::TextFace,
+};
 
 pub(crate) enum RowGesture<Payload> {
     Inert,
@@ -22,6 +25,7 @@ pub(crate) enum RowGesture<Payload> {
 }
 
 type ScrollAdjustment<'view, Message> = Box<dyn Fn(ScrollDelta) -> Message + 'view>;
+type IconLooks<'view, Message> = Box<dyn Fn(Engagement) -> Element<'view, Message> + 'view>;
 
 pub struct MenuRow<'view, Message> {
     pub(crate) content: MenuRowContent<'view, Message>,
@@ -126,6 +130,7 @@ pub(crate) enum RowIcon<'view, Message> {
     Absent,
     Blank,
     Shown(Element<'view, Message>),
+    Engaging(IconLooks<'view, Message>),
 }
 
 impl<'view, Message> RowIcon<'view, Message> {
@@ -136,7 +141,11 @@ impl<'view, Message> RowIcon<'view, Message> {
         }
     }
 
-    fn slot_view(self, slot_width_px: f32) -> Option<Element<'view, Message>>
+    fn slot_view(
+        self,
+        slot_width_px: f32,
+        engagement: Engagement,
+    ) -> Option<Element<'view, Message>>
     where
         Message: 'view,
     {
@@ -144,6 +153,9 @@ impl<'view, Message> RowIcon<'view, Message> {
             RowIcon::Absent => None,
             RowIcon::Blank => Some(Space::new().width(slot_width_px).into()),
             RowIcon::Shown(glyph) => Some(container(glyph).center_x(slot_width_px).into()),
+            RowIcon::Engaging(looks) => {
+                Some(container(looks(engagement)).center_x(slot_width_px).into())
+            }
         }
     }
 }
@@ -185,9 +197,9 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
     }
 
     #[must_use]
-    pub fn icon(self, icon: impl Into<Element<'view, Message>>) -> Self {
+    pub fn icon(self, looks: impl Fn(Engagement) -> Element<'view, Message> + 'view) -> Self {
         Self {
-            icon: RowIcon::Shown(icon.into()),
+            icon: RowIcon::Engaging(Box::new(looks)),
             ..self
         }
     }
@@ -228,7 +240,7 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
     content: MenuRowContent<'view, Message>,
     look: MenuRowLook,
     press: RowGesture<Message>,
-    hover_reaction: RowHoverReaction<Message>,
+    engagement: Engagement,
 ) -> Element<'view, Message> {
     let MenuRowContent {
         indent_levels,
@@ -247,7 +259,7 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
         .style(move |theme| text::Style {
             color: Some(label_color(theme)),
         });
-    let icon_slot = icon.slot_view(metrics.icon_slot_px);
+    let icon_slot = icon.slot_view(metrics.icon_slot_px, engagement);
     let (leading_icon, trailing_icon) = match icon_side {
         IconSide::Leading => (icon_slot, None),
         IconSide::Trailing => (None, icon_slot),
@@ -256,7 +268,7 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
         .extend(
             repeat_n((), indent_levels).map(|()| Space::new().width(metrics.indent_step_px).into()),
         )
-        .extend(leading_caret.slot_view(metrics.icon_slot_px))
+        .extend(leading_caret.slot_view(metrics.icon_slot_px, engagement))
         .extend(leading_icon)
         .push(container(label_text).width(Length::Fill).clip(true))
         .push(value)
@@ -266,7 +278,7 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
         .height(Length::Fill)
         .align_y(Alignment::Center);
     let padding = Padding::ZERO.horizontal(metrics.side_inset_px);
-    let body: Element<'view, Message> = match press {
+    match press {
         RowGesture::Inert => container(line)
             .width(Length::Fill)
             .height(metrics.row_height_px)
@@ -279,18 +291,16 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
             .style(flat_button(label_color))
             .on_press(press_message)
             .into(),
-    };
-    Element::new(PointerTrackedRow {
-        body,
-        look,
-        hover_reaction,
-    })
+    }
 }
 
 pub(crate) fn gestured_menu_row<'view, Message: Clone + 'view>(
     row: MenuRow<'view, Message>,
     metrics: MenuRowMetrics,
     frame_corners: Radius,
+    pointed_engagement: Engagement,
+    hovered_message: Message,
+    unhovered_message: Message,
 ) -> Element<'view, Message> {
     let MenuRow {
         content,
@@ -301,16 +311,21 @@ pub(crate) fn gestured_menu_row<'view, Message: Clone + 'view>(
         right_pressed,
         scrolled,
     } = row;
-    let drawn = drawn_menu_row(
-        metrics,
-        content,
-        MenuRowLook {
-            emphasis,
-            frame_corners,
-        },
-        press,
+    let look = MenuRowLook {
+        emphasis,
+        frame_corners,
+    };
+    let engagement = match emphasis {
+        MenuRowEmphasis::Selected | MenuRowEmphasis::Opened => Engagement::Engaged,
+        MenuRowEmphasis::Plain | MenuRowEmphasis::Unavailable => pointed_engagement,
+    };
+    let drawn = Element::new(PointerTrackedRow {
+        body: drawn_menu_row(metrics, content, look, press, engagement),
+        look,
         hover_reaction,
-    );
+        hovered_message,
+        unhovered_message,
+    });
     let gestured = mouse_area(drawn);
     let gestured = match entered {
         RowGesture::Publishes(message) => gestured.on_enter(message),

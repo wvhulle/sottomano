@@ -1,3 +1,5 @@
+use crate::engagement::Engagement;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum NestedMenuLayout {
     #[default]
@@ -92,6 +94,7 @@ impl NestedMenuPresentation {
 pub struct NestedMenuState<SubmenuKey> {
     pub open_submenus: Vec<SubmenuKey>,
     scrolled_px: Vec<f32>,
+    hovered_row: RowHover<SubmenuKey>,
 }
 
 impl<SubmenuKey> Default for NestedMenuState<SubmenuKey> {
@@ -99,14 +102,29 @@ impl<SubmenuKey> Default for NestedMenuState<SubmenuKey> {
         Self {
             open_submenus: Vec::new(),
             scrolled_px: Vec::new(),
+            hovered_row: RowHover::Nothing,
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RowPath<SubmenuKey> {
+    pub panel: Vec<SubmenuKey>,
+    pub position: usize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum RowHover<SubmenuKey> {
+    Nothing,
+    Row(RowPath<SubmenuKey>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NestedMenuAction<SubmenuKey> {
     Opened(Vec<SubmenuKey>),
     Scrolled { depth: usize, scrolled_px: f32 },
+    Hovered(RowPath<SubmenuKey>),
+    Unhovered(RowPath<SubmenuKey>),
 }
 
 impl<SubmenuKey: Clone + PartialEq> NestedMenuState<SubmenuKey> {
@@ -128,6 +146,19 @@ impl<SubmenuKey: Clone + PartialEq> NestedMenuState<SubmenuKey> {
                 }
                 self.scrolled_px[depth] = scrolled_px;
             }
+            NestedMenuAction::Hovered(row_path) => self.hovered_row = RowHover::Row(row_path),
+            NestedMenuAction::Unhovered(row_path) => {
+                if self.hovered_row == RowHover::Row(row_path) {
+                    self.hovered_row = RowHover::Nothing;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn pointed_engagement(&self, row_path: &RowPath<SubmenuKey>) -> Engagement {
+        match &self.hovered_row {
+            RowHover::Row(hovered_path) if hovered_path == row_path => Engagement::Engaged,
+            RowHover::Row(_) | RowHover::Nothing => Engagement::AtRest,
         }
     }
 
@@ -182,8 +213,8 @@ impl<SubmenuKey: Clone + PartialEq> NestedMenuState<SubmenuKey> {
 #[cfg(test)]
 mod tests {
     use super::{
-        NestedMenuAction, NestedMenuOpenTrigger, NestedMenuPresentation, NestedMenuState,
-        OpenGroupLimit,
+        Engagement, NestedMenuAction, NestedMenuOpenTrigger, NestedMenuPresentation,
+        NestedMenuState, OpenGroupLimit, RowPath,
     };
 
     const NETWORKS: &str = "networks";
@@ -200,6 +231,33 @@ mod tests {
         let mut next = state;
         next.perform(action);
         next
+    }
+
+    fn row_at(position: usize) -> RowPath<&'static str> {
+        RowPath {
+            panel: Vec::new(),
+            position,
+        }
+    }
+
+    #[test]
+    fn leaving_an_earlier_row_keeps_the_newly_hovered_one() {
+        let state = performed(SubmenuOpenState::default(), |_| {
+            NestedMenuAction::Hovered(row_at(1))
+        });
+        let state = performed(state, |_| NestedMenuAction::Hovered(row_at(0)));
+        let state = performed(state, |_| NestedMenuAction::Unhovered(row_at(1)));
+        assert_eq!(state.pointed_engagement(&row_at(0)), Engagement::Engaged);
+        assert_eq!(state.pointed_engagement(&row_at(1)), Engagement::AtRest);
+    }
+
+    #[test]
+    fn leaving_the_hovered_row_rests_it() {
+        let state = performed(SubmenuOpenState::default(), |_| {
+            NestedMenuAction::Hovered(row_at(0))
+        });
+        let state = performed(state, |_| NestedMenuAction::Unhovered(row_at(0)));
+        assert_eq!(state.pointed_engagement(&row_at(0)), Engagement::AtRest);
     }
 
     #[test]

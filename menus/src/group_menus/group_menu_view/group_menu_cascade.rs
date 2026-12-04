@@ -76,7 +76,7 @@ impl<'view> GroupMenuView<'view> {
 }
 
 fn group_menu_entries<'view>(
-    row_context: &GroupMenuRowContext<'_>,
+    row_context: &GroupMenuRowContext<'_, 'view>,
     group_entries: Vec<GroupMenuEntry<'view>>,
     card: &InspectionCard<'_, 'view>,
 ) -> Vec<MenuEntry<'view, IndicatorGroupIdentity, GroupEvent>> {

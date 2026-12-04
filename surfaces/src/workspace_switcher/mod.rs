@@ -1,4 +1,7 @@
-use corredo::popovers::NestedMenuOpenTrigger;
+use corredo::{engagement::Engagement, popovers::NestedMenuOpenTrigger};
+use sottomano_toml_config::severity::Severity;
+
+use crate::shell_theme::engaged_looks::{glyph_looks, label_looks};
 pub mod empty_workspace_folding;
 pub mod inline_strip;
 pub mod sidebar_column;
@@ -7,8 +10,8 @@ pub mod workspace_hover_card;
 pub mod workspace_preview;
 mod workspace_slot;
 
-use corredo::{panel_button::panel_button, theming::secondary_text_color};
-use iced::{Element, widget::text};
+use corredo::panel_button::panel_button;
+use iced::Element;
 use sottomano_system_readings::desktop_windows_apps::{
     configured_workspace_order::{ConfiguredOrderStatus, ConfiguredWorkspaces},
     workspace_window_snapshot,
@@ -30,12 +33,9 @@ use crate::{
         panel_slot_drag::{DragMessage, PanelSlotContext, SlotDragEvent},
         pointer_drag::DraggedPanelSlot,
     },
-    glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{HoverCardMessage, HoverTarget, MouseGesture, PressAction, hoverable},
-    shell_theme::{
-        status_look::Activity,
-        themed_text::{panel_text, resolved_font_faces},
-    },
+    shell_theme::status_look::{Activity, StatusLook},
 };
 
 #[derive(Debug, Clone)]
@@ -76,28 +76,22 @@ fn empty_workspaces_toggle<'view>(
         return None;
     }
     let font = &config.theme.font;
-    let bold_face = resolved_font_faces(font).bold;
-    let face = |activity: Activity| -> Element<'view, WorkspacesMessage> {
-        match folding.reveal {
-            EmptyWorkspaceReveal::TemporarilyRevealed => {
-                IconGlyph::from(Phosphor::CaretUp(activity.weight()))
-                    .view(font.icon_size_px, secondary_text_color)
-            }
-            EmptyWorkspaceReveal::Hidden => {
-                let count_label =
-                    panel_text(font, format!("+{unused_count}")).style(|theme| text::Style {
-                        color: Some(secondary_text_color(theme)),
-                    });
-                match activity {
-                    Activity::Engaged => count_label.font(bold_face).into(),
-                    Activity::Off | Activity::Pending | Activity::On => count_label.into(),
-                }
-            }
-        }
+    let quiet_look = StatusLook {
+        activity: Activity::On,
+        severity: Severity::Quiet,
     };
+    let caret_looks = glyph_looks(
+        Phosphor::CaretUp(Weight::Regular).into(),
+        quiet_look,
+        font.icon_size_px,
+    );
+    let count_looks = label_looks(format!("+{unused_count}"), font, quiet_look);
+    let reveal = folding.reveal;
     Some(glyph_slot(
-        face(Activity::On),
-        face(Activity::Engaged),
+        move |engagement| match reveal {
+            EmptyWorkspaceReveal::TemporarilyRevealed => caret_looks(engagement),
+            EmptyWorkspaceReveal::Hidden => count_looks(engagement),
+        },
         WorkspacesMessage::ToggleEmptyWorkspaces,
         HoverTarget::WorkspaceFolding,
         edge,
@@ -105,17 +99,14 @@ fn empty_workspaces_toggle<'view>(
 }
 
 fn glyph_slot<'view>(
-    at_rest: Element<'view, WorkspacesMessage>,
-    engaged: Element<'view, WorkspacesMessage>,
+    looks: impl Fn(Engagement) -> Element<'view, WorkspacesMessage>,
     press: WorkspacesMessage,
     target: HoverTarget,
     edge: Position,
 ) -> Element<'view, WorkspacesMessage> {
     hoverable(
         NestedMenuOpenTrigger::Hover,
-        panel_button(at_rest, engaged, panel_edge(edge))
-            .on_press(press)
-            .into(),
+        panel_button(looks, panel_edge(edge)).on_press(press).into(),
         target,
         WorkspacesMessage::HoverCard,
     )
@@ -167,13 +158,15 @@ fn order_restore<'view>(
     configured.filter(|configured| {
         configured.order_status_on(workspaces) == ConfiguredOrderStatus::Diverged
     })?;
-    let restore_glyph = |activity: Activity| -> Element<'view, WorkspacesMessage> {
-        IconGlyph::from(Phosphor::ArrowCounterClockwise(activity.weight()))
-            .view(config.theme.font.icon_size_px, secondary_text_color)
-    };
     Some(glyph_slot(
-        restore_glyph(Activity::On),
-        restore_glyph(Activity::Engaged),
+        glyph_looks(
+            Phosphor::ArrowCounterClockwise(Weight::Regular).into(),
+            StatusLook {
+                activity: Activity::On,
+                severity: Severity::Quiet,
+            },
+            config.theme.font.icon_size_px,
+        ),
         WorkspacesMessage::RestoreOrder {
             output: output.to_owned(),
         },

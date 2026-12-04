@@ -18,7 +18,7 @@ pub use rectangle_morph::{RectangleMorph, interpolated_rectangle};
 mod nested_menu_state;
 pub use nested_menu_state::{
     NestedMenuAction, NestedMenuLayout, NestedMenuOpenTrigger, NestedMenuPresentation,
-    NestedMenuState, OpenGroupLimit, SubmenuConnector,
+    NestedMenuState, OpenGroupLimit, RowPath, SubmenuConnector,
 };
 mod menu_row;
 pub use menu_row::{MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowMetrics};

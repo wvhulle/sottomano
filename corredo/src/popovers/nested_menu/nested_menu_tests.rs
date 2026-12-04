@@ -5,10 +5,13 @@ use iced::{
 };
 use iced_test::Simulator;
 
-use crate::popovers::{
-    CascadeDirection, CascadeOrientation, MenuEntry, MenuItem, MenuRow, MenuRowContent,
-    MenuRowMetrics, MenuSubmenu, NestedMenuAction, NestedMenuLayout, NestedMenuPresentation,
-    NestedMenuState, PopupGrowth, nested_menu,
+use crate::{
+    engagement::Engagement,
+    popovers::{
+        CascadeDirection, CascadeOrientation, MenuEntry, MenuItem, MenuRow, MenuRowContent,
+        MenuRowMetrics, MenuSubmenu, NestedMenuAction, NestedMenuLayout, NestedMenuPresentation,
+        NestedMenuState, PopupGrowth, RowPath, nested_menu,
+    },
 };
 
 const PLANETS: &str = "planets";
@@ -84,7 +87,13 @@ fn hovering_a_cascading_header_reveals_its_submenu() {
     let _moved = simulator.simulate([Event::Mouse(MouseEvent::CursorMoved { position: header })]);
     assert_eq!(
         simulator.into_messages().collect::<Vec<_>>(),
-        [NestedMenuAction::Opened(vec![PLANETS])]
+        [
+            NestedMenuAction::Hovered(RowPath {
+                panel: Vec::new(),
+                position: 2,
+            }),
+            NestedMenuAction::Opened(vec![PLANETS])
+        ]
     );
 }
 
@@ -101,7 +110,13 @@ fn pressing_an_accordion_header_toggles_its_submenu() {
     ]);
     assert_eq!(
         simulator.into_messages().collect::<Vec<_>>(),
-        [NestedMenuAction::Opened(Vec::new())]
+        [
+            NestedMenuAction::Hovered(RowPath {
+                panel: Vec::new(),
+                position: 2,
+            }),
+            NestedMenuAction::Opened(Vec::new())
+        ]
     );
 }
 
@@ -173,7 +188,10 @@ fn one_icon_aligns_every_label_after_the_icon_column() {
     let metrics = MenuRowMetrics::default();
     let label_x = flat_menu_label_x(vec![
         labelled_item("Store"),
-        MenuItem::new(MenuRow::new(MenuRowContent::new("Library").icon(text("L")))).into(),
+        MenuItem::new(MenuRow::new(
+            MenuRowContent::new("Library").icon(|_| text("L").into()),
+        ))
+        .into(),
     ]);
     assert!(
         label_x >= metrics.side_inset_px + metrics.icon_slot_px,
@@ -208,5 +226,67 @@ fn leftward_submenu_headers_keep_labels_aligned_with_items() {
     assert!(
         (item_label_edge - header_label_edge).abs() < 0.5,
         "item label at {item_label_edge}, header label at {header_label_edge}"
+    );
+}
+
+const RESTING_ICON: &str = "resting icon";
+const ENGAGED_ICON: &str = "engaged icon";
+
+fn engaging_menu(state: &NestedMenuState<&'static str>) -> Element<'static, PlanetAction> {
+    nested_menu(
+        [
+            MenuItem::new(MenuRow::new(MenuRowContent::new("Library").icon(
+                |engagement| match engagement {
+                    Engagement::AtRest => text(RESTING_ICON).into(),
+                    Engagement::Engaged => text(ENGAGED_ICON).into(),
+                },
+            )))
+            .into(),
+        ],
+        state,
+        NestedMenuPresentation::default(),
+        |action| action,
+    )
+    .into()
+}
+
+fn first_row_path() -> RowPath<&'static str> {
+    RowPath {
+        panel: Vec::new(),
+        position: 0,
+    }
+}
+
+#[test]
+fn a_row_draws_its_resting_icon_until_hovered() {
+    let mut simulator = simulated(engaging_menu(&NestedMenuState::default()));
+    assert!(simulator.find(RESTING_ICON).is_ok());
+    assert!(simulator.find(ENGAGED_ICON).is_err());
+}
+
+#[test]
+fn the_hovered_row_draws_its_engaged_icon() {
+    let mut state = NestedMenuState::default();
+    state.perform(NestedMenuAction::Hovered(first_row_path()));
+    let mut simulator = simulated(engaging_menu(&state));
+    assert!(simulator.find(ENGAGED_ICON).is_ok());
+}
+
+#[test]
+fn pointing_at_a_row_reports_it_hovered() {
+    let mut simulator = simulated(engaging_menu(&NestedMenuState::default()));
+    let row_centre = simulator
+        .find(RESTING_ICON)
+        .expect("the resting icon is laid out")
+        .bounds()
+        .center();
+    simulator.point_at(row_centre);
+    let _moved_inside = simulator.simulate([Event::Mouse(MouseEvent::CursorMoved {
+        position: row_centre,
+    })]);
+    assert!(
+        simulator
+            .into_messages()
+            .any(|action| action == NestedMenuAction::Hovered(first_row_path()))
     );
 }

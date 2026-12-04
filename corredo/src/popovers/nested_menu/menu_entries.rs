@@ -139,7 +139,7 @@ pub(super) fn shared_icon_column<'row, 'view: 'row, Message: 'view>(
 ) -> IconColumn {
     if contents
         .into_iter()
-        .any(|content| matches!(content.icon, RowIcon::Shown(_)))
+        .any(|content| matches!(content.icon, RowIcon::Shown(_) | RowIcon::Engaging(_)))
     {
         IconColumn::Reserved
     } else {

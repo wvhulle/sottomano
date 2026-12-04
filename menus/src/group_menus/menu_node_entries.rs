@@ -1,10 +1,15 @@
 use corredo::{
+    engagement::Engagement,
     popovers::{MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuSubmenu},
     value_controls::{SwitchResponse, TogglePosition, radio_mark, toggle_switch},
 };
 use iced::Element;
-use sottomano_surfaces::icon_catalog::{
-    crisp_icon_size::crisp_icon_side_px, drawable_icon_catalog::DrawableIconSources,
+use sottomano_surfaces::{
+    icon_catalog::{
+        crisp_icon_size::crisp_icon_side_px,
+        drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
+    },
+    shell_theme::engaged_looks::drawable_looks,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::application_menu_nodes::{
@@ -18,29 +23,22 @@ fn menu_row_icon<Message: 'static>(
     icon_sources: DrawableIconSources<'_>,
     menu_item_icon: &MenuItemIcon,
     config: &Config,
-) -> Option<Element<'static, Message>> {
-    let target_side_px = config.theme.font.icon_size_px;
-    match menu_item_icon {
-        MenuItemIcon::NoIcon => None,
-        MenuItemIcon::Named(icon_name) => {
-            let drawable_icon = icon_sources
-                .icon_catalog
-                .drawable_icon(&menu_row_icon_request(icon_name, menu_icon_side_px(config)))?;
-            Some(drawable_icon.view(
-                crisp_icon_side_px(drawable_icon.design_side_px, target_side_px),
-                1.0,
-            ))
-        }
-        MenuItemIcon::Embedded(pixels) => {
-            let design_side_px = pixels.width().max(pixels.height()) as f32;
-            Some(
-                icon_sources
-                    .pixmap_handles
-                    .pixmap_handle(pixels)
-                    .view(crisp_icon_side_px(design_side_px, target_side_px), 1.0),
-            )
-        }
-    }
+) -> Option<impl Fn(Engagement) -> Element<'static, Message> + 'static> {
+    let drawable_icon = match menu_item_icon {
+        MenuItemIcon::NoIcon => return None,
+        MenuItemIcon::Named(icon_name) => icon_sources
+            .icon_catalog
+            .drawable_icon(&menu_row_icon_request(icon_name, menu_icon_side_px(config)))?
+            .clone(),
+        MenuItemIcon::Embedded(pixels) => DrawableIcon {
+            handle: icon_sources.pixmap_handles.pixmap_handle(pixels),
+            design_side_px: pixels.width().max(pixels.height()) as f32,
+            freshness: IconFreshness::Current,
+        },
+    };
+    let shown_side_px =
+        crisp_icon_side_px(drawable_icon.design_side_px, config.theme.font.icon_size_px);
+    Some(drawable_looks(drawable_icon, shown_side_px))
 }
 
 #[must_use]

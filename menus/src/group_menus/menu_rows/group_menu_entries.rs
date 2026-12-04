@@ -56,15 +56,15 @@ pub(crate) fn one_entry_per_identity<'view>(
     })
 }
 
-pub(crate) struct GroupMenuRowContext<'menu> {
-    pub config: &'menu Config,
+pub(crate) struct GroupMenuRowContext<'menu, 'view> {
+    pub config: &'view Config,
     pub menu: &'menu GroupMenuMessenger,
     pub group_menus: &'menu GroupMenuState,
     pub clock: Clock,
 }
 
 pub(crate) fn group_header<'view>(
-    layout: &GroupMenuRowContext<'_>,
+    layout: &GroupMenuRowContext<'_, 'view>,
     entry: &GroupMenuEntry<'view>,
     emphasis: MenuRowEmphasis,
 ) -> MenuRowContent<'view, GroupEvent> {
@@ -79,7 +79,7 @@ pub(crate) fn group_header<'view>(
 }
 
 fn group_pin<'view>(
-    layout: &GroupMenuRowContext<'_>,
+    layout: &GroupMenuRowContext<'_, 'view>,
     entry: &GroupMenuEntry<'view>,
     emphasis: MenuRowEmphasis,
 ) -> Element<'view, GroupEvent> {
@@ -98,7 +98,7 @@ fn group_pin<'view>(
 }
 
 pub(crate) fn indicator_entry<'view>(
-    layout: &GroupMenuRowContext<'_>,
+    layout: &GroupMenuRowContext<'_, 'view>,
     group_identity: &IndicatorGroupIdentity,
     indicator: &GroupIndicator<'view>,
 ) -> MenuItem<'view, GroupEvent> {

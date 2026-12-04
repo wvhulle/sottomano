@@ -1,10 +1,14 @@
+use sottomano_surfaces::shell_theme::{
+    engaged_looks::glyph_looks,
+    status_look::{Activity, StatusLook},
+};
+use sottomano_toml_config::severity::Severity;
 pub mod inline_top_menus;
 pub mod menu_bar_switch;
 pub mod top_menu_glyphs;
 
-use corredo::{
-    popovers::{MenuEntry, MenuRowContent, MenuSubmenu, NestedMenuAction, NestedMenuState},
-    theming::text_color,
+use corredo::popovers::{
+    MenuEntry, MenuRowContent, MenuSubmenu, NestedMenuAction, NestedMenuState,
 };
 use iced::{
     Subscription, Task,
@@ -12,7 +16,6 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
-    glyph_icons::icon_glyph::IconGlyph,
     icon_catalog::{drawable_icon_catalog::IconCatalog, pixmap_handles::PixmapHandles},
 };
 use sottomano_system_commands::{
@@ -378,9 +381,14 @@ impl WindowMenuBar {
                 let MenuLabel::Labelled(top_menu_label) = top_menu.label.clone() else {
                     return None;
                 };
-                let header = MenuRowContent::new(top_menu_label.clone()).icon(
-                    IconGlyph::from(top_menu_glyph(&top_menu_label)).view(icon_size_px, text_color),
-                );
+                let header = MenuRowContent::new(top_menu_label.clone()).icon(glyph_looks(
+                    top_menu_glyph(&top_menu_label).into(),
+                    StatusLook {
+                        activity: Activity::On,
+                        severity: Severity::Normal,
+                    },
+                    icon_size_px,
+                ));
                 let child_entries = self.top_menu_children(top_menu, config, icon_catalog);
                 Some(MenuSubmenu::new(top_menu.id, header, child_entries).into())
             })

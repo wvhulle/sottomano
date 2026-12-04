@@ -5,7 +5,7 @@ use corredo::{
     orientation::Axis,
     popovers::{
         MenuItem, MenuRow, MenuRowContent, NestedMenuAction, NestedMenuPresentation,
-        NestedMenuState, PopupVisibility, nested_menu, popup_trigger,
+        NestedMenuState, PopupVisibility, RowPath, nested_menu, popup_trigger,
     },
     press_actions::flash_on_press_text,
     selection_scroll::selection_following_scroll,
@@ -101,6 +101,12 @@ fn a_default_context_menu_entry_publishes_its_message() {
     ]);
     assert_eq!(
         simulator.into_messages().collect::<Vec<_>>(),
-        [GalleryMessage::Pressed]
+        [
+            GalleryMessage::MenuChanged(NestedMenuAction::Hovered(RowPath {
+                panel: Vec::new(),
+                position: 0,
+            })),
+            GalleryMessage::Pressed
+        ]
     );
 }

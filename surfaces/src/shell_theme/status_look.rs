@@ -1,5 +1,6 @@
-use corredo::theming::{
-    danger_color, secondary_text_color, success_color, text_color, warning_color,
+use corredo::{
+    engagement::Engagement,
+    theming::{danger_color, secondary_text_color, success_color, text_color, warning_color},
 };
 use iced::{Color, Theme, widget::text};
 use sottomano_system_readings::{
@@ -51,6 +52,17 @@ impl StatusLook {
     #[must_use]
     pub const fn weight(self) -> Weight {
         self.activity.weight()
+    }
+
+    #[must_use]
+    pub const fn engaged_as(self, engagement: Engagement) -> Self {
+        match engagement {
+            Engagement::AtRest => self,
+            Engagement::Engaged => Self {
+                activity: Activity::Engaged,
+                ..self
+            },
+        }
     }
 
     #[must_use]

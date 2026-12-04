@@ -1,22 +1,25 @@
 use corredo::{
     popovers::{MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuSubmenu},
-    theming::{primary_color, text_color},
+    theming::primary_color,
 };
 use iced::Element;
 use sottomano_surfaces::{
     glyph_icons::{
         glyph_button::glyph_button,
-        icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::Section,
     icon_catalog::drawable_icon_catalog::IconCatalog,
+    shell_theme::{
+        engaged_looks::{drawable_looks, glyph_looks},
+        status_look::{Activity, StatusLook},
+    },
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entry_app_catalog::{AppCategory, LaunchableApp},
     theme_icons::icon_requests::app_icon_request,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{AppLauncherMenu, AppLauncherMessage, AppLauncherSubmenu, InspectedApp};
 use crate::group_indicators::indicator_group_content::GroupEvent;
@@ -65,7 +68,9 @@ impl AppLauncherMenu {
         let icon_size_px = config.theme.font.icon_size_px;
         let content = MenuRowContent::new(app.name.clone());
         let content = match icon_catalog.drawable_icon(&app_icon_request(&app.app_id)) {
-            Some(drawable_icon) => content.icon(drawable_icon.view(icon_size_px, 1.0)),
+            Some(drawable_icon) => {
+                content.icon(drawable_looks(drawable_icon.clone(), icon_size_px))
+            }
             None => content,
         };
         let content = match self.jump_button(app, config) {
@@ -104,8 +109,14 @@ impl AppLauncherMenu {
         glyph: Phosphor,
         config: &Config,
     ) -> MenuRowContent<'view, GroupEvent> {
-        MenuRowContent::new(title)
-            .icon(IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color))
+        MenuRowContent::new(title).icon(glyph_looks(
+            glyph.into(),
+            StatusLook {
+                activity: Activity::On,
+                severity: Severity::Normal,
+            },
+            config.theme.font.icon_size_px,
+        ))
     }
 
     #[must_use]

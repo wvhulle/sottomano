@@ -2,7 +2,8 @@ use std::iter::once;
 
 use chrono::Locale;
 use corredo::{
-    panel_button::panel_button, popovers::NestedMenuAction, transitions::ExpansionState,
+    engagement::Engagement, panel_button::panel_button, popovers::NestedMenuAction,
+    transitions::ExpansionState,
 };
 use iced::{Alignment, Element, widget::row};
 use sottomano_surfaces::{
@@ -18,6 +19,7 @@ use sottomano_surfaces::{
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     indicator_group_identity::IndicatorGroupIdentity,
     shell_theme::{
+        engaged_looks::{image_opacity, status_glyph},
         shell_layer_appearance::LayerAppearance,
         status_look::{Activity, StatusLook},
     },
@@ -27,7 +29,6 @@ use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, RowHoverCard},
-        indicator_drawing::state_glyph_view,
         indicator_group_content::{GroupEvent, GroupToastRequests, IndicatorGroupContent},
         indicator_group_interaction::IndicatorGroupInteraction,
     },
@@ -200,26 +201,29 @@ impl<'view> GroupMenuView<'view> {
         let icon_size = config.theme.font.icon_size_px;
         let topic = self.messenger.topic;
         let handle_badge = &self.handle_badge;
-        let handle_look = |activity: Activity| -> Element<'view, GroupEvent> {
+        let handle_look = |engagement: Engagement| -> Element<'view, GroupEvent> {
             let state = StatusLook {
-                activity,
+                activity: Activity::On,
                 severity: highest_alert_severity,
-            };
-            let topic_glyph = state_glyph_view(IconGlyph::from(topic.glyph()), state, config);
+            }
+            .engaged_as(engagement);
+            let topic_glyph = status_glyph(IconGlyph::from(topic.glyph()), state, icon_size);
             match handle_badge {
                 MenuHandleBadge::Unbadged => topic_glyph,
                 MenuHandleBadge::ImageBadged(badge_image) => row![
                     topic_glyph,
-                    badge_image.view(icon_size, activity.image_opacity())
+                    badge_image.view(icon_size, image_opacity(engagement))
                 ]
                 .spacing(icon_size * 0.25)
                 .align_y(Alignment::Center)
                 .into(),
                 MenuHandleBadge::Badged(badge_glyph) => row![
                     topic_glyph,
-                    IconGlyph::from(*badge_glyph)
-                        .with_weight(state.weight())
-                        .view(icon_size * BADGE_SCALE, state.glyph_color())
+                    status_glyph(
+                        IconGlyph::from(*badge_glyph),
+                        state,
+                        icon_size * BADGE_SCALE
+                    )
                 ]
                 .align_y(Alignment::End)
                 .into(),
@@ -227,13 +231,9 @@ impl<'view> GroupMenuView<'view> {
         };
         hoverable(
             self.group_menus.presentation.open_trigger,
-            panel_button(
-                handle_look(Activity::On),
-                handle_look(Activity::Engaged),
-                panel_edge(panel_position),
-            )
-            .opened(menu_expansion)
-            .into(),
+            panel_button(handle_look, panel_edge(panel_position))
+                .opened(menu_expansion)
+                .into(),
             HoverTarget::GroupMenu(topic),
             GroupEvent::from,
         )
