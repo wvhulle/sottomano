@@ -174,7 +174,7 @@ impl WindowSlot<'_> {
         let window_slot = PanelSlot::new(
             self.button_content(icons),
             self.indicator_line(),
-            config.theme.line_widths.gauges_sliders_and_markers,
+            config.theme.line_widths.sliders_progress_and_markers,
         )
         .padded_along_panel(config.theme.spacing.item_gap);
         let window_slot = match self.progress_ticks() {
@@ -190,7 +190,7 @@ impl WindowSlot<'_> {
             PanelSlot::new(
                 self.secondary_glyph(icon),
                 self.indicator_line(),
-                config.theme.line_widths.gauges_sliders_and_markers,
+                config.theme.line_widths.sliders_progress_and_markers,
             )
             .hovered(
                 edge,
@@ -296,7 +296,7 @@ impl WindowSlot<'_> {
                 .config
                 .theme
                 .line_widths
-                .gauges_sliders_and_markers,
+                .sliders_progress_and_markers,
         )
     }
 
@@ -309,7 +309,7 @@ impl WindowSlot<'_> {
             .config
             .theme
             .line_widths
-            .gauges_sliders_and_markers;
+            .sliders_progress_and_markers;
         let opacity = self.opacity;
         Some(
             progress_bar(0.0..=1.0, fraction)

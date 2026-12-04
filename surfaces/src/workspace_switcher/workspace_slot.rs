@@ -209,7 +209,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
         ) else {
             return self.urgency_line();
         };
-        let thickness = config.theme.line_widths.gauges_sliders_and_markers;
+        let thickness = config.theme.line_widths.sliders_progress_and_markers;
         let charge_bar = progress_bar(0.0..=1.0, charge)
             .girth(thickness)
             .style(move |theme| progress_bar::Style {
@@ -237,7 +237,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
                 .config
                 .theme
                 .line_widths
-                .gauges_sliders_and_markers,
+                .sliders_progress_and_markers,
         )
     }
 
@@ -262,7 +262,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
                 .config
                 .theme
                 .line_widths
-                .gauges_sliders_and_markers,
+                .sliders_progress_and_markers,
             WINDOW_MARKER_LENGTH_PX,
             if marker_edge == Position::Left {
                 Axis::Vertical
@@ -300,7 +300,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
         let panel_slot = PanelSlot::new(
             self.label(),
             self.edge_line(),
-            config.theme.line_widths.gauges_sliders_and_markers,
+            config.theme.line_widths.sliders_progress_and_markers,
         )
         .ticks(self.window_markers(edge).view())
         .padded_along_panel(config.theme.spacing.item_gap)
@@ -327,7 +327,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
                 .width(Length::Shrink)
                 .align_x(Alignment::Center);
         let label_with_edge = row![
-            Space::new().width(config.theme.line_widths.gauges_sliders_and_markers),
+            Space::new().width(config.theme.line_widths.sliders_progress_and_markers),
             label_over_markers,
             self.edge_line(),
         ]

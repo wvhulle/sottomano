@@ -85,7 +85,7 @@ impl SeekBar {
         }
         self.playback.view(
             config.theme.font.icon_size_px,
-            config.theme.line_widths.gauges_sliders_and_markers,
+            config.theme.line_widths.sliders_progress_and_markers,
             &playback_timeline(media, now),
         )
     }

@@ -217,7 +217,7 @@ impl DesktopShell {
                     horizontal_padding_px: self.config.theme.spacing.item_gap
                         + panels.frame_corner_inset(),
                     outline_width_px: self.config.theme.line_widths.outlines_and_dividers,
-                    marker_thickness_px: self.config.theme.line_widths.gauges_sliders_and_markers,
+                    marker_thickness_px: self.config.theme.line_widths.sliders_progress_and_markers,
                 })
             }
         }

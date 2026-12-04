@@ -67,11 +67,11 @@ impl WindowList {
                     .style(pill_style)
                     .into(),
                 PanelZoneItem::TiledGroup(group_content) => container(group_content)
-                    .padding(config.theme.line_widths.gauges_sliders_and_markers)
+                    .padding(config.theme.line_widths.sliders_progress_and_markers)
                     .style(pill_style)
                     .into(),
                 PanelZoneItem::Ungrouped(window_content) => container(window_content)
-                    .padding([config.theme.line_widths.gauges_sliders_and_markers, 0.0])
+                    .padding([config.theme.line_widths.sliders_progress_and_markers, 0.0])
                     .into(),
             }
         }))
@@ -257,7 +257,7 @@ fn pill_view<'view>(
                 enclosure_radius: match pill {
                     WindowPill::KeyedGroup { .. } => {
                         slot_context.panel_corner_radius_px
-                            - config.theme.line_widths.gauges_sliders_and_markers
+                            - config.theme.line_widths.sliders_progress_and_markers
                     }
                     WindowPill::LoneWindow { .. } => slot_context.panel_corner_radius_px,
                 },

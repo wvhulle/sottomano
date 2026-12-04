@@ -53,7 +53,7 @@ fn gallery(menu_state: &NestedMenuState<u32>) -> Element<'static, GalleryMessage
         ),
         inline_slider(0.0..=10.0, 5.0, GalleryMessage::Slid, 2.0),
         toggle_switch(TogglePosition::On, 1.0),
-        FillGauge::new(0.5, primary_color, 16.0, 2.0, 1.0),
+        FillGauge::new(0.5, primary_color, 16.0, 4.0),
         weekday_picker(WeekdaySet::EMPTY, GalleryMessage::DayToggled),
         plain_context_menu(menu_state),
         selection_following_scroll(text("scrolled label"), Axis::Vertical),

@@ -1,7 +1,6 @@
 use corredo::gauges::FillGauge;
 use iced::Element;
 use sottomano_surfaces::shell_theme::status_look::StatusLook;
-use sottomano_toml_config::theme::line_widths::LineWidths;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{
@@ -25,18 +24,18 @@ pub struct Gauge {
     fill: Ratio,
     look: StatusLook,
     height: f32,
-    line_widths: LineWidths,
+    girth: f32,
     live: Ratio,
 }
 
 impl Gauge {
     #[must_use]
-    pub fn new(fill: Ratio, look: StatusLook, height: f32, line_widths: LineWidths) -> Self {
+    pub fn new(fill: Ratio, look: StatusLook, height: f32, girth: f32) -> Self {
         Self {
             fill,
             look,
             height,
-            line_widths,
+            girth,
             live: fill,
         }
     }
@@ -59,8 +58,7 @@ impl<'view, Message: 'view> From<Gauge> for Element<'view, Message> {
             bar_reach(gauge.fill),
             gauge.look.glyph_color(),
             gauge.height,
-            gauge.line_widths.gauges_sliders_and_markers,
-            gauge.line_widths.outlines_and_dividers,
+            gauge.girth,
         )
         .live(bar_reach(gauge.live))
         .into()

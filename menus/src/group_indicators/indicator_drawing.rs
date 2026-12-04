@@ -191,7 +191,7 @@ fn preferred_value<'view, Message: 'view>(
                     fill,
                     look,
                     config.theme.font.icon_size_px,
-                    config.theme.line_widths,
+                    config.theme.line_widths.fill_gauges,
                 )
                 .live(live)
                 .into(),

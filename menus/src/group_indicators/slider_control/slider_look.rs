@@ -21,7 +21,7 @@ fn accent_for_level(level: Severity, normal: fn(&Theme) -> Color) -> Box<dyn Fn(
 pub fn slider_look(config: &Config, level: Severity) -> SliderLook<'static> {
     SliderLook {
         icon_size_px: config.theme.font.icon_size_px,
-        stroke_width_px: config.theme.line_widths.gauges_sliders_and_markers,
+        stroke_width_px: config.theme.line_widths.sliders_progress_and_markers,
         accents: SliderAccents {
             resting: accent_for_level(level, text_color),
             engaged: accent_for_level(level, primary_color),

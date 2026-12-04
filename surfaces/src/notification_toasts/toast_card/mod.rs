@@ -303,7 +303,7 @@ impl<Routed> ToastCard<'_, Routed> {
                 progress,
                 text,
                 self.urgency_family().weak.color,
-                self.config.theme.line_widths.gauges_sliders_and_markers,
+                self.config.theme.line_widths.sliders_progress_and_markers,
             ));
         }
         if let ReplyPrompt::Offered {

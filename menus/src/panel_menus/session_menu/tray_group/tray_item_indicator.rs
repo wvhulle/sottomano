@@ -154,7 +154,7 @@ pub(super) fn item_view<'view>(
                 Axis::Horizontal,
                 primary_color,
                 1.0,
-                config.theme.line_widths.gauges_sliders_and_markers,
+                config.theme.line_widths.sliders_progress_and_markers,
             ))
             .width(side)
             .into(),
