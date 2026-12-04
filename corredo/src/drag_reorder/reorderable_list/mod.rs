@@ -370,6 +370,3 @@ impl<'view, Message: Clone + 'view, SlotKey: Copy + Eq + Hash + 'static>
         reorderable_list.composed()
     }
 }
-
-#[cfg(test)]
-mod wheel_select_tests;

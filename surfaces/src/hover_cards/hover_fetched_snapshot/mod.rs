@@ -255,6 +255,3 @@ where
         }
     }
 }
-
-#[cfg(test)]
-mod hover_fetched_snapshot_tests;

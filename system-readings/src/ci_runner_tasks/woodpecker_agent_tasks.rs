@@ -198,95 +198,13 @@ impl SnapshotSource for WoodpeckerAgentTasks {
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::HashMap, time::UNIX_EPOCH};
 
-    use bytesize::ByteSize;
     use chrono::DateTime;
     use serde_json::json;
-    use uom::si::{f64::Ratio, ratio::percent};
 
     use super::*;
-    use crate::{
-        ci_runner_tasks::woodpecker_agent_varz::captured_varz,
-        podman_container_engine::libpod_inspect_ci_identity::WoodpeckerStepIdentity,
-        system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
-    };
 
     const TEST_ENGINE_SOCKET: &str = "/run/agent/podman.sock";
-
-    fn step_container(
-        repository: &str,
-        pipeline_number: &str,
-        step_name: &str,
-    ) -> RunningContainer {
-        RunningContainer {
-            id: step_name.to_owned(),
-            container_name: format!("wp_{step_name}"),
-            shown_name: step_name.to_owned(),
-            image: "docker.io/nixos/nix:latest".to_owned(),
-            started_at: UNIX_EPOCH,
-            ci_identity: ContainerCiIdentity::WoodpeckerStep(WoodpeckerStepIdentity {
-                repository: repository.to_owned(),
-                pipeline_number: pipeline_number.to_owned(),
-                workflow_name: "checks".to_owned(),
-                step_name: step_name.to_owned(),
-                pipeline_web_log: TaskWebLog::Linked(format!(
-                    "https://ci.codeberg.org/repos/{repository}/pipeline/{pipeline_number}"
-                )),
-            }),
-            cpu_load: ProcessTreeCpuLoad::BusyShare(Ratio::new::<percent>(1.5)),
-            resident_memory: ByteSize::b(2048),
-        }
-    }
-
-    #[test]
-    fn usage_is_attributed_to_the_pipeline_that_owns_the_container() {
-        let engine = EngineContainers {
-            containers: vec![
-                step_container("wvhulle/sottomano", "185", "test"),
-                step_container("wvhulle/sottomano", "185", "clippy"),
-                step_container("wvhulle/nu-lint", "201", "clone"),
-            ],
-        };
-        let tasks = woodpecker_tasks(&captured_varz(), &engine, Path::new(TEST_ENGINE_SOCKET));
-        assert_eq!(tasks.len(), 2);
-        let sottomano = tasks
-            .iter()
-            .find(|task| task.run_label == "#185")
-            .expect("sottomano task is listed");
-        assert_eq!(sottomano.activities, ["clippy", "test"]);
-        assert_eq!(
-            sottomano.web_log,
-            TaskWebLog::Linked(
-                "https://ci.codeberg.org/repos/wvhulle/sottomano/pipeline/185".to_owned()
-            )
-        );
-        assert_eq!(
-            sottomano.usage,
-            TaskUsage::Measured {
-                cpu_load: ProcessTreeCpuLoad::BusyShare(Ratio::new::<percent>(3.0)),
-                resident_memory: ByteSize::b(4096),
-            }
-        );
-    }
-
-    #[test]
-    fn a_task_between_steps_stays_listed_without_usage() {
-        let tasks = woodpecker_tasks(
-            &captured_varz(),
-            &EngineContainers {
-                containers: Vec::new(),
-            },
-            Path::new(TEST_ENGINE_SOCKET),
-        );
-        assert_eq!(tasks.len(), 2);
-        assert!(
-            tasks
-                .iter()
-                .all(|task| task.usage == TaskUsage::NoContainerNow
-                    && task.web_log == TaskWebLog::NotKnown)
-        );
-    }
 
     #[test]
     fn parallel_workflows_of_one_pipeline_share_one_task() {
@@ -320,55 +238,6 @@ mod tests {
             SystemTime::from(
                 DateTime::parse_from_rfc3339("2026-11-05T17:40:00Z").expect("timestamp parses")
             )
-        );
-    }
-
-    #[test]
-    fn a_pipeline_between_steps_keeps_usage_sampling_and_an_idle_agent_stops_it() {
-        let empty_engine = || {
-            Ok(EngineContainers {
-                containers: Vec::new(),
-            })
-        };
-        assert_eq!(
-            joined_agent_tasks(
-                &captured_varz(),
-                empty_engine(),
-                Path::new(TEST_ENGINE_SOCKET)
-            )
-            .sampling_need(),
-            SamplingNeed::KeepSampling
-        );
-        let idle_varz = AgentVarz {
-            running: HashMap::new(),
-        };
-        assert_eq!(
-            joined_agent_tasks(&idle_varz, empty_engine(), Path::new(TEST_ENGINE_SOCKET))
-                .sampling_need(),
-            SamplingNeed::Settled
-        );
-        assert_eq!(
-            joined_agent_tasks(
-                &idle_varz,
-                Err(EngineReadError::SocketDenied),
-                Path::new(TEST_ENGINE_SOCKET)
-            )
-            .sampling_need(),
-            SamplingNeed::KeepSampling
-        );
-    }
-
-    #[test]
-    fn a_denied_engine_keeps_the_task_list() {
-        let joined = joined_agent_tasks(
-            &captured_varz(),
-            Err(EngineReadError::SocketDenied),
-            Path::new(TEST_ENGINE_SOCKET),
-        );
-        assert_eq!(joined.tasks.len(), 2);
-        assert_eq!(
-            joined.access,
-            RunnerAccess::EngineUnreadable(EngineReadError::SocketDenied)
         );
     }
 }

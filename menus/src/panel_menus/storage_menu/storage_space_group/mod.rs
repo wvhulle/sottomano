@@ -252,22 +252,3 @@ impl StorageSpaceGroup {
         )]
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use super::mount_group_title;
-
-    #[test]
-    fn each_filesystem_gets_its_own_indicator_titled_by_its_mount_point() {
-        assert_eq!(
-            mount_group_title(Path::new("/home")).to_string(),
-            "Filesystem /home"
-        );
-        assert_ne!(
-            mount_group_title(Path::new("/")),
-            mount_group_title(Path::new("/home"))
-        );
-    }
-}

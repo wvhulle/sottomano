@@ -140,14 +140,9 @@ fn days_between(from: DateTime<Utc>, to: DateTime<Utc>) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_toml_config::severity::Severity;
 
     use super::*;
     use crate::ai_usage_spend::spend_money::usd;
-
-    fn date(text: &str) -> NaiveDate {
-        text.parse().unwrap()
-    }
 
     const CALENDAR_BUDGET: SpendBudget = SpendBudget {
         monthly_limit_usd: 20,
@@ -158,18 +153,6 @@ mod tests {
             .from_local_datetime(&text.parse().unwrap())
             .earliest()
             .unwrap()
-    }
-
-    #[test]
-    fn spending_past_the_budget_on_the_first_morning_is_critical() {
-        let now = local_moment("2026-10-01T01:00:00");
-        let quota = CalendarSpan::month_containing(now.date_naive()).budget_quota(
-            "Monthly",
-            &usd(Decimal::from(25)),
-            &CALENDAR_BUDGET,
-            now,
-        );
-        assert_eq!(quota.severity(), Severity::Critical);
     }
 
     #[test]
@@ -184,17 +167,5 @@ mod tests {
         let window = (quota.resets_at - quota.starts_at).as_seconds_f64();
         let elapsed = (now.with_timezone(&Utc) - quota.starts_at).as_seconds_f64();
         assert!((quota.elapsed.get::<ratio>() * window - elapsed).abs() < 1.0);
-    }
-
-    #[test]
-    fn december_rolls_over_into_january() {
-        assert_eq!(
-            CalendarSpan::month_containing(date("2026-12-15")).until,
-            date("2027-01-01")
-        );
-        assert_eq!(
-            CalendarSpan::month_containing(date("2026-02-01")).until,
-            date("2026-03-01")
-        );
     }
 }

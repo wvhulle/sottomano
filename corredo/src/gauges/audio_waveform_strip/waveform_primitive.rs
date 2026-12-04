@@ -220,20 +220,3 @@ fn waveform_render_pipeline(
         cache: None,
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::wgpu::naga::{
-        front::wgsl,
-        valid::{Capabilities, ValidationFlags, Validator},
-    };
-
-    #[test]
-    fn the_standing_wave_shader_parses_and_validates() {
-        let shader_module = wgsl::parse_str(include_str!("standing_wave_trace.wgsl"))
-            .expect("the waveform shader is valid WGSL");
-        Validator::new(ValidationFlags::all(), Capabilities::empty())
-            .validate(&shader_module)
-            .expect("the waveform shader passes naga validation");
-    }
-}

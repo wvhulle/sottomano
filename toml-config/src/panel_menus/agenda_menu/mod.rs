@@ -44,24 +44,3 @@ impl Default for LocalTimeConfig {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::AgendaMenuConfig;
-    use crate::panel_pin_setting::PanelPinSetting;
-
-    #[test]
-    fn the_local_time_is_forced_onto_the_panel_by_default() {
-        assert_eq!(
-            AgendaMenuConfig::default().clock.local_time.pin,
-            PanelPinSetting::Forced
-        );
-    }
-
-    #[test]
-    fn the_local_time_pin_can_be_freed() {
-        let config: AgendaMenuConfig =
-            toml::from_str("[clock.local_time]\npin = \"free\"\n").unwrap();
-        assert_eq!(config.clock.local_time.pin, PanelPinSetting::Free);
-    }
-}

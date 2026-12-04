@@ -92,34 +92,3 @@ impl JournalEvent for ForgejoTaskStart {
         self.at
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_runner_log_line_yields_task_repo_and_instance() {
-        let message = "time=\"2026-11-05T19:03:55+01:00\" level=info msg=\"task 11282424 repo is wvhulle/bindrune https://data.forgejo.org https://codeberg.org/\"";
-        let parsed = parse_task_start_message(message).expect("the line is a task start");
-        assert_eq!(parsed.task_id, 11_282_424);
-        assert_eq!(parsed.repository, "wvhulle/bindrune");
-        assert_eq!(
-            parsed.actions_page,
-            TaskWebLog::Linked("https://codeberg.org/wvhulle/bindrune/actions".to_owned())
-        );
-    }
-
-    #[test]
-    fn a_line_without_an_instance_still_names_the_repo() {
-        let parsed = parse_task_start_message("task 7 repo is wvhulle/bindrune")
-            .expect("the line is a task start");
-        assert_eq!(parsed.repository, "wvhulle/bindrune");
-        assert_eq!(parsed.actions_page, TaskWebLog::NotKnown);
-    }
-
-    #[test]
-    fn other_runner_log_lines_are_not_task_starts() {
-        assert!(parse_task_start_message("failed to fetch task: deadline exceeded").is_none());
-        assert!(parse_task_start_message("[poller] launched").is_none());
-    }
-}

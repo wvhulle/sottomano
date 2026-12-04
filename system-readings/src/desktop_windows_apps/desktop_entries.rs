@@ -17,11 +17,6 @@ pub struct DesktopEntries {
     entries: Vec<DesktopEntry>,
 }
 impl DesktopEntries {
-    #[cfg(test)]
-    pub(super) fn with_entries(entries: Vec<DesktopEntry>) -> Self {
-        Self { entries }
-    }
-
     #[must_use]
     pub fn load() -> Self {
         let locales: Vec<String> = Vec::new();

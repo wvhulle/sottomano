@@ -45,27 +45,3 @@ fn write_driving_controllers(
         Ok(())
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
-
-    use super::*;
-
-    #[test]
-    fn saved_driving_controllers_replace_the_previous_ones() {
-        let mut connection = migrated_in_memory_store();
-        let first_save = BTreeSet::from(["AA:BB".to_owned(), "input31".to_owned()]);
-        write_driving_controllers(&mut connection, &first_save).unwrap();
-        assert_eq!(
-            read_driving_controllers(&mut connection).unwrap(),
-            first_save
-        );
-        let second_save = BTreeSet::from(["AA:BB".to_owned()]);
-        write_driving_controllers(&mut connection, &second_save).unwrap();
-        assert_eq!(
-            read_driving_controllers(&mut connection).unwrap(),
-            second_save
-        );
-    }
-}

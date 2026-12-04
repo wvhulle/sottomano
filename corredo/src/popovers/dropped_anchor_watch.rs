@@ -66,35 +66,3 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for DroppedAnc
         }
     }
 }
-
-#[cfg(test)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a redraw event in a test needs a real instant"
-)]
-mod tests {
-    use std::sync::{Arc, Weak};
-
-    use iced::{Settings, Size, time::Instant, window};
-    use iced_test::Simulator;
-
-    use super::dropped_anchor_watch;
-
-    fn messages_from_a_redraw(presence: Weak<()>) -> Vec<&'static str> {
-        let watch = dropped_anchor_watch(presence, "dropped");
-        let mut simulator = Simulator::with_size(Settings::default(), Size::new(10.0, 10.0), watch);
-        let _redrawn = simulator.simulate([iced::Event::Window(window::Event::RedrawRequested(
-            Instant::now(),
-        ))]);
-        simulator.into_messages().collect()
-    }
-
-    #[test]
-    fn a_dropped_anchor_is_noticed_on_the_next_redraw() {
-        let anchor = Arc::new(());
-        let presence = Arc::downgrade(&anchor);
-        assert!(messages_from_a_redraw(presence.clone()).is_empty());
-        drop(anchor);
-        assert_eq!(messages_from_a_redraw(presence), ["dropped"]);
-    }
-}

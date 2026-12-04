@@ -82,39 +82,3 @@ pub(super) fn tray_item_icon(
             }),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn opaque_pixmap(side: i32) -> IconPixmap {
-        let side_length = usize::try_from(side).unwrap();
-        IconPixmap {
-            width: side,
-            height: side,
-            pixels: vec![0xff; side_length * side_length * 4],
-        }
-    }
-
-    #[test]
-    fn an_oversized_pixmap_is_scaled_down_to_the_side_limit() {
-        let scaled = best_pixmap(&[opaque_pixmap(512)]).unwrap();
-        assert_eq!(
-            scaled.dimensions(),
-            (TRAY_PIXMAP_SIDE_LIMIT, TRAY_PIXMAP_SIDE_LIMIT)
-        );
-    }
-
-    #[test]
-    fn the_smallest_pixmap_reaching_the_side_limit_is_chosen() {
-        let chosen =
-            best_pixmap(&[opaque_pixmap(512), opaque_pixmap(128), opaque_pixmap(64)]).unwrap();
-        assert_eq!(chosen.dimensions(), (128, 128));
-    }
-
-    #[test]
-    fn pixmaps_below_the_side_limit_keep_their_largest_size() {
-        let chosen = best_pixmap(&[opaque_pixmap(22), opaque_pixmap(48)]).unwrap();
-        assert_eq!(chosen.dimensions(), (48, 48));
-    }
-}

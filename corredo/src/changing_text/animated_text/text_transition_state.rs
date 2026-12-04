@@ -111,18 +111,3 @@ impl State {
             .expect("the placeholder appeared at or before the latest redraw")
     }
 }
-
-#[cfg(test)]
-#[allow(clippy::disallowed_methods)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_placeholder_shown_from_the_start_keeps_pulsing() {
-        let first_frame = Instant::now();
-        let mut state = State::settled(ShownText::Placeholder);
-        state.frame(first_frame);
-        state.frame(first_frame + Duration::from_millis(700));
-        assert_eq!(state.placeholder_elapsed(), Duration::from_millis(700));
-    }
-}

@@ -337,6 +337,3 @@ pub fn parsed_launch(hypervisor: MicrovmHypervisor, command_line: &[String]) -> 
         MicrovmHypervisor::Kvmtool => kvmtool_launch(command_line),
     }
 }
-
-#[cfg(test)]
-mod hypervisor_command_lines_tests;

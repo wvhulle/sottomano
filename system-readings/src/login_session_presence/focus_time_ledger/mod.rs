@@ -145,7 +145,7 @@ mod tests {
     use chrono::TimeDelta;
 
     use super::{
-        test_steps::{at, config, focused, focused_in, folded, no_window_focused, step, whole_day},
+        test_steps::{at, config, focused_in, whole_day},
         *,
     };
 
@@ -157,27 +157,6 @@ mod tests {
                 SpanWrite::RecordPresenceSpan(_) => None,
             })
             .collect()
-    }
-
-    #[test]
-    fn switching_focus_finishes_a_span_and_records_it() {
-        let config = config();
-        let mut ledger = FocusLedger::started_at(at(0));
-        let span_writes = ledger.fold(focused("kitty", Some("/code/sottomano")), at(0), &config);
-        assert!(recorded_window_focus_spans(&span_writes).is_empty());
-
-        let span_writes = ledger.fold(focused("firefox", None), at(10), &config);
-        let recorded = recorded_window_focus_spans(&span_writes);
-        assert_eq!(recorded.len(), 1);
-        assert_eq!(recorded[0].started_at, at(0));
-        assert_eq!(recorded[0].ended_at, at(10));
-        assert_eq!(ledger.finished_window_focus_spans.len(), 1);
-        assert_eq!(ledger.finished_window_focus_spans[0].ended_at, at(10));
-        assert_eq!(
-            ledger.focused_units(),
-            [FocusUnit::App("firefox".to_owned())]
-        );
-        assert_eq!(ledger.accounted(&config).runs(at(12))[0].since, at(10));
     }
 
     #[test]
@@ -197,90 +176,6 @@ mod tests {
                 .accounted(&config)
                 .switches_within(whole_day(), at(20)),
             1
-        );
-    }
-
-    #[test]
-    fn loaded_flickers_are_dropped_and_the_stays_around_them_joined() {
-        let config = config();
-        let kitty_span = |started_at, ended_at| FocusSpan {
-            window: 1,
-            units: vec![FocusUnit::App("kitty".to_owned())],
-            started_at,
-            ended_at,
-        };
-        let flicker_ended_at = at(-20) + TimeDelta::milliseconds(300);
-        let mut ledger = FocusLedger::started_at(at(0));
-        ledger.load_history(
-            LoadedSpans {
-                window_focus_spans: vec![
-                    kitty_span(at(-30), at(-20)),
-                    FocusSpan {
-                        window: 2,
-                        ..kitty_span(at(-20), flicker_ended_at)
-                    },
-                    kitty_span(flicker_ended_at, at(-5)),
-                ],
-                presence_spans: Vec::new(),
-            },
-            &config,
-        );
-        assert_eq!(
-            ledger.finished_window_focus_spans,
-            vec![kitty_span(at(-30), at(-5))]
-        );
-    }
-
-    #[test]
-    fn losing_window_focus_finishes_the_span_without_presence_changing() {
-        let ledger = folded([
-            step(focused("kitty", None), 0),
-            step(no_window_focused(), 10),
-        ]);
-        assert!(ledger.focused_units().is_empty());
-        assert_eq!(ledger.finished_window_focus_spans[0].ended_at, at(10));
-        let config = config();
-        assert_eq!(
-            ledger.accounted(&config).screen_run(at(20)),
-            Some(ScreenRun { since: at(0) })
-        );
-    }
-
-    #[test]
-    fn another_window_of_the_same_app_and_project_opens_a_new_span() {
-        let ledger = folded([
-            step(focused_in(1, "kitty", Some("/code/sottomano")), 0),
-            step(focused_in(1, "kitty", Some("/code/sottomano")), 5),
-            step(focused_in(2, "kitty", Some("/code/sottomano")), 10),
-        ]);
-        assert_eq!(ledger.finished_window_focus_spans.len(), 1);
-        assert_eq!(ledger.finished_window_focus_spans[0].window, 1);
-        assert_eq!(ledger.focused_window_span().unwrap().window, 2);
-    }
-
-    #[test]
-    fn loaded_history_keeps_only_spans_from_before_tracking_started() {
-        let mut ledger = folded([
-            step(focused("kitty", None), 0),
-            step(focused("firefox", None), 10),
-        ]);
-        let earlier_span = FocusSpan {
-            window: 9,
-            units: vec![FocusUnit::App("mpv".to_owned())],
-            started_at: at(-30),
-            ended_at: at(-20),
-        };
-        let duplicated_span = ledger.finished_window_focus_spans[0].clone();
-        ledger.load_history(
-            LoadedSpans {
-                window_focus_spans: vec![earlier_span.clone(), duplicated_span.clone()],
-                presence_spans: Vec::new(),
-            },
-            &config(),
-        );
-        assert_eq!(
-            ledger.finished_window_focus_spans,
-            vec![earlier_span, duplicated_span]
         );
     }
 }

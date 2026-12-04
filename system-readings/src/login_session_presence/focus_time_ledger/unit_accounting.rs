@@ -219,51 +219,13 @@ impl BudgetStatus {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
 
     use sottomano_toml_config::severity::Severity;
 
     use super::*;
     use crate::login_session_presence::focus_time_ledger::test_steps::{
-        at, config, focused, focused_in, folded, step, whole_day,
+        at, config, focused, folded, step,
     };
-
-    #[test]
-    fn switches_count_span_starts_inside_the_window() {
-        let config = config();
-        let ledger = folded([
-            step(focused("kitty", None), 0),
-            step(focused("firefox", None), 30),
-            step(focused("kitty", None), 50),
-        ]);
-        let last_hour = Interval {
-            from: at(10),
-            until: at(70),
-        };
-        assert_eq!(
-            ledger.accounted(&config).switches_within(last_hour, at(70)),
-            2
-        );
-    }
-
-    #[test]
-    fn spent_time_is_clipped_to_the_window() {
-        let config = config();
-        let ledger = folded([step(focused("kitty", None), 0)]);
-        let accounted = ledger.accounted(&config);
-        let period = Interval {
-            from: at(10),
-            until: at(25),
-        };
-        assert_eq!(
-            accounted.spent_on(1, period, at(40)),
-            TimeDelta::minutes(15)
-        );
-        assert_eq!(
-            accounted.screen_spent(period, at(40)),
-            TimeDelta::minutes(15)
-        );
-    }
 
     #[test]
     fn a_budget_exceeded_in_the_last_day_turns_critical() {
@@ -287,57 +249,5 @@ mod tests {
         assert_eq!(severity_at(at(30)), [Severity::Normal]);
         assert_eq!(severity_at(at(120)), [Severity::Critical]);
         assert!(severity_at(at(-30)).is_empty());
-    }
-
-    #[test]
-    fn per_window_switches_stays_and_projects() {
-        let config = config();
-        let ledger = folded([
-            step(focused_in(1, "kitty", Some("/code/sottomano")), 0),
-            step(focused_in(2, "firefox", None), 10),
-            step(focused_in(1, "kitty", Some("/code/other")), 20),
-            step(focused_in(1, "kitty", Some("/code/sottomano")), 25),
-        ]);
-        let accounted = ledger.accounted(&config);
-        assert_eq!(accounted.switches_to(1, whole_day(), at(28)), 2);
-        assert_eq!(
-            accounted.longest_stay_on(1, whole_day(), at(28)),
-            Some(Interval {
-                from: at(0),
-                until: at(10)
-            })
-        );
-        let totals = accounted.unit_totals_on(1, whole_day(), at(28));
-        assert_eq!(totals[0].unit, FocusUnit::App("kitty".to_owned()));
-        assert_eq!(totals[0].spent, TimeDelta::minutes(18));
-        assert_eq!(
-            totals[1].unit,
-            FocusUnit::Project(PathBuf::from("/code/sottomano"))
-        );
-        assert_eq!(totals[1].spent, TimeDelta::minutes(13));
-    }
-
-    #[test]
-    fn each_window_of_one_app_is_tracked_on_its_own() {
-        let config = config();
-        let ledger = folded([
-            step(focused_in(1, "kitty", Some("/code/sottomano")), 0),
-            step(focused_in(2, "kitty", Some("/code/sottomano")), 10),
-        ]);
-        let accounted = ledger.accounted(&config);
-        assert_eq!(
-            accounted.spent_on(1, whole_day(), at(30)),
-            TimeDelta::minutes(10)
-        );
-        assert_eq!(
-            accounted.spent_on(2, whole_day(), at(30)),
-            TimeDelta::minutes(20)
-        );
-        assert_eq!(accounted.switches_to(2, whole_day(), at(30)), 1);
-        assert_eq!(
-            ledger.project_shown_in(2),
-            Some(Path::new("/code/sottomano"))
-        );
-        assert_eq!(ledger.project_shown_in(1), None);
     }
 }

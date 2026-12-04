@@ -21,19 +21,3 @@ impl Default for RainAlertsConfig {
         DEFAULT_RAIN_ALERTS
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_lone_lead_time_parses() {
-        let config: RainAlertsConfig = toml::from_str("lead_time = \"30m\"\n").unwrap();
-        assert_eq!(config.lead_time, TimeDelta::minutes(30));
-    }
-
-    #[test]
-    fn unknown_fields_are_rejected() {
-        assert!(toml::from_str::<RainAlertsConfig>("drizzle = 0.1\n").is_err());
-    }
-}

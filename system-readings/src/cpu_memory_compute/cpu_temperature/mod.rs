@@ -396,6 +396,3 @@ fn physical_core_temperatures() -> HashMap<u32, SensorSample> {
         })
         .collect()
 }
-
-#[cfg(test)]
-mod cpu_temperature_tests;

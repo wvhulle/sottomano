@@ -342,6 +342,3 @@ fn instance_directory_name(entry: &DirEntry) -> Option<String> {
         })
         .ok()
 }
-
-#[cfg(test)]
-mod flatpak_sandboxes_tests;

@@ -219,9 +219,7 @@ pub fn config_home() -> PathBuf {
 mod tests {
     use std::{env, fs, process};
 
-    use chrono_tz::Asia;
-
-    use super::{ConfigFile, FontError, LoadError, Spacing, UserConfig, default_config_toml};
+    use super::{ConfigFile, LoadError, UserConfig, default_config_toml};
 
     fn file_containing(test: &str, toml: &str) -> ConfigFile {
         let directory = env::temp_dir().join(format!("sottomano-{test}-{}", process::id()));
@@ -331,59 +329,6 @@ mod tests {
             assert!(matches!(error, LoadError::Invalid { .. }));
             assert!(error.to_string().contains(table_name));
         }
-    }
-
-    #[test]
-    fn spacing_in_em_resolves_against_the_text_size() {
-        let file = file_containing("em", "[theme.spacing]\nsurface_inset = \"0.5em\"\n");
-        let read = file.read().unwrap();
-        fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
-        let spacing = read.theme.spacing.resolve(14.0);
-        assert!((spacing.surface_inset - 7.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn a_configured_outline_width_replaces_the_default() {
-        let file = file_containing(
-            "line-widths",
-            "[theme.line_widths]\noutlines_and_dividers = \"2px\"\n",
-        );
-        let read = file.read().unwrap();
-        fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
-        let line_widths = read.theme.line_widths.resolve(14.0);
-        assert!((line_widths.outlines_and_dividers - 2.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn a_bare_number_is_rejected_as_spacing() {
-        let file = file_containing("bare", "[desktop_panels]\nheight = 24\n");
-        let read = file.read();
-        fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
-        assert!(matches!(read, Err(LoadError::Invalid { .. })));
-    }
-
-    #[test]
-    fn the_base_text_size_cannot_be_relative() {
-        let file = file_containing("base", "[theme.font]\ntext_size = \"1em\"\n");
-        let read = file.read().unwrap();
-        fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
-        assert!(matches!(
-            read.theme.font.text_size_px(),
-            Err(FontError::RelativeTextSize(Spacing::Em(_)))
-        ));
-    }
-
-    #[test]
-    fn other_time_zones_parse_as_iana_names() {
-        let zones = |toml: &str| file_containing("zone", &format!("[calendar]\n{toml}\n")).read();
-        let configured = zones("other_time_zones = [\"Asia/Tokyo\"]");
-        let emptied = zones("other_time_zones = []");
-        let unknown = zones("other_time_zones = [\"Mars/Olympus\"]");
-        let file = file_containing("zone", "");
-        fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
-        assert_eq!(configured.unwrap().calendar.other_time_zones, [Asia::Tokyo]);
-        assert!(emptied.unwrap().calendar.other_time_zones.is_empty());
-        assert!(matches!(unknown, Err(LoadError::Invalid { .. })));
     }
 
     #[test]

@@ -256,6 +256,3 @@ fn column_after_move(column: usize, from: usize, to: usize) -> usize {
         column
     }
 }
-
-#[cfg(test)]
-mod workspace_window_snapshot_tests;

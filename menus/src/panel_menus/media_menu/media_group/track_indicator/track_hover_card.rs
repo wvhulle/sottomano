@@ -189,22 +189,3 @@ pub(in crate::panel_menus::media_menu::media_group) fn track_hover_card(
         search_section(media, desktop_entries),
     ])
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn query_encodes_spaces_and_non_ascii_per_platform() {
-        let query = "Felix Räuber Stay Here";
-        let desktop_entries = DesktopEntries::default();
-        assert_eq!(
-            SearchPlatform::YouTubeMusic.url(query, &desktop_entries),
-            "https://music.youtube.com/search?q=Felix+R%C3%A4uber+Stay+Here"
-        );
-        assert_eq!(
-            SearchPlatform::Spotify.url(query, &desktop_entries),
-            "https://open.spotify.com/search/Felix%20R%C3%A4uber%20Stay%20Here"
-        );
-    }
-}

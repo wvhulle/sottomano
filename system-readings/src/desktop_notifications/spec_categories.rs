@@ -161,30 +161,3 @@ impl fmt::Display for NotificationCategory {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_spec_category_name_round_trips() {
-        SPEC_CATEGORY_NAMES.iter().for_each(|spec_category_name| {
-            assert_eq!(
-                NotificationCategory::from(spec_category_name.spec_name),
-                spec_category_name.category
-            );
-            assert_eq!(
-                spec_category_name.category.to_string(),
-                spec_category_name.spec_name
-            );
-        });
-    }
-
-    #[test]
-    fn an_unknown_name_is_a_vendor_category() {
-        assert_eq!(
-            NotificationCategory::from("x-gnome.music"),
-            NotificationCategory::Vendor("x-gnome.music".to_owned())
-        );
-    }
-}

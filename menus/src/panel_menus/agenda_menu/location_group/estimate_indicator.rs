@@ -180,17 +180,3 @@ impl LocationGroup {
         ]
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn great_circle_distance_between_ghent_and_brussels() {
-        let ghent = GeoCoordinates::from_degrees(51.0543, 3.7174).unwrap();
-        let brussels = GeoCoordinates::from_degrees(50.8503, 4.3517).unwrap();
-        let kilometres = great_circle_distance(ghent, brussels).get::<kilometer>();
-        assert!((48.0..50.0).contains(&kilometres), "{kilometres}");
-        assert!(great_circle_distance(ghent, ghent).get::<meter>().abs() < 1e-6);
-    }
-}

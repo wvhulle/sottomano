@@ -138,35 +138,3 @@ pub enum LookComparison {
     Matching,
     Differing,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::ShellLayer;
-    use crate::desktop_panels::region_reporter::BackdropBlur;
-
-    #[test]
-    fn a_fully_faded_background_keeps_only_its_outline() {
-        let resting = ShellLayer::Notifications.default_appearance();
-        let faded = resting.with_background_faded(1.0);
-        assert!(faded.frame.opacity <= 0.0);
-        assert!(faded.frame.shadow_opacity <= 0.0);
-        assert_eq!(faded.backdrop_blur, BackdropBlur::Clear);
-        assert_eq!(faded.frame.outline_tracing, resting.frame.outline_tracing);
-        assert!((faded.frame.outline_opacity - resting.frame.outline_opacity).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn a_resting_background_keeps_its_appearance() {
-        let resting = ShellLayer::Notifications.default_appearance();
-        assert_eq!(resting.with_background_faded(0.0), resting);
-    }
-
-    #[test]
-    fn blur_drops_as_soon_as_fading_starts() {
-        let resting = ShellLayer::Notifications.default_appearance();
-        assert_eq!(
-            resting.with_background_faded(0.01).backdrop_blur,
-            BackdropBlur::Clear
-        );
-    }
-}

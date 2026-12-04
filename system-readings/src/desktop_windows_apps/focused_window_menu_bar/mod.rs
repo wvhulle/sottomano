@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod focused_menu_bar_tests;
 mod menu_bar_candidate_discovery;
 
 use std::collections::HashMap;

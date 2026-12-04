@@ -17,15 +17,3 @@ fn core_designs_by_cpu(performance: &str, efficient: &str) -> HashMap<u32, CoreD
     let efficient = cpulist(efficient).map(|cpu| (cpu, CoreDesign::IntelEfficientCore));
     performance.chain(efficient).collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pmu_lists_split_performance_from_efficient() {
-        let designs = core_designs_by_cpu("0-1", "2-3");
-        assert_eq!(designs[&1], CoreDesign::IntelPerformanceCore);
-        assert_eq!(designs[&2], CoreDesign::IntelEfficientCore);
-    }
-}

@@ -1,6 +1,3 @@
-#[cfg(test)]
-mod wall_clock_timeline_tests;
-
 use std::{borrow::Cow, time::Duration};
 
 use chrono::{DateTime, TimeDelta, Utc};

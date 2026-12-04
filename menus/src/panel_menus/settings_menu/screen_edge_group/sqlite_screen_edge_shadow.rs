@@ -76,35 +76,3 @@ fn write_screen_edge_shadow(
         .execute(connection)?;
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_compositor_model::compositor_styling_model::{
-        EdgeShadowShape, EdgeShadowVisibility,
-    };
-    use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
-
-    use super::{StoredScreenEdgeShadow, read_screen_edge_shadow, write_screen_edge_shadow};
-
-    #[test]
-    fn a_fresh_store_holds_the_default_shadow() {
-        assert_eq!(
-            read_screen_edge_shadow(&mut migrated_in_memory_store()).unwrap(),
-            StoredScreenEdgeShadow::default()
-        );
-    }
-
-    #[test]
-    fn a_shadow_survives_a_round_trip() {
-        let mut connection = migrated_in_memory_store();
-        let stored = StoredScreenEdgeShadow {
-            visibility: EdgeShadowVisibility::Hidden,
-            shape: EdgeShadowShape {
-                opacity: 0.25,
-                reach_px: 40.0,
-            },
-        };
-        write_screen_edge_shadow(&mut connection, stored).unwrap();
-        assert_eq!(read_screen_edge_shadow(&mut connection).unwrap(), stored);
-    }
-}

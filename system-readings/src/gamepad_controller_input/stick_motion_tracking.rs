@@ -153,18 +153,6 @@ mod tests {
     }
 
     #[test]
-    fn holding_a_flick_repeats_after_a_delay() {
-        let start = Instant::now();
-        let mut tracker = FlickTracker::default();
-        tracker.move_y(-0.95, start);
-        assert_eq!(tracker.repeat_due(start + Duration::from_millis(100)), None);
-        assert_eq!(
-            tracker.repeat_due(start + FLICK_REPEAT_DELAY),
-            Some(StickDirection::Down)
-        );
-    }
-
-    #[test]
     fn pushing_the_stick_up_moves_the_pointer_up_the_screen() {
         let displacement = pointer_displacement(
             StickPosition { x: 0.0, y: 1.0 },

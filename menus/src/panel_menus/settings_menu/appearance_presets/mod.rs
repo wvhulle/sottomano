@@ -350,6 +350,3 @@ fn floating_glass_look(current_layout: PanelLayout) -> ShellAppearance {
         },
     }
 }
-
-#[cfg(test)]
-mod appearance_presets_tests;

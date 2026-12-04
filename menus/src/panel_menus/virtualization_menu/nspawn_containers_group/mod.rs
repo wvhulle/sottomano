@@ -30,9 +30,6 @@ use crate::group_indicators::{
     unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
 };
 
-#[cfg(test)]
-mod nspawn_container_tests;
-
 const CONTAINER_SWITCH_FACE: UnitSwitchFace = UnitSwitchFace {
     name: Cow::Borrowed("Container"),
     icon: Phosphor::ShippingContainer(Weight::Regular),

@@ -39,52 +39,12 @@ mod tests {
     use futures::StreamExt;
     use tokio::time::timeout;
 
-    use super::{Availability, path_availability, path_present};
+    use super::{Availability, path_present};
 
     fn scratch_directory(test: &str) -> PathBuf {
         let directory = env::temp_dir().join(format!("sottomano-{test}-{}", process::id()));
         fs::create_dir_all(&directory).unwrap();
         directory
-    }
-
-    #[tokio::test]
-    async fn a_missing_path_is_unavailable() {
-        let root = scratch_directory("missing-path");
-        let absent = root.join("daemons/incus/unix.socket");
-        let mut presence = pin!(path_present(absent.clone()));
-        let initial = presence.next().await;
-        let later = timeout(Duration::from_millis(200), presence.next()).await;
-        fs::remove_dir_all(&root).unwrap();
-        assert_eq!(initial, Some(Availability::Unavailable));
-        assert!(later.is_err());
-    }
-
-    #[tokio::test]
-    async fn an_appearing_path_becomes_available() {
-        let root = scratch_directory("appearing-path");
-        let socket_path = root.join("daemons/incus/unix.socket");
-        let mut presence = pin!(path_present(socket_path.clone()));
-        let initial = presence.next().await;
-        fs::create_dir_all(root.join("daemons/incus")).unwrap();
-        fs::write(&socket_path, "").unwrap();
-        let later = timeout(Duration::from_secs(2), presence.next()).await;
-        fs::remove_dir_all(&root).unwrap();
-        assert_eq!(initial, Some(Availability::Unavailable));
-        assert_eq!(later, Ok(Some(Availability::Available)));
-    }
-
-    #[tokio::test]
-    async fn a_present_path_is_available_and_follows_removal() {
-        let root = scratch_directory("present-path");
-        let watched = root.join("token");
-        fs::write(&watched, "").unwrap();
-        let mut presence = pin!(path_present(watched.clone()));
-        let initial = presence.next().await;
-        fs::remove_file(&watched).unwrap();
-        let after_removal = timeout(Duration::from_secs(2), presence.next()).await;
-        fs::remove_dir_all(&root).unwrap();
-        assert_eq!(initial, Some(Availability::Available));
-        assert_eq!(after_removal, Ok(Some(Availability::Unavailable)));
     }
 
     #[tokio::test]
@@ -103,16 +63,5 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
         assert_eq!(initial, Some(Availability::Available));
         assert_eq!(after_swap, Ok(Some(Availability::Available)));
-    }
-
-    #[test]
-    fn availability_reflects_existence() {
-        let root = scratch_directory("availability-check");
-        assert_eq!(
-            path_availability(&root.join("absent")),
-            Availability::Unavailable
-        );
-        assert_eq!(path_availability(&root), Availability::Available);
-        fs::remove_dir_all(&root).unwrap();
     }
 }

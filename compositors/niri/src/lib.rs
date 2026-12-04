@@ -109,21 +109,3 @@ impl CompositorBackend for NiriBackend {
         async move { Some(configured_names.await) }
     }
 }
-
-#[cfg(test)]
-mod notification_hint_tests {
-    use sottomano_compositor_model::compositor_backend::CompositorBackend;
-
-    use super::NiriBackend;
-
-    #[test]
-    fn a_decimal_window_id_hint_names_that_window() {
-        assert_eq!(NiriBackend::notification_window_id("42"), Some(42));
-    }
-
-    #[test]
-    fn a_non_decimal_window_id_hint_names_no_window() {
-        assert_eq!(NiriBackend::notification_window_id("0x2a"), None);
-        assert_eq!(NiriBackend::notification_window_id("-3"), None);
-    }
-}

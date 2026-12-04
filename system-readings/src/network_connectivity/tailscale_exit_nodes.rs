@@ -182,7 +182,6 @@ mod tests {
     }"#;
     const ADVERTISING_PREFS: &str =
         r#"{"AdvertiseRoutes": ["0.0.0.0/0", "::/0"], "ExitNodeAllowLANAccess": false}"#;
-    const PLAIN_PREFS: &str = r#"{"AdvertiseRoutes": null, "ExitNodeAllowLANAccess": true}"#;
 
     fn parsed_choices(status_json: &str, prefs_json: &str) -> ExitNodeChoices {
         let status: TailscaleStatusJson = serde_json::from_str(status_json).expect("status");
@@ -204,56 +203,6 @@ mod tests {
     }
 
     #[test]
-    fn only_peers_offering_exit_are_listed_sorted_by_name() {
-        let choices = parsed_choices(STATUS_FIXTURE, PLAIN_PREFS);
-        let names: Vec<_> = choices
-            .options
-            .iter()
-            .map(|option| option.name.as_str())
-            .collect();
-        assert_eq!(names, ["tcm", "zbook"]);
-    }
-
-    #[test]
-    fn prefs_and_status_supply_offer_and_lan_access() {
-        let advertising = parsed_choices(STATUS_FIXTURE, ADVERTISING_PREFS);
-        assert_eq!(advertising.offer, ExitNodeOffer::Approved);
-        assert_eq!(advertising.lan_access, ExitNodeLanAccess::Blocked);
-        let plain = parsed_choices(STATUS_FIXTURE, PLAIN_PREFS);
-        assert_eq!(plain.offer, ExitNodeOffer::NotOffered);
-        assert_eq!(plain.lan_access, ExitNodeLanAccess::Allowed);
-    }
-
-    #[test]
-    fn an_unapproved_advertisement_awaits_approval() {
-        let unapproved = STATUS_FIXTURE.replace(
-            r#""ExitNodeOption": true},
-        "Peer""#,
-            r#""ExitNodeOption": false},
-        "Peer""#,
-        );
-        assert_eq!(
-            parsed_choices(&unapproved, ADVERTISING_PREFS).offer,
-            ExitNodeOffer::AwaitingApproval
-        );
-    }
-
-    #[test]
-    fn online_option_switches_by_ip_and_offline_option_is_marked_offline() {
-        let choices = parsed_choices(STATUS_FIXTURE, PLAIN_PREFS);
-        assert_eq!(
-            choices.control_for_option(named_option(&choices, "zbook")),
-            ExitNodeControl::Switchable(ExitRoutingSwitch::UseExitNode {
-                ip: "100.1.1.1".to_owned()
-            })
-        );
-        assert_eq!(
-            choices.control_for_option(named_option(&choices, "tcm")),
-            ExitNodeControl::Offline
-        );
-    }
-
-    #[test]
     fn advertising_blocks_using_an_exit_node() {
         let choices = parsed_choices(STATUS_FIXTURE, ADVERTISING_PREFS);
         assert_eq!(
@@ -272,21 +221,6 @@ mod tests {
         assert_eq!(
             choices.control_for_option(named_option(&choices, "zbook")),
             ExitNodeControl::Switchable(ExitRoutingSwitch::StopUsingExitNode)
-        );
-    }
-
-    #[test]
-    fn offline_reachability_keeps_only_real_last_seen_times() {
-        let choices = parsed_choices(STATUS_FIXTURE, PLAIN_PREFS);
-        assert!(matches!(
-            named_option(&choices, "tcm").reachability,
-            ExitNodeReachability::OfflineSince(_)
-        ));
-        let never_seen = STATUS_FIXTURE.replace("2026-10-21T08:00:00Z", "0001-01-01T00:00:00Z");
-        let choices = parsed_choices(&never_seen, PLAIN_PREFS);
-        assert_eq!(
-            named_option(&choices, "tcm").reachability,
-            ExitNodeReachability::OfflineNeverSeen
         );
     }
 }

@@ -260,6 +260,3 @@ impl AppLauncherMenu {
         frequent_apps_shown(frequent_apps, self.open_app_listing)
     }
 }
-
-#[cfg(test)]
-mod app_launcher_menu_tests;

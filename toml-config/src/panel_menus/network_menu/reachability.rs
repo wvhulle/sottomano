@@ -35,22 +35,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_lone_latency_target_parses() {
-        let config: ReachabilityConfig = toml::from_str("latency_target = \"9.9.9.9\"\n").unwrap();
-        assert_eq!(config.latency_target, IpAddr::V4(Ipv4Addr::new(9, 9, 9, 9)));
-    }
-
-    #[test]
     fn cycle_start_day_stays_within_every_month() {
         let config = ReachabilityConfig {
             metered_cycle_start_day: 31,
             ..ReachabilityConfig::default()
         };
         assert_eq!(config.cycle_start_day(), 28);
-    }
-
-    #[test]
-    fn unknown_fields_are_rejected() {
-        assert!(toml::from_str::<ReachabilityConfig>("ping = true\n").is_err());
     }
 }

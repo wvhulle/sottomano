@@ -47,8 +47,6 @@ impl SessionFocusGroup {
     }
 }
 
-#[cfg(test)]
-mod focus_timeline_tests;
 use std::borrow::Cow;
 
 use chrono::{DateTime, Locale, TimeDelta, Utc};

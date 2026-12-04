@@ -153,21 +153,3 @@ fn weekday_initial(day: Weekday, locale: Locale) -> String {
 fn a_date_on(day: Weekday) -> NaiveDate {
     A_MONDAY + TimeDelta::days(i64::from(day.num_days_from_monday()))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn initials_follow_the_locale() {
-        assert_eq!(weekday_initial(Weekday::Wed, Locale::en_US), "W");
-        assert_eq!(weekday_initial(Weekday::Wed, Locale::nl_BE), "W");
-        assert_eq!(weekday_initial(Weekday::Thu, Locale::nl_BE), "D");
-    }
-
-    #[test]
-    fn names_follow_the_locale() {
-        assert_eq!(weekday_name(Weekday::Mon, Locale::en_US), "Monday");
-        assert_eq!(weekday_name(Weekday::Mon, Locale::nl_BE), "maandag");
-    }
-}

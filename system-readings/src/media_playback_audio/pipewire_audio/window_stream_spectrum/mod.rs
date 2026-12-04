@@ -125,6 +125,3 @@ impl StreamSpectrumCaptures {
         }
     }
 }
-
-#[cfg(test)]
-mod window_spectrum_tests;

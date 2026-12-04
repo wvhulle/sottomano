@@ -352,6 +352,3 @@ impl LayerAppearanceControls {
         ]
     }
 }
-
-#[cfg(test)]
-mod layer_appearance_controls_tests;

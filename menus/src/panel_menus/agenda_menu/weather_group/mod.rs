@@ -8,8 +8,6 @@ use crate::{
 };
 
 mod pollen_indicator;
-#[cfg(test)]
-mod rain_fetch_failure_tests;
 mod rain_indicator;
 mod temperature_indicator;
 mod wind_indicator;

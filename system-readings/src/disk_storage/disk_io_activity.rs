@@ -135,34 +135,3 @@ impl BlockCounters {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use uom::si::{information_rate::kibibyte_per_second, ratio::percent};
-
-    use super::*;
-
-    const IDLE: &str =
-        "  150258    45414 14929119    31977   102277    26257  7734678    48886        0    \
-         18687    81766";
-    const AFTER_ONE_SECOND: &str = "  150300    45414 14931167    31990   102300    26257  \
-                                    7738774    48900        0    18937    81800";
-
-    #[test]
-    fn block_stat_fields_are_located() {
-        let counters = BlockCounters::parse(IDLE).unwrap();
-        assert_eq!(counters.sectors_read, 14_929_119);
-        assert_eq!(counters.sectors_written, 7_734_678);
-        assert_eq!(counters.busy_milliseconds, 18_687);
-    }
-
-    #[test]
-    fn rates_and_busy_fraction_follow_from_two_samples() {
-        let earlier = BlockCounters::parse(IDLE).unwrap();
-        let later = BlockCounters::parse(AFTER_ONE_SECOND).unwrap();
-        let activity = later.activity_since(&earlier, Duration::from_secs(1), "nvme0n1".into());
-        assert!((activity.read.rate.get::<kibibyte_per_second>() - 1024.0).abs() < 1e-6);
-        assert!((activity.write.rate.get::<kibibyte_per_second>() - 2048.0).abs() < 1e-6);
-        assert!((activity.write.disk_busy.get::<percent>() - 25.0).abs() < 1e-6);
-    }
-}

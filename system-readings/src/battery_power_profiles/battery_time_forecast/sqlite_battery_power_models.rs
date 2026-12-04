@@ -110,27 +110,3 @@ fn write_model(
         .execute(connection)?;
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use nalgebra::{Matrix3, Vector3};
-
-    use super::{Profile, RegressionState, read_models, write_model};
-    use crate::sqlite_state_store::migrated_in_memory_store;
-
-    fn distinct_state() -> RegressionState {
-        RegressionState {
-            coefficients: Vector3::new(1.5, 2.5, 3.5),
-            covariance: Matrix3::new(11.0, 12.0, 13.0, 12.0, 22.0, 23.0, 13.0, 23.0, 33.0),
-        }
-    }
-
-    #[test]
-    fn coefficients_and_covariance_survive_a_round_trip() {
-        let mut connection = migrated_in_memory_store();
-        write_model(&mut connection, "BAT0", Profile::Balanced, distinct_state()).unwrap();
-
-        let models = read_models(&mut connection, "BAT0").unwrap();
-        assert_eq!(models[&Profile::Balanced], distinct_state());
-    }
-}

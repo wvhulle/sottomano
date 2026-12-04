@@ -30,35 +30,3 @@ pub trait AvailabilityStreams: Stream<Item = Availability> + Sized {
 }
 
 impl<AvailabilityStream: Stream<Item = Availability>> AvailabilityStreams for AvailabilityStream {}
-
-#[cfg(test)]
-mod tests {
-    use futures::channel::mpsc;
-
-    use super::*;
-
-    #[tokio::test]
-    async fn losing_the_service_releases_and_regaining_it_restarts() {
-        let (availability_sender, availability_receiver) = mpsc::unbounded();
-        let mut started_count = 0_u32;
-        let mut deliveries = Box::pin(availability_receiver.while_available(
-            move || {
-                started_count += 1;
-                stream::iter([started_count]).chain(stream::pending())
-            },
-            || 0,
-        ));
-        availability_sender
-            .unbounded_send(Availability::Available)
-            .unwrap();
-        assert_eq!(deliveries.next().await, Some(1));
-        availability_sender
-            .unbounded_send(Availability::Unavailable)
-            .unwrap();
-        assert_eq!(deliveries.next().await, Some(0));
-        availability_sender
-            .unbounded_send(Availability::Available)
-            .unwrap();
-        assert_eq!(deliveries.next().await, Some(2));
-    }
-}

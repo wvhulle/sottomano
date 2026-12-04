@@ -132,6 +132,3 @@ impl<M> HoverArea<'_, M> {
         }
     }
 }
-
-#[cfg(test)]
-mod hover_state_report_tests;

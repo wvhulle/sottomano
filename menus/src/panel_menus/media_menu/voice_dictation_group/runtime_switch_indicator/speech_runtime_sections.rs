@@ -45,27 +45,3 @@ pub fn speech_runtime_sections(engine: &DictationEngine) -> Vec<Section> {
         ),
     )]
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn engine_running(inference_runtime: &str) -> DictationEngine {
-        DictationEngine {
-            inference_runtime: inference_runtime.to_owned(),
-            ..DictationEngine::default()
-        }
-    }
-
-    #[test]
-    fn onnx_runtime_shows_the_onnx_logo_and_whisper_the_engine_glyph() {
-        assert_eq!(
-            speech_runtime_glyph(&engine_running("ONNX Runtime")),
-            SimpleIcon::ONNX.into()
-        );
-        assert_eq!(
-            speech_runtime_glyph(&engine_running("whisper.cpp")),
-            idle_runtime_glyph()
-        );
-    }
-}

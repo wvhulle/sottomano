@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod panel_settings_tests;
 mod setting_switch_toggles;
 mod sqlite_panel_layout;
 

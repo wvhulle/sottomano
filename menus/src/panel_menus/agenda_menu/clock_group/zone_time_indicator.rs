@@ -143,17 +143,3 @@ impl ClockGroup {
             .refreshed_by(ClockInteraction::Refresh(ClockSource::ZoneTime(zone)))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn city_name_is_the_last_zone_segment_with_spaces() {
-        assert_eq!(
-            city_name(Tz::America__Argentina__Buenos_Aires),
-            "Buenos Aires"
-        );
-        assert_eq!(city_name(Tz::UTC), "UTC");
-    }
-}

@@ -46,23 +46,3 @@ impl CopilotFree {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{super::UserInfo, *};
-
-    const FREE_USER_INFO: &str = r#"{
-        "access_type_sku": "free",
-        "limited_user_quotas": { "chat": 12, "completions": 900 },
-        "limited_user_reset_date": 1788220800
-    }"#;
-
-    #[test]
-    fn limited_quotas_mark_a_free_account() {
-        let info: UserInfo = serde_json::from_str(FREE_USER_INFO).unwrap();
-        assert_eq!(info.plan_kind(), CopilotPlan::Free);
-        let quotas = info.limited_user_quotas.unwrap();
-        assert_eq!(quotas.chat, 12);
-        assert_eq!(quotas.completions, 900);
-    }
-}

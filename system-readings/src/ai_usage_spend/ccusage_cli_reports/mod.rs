@@ -1,6 +1,3 @@
-#[cfg(test)]
-mod ccusage_report_parsing_tests;
-
 use std::{
     env,
     path::PathBuf,

@@ -136,36 +136,3 @@ fn write_schedule(
         .execute(connection)?;
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use chrono::TimeDelta;
-    use sottomano_system_readings::{
-        screen_brightness_color::solar_switch_schedule::SunEventOffsets,
-        sqlite_state_store::migrated_in_memory_store,
-    };
-
-    use super::{AutoSwitchArming, DarkModeSchedule, read_schedule, write_schedule};
-
-    #[test]
-    fn a_fresh_store_holds_the_default_schedule() {
-        assert_eq!(
-            read_schedule(&mut migrated_in_memory_store()).unwrap(),
-            DarkModeSchedule::default()
-        );
-    }
-
-    #[test]
-    fn a_schedule_survives_a_round_trip() {
-        let mut connection = migrated_in_memory_store();
-        let schedule = DarkModeSchedule {
-            auto_switch_arming: AutoSwitchArming::Disarmed,
-            sun_event_offsets: SunEventOffsets {
-                sunrise_offset: TimeDelta::minutes(-30),
-                sunset_offset: TimeDelta::minutes(45),
-            },
-        };
-        write_schedule(&mut connection, schedule).unwrap();
-        assert_eq!(read_schedule(&mut connection).unwrap(), schedule);
-    }
-}

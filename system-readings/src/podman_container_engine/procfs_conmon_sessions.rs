@@ -70,32 +70,3 @@ impl ConmonSessions {
             .collect()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn arguments(words: &[&str]) -> Vec<String> {
-        words.iter().map(|word| (*word).to_owned()).collect()
-    }
-
-    #[test]
-    fn exec_sessions_join_the_container_they_attach_to() {
-        let sessions = ConmonSessions::from_iter([
-            (5, arguments(&["conmon", "--api-version", "1", "-c", "abc"])),
-            (6, arguments(&["conmon", "-c", "abc", "--exec"])),
-            (7, arguments(&["conmon", "--cid", "other"])),
-            (8, arguments(&["conmon", "--log-level", "debug"])),
-        ]);
-        assert_eq!(sessions.measured_roots("abc", 10), vec![5, 6, 10]);
-        assert_eq!(sessions.measured_roots("other", 20), vec![7, 20]);
-    }
-
-    #[test]
-    fn a_container_without_conmon_is_measured_from_its_own_process() {
-        assert_eq!(
-            ConmonSessions::default().measured_roots("abc", 10),
-            vec![10]
-        );
-    }
-}

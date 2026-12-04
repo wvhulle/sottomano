@@ -8,9 +8,6 @@ use crate::panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::{
     ActionTrigger, ArmedIdleChain,
 };
 
-#[cfg(test)]
-mod relative_idle_chain_tests;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StageSetting {
     Off,

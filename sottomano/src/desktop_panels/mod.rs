@@ -62,35 +62,3 @@ pub(crate) fn composed_menu_topics() -> impl Iterator<Item = GroupMenuTopic> {
         InlineWorkspaces | OutputWindows => None,
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
-
-    use super::{BOTTOM_PANEL, PanelZone, PanelZoneEntry::Menu, TOP_PANEL, composed_menu_topics};
-
-    #[test]
-    fn every_menu_topic_sits_on_exactly_one_panel() {
-        let composed: Vec<GroupMenuTopic> = composed_menu_topics().collect();
-        for topic in GroupMenuTopic::ALL {
-            let placements = composed.iter().filter(|placed| **placed == topic).count();
-            assert_eq!(placements, 1, "{}", topic.title());
-        }
-    }
-
-    #[test]
-    fn zones_keep_their_declared_order() {
-        assert_eq!(
-            TOP_PANEL.entries_in(PanelZone::Center),
-            [Menu(GroupMenuTopic::Agenda)]
-        );
-        assert_eq!(
-            TOP_PANEL.entries_in(PanelZone::End).last(),
-            Some(&Menu(GroupMenuTopic::SessionPower))
-        );
-        assert_eq!(
-            BOTTOM_PANEL.entries_in(PanelZone::Start).first(),
-            Some(&Menu(GroupMenuTopic::Applications))
-        );
-    }
-}

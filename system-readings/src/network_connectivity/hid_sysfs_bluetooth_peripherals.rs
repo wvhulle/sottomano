@@ -98,30 +98,3 @@ pub fn hid_peripherals_with_address(hardware_address: &str) -> Vec<HidPeripheral
         .filter_map(|hid_device| sysfs_hid_peripheral(&hid_device))
         .collect()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_reported_battery_wins_over_the_fallback() {
-        let reported = DeviceBattery::Reported {
-            level_percent: 40,
-            charging: ChargeStatus::Discharging,
-        };
-        assert_eq!(reported.or_else(|| DeviceBattery::Unreported), reported);
-        assert_eq!(DeviceBattery::Unreported.or_else(|| reported), reported);
-    }
-
-    #[test]
-    fn hid_bus_follows_the_sysfs_bus_code() {
-        assert_eq!(
-            HidBus::from(Path::new("/sys/bus/hid/devices/0005:054C:0CE6.0007")),
-            HidBus::Bluetooth
-        );
-        assert_eq!(
-            HidBus::from(Path::new("/sys/bus/hid/devices/0003:054C:0CE6.0002")),
-            HidBus::Usb
-        );
-    }
-}

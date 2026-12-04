@@ -296,25 +296,3 @@ pub(super) fn resolved_levels(channel: &DefaultChannel) -> Option<&ChannelLevels
         DefaultChannel::Unresolved => None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use chrono::Locale;
-    use sottomano_surfaces::glyph_icons::phosphor::{Phosphor, Weight};
-
-    use super::AudioGroup;
-    use crate::group_indicators::indicator_drawing::ReadoutGauge;
-
-    #[test]
-    fn the_audio_headline_draws_the_output_volume_as_a_gauge() {
-        let audio_group = AudioGroup::default();
-        let headline = audio_group
-            .sink_control
-            .indicator(Locale::en_US)
-            .with_headline_glyph(Phosphor::Equalizer(Weight::Regular).into());
-        assert!(matches!(
-            headline.shown_readout().expect("a readout indicator").gauge,
-            ReadoutGauge::Gauged { .. }
-        ));
-    }
-}

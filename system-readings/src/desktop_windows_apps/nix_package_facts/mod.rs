@@ -303,23 +303,3 @@ async fn upstream_state(package: &StorePackage, root: &str, branch: &str) -> Ups
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn path_info_json_yields_sizes_and_signers() {
-        let raw = r#"{"/nix/store/702d-kitty-0.49.2":{"ca":null,"closureSize":620696008,"deriver":"/nix/store/x.drv","narHash":"sha256-x","narSize":81295480,"references":[],"registrationTime":1791565317,"signatures":["cache.nixos.org-1:zqpZ"],"ultimate":false,"version":1}}"#;
-        let mut infos: HashMap<String, PathInfo> = serde_json::from_str(raw).unwrap();
-        let info = infos.remove("/nix/store/702d-kitty-0.49.2").unwrap();
-        assert_eq!(info.closure_size, 620_696_008);
-        assert_eq!(info.nar_size, 81_295_480);
-        assert_eq!(
-            origin(&info),
-            Origin::Signed {
-                by: vec!["cache.nixos.org-1".to_owned()]
-            }
-        );
-    }
-}

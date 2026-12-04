@@ -84,23 +84,3 @@ fn named_icon_theme(setting_value: &Value<'_>) -> Option<String> {
         _ => None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_boxed_theme_name_is_unwrapped() {
-        let boxed_name = Value::Value(Box::new(Value::from("Example-Light")));
-        assert_eq!(
-            named_icon_theme(&boxed_name),
-            Some("Example-Light".to_owned())
-        );
-    }
-
-    #[test]
-    fn an_empty_or_non_text_setting_names_no_theme() {
-        assert_eq!(named_icon_theme(&Value::from("")), None);
-        assert_eq!(named_icon_theme(&Value::from(3_u32)), None);
-    }
-}

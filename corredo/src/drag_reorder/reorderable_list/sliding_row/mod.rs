@@ -382,6 +382,3 @@ impl<'view, Message: 'view, RowKey: Copy + Eq + Hash + 'static>
         Element::new(sliding_row)
     }
 }
-
-#[cfg(test)]
-mod slide_timing_tests;

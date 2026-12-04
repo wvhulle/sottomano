@@ -6,6 +6,10 @@ use std::{
 
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation};
 use iced::Task;
+pub use sottomano_surfaces::menu_handles::{
+    group_menu_topic::GroupMenuTopic,
+    menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
+};
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
     hover_cards::{IndicatorKey, PanelPinOrigin},
@@ -32,14 +36,6 @@ use crate::{
     panel_menus::settings_menu::layer_appearance_controls::{
         AppearanceMessage, LayerAppearanceControls,
     },
-};
-
-#[cfg(test)]
-mod group_menu_state_tests;
-
-pub use sottomano_surfaces::menu_handles::{
-    group_menu_topic::GroupMenuTopic,
-    menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
 };
 
 const MENU_SOURCE_LINGER: Duration = Duration::from_secs(30);

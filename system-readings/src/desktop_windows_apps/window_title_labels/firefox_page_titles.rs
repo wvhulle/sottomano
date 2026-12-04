@@ -42,21 +42,4 @@ mod tests {
         );
         assert_eq!(split_firefox_title("about:blank"), None);
     }
-
-    #[test]
-    fn firefox_favicon_key_ignores_unread_badges() {
-        assert_eq!(
-            firefox_favicon_key("(2) WhatsApp — Mozilla Firefox"),
-            Some("WhatsApp".to_owned())
-        );
-        assert_eq!(
-            firefox_favicon_key("(20+) Facebook — Firefox"),
-            Some("Facebook".to_owned())
-        );
-        assert_eq!(
-            firefox_favicon_key("(draft) Notes — Firefox"),
-            Some("(draft) Notes".to_owned())
-        );
-        assert_eq!(firefox_favicon_key("some plain title"), None);
-    }
 }

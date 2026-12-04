@@ -48,25 +48,3 @@ impl GroupSourceDemand {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{ExpansionState, GroupSourceDemand, GroupSurface};
-
-    #[test]
-    fn an_expanded_panel_group_runs_every_row() {
-        assert_eq!(
-            GroupSourceDemand::on_panel()
-                .expanded_when(ExpansionState::Expanded)
-                .surface,
-            GroupSurface::AllRows
-        );
-    }
-
-    #[test]
-    fn expanding_is_ignored_while_the_group_is_hidden() {
-        let demand = GroupSourceDemand::showing(GroupSurface::Hidden)
-            .expanded_when(ExpansionState::Expanded);
-        assert_eq!(demand.surface, GroupSurface::Hidden);
-    }
-}

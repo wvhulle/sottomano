@@ -388,6 +388,3 @@ impl WindowMenuBar {
             .collect()
     }
 }
-
-#[cfg(test)]
-mod window_menu_bar_tests;

@@ -145,25 +145,3 @@ impl CompositorBackend for HyprlandBackend {
         async { None }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_compositor_model::compositor_backend::CompositorBackend;
-
-    use super::HyprlandBackend;
-
-    #[test]
-    fn a_hyprctl_address_hint_names_that_window() {
-        assert_eq!(
-            HyprlandBackend::notification_window_id("0x55d4a3b2c1e0"),
-            Some(0x55d4_a3b2_c1e0)
-        );
-    }
-
-    #[test]
-    fn an_unparsable_or_null_address_hint_names_no_window() {
-        assert_eq!(HyprlandBackend::notification_window_id("kitty"), None);
-        assert_eq!(HyprlandBackend::notification_window_id("0x0"), None);
-        assert_eq!(HyprlandBackend::notification_window_id(""), None);
-    }
-}

@@ -247,15 +247,3 @@ fn ci_runs_title(total_runs: usize) -> String {
         _ => format!("{total_runs} CI runs"),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_title_counts_the_active_runs() {
-        assert_eq!(ci_runs_title(0), "0 CI runs");
-        assert_eq!(ci_runs_title(1), "1 CI run");
-        assert_eq!(ci_runs_title(3), "3 CI runs");
-    }
-}

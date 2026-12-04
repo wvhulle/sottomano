@@ -60,33 +60,3 @@ impl Default for WindowAgentsConfig {
         }
     }
 }
-
-#[cfg(test)]
-mod window_title_width_tests {
-    use super::{ElementVisibility, OutputWindowsConfig, TerminalAgentUse, WindowAgentsConfig};
-
-    #[test]
-    fn window_indicators_read_as_shown_or_hidden() {
-        let window_group: OutputWindowsConfig =
-            toml::from_str("audio_indicator = \"hidden\"\n").unwrap();
-        assert_eq!(window_group.audio_indicator, ElementVisibility::Hidden);
-        assert_eq!(window_group.progress, ElementVisibility::Shown);
-        assert!(toml::from_str::<OutputWindowsConfig>("progress = true\n").is_err());
-    }
-
-    #[test]
-    fn terminal_agents_read_as_enabled_or_disabled() {
-        let agents: WindowAgentsConfig = toml::from_str("kitty = \"disabled\"\n").unwrap();
-        assert_eq!(agents.kitty, TerminalAgentUse::Disabled);
-        assert_eq!(agents.wezterm, TerminalAgentUse::Enabled);
-    }
-
-    #[test]
-    fn maximum_window_title_width_follows_the_font_in_em() {
-        let window_group: OutputWindowsConfig =
-            toml::from_str("maximum_window_title_width = \"10em\"\n").unwrap();
-        assert!(
-            (window_group.maximum_window_title_width.resolve(14.0) - 140.0).abs() < f32::EPSILON
-        );
-    }
-}

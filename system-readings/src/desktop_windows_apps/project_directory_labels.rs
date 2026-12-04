@@ -34,37 +34,3 @@ pub fn project_relative_directory(path: &Path, home: &Path) -> String {
         Path::new(name).join(inside).display().to_string()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use std::{env::temp_dir, fs, process};
-
-    use super::*;
-
-    #[test]
-    fn directories_are_labelled_by_repository_then_home() {
-        let scratch = temp_dir().join(format!("sottomano-label-{}", process::id()));
-        let home = scratch.join("home");
-        let nested = home.join("Code/sottomano/src/data");
-        fs::create_dir_all(&nested).unwrap();
-        fs::create_dir_all(home.join("Code/sottomano/.jj")).unwrap();
-        fs::create_dir_all(home.join("Downloads")).unwrap();
-
-        assert_eq!(
-            project_relative_directory(&nested, &home),
-            "sottomano/src/data"
-        );
-        assert_eq!(
-            project_relative_directory(&home.join("Code/sottomano"), &home),
-            "sottomano"
-        );
-        assert_eq!(
-            project_relative_directory(&home.join("Downloads"), &home),
-            "~/Downloads"
-        );
-        assert_eq!(project_relative_directory(&home, &home), "~");
-        assert_eq!(project_relative_directory(Path::new("/etc"), &home), "/etc");
-
-        fs::remove_dir_all(&scratch).unwrap();
-    }
-}

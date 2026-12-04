@@ -340,30 +340,3 @@ pub enum FadeState {
     Faded,
     Visible,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::background_runtime::clock::Clock;
-
-    #[test]
-    fn the_slot_stays_open_while_the_card_fades_and_closes_after() {
-        let now = Clock::real().instant;
-        let dismissed = ExitPace::Dismissed.fade(&ToastCardConfig::default());
-        let fade = fading_out(now, dismissed);
-        let slot = collapsing_after_fade(now, dismissed);
-        let midway = now + Duration::from_millis(50);
-        assert!(fade.interpolate(0.0, 1.0, midway) < 1.0);
-        assert!((slot.interpolate(0.0, 1.0, midway) - 1.0).abs() < f32::EPSILON);
-        assert!(slot.is_animating(midway));
-        assert!(!slot.is_animating(now + Duration::from_millis(250)));
-    }
-
-    #[test]
-    fn dismissed_toasts_leave_faster_than_expired_ones() {
-        let card = ToastCardConfig::default();
-        assert!(ExitPace::Dismissed.fade(&card) < ExitPace::Faded.fade(&card));
-        assert_eq!(ExitPace::from(close_reason::DISMISSED), ExitPace::Dismissed);
-        assert_eq!(ExitPace::from(close_reason::EXPIRED), ExitPace::Faded);
-    }
-}

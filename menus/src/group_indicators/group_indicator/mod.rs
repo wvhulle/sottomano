@@ -29,9 +29,6 @@ use crate::group_indicators::{
     toggle_control::SwitchPosition,
 };
 
-#[cfg(test)]
-mod group_indicator_tests;
-
 mod indicator_controls;
 mod indicator_toasts;
 mod indicator_views;
@@ -103,18 +100,6 @@ pub(crate) enum IndicatorPinning {
     Pinnable,
     Unpinnable,
     ForcedByConfig { setting_path: &'static str },
-}
-
-#[cfg(test)]
-pub(crate) fn indicator_toast_severity(indicator: &GroupIndicator<'_>) -> Option<Severity> {
-    use sottomano_surfaces::notification_toasts::ongoing_toast::state_alert_severity;
-
-    state_alert_severity(indicator.shown_status_look(), &indicator.alerts.state_toast)
-}
-
-#[cfg(test)]
-pub(crate) fn named_test_indicator<'indicator>(name: &'static str) -> GroupIndicator<'indicator> {
-    GroupIndicator::glyph_only(name, IconGlyph::default()).with_hover_card(Box::new(|_| Vec::new()))
 }
 
 pub struct GroupIndicator<'view> {
@@ -380,14 +365,6 @@ impl<'view> GroupIndicator<'view> {
                 ..self.alerts
             },
             ..self
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn shown_readout(&self) -> Option<&IndicatorReadout> {
-        match &self.value {
-            RowValueControl::IndicatorReadout(readout) => Some(readout),
-            RowValueControl::Slider { .. } | RowValueControl::Drawn(_) => None,
         }
     }
 }

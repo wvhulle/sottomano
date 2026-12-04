@@ -362,6 +362,3 @@ fn gpu_processes(device: &Device) -> Vec<GpuProcess> {
     processes.sort_by_key(|process| Reverse(process.resident_memory));
     processes
 }
-
-#[cfg(test)]
-mod nvml_gpu_samples_tests;

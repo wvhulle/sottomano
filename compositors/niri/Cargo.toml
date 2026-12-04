@@ -9,7 +9,6 @@ workspace = true
 
 [dependencies]
 sottomano-compositor-model = { path = "../model" }
-sottomano-toml-config = { path = "../../toml-config" }
 club-kdl = { version = "0.14.1", features = ["kdl-rs"] }
 futures.workspace = true
 kdl = { version = "6.7.1", default-features = false, features = ["v1"] }

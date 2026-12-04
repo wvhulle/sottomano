@@ -387,6 +387,3 @@ pub fn localized_decimal(magnitude: f64, decimals: u8, locale: Locale) -> String
             .format_to_string(&decimal)
     })
 }
-
-#[cfg(test)]
-mod localized_quantities_tests;

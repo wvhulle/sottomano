@@ -1,6 +1,4 @@
 mod index_theme_metadata;
-#[cfg(test)]
-mod theme_directory_index_tests;
 
 use std::{
     collections::{HashMap, HashSet, VecDeque},

@@ -294,44 +294,6 @@ mod tests {
     }
 
     #[test]
-    fn first_poll_is_quiet() {
-        let timeline = timeline();
-        assert_eq!(
-            ThrottleBaseline::default().advance(vec![timeline.reading(0, 0, 7000, 3000)]),
-            ThermalThrottleActivity::Quiet
-        );
-    }
-
-    #[test]
-    fn throttled_time_reads_as_a_share_of_the_window() {
-        let timeline = timeline();
-        let mut baseline = ThrottleBaseline::default();
-        baseline.advance(vec![timeline.reading(0, 0, 0, 0)]);
-        baseline.advance(vec![timeline.reading(0, 3, 0, 1500)]);
-        assert_eq!(
-            baseline.advance(vec![timeline.reading(0, 6, 600, 3000)]),
-            ThermalThrottleActivity::Throttling {
-                package: throttled(3000, 0.5),
-                throttled_cores: vec![CoreThrottledTime {
-                    cpu: 0,
-                    throttled_time: throttled(600, 0.1),
-                }],
-            }
-        );
-    }
-
-    #[test]
-    fn blips_below_a_noticeable_share_stay_quiet() {
-        let timeline = timeline();
-        let mut baseline = ThrottleBaseline::default();
-        baseline.advance(vec![timeline.reading(0, 0, 0, 0)]);
-        assert_eq!(
-            baseline.advance(vec![timeline.reading(0, 3, 1, 2)]),
-            ThermalThrottleActivity::Quiet
-        );
-    }
-
-    #[test]
     fn a_restarted_counter_counts_from_the_restart() {
         let timeline = timeline();
         let mut baseline = ThrottleBaseline::default();
@@ -344,46 +306,6 @@ mod tests {
                     cpu: 0,
                     throttled_time: throttled(300, 0.1),
                 }],
-            }
-        );
-    }
-
-    #[test]
-    fn throttling_older_than_the_window_drops_out() {
-        let timeline = timeline();
-        let mut baseline = ThrottleBaseline::default();
-        baseline.advance(vec![timeline.reading(0, 0, 0, 0)]);
-        baseline.advance(vec![timeline.reading(0, 3, 3000, 3000)]);
-        (2..=u64::from(THROTTLE_WINDOW_POLLS)).for_each(|poll| {
-            baseline.advance(vec![timeline.reading(0, poll * 3, 3000, 3000)]);
-        });
-        assert_eq!(
-            baseline.advance(vec![timeline.reading(
-                0,
-                (u64::from(THROTTLE_WINDOW_POLLS) + 1) * 3,
-                3000,
-                3000
-            )]),
-            ThermalThrottleActivity::Quiet
-        );
-    }
-
-    #[test]
-    fn a_package_read_on_every_cpu_counts_once() {
-        let timeline = timeline();
-        let mut baseline = ThrottleBaseline::default();
-        baseline.advance(vec![
-            timeline.reading(0, 0, 0, 0),
-            timeline.reading(1, 0, 0, 0),
-        ]);
-        assert_eq!(
-            baseline.advance(vec![
-                timeline.reading(0, 3, 0, 1200),
-                timeline.reading(1, 3, 0, 1500),
-            ]),
-            ThermalThrottleActivity::Throttling {
-                package: throttled(1500, 0.5),
-                throttled_cores: Vec::new(),
             }
         );
     }

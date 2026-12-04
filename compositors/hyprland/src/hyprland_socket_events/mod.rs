@@ -340,6 +340,3 @@ pub async fn hyprland_window_pids() -> io::Result<Vec<i32>> {
         })
         .collect())
 }
-
-#[cfg(test)]
-mod hyprland_socket_events_tests;

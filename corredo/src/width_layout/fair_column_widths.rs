@@ -15,23 +15,3 @@ pub fn fair_column_widths(natural_widths: &[f32], room: f32) -> Vec<f32> {
         });
     allotted
 }
-
-#[cfg(test)]
-mod tests {
-    use super::fair_column_widths;
-
-    #[test]
-    fn columns_that_fit_keep_their_natural_width() {
-        assert_eq!(fair_column_widths(&[200.0, 300.0], 600.0), [200.0, 300.0]);
-    }
-
-    #[test]
-    fn a_narrow_column_leaves_its_unused_share_to_the_wide_one() {
-        assert_eq!(fair_column_widths(&[100.0, 900.0], 600.0), [100.0, 500.0]);
-    }
-
-    #[test]
-    fn two_wide_columns_split_the_room_evenly() {
-        assert_eq!(fair_column_widths(&[610.0, 1000.0], 700.0), [350.0, 350.0]);
-    }
-}

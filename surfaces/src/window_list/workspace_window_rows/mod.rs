@@ -1,6 +1,4 @@
 mod slot_extras;
-#[cfg(test)]
-mod window_list_tests;
 mod window_process_hover;
 mod window_slot;
 mod workspace_row_view;

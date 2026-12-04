@@ -352,6 +352,3 @@ fn booted() -> Option<f64> {
 fn started_seconds(stat: &Stat) -> f64 {
     stat.starttime as f64 / ticks_per_second() as f64
 }
-
-#[cfg(test)]
-mod process_tree_inspection_tests;

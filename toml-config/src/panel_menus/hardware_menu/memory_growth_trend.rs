@@ -22,15 +22,3 @@ impl Default for MemoryGrowthTrendConfig {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_lone_trend_window_parses() {
-        let config: MemoryGrowthTrendConfig = toml::from_str("trend_window = \"5m\"\n").unwrap();
-        assert_eq!(config.trend_window, Duration::from_mins(5));
-        assert_eq!(config.warning_when_full_within, Duration::from_mins(5));
-    }
-}

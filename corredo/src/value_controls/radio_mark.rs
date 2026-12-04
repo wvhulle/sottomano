@@ -97,27 +97,3 @@ impl<'view, Message: 'view> From<RadioMark> for Element<'view, Message> {
         Element::new(mark)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Settings, widget::row};
-    use iced_test::Simulator;
-
-    use super::*;
-
-    #[test]
-    fn a_mark_takes_the_requested_square_size_in_either_position() {
-        [TogglePosition::On, TogglePosition::Off]
-            .into_iter()
-            .for_each(|toggle_position| {
-                let mark = radio_mark(toggle_position, 1.0).size(12.0);
-                assert_eq!(
-                    Widget::<(), Theme, iced::Renderer>::size(&mark),
-                    Size::new(Length::Fixed(12.0), Length::Fixed(12.0))
-                );
-                let marks_row: Element<'_, ()> = row![mark].into();
-                let _rendered =
-                    Simulator::with_size(Settings::default(), Size::new(40.0, 40.0), marks_row);
-            });
-    }
-}

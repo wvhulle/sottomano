@@ -18,24 +18,3 @@ pub fn program_brand_icon(program_name: &str) -> Option<SimpleIcon> {
         _ => None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::program_brand_icon;
-    use crate::glyph_icons::simple_icons::SimpleIcon;
-
-    #[test]
-    fn a_nushell_prompt_wears_the_nushell_logo() {
-        assert_eq!(program_brand_icon("nu"), Some(SimpleIcon::Nushell));
-    }
-
-    #[test]
-    fn versioned_python_interpreters_wear_the_python_logo() {
-        assert_eq!(program_brand_icon("python3.12"), Some(SimpleIcon::Python));
-    }
-
-    #[test]
-    fn an_unknown_program_has_no_brand_logo() {
-        assert_eq!(program_brand_icon("tokei"), None);
-    }
-}

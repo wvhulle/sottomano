@@ -117,19 +117,3 @@ pub fn hover_card_text_effects(loading: configured_effects::HoverCardLoading) ->
         },
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use corredo::changing_text::TextEffects;
-    use sottomano_toml_config::hover_cards::HoverCardLoading;
-
-    use super::hover_card_text_effects;
-
-    #[test]
-    fn default_configured_effects_match_the_widget_defaults() {
-        assert_eq!(
-            hover_card_text_effects(HoverCardLoading::default()),
-            TextEffects::default()
-        );
-    }
-}

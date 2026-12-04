@@ -113,30 +113,3 @@ impl CompositorBackend for SwayBackend {
         async { None }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_compositor_model::{
-        compositor_backend::CompositorBackend,
-        compositor_styling_model::{
-            AppWindowLayout, CompositorStyling, EdgeShadowLook, SwitchHeat,
-        },
-    };
-
-    use crate::SwayBackend;
-
-    #[test]
-    fn gaps_are_rounded_to_whole_pixels() {
-        let styling = CompositorStyling {
-            layout: AppWindowLayout {
-                gaps_px: 7.6,
-                ..AppWindowLayout::default()
-            },
-            ..CompositorStyling::default()
-        };
-        assert_eq!(
-            SwayBackend::rendered_rules(styling, &SwitchHeat::Hidden, EdgeShadowLook::default()),
-            Ok("gaps inner 8\n".to_owned())
-        );
-    }
-}

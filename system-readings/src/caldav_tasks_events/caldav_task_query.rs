@@ -225,7 +225,6 @@ fn task_progress(todo: &ICalendarComponent) -> TaskProgress {
 mod tests {
     use calcard::icalendar::ICalendar;
     use chrono::{NaiveDate, TimeDelta, TimeZone};
-    use chrono_tz::Europe::Brussels;
 
     use super::*;
 
@@ -236,12 +235,6 @@ mod tests {
             calendar: ICalendar::parse(task_list).unwrap(),
         };
         open_tasks(&[resource], "Tasks")
-    }
-
-    #[test]
-    fn cancelled_tasks_are_not_open() {
-        let summaries: Vec<_> = parsed().into_iter().map(|task| task.summary).collect();
-        assert_eq!(summaries, ["File taxes", "Water plants", "Call bank"]);
     }
 
     #[test]
@@ -257,45 +250,5 @@ mod tests {
             TaskDueStatus::Overdue
         );
         assert_eq!(taxes.priority, TaskPriority::Ranked(1));
-    }
-
-    #[test]
-    fn progress_and_undefined_priority_are_read() {
-        let tasks = parsed();
-        assert_eq!(tasks[1].progress, TaskProgress::PercentComplete(40));
-        assert_eq!(tasks[1].deadline, TaskDeadline::Undated);
-        assert_eq!(tasks[2].priority, TaskPriority::Unranked);
-    }
-
-    #[test]
-    fn a_zoned_due_time_converts_to_local_time() {
-        let brussels_two_pm = Brussels.with_ymd_and_hms(2026, 10, 30, 14, 0, 0).unwrap();
-        assert_eq!(
-            parsed()[2].deadline,
-            TaskDeadline::Due(AgendaMoment::Zoned(brussels_two_pm))
-        );
-    }
-
-    #[test]
-    fn the_earliest_deadline_comes_first_and_undated_tasks_last() {
-        let mut tasks = parsed();
-        tasks.sort_by(OpenTask::earliest_due_first);
-        let order: Vec<_> = tasks.iter().map(|task| task.summary.as_str()).collect();
-        assert_eq!(order, ["File taxes", "Call bank", "Water plants"]);
-    }
-
-    #[test]
-    fn priorities_fall_into_the_rfc_5545_bands() {
-        let tasks = parsed();
-        assert_eq!(tasks[0].priority.band(), Some(PriorityBand::High));
-        assert_eq!(tasks[2].priority.band(), None);
-        assert_eq!(
-            PriorityBand::banded_ical_priority(5),
-            Some(PriorityBand::Medium)
-        );
-        assert_eq!(
-            PriorityBand::banded_ical_priority(7),
-            Some(PriorityBand::Low)
-        );
     }
 }

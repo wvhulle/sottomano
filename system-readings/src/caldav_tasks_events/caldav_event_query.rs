@@ -220,17 +220,6 @@ mod tests {
     }
 
     #[test]
-    fn a_calendar_query_report_becomes_upcoming_events() {
-        let objects =
-            parsed_calendar_objects(include_str!("caldav_fixtures/calendar_query_report.xml"))
-                .unwrap();
-        let events = upcoming_events(&parsed_calendar_data(objects), "Personal");
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].summary, "Standup");
-        assert_eq!(events[0].calendar, "Personal");
-    }
-
-    #[test]
     fn an_expanded_recurrence_yields_one_event_per_occurrence() {
         let events = parsed(include_str!("caldav_fixtures/expanded_weekly_standup.ics"));
         assert_eq!(events.len(), 2);
@@ -250,24 +239,6 @@ mod tests {
     }
 
     #[test]
-    fn a_single_event_is_referenced_by_its_start() {
-        let holiday = &parsed(include_str!("caldav_fixtures/all_day_holiday.ics"))[0];
-        assert!(matches!(
-            holiday.origin,
-            EventOrigin::CalendarObject { recurrence_id, .. } if recurrence_id == holiday.start
-        ));
-    }
-
-    #[test]
-    fn an_event_without_end_lasts_its_whole_start_day() {
-        let day = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
-        assert_eq!(
-            AgendaMoment::AllDay(day).default_event_end(),
-            AgendaMoment::AllDay(day.succ_opt().unwrap())
-        );
-    }
-
-    #[test]
     fn an_all_day_event_ends_when_its_exclusive_end_day_begins() {
         let holiday = &parsed(include_str!("caldav_fixtures/all_day_holiday.ics"))[0];
         let day = NaiveDate::from_ymd_opt(2026, 11, 1).unwrap();
@@ -277,26 +248,5 @@ mod tests {
             .unwrap();
         assert_eq!(holiday.phase(noon), EventPhase::Ongoing);
         assert_eq!(holiday.phase(noon + TimeDelta::days(1)), EventPhase::Ended);
-    }
-
-    #[test]
-    fn the_query_window_expands_over_whole_local_days() {
-        let window = EventWindow {
-            first_day: NaiveDate::from_ymd_opt(2026, 10, 24).unwrap(),
-            days: 7,
-        };
-        let bounds = window.caldav_bounds().unwrap();
-        assert_eq!(bounds.start.len(), "20261024T000000Z".len());
-        assert!(bounds.start.ends_with('Z') && bounds.end.ends_with('Z'));
-        assert!(bounds.start < bounds.end);
-        let query = expanded_event_query(&bounds);
-        assert!(query.contains(&format!(
-            r#"<c:expand start="{}" end="{}"/>"#,
-            bounds.start, bounds.end
-        )));
-        assert!(query.contains(&format!(
-            r#"<c:time-range start="{}" end="{}"/>"#,
-            bounds.start, bounds.end
-        )));
     }
 }

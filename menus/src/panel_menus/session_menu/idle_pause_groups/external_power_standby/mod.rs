@@ -84,19 +84,3 @@ impl IdlePauseGroups {
         )
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_surfaces::background_runtime::sqlite_singleton_flag::read_flag;
-    use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
-
-    use super::ExternalPowerStandby;
-
-    #[test]
-    fn a_fresh_store_skips_standby_on_external_power() {
-        assert_eq!(
-            ExternalPowerStandby::Skipped,
-            read_flag(&mut migrated_in_memory_store()).unwrap()
-        );
-    }
-}

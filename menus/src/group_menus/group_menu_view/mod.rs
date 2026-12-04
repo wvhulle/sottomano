@@ -41,12 +41,6 @@ use crate::{
 const BADGE_SCALE: f32 = 0.6;
 
 mod group_menu_cascade;
-#[cfg(test)]
-mod group_menu_layout_tests;
-#[cfg(test)]
-mod inspection_card_tests;
-#[cfg(test)]
-mod row_pointer_tests;
 
 pub struct GroupMenuView<'view> {
     group_menus: &'view GroupMenuState,

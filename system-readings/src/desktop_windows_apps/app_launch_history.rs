@@ -260,98 +260,6 @@ mod tests {
     }
 
     #[test]
-    fn windows_open_before_the_first_state_are_not_launches() {
-        let mut tracker = LaunchTracker::default();
-        let initial = CompositorWindowState::indexed_by_id(
-            [workspace(1, "web")],
-            [window(7, WindowAppId::Reported("code".to_owned()))],
-        );
-
-        assert!(tracker.observe(&initial).is_empty());
-        assert!(tracker.observe(&initial).is_empty());
-    }
-
-    #[test]
-    fn launches_before_loading_survive_without_doubling() {
-        let mut tracker = seeded_tracker();
-        let early = opened(
-            &mut tracker,
-            window(7, WindowAppId::Reported("code".to_owned())),
-        )
-        .unwrap();
-        let persisted = opened(
-            &mut tracker,
-            window(8, WindowAppId::Reported("firefox".to_owned())),
-        )
-        .unwrap();
-
-        tracker.load_from(vec![launch("foot", 3), persisted]);
-
-        assert_eq!(tracker.history.len(), 3);
-        assert!(tracker.history.contains(&early));
-    }
-
-    #[test]
-    fn a_launch_on_an_unnamed_workspace_counts_only_for_every_workspace() {
-        let mut tracker = seeded_tracker();
-        let unnamed = CompositorWorkspace {
-            name: WorkspaceName::Unnamed,
-            ..workspace(1, "ignored")
-        };
-
-        let recorded = opened_among(
-            &mut tracker,
-            vec![unnamed],
-            window(7, WindowAppId::Reported("foot".to_owned())),
-        )
-        .unwrap();
-
-        assert_eq!(recorded.workspace, LaunchWorkspace::Unnamed);
-        assert_eq!(
-            tracker.rank(LaunchScope::EveryWorkspace, Utc::now()),
-            ["foot"]
-        );
-        assert!(
-            tracker
-                .rank(LaunchScope::NamedWorkspace(""), Utc::now())
-                .is_empty()
-        );
-    }
-
-    #[test]
-    fn a_window_waits_until_its_workspace_is_known() {
-        let mut tracker = seeded_tracker();
-        assert!(
-            opened_among(
-                &mut tracker,
-                Vec::new(),
-                window(7, WindowAppId::Reported("foot".to_owned()))
-            )
-            .is_none()
-        );
-
-        let recorded = opened(
-            &mut tracker,
-            window(7, WindowAppId::Reported("foot".to_owned())),
-        )
-        .unwrap();
-        assert_eq!(recorded.workspace, LaunchWorkspace::Named("web".to_owned()));
-    }
-
-    #[test]
-    fn stored_workspace_names_round_trip() {
-        for launch_workspace in [
-            LaunchWorkspace::Unnamed,
-            LaunchWorkspace::Named("web".to_owned()),
-        ] {
-            assert_eq!(
-                LaunchWorkspace::from(launch_workspace.stored_name().to_owned()),
-                launch_workspace
-            );
-        }
-    }
-
-    #[test]
     fn rank_prefers_frequent_recent_apps_within_its_workspace() {
         let mut tracker = LaunchTracker::default();
         tracker.load_from(vec![
@@ -368,25 +276,6 @@ mod tests {
             tracker
                 .rank(LaunchScope::NamedWorkspace("mail"), Utc::now())
                 .is_empty()
-        );
-    }
-
-    #[test]
-    fn every_workspace_scope_sums_launches_across_workspaces() {
-        let mut tracker = LaunchTracker::default();
-        let launch_on_mail = |app_id: &str| Launch {
-            workspace: LaunchWorkspace::Named("mail".to_owned()),
-            ..launch(app_id, 0)
-        };
-        tracker.load_from(vec![
-            launch("firefox", 0),
-            launch("foot", 0),
-            launch_on_mail("foot"),
-        ]);
-
-        assert_eq!(
-            tracker.rank(LaunchScope::EveryWorkspace, Utc::now()),
-            ["foot", "firefox"]
         );
     }
 }

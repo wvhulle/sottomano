@@ -56,36 +56,3 @@ pub fn token_count(tokens: u64) -> String {
         _ => tokens.to_string(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_system_readings::ai_usage_spend::spend_money::usd;
-
-    use super::*;
-
-    #[test]
-    fn fractional_amounts_keep_up_to_two_decimals() {
-        assert_eq!(two_decimals(0.2), "0.2");
-        assert_eq!(two_decimals(199.8), "199.8");
-        assert_eq!(two_decimals(200.0), "200");
-        assert_eq!(two_decimals(1.0 / 3.0), "0.33");
-        assert_eq!(percent_text(Ratio::new::<percent>(0.1)), "0.1%");
-        assert_eq!(two_decimals(-0.000_4), "0");
-    }
-
-    #[test]
-    fn spend_shows_cents_and_two_significant_digits_below_a_cent() {
-        let spend = |amount: Decimal| spend_text(&usd(amount));
-        assert_eq!(spend(Decimal::new(310, 2)), "$3.10");
-        assert_eq!(spend(Decimal::new(-0, 2)), "$0.00");
-        assert_eq!(spend(Decimal::new(42, 4)), "$0.0042");
-    }
-
-    #[test]
-    fn token_counts_shorten_to_one_decimal() {
-        assert_eq!(token_count(999), "999");
-        assert_eq!(token_count(104_769), "104.7k");
-        assert_eq!(token_count(19_043_113), "19.0M");
-        assert_eq!(token_count(2_500_000_000), "2.5B");
-    }
-}

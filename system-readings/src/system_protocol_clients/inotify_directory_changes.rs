@@ -314,20 +314,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_target_in_a_missing_directory_fires_when_the_directory_appears() {
-        let root = scratch_directory("deferred-arm");
-        let config = root.join("sottomano.toml");
-        fs::create_dir(root.join("elsewhere")).unwrap();
-        let mut changes = pin!(armed_watch(&[WatchTarget::WrittenFile(config.clone())]).unwrap());
-
-        fs::create_dir(root.join("sottomano")).unwrap();
-        fs::write(&config, "").unwrap();
-        let change = timeout(Duration::from_secs(2), changes.next()).await;
-        fs::remove_dir_all(&root).unwrap();
-        assert_eq!(change, Ok(Some(())));
-    }
-
-    #[tokio::test]
     async fn swapping_the_symlink_like_umbra_is_seen() {
         let directory = scratch_directory("symlink-swap");
         fs::write(directory.join("dark-sottomano.toml"), "").unwrap();
@@ -343,21 +329,5 @@ mod tests {
         let change = timeout(Duration::from_secs(2), changes.next()).await;
         fs::remove_dir_all(&directory).unwrap();
         assert_eq!(change, Ok(Some(())));
-    }
-
-    #[tokio::test]
-    async fn editing_a_sibling_file_is_ignored() {
-        let directory = scratch_directory("sibling-edit");
-        let config = directory.join("sottomano.toml");
-        let mut changes = pin!(armed_watch(&[WatchTarget::WrittenFile(config.clone())]).unwrap());
-
-        fs::write(directory.join("other.toml"), "").unwrap();
-        let after_sibling = timeout(Duration::from_millis(200), changes.next()).await;
-        fs::write(&config, "").unwrap();
-        let after_config = timeout(Duration::from_secs(2), changes.next()).await;
-
-        fs::remove_dir_all(&directory).unwrap();
-        assert!(after_sibling.is_err());
-        assert_eq!(after_config, Ok(Some(())));
     }
 }

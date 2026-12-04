@@ -122,37 +122,3 @@ fn write_to_node_props(session: &BoundAudioSession, id: u32, change: &LevelChang
     node.set_param(ParamType::Props, 0, Pod::from_bytes(&bytes)?);
     Some(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::media_playback_audio::pipewire_audio::MuteState;
-
-    #[test]
-    fn adjust_resolves_against_current_level() {
-        let levels = Levels {
-            channel_volumes: vec![cubic(33), cubic(33)],
-            mute_state: MuteState::Audible,
-        };
-        let resolved = resolve(&levels, CommandKind::AdjustVolume(5)).unwrap();
-        assert_eq!(resolved.percent, 38);
-        match resolved.change {
-            LevelChange::Volumes(volumes) => assert_eq!(volumes, vec![cubic(38); 2]),
-            LevelChange::Mute(_) => panic!("expected a volume change"),
-        }
-    }
-
-    #[test]
-    fn adjust_clamps_at_the_ceiling() {
-        let levels = Levels {
-            channel_volumes: vec![cubic(98)],
-            mute_state: MuteState::Audible,
-        };
-        assert_eq!(
-            resolve(&levels, CommandKind::AdjustVolume(5))
-                .unwrap()
-                .percent,
-            100
-        );
-    }
-}

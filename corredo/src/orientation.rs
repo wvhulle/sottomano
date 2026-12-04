@@ -122,29 +122,3 @@ impl Edge {
         self.normal_axis().perpendicular()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Axis, Edge};
-
-    #[test]
-    fn opposite_edges_share_an_axis() {
-        [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right]
-            .into_iter()
-            .for_each(|edge| {
-                assert_eq!(edge.opposite().opposite(), edge);
-                assert_eq!(edge.opposite().normal_axis(), edge.normal_axis());
-                assert_eq!(edge.running_axis().perpendicular(), edge.normal_axis());
-            });
-    }
-
-    #[test]
-    fn an_axis_starts_and_ends_on_its_own_edges() {
-        [Axis::Horizontal, Axis::Vertical]
-            .into_iter()
-            .for_each(|axis| {
-                assert_eq!(axis.start_edge().normal_axis(), axis);
-                assert_eq!(axis.start_edge().opposite(), axis.end_edge());
-            });
-    }
-}

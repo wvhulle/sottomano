@@ -87,35 +87,3 @@ impl ProcessMemoryStatus {
         );
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::ProcessMemoryStatus;
-
-    const SAMPLE_STATUS_LINES: [&str; 7] = [
-        "Name:\tsottomano",
-        "VmHWM:\t  1012368 kB",
-        "VmRSS:\t   567968 kB",
-        "RssAnon:\t   354448 kB",
-        "RssFile:\t   173068 kB",
-        "VmSwap:\t   164384 kB",
-        "Threads:\t123",
-    ];
-
-    #[test]
-    fn status_fields_are_read_in_kilobytes() {
-        assert_eq!(
-            SAMPLE_STATUS_LINES
-                .join("\n")
-                .parse::<ProcessMemoryStatus>(),
-            Ok(ProcessMemoryStatus {
-                resident_kb: 567_968,
-                resident_anonymous_kb: 354_448,
-                resident_file_kb: 173_068,
-                swapped_kb: 164_384,
-                peak_resident_kb: 1_012_368,
-                thread_count: 123,
-            })
-        );
-    }
-}

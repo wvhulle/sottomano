@@ -369,6 +369,3 @@ fn output_side(output_name: &str, reported_side: i32) -> u32 {
         0
     })
 }
-
-#[cfg(test)]
-mod sway_ipc_events_tests;

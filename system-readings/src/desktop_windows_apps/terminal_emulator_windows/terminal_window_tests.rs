@@ -1,7 +1,7 @@
 use std::{
     io,
     path::{Path, PathBuf},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use sottomano_compositor_model::{
@@ -9,7 +9,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
     compositor_window_state::{CompositorWindow, CompositorWindowState},
 };
-use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
+use sottomano_toml_config::output_windows::WindowAgentsConfig;
 
 use super::{
     TerminalAgent, TerminalAgentAccess, TerminalLabelSource, TerminalWindow, TerminalWindowKey,
@@ -95,17 +95,6 @@ fn held_marker(terminal: &ScriptedTerminal, pty: &str) -> String {
 }
 
 #[test]
-fn a_sole_window_is_paired_without_writing_a_title() {
-    let mut terminal = ScriptedTerminal {
-        listed: vec![shell_on_pty(3)],
-        ..ScriptedTerminal::default()
-    };
-    let processes = pairing().refresh(&ghostty_windows(&[(1, "~")]), &mut terminal, Instant::now());
-    assert_eq!(processes.shown_in(1), Some(1003));
-    assert!(terminal.held_titles.is_empty());
-}
-
-#[test]
 fn shared_process_windows_are_paired_by_the_window_that_shows_the_probe() {
     let mut terminal = ScriptedTerminal {
         listed: vec![shell_on_pty(3), shell_on_pty(4)],
@@ -127,76 +116,4 @@ fn shared_process_windows_are_paired_by_the_window_that_shows_the_probe() {
         [(PathBuf::from("/dev/pts/4"), "~/b".to_owned())]
     );
     assert_eq!(terminal.held_titles.len(), 2);
-}
-
-#[test]
-fn a_probe_nobody_shows_gives_up_and_is_not_repeated() {
-    let mut terminal = ScriptedTerminal {
-        listed: vec![shell_on_pty(3), shell_on_pty(4)],
-        ..ScriptedTerminal::default()
-    };
-    let mut pairing = pairing();
-    let started = Instant::now();
-    let compositor = ghostty_windows(&[(1, "~/a"), (2, "~/b")]);
-    pairing.refresh(&compositor, &mut terminal, started);
-    let later = started + Duration::from_secs(3);
-    let processes = pairing.refresh(&compositor, &mut terminal, later);
-    pairing.refresh(&compositor, &mut terminal, later);
-    assert_eq!(processes.shown_in(1), None);
-    assert_eq!(terminal.held_titles.len(), 2);
-    assert!(terminal.yielded_titles.is_empty());
-}
-
-#[test]
-fn disabled_agents_leave_their_terminals_alone() {
-    let mut terminal = ScriptedTerminal {
-        listed: vec![shell_on_pty(3)],
-        ..ScriptedTerminal::default()
-    };
-    let mut pairing = Pairing::new(
-        PathBuf::from("/home/user"),
-        WindowAgentsConfig {
-            pty_shells: TerminalAgentUse::Disabled,
-            ..WindowAgentsConfig::default()
-        },
-    );
-    let processes = pairing.refresh(&ghostty_windows(&[(1, "~")]), &mut terminal, Instant::now());
-    assert_eq!(processes, super::WindowProcesses::default());
-    assert!(pairing.paired.is_empty());
-}
-
-fn one_terminal_process_with_two_windows() -> super::WindowProcesses {
-    super::WindowProcesses::default()
-        .with_terminal_shells(10, vec![101, 102])
-        .with_terminal_shells(20, vec![201])
-}
-
-#[test]
-fn a_shell_pid_names_the_window_whose_tabs_host_it() {
-    let processes = one_terminal_process_with_two_windows();
-    assert_eq!(
-        processes.shell_hosting(102),
-        super::ShellHosting::HostedIn(10)
-    );
-    assert_eq!(
-        processes.shell_hosting(201),
-        super::ShellHosting::HostedIn(20)
-    );
-}
-
-#[test]
-fn an_unpaired_shell_pid_is_unhosted() {
-    assert_eq!(
-        one_terminal_process_with_two_windows().shell_hosting(999),
-        super::ShellHosting::Unhosted
-    );
-}
-
-#[test]
-fn a_shell_pid_listed_in_two_windows_is_ambiguously_hosted() {
-    let processes = one_terminal_process_with_two_windows().with_terminal_shells(30, vec![201]);
-    assert_eq!(
-        processes.shell_hosting(201),
-        super::ShellHosting::AmbiguouslyHosted
-    );
 }

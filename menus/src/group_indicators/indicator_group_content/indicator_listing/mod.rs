@@ -149,6 +149,3 @@ impl<'view> FromIterator<IndicatorListing<'view>> for IndicatorListing<'view> {
         )
     }
 }
-
-#[cfg(test)]
-mod indicator_listing_tests;

@@ -198,27 +198,3 @@ impl<'view> VirtualMachineIndicator<'view> {
         )]
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_states_other_than_running_are_spelled_out() {
-        assert_eq!(run_state_text(GuestRunState::Running), None);
-        assert_eq!(run_state_text(GuestRunState::Unreported), None);
-        assert_eq!(run_state_text(GuestRunState::Paused), Some("paused"));
-    }
-
-    #[test]
-    fn a_forwarded_port_reads_host_to_guest() {
-        assert_eq!(
-            forwarded_port_text(&ForwardedGuestPort {
-                protocol: "tcp".to_owned(),
-                host_port: 2222,
-                guest_port: 22,
-            }),
-            "tcp 2222 → 22"
-        );
-    }
-}

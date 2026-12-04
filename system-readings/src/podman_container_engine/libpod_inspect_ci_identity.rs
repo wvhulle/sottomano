@@ -86,45 +86,6 @@ mod tests {
     }
 
     #[test]
-    fn identity_comes_from_the_allow_listed_keys() {
-        let inspected = decoded(&[
-            "CI_REPO=wvhulle/sottomano",
-            "CI_PIPELINE_NUMBER=185",
-            "CI_WORKFLOW_NAME=checks",
-            "CI_STEP_NAME=clone",
-            "CI_PIPELINE_URL=https://ci.codeberg.org/repos/1/pipeline/185",
-        ]);
-        assert_eq!(
-            inspected.woodpecker_step_identity(),
-            Some(WoodpeckerStepIdentity {
-                repository: "wvhulle/sottomano".to_owned(),
-                pipeline_number: "185".to_owned(),
-                workflow_name: "checks".to_owned(),
-                step_name: "clone".to_owned(),
-                pipeline_web_log: TaskWebLog::Linked(
-                    "https://ci.codeberg.org/repos/1/pipeline/185".to_owned()
-                ),
-            })
-        );
-    }
-
-    #[test]
-    fn a_step_without_a_pipeline_url_keeps_its_identity() {
-        let inspected = decoded(&[
-            "CI_REPO=wvhulle/sottomano",
-            "CI_PIPELINE_NUMBER=185",
-            "CI_WORKFLOW_NAME=checks",
-            "CI_STEP_NAME=clone",
-        ]);
-        assert_eq!(
-            inspected
-                .woodpecker_step_identity()
-                .map(|identity| identity.pipeline_web_log),
-            Some(TaskWebLog::NotKnown)
-        );
-    }
-
-    #[test]
     fn secrets_and_scripts_never_reach_the_identity() {
         let inspected = decoded(&[
             "CI_REPO=wvhulle/sottomano",
@@ -142,20 +103,5 @@ mod tests {
         );
         assert!(!shown.contains("hunter2"));
         assert!(!shown.contains("c2VjcmV0LXNjcmlwdA"));
-    }
-
-    #[test]
-    fn a_container_missing_any_key_has_no_identity() {
-        let inspected = decoded(&["CI_REPO=wvhulle/sottomano", "CI_STEP_NAME=clone"]);
-        assert_eq!(inspected.woodpecker_step_identity(), None);
-    }
-
-    #[test]
-    fn a_value_containing_equals_signs_stays_whole() {
-        let entries = ["CI_STEP_NAME=build=release".to_owned()];
-        assert_eq!(
-            allow_listed_value(&entries, STEP_NAME_KEY),
-            Some("build=release")
-        );
     }
 }

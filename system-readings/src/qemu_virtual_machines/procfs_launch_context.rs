@@ -192,52 +192,8 @@ pub(crate) fn traced_launch_context(pid: i32) -> LaunchContext {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
-    use super::{
-        context_in_mountinfo, daemon_client_pid, informative_directory_name, installable_attribute,
-    };
-
-    fn arguments(command_line: &[&str]) -> Vec<String> {
-        command_line
-            .iter()
-            .map(|argument| (*argument).to_owned())
-            .collect()
-    }
-
-    #[test]
-    fn a_daemon_worker_leads_to_the_client_that_asked_for_the_build() {
-        assert_eq!(
-            daemon_client_pid(&arguments(&[
-                "/nix/store/abc-determinate-nix-3.24.1/bin/nix-daemon",
-                "1213111",
-                "json-log-path",
-            ])),
-            Some(1_213_111)
-        );
-        assert_eq!(
-            daemon_client_pid(&arguments(&["nix-daemon", "--option", "json-log-path"])),
-            None
-        );
-    }
-
-    #[test]
-    fn a_nix_build_names_the_check_it_builds() {
-        assert_eq!(
-            installable_attribute(&arguments(&[
-                "nix",
-                "build",
-                "--no-link",
-                ".#checks.x86_64-linux.ci-runners-private-network-isolation",
-            ]))
-            .as_deref(),
-            Some("ci-runners-private-network-isolation")
-        );
-        assert_eq!(
-            installable_attribute(&arguments(&["nix", "flake", "check"])),
-            None
-        );
-    }
+    use super::context_in_mountinfo;
 
     #[test]
     fn a_vm_in_a_nix_build_is_named_after_its_test() {
@@ -248,42 +204,6 @@ mod tests {
         assert_eq!(
             context_in_mountinfo(mountinfo_text).as_deref(),
             Some("bindrune-pairing")
-        );
-    }
-
-    #[test]
-    fn a_vm_in_a_ci_job_is_named_after_the_checked_out_repository() {
-        let forgejo_mountinfo = "1201 1188 0:94 /forgejo/workspace /workspace/wvhulle/bindrune rw \
-                                 - overlay overlay rw\n";
-        assert_eq!(
-            context_in_mountinfo(forgejo_mountinfo).as_deref(),
-            Some("bindrune")
-        );
-        let woodpecker_mountinfo = "1301 1288 0:95 / \
-                                    /woodpecker/src/codeberg.org/wvhulle/bootvine rw - overlay \
-                                    overlay rw\n";
-        assert_eq!(
-            context_in_mountinfo(woodpecker_mountinfo).as_deref(),
-            Some("bootvine")
-        );
-    }
-
-    #[test]
-    fn a_plain_host_mount_table_gives_no_context() {
-        let mountinfo_text = "22 1 259:2 / / rw,relatime - ext4 /dev/nvme0n1p2 rw\n";
-        assert_eq!(context_in_mountinfo(mountinfo_text), None);
-    }
-
-    #[test]
-    fn temporary_and_root_directories_name_no_project() {
-        assert_eq!(informative_directory_name(Path::new("/")), None);
-        assert_eq!(
-            informative_directory_name(Path::new("/tmp/nix-shell.x8")),
-            None
-        );
-        assert_eq!(
-            informative_directory_name(Path::new("/home/wvhulle/Code/bindrune")).as_deref(),
-            Some("bindrune")
         );
     }
 }

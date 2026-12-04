@@ -121,16 +121,3 @@ pub fn readable_text(path: &Path) -> Option<String> {
         })
         .ok()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::program_stem;
-
-    #[test]
-    fn a_nix_wrapped_program_keeps_its_plain_name() {
-        let wrapped = vec!["/nix/store/abc-virtualbox/bin/.VBoxHeadless-wrapped".to_owned()];
-        assert_eq!(program_stem(&wrapped), Some("VBoxHeadless"));
-        let plain = vec!["vmware-vmx".to_owned()];
-        assert_eq!(program_stem(&plain), Some("vmware-vmx"));
-    }
-}

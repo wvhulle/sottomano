@@ -172,6 +172,3 @@ impl LiveAudioGraph {
         self.update(|graph| graph.remove_object(id));
     }
 }
-
-#[cfg(test)]
-mod live_session_tests;

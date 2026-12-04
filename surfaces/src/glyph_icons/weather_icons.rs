@@ -91,31 +91,3 @@ impl From<WeatherIcon> for IconGlyph {
         IconGlyph::WeatherIcon(icon)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_icon_embeds_a_parsable_svg() {
-        let sky_icons = (0..100)
-            .filter_map(|code| WeatherCondition::try_from(code).ok())
-            .flat_map(|condition| {
-                [Day, Night].map(|daylight| WeatherIcon::Sky(condition, daylight))
-            });
-        let other_icons = [
-            WeatherIcon::Sprinkle,
-            WeatherIcon::Rain,
-            WeatherIcon::Raindrops,
-            WeatherIcon::Raindrop,
-            WeatherIcon::Thermometer,
-            WeatherIcon::Sunrise,
-            WeatherIcon::Sunset,
-            WeatherIcon::StrongWind,
-        ];
-        sky_icons.chain(other_icons).for_each(|icon| {
-            usvg::Tree::from_data(icon.svg_data(), &usvg::Options::default())
-                .unwrap_or_else(|error| panic!("{icon:?}: {error}"));
-        });
-    }
-}

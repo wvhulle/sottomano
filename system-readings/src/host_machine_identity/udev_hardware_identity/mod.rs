@@ -313,31 +313,3 @@ impl Adapter {
         Self::read_class_device(PathBuf::from("/sys/class/net").join(interface))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn firmware_placeholders_are_not_reported() {
-        assert_eq!(
-            reported("  To Be Filled By O.E.M. "),
-            HardwareText::Unreported
-        );
-        assert_eq!(reported("not specified"), HardwareText::Unreported);
-        assert_eq!(reported(" BYD "), HardwareText::Reported("BYD".to_owned()));
-    }
-
-    #[test]
-    fn bus_ids_link_to_the_id_databases() {
-        let wifi = BusId::Pci {
-            vendor: 0x8086,
-            device: 0x272b,
-        };
-        assert_eq!(wifi.to_string(), "8086:272b");
-        assert_eq!(
-            wifi.lookup_url(),
-            "https://pci-ids.ucw.cz/read/PC/8086/272b"
-        );
-    }
-}

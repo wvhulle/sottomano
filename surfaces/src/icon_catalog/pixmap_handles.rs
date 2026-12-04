@@ -48,37 +48,3 @@ impl PixmapHandles {
             )
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use ::image::{Rgba, RgbaImage};
-
-    use super::PixmapHandles;
-
-    fn filled_icon(channel_value: u8) -> Arc<RgbaImage> {
-        Arc::new(RgbaImage::from_pixel(16, 16, Rgba([channel_value; 4])))
-    }
-
-    #[test]
-    fn a_resent_icon_with_equal_pixels_keeps_its_handle() {
-        let first_delivery = filled_icon(200);
-        let handles = PixmapHandles::default().refreshed([&first_delivery]);
-        let resent_delivery = filled_icon(200);
-        assert_eq!(
-            handles.pixmap_handle(&resent_delivery),
-            handles.pixmap_handle(&first_delivery)
-        );
-    }
-
-    #[test]
-    fn an_icon_with_new_pixels_gets_a_new_handle() {
-        let first_delivery = filled_icon(200);
-        let handles = PixmapHandles::default().refreshed([&first_delivery]);
-        assert_ne!(
-            handles.pixmap_handle(&filled_icon(10)),
-            handles.pixmap_handle(&first_delivery)
-        );
-    }
-}

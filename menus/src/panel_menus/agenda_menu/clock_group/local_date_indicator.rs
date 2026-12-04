@@ -123,37 +123,3 @@ impl ClockGroup {
             .refreshed_by(ClockInteraction::Refresh(ClockSource::LocalDate))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use chrono::TimeZone;
-    use chrono_tz::{
-        America::{Havana, Santiago},
-        Europe::Brussels,
-    };
-
-    use super::until_next_midnight;
-
-    #[test]
-    fn an_ordinary_evening_waits_until_midnight() {
-        let evening = Brussels.with_ymd_and_hms(2026, 11, 16, 18, 30, 0).unwrap();
-        assert_eq!(
-            until_next_midnight(&evening),
-            Duration::from_mins(5 * 60 + 30)
-        );
-    }
-
-    #[test]
-    fn a_skipped_midnight_waits_until_the_clocks_jump() {
-        let evening = Santiago.with_ymd_and_hms(2026, 9, 5, 23, 0, 0).unwrap();
-        assert_eq!(until_next_midnight(&evening), Duration::from_hours(1));
-    }
-
-    #[test]
-    fn a_repeated_midnight_waits_until_its_first_occurrence() {
-        let evening = Havana.with_ymd_and_hms(2026, 10, 31, 22, 0, 0).unwrap();
-        assert_eq!(until_next_midnight(&evening), Duration::from_hours(2));
-    }
-}

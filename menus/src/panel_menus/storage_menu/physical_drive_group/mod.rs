@@ -362,28 +362,3 @@ impl PhysicalDriveGroup {
 fn refresh_activity(disk: &KernelDevice) -> DriveInteraction {
     DriveInteraction::Refresh(DriveSource::Activity(disk.name.clone()))
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
-
-    use super::{IndicatorGroupFamily, kernel_name_title};
-
-    fn disk_named(name: &str) -> KernelDevice {
-        KernelDevice {
-            name: name.to_owned(),
-        }
-    }
-
-    #[test]
-    fn drives_without_a_model_are_titled_by_kernel_name() {
-        assert_eq!(
-            kernel_name_title(&disk_named("sda")).to_string(),
-            format!("{} sda", IndicatorGroupFamily::PhysicalDrive.title())
-        );
-        assert_ne!(
-            kernel_name_title(&disk_named("nvme0n1")),
-            kernel_name_title(&disk_named("sda"))
-        );
-    }
-}

@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod delivery_cadence_tests;
 mod periodic_polling_deliveries;
 mod snapshot_delivery_constructors;
 

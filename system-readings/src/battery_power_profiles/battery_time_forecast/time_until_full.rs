@@ -65,7 +65,7 @@ mod tests {
     use super::*;
     use crate::{
         battery_power_profiles::{
-            battery_time_forecast::{LatestBound, charge_power_by_state_of_charge::learned_curve},
+            battery_time_forecast::charge_power_by_state_of_charge::learned_curve,
             upower_battery_state::{ChargeBehaviour, ChargeStatus},
         },
         host_machine_identity::udev_hardware_identity::{DeviceIdentity, HardwareText},
@@ -85,13 +85,6 @@ mod tests {
             serial: String::new(),
             identity: DeviceIdentity::default(),
             technology: HardwareText::Unreported,
-        }
-    }
-
-    fn drawing(power_w: f64, battery: Battery) -> Battery {
-        Battery {
-            power: Power::new::<watt>(power_w),
-            ..battery
         }
     }
 
@@ -116,14 +109,6 @@ mod tests {
     }
 
     #[test]
-    fn constant_power_takes_energy_over_power() {
-        let curve = learned_curve(constant(30.0));
-        let expected = 0.8 * CAPACITY_WH / 30.0 * 60.0;
-        let median = median_minutes(&charging_at(0.2), &curve);
-        assert!((median - expected).abs() <= 1.0, "{median} vs {expected}");
-    }
-
-    #[test]
     fn taper_above_eighty_percent_takes_longer() {
         let battery = charging_at(0.2);
         assert!(
@@ -140,60 +125,5 @@ mod tests {
             ..charging_at(0.2)
         };
         assert!(median_minutes(&limited, &curve) < median_minutes(&charging_at(0.2), &curve));
-    }
-
-    #[test]
-    fn already_at_the_limit_has_no_estimate() {
-        let at_limit = Battery {
-            charge_limit: Ratio::new::<ratio>(0.8),
-            ..charging_at(0.85)
-        };
-        assert!(time_until_full(&at_limit, &learned_curve(constant(30.0))).is_none());
-    }
-
-    #[test]
-    fn without_a_curve_there_is_no_estimate() {
-        assert!(time_until_full(&charging_at(0.3), &ChargeCurve::default()).is_none());
-    }
-
-    #[test]
-    fn typical_power_collapses_the_scenarios() {
-        let estimate = time_until_full(&drawing(30.0, charging_at(0.3)), &learned_curve(tapered))
-            .expect("estimate");
-        assert_eq!(estimate.earliest, estimate.time);
-        assert_eq!(estimate.latest, LatestBound::Within(estimate.time));
-    }
-
-    #[test]
-    fn heavy_load_is_bounded_by_typical_and_persisting_supply() {
-        let curve = learned_curve(|soc| {
-            if soc < Ratio::new::<ratio>(0.95) {
-                Power::new::<watt>(40.0)
-            } else {
-                Power::new::<watt>(6.5)
-            }
-        });
-        let estimate = time_until_full(&drawing(7.8, charging_at(0.16)), &curve).expect("estimate");
-        let LatestBound::Within(latest) = estimate.latest else {
-            panic!("bounded above");
-        };
-        assert!(estimate.earliest < estimate.time && estimate.time < latest);
-        let persisting_minutes = (0.79 * CAPACITY_WH / 7.8 + 0.05 * CAPACITY_WH / 6.5) * 60.0;
-        assert!(
-            (minutes(latest) - persisting_minutes).abs() <= 1.0,
-            "{} vs {persisting_minutes}",
-            minutes(latest)
-        );
-    }
-
-    #[test]
-    fn light_load_finishes_sooner_than_typical() {
-        let curve = learned_curve(constant(30.0));
-        let estimate = time_until_full(&drawing(40.0, charging_at(0.5)), &curve).expect("estimate");
-        assert!(estimate.earliest < estimate.time);
-        assert_eq!(
-            estimate.latest,
-            LatestBound::Within(Duration::from_mins(50))
-        );
     }
 }

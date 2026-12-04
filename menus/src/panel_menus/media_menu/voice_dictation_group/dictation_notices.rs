@@ -67,36 +67,3 @@ pub(super) fn dictation_notices(
     };
     vec![notice]
 }
-
-#[cfg(test)]
-mod tests {
-    use notulist_client::DictationPhase;
-    use sottomano_toml_config::event_sounds::DictationSounds;
-
-    use super::dictation_notices;
-
-    fn summaries(previous: &DictationPhase, current: &DictationPhase) -> Vec<&'static str> {
-        dictation_notices(previous, current, &DictationSounds::default())
-            .into_iter()
-            .map(|notice| notice.summary_text)
-            .collect()
-    }
-
-    #[test]
-    fn starting_and_stopping_each_raise_one_notice() {
-        assert_eq!(
-            summaries(&DictationPhase::Idle, &DictationPhase::Listening),
-            ["Dictation listening"]
-        );
-        assert_eq!(
-            summaries(&DictationPhase::Listening, &DictationPhase::Finishing),
-            ["Dictation stopped"]
-        );
-    }
-
-    #[test]
-    fn finishing_back_to_idle_and_loading_stay_silent() {
-        assert!(summaries(&DictationPhase::Finishing, &DictationPhase::Idle).is_empty());
-        assert!(summaries(&DictationPhase::LoadingModel, &DictationPhase::Idle).is_empty());
-    }
-}

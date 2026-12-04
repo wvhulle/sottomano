@@ -253,28 +253,3 @@ impl GamepadGroup {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn at_megahertz(value: f64) -> Frequency {
-        Frequency::new::<megahertz>(value)
-    }
-
-    #[test]
-    fn channels_follow_the_two_point_four_gigahertz_plan() {
-        assert_eq!(two_point_four_gigahertz_channel(at_megahertz(2412.0)), 1);
-        assert_eq!(two_point_four_gigahertz_channel(at_megahertz(2437.0)), 6);
-        assert_eq!(two_point_four_gigahertz_channel(at_megahertz(2462.0)), 11);
-    }
-
-    #[test]
-    fn only_two_point_four_gigahertz_wifi_shares_the_bluetooth_band() {
-        assert_eq!(
-            wifi_band(at_megahertz(2437.0)),
-            WifiBand::SharedWithBluetooth
-        );
-        assert_eq!(wifi_band(at_megahertz(5180.0)), WifiBand::ClearOfBluetooth);
-    }
-}

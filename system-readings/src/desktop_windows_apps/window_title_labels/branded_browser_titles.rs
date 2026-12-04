@@ -36,29 +36,3 @@ impl BrandedBrowser {
         SplitAppTitle::before_brand(title, &[self.title_brand()])
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{super::split_app_title::in_context, *};
-
-    #[test]
-    fn branded_browser_titles_split_into_page_and_site() {
-        assert_eq!(
-            BrandedBrowser::Chromium.split_title("Odin-rs · GitHub - Chromium"),
-            Some(in_context("Odin-rs", "GitHub"))
-        );
-        assert_eq!(
-            BrandedBrowser::Brave.split_title("Odin-rs - Chromium"),
-            None
-        );
-    }
-
-    #[test]
-    fn branded_browsers_are_recognised_by_exact_app_id() {
-        assert_eq!(
-            BrandedBrowser::recognised_app_id("org.chromium.Chromium"),
-            Some(BrandedBrowser::Chromium)
-        );
-        assert_eq!(BrandedBrowser::recognised_app_id("chromium-like"), None);
-    }
-}

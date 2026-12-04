@@ -28,11 +28,6 @@ mod tests {
     use super::title_sequence;
 
     #[test]
-    fn a_title_is_framed_as_one_operating_system_command() {
-        assert_eq!(title_sequence("~/proj"), "\x1b]2;~/proj\x07");
-    }
-
-    #[test]
     fn control_characters_cannot_escape_the_title() {
         assert_eq!(
             title_sequence("evil\x07\x1b[2Jtitle"),

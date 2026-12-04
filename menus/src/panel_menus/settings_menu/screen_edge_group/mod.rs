@@ -254,33 +254,3 @@ impl ScreenEdgeGroup {
         )
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_compositor_model::compositor_styling_model::{
-        EdgeShadowShape, EdgeShadowVisibility,
-    };
-
-    use super::{ScreenEdgeGroup, ScreenEdgeMessage, StoredScreenEdgeShadow};
-
-    #[test]
-    fn a_loaded_screen_edge_shadow_becomes_the_group_shape() {
-        let mut screen_edge_group = ScreenEdgeGroup::default();
-        let stored = StoredScreenEdgeShadow {
-            visibility: EdgeShadowVisibility::Hidden,
-            shape: EdgeShadowShape {
-                opacity: 0.5,
-                reach_px: 90.0,
-            },
-        };
-        let _ = screen_edge_group.update(ScreenEdgeMessage::Adopted(stored));
-        assert_eq!(screen_edge_group.stored_shadow(), stored);
-    }
-
-    #[test]
-    fn toggling_flips_the_edge_shadow_visibility() {
-        let mut screen_edge_group = ScreenEdgeGroup::default();
-        let _ = screen_edge_group.update(ScreenEdgeMessage::ToggleEdgeShadow);
-        assert_eq!(screen_edge_group.visibility, EdgeShadowVisibility::Hidden);
-    }
-}

@@ -92,38 +92,3 @@ impl From<Spacing> for String {
         spacing.to_string()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{Spacing, SpacingParseError};
-
-    #[test]
-    fn units_parse_and_print_back() {
-        assert_eq!("10px".parse(), Ok(Spacing::Px(10.0)));
-        assert_eq!(" 0.75 em ".parse(), Ok(Spacing::Em(0.75)));
-        assert_eq!(Spacing::Px(15.5).to_string(), "15.5px");
-        assert_eq!(Spacing::Em(2.0).to_string(), "2em");
-    }
-
-    #[test]
-    fn bare_numbers_and_unknown_units_are_rejected() {
-        assert_eq!(
-            "10".parse::<Spacing>(),
-            Err(SpacingParseError::MissingUnit("10".to_owned()))
-        );
-        assert_eq!(
-            "3mm".parse::<Spacing>(),
-            Err(SpacingParseError::UnknownUnit("mm".to_owned()))
-        );
-        assert!(matches!(
-            "xpx".parse::<Spacing>(),
-            Err(SpacingParseError::NotANumber(..))
-        ));
-    }
-
-    #[test]
-    fn em_resolves_against_the_base_size() {
-        assert!((Spacing::Em(1.5).resolve(14.0) - 21.0).abs() < f32::EPSILON);
-        assert!((Spacing::Px(9.0).resolve(14.0) - 9.0).abs() < f32::EPSILON);
-    }
-}

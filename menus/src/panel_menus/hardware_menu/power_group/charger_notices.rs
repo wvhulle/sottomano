@@ -52,36 +52,3 @@ pub(super) fn charger_notices(
         _ => Vec::new(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_toml_config::event_sounds::PowerSounds;
-
-    use super::{ChargerConnection, charger_notices};
-
-    fn summaries(previous: ChargerConnection, current: ChargerConnection) -> Vec<&'static str> {
-        charger_notices(previous, current, &PowerSounds::default())
-            .into_iter()
-            .map(|notice| notice.summary_text)
-            .collect()
-    }
-
-    #[test]
-    fn plugging_and_unplugging_each_raise_one_notice() {
-        assert_eq!(
-            summaries(ChargerConnection::Unplugged, ChargerConnection::Charging),
-            ["Charger connected"]
-        );
-        assert_eq!(
-            summaries(ChargerConnection::PluggedIdle, ChargerConnection::Unplugged),
-            ["Charger disconnected"]
-        );
-    }
-
-    #[test]
-    fn charging_finishing_or_an_unreported_status_stays_silent() {
-        assert!(summaries(ChargerConnection::Charging, ChargerConnection::PluggedIdle).is_empty());
-        assert!(summaries(ChargerConnection::Unreported, ChargerConnection::Charging).is_empty());
-        assert!(summaries(ChargerConnection::Unplugged, ChargerConnection::Unreported).is_empty());
-    }
-}

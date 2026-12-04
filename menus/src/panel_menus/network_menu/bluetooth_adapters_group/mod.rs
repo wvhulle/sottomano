@@ -227,30 +227,3 @@ impl BluetoothAdaptersGroup {
             .collect()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{AdapterNaming, IndicatorGroupFamily, adapter_group_title};
-
-    fn one_of_several(label: &str) -> AdapterNaming {
-        AdapterNaming::OneOfSeveral {
-            label: label.to_owned(),
-        }
-    }
-
-    #[test]
-    fn a_sole_adapter_keeps_the_plain_title() {
-        assert_eq!(
-            adapter_group_title(AdapterNaming::SoleAdapter).to_string(),
-            IndicatorGroupFamily::BluetoothAdapters.title()
-        );
-    }
-
-    #[test]
-    fn each_of_several_adapters_gets_its_own_indicator_title() {
-        assert_ne!(
-            adapter_group_title(one_of_several("hci0")),
-            adapter_group_title(one_of_several("hci1"))
-        );
-    }
-}

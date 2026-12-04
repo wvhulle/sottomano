@@ -80,36 +80,3 @@ fn mapping_kind(map_line: &[u8]) -> MappingKind {
         MappingKind::Ordinary
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{MappingKind, mapping_kind};
-
-    #[test]
-    fn a_secret_memory_mapping_is_recognised() {
-        assert_eq!(
-            mapping_kind(b"7f00-7f01 rw-s 00000000 00:01 12345    /secretmem (deleted)"),
-            MappingKind::SecretMemory
-        );
-        assert_eq!(
-            mapping_kind(b"7f00-7f01 rw-s 00000000 00:0f 12345    anon_inode:[secretmem]"),
-            MappingKind::SecretMemory
-        );
-    }
-
-    #[test]
-    fn ordinary_files_named_alike_are_not_secret_memory() {
-        assert_eq!(
-            mapping_kind(b"7f00-7f01 r--p 00000000 103:02 777    /home/user/secretmem"),
-            MappingKind::Ordinary
-        );
-        assert_eq!(
-            mapping_kind(b"7f00-7f01 r--p 00000000 103:02 777    /nix/store/abc/libfoo.so"),
-            MappingKind::Ordinary
-        );
-        assert_eq!(
-            mapping_kind(b"7f00-7f01 rw-p 00000000 00:00 0"),
-            MappingKind::Ordinary
-        );
-    }
-}

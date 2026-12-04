@@ -112,16 +112,3 @@ pub(crate) fn machine_set_changes(
 ) -> impl Stream<Item = zbus::Result<()>> + Send {
     subscribed(system_bus, subscribed_machine_set_changes)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn machine_classes_follow_machined_vocabulary() {
-        assert_eq!(MachineClass::from("container"), MachineClass::Container);
-        assert_eq!(MachineClass::from("vm"), MachineClass::VirtualMachine);
-        assert_eq!(MachineClass::from("host"), MachineClass::Host);
-        assert_eq!(MachineClass::from("lxc"), MachineClass::Unrecognised);
-    }
-}

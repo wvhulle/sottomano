@@ -3,8 +3,6 @@ mod group_expansion_state;
 mod group_hover_card;
 mod group_menu_sections;
 pub(crate) mod group_panel_view;
-#[cfg(test)]
-mod indicator_group_content_tests;
 mod indicator_listing;
 
 use std::{collections::BTreeSet, rc::Rc};

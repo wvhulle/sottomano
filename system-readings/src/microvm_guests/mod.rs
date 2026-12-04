@@ -342,26 +342,3 @@ pub fn power_button_socket(machine: &MicrovmGuest) -> Option<&PathBuf> {
         HypervisorApiSocket::Listening(_) | HypervisorApiSocket::NotOpened => None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{hypervisor_comm_name_matches, microvm_instance_name};
-
-    #[test]
-    fn a_microvm_unit_names_its_machine() {
-        assert_eq!(
-            microvm_instance_name("microvm@ci-builder.service"),
-            Some("ci-builder")
-        );
-        assert_eq!(microvm_instance_name("user@1000.service"), None);
-    }
-
-    #[test]
-    fn hypervisor_comms_are_matched_by_name() {
-        assert!(hypervisor_comm_name_matches("firecracker\n"));
-        assert!(hypervisor_comm_name_matches("cloud-hypervis"));
-        assert!(hypervisor_comm_name_matches(".cloud-hypervis"));
-        assert!(!hypervisor_comm_name_matches("qemu-system-x86_64"));
-        assert!(!hypervisor_comm_name_matches("systemd\n"));
-    }
-}

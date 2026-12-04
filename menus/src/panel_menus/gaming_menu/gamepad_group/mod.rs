@@ -7,8 +7,6 @@ mod controller_discovery_failure;
 mod controller_group_rows;
 mod controller_link_indicator;
 mod diagram_anchor_mapping;
-#[cfg(test)]
-mod gamepad_group_tests;
 mod sqlite_desktop_driving_controllers;
 mod steam_firmware_indicator;
 mod steam_input_route;

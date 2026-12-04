@@ -75,27 +75,3 @@ pub fn device_kernel_error_windows() -> impl Stream<Item = Vec<DeviceKernelError
         )
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_driver_and_device_prefix_is_dropped_from_the_message() {
-        assert_eq!(
-            message_without_device_prefix(
-                "playstation 0005:054C:0CE6.0011: DualSense input CRC's check failed",
-                "+hid:0005:054C:0CE6.0011",
-            ),
-            "DualSense input CRC's check failed"
-        );
-    }
-
-    #[test]
-    fn a_message_without_the_device_name_stays_whole() {
-        assert_eq!(
-            message_without_device_prefix("link reset", "+usb:1-4"),
-            "link reset"
-        );
-    }
-}

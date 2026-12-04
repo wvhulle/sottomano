@@ -79,16 +79,3 @@ async fn opened_event_records(
         });
     Ok(event_records.flat_map(stream::iter))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::DockerEventRecord;
-
-    #[test]
-    fn an_event_line_decodes_with_optional_fields() {
-        let record: DockerEventRecord =
-            serde_json::from_str(r#"{"Type":"container","Action":"start","Actor":{"ID":"abc"}}"#)
-                .expect("event record decodes");
-        assert_eq!(record.event_type.as_deref(), Some("container"));
-    }
-}

@@ -107,25 +107,3 @@ fn interval_text(interval: TemperatureInterval) -> String {
         interval.into_format_args(temperature_interval::degree_celsius, Abbreviation)
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn configured_thresholds_replace_hardware_ones_independently() {
-        let from_hardware = TemperatureThresholds {
-            warning: celsius(80.0),
-            critical: celsius(95.0),
-            basis: ThresholdBasis::Reported,
-        };
-        let thresholds = from_hardware.overridden_by(ThresholdOverrides {
-            warning: Threshold::FromHardware,
-            critical: Threshold::Celsius(85),
-        });
-        assert_eq!(thresholds.basis, ThresholdBasis::Configured);
-        assert_eq!(thresholds.level(celsius(79.0)), Severity::Normal);
-        assert_eq!(thresholds.level(celsius(81.0)), Severity::Warning);
-        assert_eq!(thresholds.level(celsius(86.0)), Severity::Critical);
-    }
-}

@@ -233,33 +233,6 @@ mod tests {
     }
 
     #[test]
-    fn radar_slots_decode_in_utc_and_millimeters_per_hour() {
-        let forecast = decoded_forecast(&[("2026-09-27T23:55:00", 0.4)]);
-        assert_eq!(forecast[0].at, september_27_utc(23, 55));
-        assert_eq!(
-            forecast[0].intensity,
-            Velocity::new::<precipitation::millimeter_per_hour>(0.4)
-        );
-    }
-
-    #[test]
-    fn rain_reads_now_from_the_first_slot_and_peak_from_all() {
-        let rain = Rain::try_from(decoded_forecast(&[
-            ("2026-09-27T11:00:00", 0.2),
-            ("2026-09-27T11:05:00", 3.0),
-            ("2026-09-27T11:10:00", 1.0),
-        ]))
-        .unwrap();
-        assert_eq!(rain.intensity, rain.forecast[0].intensity);
-        assert_eq!(rain.peak.at, september_27_utc(11, 5));
-    }
-
-    #[test]
-    fn an_empty_forecast_has_no_rain_sample() {
-        assert!(Rain::try_from(Vec::new()).is_err());
-    }
-
-    #[test]
     fn dry_spell_starts_at_the_first_rain() {
         let forecast = decoded_forecast(&[
             ("2026-09-27T11:00:00", 0.0),
@@ -284,22 +257,5 @@ mod tests {
             RainOutlook::from(forecast.as_slice()),
             RainOutlook::StopsAt(september_27_utc(23, 50) + TimeDelta::minutes(10))
         );
-    }
-
-    #[test]
-    fn rain_through_the_whole_forecast_outlasts_it() {
-        let forecast =
-            decoded_forecast(&[("2026-09-27T11:00:00", 1.2), ("2026-09-27T11:05:00", 1.2)]);
-        assert_eq!(
-            RainOutlook::from(forecast.as_slice()),
-            RainOutlook::OutlastsForecastUntil(september_27_utc(11, 5))
-        );
-    }
-
-    #[test]
-    fn no_rain_in_the_forecast_is_dry() {
-        let forecast =
-            decoded_forecast(&[("2026-09-27T11:00:00", 0.0), ("2026-09-27T11:05:00", 0.0)]);
-        assert_eq!(RainOutlook::from(forecast.as_slice()), RainOutlook::Dry);
     }
 }

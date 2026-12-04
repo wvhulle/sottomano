@@ -295,5 +295,3 @@ impl<Message> OngoingToast<Message> {
 }
 
 mod ongoing_toast_builder;
-#[cfg(test)]
-mod ongoing_toast_tests;

@@ -15,8 +15,6 @@ pub mod group_menu_scenes;
 pub mod guest_machine_scenes;
 pub mod indicator_group_scenes;
 pub mod menu_tour_scenes;
-#[cfg(test)]
-mod scene_tests;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroupShown {

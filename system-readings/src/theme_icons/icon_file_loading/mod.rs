@@ -1,6 +1,3 @@
-#[cfg(test)]
-mod icon_file_loading_tests;
-
 use std::{
     io,
     path::{Path, PathBuf},

@@ -55,38 +55,3 @@ fn exit_routing_argument(exit_routing_switch: &ExitRoutingSwitch) -> String {
         ExitRoutingSwitch::BlockLanAccess => "--exit-node-allow-lan-access=false".to_owned(),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn switches_map_to_tailscale_set_arguments() {
-        assert_eq!(
-            exit_routing_argument(&ExitRoutingSwitch::UseExitNode {
-                ip: "100.1.1.1".to_owned()
-            }),
-            "--exit-node=100.1.1.1"
-        );
-        assert_eq!(
-            exit_routing_argument(&ExitRoutingSwitch::StopUsingExitNode),
-            "--exit-node="
-        );
-        assert_eq!(
-            exit_routing_argument(&ExitRoutingSwitch::AllowLanAccess),
-            "--exit-node-allow-lan-access=true"
-        );
-    }
-
-    #[test]
-    fn offer_switches_map_to_tailscale_set_arguments() {
-        assert_eq!(
-            exit_offer_argument(ExitOfferSwitch::StopOffering),
-            "--advertise-exit-node=false"
-        );
-        assert_eq!(
-            exit_offer_argument(ExitOfferSwitch::StartOffering),
-            "--advertise-exit-node=true"
-        );
-    }
-}

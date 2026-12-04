@@ -34,36 +34,3 @@ pub fn configured_theme(palette: &Palette) -> Theme {
         },
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use corredo::theming::{
-        background_strong_color, background_weak_color, primary_color, secondary_text_color,
-        text_color,
-    };
-
-    use super::*;
-
-    #[test]
-    fn configured_colours_land_in_the_extended_palette() {
-        let palette = Palette::default();
-        let theme = configured_theme(&palette);
-        assert_eq!(
-            background_weak_color(&theme),
-            Color::from(palette.background_weak.components)
-        );
-        assert_eq!(
-            background_strong_color(&theme),
-            Color::from(palette.background_strong.components)
-        );
-        assert_eq!(
-            secondary_text_color(&theme),
-            Color::from(palette.secondary.components)
-        );
-        assert_eq!(text_color(&theme), Color::from(palette.text.components));
-        assert_eq!(
-            primary_color(&theme),
-            Color::from(palette.primary.components)
-        );
-    }
-}

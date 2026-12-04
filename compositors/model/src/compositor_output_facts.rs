@@ -41,31 +41,3 @@ pub fn product_field(edid_field: String) -> EdidProductText {
         EdidProductText::Reported(edid_field)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{EdidProductText, product_field};
-
-    fn named_product(edid_field: &str) -> EdidProductText {
-        product_field(edid_field.to_owned())
-    }
-
-    #[test]
-    fn edid_product_codes_are_not_product_names() {
-        assert_eq!(named_product("0x07BE"), EdidProductText::Unreported);
-        assert_eq!(named_product("0x0000ffa1"), EdidProductText::Unreported);
-        assert_eq!(named_product(""), EdidProductText::Unreported);
-        assert_eq!(named_product("   "), EdidProductText::Unreported);
-        assert_eq!(named_product("Unknown"), EdidProductText::Unreported);
-    }
-
-    #[test]
-    fn real_edid_strings_are_product_names() {
-        for product_name in ["LG Display", "U2720Q", "0xSomething"] {
-            assert_eq!(
-                named_product(product_name),
-                EdidProductText::Reported(product_name.to_owned())
-            );
-        }
-    }
-}

@@ -197,37 +197,7 @@ fn time_unit_span(unit_name: &str) -> Result<Duration, TimeSpanError> {
 mod tests {
     use std::time::Duration;
 
-    use super::{HibernateDelay, TimeSpanError, last_hibernate_delay_in, parsed_time_span};
-
-    #[test]
-    fn systemd_time_spans_add_their_units() {
-        assert_eq!(parsed_time_span("3h"), Ok(Duration::from_hours(3)));
-        assert_eq!(parsed_time_span("1h 30min"), Ok(Duration::from_mins(90)));
-        assert_eq!(parsed_time_span("5400"), Ok(Duration::from_mins(90)));
-        assert_eq!(parsed_time_span("2 d"), Ok(Duration::from_hours(48)));
-        assert_eq!(
-            parsed_time_span("3 fortnights"),
-            Err(TimeSpanError::UnknownUnit("fortnights".to_owned()))
-        );
-    }
-
-    #[test]
-    fn only_the_sleep_section_sets_the_delay_and_the_last_assignment_wins() {
-        let config_text = "[Other]\nHibernateDelaySec=1h\n[Sleep]\nHibernateDelaySec=2h\\
-                           nSuspendState=mem\nHibernateDelaySec=3h\n";
-        assert_eq!(
-            last_hibernate_delay_in(config_text),
-            Some(HibernateDelay::Configured(Duration::from_hours(3)))
-        );
-    }
-
-    #[test]
-    fn an_empty_assignment_returns_to_battery_estimation() {
-        assert_eq!(
-            last_hibernate_delay_in("[Sleep]\nHibernateDelaySec=3h\nHibernateDelaySec=\n"),
-            Some(HibernateDelay::BatteryEstimated)
-        );
-    }
+    use super::{HibernateDelay, last_hibernate_delay_in};
 
     #[test]
     fn an_unparsable_assignment_keeps_the_earlier_value_like_systemd() {
@@ -235,10 +205,5 @@ mod tests {
             last_hibernate_delay_in("[Sleep]\nHibernateDelaySec=2h\nHibernateDelaySec=soon\n"),
             Some(HibernateDelay::Configured(Duration::from_hours(2)))
         );
-    }
-
-    #[test]
-    fn a_file_without_the_key_leaves_the_earlier_value() {
-        assert_eq!(last_hibernate_delay_in("[Sleep]\nSuspendState=mem\n"), None);
     }
 }

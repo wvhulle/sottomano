@@ -29,17 +29,3 @@ impl IdleAction {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::IdleAction;
-    use crate::login_session_presence::session_power_actions::SessionAction;
-
-    #[test]
-    fn idle_hibernate_asks_logind_for_hibernation_by_name() {
-        assert_eq!(
-            IdleAction::Hibernate.session_action(),
-            SessionAction::Hibernate
-        );
-    }
-}

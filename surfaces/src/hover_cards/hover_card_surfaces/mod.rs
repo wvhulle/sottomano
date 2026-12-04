@@ -19,10 +19,6 @@ use crate::{
 };
 
 mod hover_card_rendering;
-#[cfg(test)]
-mod hover_card_surfaces_tests;
-#[cfg(test)]
-mod popup_separation_tests;
 mod popup_slot;
 
 pub use hover_card_rendering::{CascadingMenu, HoverCardSurfaceStyle};

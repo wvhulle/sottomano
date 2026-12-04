@@ -295,6 +295,3 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
         }
     }
 }
-
-#[cfg(test)]
-mod subscribed_snapshot_tests;

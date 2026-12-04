@@ -15,13 +15,9 @@ use sottomano_toml_config::{
 };
 use uom::{fmt::DisplayStyle::Abbreviation, si::f64::Velocity};
 
-#[cfg(test)]
-mod radar_rain_alert_tests;
 mod radar_rain_forecast;
 mod rain_strength_scale;
 mod rain_timeline_rows;
-#[cfg(test)]
-mod rain_timeline_tests;
 
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

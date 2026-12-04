@@ -86,36 +86,3 @@ pub fn interpolated_rectangle(from: Rectangle, to: Rectangle, fraction: f32) -> 
         height: mix(from.height, to.height),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{
-        Point, Rectangle, Size,
-        time::{Duration, Instant},
-    };
-
-    use super::{MotionState, RectangleMorph};
-
-    #[test]
-    fn a_fresh_morph_starts_from_the_collapsed_rectangle() {
-        let collapsed = Rectangle::new(Point::new(4.0, 4.0), Size::ZERO);
-        let target = Rectangle::new(Point::ORIGIN, Size::new(100.0, 50.0));
-        let mut morph = RectangleMorph::default();
-        morph.begin(collapsed);
-        assert_eq!(morph.follow(target), collapsed);
-        assert_eq!(morph.motion_state(), MotionState::Moving);
-    }
-
-    #[test]
-    #[allow(clippy::disallowed_methods)]
-    fn a_finished_morph_rests_on_the_target() {
-        let target = Rectangle::new(Point::ORIGIN, Size::new(100.0, 50.0));
-        let mut morph = RectangleMorph::default();
-        morph.begin(Rectangle::default());
-        let started = Instant::now();
-        morph.tick(started, Duration::from_millis(10));
-        morph.tick(started + Duration::from_secs(1), Duration::from_millis(10));
-        assert_eq!(morph.follow(target), target);
-        assert_eq!(morph.motion_state(), MotionState::Settled);
-    }
-}

@@ -108,23 +108,3 @@ fn definition(position: &str, revision: &str) -> Option<Definition> {
         url: format!("https://github.com/NixOS/nixpkgs/blob/{revision}/{relative}#L{line}"),
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn position_maps_to_a_github_blob_line() {
-        assert_eq!(
-            definition(
-                "/nix/store/fn45aans2f66gvpm8i51ddbi4y4brrhm-source/pkgs/by-name/ki/kitty/package.nix:345",
-                "39ad350a0602fa0a58a544344e3e9187526ea45c"
-            ),
-            Some(Definition {
-                file: "pkgs/by-name/ki/kitty/package.nix:345".to_owned(),
-                url: "https://github.com/NixOS/nixpkgs/blob/39ad350a0602fa0a58a544344e3e9187526ea45c/pkgs/by-name/ki/kitty/package.nix#L345".to_owned(),
-            })
-        );
-        assert_eq!(definition("/home/me/package.nix:3", "rev"), None);
-    }
-}

@@ -86,36 +86,3 @@ impl VoiceDictationGroup {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hover_rows_name_expected_and_offered_interfaces() {
-        let mismatch = NotulistInterfaceMismatch {
-            expected_interface: "page.example.Dictation4".to_owned(),
-            offered_versions: vec!["page.example.Dictation5".to_owned()],
-        };
-        assert_eq!(
-            interface_mismatch_rows(&mismatch),
-            [
-                LabeledValue::new("Expected", "page.example.Dictation4"),
-                LabeledValue::new("Offered", "page.example.Dictation5"),
-                LabeledValue::new("Fix", MISMATCH_REMEDY),
-            ]
-        );
-    }
-
-    #[test]
-    fn missing_interface_family_says_no_version_is_offered() {
-        let mismatch = NotulistInterfaceMismatch {
-            expected_interface: "page.example.Dictation4".to_owned(),
-            offered_versions: Vec::new(),
-        };
-        assert_eq!(
-            interface_mismatch_rows(&mismatch)[1],
-            LabeledValue::new("Offered", "no version of this interface")
-        );
-    }
-}

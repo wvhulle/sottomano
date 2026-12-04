@@ -42,9 +42,6 @@ tokio.workspace = true
 zbus.workspace = true
 libm = "0.2.16"
 
-[dev-dependencies]
-sottomano-system-readings = { path = "../system-readings", features = ["test-support"] }
-
 [features]
 default = ["hyprland", "libvirt-domains", "niri", "sway"]
 devtools = ["iced_exwlshell/debug"]

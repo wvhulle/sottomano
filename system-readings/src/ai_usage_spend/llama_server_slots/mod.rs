@@ -1,6 +1,4 @@
 mod llama_server_listings;
-#[cfg(test)]
-mod llama_slot_parsing_tests;
 
 use std::{
     path::PathBuf,

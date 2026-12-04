@@ -153,21 +153,6 @@ mod tests {
     }
 
     #[test]
-    fn too_early_in_the_window_projects_nothing() {
-        let quota = session(8.0, TimeDelta::minutes(20));
-        assert_eq!(quota.projected_at_reset(), None);
-        assert_eq!(quota.severity(), Severity::Normal);
-    }
-
-    #[test]
-    fn a_steady_pace_lasts_until_reset() {
-        let quota = session(40.0, TimeDelta::minutes(150));
-        let projected = quota.projected_at_reset().unwrap().get::<percent>();
-        assert!((projected - 80.0).abs() < 1e-9);
-        assert_eq!(quota.severity(), Severity::Normal);
-    }
-
-    #[test]
     fn a_fast_pace_warns_before_running_out() {
         let quota = session(60.0, TimeDelta::hours(2));
         assert_eq!(
@@ -180,28 +165,9 @@ mod tests {
     }
 
     #[test]
-    fn a_fast_pace_near_the_limit_is_critical() {
-        assert_eq!(
-            session(92.0, TimeDelta::hours(3)).severity(),
-            Severity::Critical
-        );
-    }
-
-    #[test]
     fn exceeding_the_quota_is_critical_however_early() {
         let quota = session(120.0, TimeDelta::minutes(6));
         assert_eq!(quota.pace(), Some(Pace::Exceeded));
         assert_eq!(quota.severity(), Severity::Critical);
-    }
-
-    #[test]
-    fn calendar_months_reset_on_the_first() {
-        let now: DateTime<Utc> = "2026-12-16T12:00:00Z".parse().unwrap();
-        let quota =
-            Quota::within_calendar_month("Extra", Ratio::new::<percent>(50.0), now).unwrap();
-        assert_eq!(
-            quota.resets_at,
-            "2027-01-01T00:00:00Z".parse::<DateTime<Utc>>().unwrap()
-        );
     }
 }

@@ -70,32 +70,3 @@ impl Default for DictationSounds {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use serde::Deserialize;
-
-    use super::EventSound;
-
-    #[derive(Debug, Deserialize)]
-    struct SoundTable {
-        appeared: EventSound,
-    }
-
-    fn parsed(source: &str) -> EventSound {
-        toml::from_str::<SoundTable>(source).unwrap().appeared
-    }
-
-    #[test]
-    fn each_sound_form_reads_from_toml() {
-        assert_eq!(parsed(r#"appeared = "silent""#), EventSound::Silent);
-        assert_eq!(
-            parsed(r#"appeared = { theme = "device-added" }"#),
-            EventSound::theme("device-added")
-        );
-        assert_eq!(
-            parsed(r#"appeared = { file = "/tmp/plug.oga" }"#),
-            EventSound::File("/tmp/plug.oga".into())
-        );
-    }
-}

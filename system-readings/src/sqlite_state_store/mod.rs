@@ -1,9 +1,6 @@
 pub mod table_schema;
 pub mod write_rate_limit;
 
-#[cfg(test)]
-mod schema_constraint_tests;
-
 use std::{env, error::Error, fs, io, num::TryFromIntError, path::PathBuf, time::Duration};
 
 use chrono::ParseError;

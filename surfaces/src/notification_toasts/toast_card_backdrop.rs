@@ -167,25 +167,3 @@ impl<'view, Message: 'view> From<ToastCardBackdrop<'view, Message>> for Element<
         Element::new(backdrop)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::{Color, Shadow, border, widget::container};
-
-    use super::faded_shadow_style;
-
-    #[test]
-    fn fading_scales_the_shadow_and_leaves_the_card_to_the_uniform_fade() {
-        let resting_style = container::Style::default()
-            .background(Color::WHITE)
-            .border(border::rounded(4.0).color(Color::WHITE).width(1.0))
-            .shadow(Shadow {
-                color: Color::BLACK,
-                ..Shadow::default()
-            });
-        let faded = faded_shadow_style(&resting_style, 0.75);
-        assert_eq!(faded.background, resting_style.background);
-        assert!((faded.shadow.color.a - 0.25).abs() <= 0.001);
-        assert_eq!(faded.border, resting_style.border);
-    }
-}

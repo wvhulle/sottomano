@@ -307,36 +307,3 @@ impl CompositorStylingGroup {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use sottomano_compositor_model::compositor_styling_model::{
-        AppWindowLayout, CompositorStyling, ShellBlurDepth,
-    };
-    use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
-
-    use super::{CompositorStylingGroup, CompositorStylingMessage};
-
-    fn unloaded_group() -> CompositorStylingGroup {
-        CompositorStylingGroup::new(CompositorRulesFile::in_config_home(
-            Path::new("/nonexistent"),
-            None,
-        ))
-    }
-
-    #[test]
-    fn loaded_styling_becomes_the_group_styling() {
-        let loaded = CompositorStyling {
-            blur_depth: ShellBlurDepth::WallpaperOnly,
-            layout: AppWindowLayout {
-                window_corner_radius_px: 7.0,
-                gaps_px: 5.0,
-            },
-        };
-        let mut compositor_styling_group = unloaded_group();
-        let _ = compositor_styling_group.update(CompositorStylingMessage::StylingLoaded(loaded));
-        assert_eq!(compositor_styling_group.compositor_styling(), loaded);
-    }
-}

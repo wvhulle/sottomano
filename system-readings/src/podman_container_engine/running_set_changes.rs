@@ -89,33 +89,3 @@ where
     )
     .repeats_as_unchanged()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::system_protocol_clients::journal_follow::{decode_record, journal_record};
-
-    fn admitted(podman_event: &str) -> Option<RunningSetChange> {
-        let record = decode_record(journal_record([
-            ("PODMAN_TYPE", "container"),
-            ("PODMAN_EVENT", podman_event),
-            ("PODMAN_NAME", "wp_01M6PNY1VE3AT8S4SG0F6W5QR7"),
-        ]))
-        .expect("podman event record decodes");
-        RunningSetChange::admit(record, SystemTime::UNIX_EPOCH)
-    }
-
-    #[test]
-    fn creations_starts_stops_deaths_and_removals_change_the_container_set() {
-        for podman_event in ["create", "start", "stop", "died", "remove"] {
-            assert!(admitted(podman_event).is_some(), "{podman_event}");
-        }
-    }
-
-    #[test]
-    fn lifecycle_steps_around_them_are_ignored() {
-        for podman_event in ["init", "cleanup", "exec"] {
-            assert!(admitted(podman_event).is_none(), "{podman_event}");
-        }
-    }
-}

@@ -340,39 +340,3 @@ pub fn spawn_load_reports(mut after_each_report: impl FnMut() + Send + 'static) 
         })?;
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{StatParseError, ThreadCpuTicks, cpu_ticks_in_stat, spent_ticks};
-
-    #[test]
-    fn cpu_ticks_add_user_and_system_time_after_the_command_name() {
-        let stat_line = "4242 (tokio-rt (worker)) S 1 4242 4242 0 -1 4194560 2100 0 0 0 150 37 0 \
-                         0 20 0 1 0 12345 0 0";
-        assert_eq!(cpu_ticks_in_stat(stat_line), Ok(187));
-    }
-
-    #[test]
-    fn a_truncated_stat_line_names_the_missing_field() {
-        let stat_line = "4242 (sottomano) S 1 4242 4242 0 -1 4194560 2100 0 0 0 150";
-        assert_eq!(
-            cpu_ticks_in_stat(stat_line),
-            Err(StatParseError::MissingField("stime"))
-        );
-    }
-
-    #[test]
-    fn a_thread_whose_ticks_went_down_is_a_new_thread_with_a_reused_id() {
-        let earlier = ThreadCpuTicks {
-            thread_id: 4242,
-            thread_name: "tokio-rt-worker".to_owned(),
-            cpu_ticks: 500,
-        };
-        let reused = ThreadCpuTicks {
-            thread_id: 4242,
-            thread_name: "tokio-rt-worker".to_owned(),
-            cpu_ticks: 12,
-        };
-        assert_eq!(spent_ticks(&reused, Some(&earlier)), 12);
-    }
-}

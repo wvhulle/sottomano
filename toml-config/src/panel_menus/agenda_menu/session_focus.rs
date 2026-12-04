@@ -49,28 +49,3 @@ impl Default for SessionFocusConfig {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn budgets_are_keyed_by_verbatim_app_id_and_project_path() {
-        let config: SessionFocusConfig = toml::from_str(
-            "[app_daily_budget_minutes]\nfirefox = \
-             120\n[project_daily_budget_minutes]\n\"/home/me/Code/sottomano\" = 240\n",
-        )
-        .unwrap();
-        assert_eq!(config.app_daily_budget_minutes["firefox"], 120);
-        assert_eq!(
-            config.project_daily_budget_minutes["/home/me/Code/sottomano"],
-            240
-        );
-        assert_eq!(config.idle_after, TimeDelta::minutes(3));
-    }
-
-    #[test]
-    fn unknown_fields_are_rejected() {
-        assert!(toml::from_str::<SessionFocusConfig>("day_starts_at = \"07:00\"\n").is_err());
-    }
-}

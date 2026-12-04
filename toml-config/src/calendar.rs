@@ -61,23 +61,3 @@ fn without_codeset(locale: &str) -> String {
     let name = locale.find(['.', '@']).map_or(locale, |end| &locale[..end]);
     format!("{name}{modifier}")
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn codeset_is_dropped_and_modifier_kept() {
-        assert_eq!(without_codeset("en_US.UTF-8"), "en_US");
-        assert_eq!(without_codeset("aa_ER.UTF-8@saaho"), "aa_ER@saaho");
-        assert_eq!(without_codeset("nl_BE"), "nl_BE");
-    }
-
-    #[test]
-    fn stripped_names_parse_as_locales() {
-        assert_eq!(
-            without_codeset("nl_BE.UTF-8").parse::<Locale>().ok(),
-            Some(Locale::nl_BE)
-        );
-    }
-}

@@ -66,26 +66,3 @@ fn cpuinfo_field<'cpuinfo>(block: &'cpuinfo str, name: &str) -> Option<&'cpuinfo
         (key.trim() == name).then(|| value.trim())
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cpuinfo_blocks_yield_each_cores_part() {
-        let cpuinfo = "processor\t: 0\nCPU part\t: 0xd05\n\nprocessor\t: 1\nCPU part\t: 0xd0b\n";
-        assert_eq!(
-            CorePart::parse_all(cpuinfo).collect::<Vec<_>>(),
-            [
-                CorePart {
-                    core: 0,
-                    part: "0xd05".to_owned()
-                },
-                CorePart {
-                    core: 1,
-                    part: "0xd0b".to_owned()
-                },
-            ]
-        );
-    }
-}

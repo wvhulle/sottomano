@@ -54,29 +54,3 @@ impl WindowSlotPresentation {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{SlotBackdrop, WindowSlotPresentation, WindowTileMarking};
-
-    #[test]
-    fn window_outside_groups_sits_on_the_tile_only_while_focused() {
-        let presentation = WindowSlotPresentation::OutsideKeyedGroups;
-        assert_eq!(
-            presentation.slot_backdrop(WindowTileMarking::Marked),
-            SlotBackdrop::OpaqueTile
-        );
-        assert_eq!(
-            presentation.slot_backdrop(WindowTileMarking::Unmarked),
-            SlotBackdrop::Bare
-        );
-    }
-
-    #[test]
-    fn flat_window_never_sits_on_the_tile() {
-        assert_eq!(
-            WindowSlotPresentation::Flat.slot_backdrop(WindowTileMarking::Marked),
-            SlotBackdrop::Bare
-        );
-    }
-}

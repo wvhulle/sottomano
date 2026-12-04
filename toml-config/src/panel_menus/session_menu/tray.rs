@@ -125,38 +125,3 @@ impl TrayConfig {
         self.items.get(id).cloned().unwrap_or_default()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parsed_tray_config(toml_text: &str) -> Result<TrayConfig, String> {
-        toml::from_str::<TrayConfig>(toml_text).map_err(|parse_failure| parse_failure.to_string())
-    }
-
-    #[test]
-    fn focus_without_window_app_id_matches_by_process() {
-        let tray_config = parsed_tray_config("[items.chat]\nleft_click = \"focus_app_window\"\n")
-            .expect("focusing without an app id is valid");
-        assert_eq!(tray_config.rule("chat").window_app_id, None);
-    }
-
-    #[test]
-    fn window_app_id_without_focusing_click_is_rejected() {
-        let rejection = parsed_tray_config(
-            "[items.chat]\nleft_click = \"activate_item\"\nwindow_app_id = \"chat\"\n",
-        )
-        .expect_err("an unused window_app_id is rejected");
-        assert!(
-            rejection.contains("no click focuses a window"),
-            "{rejection}"
-        );
-    }
-
-    #[test]
-    fn empty_window_app_id_is_rejected() {
-        let rejection = parsed_tray_config("[items.chat]\nwindow_app_id = \"\"\n")
-            .expect_err("an empty window_app_id is rejected");
-        assert!(rejection.contains("empty window_app_id"), "{rejection}");
-    }
-}

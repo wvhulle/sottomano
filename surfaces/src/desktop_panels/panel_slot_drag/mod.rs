@@ -65,9 +65,6 @@ pub fn window_arrival_on(drag: &DragView, workspace: u64) -> WindowArrival {
     }
 }
 
-#[cfg(test)]
-pub mod pager_drag_simulation;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowArrival {
     Awaited,

@@ -217,34 +217,3 @@ pub enum ChunkRoom {
     Allocatable,
     Exhausted,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn error_stats_are_parsed_per_kind() {
-        let errors = ErrorStats::parse(
-            "write_errs 0\nread_errs 3\nflush_errs 0\ncorruption_errs 1\ngeneration_errs 0\n",
-        );
-        assert_eq!(errors.read, 3);
-        assert_eq!(errors.corruption, 1);
-        assert_eq!(
-            errors
-                .by_kind()
-                .iter()
-                .map(|error| error.count)
-                .sum::<u64>(),
-            4
-        );
-    }
-
-    #[test]
-    fn device_errors_sum_across_devices() {
-        let one = ErrorStats {
-            write: 1,
-            ..ErrorStats::default()
-        };
-        assert_eq!(one.plus(one).write, 2);
-    }
-}

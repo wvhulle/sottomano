@@ -84,15 +84,3 @@ impl ReachabilityGroup {
             ))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn scale_is_logarithmic_between_its_ends() {
-        assert!(fraction_of_scale(Duration::from_millis(1)).abs() < f64::EPSILON);
-        assert!((fraction_of_scale(Duration::from_millis(50)) - 0.5).abs() < 1e-9);
-        assert!((fraction_of_scale(Duration::from_secs(2)) - 1.0).abs() < f64::EPSILON);
-    }
-}

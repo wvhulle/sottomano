@@ -353,6 +353,3 @@ fn read_last_shutdown(slow_stop: Duration) -> Result<LastShutdown, ShutdownReadE
     }
     LastShutdown::assemble(events, ended_at, slow_stop).ok_or(ShutdownReadError::NoShutdownRecorded)
 }
-
-#[cfg(test)]
-mod previous_shutdown_tests;

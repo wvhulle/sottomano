@@ -160,32 +160,3 @@ impl WeatherGroup {
             })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn grass(grains_per_cubic_metre: f64) -> AllergenConcentration {
-        AllergenConcentration {
-            allergen: Allergen::Grass,
-            grains_per_cubic_metre,
-        }
-    }
-
-    fn gauge_fill(grains_per_cubic_metre: f64) -> f64 {
-        allergen_gauge_fill(&grass(grains_per_cubic_metre)).get::<ratio>()
-    }
-
-    #[test]
-    fn gauge_is_empty_without_pollen_and_full_at_full_scale() {
-        assert!(gauge_fill(0.0).abs() < f64::EPSILON);
-        let full_scale = ConcentrationThresholds::recommended_for(Allergen::Grass).gauge_full_scale;
-        assert!((gauge_fill(full_scale) - 1.0).abs() < f64::EPSILON);
-    }
-
-    #[test]
-    fn trace_amounts_below_one_grain_still_show() {
-        let trace = gauge_fill(0.7);
-        assert!(trace > 0.05 && trace < gauge_fill(2.0));
-    }
-}

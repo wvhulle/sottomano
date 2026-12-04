@@ -243,6 +243,3 @@ fn clamped(origin: Point, size: Size, area: Rectangle, spacing: &ToastAnchorSpac
             .clamp(top, (area.y + area.height - size.height - gap).max(top)),
     )
 }
-
-#[cfg(test)]
-mod toast_anchor_geometry_tests;

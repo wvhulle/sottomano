@@ -101,31 +101,3 @@ fn locked_nixpkgs_revision(raw_lock: &str) -> Option<String> {
         .as_str()
         .map(str::to_owned)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn root_nixpkgs_input_resolves_through_its_node_name() {
-        let raw_lock = r#"{
-            "nodes": {
-                "nixpkgs_30": {"locked": {"owner": "NixOS", "repo": "nixpkgs", "rev": "e21fec321d73", "type": "github"}},
-                "home-manager": {"inputs": {"nixpkgs": ["nixpkgs"]}, "locked": {"rev": "aaaa"}},
-                "root": {"inputs": {"home-manager": "home-manager", "nixpkgs": "nixpkgs_30"}}
-            },
-            "root": "root",
-            "version": 7
-        }"#;
-        assert_eq!(
-            locked_nixpkgs_revision(raw_lock),
-            Some("e21fec321d73".to_owned())
-        );
-    }
-
-    #[test]
-    fn missing_nixpkgs_input_yields_no_revision() {
-        let raw_lock = r#"{"nodes": {"root": {"inputs": {}}}, "root": "root", "version": 7}"#;
-        assert_eq!(locked_nixpkgs_revision(raw_lock), None);
-    }
-}

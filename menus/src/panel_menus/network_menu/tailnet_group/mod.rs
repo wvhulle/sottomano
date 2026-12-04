@@ -55,8 +55,6 @@ mod own_node_indicator;
 mod policy_file_access;
 mod policy_file_indicator;
 mod tailnet_membership_indicator;
-#[cfg(test)]
-mod tailnet_switch_tests;
 
 use self::policy_file_access::PolicyFileAccess;
 

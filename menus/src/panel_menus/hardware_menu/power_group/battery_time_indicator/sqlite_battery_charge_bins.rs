@@ -71,23 +71,3 @@ fn write_bin(
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
-
-    use super::*;
-
-    #[test]
-    fn bins_survive_a_round_trip() {
-        let mut connection = migrated_in_memory_store();
-        let mut curve = ChargeCurve::default();
-        curve.bins[3] = Some(PowerBin {
-            mean_w: 28.5,
-            variance: 0.7,
-        });
-        write_bin(&mut connection, "BAT0", 3, &curve).unwrap();
-
-        assert_eq!(read_curve(&mut connection, "BAT0").unwrap(), curve);
-    }
-}

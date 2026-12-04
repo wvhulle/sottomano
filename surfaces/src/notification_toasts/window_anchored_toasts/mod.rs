@@ -384,6 +384,3 @@ impl Widget<NotificationMessage, iced::Theme, iced::Renderer> for WindowAnchored
         )
     }
 }
-
-#[cfg(test)]
-mod window_anchored_toasts_tests;

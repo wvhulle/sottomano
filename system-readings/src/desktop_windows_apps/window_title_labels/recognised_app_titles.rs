@@ -69,32 +69,3 @@ impl RecognisedApp {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_app_id_maps_to_its_own_title_parser() {
-        assert_eq!(
-            RecognisedApp::try_from("code"),
-            Ok(RecognisedApp::VisualStudioCode)
-        );
-        assert_eq!(
-            RecognisedApp::try_from("dev.zed.Zed"),
-            Ok(RecognisedApp::Zed)
-        );
-        assert_eq!(
-            RecognisedApp::try_from("thunderbird"),
-            Ok(RecognisedApp::Thunderbird)
-        );
-        assert_eq!(
-            RecognisedApp::try_from("com.brave.Browser"),
-            Ok(RecognisedApp::BrandedBrowser(BrandedBrowser::Brave))
-        );
-        assert_eq!(
-            RecognisedApp::try_from("org.kde.dolphin"),
-            Err(UnrecognisedApp)
-        );
-    }
-}

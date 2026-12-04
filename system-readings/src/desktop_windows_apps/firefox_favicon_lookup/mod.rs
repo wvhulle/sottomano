@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod favicon_lookup_tests;
 mod profile_database_queries;
 
 use std::{

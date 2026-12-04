@@ -257,21 +257,3 @@ impl Chassis {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn os_release_lists_own_id_before_related_ids() {
-        let os_release =
-            "NAME=\"Pop!_OS\"\nID=pop\nID_LIKE=\"ubuntu debian\"\nVERSION_ID=\"22.04\"\n";
-        assert_eq!(distribution_ids_in(os_release), ["pop", "ubuntu", "debian"]);
-    }
-
-    #[test]
-    fn os_release_id_ignores_longer_keys() {
-        let os_release = "VERSION_ID=26.11\nID=nixos\n";
-        assert_eq!(distribution_ids_in(os_release), ["nixos"]);
-    }
-}

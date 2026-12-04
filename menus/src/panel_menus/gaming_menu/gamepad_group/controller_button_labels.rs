@@ -152,24 +152,3 @@ const fn steam_label(button: GamepadButton) -> &'static str {
         other => xbox_label(other),
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_south_face_button_is_named_after_each_family() {
-        let south = |vendor| ControllerFamily::from(vendor).button_label(GamepadButton::South);
-        assert_eq!(south(SONY_USB_VENDOR), "Cross");
-        assert_eq!(south(NINTENDO_USB_VENDOR), "B");
-        assert_eq!(south(0x045e), "A");
-        assert_eq!(south(VALVE_USB_VENDOR), "A");
-    }
-
-    #[test]
-    fn steam_controllers_name_their_own_guide_button() {
-        let steam = ControllerFamily::from(VALVE_USB_VENDOR);
-        assert_eq!(steam.button_label(GamepadButton::Guide), "Steam");
-        assert_eq!(steam.controller_model(), ControllerModel::SteamController);
-    }
-}

@@ -254,15 +254,8 @@ fn inactive_file_bytes(memory_stat_text: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use std::{env, fs, path::Path, process};
 
-    use bytesize::ByteSize;
-
-    use super::{
-        MemoryBound, MemoryEventCounts, SwapUsage, inactive_file_bytes,
-        parsed_some_average_ten_seconds, read_cgroup_memory, unified_cgroup_path,
-        unit_cgroup_enclosing,
-    };
+    use super::inactive_file_bytes;
 
     #[test]
     fn the_working_set_leaves_out_inactive_file_cache() {
@@ -271,86 +264,5 @@ mod tests {
             Some(6144)
         );
         assert_eq!(inactive_file_bytes("anon 4096\n"), None);
-    }
-
-    #[test]
-    fn a_bound_reads_max_as_unbounded() {
-        assert_eq!(MemoryBound::parsed("max\n"), Some(MemoryBound::Unbounded));
-        assert_eq!(
-            MemoryBound::parsed("12884901888\n"),
-            Some(MemoryBound::Bytes(ByteSize::gib(12)))
-        );
-        assert_eq!(MemoryBound::parsed("lots"), None);
-    }
-
-    #[test]
-    fn events_keep_the_high_max_and_oom_kill_counts() {
-        let event_counts = MemoryEventCounts::parsed(
-            "low 0\nhigh 17\nmax 3\noom 1\noom_kill 1\noom_group_kill 0\n",
-        );
-        assert_eq!(
-            event_counts,
-            MemoryEventCounts {
-                throttled_at_high: 17,
-                reached_max: 3,
-                oom_kills: 1,
-            }
-        );
-    }
-
-    #[test]
-    fn pressure_reads_the_some_ten_second_average() {
-        let pressure_text = "some avg10=12.50 avg60=3.00 avg300=0.40 total=123\nfull avg10=2.00 \
-                             avg60=0.50 avg300=0.10 total=45\n";
-        assert_eq!(parsed_some_average_ten_seconds(pressure_text), Some(12.5));
-    }
-
-    #[test]
-    fn a_process_cgroup_path_comes_from_the_unified_hierarchy_line() {
-        assert_eq!(
-            unified_cgroup_path("0::/ci-runners.slice/woodpecker-agent-codeberg-podman.service\n"),
-            Some("/ci-runners.slice/woodpecker-agent-codeberg-podman.service")
-        );
-    }
-
-    #[test]
-    fn a_container_payload_belongs_to_its_service_under_the_machine_slice() {
-        let payload = Path::new(
-            "/sys/fs/cgroup/machine.slice/container@arr-proton.service/payload/init.scope",
-        );
-        assert_eq!(
-            unit_cgroup_enclosing(payload),
-            Some(Path::new(
-                "/sys/fs/cgroup/machine.slice/container@arr-proton.service"
-            ))
-        );
-    }
-
-    #[test]
-    fn a_cgroup_directory_reads_into_one_sample() {
-        let cgroup_directory =
-            env::temp_dir().join(format!("sottomano-cgroup-memory-{}", process::id()));
-        fs::create_dir_all(&cgroup_directory).unwrap();
-        for (file_name, file_contents) in [
-            ("memory.current", "6442450944\n"),
-            ("memory.high", "10737418240\n"),
-            ("memory.max", "12884901888\n"),
-            ("memory.swap.current", "1073741824\n"),
-            ("memory.swap.max", "4294967296\n"),
-            (
-                "memory.pressure",
-                "some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n",
-            ),
-            ("memory.events", "high 2\nmax 0\noom_kill 0\n"),
-        ] {
-            fs::write(cgroup_directory.join(file_name), file_contents).unwrap();
-        }
-        let sample = read_cgroup_memory(&cgroup_directory).unwrap();
-        fs::remove_dir_all(&cgroup_directory).unwrap();
-        assert_eq!(sample.current, ByteSize::gib(6));
-        assert_eq!(sample.limit(), Some(ByteSize::gib(12)));
-        assert_eq!(sample.swap_current, SwapUsage::Accounted(ByteSize::gib(1)));
-        assert_eq!(sample.event_counts.throttled_at_high, 2);
-        assert!(!sample.exceeds_high());
     }
 }

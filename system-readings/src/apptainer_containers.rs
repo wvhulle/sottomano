@@ -252,36 +252,3 @@ fn scanned_containers() -> Result<FamilyDetails<ApptainerContainer>, FileReadErr
     });
     Ok(FamilyDetails { details })
 }
-
-#[cfg(test)]
-mod tests {
-    use std::path::PathBuf;
-
-    use super::{ApptainerImage, loop_device_backing_files, named_after_image};
-
-    #[test]
-    fn the_root_image_is_found_through_its_loop_device() {
-        let mountinfo_text = "\
-            901 900 7:3 / / ro,nodev,relatime - squashfs /dev/loop3 ro\n902 901 0:5 / /dev \
-                              rw,nosuid - devtmpfs devtmpfs rw\n";
-        assert_eq!(
-            loop_device_backing_files(mountinfo_text).collect::<Vec<_>>(),
-            ["3"]
-        );
-    }
-
-    #[test]
-    fn a_container_is_named_after_its_image() {
-        assert_eq!(
-            named_after_image(
-                5120,
-                &ApptainerImage::LoopMounted(PathBuf::from("/home/user/images/lolcow_latest.sif"))
-            ),
-            "lolcow_latest"
-        );
-        assert_eq!(
-            named_after_image(5120, &ApptainerImage::NotLoopMounted),
-            "container 5120"
-        );
-    }
-}

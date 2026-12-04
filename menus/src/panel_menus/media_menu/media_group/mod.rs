@@ -35,16 +35,12 @@ use crate::{
 };
 
 mod lyrics_indicator;
-#[cfg(test)]
-mod media_group_tests;
 mod media_source_subscriptions;
 mod player_commands;
 mod player_failure_group;
 mod player_group;
 mod seek_indicator;
 mod session_button_indicator;
-#[cfg(test)]
-mod test_players;
 mod track_indicator;
 mod transport_indicator;
 

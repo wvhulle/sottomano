@@ -15,6 +15,3 @@ serde_json.workspace = true
 swayipc-types = "2.0.3"
 tokio = { workspace = true, features = ["io-util", "net"] }
 tracing.workspace = true
-
-[dev-dependencies]
-sottomano-compositor-model = { path = "../model", features = ["test-support"] }

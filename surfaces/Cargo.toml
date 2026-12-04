@@ -37,12 +37,7 @@ rusty-money.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 uom.workspace = true
-usvg.workspace = true
 zbus.workspace = true
-
-[dev-dependencies]
-sottomano-system-readings = { path = "../system-readings", features = ["test-support"] }
-iced_test.workspace = true
 
 [package.metadata.cargo-machete]
 ignored = ["icu_provider"]

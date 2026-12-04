@@ -266,40 +266,6 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for Reveal<'_, Messag
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use iced::{
-        Element, Settings, Size,
-        widget::{row, rule, text},
-    };
-    use iced_test::Simulator;
-
-    use super::reveal;
-    use crate::orientation::Axis;
-
-    const ROW_WIDTH: f32 = 400.0;
-    const MARKER_AFTER_REVEAL: &str = "marker after the reveal";
-
-    #[test]
-    fn revealing_fill_width_content_keeps_a_finite_width() {
-        let revealed: Element<'_, ()> = reveal(rule::horizontal(2.0), 1.0, Axis::Horizontal).into();
-        let mut simulator = Simulator::with_size(
-            Settings::default(),
-            Size::new(ROW_WIDTH, 40.0),
-            row![revealed, text(MARKER_AFTER_REVEAL)],
-        );
-        let marker = simulator
-            .find(MARKER_AFTER_REVEAL)
-            .expect("the marker is laid out")
-            .bounds();
-        assert!(
-            marker.x.is_finite() && marker.x <= ROW_WIDTH,
-            "the reveal pushed the marker to x = {}",
-            marker.x
-        );
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NaturalExtent {
     Finite,

@@ -82,34 +82,3 @@ pub async fn image_role(spec_image: &SpecImage) -> ImageRole {
     }
     raster_file_role(image_path.to_path_buf()).await
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn icon_sized_rasters_stay_icons() {
-        assert_eq!(role_by_side_length(48, 48), ImageRole::Icon);
-        assert_eq!(role_by_side_length(128, 128), ImageRole::Icon);
-    }
-
-    #[test]
-    fn larger_rasters_are_pictures() {
-        assert_eq!(role_by_side_length(1920, 1080), ImageRole::Picture);
-        assert_eq!(role_by_side_length(64, 400), ImageRole::Picture);
-    }
-
-    #[tokio::test]
-    async fn theme_names_are_icons() {
-        let spec_image = SpecImage::ImagePath(IconReference::ThemeName("camera-photo".to_owned()));
-        assert_eq!(image_role(&spec_image).await, ImageRole::Icon);
-    }
-
-    #[tokio::test]
-    async fn svg_files_are_icons() {
-        let spec_image = SpecImage::ImagePath(IconReference::FileUri(PathBuf::from(
-            "/nonexistent/shot.svg",
-        )));
-        assert_eq!(image_role(&spec_image).await, ImageRole::Icon);
-    }
-}

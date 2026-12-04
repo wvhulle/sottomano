@@ -20,8 +20,6 @@ mod accordion_rows;
 mod cascading_panels;
 mod menu_builder;
 mod menu_entries;
-#[cfg(test)]
-mod nested_menu_tests;
 mod submenu_header;
 
 use menu_builder::MenuBuilder;

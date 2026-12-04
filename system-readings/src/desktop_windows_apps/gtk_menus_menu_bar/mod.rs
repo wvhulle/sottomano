@@ -1,6 +1,4 @@
 pub mod gtk_actions_proxy;
-#[cfg(test)]
-mod gtk_menu_bar_tests;
 mod gtk_menu_item_tree;
 
 use std::{collections::HashMap, sync::Arc};

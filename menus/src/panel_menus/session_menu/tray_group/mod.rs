@@ -44,8 +44,6 @@ use crate::{
     panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
 
-#[cfg(test)]
-mod tray_group_tests;
 mod tray_item_indicator;
 
 use self::tray_item_indicator::unidentified_tray_icon_request;

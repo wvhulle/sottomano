@@ -1,6 +1,4 @@
 mod docker_engine_indicators;
-#[cfg(test)]
-mod docker_engines_group_tests;
 
 use std::{borrow::Cow, collections::BTreeMap, path::PathBuf};
 

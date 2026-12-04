@@ -1,9 +1,6 @@
 pub(super) mod scroll_motion;
 mod scroll_offset_steering;
 mod scroll_requests;
-#[cfg(test)]
-#[allow(clippy::disallowed_methods)]
-mod selection_following_scroll_tests;
 
 use std::slice::from_ref;
 

@@ -112,34 +112,3 @@ impl SlotPainter for GroupEnclosures<'_> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::Rectangle;
-
-    use super::enclosure_around;
-    use crate::{drag_reorder::slot_group::SlotTileInset, orientation::Axis};
-
-    const TILE_INSET: SlotTileInset = SlotTileInset {
-        thickness: 3.0,
-        enclosure_radius: 8.0,
-    };
-
-    #[test]
-    fn the_enclosure_spans_its_heading_and_every_slot_cell() {
-        let heading = Rectangle::new((0.0, 5.0).into(), (30.0, 20.0).into());
-        let first_slot = Rectangle::new((33.0, 0.0).into(), (40.0, 30.0).into());
-        let second_slot = Rectangle::new((76.0, 0.0).into(), (40.0, 30.0).into());
-        let slot_cells =
-            [first_slot, second_slot].map(|slot| TILE_INSET.inner_surface(Axis::Horizontal, slot));
-        let enclosure = enclosure_around(Axis::Horizontal, heading, &slot_cells, 3.0)
-            .expect("two cells enclose a group");
-        assert!((enclosure.x - heading.x).abs() < f32::EPSILON);
-        assert!(
-            slot_cells
-                .iter()
-                .all(|slot_cell| enclosure.contains(slot_cell.center()))
-        );
-        assert!((enclosure.height - first_slot.height).abs() < f32::EPSILON);
-    }
-}

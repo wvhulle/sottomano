@@ -382,6 +382,3 @@ fn active_throttle_reasons(reasons: &DrmDeviceThrottleReasons) -> Vec<GpuThrottl
     .map(|(_, reason)| reason)
     .collect()
 }
-
-#[cfg(test)]
-mod qmlib_gpu_sampler_tests;

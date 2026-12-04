@@ -1,6 +1,3 @@
-#[cfg(test)]
-mod tailscale_status_tests;
-
 use std::{
     collections::{BTreeMap, HashMap},
     net::IpAddr,

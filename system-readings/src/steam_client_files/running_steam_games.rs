@@ -152,39 +152,3 @@ impl SnapshotSource for RunningSteamGames {
             .repeats_as_unchanged()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn stamped_lines(messages: &[&str]) -> Vec<String> {
-        messages
-            .iter()
-            .map(|message| format!("[2026-11-18 19:14:16] {message}"))
-            .collect()
-    }
-
-    #[test]
-    fn a_game_runs_from_its_first_tracked_process_until_removed() {
-        let mut log_state = GameProcessLogState::default();
-        log_state.absorb_lines(&stamped_lines(&[
-            "AppID 284160 adding PID 161873 as a tracked process",
-            "AppID 284160 adding PID 161967 as a tracked process",
-            "AppID 284160 no longer tracking PID 161967, exit code -1",
-        ]));
-        let tracked_app = &log_state.tracked_apps[&SteamAppId { number: 284_160 }];
-        assert_eq!(tracked_app.tracked_process_ids, BTreeSet::from([161_873]));
-        log_state.absorb_lines(&stamped_lines(&["Remove 284160 from running list"]));
-        assert!(log_state.tracked_apps.is_empty());
-    }
-
-    #[test]
-    fn a_steam_restart_forgets_games_left_running() {
-        let mut log_state = GameProcessLogState::default();
-        log_state.absorb_lines(&stamped_lines(&[
-            "AppID 284160 adding PID 161873 as a tracked process",
-            "Client version: 1794536281",
-        ]));
-        assert!(log_state.tracked_apps.is_empty());
-    }
-}

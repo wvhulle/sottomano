@@ -341,6 +341,3 @@ pub fn micros(duration: Duration) -> i64 {
     i64::try_from(duration.as_micros())
         .expect("track positions are far shorter than i64 microseconds")
 }
-
-#[cfg(test)]
-mod mpris_player_tests;

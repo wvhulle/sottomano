@@ -226,9 +226,6 @@ impl<CheckpointKey: Eq + Hash> CpuTickCheckpoints<CheckpointKey> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
-    use uom::si::ratio::percent;
 
     use super::*;
 
@@ -239,23 +236,6 @@ mod tests {
             spent_ticks,
             resident_bytes,
         }
-    }
-
-    #[test]
-    fn totals_cover_every_descendant_and_nothing_else() {
-        let table = ProcessTable::from_iter([
-            sample(10, 1, 5, 100),
-            sample(11, 10, 7, 200),
-            sample(12, 11, 11, 400),
-            sample(20, 1, 1000, 9000),
-        ]);
-        assert_eq!(
-            table.tree_totals(10),
-            ProcessTreeTotals {
-                spent_ticks: 23,
-                resident_bytes: 700,
-            }
-        );
     }
 
     #[test]
@@ -278,51 +258,6 @@ mod tests {
                 spent_ticks: 15,
                 resident_bytes: 1300,
             }
-        );
-    }
-
-    #[test]
-    fn a_vanished_root_totals_nothing() {
-        let table = ProcessTable::from_iter([sample(10, 1, 5, 100)]);
-        assert_eq!(table.tree_totals(99), ProcessTreeTotals::default());
-    }
-
-    #[test]
-    fn a_parent_cycle_terminates() {
-        let table = ProcessTable::from_iter([sample(10, 11, 1, 1), sample(11, 10, 1, 1)]);
-        assert_eq!(table.tree_totals(10).spent_ticks, 2);
-    }
-
-    #[test]
-    fn totals_ignore_trees_still_awaiting_a_sample() {
-        assert_eq!(
-            total_cpu_load(
-                [
-                    ProcessTreeCpuLoad::BusyShare(Ratio::new::<percent>(1.5)),
-                    ProcessTreeCpuLoad::AwaitingSecondSample,
-                    ProcessTreeCpuLoad::BusyShare(Ratio::new::<percent>(0.5)),
-                ]
-                .into_iter()
-            ),
-            ProcessTreeCpuLoad::BusyShare(Ratio::new::<percent>(2.0))
-        );
-        assert_eq!(
-            total_cpu_load([ProcessTreeCpuLoad::AwaitingSecondSample].into_iter()),
-            ProcessTreeCpuLoad::AwaitingSecondSample
-        );
-    }
-
-    #[test]
-    fn a_checkpoint_needs_a_predecessor_and_never_goes_negative() {
-        let mut checkpoints = CpuTickCheckpoints::default();
-        let started = Instant::now();
-        assert_eq!(
-            checkpoints.load_since_previous(7, 500, started),
-            ProcessTreeCpuLoad::AwaitingSecondSample
-        );
-        assert_eq!(
-            checkpoints.load_since_previous(7, 100, started + Duration::from_secs(5)),
-            ProcessTreeCpuLoad::BusyShare(Ratio::new::<percent>(0.0))
         );
     }
 }

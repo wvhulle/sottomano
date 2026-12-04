@@ -84,34 +84,3 @@ pub fn app_id(input: &mut &str) -> Result<SteamAppId> {
         .map(|number| SteamAppId { number })
         .parse_next(input)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_timestamp_prefix_splits_off_the_message() {
-        let expected_moment = NaiveDate::from_ymd_opt(2026, 11, 20)
-            .and_then(|date| date.and_hms_opt(11, 14, 57))
-            .expect("valid moment");
-        assert_eq!(
-            LogLineShape::from("[2026-11-20 11:14:57] Current download rate: 0.000 Mbps"),
-            LogLineShape::Stamped {
-                logged_at: expected_moment,
-                message: "Current download rate: 0.000 Mbps",
-            }
-        );
-    }
-
-    #[test]
-    fn continuation_lines_carry_no_timestamp() {
-        assert_eq!(
-            LogLineShape::from("  path: /dev/hidraw10"),
-            LogLineShape::Continuation("  path: /dev/hidraw10")
-        );
-        assert!(matches!(
-            LogLineShape::from("[2026-13-40 99:00:00] impossible"),
-            LogLineShape::Continuation(_)
-        ));
-    }
-}

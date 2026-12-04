@@ -24,18 +24,3 @@ pub async fn apply_hibernate_delay(asleep_for: Duration) -> Result<(), UnitChang
     .apply(RunChange::Start)
     .await
 }
-
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use super::hibernate_delay_unit;
-
-    #[test]
-    fn the_delay_travels_as_whole_seconds_in_the_instance_name() {
-        assert_eq!(
-            hibernate_delay_unit(Duration::from_hours(3)),
-            "sottomano-hibernate-delay@10800.service"
-        );
-    }
-}

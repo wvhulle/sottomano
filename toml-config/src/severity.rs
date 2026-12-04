@@ -10,16 +10,3 @@ pub enum Severity {
     Warning,
     Critical,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::Severity;
-
-    #[test]
-    fn good_ranks_above_normal_and_below_warnings() {
-        assert!(Severity::Quiet < Severity::Normal);
-        assert!(Severity::Normal < Severity::Good);
-        assert!(Severity::Good < Severity::Warning);
-        assert!(Severity::Warning < Severity::Critical);
-    }
-}

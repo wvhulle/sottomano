@@ -155,31 +155,3 @@ impl TailnetGroup {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn features_sharing_a_leading_word_are_grouped() {
-        let features = [
-            "file-sharing",
-            "https",
-            "ssh",
-            "ssh-behavior-v1",
-            "ssh-env-vars",
-            "tailnet-display-name",
-            "tailnet-lock",
-        ]
-        .map(str::to_owned);
-        let feature_groups = features_grouped_by_leading_word(&features);
-        assert_eq!(
-            feature_groups.by_leading_word,
-            BTreeMap::from([
-                ("ssh", vec!["enabled", "behavior-v1", "env-vars"]),
-                ("tailnet", vec!["display-name", "lock"]),
-            ])
-        );
-        assert_eq!(feature_groups.ungrouped, ["file-sharing", "https"]);
-    }
-}

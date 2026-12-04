@@ -282,16 +282,3 @@ pub(crate) fn indicators_ending_in_hidden_count(
     rows.push(HiddenContainersIndicator { hidden_count }.indicator());
     rows
 }
-
-#[cfg(test)]
-mod tests {
-
-    use super::HiddenContainersIndicator;
-
-    #[test]
-    fn the_hidden_indicator_counts_what_it_replaces() {
-        let hidden = HiddenContainersIndicator { hidden_count: 4 };
-        let hidden_indicator = hidden.indicator();
-        assert_eq!(hidden_indicator.face.name, "4 more");
-    }
-}

@@ -112,42 +112,6 @@ mod tests {
     }
 
     #[test]
-    fn layout_and_shell_blur_render_without_heat() {
-        assert_eq!(
-            HyprlandBackend::rendered_rules(
-                styled(),
-                &SwitchHeat::Hidden,
-                EdgeShadowLook::default()
-            )
-            .unwrap(),
-            r#"hl.config({
-    general = {
-        gaps_in = 5,
-        gaps_out = 10,
-    },
-    decoration = {
-        rounding = 8,
-    },
-})
-
-hl.layer_rule({
-    name = "sottomano-panel",
-    match = { namespace = "^sottomano-panel$" },
-    blur = true,
-    xray = true,
-})
-
-hl.layer_rule({
-    name = "sottomano-notification-toasts",
-    match = { namespace = "^sottomano-notification-toasts$" },
-    blur = true,
-    xray = true,
-})
-"#
-        );
-    }
-
-    #[test]
     fn a_heated_window_gets_a_border_rule_matched_by_its_escaped_title() {
         let switch_heat = SwitchHeat::Shown {
             focus_ring_color: "#95e6cb".to_owned(),

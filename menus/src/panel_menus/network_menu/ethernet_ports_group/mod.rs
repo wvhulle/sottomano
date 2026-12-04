@@ -1,8 +1,6 @@
 use std::iter;
 
 use crate::group_indicators::indicator_group_content::IndicatorListing;
-#[cfg(test)]
-mod ethernet_ports_group_tests;
 mod port_address_indicator;
 mod port_connection_indicator;
 mod port_dns_indicator;

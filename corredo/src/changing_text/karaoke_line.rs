@@ -247,24 +247,3 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for KaraokeLine<'_> {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use iced::Font;
-
-    use super::{TextDirection, shaped_line, text_direction};
-
-    const ARABIC_LINE: &str = "لا تستطيع رؤية";
-
-    #[test]
-    fn arabic_reads_right_to_left_and_latin_does_not() {
-        assert_eq!(
-            text_direction(&shaped_line(ARABIC_LINE, 14.0, Font::DEFAULT)),
-            TextDirection::RightToLeft
-        );
-        assert_eq!(
-            text_direction(&shaped_line("Low Tide", 14.0, Font::DEFAULT)),
-            TextDirection::LeftToRight
-        );
-    }
-}

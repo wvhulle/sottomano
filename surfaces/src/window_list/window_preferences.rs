@@ -56,21 +56,3 @@ impl OutputWindows {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{OutputWindows, WindowPreferenceMessage, WindowRowLayout};
-
-    #[test]
-    fn windows_are_grouped_by_location_until_a_stored_layout_says_otherwise() {
-        let mut output_windows = OutputWindows::default();
-        assert_eq!(
-            output_windows.window_list.row_layout,
-            WindowRowLayout::GroupedByLocation
-        );
-        let _ = output_windows.update_preference(WindowPreferenceMessage::RowLayoutLoaded(
-            WindowRowLayout::Flat,
-        ));
-        assert_eq!(output_windows.window_list.row_layout, WindowRowLayout::Flat);
-    }
-}

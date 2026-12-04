@@ -16,9 +16,6 @@ use crate::{
     shell_message::{Message, OutputChange},
 };
 
-#[cfg(test)]
-mod monitor_surfaces_tests;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SurfaceRole {
     Panel,

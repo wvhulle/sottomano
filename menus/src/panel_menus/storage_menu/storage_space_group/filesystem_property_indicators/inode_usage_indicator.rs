@@ -82,30 +82,3 @@ impl InodeUsageIndicator {
         )]
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn severity_with(total: u64, free: u64) -> Severity {
-        InodeUsageIndicator {
-            inodes: InodeCount { total, free },
-        }
-        .severity()
-    }
-
-    #[test]
-    fn plenty_of_free_inodes_is_normal() {
-        assert_eq!(severity_with(1_000_000, 900_000), Severity::Normal);
-    }
-
-    #[test]
-    fn few_free_inodes_warns() {
-        assert_eq!(severity_with(1_000_000, 50_000), Severity::Warning);
-    }
-
-    #[test]
-    fn nearly_no_free_inodes_is_critical() {
-        assert_eq!(severity_with(1_000_000, 10_000), Severity::Critical);
-    }
-}

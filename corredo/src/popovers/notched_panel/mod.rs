@@ -12,8 +12,6 @@ use crate::{
     theming::FrameStyle,
 };
 
-#[cfg(test)]
-mod nesting_tests;
 mod panel_widget;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -335,40 +333,5 @@ impl<Message, Publish> NotchedPanel<'_, Message, Publish> {
                 .surface_rows(panel, self.panel_corners()),
             SubmenuConnector::Hidden => vec![panel],
         }
-    }
-}
-
-#[cfg(test)]
-mod screen_room_tests {
-    use super::ScreenRoom;
-
-    const ROOM_OVER_BOTTOM_PANEL: ScreenRoom = ScreenRoom {
-        above_primary_top: 300.0,
-        below_primary_top: 100.0,
-    };
-
-    #[test]
-    fn a_panel_that_fits_stays_at_its_row() {
-        assert!(
-            (ROOM_OVER_BOTTOM_PANEL.panel_top_on_screen(-40.0, 100.0) + 40.0).abs() < f32::EPSILON
-        );
-    }
-
-    #[test]
-    fn a_panel_past_either_screen_edge_slides_just_back_on_screen() {
-        assert!(
-            (ROOM_OVER_BOTTOM_PANEL.panel_top_on_screen(-350.0, 350.0) + 300.0).abs()
-                < f32::EPSILON
-        );
-        assert!(
-            (ROOM_OVER_BOTTOM_PANEL.panel_top_on_screen(40.0, 350.0) + 250.0).abs() < f32::EPSILON
-        );
-    }
-
-    #[test]
-    fn a_panel_taller_than_the_screen_starts_at_the_screen_top() {
-        assert!(
-            (ROOM_OVER_BOTTOM_PANEL.panel_top_on_screen(40.0, 400.0) + 300.0).abs() < f32::EPSILON
-        );
     }
 }

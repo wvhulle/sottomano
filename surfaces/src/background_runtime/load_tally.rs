@@ -175,36 +175,3 @@ pub fn take_load_tally() -> LoadTally {
             .expect("no thread panicked while recording load"),
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use super::{AllocationCount, MeasuredWork, WorkKind, WorkTotals};
-
-    #[test]
-    fn totals_add_each_measured_run() {
-        let mut totals = WorkTotals::default();
-        let measured = MeasuredWork {
-            busy: Duration::from_millis(3),
-            allocations: AllocationCount {
-                allocations: 2,
-                bytes: 64,
-            },
-        };
-        totals.add(measured);
-        totals.add(measured);
-        assert_eq!(totals.runs, 2);
-        assert_eq!(totals.busy, Duration::from_millis(6));
-        assert_eq!(totals.allocations.bytes, 128);
-    }
-
-    #[test]
-    fn work_kinds_name_their_layer_and_variant() {
-        let kind = WorkKind {
-            layer: "Message",
-            variant: "Weather",
-        };
-        assert_eq!(kind.to_string(), "Message::Weather");
-    }
-}

@@ -26,9 +26,6 @@ use crate::group_indicators::{
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
 
-#[cfg(test)]
-mod pause_blocker_tests;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BlockerCause {
     KernelSecretMemory,

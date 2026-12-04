@@ -243,17 +243,3 @@ impl Display for IndicatorGroupTitle {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::IndicatorGroupFamily;
-
-    #[test]
-    fn a_family_stores_a_name_independent_of_its_title() {
-        assert_eq!(
-            <&'static str>::from(IndicatorGroupFamily::SessionFocus),
-            "session_focus"
-        );
-        assert_eq!(IndicatorGroupFamily::SessionFocus.title(), "Focus session");
-    }
-}

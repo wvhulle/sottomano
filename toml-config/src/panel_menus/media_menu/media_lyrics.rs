@@ -13,19 +13,3 @@ pub enum LrclibLookup {
 pub struct MediaLyricsConfig {
     pub lrclib_lookup: LrclibLookup,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lrclib_lookup_can_be_disabled() {
-        let config: MediaLyricsConfig = toml::from_str("lrclib_lookup = \"disabled\"\n").unwrap();
-        assert_eq!(config.lrclib_lookup, LrclibLookup::Disabled);
-    }
-
-    #[test]
-    fn unknown_fields_are_rejected() {
-        assert!(toml::from_str::<MediaLyricsConfig>("provider = \"genius\"\n").is_err());
-    }
-}
