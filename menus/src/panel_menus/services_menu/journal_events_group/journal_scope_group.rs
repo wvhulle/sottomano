@@ -9,8 +9,11 @@ use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::systemd_units_journal::{
-    SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_kernel_errors::KernelEntry,
-    journal_oom_kills::OomKillEntry, journal_service_errors::ServiceErrorEntry,
+    SystemdUnitScope,
+    journal_coredumps::CoredumpEntry,
+    journal_kernel_errors::{RepeatedKernelMessage, live_kernel_occurrences},
+    journal_oom_kills::OomKillEntry,
+    journal_service_errors::ServiceErrorEntry,
 };
 use sottomano_toml_config::Config;
 
@@ -25,7 +28,7 @@ use crate::{
     panel_menus::services_menu::journal_events_group::{
         JournalEventsInteraction,
         coredump_indicator::{COREDUMP_LOG_GLYPH, coredump_log_indicator, live_coredumps},
-        kernel_error_indicator::{KERNEL_LOG_GLYPH, kernel_log_indicator, live_kernel_occurrences},
+        kernel_error_indicator::{KERNEL_LOG_GLYPH, kernel_log_indicator},
         oom_kill_indicator::{OOM_KILL_LOG_GLYPH, live_oom_kills, oom_kill_log_indicator},
         service_error_indicator::{
             SERVICE_ERRORS_GLYPH, live_service_errors, service_errors_indicator,
@@ -35,7 +38,7 @@ use crate::{
 
 pub struct JournalScopeGroup {
     pub(super) unit_scope: SystemdUnitScope,
-    pub(super) kernel: SubscribedSnapshot<Vec<KernelEntry>>,
+    pub(super) kernel: SubscribedSnapshot<Vec<RepeatedKernelMessage>>,
     pub(super) service_errors: SubscribedSnapshot<Vec<ServiceErrorEntry>>,
     pub(super) coredumps: SubscribedSnapshot<Vec<CoredumpEntry>>,
     pub(super) oom_kills: SubscribedSnapshot<Vec<OomKillEntry>>,

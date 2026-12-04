@@ -12,9 +12,8 @@ use sottomano_surfaces::{
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::{
-    system_protocol_clients::journal_follow::unexpired_events,
-    systemd_units_journal::journal_kernel_errors::{KernelEntry, KernelOccurrence},
+use sottomano_system_readings::systemd_units_journal::journal_kernel_errors::{
+    KernelOccurrence, live_kernel_occurrences,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -73,13 +72,6 @@ fn kernel_occurrence_table_row(kernel_occurrence: &KernelOccurrence) -> TableRec
         ],
     )
     .level(kernel_occurrence.severity)
-}
-
-pub(super) fn live_kernel_occurrences(
-    entries: &[KernelEntry],
-    now: SystemTime,
-) -> Vec<KernelOccurrence> {
-    KernelOccurrence::merged_oldest_first(unexpired_events(entries, now))
 }
 
 pub(super) fn kernel_log_state(occurrences: &[KernelOccurrence]) -> StatusLook {

@@ -1,24 +1,28 @@
 use std::{collections::HashMap, io, time::SystemTime};
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use serde::Deserialize;
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
     SnapshotDelivery, SnapshotSource,
-    system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
+    system_protocol_clients::journal_follow::{
+        EVENT_HORIZON, JournalEvent, JournalFollowError, journal_windows,
+    },
     systemd_units_journal::journal_record_fields::{JournalPriority, JournalTransport},
 };
 
-impl SnapshotSource for Vec<KernelEntry> {
+impl SnapshotSource for Vec<RepeatedKernelMessage> {
     type Error = JournalFollowError;
     type StreamInputs = ();
 
     const NAME: &'static str = "Kernel errors";
 
     fn delivery_stream(_key: ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        journal_windows::<KernelEntry>().map(SnapshotDelivery::live_push)
+        journal_windows::<KernelEntry>()
+            .map_ok(repeated_kernel_messages)
+            .map(SnapshotDelivery::live_push)
     }
 }
 
@@ -75,31 +79,100 @@ impl KernelOccurrence {
             .map(String::from)
             .to_vec()
     }
+}
 
-    #[must_use]
-    pub fn merged_oldest_first<'entries>(
-        entries: impl IntoIterator<Item = &'entries KernelEntry>,
-    ) -> Vec<Self> {
-        let mut by_message: HashMap<String, Self> = HashMap::new();
-        for entry in entries {
-            if let Some(occurrence) = by_message.get_mut(&entry.message) {
-                occurrence.count += 1;
-                occurrence.latest = occurrence.latest.max(entry.at);
-                occurrence.severity = occurrence.severity.max(entry.severity);
-            } else {
-                by_message.insert(
-                    entry.message.clone(),
-                    KernelOccurrence {
-                        latest: entry.at,
-                        message: entry.message.clone(),
-                        count: 1,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct LoggedSeverity {
+    at: SystemTime,
+    severity: Severity,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RepeatedKernelMessage {
+    message: String,
+    logged: Vec<LoggedSeverity>,
+}
+
+#[must_use]
+pub fn live_kernel_occurrences(
+    repeated_messages: &[RepeatedKernelMessage],
+    now: SystemTime,
+) -> Vec<KernelOccurrence> {
+    let mut occurrences: Vec<KernelOccurrence> = repeated_messages
+        .iter()
+        .filter_map(|repeated_message| {
+            let recent_repeats = || {
+                repeated_message
+                    .logged
+                    .iter()
+                    .filter(|logged| logged.at + EVENT_HORIZON > now)
+            };
+            let latest = recent_repeats().map(|logged| logged.at).max()?;
+            Some(KernelOccurrence {
+                latest,
+                message: repeated_message.message.clone(),
+                count: recent_repeats().count(),
+                severity: recent_repeats()
+                    .map(|logged| logged.severity)
+                    .fold(Severity::Normal, Ord::max),
+            })
+        })
+        .collect();
+    occurrences.sort_by_key(|occurrence| occurrence.latest);
+    occurrences
+}
+
+fn repeated_kernel_messages(entries: Vec<KernelEntry>) -> Vec<RepeatedKernelMessage> {
+    entries
+        .into_iter()
+        .fold(
+            HashMap::<String, Vec<LoggedSeverity>>::new(),
+            |mut logged_by_message, entry| {
+                logged_by_message
+                    .entry(entry.message)
+                    .or_default()
+                    .push(LoggedSeverity {
+                        at: entry.at,
                         severity: entry.severity,
-                    },
-                );
-            }
+                    });
+                logged_by_message
+            },
+        )
+        .into_iter()
+        .map(|(message, logged)| RepeatedKernelMessage { message, logged })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    fn kernel_entry(message: &str, logged_after: Duration, severity: Severity) -> KernelEntry {
+        KernelEntry {
+            at: SystemTime::UNIX_EPOCH + logged_after,
+            message: message.to_owned(),
+            severity,
         }
-        let mut occurrences: Vec<_> = by_message.into_values().collect();
-        occurrences.sort_by_key(|occurrence| occurrence.latest);
-        occurrences
+    }
+
+    #[test]
+    fn an_expired_repeat_leaves_the_count_and_severity_of_its_message() {
+        let repeated_messages = repeated_kernel_messages(vec![
+            kernel_entry("martian source", Duration::from_secs(0), Severity::Critical),
+            kernel_entry("martian source", Duration::from_mins(10), Severity::Warning),
+            kernel_entry("martian source", Duration::from_mins(20), Severity::Warning),
+        ]);
+        let after_first_expired = SystemTime::UNIX_EPOCH + EVENT_HORIZON + Duration::from_mins(5);
+        let occurrences = live_kernel_occurrences(&repeated_messages, after_first_expired);
+        assert_eq!(occurrences.len(), 1);
+        let occurrence = &occurrences[0];
+        assert_eq!(occurrence.count, 2);
+        assert_eq!(occurrence.severity, Severity::Warning);
+        assert_eq!(
+            occurrence.latest,
+            SystemTime::UNIX_EPOCH + Duration::from_mins(20)
+        );
     }
 }

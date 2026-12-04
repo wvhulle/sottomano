@@ -13,8 +13,9 @@ use sottomano_surfaces::background_runtime::{
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource,
     systemd_units_journal::{
-        SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_kernel_errors::KernelEntry,
-        journal_oom_kills::OomKillEntry, journal_service_errors::ServiceErrorEntry,
+        SystemdUnitScope, journal_coredumps::CoredumpEntry,
+        journal_kernel_errors::RepeatedKernelMessage, journal_oom_kills::OomKillEntry,
+        journal_service_errors::ServiceErrorEntry,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -72,7 +73,7 @@ impl Default for JournalEventsGroup {
 
 #[derive(Debug)]
 pub enum JournalEventsMessage {
-    Kernel(SnapshotDelivery<Vec<KernelEntry>>),
+    Kernel(SnapshotDelivery<Vec<RepeatedKernelMessage>>),
     ServiceErrors(SnapshotDelivery<Vec<ServiceErrorEntry>>),
     Coredumps(SnapshotDelivery<Vec<CoredumpEntry>>),
     OomKills(SnapshotDelivery<Vec<OomKillEntry>>),
@@ -150,7 +151,8 @@ impl JournalEventsGroup {
 
     pub fn subscription() -> Subscription<JournalEventsMessage> {
         Subscription::batch([
-            snapshot_subscription::<Vec<KernelEntry>>(()).map(JournalEventsMessage::Kernel),
+            snapshot_subscription::<Vec<RepeatedKernelMessage>>(())
+                .map(JournalEventsMessage::Kernel),
             snapshot_subscription::<Vec<ServiceErrorEntry>>(())
                 .map(JournalEventsMessage::ServiceErrors),
             snapshot_subscription::<Vec<CoredumpEntry>>(()).map(JournalEventsMessage::Coredumps),
