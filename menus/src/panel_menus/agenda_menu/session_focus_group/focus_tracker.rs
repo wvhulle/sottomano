@@ -100,7 +100,11 @@ impl FocusTracker {
                 self.ledger.load_history(loaded, config);
                 Vec::new()
             }
-            TrackerMessage::Signal(signal) => self.ledger.fold(signal, now, config),
+            TrackerMessage::Signal(signal) => {
+                let span_writes = self.ledger.fold(signal, now, config);
+                self.ledger.forget_ended_before(now - LOADED_HISTORY);
+                span_writes
+            }
         };
         stream::iter(span_writes).for_each(sqlite_focus_spans::record)
     }

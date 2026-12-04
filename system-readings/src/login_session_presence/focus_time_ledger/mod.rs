@@ -127,6 +127,13 @@ impl FocusLedger {
         span_writes
     }
 
+    pub fn forget_ended_before(&mut self, cutoff: DateTime<Utc>) {
+        self.finished_window_focus_spans
+            .retain(|span| span.ended_at >= cutoff);
+        self.finished_presence_spans
+            .retain(|span| span.ended_at >= cutoff);
+    }
+
     #[must_use]
     pub fn project_shown_in(&self, window: u64) -> Option<&Path> {
         self.focused_window_span()
@@ -145,7 +152,7 @@ mod tests {
     use chrono::TimeDelta;
 
     use super::{
-        test_steps::{at, config, focused_in, whole_day},
+        test_steps::{at, config, focused_in, no_window_focused, whole_day},
         *,
     };
 
@@ -176,6 +183,25 @@ mod tests {
                 .accounted(&config)
                 .switches_within(whole_day(), at(20)),
             1
+        );
+    }
+
+    #[test]
+    fn forgetting_keeps_only_spans_that_end_after_the_cutoff() {
+        let config = config();
+        let mut ledger = FocusLedger::started_at(at(0));
+        ledger.fold(focused_in(1, "kitty", None), at(0), &config);
+        ledger.fold(focused_in(2, "firefox", None), at(10), &config);
+        ledger.fold(focused_in(1, "kitty", None), at(20), &config);
+        ledger.fold(no_window_focused(), at(30), &config);
+        ledger.forget_ended_before(at(15));
+        assert_eq!(
+            ledger
+                .finished_window_focus_spans
+                .iter()
+                .map(|span| span.window)
+                .collect::<Vec<_>>(),
+            [2, 1]
         );
     }
 }
