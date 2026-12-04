@@ -19,6 +19,7 @@ pub enum SingletonFlag {
     WindowTitlesCapped,
     SwitchHeatBorders,
     StandbyOnExternalPower,
+    EmptyMenuGroupsShown,
 }
 
 impl SingletonFlag {
@@ -36,6 +37,7 @@ impl SingletonFlag {
             Self::WindowTitlesCapped => "window_titles_capped",
             Self::SwitchHeatBorders => "switch_heat_shown",
             Self::StandbyOnExternalPower => "standby_on_external_power",
+            Self::EmptyMenuGroupsShown => "empty_menu_groups_shown",
         }
     }
 
@@ -77,6 +79,9 @@ impl SingletonFlag {
             Self::StandbyOnExternalPower => shell_settings::table
                 .select(shell_settings::standby_on_external_power)
                 .first(connection),
+            Self::EmptyMenuGroupsShown => appearance_settings::table
+                .select(appearance_settings::empty_menu_groups_shown)
+                .first(connection),
         }
     }
 
@@ -117,6 +122,9 @@ impl SingletonFlag {
                 .execute(connection),
             Self::StandbyOnExternalPower => diesel::update(shell_settings::table)
                 .set(shell_settings::standby_on_external_power.eq(stored_value))
+                .execute(connection),
+            Self::EmptyMenuGroupsShown => diesel::update(appearance_settings::table)
+                .set(appearance_settings::empty_menu_groups_shown.eq(stored_value))
                 .execute(connection),
         }
     }
@@ -173,7 +181,7 @@ mod tests {
         },
     };
 
-    const ALL_FLAGS: [SingletonFlag; 12] = [
+    const ALL_FLAGS: [SingletonFlag; 13] = [
         SingletonFlag::NotificationSound,
         SingletonFlag::WindowMenuBarUse,
         SingletonFlag::WindowMenuBarInline,
@@ -186,6 +194,7 @@ mod tests {
         SingletonFlag::WindowTitlesCapped,
         SingletonFlag::SwitchHeatBorders,
         SingletonFlag::StandbyOnExternalPower,
+        SingletonFlag::EmptyMenuGroupsShown,
     ];
 
     #[test]

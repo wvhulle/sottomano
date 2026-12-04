@@ -17,6 +17,7 @@ use crate::{
         GroupEvent, IndicatorGroupContent, IndicatorListing,
     },
     group_menus::{
+        group_menu_presentation::EmptyGroupListing,
         group_menu_state::{AlertPromotion, GroupMenuPin},
         menu_rows::{
             group_menu_entries::{
@@ -47,8 +48,15 @@ impl<'view> GroupMenuView<'view> {
             .into_iter()
             .filter(|member| {
                 let group_entry = GroupMenuPin::Group(member.group_identity.clone());
-                group_menus.panel_pin(messenger.topic, group_entry, AlertPromotion::Unpromoted)
-                    == PanelPinOrigin::Unpinned
+                let pinned_elsewhere = group_menus.panel_pin(
+                    messenger.topic,
+                    group_entry,
+                    AlertPromotion::Unpromoted,
+                ) != PanelPinOrigin::Unpinned;
+                let left_out_as_empty = group_menus.empty_group_listing
+                    == EmptyGroupListing::Hidden
+                    && matches!(&member.listing, IndicatorListing::Listed(listed) if listed.is_empty());
+                !pinned_elsewhere && !left_out_as_empty
             })
             .map(IndicatorGroupContent::menu_entry)
             .collect();

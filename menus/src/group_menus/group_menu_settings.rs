@@ -11,7 +11,10 @@ use crate::{
         indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         toggle_control::{IconToggle, SwitchPresses},
     },
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuState},
+    group_menus::{
+        group_menu_presentation::EmptyGroupListing,
+        group_menu_state::{GroupMenuMessage, GroupMenuState},
+    },
 };
 
 fn accordion_layout_toggle(presentation: NestedMenuPresentation) -> IconToggle {
@@ -62,6 +65,18 @@ fn submenu_connector_toggle(presentation: NestedMenuPresentation) -> IconToggle 
     )
 }
 
+fn empty_groups_toggle(empty_group_listing: EmptyGroupListing) -> IconToggle {
+    IconToggle::new(
+        "Show empty groups",
+        Phosphor::Empty(Weight::Regular),
+        empty_group_listing,
+        SwitchPresses {
+            turning_on: "list groups that have nothing in them",
+            turning_off: "leave out groups that have nothing in them",
+        },
+    )
+}
+
 impl GroupMenuState {
     #[must_use]
     pub fn settings_content<'view>(
@@ -106,6 +121,10 @@ impl GroupMenuState {
                             GroupMenuMessage::SwitchPresentation(
                                 presentation.with_submenu_connector_toggled(),
                             ),
+                        ),
+                        GroupIndicator::toggle(
+                            empty_groups_toggle(self.empty_group_listing),
+                            GroupMenuMessage::ToggleEmptyGroupListing,
                         ),
                     ])
                     .chain(accordion_only_indicator)

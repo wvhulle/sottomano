@@ -23,6 +23,7 @@ diesel::table! {
         edge_shadow_shown -> Integer,
         edge_shadow_opacity -> Float,
         edge_shadow_reach_px -> Float,
+        empty_menu_groups_shown -> Integer,
     }
 }
 

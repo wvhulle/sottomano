@@ -319,7 +319,8 @@ pub(crate) fn gestured_menu_row<'view, Message: Clone + 'view>(
     };
     let engagement = match emphasis {
         MenuRowEmphasis::Selected | MenuRowEmphasis::Opened => Engagement::Engaged,
-        MenuRowEmphasis::Plain | MenuRowEmphasis::Unavailable => pointed_engagement,
+        MenuRowEmphasis::Plain => pointed_engagement,
+        MenuRowEmphasis::Unavailable => Engagement::AtRest,
     };
     let drawn = Element::new(PointerTrackedRow {
         body: drawn_menu_row(metrics, content, look, press, engagement),

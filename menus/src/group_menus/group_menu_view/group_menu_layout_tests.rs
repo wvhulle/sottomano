@@ -186,6 +186,65 @@ fn a_group_without_indicators_leaves_the_menu() {
     assert_eq!(menu.open_group_menu().families.len(), 1);
 }
 
+fn shown_group_titles(group_menus: &GroupMenuState) -> [bool; 2] {
+    let bench = MenuTestBench::default();
+    let expansion = IndicatorGroupExpansion::default();
+    let group_with_listing = |family: IndicatorGroupFamily, listing| {
+        IndicatorGroupContent::expandable(
+            family,
+            GroupIndicator::glyph_only(family.title(), IconGlyph::default()),
+            &expansion,
+            ClockInteraction::Expansion,
+            listing,
+        )
+    };
+    let groups = [
+        group_with_listing(
+            IndicatorGroupFamily::Gpu,
+            IndicatorListing::Listed(Vec::new()),
+        ),
+        group_with_listing(
+            IndicatorGroupFamily::Compute,
+            IndicatorListing::Listed(Vec::from([named_test_indicator("Smoke item")])),
+        ),
+    ];
+    let surfaces = GroupMenuView::new(GroupMenuTopic::Hardware, group_menus, groups)
+        .bench_surfaces(
+            &bench,
+            CascadeOrientation {
+                direction: CascadeDirection::Rightward,
+                growth: PopupGrowth::Downward,
+            },
+        );
+    let mut primary = Simulator::with_size(
+        Settings::default(),
+        Size::new(1200.0, 800.0),
+        surfaces.primary,
+    );
+    [IndicatorGroupFamily::Gpu, IndicatorGroupFamily::Compute].map(|family| {
+        match primary.find(family.title()) {
+            Err(iced_test::Error::SelectorNotFound { .. }) => false,
+            found => {
+                found.unwrap();
+                true
+            }
+        }
+    })
+}
+
+#[test]
+fn empty_groups_stay_out_of_the_menu_by_default() {
+    let group_menus = opened_menu_state(every_presentation()[0]);
+    assert_eq!(shown_group_titles(&group_menus), [false, true]);
+}
+
+#[test]
+fn showing_empty_groups_lists_them_in_the_menu() {
+    let mut group_menus = opened_menu_state(every_presentation()[0]);
+    let _ = group_menus.update(GroupMenuMessage::ToggleEmptyGroupListing);
+    assert_eq!(shown_group_titles(&group_menus), [true, true]);
+}
+
 #[test]
 fn a_headline_indicator_is_not_listed_among_the_group_indicators() {
     let group_menus = opened_menu_state(every_presentation()[0]);

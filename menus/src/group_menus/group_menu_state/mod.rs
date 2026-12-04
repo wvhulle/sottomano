@@ -7,7 +7,7 @@ use std::{
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation};
 use iced::Task;
 use sottomano_surfaces::{
-    background_runtime::background_work::logged_failure_task,
+    background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
     hover_cards::{IndicatorKey, PanelPinOrigin},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     shell_theme::shell_layer_appearance::ShellLayer,
@@ -24,6 +24,7 @@ use crate::{
     },
     group_menus::{
         group_menu_inspection::GroupMenuInspection,
+        group_menu_presentation::EmptyGroupListing,
         group_source_demand::{GroupSourceDemand, GroupSurface},
         sqlite_group_menu_presentation, sqlite_panel_pins,
         sqlite_panel_pins::{PinChange, StoredGroupInstance, StoredGroupMenuPin},
@@ -91,6 +92,8 @@ pub enum GroupMenuMessage {
     Appearance(AppearanceMessage),
     PresentationLoaded(NestedMenuPresentation),
     SwitchPresentation(NestedMenuPresentation),
+    EmptyGroupListingLoaded(EmptyGroupListing),
+    ToggleEmptyGroupListing,
     Closed,
 }
 
@@ -116,6 +119,7 @@ pub struct GroupMenuState {
     pub layer: LayerAppearanceControls,
     pub(crate) settings_expansion: IndicatorGroupExpansion,
     pub presentation: NestedMenuPresentation,
+    pub empty_group_listing: EmptyGroupListing,
     pinned: BTreeSet<StoredGroupMenuPin>,
     pub inspection: GroupMenuInspection,
     recently_open_menus: Vec<RecentlyOpenMenu>,
@@ -129,6 +133,7 @@ impl Default for GroupMenuState {
             layer: LayerAppearanceControls::new(ShellLayer::Menus),
             settings_expansion: IndicatorGroupExpansion::default(),
             presentation: NestedMenuPresentation::default(),
+            empty_group_listing: EmptyGroupListing::default(),
             pinned: BTreeSet::new(),
             inspection: GroupMenuInspection::default(),
             recently_open_menus: Vec::new(),
@@ -146,6 +151,10 @@ impl GroupMenuState {
             Task::perform(
                 sqlite_group_menu_presentation::load(),
                 GroupMenuMessage::PresentationLoaded,
+            ),
+            Task::perform(
+                sqlite_singleton_flag::load(EmptyGroupListing::default()),
+                GroupMenuMessage::EmptyGroupListingLoaded,
             ),
         ])
     }
@@ -331,6 +340,17 @@ impl GroupMenuState {
                 logged_failure_task(
                     "group menu presentation: save".to_owned(),
                     sqlite_group_menu_presentation::save(presentation),
+                )
+            }
+            GroupMenuMessage::EmptyGroupListingLoaded(empty_group_listing) => {
+                self.empty_group_listing = empty_group_listing;
+                Task::none()
+            }
+            GroupMenuMessage::ToggleEmptyGroupListing => {
+                self.empty_group_listing = self.empty_group_listing.toggled();
+                logged_failure_task(
+                    "group menu empty groups: save".to_owned(),
+                    sqlite_singleton_flag::save(self.empty_group_listing),
                 )
             }
             GroupMenuMessage::InspectRow { menu, indicator } => {

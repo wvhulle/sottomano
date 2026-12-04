@@ -1,0 +1,1 @@
+ALTER TABLE appearance_settings DROP COLUMN empty_menu_groups_shown;
