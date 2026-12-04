@@ -43,7 +43,7 @@ fn playback_state(media: &Media) -> IndicatorState {
     if media.status == Status::Playing {
         IndicatorState {
             activity: Activity::On,
-            severity: Severity::Normal,
+            severity: Severity::Good,
         }
     } else {
         IndicatorState {
@@ -181,5 +181,20 @@ mod tests {
             IndicatorIcon::IconGlyph { glyph, .. }
                 if glyph == IconGlyph::from(Phosphor::MusicNotes(Weight::Regular))
         ));
+    }
+
+    #[test]
+    fn playing_media_is_good_and_paused_media_is_off() {
+        assert_eq!(
+            playback_state(&titled_player("Playing player", Status::Playing)),
+            IndicatorState {
+                activity: Activity::On,
+                severity: Severity::Good,
+            }
+        );
+        assert_eq!(
+            playback_state(&titled_player("Paused player", Status::Paused)).activity,
+            Activity::Off
+        );
     }
 }

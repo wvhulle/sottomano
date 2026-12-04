@@ -20,7 +20,7 @@ pub(super) fn download_rate_indicator(
             Phosphor::DownloadSimple(Weight::Regular).into(),
             IndicatorState {
                 activity: Activity::On,
-                severity: Severity::Normal,
+                severity: Severity::Good,
             },
         )
         .with_label(ReadoutLabel::Labeled(
