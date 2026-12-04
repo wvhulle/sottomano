@@ -155,12 +155,25 @@ impl DesktopShell {
         let Some(output) = self.surfaces.get(&surface).map(|host| host.output.clone()) else {
             return Task::none();
         };
-        if pointing == PointerPresence::PointedAt
-            && self.hover_card.hover_effect(&target, &output) == HoverEffect::SwitchesMenu
-            && let Some(PopupPlacement { parent, .. }) =
-                self.popup_placement(surface, position, &target)
-        {
-            self.open_menu_until_dismissed(&parent, target);
+        if pointing == PointerPresence::NotPointedAt {
+            return self
+                .hover_card
+                .update(HoverCardMessage::Exit { target }, self.clock.instant)
+                .map_or_else(Task::none, hide_popup_at);
+        }
+        let Some(PopupPlacement { parent, .. }) = self.popup_placement(surface, position, &target)
+        else {
+            return Task::none();
+        };
+        match self.hover_card.hover_effect(&target, &output) {
+            HoverEffect::SwitchesMenu => self.open_menu_until_dismissed(&parent, target),
+            HoverEffect::KeepsMenu => {
+                if self.hover_card.menu.target() != Some(&target)
+                    && self.described_hover_card(&target).is_some()
+                {
+                    self.open_popup(PopupKind::Tooltip, &parent, target);
+                }
+            }
         }
         Task::none()
     }

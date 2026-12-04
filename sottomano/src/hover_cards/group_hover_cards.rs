@@ -3,7 +3,7 @@ use sottomano_menus::group_indicators::group_indicator::{
 };
 use sottomano_surfaces::{
     hover_cards::{
-        CardHeader, HoverTarget, PressAction,
+        CardHeader, HoverTarget, MouseGesture, PressAction,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},
     },
     window_list::{OutputWindows, WindowTarget},
@@ -116,10 +116,15 @@ impl DesktopShell {
             )
             .into_iter()
             .collect(),
+            HoverTarget::GroupMenu(topic) => Section::press_actions(vec![PressAction::new(
+                MouseGesture::LeftClick,
+                format!("open the {} menu", topic.title().to_lowercase()),
+            )])
+            .into_iter()
+            .collect(),
             HoverTarget::Indicator(_)
             | HoverTarget::PinnedOnPanel(_)
             | HoverTarget::GroupHeadline(_)
-            | HoverTarget::GroupMenu(_)
             | HoverTarget::WindowTopMenu(_) => Vec::new(),
         }
     }

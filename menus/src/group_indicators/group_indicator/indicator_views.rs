@@ -49,7 +49,7 @@ impl<'view> GroupIndicator<'view> {
         hoverable(
             NestedMenuOpenTrigger::Hover,
             panel_button(
-                |engagement| self.placed_view(config, clock, engagement),
+                |_| self.placed_view(config, clock),
                 panel_edge(panel_position),
             )
             .into(),
@@ -159,17 +159,15 @@ impl<'view> GroupIndicator<'view> {
         &self,
         config: &Config,
         clock: Clock,
-        engagement: Engagement,
     ) -> Element<'view, GroupEvent> {
-        let look_face = self.look_face(engagement);
         let content = match &self.value {
             RowValueControl::IndicatorReadout(readout) => {
-                self.with_switch_indicator(config, indicator_drawing(config, &look_face, readout))
+                self.with_switch_indicator(config, indicator_drawing(config, &self.face, readout))
             }
             RowValueControl::Slider { draw, .. } => draw(clock, IndicatorPlacement::Panel),
             RowValueControl::Drawn(draw) => {
                 let composed_row =
-                    Row::with_children(face_icon(config, &look_face).into_iter().chain([draw()]))
+                    Row::with_children(face_icon(config, &self.face).into_iter().chain([draw()]))
                         .spacing(config.theme.spacing.item_gap)
                         .align_y(Alignment::Center)
                         .into();
