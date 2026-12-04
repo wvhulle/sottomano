@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -43,15 +43,15 @@ pub fn claude_ccusage_periods_indicator(
 ) -> GroupIndicator<'_> {
     let quota_windows = periods.quotas(clock.utc());
     let state = StatusLook {
-        activity: Activity::On,
         severity: Quota::worst_severity(&quota_windows)
             .unwrap_or_else(|| level_from_cost(&periods.recent.today.usage.cost)),
+        ..StatusLook::default()
     };
     GroupIndicator::glyph_only(
         ClaudeCcusagePeriods::NAME,
         Phosphor::CalendarDots(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(format!(
             "{} today",

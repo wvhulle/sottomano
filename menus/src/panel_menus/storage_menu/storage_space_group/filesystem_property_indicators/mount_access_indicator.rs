@@ -4,12 +4,10 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::mounted_filesystem_usage::{
     FilesystemUsage, MountAccess,
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -29,20 +27,13 @@ fn access_text(access: MountAccess) -> &'static str {
 
 impl<'view> MountAccessIndicator<'view> {
     pub(super) fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            "Mount",
-            Phosphor::HardDrive(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(access_text(self.usage.access).to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Mount", Phosphor::HardDrive(Weight::Regular).into())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(access_text(self.usage.access).to_owned()),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

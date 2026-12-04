@@ -1,8 +1,4 @@
-use sottomano_surfaces::shell_theme::{
-    engaged_looks::glyph_looks,
-    status_look::{Activity, StatusLook},
-};
-use sottomano_toml_config::severity::Severity;
+use sottomano_surfaces::shell_theme::{engaged_looks::glyph_looks, status_look::StatusLook};
 pub mod inline_top_menus;
 pub mod menu_bar_switch;
 pub mod top_menu_glyphs;
@@ -383,10 +379,7 @@ impl WindowMenuBar {
                 };
                 let header = MenuRowContent::new(top_menu_label.clone()).icon(glyph_looks(
                     top_menu_glyph(&top_menu_label).into(),
-                    StatusLook {
-                        activity: Activity::On,
-                        severity: Severity::Normal,
-                    },
+                    StatusLook::default(),
                     icon_size_px,
                 ));
                 let child_entries = self.top_menu_children(top_menu, config, icon_catalog);

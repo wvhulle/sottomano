@@ -8,7 +8,6 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::mounted_filesystem_usage::InodeCount;
 use sottomano_toml_config::severity::Severity;
@@ -57,25 +56,19 @@ impl InodeUsageIndicator {
             Quantity::compact_count(self.inodes.free).localized_text(locale)
         );
         let fill = percent_fill(self.used_percent());
-        GroupIndicator::glyph_only(
-            "Inodes",
-            Phosphor::Files(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: self.severity(),
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(label.clone()),
-            gauge: ReadoutGauge::Gauged { fill, live: fill },
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_state_toast(
-            SeverityToast::new(Severity::Critical, "Running out of inodes")
-                .with_body(html! { (label) })
-                .with_progress(NotificationProgress::Measured(fill)),
-        )
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Inodes", Phosphor::Files(Weight::Regular).into())
+            .with_severity(self.severity())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(label.clone()),
+                gauge: ReadoutGauge::Gauged { fill, live: fill },
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_state_toast(
+                SeverityToast::new(Severity::Critical, "Running out of inodes")
+                    .with_body(html! { (label) })
+                    .with_progress(NotificationProgress::Measured(fill)),
+            )
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

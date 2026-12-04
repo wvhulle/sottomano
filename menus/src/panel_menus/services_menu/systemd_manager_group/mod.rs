@@ -39,7 +39,7 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::{
-    Config, panel_menus::services_menu::systemd_manager::SystemdManagerConfig, severity::Severity,
+    Config, panel_menus::services_menu::systemd_manager::SystemdManagerConfig,
 };
 
 use crate::group_indicators::{
@@ -206,8 +206,8 @@ impl SystemdManagerGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::SystemdManager.title(),
                 Phosphor::Speedometer(Weight::Regular).into(),
-                self.state(),
-            ),
+            )
+            .with_status_look(self.state()),
             &self.expansion,
             SystemdManagerInteraction::Expansion,
             indicator_listing,
@@ -220,12 +220,9 @@ impl SystemdManagerGroup {
         match self.boot.get() {
             None => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
-            Some(_) => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            Some(_) => StatusLook::default(),
         }
     }
 }

@@ -111,20 +111,15 @@ struct MenuLookupFailureIndicator<'failure> {
 
 impl<'failure> MenuLookupFailureIndicator<'failure> {
     fn indicator(self) -> GroupIndicator<'failure> {
-        GroupIndicator::glyph_only(
-            "Menu lookup",
-            Phosphor::Warning(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Critical,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled("failed".to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Menu lookup", Phosphor::Warning(Weight::Regular).into())
+            .with_activity(Activity::Off)
+            .with_severity(Severity::Critical)
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled("failed".to_owned()),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     fn hover_card(&self) -> Vec<Section> {
@@ -155,17 +150,14 @@ impl WindowMenuBar {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::WindowMenuBarSwitch.title(),
                 Phosphor::CursorClick(Weight::Regular).into(),
-                match self.lookup_failure() {
-                    Some(_) => StatusLook {
-                        activity: Activity::Off,
-                        severity: Severity::Critical,
-                    },
-                    None => StatusLook {
-                        activity: Activity::On,
-                        severity: Severity::Normal,
-                    },
+            )
+            .with_status_look(match self.lookup_failure() {
+                Some(_) => StatusLook {
+                    activity: Activity::Off,
+                    severity: Severity::Critical,
                 },
-            ),
+                None => StatusLook::default(),
+            }),
             &self.switch_expansion,
             WindowMenuBarInteraction::SwitchExpansion,
             IndicatorListing::Listed(rows),

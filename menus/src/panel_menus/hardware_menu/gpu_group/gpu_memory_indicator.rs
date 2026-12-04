@@ -5,13 +5,11 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuMemory, GpuProcessMemory, GpuProcessName, GpuProcesses, PciBusId, SharedGpuMemory,
     SystemMemoryReading,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{
     GpuGroup, GpuInteraction,
@@ -41,20 +39,13 @@ pub fn gpu_memory_indicator<'indicator>(memory: GpuMemory) -> GroupIndicator<'in
             ReadoutGauge::Ungauged,
         ),
     };
-    GroupIndicator::glyph_only(
-        name,
-        Phosphor::Memory(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_readout(IndicatorReadout {
-        label,
-        gauge,
-        badge: ReadoutBadge::Unbadged,
-    })
-    .with_hover_card(Box::new(move |_| gpu_memory_sections(&memory)))
+    GroupIndicator::glyph_only(name, Phosphor::Memory(Weight::Regular).into())
+        .with_readout(IndicatorReadout {
+            label,
+            gauge,
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |_| gpu_memory_sections(&memory)))
 }
 
 pub fn gpu_memory_sections(gpu_memory: &GpuMemory) -> Vec<Section> {

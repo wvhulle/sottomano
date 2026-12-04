@@ -22,7 +22,8 @@ pub enum AbsenceCause<S: SnapshotSource> {
 impl<S: SnapshotSource> AbsenceCause<S> {
     #[must_use]
     pub fn indicator(&self, absent_glyph: IconGlyph) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(S::NAME, absent_glyph, self.shown_status_look())
+        GroupIndicator::glyph_only(S::NAME, absent_glyph)
+            .with_status_look(self.shown_status_look())
             .with_hover_card(Box::new(move |_| vec![self.source_state()]))
     }
 
@@ -31,11 +32,11 @@ impl<S: SnapshotSource> AbsenceCause<S> {
         match self {
             AbsenceCause::Awaiting => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             AbsenceCause::SourceAbsent => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             AbsenceCause::FetchFailed(_) => StatusLook {
                 activity: Activity::Off,
@@ -62,35 +63,24 @@ pub fn failed_source_indicator<S: SnapshotSource>(
     fetch_failure: &S::Error,
     absent_glyph: IconGlyph,
 ) -> GroupIndicator<'_> {
-    GroupIndicator::glyph_only(
-        S::NAME,
-        absent_glyph,
-        StatusLook {
-            activity: Activity::Off,
-            severity: Severity::Critical,
-        },
-    )
-    .with_hover_card(Box::new(move |_| {
-        vec![Section::source_state::<S>(
-            SourceDelivery::Failed,
-            fetch_failure.to_string(),
-        )]
-    }))
+    GroupIndicator::glyph_only(S::NAME, absent_glyph)
+        .with_activity(Activity::Off)
+        .with_severity(Severity::Critical)
+        .with_hover_card(Box::new(move |_| {
+            vec![Section::source_state::<S>(
+                SourceDelivery::Failed,
+                fetch_failure.to_string(),
+            )]
+        }))
 }
 
 #[must_use]
 pub fn awaiting_source_indicator<'view, S: SnapshotSource>(
     absent_glyph: IconGlyph,
 ) -> GroupIndicator<'view> {
-    GroupIndicator::glyph_only(
-        S::NAME,
-        absent_glyph,
-        StatusLook {
-            activity: Activity::Pending,
-            severity: Severity::Normal,
-        },
-    )
-    .with_hover_card(Box::new(|_| {
-        vec![Section::source_state::<S>(SourceDelivery::Loading, "")]
-    }))
+    GroupIndicator::glyph_only(S::NAME, absent_glyph)
+        .with_activity(Activity::Pending)
+        .with_hover_card(Box::new(|_| {
+            vec![Section::source_state::<S>(SourceDelivery::Loading, "")]
+        }))
 }

@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
@@ -74,12 +74,12 @@ pub(super) fn live_oom_kills(entries: &[OomKillEntry], now: SystemTime) -> Vec<O
 
 pub(super) fn oom_kill_log_state(entries: &[OomKillEntry]) -> StatusLook {
     StatusLook {
-        activity: Activity::On,
         severity: entries
             .iter()
             .map(|entry| entry.severity)
             .max()
             .unwrap_or_default(),
+        ..StatusLook::default()
     }
 }
 
@@ -88,18 +88,15 @@ pub(super) fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> PanelVi
 }
 
 pub(super) fn oom_kill_log_indicator<'view>(entries: Vec<OomKillEntry>) -> GroupIndicator<'view> {
-    GroupIndicator::glyph_only(
-        "OOM kills",
-        OOM_KILL_LOG_GLYPH.into(),
-        oom_kill_log_state(&entries),
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Unlabeled,
-        gauge: ReadoutGauge::Ungauged,
-        badge: ReadoutBadge::Counted(entries.len()),
-    })
-    .with_panel_visibility(oom_kill_log_panel_visibility(&entries))
-    .with_hover_card(Box::new(move |_| oom_kill_log_hover_card(&entries)))
+    GroupIndicator::glyph_only("OOM kills", OOM_KILL_LOG_GLYPH.into())
+        .with_status_look(oom_kill_log_state(&entries))
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Unlabeled,
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Counted(entries.len()),
+        })
+        .with_panel_visibility(oom_kill_log_panel_visibility(&entries))
+        .with_hover_card(Box::new(move |_| oom_kill_log_hover_card(&entries)))
 }
 
 pub(super) fn oom_kill_log_hover_card(entries: &[OomKillEntry]) -> Vec<Section> {

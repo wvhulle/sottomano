@@ -6,7 +6,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError,
@@ -22,7 +21,6 @@ use sottomano_system_readings::{
         VirtualBoxSettingsFile,
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -61,17 +59,14 @@ impl<'view> VirtualBoxListedIndicator<'view> {
                 format!("{} {}", machine.machine_name, machine.machine_uuid)
             }
         };
-        GroupIndicator::glyph_only(
-            name,
-            IconGlyph::SimpleIcon(SimpleIcon::VirtualBox),
-            self.run_state().into(),
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(self.run_state().label().to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only(name, IconGlyph::SimpleIcon(SimpleIcon::VirtualBox))
+            .with_status_look(self.run_state().into())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(self.run_state().label().to_owned()),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     #[must_use]
@@ -104,20 +99,13 @@ impl<'view> VirtualBoxMachineIndicator<'view> {
             "{} pid {}",
             self.machine.listing.machine_name, self.machine.listing.pid
         );
-        GroupIndicator::glyph_only(
-            name,
-            IconGlyph::SimpleIcon(SimpleIcon::VirtualBox),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
+        GroupIndicator::glyph_only(name, IconGlyph::SimpleIcon(SimpleIcon::VirtualBox))
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
     }
 
     #[must_use]

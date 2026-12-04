@@ -9,7 +9,6 @@ use sottomano_system_readings::{
         StoreError, flag_set_when, in_state_store, table_schema::shell_settings, with_state_store,
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::toggle_control::SwitchPosition;
 
@@ -41,13 +40,10 @@ impl From<AutoSwitchArming> for SwitchPosition {
 impl From<AutoSwitchArming> for StatusLook {
     fn from(auto_switch_arming: AutoSwitchArming) -> Self {
         match auto_switch_arming {
-            AutoSwitchArming::Armed => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            AutoSwitchArming::Armed => StatusLook::default(),
             AutoSwitchArming::Disarmed => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }

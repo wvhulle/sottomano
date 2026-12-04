@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -69,13 +69,13 @@ pub(super) fn live_service_errors(entries: &[ServiceErrorEntry], now: SystemTime
 
 pub(super) fn service_errors_state(errors: &ServiceErrors) -> StatusLook {
     StatusLook {
-        activity: Activity::On,
         severity: errors
             .by_unit_oldest_first
             .iter()
             .map(|unit_errors| unit_errors.severity)
             .max()
             .unwrap_or_default(),
+        ..StatusLook::default()
     }
 }
 
@@ -115,12 +115,9 @@ pub(super) fn service_errors_indicator<'view>(errors: ServiceErrors) -> GroupInd
         count => ReadoutBadge::Counted(count),
     };
     let panel_visibility = service_errors_panel_visibility(&errors);
-    GroupIndicator::glyph_only(
-        Vec::<ServiceErrorEntry>::NAME,
-        SERVICE_ERRORS_GLYPH.into(),
-        service_errors_state(&errors),
-    )
-    .with_badge(badge)
-    .with_panel_visibility(panel_visibility)
-    .with_hover_card(Box::new(move |_| service_errors_hover_card(&errors)))
+    GroupIndicator::glyph_only(Vec::<ServiceErrorEntry>::NAME, SERVICE_ERRORS_GLYPH.into())
+        .with_status_look(service_errors_state(&errors))
+        .with_badge(badge)
+        .with_panel_visibility(panel_visibility)
+        .with_hover_card(Box::new(move |_| service_errors_hover_card(&errors)))
 }

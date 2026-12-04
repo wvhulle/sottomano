@@ -7,13 +7,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::systemd_units_journal::{
     SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_kernel_errors::KernelEntry,
     journal_oom_kills::OomKillEntry, journal_service_errors::ServiceErrorEntry,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
@@ -67,14 +66,7 @@ impl JournalScopeGroup {
         .collect();
         IndicatorGroupContent::expandable(
             self.family(),
-            GroupIndicator::glyph_only(
-                self.family().title(),
-                self.icon(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
-            ),
+            GroupIndicator::glyph_only(self.family().title(), self.icon()),
             &self.expansion,
             move |expansion_message| {
                 JournalEventsInteraction::Expansion(unit_scope, expansion_message)

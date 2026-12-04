@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::battery_power_profiles::{
     battery_time_forecast::{
@@ -286,22 +286,19 @@ impl BatteryTime {
                 if estimate.time < EMPTY_CRITICAL =>
             {
                 StatusLook {
-                    activity: Activity::On,
                     severity: Severity::Critical,
+                    ..StatusLook::default()
                 }
             }
             BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate)))
                 if estimate.time < EMPTY_WARNING =>
             {
                 StatusLook {
-                    activity: Activity::On,
                     severity: Severity::Warning,
+                    ..StatusLook::default()
                 }
             }
-            BatteryTime::Idle(_) | BatteryTime::Countdown(_) => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            BatteryTime::Idle(_) | BatteryTime::Countdown(_) => StatusLook::default(),
         }
     }
 
@@ -315,7 +312,8 @@ impl BatteryTime {
             Severity::Critical => &sounds.critical,
             Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => &sounds.low,
         };
-        GroupIndicator::glyph_only(TIME_LEFT_INDICATOR_NAME, self.glyph(), self.status_look())
+        GroupIndicator::glyph_only(TIME_LEFT_INDICATOR_NAME, self.glyph())
+            .with_status_look(self.status_look())
             .with_readout(IndicatorReadout {
                 label: ReadoutLabel::Labeled(label.clone()),
                 gauge: ReadoutGauge::Ungauged,

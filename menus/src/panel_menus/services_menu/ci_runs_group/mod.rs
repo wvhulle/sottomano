@@ -1,5 +1,4 @@
 use chrono::Locale;
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod ci_runner_watches;
@@ -18,7 +17,6 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::Section,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     ci_runner_tasks::libpod_container_stop::stop_task_containers,
@@ -235,10 +233,6 @@ impl CiRunsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupTitle::Named(ci_runs_title(total_runs).into()).to_string(),
                 Phosphor::FlowArrow(Weight::Regular).into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             CiRunsInteraction::Expansion,

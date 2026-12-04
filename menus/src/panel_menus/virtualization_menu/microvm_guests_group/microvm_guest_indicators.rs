@@ -16,7 +16,6 @@ use sottomano_system_readings::{
     },
     systemd_units_journal::unit_active_state::UnitActivity,
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -33,24 +32,21 @@ pub(super) struct MicrovmUnitIndicator<'view> {
 impl<'view> MicrovmUnitIndicator<'view> {
     pub(super) fn indicator(self) -> GroupIndicator<'view> {
         let state = match self.activity {
-            UnitActivity::Running => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            UnitActivity::Running => StatusLook::default(),
             UnitActivity::Starting | UnitActivity::Stopping => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             UnitActivity::Stopped => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         };
         GroupIndicator::glyph_only(
             self.unit.instance_name.clone(),
             Phosphor::Lightning(Weight::Regular).into(),
-            state,
         )
+        .with_status_look(state)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(activity_text(self.activity).to_owned()),
             gauge: ReadoutGauge::Ungauged,
@@ -79,8 +75,8 @@ impl<'view> MicrovmGuestListingIndicator<'view> {
         GroupIndicator::glyph_only(
             self.listing.machine_name.clone(),
             Phosphor::Lightning(Weight::Regular).into(),
-            ContainerRunState::Running.into(),
         )
+        .with_status_look(ContainerRunState::Running.into())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
             gauge: ReadoutGauge::Ungauged,
@@ -140,10 +136,6 @@ impl<'view> MicrovmGuestIndicator<'view> {
         GroupIndicator::glyph_only(
             self.machine.listing.machine_name.clone(),
             Phosphor::Lightning(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),

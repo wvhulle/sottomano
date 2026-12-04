@@ -22,7 +22,6 @@ use sottomano_system_readings::{
         unit_active_state::{UnitActiveState, UnitActivity, UnitChangeFailure, UnitControl},
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -97,17 +96,14 @@ impl UnitSwitchIndicator {
 
     fn shown_status_look(&self) -> StatusLook {
         match self.activity {
-            UnitActivity::Running => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            UnitActivity::Running => StatusLook::default(),
             UnitActivity::Starting | UnitActivity::Stopping => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             UnitActivity::Stopped => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }
@@ -121,12 +117,9 @@ impl UnitSwitchIndicator {
 
     fn indicator<'indicator>(&self) -> GroupIndicator<'indicator> {
         let activity = self.activity;
-        GroupIndicator::glyph_only(
-            self.toggle.name.clone(),
-            self.shown_glyph,
-            self.shown_status_look(),
-        )
-        .with_hover_card(Box::new(move |_| Self::status_sections(activity)))
+        GroupIndicator::glyph_only(self.toggle.name.clone(), self.shown_glyph)
+            .with_status_look(self.shown_status_look())
+            .with_hover_card(Box::new(move |_| Self::status_sections(activity)))
     }
 }
 

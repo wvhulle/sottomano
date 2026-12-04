@@ -1,5 +1,3 @@
-use sottomano_toml_config::severity::Severity;
-
 use crate::{
     background_runtime::sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
     shell_theme::status_look::{Activity, StatusLook},
@@ -68,13 +66,10 @@ impl QuietPhase {
 impl From<QuietPhase> for StatusLook {
     fn from(quiet_phase: QuietPhase) -> Self {
         match quiet_phase {
-            QuietPhase::Active => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            QuietPhase::Active => StatusLook::default(),
             QuietPhase::Inactive => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }

@@ -18,7 +18,6 @@ use sottomano_system_readings::{
         tailscale_status::ExitNodeUse,
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -34,13 +33,10 @@ pub enum SwitchPosition {
 impl From<SwitchPosition> for StatusLook {
     fn from(switch_position: SwitchPosition) -> Self {
         match switch_position {
-            SwitchPosition::On => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            SwitchPosition::On => StatusLook::default(),
             SwitchPosition::Off => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }
@@ -122,12 +118,9 @@ impl IconToggle {
 
     #[must_use]
     pub fn indicator<'indicator>(self) -> GroupIndicator<'indicator> {
-        GroupIndicator::glyph_only(
-            self.name,
-            self.icon.with_weight(Weight::Regular).into(),
-            StatusLook::from(self.switch_position),
-        )
-        .with_hover_card(Box::new(|_| Vec::new()))
+        GroupIndicator::glyph_only(self.name, self.icon.with_weight(Weight::Regular).into())
+            .with_status_look(StatusLook::from(self.switch_position))
+            .with_hover_card(Box::new(|_| Vec::new()))
     }
 }
 
@@ -206,7 +199,6 @@ impl<S: ToggleableSource> ToggleControl<S> {
 
 #[cfg(test)]
 mod tests {
-
     use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::{
         SectionSource, SourceDelivery,
     };
@@ -214,6 +206,7 @@ mod tests {
         cpu_memory_compute::amd_x3d_cache_preference::X3dCachePreference,
         system_protocol_clients::sysfs_attribute_reads::FileReadError,
     };
+    use sottomano_toml_config::severity::Severity;
 
     use super::*;
     use crate::{

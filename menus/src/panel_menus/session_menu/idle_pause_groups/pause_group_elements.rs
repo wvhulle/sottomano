@@ -215,21 +215,14 @@ impl IdlePauseGroups {
     }
 
     fn timeline_indicator<'view>(&'view self, config: &'view Config) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            "Timeline",
-            Phosphor::ClockCountdown(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_label(ReadoutLabel::Labeled(first_stage_text(
-            &self.resolved_chain_with(IdleTimer::shown_setting),
-            config.calendar.locale,
-        )))
-        .with_hover_card(Box::new(move |card_clock| {
-            self.timeline_sections(config, card_clock)
-        }))
+        GroupIndicator::glyph_only("Timeline", Phosphor::ClockCountdown(Weight::Regular).into())
+            .with_label(ReadoutLabel::Labeled(first_stage_text(
+                &self.resolved_chain_with(IdleTimer::shown_setting),
+                config.calendar.locale,
+            )))
+            .with_hover_card(Box::new(move |card_clock| {
+                self.timeline_sections(config, card_clock)
+            }))
     }
 
     fn headline_state(&self) -> StatusLook {
@@ -237,10 +230,7 @@ impl IdlePauseGroups {
             .iter()
             .map(PauseBlocker::status_look)
             .max_by_key(|state| headline_rank(*state))
-            .unwrap_or(StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            })
+            .unwrap_or(StatusLook::default())
     }
 
     #[must_use]
@@ -260,11 +250,8 @@ impl IdlePauseGroups {
                 IDLE_CHAIN_INSTANCE,
             ),
             IndicatorGroupTitle::fixed(IDLE_CHAIN_TITLE),
-            GroupIndicator::glyph_only(
-                IDLE_CHAIN_TITLE,
-                Phosphor::Moon(Weight::Regular).into(),
-                self.headline_state(),
-            ),
+            GroupIndicator::glyph_only(IDLE_CHAIN_TITLE, Phosphor::Moon(Weight::Regular).into())
+                .with_status_look(self.headline_state()),
             &self.expansion,
             IdlePauseInteraction::Expansion,
             IndicatorListing::Listed(rows.collect()),

@@ -8,14 +8,11 @@ use sottomano_surfaces::{
 use sottomano_system_readings::media_playback_audio::mpris_players::{
     Command, CommandOffer, Media, Status,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use super::{PlayerInteraction, PlayerSession, lifted_to_player, player_interaction};
 use crate::{
-    group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorValue},
-        indicator_drawing::IndicatorIcon,
-    },
+    group_indicators::{group_indicator::GroupIndicator, indicator_drawing::IndicatorIcon},
     panel_menus::media_menu::media_group::session_button_indicator::confirm_button::configured_confirm_button,
 };
 
@@ -25,12 +22,14 @@ fn stop_indicator(media: &Media) -> Option<GroupIndicator<'_>> {
     offers_stop.then(|| {
         let state = StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         };
-        GroupIndicator::glyph_only("Stop", Phosphor::Stop(state.weight()).into(), state).on_press(
-            "stop playback",
-            player_interaction(&media.bus, PlayerInteraction::Command(Command::Stop)),
-        )
+        GroupIndicator::glyph_only("Stop", Phosphor::Stop(state.weight()).into())
+            .with_status_look(state)
+            .on_press(
+                "stop playback",
+                player_interaction(&media.bus, PlayerInteraction::Command(Command::Stop)),
+            )
     })
 }
 
@@ -48,7 +47,7 @@ fn quit_indicator<'view>(
         GroupIndicator::composed(
             "Quit",
             IndicatorIcon::Absent,
-            IndicatorValue::drawn(move || {
+            move || {
                 lifted_to_player(
                     bus,
                     configured_confirm_button(
@@ -59,7 +58,7 @@ fn quit_indicator<'view>(
                         PlayerInteraction::CancelQuit,
                     ),
                 )
-            }),
+            },
             Box::new(|_| Vec::new()),
         )
         .with_button_actions([PressAction::new(MouseGesture::LeftClick, quit_does)])

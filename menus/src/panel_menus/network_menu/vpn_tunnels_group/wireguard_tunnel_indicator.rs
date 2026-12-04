@@ -225,40 +225,28 @@ fn client_state(tunnel: &Tunnel) -> StatusLook {
                 .iter()
                 .any(|peer| peer.traffic.peer_link() == PeerLink::Connected) =>
         {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         }
         StatisticsAccess::Read => StatusLook {
             activity: Activity::Pending,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         StatisticsAccess::TunnelDown
         | StatisticsAccess::NeedsNetAdmin
-        | StatisticsAccess::Unreadable(_) => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        | StatisticsAccess::Unreadable(_) => StatusLook::default(),
     }
 }
 
 fn server_state(tunnel: &Tunnel) -> StatusLook {
     match tunnel.statistics_access {
-        StatisticsAccess::Read if tunnel.connected_peers() > 0 => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        StatisticsAccess::Read if tunnel.connected_peers() > 0 => StatusLook::default(),
         StatisticsAccess::Read => StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         StatisticsAccess::TunnelDown
         | StatisticsAccess::NeedsNetAdmin
-        | StatisticsAccess::Unreadable(_) => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        | StatisticsAccess::Unreadable(_) => StatusLook::default(),
     }
 }
 
@@ -279,19 +267,16 @@ pub(super) fn tunnel_indicator(tunnel: &Tunnel) -> GroupIndicator<'_> {
     let state = match tunnel.tunnel_phase() {
         LinkPhase::Switching => StatusLook {
             activity: Activity::Pending,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         LinkPhase::Down => StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         LinkPhase::Up => match tunnel.role {
             TunnelRole::Server { .. } => server_state(tunnel),
             TunnelRole::Client => client_state(tunnel),
-            TunnelRole::Undetermined => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            TunnelRole::Undetermined => StatusLook::default(),
         },
     };
     let connected_server_peers = match tunnel.role {
@@ -302,7 +287,8 @@ pub(super) fn tunnel_indicator(tunnel: &Tunnel) -> GroupIndicator<'_> {
         0 => ReadoutBadge::Unbadged,
         count => ReadoutBadge::Counted(count),
     };
-    GroupIndicator::glyph_only(tunnel.name.clone(), glyph, state)
+    GroupIndicator::glyph_only(tunnel.name.clone(), glyph)
+        .with_status_look(state)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Unlabeled,
             gauge: ReadoutGauge::Ungauged,

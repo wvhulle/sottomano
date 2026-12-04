@@ -25,7 +25,7 @@ use crate::{
     hover_cards::{PopupMessage, hover_card_body::SectionWidget},
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        status_look::{Activity, StatusLook},
+        status_look::StatusLook,
         themed_text::{column_heading, panel_text, resolved_font_faces, resolved_text_face},
     },
     window_list::{OutputWindowsInteraction, workspace_window_rows::WindowListInteraction},
@@ -112,8 +112,8 @@ fn severity_tint(level: Severity, calm: fn(&Theme) -> Color) -> fn(&Theme) -> Co
     match level {
         Severity::Quiet | Severity::Normal => calm,
         severity @ (Severity::Good | Severity::Warning | Severity::Critical) => StatusLook {
-            activity: Activity::On,
             severity,
+            ..StatusLook::default()
         }
         .glyph_color(),
     }

@@ -38,15 +38,8 @@ impl SnapshotSource for CountedSnapshot {
 }
 
 fn counted_row(_snapshot: &CountedSnapshot) -> GroupIndicator<'_> {
-    GroupIndicator::glyph_only(
-        "Counted",
-        IconGlyph::default(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_hover_card(Box::new(|_| Vec::new()))
+    GroupIndicator::glyph_only("Counted", IconGlyph::default())
+        .with_hover_card(Box::new(|_| Vec::new()))
 }
 
 fn shown_status_look(latest: &SubscribedSnapshot<CountedSnapshot>) -> Option<StatusLook> {

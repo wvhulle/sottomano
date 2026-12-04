@@ -40,36 +40,32 @@ pub(super) fn system_hibernate_delay_row<'row>(
             "applying…".to_owned(),
             StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         ),
-        (HibernateDelay::Configured(delay), _) if delay == wanted_delay => (
-            duration_text(delay, locale),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        (HibernateDelay::Configured(delay), _) if delay == wanted_delay => {
+            (duration_text(delay, locale), StatusLook::default())
+        }
         (HibernateDelay::Configured(delay), _) => (
             duration_text(delay, locale),
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             },
         ),
         (HibernateDelay::BatteryEstimated, _) => (
             "battery estimate".to_owned(),
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             },
         ),
     };
     GroupIndicator::glyph_only(
         "System hibernate delay",
         Phosphor::Snowflake(Weight::Regular).into(),
-        status_look,
     )
+    .with_status_look(status_look)
     .with_readout(labeled_readout(readout_text))
 }
 
@@ -77,10 +73,8 @@ pub(super) fn hibernate_delay_failure_row<'row>(failure_text: &str) -> GroupIndi
     GroupIndicator::glyph_only(
         "Hibernate delay not changed",
         Phosphor::Warning(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::Off,
-            severity: Severity::Critical,
-        },
     )
+    .with_activity(Activity::Off)
+    .with_severity(Severity::Critical)
     .with_readout(labeled_readout(failure_text.to_owned()))
 }

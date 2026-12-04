@@ -1,6 +1,7 @@
 use iced::{
     Point, Settings, Size,
     mouse::{Button, Event as MouseEvent},
+    widget::Space,
 };
 use iced_test::Simulator;
 use sottomano_surfaces::{
@@ -34,7 +35,7 @@ fn composed_row<'indicator>() -> GroupIndicator<'indicator> {
     GroupIndicator::composed(
         "Composed row",
         IndicatorIcon::Absent,
-        IndicatorValue::Nothing,
+        || Space::new().into(),
         Box::new(|_| Vec::new()),
     )
 }
@@ -98,7 +99,7 @@ fn a_composed_indicator_shares_the_pin_of_the_indicator_it_replaces_under_the_sa
     let composed: GroupIndicator<'static> = GroupIndicator::composed_pinnable(
         "Lyrics",
         IndicatorIcon::Absent,
-        IndicatorValue::Nothing,
+        || Space::new().into(),
         Box::new(|_| Vec::new()),
     );
     assert_eq!(composed.pinning, IndicatorPinning::Pinnable);

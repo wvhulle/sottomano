@@ -9,12 +9,10 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
         vendor_logo::{DistributionIds, VendorLogo},
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::host_machine_identity::hostname1_os_identity::{
     Chassis, OperatingSystemIdentity,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{
     LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, LoginSessionSource,
@@ -44,20 +42,13 @@ impl<'view> KernelIndicator<'view> {
         } else {
             ReadoutLabel::Labeled(label_text)
         };
-        GroupIndicator::glyph_only(
-            "Kernel",
-            glyph,
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label,
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Kernel", glyph)
+            .with_readout(IndicatorReadout {
+                label,
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

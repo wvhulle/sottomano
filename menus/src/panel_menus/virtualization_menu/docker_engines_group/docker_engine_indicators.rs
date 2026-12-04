@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::Activity,
 };
 use sottomano_system_readings::{
     docker_container_engine::{DockerContainerListing, DockerEngineSocket},
@@ -32,11 +32,9 @@ impl<'view> UnreadableEngineIndicator<'view> {
         GroupIndicator::glyph_only(
             self.engine.owner.to_string(),
             Phosphor::Package(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Critical,
-            },
         )
+        .with_activity(Activity::Off)
+        .with_severity(Severity::Critical)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(engine_failure_label(self.read_failure).to_owned()),
             gauge: ReadoutGauge::Ungauged,
@@ -72,8 +70,8 @@ impl<'view> ListedContainerIndicator<'view> {
         GroupIndicator::glyph_only(
             engine_container_name(&self.listed.container_name, &self.engine.owner),
             Phosphor::Package(Weight::Regular).into(),
-            self.listed.run_state.into(),
         )
+        .with_status_look(self.listed.run_state.into())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(self.listed.run_state.label().to_owned()),
             gauge: ReadoutGauge::Ungauged,

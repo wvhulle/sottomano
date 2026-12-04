@@ -16,7 +16,6 @@ use sottomano_system_readings::qemu_virtual_machines::{
         GuestPowerControl, LaunchContext, RunningVirtualMachine, VirtualMachineOrigin,
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -131,11 +130,8 @@ impl<'view> InactiveDomainIndicator<'view> {
         GroupIndicator::glyph_only(
             self.domain_name.to_owned(),
             Phosphor::DesktopTower(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Normal,
-            },
         )
+        .with_activity(Activity::Off)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled("shut off".to_owned()),
             gauge: ReadoutGauge::Ungauged,
@@ -175,20 +171,18 @@ impl<'view> VirtualMachineIndicator<'view> {
             None => ReadoutLabel::Unlabeled,
         };
         let state = match machine.run_state {
-            GuestRunState::Running | GuestRunState::Unreported => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            GuestRunState::Running | GuestRunState::Unreported => StatusLook::default(),
             GuestRunState::Paused => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             GuestRunState::ShuttingDown => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         };
-        GroupIndicator::glyph_only(name, Phosphor::DesktopTower(Weight::Regular).into(), state)
+        GroupIndicator::glyph_only(name, Phosphor::DesktopTower(Weight::Regular).into())
+            .with_status_look(state)
             .with_readout(IndicatorReadout {
                 label,
                 gauge: ReadoutGauge::Ungauged,

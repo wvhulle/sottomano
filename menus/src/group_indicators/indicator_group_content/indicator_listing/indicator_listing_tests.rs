@@ -1,21 +1,10 @@
-use sottomano_surfaces::{
-    glyph_icons::icon_glyph::IconGlyph,
-    shell_theme::status_look::{Activity, StatusLook},
-};
-use sottomano_toml_config::severity::Severity;
+use sottomano_surfaces::glyph_icons::icon_glyph::IconGlyph;
 
 use super::IndicatorListing;
 use crate::group_indicators::group_indicator::GroupIndicator;
 
 fn named_indicator(indicator_name: &str) -> GroupIndicator<'static> {
-    GroupIndicator::glyph_only(
-        indicator_name.to_owned(),
-        IconGlyph::default(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
+    GroupIndicator::glyph_only(indicator_name.to_owned(), IconGlyph::default())
 }
 
 fn listed_names(listing: &IndicatorListing<'_>) -> Vec<String> {

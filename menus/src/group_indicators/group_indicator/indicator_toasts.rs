@@ -5,9 +5,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::Section,
     indicator_group_identity::IndicatorGroupIdentity,
-    notification_toasts::ongoing_toast::{
-        OngoingToast, OngoingToastActionButton, RowNotice, quota_pace_alert_severity,
-    },
+    notification_toasts::ongoing_toast::{OngoingToast, OngoingToastActionButton},
     shell_theme::status_look::StatusLook,
 };
 use sottomano_toml_config::severity::Severity;
@@ -85,33 +83,46 @@ impl<'view> GroupIndicator<'view> {
         locale: Locale,
         clock: Clock,
     ) -> GroupToastRequests {
-        let notice = RowNotice {
-            indicator: self.indicator_key(group),
-            widget_name: self.face.name.clone(),
-            state: self.face.status_look,
-            alerts: &self.alerts,
-            on_body_clicked,
-        };
-        let state_toast = OngoingToast::indicator_state_alert(&notice, clock).map(|alert| {
+        let indicator = self.indicator_key(group);
+        let state_toast = OngoingToast::indicator_state_alert(
+            self.face.name.clone(),
+            indicator.clone(),
+            self.face.status_look,
+            &self.alerts.state_toast,
+            on_body_clicked.clone(),
+            clock,
+        )
+        .map(|alert| {
             self.ongoing_toast_action_buttons
                 .iter()
                 .cloned()
                 .fold(alert, OngoingToast::with_action_button)
         });
-        let quota_toast = OngoingToast::quota_pace_alert(&notice, locale, clock);
+        let quota_toast = OngoingToast::quota_pace_alert(
+            self.face.name.clone(),
+            indicator.clone(),
+            &self.alerts.quota_windows,
+            on_body_clicked.clone(),
+            locale,
+            clock,
+        );
         GroupToastRequests {
             ongoing_toasts: state_toast
                 .into_iter()
                 .chain(quota_toast)
                 .chain(self.ongoing_toasts.iter().cloned())
                 .collect(),
-            changes: notice.change_toast_request().into_iter().collect(),
+            changes: self
+                .alerts
+                .change
+                .toast_request(indicator, on_body_clicked)
+                .into_iter()
+                .collect(),
         }
     }
 
     pub(crate) fn alert_severity(&self) -> Severity {
         once(self.face.status_look.severity)
-            .chain(quota_pace_alert_severity(&self.alerts.quota_windows))
             .chain(self.ongoing_toasts.iter().map(|toast| toast.severity))
             .fold(Severity::Normal, Ord::max)
     }

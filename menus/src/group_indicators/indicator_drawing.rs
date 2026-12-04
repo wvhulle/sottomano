@@ -145,7 +145,7 @@ pub fn face_icon<'view, Message: 'view>(
             ordinal.to_string(),
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         ),
         IdentityOrdinal::Unnumbered => icon,

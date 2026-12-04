@@ -35,7 +35,7 @@ use crate::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{HoverCardMessage, HoverTarget, MouseGesture, PressAction, hoverable},
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 
 #[derive(Debug, Clone)]
@@ -77,8 +77,8 @@ fn empty_workspaces_toggle<'view>(
     }
     let font = &config.theme.font;
     let quiet_look = StatusLook {
-        activity: Activity::On,
         severity: Severity::Quiet,
+        ..StatusLook::default()
     };
     let caret_looks = glyph_looks(
         Phosphor::CaretUp(Weight::Regular).into(),
@@ -162,8 +162,8 @@ fn order_restore<'view>(
         glyph_looks(
             Phosphor::ArrowCounterClockwise(Weight::Regular).into(),
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Quiet,
+                ..StatusLook::default()
             },
             config.theme.font.icon_size_px,
         ),

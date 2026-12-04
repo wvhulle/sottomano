@@ -17,7 +17,6 @@ use sottomano_system_readings::{
         disk_io_activity::{DiskActivity, DiskTransfer, DiskTransferDirection},
     },
 };
-use sottomano_toml_config::severity::Severity;
 use uom::si::{
     f64::{InformationRate, Ratio},
     information_rate::{gibibyte_per_second, kibibyte_per_second},
@@ -65,31 +64,22 @@ pub(crate) fn disk_transfer_indicator(transfer: &DiskTransfer) -> GroupIndicator
     let state = if transfer.rate <= background_rate() {
         StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         }
     } else {
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        }
+        StatusLook::default()
     };
     let fill = transfer_fill(transfer);
-    GroupIndicator::glyph_only(name, transfer_icon(transfer), state)
+    GroupIndicator::glyph_only(name, transfer_icon(transfer))
+        .with_status_look(state)
         .with_gauge(ReadoutGauge::Gauged { fill, live: fill })
         .with_hover_card(Box::new(move |_| disk_transfer_hover_card(transfer)))
 }
 
 pub(crate) fn disk_activity_indicator(activity: &DiskActivity) -> GroupIndicator<'_> {
-    GroupIndicator::glyph_only(
-        DiskActivity::NAME,
-        transfer_icon(&activity.read),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_panel_visibility(PanelVisibility::Hidden)
-    .with_hover_card(Box::new(move |_| disk_transfer_hover_card(&activity.read)))
+    GroupIndicator::glyph_only(DiskActivity::NAME, transfer_icon(&activity.read))
+        .with_panel_visibility(PanelVisibility::Hidden)
+        .with_hover_card(Box::new(move |_| disk_transfer_hover_card(&activity.read)))
 }
 
 pub(crate) fn disk_transfer_hover_card(transfer: &DiskTransfer) -> Vec<Section> {

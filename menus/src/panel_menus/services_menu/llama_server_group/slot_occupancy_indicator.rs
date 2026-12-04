@@ -8,7 +8,6 @@ use sottomano_surfaces::{
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{LlamaSlot, SlotWork};
-use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::group_indicators::{
@@ -34,21 +33,18 @@ impl<'view> SlotOccupancy<'view> {
         let busy = self.busy();
         let fill = Ratio::new::<ratio>(busy as f64 / self.slots.len() as f64);
         let state = if busy > 0 {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         } else {
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             }
         };
         GroupIndicator::glyph_only(
             format!("{} busy slots", self.server),
             Phosphor::Stack(Weight::Regular).into(),
-            state,
         )
+        .with_status_look(state)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(format!("{}/{}", busy, self.slots.len())),
             gauge: ReadoutGauge::Gauged { fill, live: fill },

@@ -19,13 +19,12 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::Phosphor,
     hover_cards::{hover_card_body::Section, value_cells::LabeledValue},
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade,
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     indicator_group_content::{
@@ -138,10 +137,6 @@ impl PendingUpgradesGroup {
         let base = GroupIndicator::glyph_only(
             "Available upgrades",
             Phosphor::ArrowCircleUp(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_hover_card(Box::new(move |_| self.hover_card()));
         let total: usize = self.category_badges().into_iter().flatten().sum();

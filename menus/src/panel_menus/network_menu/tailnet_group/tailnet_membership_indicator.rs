@@ -104,11 +104,11 @@ pub(super) fn tailscale_indicator(tailscale: &Tailscale, clock: Clock) -> GroupI
     let state = match tailscale {
         Tailscale::Stopped => StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         Tailscale::Starting => StatusLook {
             activity: Activity::Pending,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         Tailscale::Running(tailnet)
             if !tailnet.health_warnings.is_empty()
@@ -116,14 +116,11 @@ pub(super) fn tailscale_indicator(tailscale: &Tailscale, clock: Clock) -> GroupI
                     == KeyExpiryUrgency::ExpiresSoon =>
         {
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             }
         }
-        Tailscale::Running(_) => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        Tailscale::Running(_) => StatusLook::default(),
     };
     let badge = match tailscale {
         Tailscale::Running(tailnet) if !tailnet.online.is_empty() => {
@@ -131,19 +128,16 @@ pub(super) fn tailscale_indicator(tailscale: &Tailscale, clock: Clock) -> GroupI
         }
         Tailscale::Running(_) | Tailscale::Stopped | Tailscale::Starting => ReadoutBadge::Unbadged,
     };
-    GroupIndicator::glyph_only(
-        Tailscale::NAME,
-        Phosphor::Plugs(Weight::Regular).into(),
-        state,
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Unlabeled,
-        gauge: ReadoutGauge::Ungauged,
-        badge,
-    })
-    .with_hover_card(Box::new(move |card_clock| {
-        tailscale_hover_card(tailscale, card_clock)
-    }))
+    GroupIndicator::glyph_only(Tailscale::NAME, Phosphor::Plugs(Weight::Regular).into())
+        .with_status_look(state)
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Unlabeled,
+            gauge: ReadoutGauge::Ungauged,
+            badge,
+        })
+        .with_hover_card(Box::new(move |card_clock| {
+            tailscale_hover_card(tailscale, card_clock)
+        }))
 }
 
 pub(super) fn tailscale_hover_card(tailscale: &Tailscale, clock: Clock) -> Vec<Section> {

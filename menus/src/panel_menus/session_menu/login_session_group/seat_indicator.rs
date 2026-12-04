@@ -7,12 +7,10 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::{
     SessionIdentity, VirtualTerminal,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{LoginSessionGroup, identity_refresh};
 use crate::group_indicators::{
@@ -36,20 +34,13 @@ impl<'view> SeatIndicator<'view> {
         } else {
             ReadoutLabel::Labeled(label_text)
         };
-        GroupIndicator::glyph_only(
-            "Seat",
-            Phosphor::Keyboard(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label,
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Seat", Phosphor::Keyboard(Weight::Regular).into())
+            .with_readout(IndicatorReadout {
+                label,
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

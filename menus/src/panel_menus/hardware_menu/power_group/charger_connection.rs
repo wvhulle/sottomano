@@ -3,7 +3,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, ChargeStatus,
@@ -65,8 +65,8 @@ impl ChargerConnection {
     pub fn status_look(self, unplugged_state: StatusLook) -> StatusLook {
         if self.feeds_from_charger() {
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Good,
+                ..StatusLook::default()
             }
         } else {
             unplugged_state
@@ -122,32 +122,29 @@ mod tests {
     fn plugged_in_battery_is_good() {
         assert_eq!(
             ChargerConnection::Charging.status_look(StatusLook {
-                activity: Activity::On,
-                severity: Severity::Critical
+                severity: Severity::Critical,
+                ..StatusLook::default()
             }),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Good
+                severity: Severity::Good,
+                ..StatusLook::default()
             }
         );
         assert_eq!(
-            ChargerConnection::PluggedIdle.status_look(StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal
-            }),
+            ChargerConnection::PluggedIdle.status_look(StatusLook::default()),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Good
+                severity: Severity::Good,
+                ..StatusLook::default()
             }
         );
         assert_eq!(
             ChargerConnection::Unplugged.status_look(StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
         );
     }

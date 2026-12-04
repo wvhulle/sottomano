@@ -297,13 +297,10 @@ impl ConnectedControllerIndicator<'_> {
 impl<'view> ConnectedControllerIndicator<'view> {
     pub fn indicator(self) -> GroupIndicator<'view> {
         let state = match self.custody {
-            ControllerCustody::Compositor => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            ControllerCustody::Compositor => StatusLook::default(),
             ControllerCustody::HandedOver => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         };
         let label = match self.marking.alias_label(&self.gamepad.name) {
@@ -317,8 +314,8 @@ impl<'view> ConnectedControllerIndicator<'view> {
         GroupIndicator::glyph_only(
             "Game controller",
             Phosphor::GameController(Weight::Regular).into(),
-            state,
         )
+        .with_status_look(state)
         .with_ordinal(ordinal)
         .with_label(label)
         .with_hover_card(Box::new(move |_| self.hover_card()))

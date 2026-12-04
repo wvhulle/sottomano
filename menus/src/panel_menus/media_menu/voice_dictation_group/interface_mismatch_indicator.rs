@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::Activity,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -32,11 +32,9 @@ pub fn notulist_interface_mismatch_indicator(
     GroupIndicator::glyph_only(
         NotulistInterfaceMismatch::NAME,
         Phosphor::LinkBreak(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::Off,
-            severity: Severity::Critical,
-        },
     )
+    .with_activity(Activity::Off)
+    .with_severity(Severity::Critical)
     .with_hover_card(Box::new(move |_| {
         notulist_interface_mismatch_hover_card(mismatch)
     }))

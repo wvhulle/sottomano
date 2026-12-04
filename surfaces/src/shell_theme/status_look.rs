@@ -12,10 +12,11 @@ use sottomano_toml_config::severity::Severity;
 
 use crate::glyph_icons::phosphor::Weight;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Activity {
     Off,
     Pending,
+    #[default]
     On,
     Engaged,
 }
@@ -42,7 +43,7 @@ impl Activity {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct StatusLook {
     pub activity: Activity,
     pub severity: Severity,
@@ -99,17 +100,14 @@ impl StatusLook {
 impl From<LinkPhase> for StatusLook {
     fn from(link_state: LinkPhase) -> Self {
         match link_state {
-            LinkPhase::Up => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            LinkPhase::Up => StatusLook::default(),
             LinkPhase::Switching => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             LinkPhase::Down => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }
@@ -118,13 +116,10 @@ impl From<LinkPhase> for StatusLook {
 impl From<ContainerRunState> for StatusLook {
     fn from(run_state: ContainerRunState) -> Self {
         match run_state {
-            ContainerRunState::Running => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            ContainerRunState::Running => StatusLook::default(),
             ContainerRunState::Stopped => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }
@@ -135,16 +130,13 @@ impl From<ExitNodeOffer> for StatusLook {
         match exit_offer {
             ExitNodeOffer::NotOffered => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             ExitNodeOffer::AwaitingApproval => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
-            ExitNodeOffer::Approved => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            ExitNodeOffer::Approved => StatusLook::default(),
         }
     }
 }
@@ -152,13 +144,10 @@ impl From<ExitNodeOffer> for StatusLook {
 impl From<QueueOrder> for StatusLook {
     fn from(queue_order: QueueOrder) -> Self {
         match queue_order {
-            QueueOrder::Shuffled => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            QueueOrder::Shuffled => StatusLook::default(),
             QueueOrder::InOrder => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }
@@ -169,12 +158,9 @@ impl From<LoopMode> for StatusLook {
         match loop_mode {
             LoopMode::Off => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
-            LoopMode::Track | LoopMode::Playlist => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            LoopMode::Track | LoopMode::Playlist => StatusLook::default(),
         }
     }
 }
@@ -191,8 +177,8 @@ mod tests {
         let theme = configured_theme(&Palette::default());
         assert_eq!(
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
             .glyph_color()(&theme),
             warning_color(&theme)
@@ -215,8 +201,8 @@ mod tests {
         );
         assert_eq!(
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Quiet
+                severity: Severity::Quiet,
+                ..StatusLook::default()
             }
             .glyph_color()(&theme),
             secondary_text_color(&theme)
@@ -229,7 +215,7 @@ mod tests {
         assert_eq!(
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal
+                ..StatusLook::default()
             }
             .glyph_color()(&theme),
             secondary_text_color(&theme)
@@ -237,17 +223,13 @@ mod tests {
         assert_eq!(
             StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal
+                ..StatusLook::default()
             }
             .glyph_color()(&theme),
             warning_color(&theme)
         );
         assert_eq!(
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal
-            }
-            .glyph_color()(&theme),
+            StatusLook::default().glyph_color()(&theme),
             text_color(&theme)
         );
     }
@@ -294,23 +276,23 @@ mod tests {
         assert_eq!(
             StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal
+                ..StatusLook::default()
             }
             .weight(),
             Weight::Duotone
         );
         assert_eq!(
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
             .weight(),
             Weight::Regular
         );
         assert_eq!(
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Critical
+                severity: Severity::Critical,
+                ..StatusLook::default()
             }
             .weight(),
             Weight::Regular
@@ -328,7 +310,7 @@ mod tests {
         assert_eq!(
             StatusLook {
                 activity: Activity::Engaged,
-                severity: Severity::Normal
+                ..StatusLook::default()
             }
             .glyph_color()(&theme),
             text_color(&theme)

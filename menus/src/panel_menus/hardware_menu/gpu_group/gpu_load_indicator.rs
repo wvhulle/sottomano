@@ -9,13 +9,11 @@ use sottomano_surfaces::{
         vendor_logo::VendorLogo,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
     cpu_memory_compute::pci_gpu_samples::{GpuSnapshot, PciBusId},
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{
     GpuGroup, GpuInteraction,
@@ -38,23 +36,16 @@ pub fn gpu_load_indicator(snapshot: &GpuSnapshot) -> GroupIndicator<'_> {
         .vendor
         .vendor_logo()
         .map_or(GPU_SNAPSHOT_FALLBACK_GLYPH, IconGlyph::from);
-    GroupIndicator::glyph_only(
-        GpuSnapshot::NAME,
-        glyph,
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Unlabeled,
-        gauge: ReadoutGauge::Gauged {
-            fill: snapshot.load,
-            live: snapshot.load,
-        },
-        badge: ReadoutBadge::Unbadged,
-    })
-    .with_hover_card(Box::new(move |_| gpu_load_hover_card(snapshot)))
+    GroupIndicator::glyph_only(GpuSnapshot::NAME, glyph)
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Unlabeled,
+            gauge: ReadoutGauge::Gauged {
+                fill: snapshot.load,
+                live: snapshot.load,
+            },
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |_| gpu_load_hover_card(snapshot)))
 }
 
 pub fn gpu_load_hover_card(snapshot: &GpuSnapshot) -> Vec<Section> {

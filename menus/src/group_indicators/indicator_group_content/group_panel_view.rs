@@ -113,13 +113,13 @@ impl<'view> IndicatorGroupContent<'view> {
         } = self;
         let dimmed_headline = headline_indicator.with_status_look(StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         });
         let marker_looks = glyph_looks(
             Phosphor::Empty(Weight::Regular).into(),
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Quiet,
+                ..StatusLook::default()
             },
             config.theme.font.icon_size_px,
         );

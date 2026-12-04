@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -34,25 +34,22 @@ pub(crate) const COPILOT_FREE_FALLBACK_GLYPH: IconGlyph =
 pub fn copilot_free_indicator(free: &CopilotFree) -> GroupIndicator<'_> {
     let state = if free.chat <= 5 {
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Critical,
+            ..StatusLook::default()
         }
     } else if free.chat <= 20 {
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Warning,
+            ..StatusLook::default()
         }
     } else {
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        }
+        StatusLook::default()
     };
     GroupIndicator::glyph_only(
         CopilotFree::NAME,
         Phosphor::ChatCircleDots(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(format!("{} chats", free.chat)),
         gauge: ReadoutGauge::Ungauged,

@@ -24,7 +24,6 @@ use sottomano_system_readings::{
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
     waydroid_container::{WaydroidListing, WaydroidProbe, WaydroidReadout, WaydroidState},
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -197,8 +196,8 @@ impl WaydroidContainerGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::WaydroidContainer.title(),
                 IconGlyph::SimpleIcon(SimpleIcon::Android),
-                self.shown_status_look(),
-            ),
+            )
+            .with_status_look(self.shown_status_look()),
             &self.expansion,
             WaydroidContainerInteraction::Expansion,
             self.indicator_listing(),
@@ -282,14 +281,11 @@ impl WaydroidContainerGroup {
             .get()
             .is_some_and(|probe| probe.container_availability == Availability::Available)
         {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         } else {
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             }
         }
     }

@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         localized_quantities::{DisplayUnit, Quantity},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -34,15 +34,15 @@ use crate::{
 
 pub fn copilot_metered_indicator(metered: &CopilotMetered, clock: Clock) -> GroupIndicator<'_> {
     let state = StatusLook {
-        activity: Activity::On,
         severity: Quota::worst_severity(&metered.quotas(clock.utc()))
             .unwrap_or_else(|| level_from_used(metered.used_share)),
+        ..StatusLook::default()
     };
     GroupIndicator::glyph_only(
         CopilotMetered::NAME,
         Phosphor::Gauge(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Unlabeled,
         gauge: ReadoutGauge::Gauged {

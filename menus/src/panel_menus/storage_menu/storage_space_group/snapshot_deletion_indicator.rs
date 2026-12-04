@@ -4,12 +4,10 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::{
     bcachefs_filesystem_space::SnapshotDeletion, mounted_filesystem_usage::Filesystem,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{MountedFilesystem, StorageInteraction, StorageSource, StorageSpaceGroup};
 use crate::group_indicators::{
@@ -22,20 +20,13 @@ struct SnapshotDeletionIndicator;
 
 impl SnapshotDeletionIndicator {
     fn indicator<'indicator>() -> GroupIndicator<'indicator> {
-        GroupIndicator::glyph_only(
-            "Snapshot deletion",
-            Phosphor::Trash(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled("in progress".to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(|_| Self::hover_card()))
+        GroupIndicator::glyph_only("Snapshot deletion", Phosphor::Trash(Weight::Regular).into())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled("in progress".to_owned()),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(|_| Self::hover_card()))
     }
 
     fn hover_card() -> Vec<Section> {

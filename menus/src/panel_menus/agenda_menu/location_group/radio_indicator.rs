@@ -7,10 +7,8 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::weather::situo_location_fix::Location;
-use sottomano_toml_config::severity::Severity;
 
 use super::LocationGroup;
 use crate::group_indicators::{group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel};
@@ -22,18 +20,12 @@ pub struct RadioIndicator<'view> {
 impl<'view> RadioIndicator<'view> {
     pub fn indicator(self) -> GroupIndicator<'view> {
         let observations = self.estimate.observations;
-        GroupIndicator::glyph_only(
-            "Radio",
-            Phosphor::Broadcast(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+        GroupIndicator::glyph_only("Radio", Phosphor::Broadcast(Weight::Regular).into()).with_label(
+            ReadoutLabel::Labeled(format!(
+                "{}/{} APs",
+                observations.access_points_submitted, observations.access_points_seen
+            )),
         )
-        .with_label(ReadoutLabel::Labeled(format!(
-            "{}/{} APs",
-            observations.access_points_submitted, observations.access_points_seen
-        )))
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

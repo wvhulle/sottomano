@@ -4,7 +4,6 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -47,15 +46,9 @@ pub(super) fn uplink_connectivity_indicator(uplink: &UplinkConnectivity) -> Grou
         Connectivity::Portal | Connectivity::Limited => Phosphor::Cloud(Weight::Regular),
         Connectivity::Offline => Phosphor::CloudSlash(Weight::Regular),
     };
-    GroupIndicator::glyph_only(
-        UplinkConnectivity::NAME,
-        glyph.into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: severity(uplink.connectivity),
-        },
-    )
-    .with_hover_card(Box::new(move |_| uplink_connectivity_hover_card(*uplink)))
+    GroupIndicator::glyph_only(UplinkConnectivity::NAME, glyph.into())
+        .with_severity(severity(uplink.connectivity))
+        .with_hover_card(Box::new(move |_| uplink_connectivity_hover_card(*uplink)))
 }
 
 impl ReachabilityGroup {

@@ -16,7 +16,7 @@ use sottomano_surfaces::{
         ongoing_toast::{OngoingToast, OngoingToastActionButton, ToastBody, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::ActionTint,
@@ -200,8 +200,8 @@ pub(super) fn failed_units_name(failed: &FailedUnits) -> Cow<'static, str> {
 
 pub(super) fn failed_units_state() -> StatusLook {
     StatusLook {
-        activity: Activity::On,
         severity: UNIT_FAILURE_PRIORITY.severity(),
+        ..StatusLook::default()
     }
 }
 
@@ -221,8 +221,8 @@ pub(super) fn failed_units_indicator(failed: &FailedUnits) -> GroupIndicator<'_>
         unit_scope_icon(failed.scope)
             .with_weight(Weight::Regular)
             .into(),
-        failed_units_state(),
     )
+    .with_status_look(failed_units_state())
     .with_hover_card(Box::new(move |_| failed_units_hover_card(failed)));
     let badge = match failed.units.len() {
         0 => ReadoutBadge::Unbadged,

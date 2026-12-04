@@ -12,10 +12,7 @@ use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::{
         DrawableIcon, DrawableIconSources, IconCatalog, IconFreshness,
     },
-    shell_theme::{
-        status_look::{Activity, StatusLook},
-        stroke_metrics::ACCENT_STROKE_PX,
-    },
+    shell_theme::{status_look::StatusLook, stroke_metrics::ACCENT_STROKE_PX},
 };
 use sottomano_system_readings::{
     desktop_windows_apps::{
@@ -28,13 +25,11 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{
     Config,
     panel_menus::session_menu::tray::{ClickAction, TrayRule},
-    severity::Severity,
 };
 
 use super::{TrayGroup, TrayMessage};
 use crate::group_indicators::{
-    group_indicator::{GroupIndicator, IndicatorValue},
-    indicator_drawing::IndicatorIcon,
+    group_indicator::GroupIndicator, indicator_drawing::IndicatorIcon,
     indicator_group_content::GroupEvent,
 };
 
@@ -146,10 +141,7 @@ pub(super) fn item_view<'view>(
     item_window: &TrayItemWindow,
 ) -> Element<'view, GroupEvent> {
     let side = config.theme.font.icon_size_px;
-    let look = StatusLook {
-        activity: Activity::On,
-        severity: Severity::Normal,
-    };
+    let look = StatusLook::default();
     let glyph: Element<'view, GroupEvent> = match tray_item_drawable(icon_sources, &item.icon) {
         Some(drawable_icon) => drawable_icon.view_with_symbolic_tint(side, 1.0, look.glyph_color()),
         None => IconGlyph::from(Phosphor::Question(Weight::Regular)).view(side, look.glyph_color()),
@@ -210,13 +202,13 @@ impl TrayGroup {
                 GroupIndicator::composed(
                     item.name.clone(),
                     IndicatorIcon::Absent,
-                    IndicatorValue::drawn(move || {
+                    move || {
                         let icon_sources = DrawableIconSources {
                             icon_catalog,
                             pixmap_handles: &self.pixmap_handles,
                         };
                         item_view(config, icon_sources, item, &item_window)
-                    }),
+                    },
                     Box::new(move |_| self.items.hover_card_with(Self::item_hover_card(item))),
                 )
                 .with_button_actions(press_actions)

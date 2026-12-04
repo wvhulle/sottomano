@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         ongoing_toast::{NotificationProgress, SeverityToast},
         toast_body::definition_list,
     },
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -47,12 +47,12 @@ pub fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Sect
 
 pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
     let state = StatusLook {
-        activity: Activity::On,
         severity: match memory.percent() {
             used if used > FULL_CRITICAL_PERCENT => Severity::Critical,
             used if used > FULL_WARNING_PERCENT => Severity::Warning,
             _ => Severity::Normal,
         },
+        ..StatusLook::default()
     };
     let fill = percent_fill(memory.percent());
     let available_bytes = memory
@@ -67,22 +67,19 @@ pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
             Quantity::size(ByteSize::b(available_bytes)).localized_text(locale),
         ),
     ]);
-    GroupIndicator::glyph_only(
-        Memory::NAME,
-        Phosphor::Memory(Weight::Regular).into(),
-        state,
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Unlabeled,
-        gauge: ReadoutGauge::Gauged { fill, live: fill },
-        badge: ReadoutBadge::Unbadged,
-    })
-    .with_state_toast(
-        SeverityToast::new(Severity::Critical, "RAM almost full")
-            .with_body(toast_body)
-            .with_progress(NotificationProgress::Measured(fill)),
-    )
-    .with_hover_card(Box::new(move |_| memory_hover_card(memory)))
+    GroupIndicator::glyph_only(Memory::NAME, Phosphor::Memory(Weight::Regular).into())
+        .with_status_look(state)
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Unlabeled,
+            gauge: ReadoutGauge::Gauged { fill, live: fill },
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_state_toast(
+            SeverityToast::new(Severity::Critical, "RAM almost full")
+                .with_body(toast_body)
+                .with_progress(NotificationProgress::Measured(fill)),
+        )
+        .with_hover_card(Box::new(move |_| memory_hover_card(memory)))
 }
 
 pub fn memory_hover_card(memory: &Memory) -> Vec<Section> {
@@ -129,7 +126,7 @@ impl MemoryBoardGroup {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_surfaces::shell_theme::status_look::{Activity, StatusLook};
+    use sottomano_surfaces::shell_theme::status_look::StatusLook;
 
     use super::*;
     use crate::group_indicators::group_indicator::indicator_toast_severity;
@@ -145,23 +142,20 @@ mod tests {
     fn fullness_sets_the_state() {
         assert_eq!(
             memory_indicator(&memory_at(40), Locale::default()).shown_status_look(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal
-            }
+            StatusLook::default()
         );
         assert_eq!(
             memory_indicator(&memory_at(80), Locale::default()).shown_status_look(),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
         );
         assert_eq!(
             memory_indicator(&memory_at(95), Locale::default()).shown_status_look(),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Critical
+                severity: Severity::Critical,
+                ..StatusLook::default()
             }
         );
     }

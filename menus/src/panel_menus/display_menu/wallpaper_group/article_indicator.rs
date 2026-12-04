@@ -4,12 +4,10 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::{
     ArticleSummary, PlaceArticle, WikipediaArticle,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::WallpaperGroup;
 use crate::group_indicators::{
@@ -26,23 +24,16 @@ pub struct Article {
 
 impl Article {
     pub(super) fn indicator(&self) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(
-            "Wallpaper article",
-            SimpleIcon::Wikipedia.into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: match Some(&self.title) {
-                Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text.clone()),
-                Some(_) | None => ReadoutLabel::Unlabeled,
-            },
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Wallpaper article", SimpleIcon::Wikipedia.into())
+            .with_readout(IndicatorReadout {
+                label: match Some(&self.title) {
+                    Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text.clone()),
+                    Some(_) | None => ReadoutLabel::Unlabeled,
+                },
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

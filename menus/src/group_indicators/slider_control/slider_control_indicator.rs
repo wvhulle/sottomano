@@ -49,12 +49,12 @@ impl SliderControl {
     pub fn shown_status_look(&self) -> StatusLook {
         match self.slider_activity {
             SliderActivity::Active => StatusLook {
-                activity: Activity::On,
                 severity: self.severity(),
+                ..StatusLook::default()
             },
             SliderActivity::Inactive => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }
@@ -97,14 +97,11 @@ impl SliderControl {
 
     #[must_use]
     pub fn indicator(&self, locale: Locale) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(
-            self.name.clone(),
-            self.effective_icon(),
-            self.shown_status_look(),
-        )
-        .with_readout(self.indicator_readout(locale))
-        .with_change_notice(self.change_notice(locale))
-        .with_hover_card(Box::new(|_| self.readout_hover_card()))
+        GroupIndicator::glyph_only(self.name.clone(), self.effective_icon())
+            .with_status_look(self.shown_status_look())
+            .with_readout(self.indicator_readout(locale))
+            .with_change_notice(self.change_notice(locale))
+            .with_hover_card(Box::new(|_| self.readout_hover_card()))
     }
 
     pub(crate) fn indicator_face(&self) -> IndicatorFace {

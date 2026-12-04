@@ -10,10 +10,8 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
-use sottomano_toml_config::severity::Severity;
 use tokio::time::sleep;
 
 use super::{ClockGroup, ClockInteraction, ClockSource};
@@ -73,20 +71,15 @@ impl LocalDate {
         clock: Clock,
         locale: Locale,
     ) -> GroupIndicator<'indicator> {
-        GroupIndicator::glyph_only(
-            Self::NAME,
-            Phosphor::CalendarBlank(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(LocalizedTimeFormat::Date.format(&clock.local(), locale)),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(Self::hover_card))
+        GroupIndicator::glyph_only(Self::NAME, Phosphor::CalendarBlank(Weight::Regular).into())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(
+                    LocalizedTimeFormat::Date.format(&clock.local(), locale),
+                ),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(Self::hover_card))
     }
 
     pub(super) fn hover_card(clock: Clock) -> Vec<Section> {

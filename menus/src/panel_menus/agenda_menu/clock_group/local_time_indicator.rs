@@ -10,12 +10,11 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
 };
-use sottomano_toml_config::{panel_menus::agenda_menu::LocalTimeConfig, severity::Severity};
+use sottomano_toml_config::panel_menus::agenda_menu::LocalTimeConfig;
 
 use super::{ClockGroup, ClockInteraction, ClockSource};
 use crate::{
@@ -50,22 +49,15 @@ impl LocalTime {
         clock: Clock,
         locale: Locale,
     ) -> GroupIndicator<'indicator> {
-        GroupIndicator::glyph_only(
-            Self::NAME,
-            Phosphor::Clock(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(
-                LocalizedTimeFormat::TimeOfDay.format(&clock.local(), locale),
-            ),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(Self::hover_card))
+        GroupIndicator::glyph_only(Self::NAME, Phosphor::Clock(Weight::Regular).into())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(
+                    LocalizedTimeFormat::TimeOfDay.format(&clock.local(), locale),
+                ),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(Self::hover_card))
     }
 
     pub(super) fn hover_card(clock: Clock) -> Vec<Section> {

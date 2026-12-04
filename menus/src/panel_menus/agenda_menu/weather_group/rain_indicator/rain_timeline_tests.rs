@@ -242,7 +242,7 @@ fn a_model_without_radar_names_the_type_only_while_wet() {
         clear_forecast.status_look(clock),
         StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal
+            ..StatusLook::default()
         }
     );
 }

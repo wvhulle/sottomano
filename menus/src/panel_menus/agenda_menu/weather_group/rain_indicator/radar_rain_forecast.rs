@@ -107,8 +107,8 @@ impl RadarRainForecast<'_> {
         match self.severity(clock.local()) {
             Severity::Normal => rain_display_state(self.rain),
             alerting => StatusLook {
-                activity: Activity::On,
                 severity: alerting,
+                ..StatusLook::default()
             },
         }
     }
@@ -152,12 +152,9 @@ pub(super) fn rain_display_state(rain: &Rain) -> StatusLook {
     if rain.outlook == RainOutlook::Dry {
         StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         }
     } else {
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        }
+        StatusLook::default()
     }
 }

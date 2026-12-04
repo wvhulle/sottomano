@@ -3,7 +3,6 @@ use std::time::Duration;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{Section, SectionTitle},
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource, network_connectivity::icmp_internet_latency::InternetLatency,
@@ -47,11 +46,8 @@ pub(super) fn internet_latency_indicator(latency: &InternetLatency) -> GroupIndi
     let base = GroupIndicator::glyph_only(
         InternetLatency::NAME,
         Phosphor::Timer(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: probe_window_severity(&latency.window),
-        },
     )
+    .with_severity(probe_window_severity(&latency.window))
     .with_hover_card(Box::new(move |_| internet_latency_hover_card(latency)));
     let gauge = match latency.window.median_round_trip() {
         Some(round_trip) => {

@@ -236,7 +236,8 @@ impl<'forecast> RainForecast<'forecast> {
             Some(label) if !label.is_empty() => ReadoutLabel::Labeled(label),
             Some(_) | None => ReadoutLabel::Unlabeled,
         };
-        GroupIndicator::glyph_only("Rain", self.glyph(), self.status_look(clock))
+        GroupIndicator::glyph_only("Rain", self.glyph())
+            .with_status_look(self.status_look(clock))
             .with_readout(IndicatorReadout {
                 label,
                 gauge: ReadoutGauge::Ungauged,
@@ -277,14 +278,11 @@ impl<'forecast> RainForecast<'forecast> {
                 Some(model)
                     if model.current.condition.sky_wetness() == SkyWetness::Precipitating =>
                 {
-                    StatusLook {
-                        activity: Activity::On,
-                        severity: Severity::Normal,
-                    }
+                    StatusLook::default()
                 }
                 _ => StatusLook {
                     activity: Activity::Off,
-                    severity: Severity::Normal,
+                    ..StatusLook::default()
                 },
             },
         }

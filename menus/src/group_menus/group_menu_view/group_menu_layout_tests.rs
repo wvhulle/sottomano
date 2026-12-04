@@ -3,7 +3,7 @@ use corredo::popovers::{
     NestedMenuOpenTrigger, NestedMenuPresentation, NestedMenuSurfaces, OpenGroupLimit, PopupGrowth,
     SubmenuConnector,
 };
-use iced::{Element, Settings, Size};
+use iced::{Element, Settings, Size, widget::Space};
 use iced_controller_diagram::ControllerArtwork;
 use iced_test::Simulator;
 use sottomano_surfaces::{
@@ -14,19 +14,15 @@ use sottomano_surfaces::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-    shell_theme::{
-        menu_row_metrics::menu_metrics,
-        shell_layer_appearance::ShellLayer,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::{menu_row_metrics::menu_metrics, shell_layer_appearance::ShellLayer},
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use super::{GroupEvent, GroupMenuView, InspectionCard};
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorValue, named_test_indicator},
+        group_indicator::{GroupIndicator, named_test_indicator},
         indicator_drawing::IndicatorIcon,
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorListing,
@@ -150,14 +146,7 @@ pub(super) fn row_tops(
     let expansion = IndicatorGroupExpansion::default();
     let group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Gpu,
-        GroupIndicator::glyph_only(
-            IndicatorGroupFamily::Gpu.title(),
-            IconGlyph::default(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        GroupIndicator::glyph_only(IndicatorGroupFamily::Gpu.title(), IconGlyph::default()),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::from([named_test_indicator("Smoke item")])),
@@ -188,14 +177,7 @@ fn a_group_without_indicators_leaves_the_menu() {
     let expansion = IndicatorGroupExpansion::default();
     let empty_group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Gpu,
-        GroupIndicator::glyph_only(
-            IndicatorGroupFamily::Gpu.title(),
-            IconGlyph::default(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        GroupIndicator::glyph_only(IndicatorGroupFamily::Gpu.title(), IconGlyph::default()),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::new()),
@@ -254,20 +236,13 @@ pub(super) fn long_indicator_list_row_top(
         GroupIndicator::composed(
             format!("Row {position}"),
             IndicatorIcon::Absent,
-            IndicatorValue::Nothing,
+            || Space::new().into(),
             Box::new(|_| Vec::new()),
         )
     });
     let group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Media,
-        GroupIndicator::glyph_only(
-            IndicatorGroupFamily::Media.title(),
-            IconGlyph::default(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        GroupIndicator::glyph_only(IndicatorGroupFamily::Media.title(), IconGlyph::default()),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(long_list.collect()),

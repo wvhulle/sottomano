@@ -9,9 +9,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationSource, speech_model_indicator::non_empty};
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -55,15 +53,8 @@ fn inference_hardware_rows(engine: &DictationEngine) -> impl Iterator<Item = Lab
 }
 
 pub fn inference_hardware_indicator(engine: &DictationEngine) -> GroupIndicator<'_> {
-    GroupIndicator::glyph_only(
-        "Inference hardware",
-        inference_device_glyph(engine),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_hover_card(Box::new(move |_| inference_hardware_hover_card(engine)))
+    GroupIndicator::glyph_only("Inference hardware", inference_device_glyph(engine))
+        .with_hover_card(Box::new(move |_| inference_hardware_hover_card(engine)))
 }
 
 pub fn inference_hardware_hover_card(engine: &DictationEngine) -> Vec<Section> {

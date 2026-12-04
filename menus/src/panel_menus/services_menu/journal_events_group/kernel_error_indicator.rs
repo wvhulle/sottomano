@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
@@ -84,12 +84,12 @@ pub(super) fn live_kernel_occurrences(
 
 pub(super) fn kernel_log_state(occurrences: &[KernelOccurrence]) -> StatusLook {
     StatusLook {
-        activity: Activity::On,
         severity: occurrences
             .iter()
             .map(|occurrence| occurrence.severity)
             .max()
             .unwrap_or_default(),
+        ..StatusLook::default()
     }
 }
 
@@ -108,18 +108,15 @@ pub(super) fn kernel_log_indicator<'view>(
         0 => ReadoutBadge::Unbadged,
         count => ReadoutBadge::Counted(count),
     };
-    GroupIndicator::glyph_only(
-        "Kernel log",
-        KERNEL_LOG_GLYPH.into(),
-        kernel_log_state(&occurrences),
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Unlabeled,
-        gauge: ReadoutGauge::Ungauged,
-        badge,
-    })
-    .with_panel_visibility(kernel_log_panel_visibility(&occurrences))
-    .with_hover_card(Box::new(move |_| kernel_log_hover_card(&occurrences)))
+    GroupIndicator::glyph_only("Kernel log", KERNEL_LOG_GLYPH.into())
+        .with_status_look(kernel_log_state(&occurrences))
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Unlabeled,
+            gauge: ReadoutGauge::Ungauged,
+            badge,
+        })
+        .with_panel_visibility(kernel_log_panel_visibility(&occurrences))
+        .with_hover_card(Box::new(move |_| kernel_log_hover_card(&occurrences)))
 }
 
 pub(super) fn kernel_log_hover_card(occurrences: &[KernelOccurrence]) -> Vec<Section> {

@@ -45,7 +45,8 @@ impl<'view> PortLinkIndicator<'view> {
             PortMarking::UniqueAttachment => IdentityOrdinal::Unnumbered,
             PortMarking::SharedAttachment { ordinal } => IdentityOrdinal::Numbered(ordinal),
         };
-        GroupIndicator::glyph_only("Link", icon, StatusLook::from(self.port_state.link_state))
+        GroupIndicator::glyph_only("Link", icon)
+            .with_status_look(StatusLook::from(self.port_state.link_state))
             .with_ordinal(ordinal)
             .with_hover_card(Box::new(move |_| self.hover_card()))
     }

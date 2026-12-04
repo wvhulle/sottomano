@@ -7,7 +7,6 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -31,20 +30,18 @@ impl NotificationStatus {
             QuietPhase::Inactive => Phosphor::ChatCircle(Weight::Regular).into(),
         };
         let state = match self.quiet_phase {
-            QuietPhase::Inactive if self.live > 0 => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            QuietPhase::Inactive if self.live > 0 => StatusLook::default(),
             QuietPhase::Active | QuietPhase::Inactive => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         };
         let badge = match self.live + self.held {
             0 => ReadoutBadge::Unbadged,
             count => ReadoutBadge::Counted(count),
         };
-        GroupIndicator::glyph_only("Pending notifications", glyph, state)
+        GroupIndicator::glyph_only("Pending notifications", glyph)
+            .with_status_look(state)
             .with_readout(IndicatorReadout {
                 label: ReadoutLabel::Unlabeled,
                 gauge: ReadoutGauge::Ungauged,

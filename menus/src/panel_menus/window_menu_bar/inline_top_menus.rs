@@ -8,15 +8,12 @@ use sottomano_surfaces::{
     desktop_panels::panel_screen_edge::panel_edge,
     hover_cards::{HoverTarget, hoverable},
     icon_catalog::drawable_icon_catalog::{DrawableIconSources, IconCatalog},
-    shell_theme::{
-        engaged_looks::label_looks,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::{engaged_looks::label_looks, status_look::StatusLook},
 };
 use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::{
     MenuLabel, MenuNode,
 };
-use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
+use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{WindowMenuBar, WindowMenuBarInteraction, menu_bar_switch::WindowMenuBarLayout};
 use crate::{
@@ -82,10 +79,7 @@ impl WindowMenuBar {
                         label_looks(
                             top_menu_label.clone(),
                             &config.theme.font,
-                            StatusLook {
-                                activity: Activity::On,
-                                severity: Severity::Normal,
-                            },
+                            StatusLook::default(),
                         ),
                         panel_edge(panel_position),
                     )

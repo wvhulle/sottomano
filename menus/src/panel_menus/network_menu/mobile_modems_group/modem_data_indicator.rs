@@ -5,12 +5,10 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::modem_manager_mobile::{
     BearerTraffic, Mobile,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::MobileModemsGroup;
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -23,10 +21,6 @@ impl<'view> ModemDataIndicator<'view> {
         GroupIndicator::glyph_only(
             "Mobile data",
             Phosphor::ArrowsDownUp(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }

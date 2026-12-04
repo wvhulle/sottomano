@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     gamepad_controller_input::{
@@ -148,18 +148,12 @@ impl<'view> ControllerLinkIndicator<'view> {
             (
                 Phosphor::LinkBreak(Weight::Regular),
                 StatusLook {
-                    activity: Activity::On,
                     severity: Severity::Warning,
+                    ..StatusLook::default()
                 },
             )
         } else {
-            (
-                Phosphor::Link(Weight::Regular),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
-            )
+            (Phosphor::Link(Weight::Regular), StatusLook::default())
         };
         let label = match self.report_timing {
             MeasuredReportTiming::Pending => ReadoutLabel::Unlabeled,
@@ -175,7 +169,8 @@ impl<'view> ControllerLinkIndicator<'view> {
                 })
             }
         };
-        GroupIndicator::glyph_only("Controller lag", glyph.into(), state)
+        GroupIndicator::glyph_only("Controller lag", glyph.into())
+            .with_status_look(state)
             .with_readout(IndicatorReadout {
                 label,
                 gauge: ReadoutGauge::Ungauged,

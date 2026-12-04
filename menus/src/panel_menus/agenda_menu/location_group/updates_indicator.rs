@@ -23,28 +23,22 @@ impl<'view> UpdatesIndicator<'view> {
         let state = match update_status {
             UpdateStatus::Locating => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
-            UpdateStatus::Idle => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            UpdateStatus::Idle => StatusLook::default(),
             UpdateStatus::BeaconDbUnreachable
             | UpdateStatus::BeaconDbRefused
             | UpdateStatus::BeaconDbAnswerInvalid
             | UpdateStatus::DaemonMalfunction => StatusLook {
-                activity: Activity::On,
                 severity: Severity::Critical,
+                ..StatusLook::default()
             },
         };
-        GroupIndicator::glyph_only(
-            "Updates",
-            Phosphor::ArrowsClockwise(Weight::Regular).into(),
-            state,
-        )
-        .with_label(ReadoutLabel::Labeled(
-            update_status_label(update_status).to_owned(),
-        ))
+        GroupIndicator::glyph_only("Updates", Phosphor::ArrowsClockwise(Weight::Regular).into())
+            .with_status_look(state)
+            .with_label(ReadoutLabel::Labeled(
+                update_status_label(update_status).to_owned(),
+            ))
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

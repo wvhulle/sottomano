@@ -5,12 +5,10 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuPowerDraw, GpuPowerLimit, PciBusId,
 };
-use sottomano_toml_config::severity::Severity;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{f64::Power, power::watt},
@@ -31,20 +29,13 @@ fn watt_text(power: Power) -> String {
 }
 
 pub fn gpu_power_indicator<'indicator>(power: GpuPowerDraw) -> GroupIndicator<'indicator> {
-    GroupIndicator::glyph_only(
-        "GPU power",
-        Phosphor::Lightning(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Labeled(watt_text(power.draw)),
-        gauge: ReadoutGauge::Ungauged,
-        badge: ReadoutBadge::Unbadged,
-    })
-    .with_hover_card(Box::new(move |_| gpu_power_hover_card(&power)))
+    GroupIndicator::glyph_only("GPU power", Phosphor::Lightning(Weight::Regular).into())
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Labeled(watt_text(power.draw)),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |_| gpu_power_hover_card(&power)))
 }
 
 pub fn gpu_power_hover_card(power: &GpuPowerDraw) -> Vec<Section> {

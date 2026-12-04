@@ -6,7 +6,6 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     flatpak_sandboxes::stop_flatpak_instance, sink_write_errors::GuestPowerError,
@@ -19,7 +18,6 @@ use sottomano_system_readings::{
         FlatpakBranch, FlatpakProbe, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing,
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -49,8 +47,8 @@ impl<'view> FlatpakSandboxListingIndicator<'view> {
                 self.listing.application_id, self.listing.instance_id
             ),
             sandbox_icon(),
-            ContainerRunState::Running.into(),
         )
+        .with_status_look(ContainerRunState::Running.into())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
             gauge: ReadoutGauge::Ungauged,
@@ -88,10 +86,6 @@ impl<'view> FlatpakSandboxIndicator<'view> {
                 self.sandbox.listing.application_id, self.sandbox.listing.instance_id
             ),
             sandbox_icon(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_readout(IndicatorReadout {
             label,

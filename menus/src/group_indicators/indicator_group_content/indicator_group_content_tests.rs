@@ -20,12 +20,9 @@ use crate::{
 };
 
 fn shown_state_indicator<'indicator>(shown_status_look: StatusLook) -> GroupIndicator<'indicator> {
-    GroupIndicator::glyph_only(
-        "Shown state reading",
-        IconGlyph::default(),
-        shown_status_look,
-    )
-    .with_hover_card(Box::new(|_| Vec::new()))
+    GroupIndicator::glyph_only("Shown state reading", IconGlyph::default())
+        .with_status_look(shown_status_look)
+        .with_hover_card(Box::new(|_| Vec::new()))
 }
 
 fn group_showing(
@@ -34,14 +31,7 @@ fn group_showing(
 ) -> IndicatorGroupContent<'_> {
     IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Weather,
-        GroupIndicator::glyph_only(
-            IndicatorGroupFamily::Weather.title(),
-            IconGlyph::default(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        GroupIndicator::glyph_only(IndicatorGroupFamily::Weather.title(), IconGlyph::default()),
         expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::from([shown_state_indicator(shown_status_look)])),
@@ -54,8 +44,8 @@ fn a_critical_indicator_rises_onto_the_panel_without_a_toast() {
     let group = group_showing(
         &expansion,
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Critical,
+            ..StatusLook::default()
         },
     );
     assert_eq!(
@@ -73,8 +63,8 @@ fn a_warning_indicator_stays_in_its_menu_below_a_critical_threshold() {
     let group = group_showing(
         &expansion,
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Warning,
+            ..StatusLook::default()
         },
     );
     assert_eq!(group.panel_raises(Severity::Critical), Vec::new());
@@ -90,21 +80,14 @@ fn an_indicator_card_lists_the_current_press() {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::VpnTunnels.title(),
                 IconGlyph::default(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &expansion,
             ClockInteraction::Expansion,
-            IndicatorListing::Listed(Vec::from([shown_state_indicator(StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            })
-            .on_press(
-                description,
-                ClockInteraction::Expansion(IndicatorGroupExpansionMessage::Toggle),
-            )])),
+            IndicatorListing::Listed(Vec::from([shown_state_indicator(StatusLook::default())
+                .on_press(
+                    description,
+                    ClockInteraction::Expansion(IndicatorGroupExpansionMessage::Toggle),
+                )])),
         )
     };
     let indicator_key = IndicatorKey {
@@ -147,14 +130,7 @@ fn an_empty_group_keeps_its_panel_handle() {
     let config = Config::default();
     let empty_group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Weather,
-        GroupIndicator::glyph_only(
-            IndicatorGroupFamily::Weather.title(),
-            IconGlyph::default(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        GroupIndicator::glyph_only(IndicatorGroupFamily::Weather.title(), IconGlyph::default()),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::new()),
@@ -175,26 +151,20 @@ fn an_empty_group_keeps_its_panel_handle() {
 
 #[test]
 fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
-    let toasting_indicator = shown_state_indicator(StatusLook {
-        activity: Activity::On,
-        severity: Severity::Normal,
-    })
-    .ongoing_toasts([OngoingToast::new(
-        "Shown state reading".into(),
-        OngoingKey::ConfigFile,
-        Severity::Critical,
-        "Failed".into(),
-        SystemTime::UNIX_EPOCH,
-        ClockInteraction::Expansion(IndicatorGroupExpansionMessage::Toggle),
-    )]);
+    let toasting_indicator =
+        shown_state_indicator(StatusLook::default()).ongoing_toasts([OngoingToast::new(
+            "Shown state reading".into(),
+            OngoingKey::ConfigFile,
+            Severity::Critical,
+            "Failed".into(),
+            SystemTime::UNIX_EPOCH,
+            ClockInteraction::Expansion(IndicatorGroupExpansionMessage::Toggle),
+        )]);
     assert_eq!(toasting_indicator.alert_severity(), Severity::Critical);
     let expansion = IndicatorGroupExpansion::default();
     let shown_group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Weather,
-        shown_state_indicator(StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        }),
+        shown_state_indicator(StatusLook::default()),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::from([toasting_indicator])),
@@ -203,8 +173,8 @@ fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
     assert_eq!(
         shown_group.headline_indicator.face.status_look,
         StatusLook {
-            activity: Activity::On,
-            severity: Severity::Critical
+            severity: Severity::Critical,
+            ..StatusLook::default()
         }
     );
     assert!(
@@ -213,8 +183,8 @@ fn an_ongoing_toast_raises_an_idle_indicator_alert_severity() {
             .iter()
             .all(|indicator| indicator.face.status_look
                 == StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Critical
+                    severity: Severity::Critical,
+                    ..StatusLook::default()
                 })
     );
 }
@@ -225,8 +195,8 @@ fn a_good_indicator_turns_its_idle_headline_good() {
     let shown_group = group_showing(
         &expansion,
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Good,
+            ..StatusLook::default()
         },
     )
     .alerts_shown();
@@ -234,8 +204,8 @@ fn a_good_indicator_turns_its_idle_headline_good() {
     assert_eq!(
         shown_group.headline_indicator.face.status_look,
         StatusLook {
-            activity: Activity::On,
-            severity: Severity::Good
+            severity: Severity::Good,
+            ..StatusLook::default()
         }
     );
 }
@@ -245,20 +215,17 @@ fn a_warning_outranks_a_good_indicator_in_the_headline() {
     let expansion = IndicatorGroupExpansion::default();
     let shown_group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Weather,
-        shown_state_indicator(StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        }),
+        shown_state_indicator(StatusLook::default()),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::from([
             shown_state_indicator(StatusLook {
-                activity: Activity::On,
                 severity: Severity::Good,
+                ..StatusLook::default()
             }),
             shown_state_indicator(StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             }),
         ])),
     )
@@ -266,8 +233,8 @@ fn a_warning_outranks_a_good_indicator_in_the_headline() {
     assert_eq!(
         shown_group.headline_indicator.face.status_look,
         StatusLook {
-            activity: Activity::On,
-            severity: Severity::Warning
+            severity: Severity::Warning,
+            ..StatusLook::default()
         }
     );
 }
@@ -276,7 +243,7 @@ fn a_warning_outranks_a_good_indicator_in_the_headline() {
 fn raising_a_pending_headline_keeps_it_pending() {
     let raised_headline = shown_state_indicator(StatusLook {
         activity: Activity::Pending,
-        severity: Severity::Normal,
+        ..StatusLook::default()
     })
     .raised_to(Severity::Warning);
     assert_eq!(

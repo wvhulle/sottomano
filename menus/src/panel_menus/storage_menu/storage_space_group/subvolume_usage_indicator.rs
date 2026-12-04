@@ -7,13 +7,11 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::{
     bcachefs_subvolume_usage::{BcachefsSubvolume, BcachefsSubvolumeUsage, SubvolumeMount},
     mounted_filesystem_usage::MountAccess,
 };
-use sottomano_toml_config::severity::Severity;
 use uom::si::f64::Ratio;
 
 use super::{
@@ -47,10 +45,6 @@ impl<'view> SubvolumeUsageIndicator<'view> {
         GroupIndicator::glyph_only(
             self.subvolume.path.display().to_string(),
             Phosphor::FolderSimple(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(

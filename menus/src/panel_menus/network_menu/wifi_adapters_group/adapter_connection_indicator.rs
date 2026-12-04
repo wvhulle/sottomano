@@ -37,12 +37,9 @@ impl<'view> AdapterConnectionSwitch<'view> {
         } else {
             Phosphor::ToggleLeft(Weight::Regular).into()
         };
-        GroupIndicator::glyph_only(
-            "Connection",
-            glyph,
-            StatusLook::from(self.adapter.link_state),
-        )
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Connection", glyph)
+            .with_status_look(StatusLook::from(self.adapter.link_state))
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -38,9 +38,9 @@ pub fn claude_enterprise_indicator(
 ) -> GroupIndicator<'_> {
     let quota_windows = spend.quotas(clock.utc());
     let state = StatusLook {
-        activity: Activity::On,
         severity: Quota::worst_severity(&quota_windows)
             .unwrap_or_else(|| level_from_used(spend.used_share)),
+        ..StatusLook::default()
     };
     let gauge = match spend.limit {
         SpendLimit::Capped(_) => ReadoutGauge::Gauged {
@@ -57,8 +57,8 @@ pub fn claude_enterprise_indicator(
     GroupIndicator::glyph_only(
         ClaudeEnterpriseSpend::NAME,
         Phosphor::Buildings(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(format!("{} month", spend_text(&spend.used))),
         gauge,

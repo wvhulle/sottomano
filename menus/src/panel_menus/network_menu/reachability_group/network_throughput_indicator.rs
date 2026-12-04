@@ -61,12 +61,12 @@ fn throughput_state(throughput: &Throughput) -> StatusLook {
     {
         StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         }
     } else {
         StatusLook {
-            activity: Activity::On,
             severity,
+            ..StatusLook::default()
         }
     }
 }
@@ -108,12 +108,9 @@ pub(super) fn throughput_indicator(throughput: &Throughput) -> GroupIndicator<'_
             ("Download", Phosphor::DownloadSimple(Weight::Regular))
         }
     };
-    let base = GroupIndicator::glyph_only(
-        name,
-        glyph.with_weight(Weight::Regular).into(),
-        throughput_state(throughput),
-    )
-    .with_hover_card(Box::new(move |_| throughput_hover_card(throughput)));
+    let base = GroupIndicator::glyph_only(name, glyph.with_weight(Weight::Regular).into())
+        .with_status_look(throughput_state(throughput))
+        .with_hover_card(Box::new(move |_| throughput_hover_card(throughput)));
     base.with_gauge(ReadoutGauge::Gauged {
         fill: Ratio::new::<ratio>(f64::from(throughput.peak_fraction())),
         live: Ratio::new::<ratio>(f64::from(throughput.current_fraction())),
@@ -136,10 +133,6 @@ pub(super) fn interface_throughput_indicator(
     GroupIndicator::glyph_only(
         InterfaceThroughput::NAME,
         Phosphor::ArrowsDownUp(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
     )
     .with_panel_visibility(PanelVisibility::Hidden)
     .with_hover_card(Box::new(move |_| {

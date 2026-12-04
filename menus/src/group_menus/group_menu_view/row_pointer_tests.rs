@@ -15,9 +15,8 @@ use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{IndicatorKey, hover_card_surfaces::SWITCH_INTENT},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-    shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
+use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{
     GroupEvent, GroupMenuView,
@@ -25,7 +24,7 @@ use super::{
 };
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorValue, named_test_indicator},
+        group_indicator::{GroupIndicator, named_test_indicator},
         indicator_drawing::IndicatorIcon,
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorListing,
@@ -111,14 +110,7 @@ fn messages_after_pointing_at_row(
     let group_menus = opened_menu_state(NestedMenuPresentation::default());
     let group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Gpu,
-        GroupIndicator::glyph_only(
-            IndicatorGroupFamily::Gpu.title(),
-            IconGlyph::default(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        GroupIndicator::glyph_only(IndicatorGroupFamily::Gpu.title(), IconGlyph::default()),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::from([match row_press {
@@ -184,14 +176,7 @@ fn compute_reveal_messages(
     let groups = [IndicatorGroupFamily::Gpu, IndicatorGroupFamily::Compute].map(|family| {
         IndicatorGroupContent::expandable(
             family,
-            GroupIndicator::glyph_only(
-                family.title(),
-                IconGlyph::default(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
-            ),
+            GroupIndicator::glyph_only(family.title(), IconGlyph::default()),
             &expansion,
             ClockInteraction::Expansion,
             IndicatorListing::Listed(Vec::from([named_test_indicator("Smoke item")])),
@@ -346,20 +331,13 @@ fn a_pinned_composed_indicator_draws_its_value_on_the_panel() {
     let expansion = IndicatorGroupExpansion::default();
     let group = IndicatorGroupContent::expandable(
         IndicatorGroupFamily::Media,
-        GroupIndicator::glyph_only(
-            IndicatorGroupFamily::Media.title(),
-            IconGlyph::default(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        GroupIndicator::glyph_only(IndicatorGroupFamily::Media.title(), IconGlyph::default()),
         &expansion,
         ClockInteraction::Expansion,
         IndicatorListing::Listed(Vec::from([GroupIndicator::composed_pinnable(
             "Lyrics",
             IndicatorIcon::Absent,
-            IndicatorValue::drawn(|| text("the sung line").into()),
+            || text("the sung line").into(),
             Box::new(|_| Vec::new()),
         )])),
     );

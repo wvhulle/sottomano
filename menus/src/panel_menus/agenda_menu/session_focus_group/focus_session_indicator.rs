@@ -12,7 +12,6 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, ToastBody, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, FocusUnit, Interval, ScreenRun, UnitTotal,
@@ -192,24 +191,18 @@ impl<'view> FocusSession<'view> {
             .filter(|whole_minutes| !whole_minutes.is_zero())
             .map(|whole_minutes| duration_text(whole_minutes, locale));
         let long_session_toast = self.long_session_toast(clock.utc(), locale);
-        GroupIndicator::glyph_only(
-            "Current focus",
-            Phosphor::UserFocus(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: self.severity(clock.utc()),
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: match label {
-                Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text),
-                Some(_) | None => ReadoutLabel::Unlabeled,
-            },
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_state_toast(long_session_toast)
-        .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
+        GroupIndicator::glyph_only("Current focus", Phosphor::UserFocus(Weight::Regular).into())
+            .with_severity(self.severity(clock.utc()))
+            .with_readout(IndicatorReadout {
+                label: match label {
+                    Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text),
+                    Some(_) | None => ReadoutLabel::Unlabeled,
+                },
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_state_toast(long_session_toast)
+            .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
     }
 
     pub fn hover_card(&self, clock: Clock) -> Vec<Section> {

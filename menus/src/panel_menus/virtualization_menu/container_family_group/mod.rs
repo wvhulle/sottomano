@@ -12,7 +12,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::sink_write_errors::GuestPowerError;
 use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -206,20 +205,14 @@ where
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             Family::FAMILY,
-            GroupIndicator::glyph_only(
-                Family::FAMILY.title(),
-                Family::group_glyph(),
-                match self.probe.get() {
-                    Some(probe) if Family::running_count(probe) > 0 => StatusLook {
-                        activity: Activity::On,
-                        severity: Severity::Normal,
-                    },
+            GroupIndicator::glyph_only(Family::FAMILY.title(), Family::group_glyph())
+                .with_status_look(match self.probe.get() {
+                    Some(probe) if Family::running_count(probe) > 0 => StatusLook::default(),
                     Some(_) | None => StatusLook {
                         activity: Activity::Off,
-                        severity: Severity::Normal,
+                        ..StatusLook::default()
                     },
-                },
-            ),
+                }),
             &self.expansion,
             ContainerFamilyInteraction::Expansion,
             self.indicator_listing(),

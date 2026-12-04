@@ -9,7 +9,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -133,23 +132,17 @@ impl PerCoreSample for CoreLoadSample {
 }
 
 pub(super) fn cpu_usage_indicator(usage: &CpuUsage) -> GroupIndicator<'_> {
-    GroupIndicator::glyph_only(
-        CpuUsage::NAME,
-        Phosphor::Cpu(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: busy_level(usage.busy),
-        },
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Unlabeled,
-        gauge: ReadoutGauge::Gauged {
-            fill: usage.busy,
-            live: usage.busy,
-        },
-        badge: ReadoutBadge::Unbadged,
-    })
-    .with_hover_card(Box::new(move |_| cpu_usage_hover_card(usage)))
+    GroupIndicator::glyph_only(CpuUsage::NAME, Phosphor::Cpu(Weight::Regular).into())
+        .with_severity(busy_level(usage.busy))
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Unlabeled,
+            gauge: ReadoutGauge::Gauged {
+                fill: usage.busy,
+                live: usage.busy,
+            },
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |_| cpu_usage_hover_card(usage)))
 }
 
 pub(super) fn cpu_usage_hover_card(usage: &CpuUsage) -> Vec<Section> {

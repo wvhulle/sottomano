@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -56,18 +56,18 @@ pub fn memory_stall_indicator(
     locale: Locale,
 ) -> GroupIndicator<'_> {
     let state = StatusLook {
-        activity: Activity::On,
         severity: match pressure.some.last_minute.get::<percent>() {
             stalled if stalled >= STALL_CRITICAL_PERCENT => Severity::Critical,
             stalled if stalled >= STALL_WARNING_PERCENT => Severity::Warning,
             _ => Severity::Normal,
         },
+        ..StatusLook::default()
     };
     GroupIndicator::glyph_only(
         MemoryStallPressure::NAME,
         Phosphor::Gauge(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(
             Quantity::share(pressure.some.last_minute).localized_text(locale),
@@ -122,7 +122,7 @@ impl MemoryBoardGroup {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_surfaces::shell_theme::status_look::{Activity, StatusLook};
+    use sottomano_surfaces::shell_theme::status_look::StatusLook;
     use uom::si::f64::Ratio;
 
     use super::*;
@@ -144,23 +144,20 @@ mod tests {
     fn sustained_stalls_set_the_state() {
         assert_eq!(
             memory_stall_indicator(&stalled_for(7.0), Locale::default()).shown_status_look(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal
-            }
+            StatusLook::default()
         );
         assert_eq!(
             memory_stall_indicator(&stalled_for(25.0), Locale::default()).shown_status_look(),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
         );
         assert_eq!(
             memory_stall_indicator(&stalled_for(50.0), Locale::default()).shown_status_look(),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Critical
+                severity: Severity::Critical,
+                ..StatusLook::default()
             }
         );
     }

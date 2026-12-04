@@ -79,7 +79,7 @@ impl<'view> GroupIndicator<'view> {
                 readout_view(config, &self.face, readout).unwrap_or_else(empty)
             }
             RowValueControl::Slider { draw, .. } => draw(clock, IndicatorPlacement::Menu),
-            RowValueControl::Drawn(value) => value.view().unwrap_or_else(empty),
+            RowValueControl::Drawn(draw) => draw(),
         }
     }
 
@@ -167,15 +167,12 @@ impl<'view> GroupIndicator<'view> {
                 self.with_switch_indicator(config, indicator_drawing(config, &look_face, readout))
             }
             RowValueControl::Slider { draw, .. } => draw(clock, IndicatorPlacement::Panel),
-            RowValueControl::Drawn(value) => {
-                let composed_row = Row::with_children(
-                    face_icon(config, &look_face)
-                        .into_iter()
-                        .chain(value.view()),
-                )
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into();
+            RowValueControl::Drawn(draw) => {
+                let composed_row =
+                    Row::with_children(face_icon(config, &look_face).into_iter().chain([draw()]))
+                        .spacing(config.theme.spacing.item_gap)
+                        .align_y(Alignment::Center)
+                        .into();
                 self.with_switch_indicator(config, composed_row)
             }
         };

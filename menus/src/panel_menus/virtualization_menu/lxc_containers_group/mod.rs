@@ -41,8 +41,8 @@ impl<'view> LxcContainerListingIndicator<'view> {
         GroupIndicator::glyph_only(
             listing.container_name.clone(),
             Phosphor::Package(Weight::Regular).into(),
-            listing.run_state.into(),
         )
+        .with_status_look(listing.run_state.into())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(listing.run_state.label().to_owned()),
             gauge: ReadoutGauge::Ungauged,
@@ -76,8 +76,8 @@ impl<'view> LxcContainerIndicator<'view> {
         GroupIndicator::glyph_only(
             container.listing.container_name.clone(),
             Phosphor::Package(Weight::Regular).into(),
-            container.listing.run_state.into(),
         )
+        .with_status_look(container.listing.run_state.into())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(label),
             gauge: ReadoutGauge::Ungauged,

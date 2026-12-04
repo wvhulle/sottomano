@@ -41,8 +41,8 @@ impl<'view> ExitOfferIndicator<'view> {
         GroupIndicator::glyph_only(
             "Offer as exit node",
             Phosphor::Broadcast(Weight::Regular).into(),
-            StatusLook::from(self.tailnet.exit_offer),
         )
+        .with_status_look(StatusLook::from(self.tailnet.exit_offer))
         .with_readout(IndicatorReadout {
             label,
             gauge: ReadoutGauge::Ungauged,

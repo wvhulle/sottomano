@@ -4,12 +4,10 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::{
     PhotoCaption, PhotoCredit, Wallpaper,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::WallpaperGroup;
 use crate::group_indicators::{
@@ -27,25 +25,20 @@ pub struct Photo {
 
 impl Photo {
     pub(super) fn indicator(&self) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(
-            "Wallpaper photo",
-            SimpleIcon::Unsplash.into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: match &self.photographer {
-                PhotoCredit::Photographer(text) if !text.is_empty() => {
-                    ReadoutLabel::Labeled(text.clone())
-                }
-                PhotoCredit::Photographer(_) | PhotoCredit::Uncredited => ReadoutLabel::Unlabeled,
-            },
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Wallpaper photo", SimpleIcon::Unsplash.into())
+            .with_readout(IndicatorReadout {
+                label: match &self.photographer {
+                    PhotoCredit::Photographer(text) if !text.is_empty() => {
+                        ReadoutLabel::Labeled(text.clone())
+                    }
+                    PhotoCredit::Photographer(_) | PhotoCredit::Uncredited => {
+                        ReadoutLabel::Unlabeled
+                    }
+                },
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

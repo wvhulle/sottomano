@@ -10,14 +10,12 @@ use sottomano_surfaces::{
         localized_quantities::{DisplayUnit, Quantity},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::host_machine_identity::{
     fwupd_firmware_upgrades::FirmwareReleaseDate,
     hostname1_os_identity::MachineInfo,
     udev_hardware_identity::{HardwareText, MemoryModule, MemorySlotModule, MemoryTransferRate},
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::MemoryBoardGroup;
 use crate::group_indicators::{
@@ -167,10 +165,6 @@ impl MemorySlotIndicator {
         GroupIndicator::glyph_only(
             self.matching_module_bank.bank_title(),
             Phosphor::Memory(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(

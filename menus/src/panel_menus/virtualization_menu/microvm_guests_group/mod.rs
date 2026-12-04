@@ -25,7 +25,6 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
-use sottomano_toml_config::severity::Severity;
 
 use self::microvm_guest_indicators::{
     MicrovmGuestIndicator, MicrovmGuestListingIndicator, MicrovmUnitIndicator,
@@ -245,8 +244,8 @@ impl MicrovmGuestsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::MicrovmGuests.title(),
                 microvm_glyph(),
-                self.shown_status_look(),
-            ),
+            )
+            .with_status_look(self.shown_status_look()),
             &self.expansion,
             MicrovmGuestsInteraction::Expansion,
             self.indicator_listing(),
@@ -359,14 +358,11 @@ impl MicrovmGuestsGroup {
             .get()
             .is_some_and(|probe| probe.running_count > 0)
         {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         } else {
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             }
         }
     }

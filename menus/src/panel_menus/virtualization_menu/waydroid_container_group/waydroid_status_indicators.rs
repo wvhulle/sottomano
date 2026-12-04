@@ -13,7 +13,6 @@ use sottomano_system_readings::{
         SessionLcdDensity, SessionUserName, WaydroidListing, WaydroidReadout, WaydroidState,
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::WAYDROID_CONTAINER_UNIT;
 use crate::group_indicators::{
@@ -58,17 +57,14 @@ impl<'view> WaydroidContainerIndicator<'view> {
                 self.shown.container().label().to_owned()
             }
         };
-        GroupIndicator::glyph_only(
-            "Container",
-            Phosphor::Package(Weight::Regular).into(),
-            self.shown.container().into(),
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(label),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Container", Phosphor::Package(Weight::Regular).into())
+            .with_status_look(self.shown.container().into())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(label),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {
@@ -101,26 +97,20 @@ impl<'view> WaydroidSessionIndicator<'view> {
             WaydroidState::ContainerOnly | WaydroidState::Absent => "no session".to_owned(),
         };
         let state = match self.state {
-            WaydroidState::Session { .. } => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            WaydroidState::Session { .. } => StatusLook::default(),
             WaydroidState::ContainerOnly | WaydroidState::Absent => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         };
-        GroupIndicator::glyph_only(
-            "Session",
-            Phosphor::DeviceMobile(Weight::Regular).into(),
-            state,
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(label),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Session", Phosphor::DeviceMobile(Weight::Regular).into())
+            .with_status_look(state)
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(label),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

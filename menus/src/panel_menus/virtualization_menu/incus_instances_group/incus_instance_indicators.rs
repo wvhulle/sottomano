@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::Activity,
 };
 use sottomano_system_readings::{
     container_run_state::{ContainerRunState, RunChange},
@@ -113,8 +113,8 @@ impl<'view> IncusInstanceIndicator<'view> {
                 &self.instance.listing.instance_name,
             ),
             instance_icon(self.instance.listing.kind),
-            self.instance.listing.run_state.into(),
         )
+        .with_status_look(self.instance.listing.run_state.into())
         .with_readout(IndicatorReadout {
             label: label.map_or(ReadoutLabel::Unlabeled, ReadoutLabel::Labeled),
             gauge: ReadoutGauge::Ungauged,
@@ -165,8 +165,8 @@ impl<'view> IncusInstanceListingIndicator<'view> {
                 &self.listing.instance_name,
             ),
             instance_icon(self.listing.kind),
-            self.listing.run_state.into(),
         )
+        .with_status_look(self.listing.run_state.into())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(self.listing.status_text.to_lowercase()),
             gauge: ReadoutGauge::Ungauged,
@@ -198,11 +198,9 @@ impl<'view> UnreadableDaemonIndicator<'view> {
         GroupIndicator::glyph_only(
             self.instance_daemon.product_name(),
             Phosphor::Package(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Critical,
-            },
         )
+        .with_activity(Activity::Off)
+        .with_severity(Severity::Critical)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(engine_failure_label(self.read_failure).to_owned()),
             gauge: ReadoutGauge::Ungauged,

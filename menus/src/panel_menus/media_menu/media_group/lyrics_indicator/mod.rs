@@ -27,7 +27,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
     group_indicators::{
-        group_indicator::{DescribeCard, GroupIndicator, IndicatorValue, PanelVisibility},
+        group_indicator::{DescribeCard, GroupIndicator, PanelVisibility},
         indicator_drawing::IndicatorIcon,
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -46,22 +46,21 @@ pub(super) fn track_lyrics_indicator(track_lyrics: &TrackLyrics) -> GroupIndicat
     let (icon, state) = match track_lyrics {
         TrackLyrics::Synced(_) => (
             Phosphor::MicrophoneStage(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            StatusLook::default(),
         ),
         TrackLyrics::PlainOnly(_) | TrackLyrics::Instrumental | TrackLyrics::Missing => (
             TRACK_LYRICS_FALLBACK_GLYPH,
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         ),
     };
-    GroupIndicator::glyph_only(TrackLyrics::NAME, icon, state).with_hover_card(Box::new(
-        move |_| vec![lyrics_section(track_lyrics, Duration::ZERO)],
-    ))
+    GroupIndicator::glyph_only(TrackLyrics::NAME, icon)
+        .with_status_look(state)
+        .with_hover_card(Box::new(move |_| {
+            vec![lyrics_section(track_lyrics, Duration::ZERO)]
+        }))
 }
 
 fn sung_text(timed_line: &TimedLyricLine) -> &str {
@@ -147,7 +146,7 @@ pub(super) fn current_lyric_line<'view>(
     sampled_at: Instant,
 ) -> GroupIndicator<'view> {
     let icon = IndicatorIcon::Glyph(Phosphor::MicrophoneStage(Weight::Regular).into());
-    let value = IndicatorValue::drawn(move || {
+    let value = move || {
         KaraokeLyricLine::new(
             timed_line,
             PlaybackPosition {
@@ -159,22 +158,22 @@ pub(super) fn current_lyric_line<'view>(
             KaraokeColors {
                 sung: Box::new(
                     StatusLook {
-                        activity: Activity::On,
                         severity: Severity::Good,
+                        ..StatusLook::default()
                     }
                     .glyph_color(),
                 ),
                 unsung: Box::new(
                     StatusLook {
                         activity: Activity::Off,
-                        severity: Severity::Normal,
+                        ..StatusLook::default()
                     }
                     .glyph_color(),
                 ),
             },
         )
         .into()
-    });
+    };
     GroupIndicator::composed_pinnable("Lyrics", icon, value, Box::new(|_| Vec::new()))
 }
 

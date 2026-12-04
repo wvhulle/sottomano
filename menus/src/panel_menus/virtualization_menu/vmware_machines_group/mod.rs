@@ -11,7 +11,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError, vmware_machines::stop_vmware_machine,
@@ -21,7 +20,6 @@ use sottomano_system_readings::{
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing, VmwareMachineProbe},
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -45,10 +43,6 @@ impl<'view> VmwareMachineListingIndicator<'view> {
         GroupIndicator::glyph_only(
             self.listing.machine_name.clone(),
             Phosphor::Desktop(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled("running".to_owned()),
@@ -80,10 +74,6 @@ impl<'view> VmwareMachineIndicator<'view> {
         GroupIndicator::glyph_only(
             self.machine.listing.machine_name.clone(),
             Phosphor::Desktop(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),

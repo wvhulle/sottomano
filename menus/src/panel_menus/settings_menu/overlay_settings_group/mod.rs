@@ -4,12 +4,9 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
-    shell_theme::{
-        shell_layer_appearance::ShellLayer,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::shell_layer_appearance::ShellLayer,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
@@ -125,10 +122,6 @@ impl OverlaySettingsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::OverlaySettings.title(),
                 Phosphor::Stack(Weight::Regular).into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             OverlaySettingsMessage::Expansion,

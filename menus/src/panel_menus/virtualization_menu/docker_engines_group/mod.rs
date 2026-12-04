@@ -23,7 +23,6 @@ use sottomano_system_readings::{
     },
     podman_container_engine::libpod_running_containers::EngineListing,
 };
-use sottomano_toml_config::severity::Severity;
 
 use self::docker_engine_indicators::{ListedContainerIndicator, UnreadableEngineIndicator};
 use crate::{
@@ -250,11 +249,8 @@ impl DockerEnginesGroup {
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::DockerEngines,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::DockerEngines.title(),
-                docker_glyph(),
-                self.shown_status_look(),
-            ),
+            GroupIndicator::glyph_only(IndicatorGroupFamily::DockerEngines.title(), docker_glyph())
+                .with_status_look(self.shown_status_look()),
             &self.expansion,
             |expansion| {
                 IndicatorGroupInteraction::from(VirtualizationMenuInteraction::DockerEngines(
@@ -369,14 +365,11 @@ impl DockerEnginesGroup {
             .probe_presence_count()
             .is_some_and(|presence_count| presence_count > 0);
         if any_engine_present {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         } else {
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             }
         }
     }

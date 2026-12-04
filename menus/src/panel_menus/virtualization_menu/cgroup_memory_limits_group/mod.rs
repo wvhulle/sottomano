@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -99,8 +99,8 @@ impl<'view> LimitedCgroupIndicator<'view> {
         let memory = &self.cgroup.memory;
         if self.session_oom_kills == SessionOomKills::KilledSinceFirstSeen {
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Critical,
+                ..StatusLook::default()
             }
         } else if memory.exceeds_high()
             || matches!(
@@ -109,14 +109,11 @@ impl<'view> LimitedCgroupIndicator<'view> {
             )
         {
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             }
         } else {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         }
     }
 
@@ -139,8 +136,8 @@ impl<'view> LimitedCgroupIndicator<'view> {
         GroupIndicator::glyph_only(
             self.cgroup.unit_name.clone(),
             Phosphor::Gauge(Weight::Regular).into(),
-            self.state(),
         )
+        .with_status_look(self.state())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(self.usage_text()),
             gauge: ReadoutGauge::Ungauged,
@@ -261,10 +258,6 @@ impl CgroupMemoryLimitsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::CgroupMemoryLimits.title(),
                 cgroup_glyph.into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             CgroupMemoryLimitsInteraction::Expansion,
@@ -333,13 +326,7 @@ mod tests {
             row.usage_text(),
             format!("{} / {}", ByteSize::gib(6), ByteSize::gib(12))
         );
-        assert_eq!(
-            row.state(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal
-            }
-        );
+        assert_eq!(row.state(), StatusLook::default());
     }
 
     #[test]
@@ -352,8 +339,8 @@ mod tests {
         assert_eq!(
             row.state(),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
         );
     }

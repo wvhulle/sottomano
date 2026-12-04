@@ -11,7 +11,6 @@ use sottomano_system_readings::{
     screen_brightness_color::clight_auto_brightness::{AutoBrightness, BrightnessCalibration},
     system_protocol_clients::dbus_desktop_buses::BusReadError,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{MonitorBusRequest, MonitorGroup, MonitorInteraction, MonitorSource};
 use crate::group_indicators::{
@@ -24,22 +23,19 @@ const AUTO_BRIGHTNESS_GLYPH: Phosphor = Phosphor::Eye(Weight::Regular);
 
 pub fn auto_brightness_indicator(brightness: &AutoBrightness) -> GroupIndicator<'_> {
     let (glyph, state): (IconGlyph, _) = match brightness.calibration {
-        BrightnessCalibration::FromWebcam => (
-            Phosphor::Eye(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        ),
+        BrightnessCalibration::FromWebcam => {
+            (Phosphor::Eye(Weight::Regular).into(), StatusLook::default())
+        }
         BrightnessCalibration::Fixed => (
             Phosphor::EyeSlash(Weight::Regular).into(),
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         ),
     };
-    GroupIndicator::glyph_only(AutoBrightness::NAME, glyph, state)
+    GroupIndicator::glyph_only(AutoBrightness::NAME, glyph)
+        .with_status_look(state)
         .with_hover_card(Box::new(|_| Vec::new()))
 }
 

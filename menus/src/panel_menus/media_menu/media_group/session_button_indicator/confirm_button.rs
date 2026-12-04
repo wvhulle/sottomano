@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     },
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 #[allow(clippy::too_many_arguments)]
 pub fn configured_confirm_button<'view, Message: 'view + Clone>(
@@ -22,7 +22,7 @@ pub fn configured_confirm_button<'view, Message: 'view + Clone>(
         |glyph: Phosphor, state: StatusLook| IconGlyph::from(glyph).view(size, state.glyph_color());
     let idle_state = StatusLook {
         activity: Activity::Off,
-        severity: Severity::Normal,
+        ..StatusLook::default()
     };
     button.view(
         ConfirmButtonIcons {
@@ -31,14 +31,14 @@ pub fn configured_confirm_button<'view, Message: 'view + Clone>(
                 Phosphor::Check(Weight::Bold),
                 StatusLook {
                     activity: Activity::Pending,
-                    severity: Severity::Normal,
+                    ..StatusLook::default()
                 },
             ),
             cancel: tinted_icon(
                 Phosphor::X(Weight::Regular),
                 StatusLook {
                     activity: Activity::Off,
-                    severity: Severity::Normal,
+                    ..StatusLook::default()
                 },
             ),
         },

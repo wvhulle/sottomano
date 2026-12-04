@@ -73,8 +73,8 @@ impl AutoSwitchToggle {
         GroupIndicator::glyph_only(
             "Dark mode auto-switch",
             Phosphor::Clock(Weight::Regular).into(),
-            StatusLook::from(self.saved_schedule.auto_switch_arming),
         )
+        .with_status_look(StatusLook::from(self.saved_schedule.auto_switch_arming))
         .with_readout(IndicatorReadout {
             label,
             gauge: ReadoutGauge::Ungauged,

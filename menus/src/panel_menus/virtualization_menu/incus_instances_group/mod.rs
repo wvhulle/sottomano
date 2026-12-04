@@ -22,7 +22,6 @@ use sottomano_system_readings::{
     container_run_state::RunChange,
     incus_instances::{DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceDaemonProbe},
 };
-use sottomano_toml_config::severity::Severity;
 
 use self::incus_instance_indicators::{
     IncusInstanceIndicator, IncusInstanceListingIndicator, UnreadableDaemonIndicator,
@@ -176,23 +175,19 @@ impl IncusInstancesGroup {
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::IncusInstances,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::IncusInstances.title(),
-                incus_glyph(),
-                if WATCHED_DAEMONS.into_iter().any(|instance_daemon| {
-                    self.probe_availability(instance_daemon) == Some(Availability::Available)
-                }) {
-                    StatusLook {
-                        activity: Activity::On,
-                        severity: Severity::Normal,
-                    }
-                } else {
-                    StatusLook {
-                        activity: Activity::Off,
-                        severity: Severity::Normal,
-                    }
-                },
-            ),
+            GroupIndicator::glyph_only(IndicatorGroupFamily::IncusInstances.title(), incus_glyph())
+                .with_status_look(
+                    if WATCHED_DAEMONS.into_iter().any(|instance_daemon| {
+                        self.probe_availability(instance_daemon) == Some(Availability::Available)
+                    }) {
+                        StatusLook::default()
+                    } else {
+                        StatusLook {
+                            activity: Activity::Off,
+                            ..StatusLook::default()
+                        }
+                    },
+                ),
             &self.expansion,
             IncusInstancesInteraction::Expansion,
             WATCHED_DAEMONS

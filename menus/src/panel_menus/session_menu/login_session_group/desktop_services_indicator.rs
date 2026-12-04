@@ -5,12 +5,10 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::systemd_units_journal::{
     SystemdTimestamp, graphical_session_target::GraphicalSessionTarget,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, identity_refresh};
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -22,10 +20,6 @@ impl DesktopServicesIndicator {
         GroupIndicator::glyph_only(
             "Desktop services",
             Phosphor::ListChecks(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_hover_card(Box::new(|_| Self::hover_card()))
     }

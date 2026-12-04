@@ -166,34 +166,28 @@ pub(crate) fn upcoming_events_indicator(
         .iter()
         .any(|event| event.phase(now) == EventPhase::Ongoing)
     {
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        }
+        StatusLook::default()
     } else if upcoming_events.failed_subscription_names.is_empty() {
         StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         }
     } else {
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Warning,
+            ..StatusLook::default()
         }
     };
-    GroupIndicator::glyph_only(
-        UpcomingEventList::NAME,
-        UPCOMING_EVENT_LIST_FALLBACK_GLYPH,
-        state,
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Labeled(label),
-        gauge: ReadoutGauge::Ungauged,
-        badge: ReadoutBadge::Unbadged,
-    })
-    .with_hover_card(Box::new(move |card_clock| {
-        upcoming_events_hover_card(upcoming_events, card_clock)
-    }))
+    GroupIndicator::glyph_only(UpcomingEventList::NAME, UPCOMING_EVENT_LIST_FALLBACK_GLYPH)
+        .with_status_look(state)
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Labeled(label),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |card_clock| {
+            upcoming_events_hover_card(upcoming_events, card_clock)
+        }))
 }
 
 pub(crate) fn upcoming_events_hover_card(
@@ -331,7 +325,7 @@ mod tests {
                 .shown_status_look(),
             StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal
+                ..StatusLook::default()
             }
         );
     }
@@ -351,7 +345,7 @@ mod tests {
             pending_indicator.shown_status_look(),
             StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal
+                ..StatusLook::default()
             }
         );
         let card_titles: Vec<String> = (pending_indicator.card)(Clock::real())
@@ -406,7 +400,7 @@ mod tests {
             row.shown_status_look(),
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal
+                ..StatusLook::default()
             }
         );
     }
@@ -422,8 +416,8 @@ mod tests {
         assert_eq!(
             row.shown_status_look(),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
         );
     }

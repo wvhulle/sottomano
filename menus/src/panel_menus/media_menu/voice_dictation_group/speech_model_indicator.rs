@@ -42,12 +42,9 @@ pub fn notulist_engine_indicator(speech: &NotulistEngine) -> GroupIndicator<'_> 
     let state = match &speech.engine {
         EngineState::LoadingSpeechModel => StatusLook {
             activity: Activity::Pending,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
-        EngineState::SpeechModelReady(_) => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        EngineState::SpeechModelReady(_) => StatusLook::default(),
         EngineState::SpeechModelUnavailable(_) => StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical,
@@ -58,7 +55,8 @@ pub fn notulist_engine_indicator(speech: &NotulistEngine) -> GroupIndicator<'_> 
     } else {
         PanelVisibility::Shown
     };
-    GroupIndicator::glyph_only(NotulistEngine::NAME, glyph, state)
+    GroupIndicator::glyph_only(NotulistEngine::NAME, glyph)
+        .with_status_look(state)
         .with_panel_visibility(panel_visibility)
         .with_hover_card(Box::new(move |_| notulist_engine_hover_card(speech)))
 }

@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -72,17 +72,17 @@ pub fn swapped_processes_sections(swapped_processes: &SwappedProcesses) -> Vec<S
 
 pub fn swap_activity_indicator(activity: &SwapActivity, locale: Locale) -> GroupIndicator<'_> {
     let state = StatusLook {
-        activity: Activity::On,
         severity: match swap_share(activity) {
             Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => Severity::Warning,
             _ => Severity::Normal,
         },
+        ..StatusLook::default()
     };
     GroupIndicator::glyph_only(
         SwapActivity::NAME,
         Phosphor::ArrowsClockwise(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: paging_label(activity, locale),
         gauge: match swap_share(activity) {
@@ -167,8 +167,7 @@ impl MemoryBoardGroup {
 #[cfg(test)]
 mod tests {
     use sottomano_surfaces::{
-        hover_cards::keyed_record_table::KeyedTableRow,
-        shell_theme::status_look::{Activity, StatusLook},
+        hover_cards::keyed_record_table::KeyedTableRow, shell_theme::status_look::StatusLook,
     };
     use sottomano_system_readings::cpu_memory_compute::swap_paging_activity::SwappedProcess;
 
@@ -206,8 +205,8 @@ mod tests {
         assert_eq!(
             nearly_full_indicator.shown_status_look(),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
         );
         assert_eq!(indicator_toast_severity(&nearly_full_indicator), None);

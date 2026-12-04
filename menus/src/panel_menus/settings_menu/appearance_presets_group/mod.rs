@@ -7,11 +7,10 @@ use sottomano_surfaces::{
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorValue},
+        group_indicator::GroupIndicator,
         indicator_drawing::IndicatorIcon,
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
@@ -32,29 +31,22 @@ fn preset_group_indicator<'view>(
     current: &ShellAppearance,
 ) -> GroupIndicator<'view> {
     let status_look = match preset.applied_to(*current).look_comparison(current) {
-        LookComparison::Matching => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        LookComparison::Matching => StatusLook::default(),
         LookComparison::Differing => StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
     };
-    GroupIndicator::composed(
-        preset.name(),
-        IndicatorIcon::Glyph(preset.icon().into()),
-        IndicatorValue::Nothing,
-        Box::new(|_| Vec::new()),
-    )
-    .with_status_look(status_look)
-    .with_hover_card(Box::new(move |_| {
-        vec![Section::new(
-            "Description",
-            SectionWidget::paragraph(preset.description()),
-        )]
-    }))
-    .on_press(preset.press_does(), AppearancePresetsMessage::Apply(preset))
+    GroupIndicator::icon_only(preset.name(), IndicatorIcon::Glyph(preset.icon().into()))
+        .unpinnable()
+        .with_status_look(status_look)
+        .with_hover_card(Box::new(move |_| {
+            vec![Section::new(
+                "Description",
+                SectionWidget::paragraph(preset.description()),
+            )]
+        }))
+        .on_press(preset.press_does(), AppearancePresetsMessage::Apply(preset))
 }
 
 #[derive(Default)]
@@ -80,10 +72,6 @@ impl AppearancePresetsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::AppearancePresets.title(),
                 Phosphor::Palette(Weight::Regular).into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             AppearancePresetsMessage::Expansion,

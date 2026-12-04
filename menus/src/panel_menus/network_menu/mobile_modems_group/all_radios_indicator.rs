@@ -28,12 +28,9 @@ impl AllMobileRadiosSwitch {
             RadioPower::On => Phosphor::CellSignalFull(Weight::Regular).into(),
             RadioPower::Off => Phosphor::CellSignalSlash(Weight::Regular).into(),
         };
-        GroupIndicator::glyph_only(
-            "All mobile radios",
-            glyph,
-            StatusLook::from(SwitchPosition::from(self.radio_power)),
-        )
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("All mobile radios", glyph)
+            .with_status_look(StatusLook::from(SwitchPosition::from(self.radio_power)))
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

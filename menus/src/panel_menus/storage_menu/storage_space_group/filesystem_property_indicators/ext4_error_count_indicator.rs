@@ -6,7 +6,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::ext4_sysfs_counters::RecordedErrors;
 use sottomano_toml_config::severity::Severity;
@@ -42,11 +41,8 @@ impl Ext4ErrorCountIndicator {
         GroupIndicator::glyph_only(
             "Recorded errors",
             Phosphor::WarningCircle(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: state,
-            },
         )
+        .with_severity(state)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(label),
             gauge: ReadoutGauge::Ungauged,

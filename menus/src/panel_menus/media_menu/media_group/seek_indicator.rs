@@ -18,10 +18,7 @@ use sottomano_toml_config::Config;
 use super::{
     MediaMessage, PlayerInteraction, PlayerSession, lifted_to_player, player_fallback_message,
 };
-use crate::group_indicators::{
-    group_indicator::{GroupIndicator, IndicatorValue},
-    indicator_drawing::IndicatorIcon,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, indicator_drawing::IndicatorIcon};
 
 #[derive(Debug, Default)]
 pub struct SeekBar {
@@ -119,13 +116,13 @@ pub(super) fn seek_position_indicator<'view>(
     GroupIndicator::composed(
         "Position",
         IndicatorIcon::Glyph(Phosphor::HourglassMedium(Weight::Regular).into()),
-        IndicatorValue::drawn(move || {
+        move || {
             let bar = session
                 .seek_bar
                 .view(config, media, clock.instant)
                 .map_or_else(|| Row::new().into(), |bar| bar.map(PlayerInteraction::Seek));
             lifted_to_player(bus, bar)
-        }),
+        },
         Box::new(|_| Vec::new()),
     )
     .with_button_actions([

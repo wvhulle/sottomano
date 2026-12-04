@@ -6,7 +6,6 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::steam_client_files::{
     protondb_compatibility_summary::{
@@ -15,7 +14,6 @@ use sottomano_system_readings::steam_client_files::{
     },
     steam_log_lines::SteamAppId,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::SteamGamesInteraction;
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -84,20 +82,14 @@ pub(super) fn protondb_rating_indicator(
     app_id: SteamAppId,
     compatibility_summaries: &HoverFetchedSnapshot<ProtonDbCompatibility>,
 ) -> GroupIndicator<'_> {
-    GroupIndicator::glyph_only(
-        "ProtonDB",
-        Phosphor::LinuxLogo(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_hover_card(Box::new(move |_| {
-        compatibility_summaries
-            .sections_described_by(|compatibility| compatibility_sections(app_id, compatibility))
-    }))
-    .fetching_on_hover(
-        SteamGamesInteraction::StartCompatibilityFetch(app_id),
-        SteamGamesInteraction::StopCompatibilityFetch,
-    )
+    GroupIndicator::glyph_only("ProtonDB", Phosphor::LinuxLogo(Weight::Regular).into())
+        .with_hover_card(Box::new(move |_| {
+            compatibility_summaries.sections_described_by(|compatibility| {
+                compatibility_sections(app_id, compatibility)
+            })
+        }))
+        .fetching_on_hover(
+            SteamGamesInteraction::StartCompatibilityFetch(app_id),
+            SteamGamesInteraction::StopCompatibilityFetch,
+        )
 }

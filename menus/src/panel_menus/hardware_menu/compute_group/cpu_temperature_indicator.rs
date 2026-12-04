@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -79,11 +79,11 @@ fn temperature_state(temperature: &Temperature, clock: Clock) -> StatusLook {
             .is_ok_and(|held| held >= SUSTAINED_CRITICAL)
     );
     StatusLook {
-        activity: Activity::On,
         severity: match temperature.thresholds().level(temperature.hottest()) {
             Severity::Critical if !critical_sustained => Severity::Warning,
             level => level,
         },
+        ..StatusLook::default()
     }
 }
 
@@ -120,8 +120,8 @@ pub(super) fn temperature_indicator(
     GroupIndicator::glyph_only(
         Temperature::NAME,
         Phosphor::ThermometerSimple(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(celsius_text(temperature.hottest())),
         gauge: ReadoutGauge::Ungauged,
@@ -356,8 +356,8 @@ mod tests {
         assert_eq!(
             temperature_state(&fresh, clock),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
         );
         let sustained = hot_indicator(CriticalOnset::CriticalSince(
@@ -366,8 +366,8 @@ mod tests {
         assert_eq!(
             temperature_state(&sustained, clock),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Critical
+                severity: Severity::Critical,
+                ..StatusLook::default()
             }
         );
     }

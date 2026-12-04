@@ -11,10 +11,8 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::weather::situo_location_fix::Location;
-use sottomano_toml_config::severity::Severity;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{
@@ -40,15 +38,8 @@ impl<'view> EstimateIndicator<'view> {
             "{:.0}",
             self.estimate.accuracy.into_format_args(meter, Abbreviation)
         );
-        GroupIndicator::glyph_only(
-            "Estimate",
-            Phosphor::Crosshair(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_label(ReadoutLabel::Labeled(accuracy_label))
+        GroupIndicator::glyph_only("Estimate", Phosphor::Crosshair(Weight::Regular).into())
+            .with_label(ReadoutLabel::Labeled(accuracy_label))
     }
 
     pub fn hover_card(&self) -> Vec<Section> {

@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, ChargeStatus, ChargerSupply,
@@ -89,25 +89,19 @@ impl PowerDraw {
 
     fn unplugged_state(&self) -> StatusLook {
         if self.status != ChargeStatus::Discharging {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         } else if self.power > Power::new::<watt>(POWER_CRITICAL_W) {
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Critical,
+                ..StatusLook::default()
             }
         } else if self.power > Power::new::<watt>(POWER_WARN_W) {
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             }
         } else {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         }
     }
 }
@@ -142,7 +136,8 @@ impl PowerDraw {
             Phosphor::Lightning(Weight::Regular).into()
         };
         let state = connection.status_look(self.unplugged_state());
-        GroupIndicator::glyph_only(POWER_FLOW_INDICATOR_NAME, glyph, state)
+        GroupIndicator::glyph_only(POWER_FLOW_INDICATOR_NAME, glyph)
+            .with_status_look(state)
             .with_readout(IndicatorReadout {
                 label: ReadoutLabel::Labeled(self.flow_label(locale)),
                 gauge: ReadoutGauge::Ungauged,

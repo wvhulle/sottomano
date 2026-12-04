@@ -86,20 +86,17 @@ impl<'view> AdapterRadioIndicator<'view> {
         let state = match self.adapter.power {
             AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             AdapterPower::Off => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             AdapterPower::On(_) if !self.kernel_errors.is_empty() => StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             },
-            AdapterPower::On(_) => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            AdapterPower::On(_) => StatusLook::default(),
         };
         let label = match &self.naming {
             AdapterNaming::OneOfSeveral { label } if !label.is_empty() => {
@@ -113,7 +110,8 @@ impl<'view> AdapterRadioIndicator<'view> {
             0 => ReadoutBadge::Unbadged,
             connected_count => ReadoutBadge::Counted(connected_count),
         };
-        GroupIndicator::glyph_only("Bluetooth adapter", glyph, state)
+        GroupIndicator::glyph_only("Bluetooth adapter", glyph)
+            .with_status_look(state)
             .with_readout(IndicatorReadout {
                 label,
                 gauge: ReadoutGauge::Ungauged,

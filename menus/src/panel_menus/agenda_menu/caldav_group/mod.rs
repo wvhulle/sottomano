@@ -13,7 +13,6 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -25,7 +24,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{
     SecretPaths, panel_menus::agenda_menu::caldav_account::CaldavAccountConfig,
-    secrets::StoredSecret, severity::Severity,
+    secrets::StoredSecret,
 };
 
 use crate::{
@@ -151,10 +150,6 @@ impl CaldavGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Caldav.title(),
                 self.account_handle_glyph(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             |expansion| IndicatorGroupInteraction::from(AgendaMenuInteraction::Caldav(expansion)),

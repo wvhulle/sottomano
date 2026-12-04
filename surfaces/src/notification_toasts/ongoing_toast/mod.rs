@@ -173,57 +173,45 @@ pub fn state_alert_severity(state: StatusLook, state_toast: &StateToast) -> Opti
     }
 }
 
-fn alerting_quota_severity(quota: &Quota) -> Option<Severity> {
-    let severity = quota.severity();
-    (severity >= Severity::Warning).then_some(severity)
-}
-
-pub fn quota_pace_alert_severity(quota_windows: &[Quota]) -> Option<Severity> {
-    quota_windows
-        .iter()
-        .filter_map(alerting_quota_severity)
-        .max()
-}
-
-pub struct RowNotice<'alerts, Message> {
-    pub indicator: IndicatorKey,
-    pub widget_name: Cow<'static, str>,
-    pub state: StatusLook,
-    pub alerts: &'alerts IndicatorAlerts,
-    pub on_body_clicked: Message,
-}
-
-impl<Message: Clone> RowNotice<'_, Message> {
-    pub fn change_toast_request(&self) -> Option<ChangeToastRequest<Message>> {
-        let ChangeNotice::Announced { change, glyph } = &self.alerts.change else {
+impl ChangeNotice {
+    pub fn toast_request<Message>(
+        &self,
+        indicator: IndicatorKey,
+        on_body_clicked: Message,
+    ) -> Option<ChangeToastRequest<Message>> {
+        let ChangeNotice::Announced { change, glyph } = self else {
             return None;
         };
         Some(ChangeToastRequest {
-            indicator: self.indicator.clone(),
+            indicator,
             glyph: *glyph,
             change: change.clone(),
-            on_body_clicked: self.on_body_clicked.clone(),
+            on_body_clicked,
         })
     }
 }
 
 impl<Message> OngoingToast<Message> {
-    pub fn indicator_state_alert(sample: &RowNotice<'_, Message>, clock: Clock) -> Option<Self>
-    where
-        Message: Clone,
-    {
-        let severity = state_alert_severity(sample.state, &sample.alerts.state_toast)?;
-        let StateToast::NotifyFromSeverity(severity_toast) = &sample.alerts.state_toast else {
+    pub fn indicator_state_alert(
+        widget_name: Cow<'static, str>,
+        indicator: IndicatorKey,
+        look: StatusLook,
+        state_toast: &StateToast,
+        on_body_clicked: Message,
+        clock: Clock,
+    ) -> Option<Self> {
+        let severity = state_alert_severity(look, state_toast)?;
+        let StateToast::NotifyFromSeverity(severity_toast) = state_toast else {
             return None;
         };
         Some(
             Self::new(
-                sample.widget_name.clone(),
-                OngoingKey::Sample(sample.indicator.clone()),
+                widget_name,
+                OngoingKey::Sample(indicator),
                 severity,
                 Cow::Borrowed(severity_toast.summary_text),
                 clock.wall,
-                sample.on_body_clicked.clone(),
+                on_body_clicked,
             )
             .with_body(severity_toast.body.clone())
             .with_progress(severity_toast.progress)
@@ -232,19 +220,17 @@ impl<Message> OngoingToast<Message> {
     }
 
     pub fn quota_pace_alert(
-        sample: &RowNotice<'_, Message>,
+        widget_name: Cow<'static, str>,
+        indicator: IndicatorKey,
+        quota_windows: &[Quota],
+        on_body_clicked: Message,
         locale: Locale,
         clock: Clock,
-    ) -> Option<Self>
-    where
-        Message: Clone,
-    {
+    ) -> Option<Self> {
         let now = clock.utc();
-        let alerting: Vec<Quota> = sample
-            .alerts
-            .quota_windows
+        let alerting: Vec<Quota> = quota_windows
             .iter()
-            .filter(|quota| alerting_quota_severity(quota).is_some())
+            .filter(|quota| quota.severity() >= Severity::Warning)
             .cloned()
             .collect();
         let worst = alerting.iter().max_by_key(|quota| quota.severity())?;
@@ -255,12 +241,12 @@ impl<Message> OngoingToast<Message> {
         };
         Some(
             Self::new(
-                sample.widget_name.clone(),
-                OngoingKey::Sample(sample.indicator.clone()),
+                widget_name,
+                OngoingKey::Sample(indicator),
                 worst.severity(),
                 Cow::Owned(format!("{} {outlook}", worst.label)),
                 clock.wall,
-                sample.on_body_clicked.clone(),
+                on_body_clicked,
             )
             .with_body(quota_pace_body(&alerting, now, locale))
             .with_progress(NotificationProgress::Measured(worst.used)),

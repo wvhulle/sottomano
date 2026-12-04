@@ -1,15 +1,16 @@
 use std::{borrow::Cow, rc::Rc};
 
+use iced::Element;
 use sottomano_surfaces::{
     hover_cards::{MouseGesture, PressAction},
     notification_toasts::ongoing_toast::IndicatorAlerts,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use super::{
     DescribeCard, GroupIndicator, HoverFetch, IndicatorPinning, IndicatorPlacement,
-    IndicatorPowerControl, IndicatorRefresh, IndicatorValue, RowValueControl,
+    IndicatorPowerControl, IndicatorRefresh, RowValueControl,
 };
 use crate::group_indicators::{
     indicator_drawing::{IdentityOrdinal, IndicatorFace, IndicatorIcon},
@@ -67,20 +68,17 @@ impl<'view> GroupIndicator<'view> {
     pub fn composed(
         name: impl Into<Cow<'static, str>>,
         icon: IndicatorIcon,
-        value: IndicatorValue<'view>,
+        draw: impl Fn() -> Element<'view, GroupEvent> + 'view,
         card: DescribeCard<'view>,
     ) -> Self {
         Self::assembled_row(
             IndicatorFace {
                 name: name.into(),
                 icon,
-                status_look: StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
+                status_look: StatusLook::default(),
                 ordinal: IdentityOrdinal::Unnumbered,
             },
-            RowValueControl::Drawn(value),
+            RowValueControl::Drawn(Box::new(draw)),
             IndicatorPinning::Unpinnable,
             card,
             IndicatorAlerts::default(),
@@ -90,12 +88,20 @@ impl<'view> GroupIndicator<'view> {
     pub fn composed_pinnable(
         name: impl Into<Cow<'static, str>>,
         icon: IndicatorIcon,
-        value: IndicatorValue<'view>,
+        draw: impl Fn() -> Element<'view, GroupEvent> + 'view,
         card: DescribeCard<'view>,
     ) -> Self {
         Self {
             pinning: IndicatorPinning::Pinnable,
-            ..Self::composed(name, icon, value, card)
+            ..Self::composed(name, icon, draw, card)
+        }
+    }
+
+    #[must_use]
+    pub fn unpinnable(self) -> Self {
+        Self {
+            pinning: IndicatorPinning::Unpinnable,
+            ..self
         }
     }
 

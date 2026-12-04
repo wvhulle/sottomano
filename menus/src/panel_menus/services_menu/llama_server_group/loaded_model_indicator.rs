@@ -10,7 +10,6 @@ use sottomano_surfaces::{
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
     LlamaModel, LlamaModelProps, LlamaModelStatus, LlamaServer,
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -32,18 +31,15 @@ pub fn llama_model_state(model: &LlamaModel) -> StatusLook {
     match model.status {
         LlamaModelStatus::Loading | LlamaModelStatus::Downloading => StatusLook {
             activity: Activity::Pending,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         LlamaModelStatus::Sleeping | LlamaModelStatus::Unloaded | LlamaModelStatus::Downloaded => {
             StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             }
         }
-        LlamaModelStatus::Loaded => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        LlamaModelStatus::Loaded => StatusLook::default(),
     }
 }
 
@@ -64,15 +60,15 @@ impl<'view> ServedModel<'view> {
                 ReadoutLabel::Unlabeled,
                 StatusLook {
                     activity: Activity::Off,
-                    severity: Severity::Normal,
+                    ..StatusLook::default()
                 },
             ),
         };
         GroupIndicator::glyph_only(
             format!("{} loaded model", self.server),
             Phosphor::Brain(Weight::Regular).into(),
-            state,
         )
+        .with_status_look(state)
         .with_readout(IndicatorReadout {
             label,
             gauge: ReadoutGauge::Ungauged,

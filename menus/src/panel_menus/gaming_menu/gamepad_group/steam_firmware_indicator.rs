@@ -4,7 +4,6 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::gamepad_controller_input::{
     evdev_gamepad_devices::{InputRoute, PhysicalGamepadLink},
@@ -43,11 +42,8 @@ impl SteamFirmwareIndicator {
         GroupIndicator::glyph_only(
             "Firmware update",
             Phosphor::ArrowCircleUp(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning,
-            },
         )
+        .with_severity(Severity::Warning)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled("firmware update".to_owned()),
             gauge: ReadoutGauge::Ungauged,

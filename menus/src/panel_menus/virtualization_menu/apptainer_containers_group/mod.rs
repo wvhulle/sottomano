@@ -11,7 +11,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     apptainer_containers::stop_apptainer_container, sink_write_errors::GuestPowerError,
@@ -24,7 +23,6 @@ use sottomano_system_readings::{
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -48,25 +46,22 @@ impl<'view> ApptainerContainerListingIndicator<'view> {
             "{} pid {}",
             self.listing.container_name, self.listing.runtime_pid
         );
-        GroupIndicator::glyph_only(
-            name,
-            Phosphor::Flask(Weight::Regular).into(),
-            ContainerRunState::Running.into(),
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(|_| {
-            vec![Section::new(
-                "Status",
-                dictionary_table([LabeledValue::new(
-                    "State",
-                    ContainerRunState::Running.label(),
-                )]),
-            )]
-        }))
+        GroupIndicator::glyph_only(name, Phosphor::Flask(Weight::Regular).into())
+            .with_status_look(ContainerRunState::Running.into())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(|_| {
+                vec![Section::new(
+                    "Status",
+                    dictionary_table([LabeledValue::new(
+                        "State",
+                        ContainerRunState::Running.label(),
+                    )]),
+                )]
+            }))
     }
 }
 
@@ -81,20 +76,13 @@ impl<'view> ApptainerContainerIndicator<'view> {
             "{} pid {}",
             container.listing.container_name, container.listing.runtime_pid
         );
-        GroupIndicator::glyph_only(
-            name,
-            Phosphor::Flask(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(approximate_memory_text(container.memory_in_use)),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |clock| Self::hover_card(container, clock)))
+        GroupIndicator::glyph_only(name, Phosphor::Flask(Weight::Regular).into())
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(approximate_memory_text(container.memory_in_use)),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |clock| Self::hover_card(container, clock)))
     }
 
     fn hover_card(container: &ApptainerContainer, clock: Clock) -> Vec<Section> {

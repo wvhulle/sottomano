@@ -1,11 +1,10 @@
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::media_playback_audio::mpris_players::{
     Command, CommandOffer, LoopMode, Media, PlayerSetting, QueueOrder, Status,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{PlayerInteraction, player_interaction};
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -20,10 +19,12 @@ struct TransportButton {
 
 impl TransportButton {
     fn indicator<'view>(self, bus: &str) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(self.name, self.glyph.into(), self.state).on_press(
-            self.does,
-            player_interaction(bus, PlayerInteraction::Command(self.command)),
-        )
+        GroupIndicator::glyph_only(self.name, self.glyph.into())
+            .with_status_look(self.state)
+            .on_press(
+                self.does,
+                player_interaction(bus, PlayerInteraction::Command(self.command)),
+            )
     }
 }
 
@@ -48,10 +49,7 @@ fn previous_button(media: &Media) -> Option<TransportButton> {
     (media.capabilities.go_previous == CommandOffer::Offered).then_some(TransportButton {
         name: "Previous track",
         glyph: Phosphor::SkipBack(Weight::Fill),
-        state: StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        state: StatusLook::default(),
         does: "go to the previous track",
         command: Command::Previous,
     })
@@ -75,10 +73,7 @@ fn play_or_pause_button(media: &Media) -> Option<TransportButton> {
     (offered == CommandOffer::Offered).then_some(TransportButton {
         name: "Play or pause",
         glyph,
-        state: StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        state: StatusLook::default(),
         does,
         command,
     })
@@ -88,10 +83,7 @@ fn next_button(media: &Media) -> Option<TransportButton> {
     (media.capabilities.go_next == CommandOffer::Offered).then_some(TransportButton {
         name: "Next track",
         glyph: Phosphor::SkipForward(Weight::Fill),
-        state: StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        state: StatusLook::default(),
         does: "skip to the next track",
         command: Command::Next,
     })

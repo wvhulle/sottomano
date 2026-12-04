@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     notification_toasts::ongoing_toast::moment_text,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction,
@@ -142,19 +142,16 @@ impl PauseBlocker {
     pub(super) fn status_look(&self) -> StatusLook {
         match (self.action_blocking, self.cause) {
             (IdleActionBlocking::StopsArmedAction, _) => StatusLook {
-                activity: Activity::On,
                 severity: Severity::Critical,
+                ..StatusLook::default()
             },
             (
                 IdleActionBlocking::LeavesActionRunning,
                 BlockerCause::LogindIdleLock | BlockerCause::ScreenSaverHold,
-            ) => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            ) => StatusLook::default(),
             (IdleActionBlocking::LeavesActionRunning, _) => StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             },
         }
     }
@@ -163,8 +160,8 @@ impl PauseBlocker {
         GroupIndicator::glyph_only(
             self.holder.clone(),
             Phosphor::Warning(Weight::Regular).into(),
-            self.status_look(),
         )
+        .with_status_look(self.status_look())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(self.blocked_phrase().into_owned()),
             gauge: ReadoutGauge::Ungauged,
@@ -227,20 +224,14 @@ impl ScheduledShutdownIndicator<'_> {
             ShutdownMoment::At(at) => ReadoutLabel::Labeled(moment_text(at, clock.utc(), locale)),
             ShutdownMoment::Unreported => ReadoutLabel::Unlabeled,
         };
-        GroupIndicator::glyph_only(
-            name,
-            Phosphor::Clock(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label,
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(|_| Vec::new()))
+        GroupIndicator::glyph_only(name, Phosphor::Clock(Weight::Regular).into())
+            .with_severity(Severity::Warning)
+            .with_readout(IndicatorReadout {
+                label,
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(|_| Vec::new()))
     }
 }
 

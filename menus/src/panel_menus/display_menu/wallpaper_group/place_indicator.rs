@@ -5,12 +5,10 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::{
     PhotoPlaceName, PhotoPosition, Wallpaper,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::WallpaperGroup;
 use crate::group_indicators::{
@@ -26,23 +24,16 @@ pub struct Place {
 
 impl Place {
     pub(super) fn indicator(&self) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(
-            "Wallpaper place",
-            Phosphor::MapPin(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_readout(IndicatorReadout {
-            label: match Some(&self.name) {
-                Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text.clone()),
-                Some(_) | None => ReadoutLabel::Unlabeled,
-            },
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Wallpaper place", Phosphor::MapPin(Weight::Regular).into())
+            .with_readout(IndicatorReadout {
+                label: match Some(&self.name) {
+                    Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text.clone()),
+                    Some(_) | None => ReadoutLabel::Unlabeled,
+                },
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

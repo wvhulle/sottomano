@@ -6,7 +6,6 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{IndicatorKey, PanelPinOrigin},
     indicator_group_identity::IndicatorGroupInstance,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_toml_config::{panel_pin_setting::PanelPinSetting, severity::Severity};
 
@@ -360,18 +359,11 @@ fn an_open_group_survives_pinning_an_earlier_group() {
 
 #[test]
 fn a_config_forced_indicator_reads_as_pinned_without_a_stored_pin() {
-    let forced_row = GroupIndicator::glyph_only(
-        "GPU load",
-        Phosphor::Cpu(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .pin_forced_by(
-        PanelPinSetting::Forced,
-        "panel_menus.hardware.gpu.gpu_load.pin",
-    );
+    let forced_row = GroupIndicator::glyph_only("GPU load", Phosphor::Cpu(Weight::Regular).into())
+        .pin_forced_by(
+            PanelPinSetting::Forced,
+            "panel_menus.hardware.gpu.gpu_load.pin",
+        );
     let indicator_pin = GroupMenuState::default().indicator_pin(
         GroupMenuTopic::Hardware,
         &GPU_GROUP,
@@ -391,18 +383,11 @@ fn a_config_forced_indicator_reads_as_pinned_without_a_stored_pin() {
 
 #[test]
 fn a_free_pin_setting_leaves_the_indicator_unpinned() {
-    let free_row = GroupIndicator::glyph_only(
-        "GPU load",
-        Phosphor::Cpu(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .pin_forced_by(
-        PanelPinSetting::Free,
-        "panel_menus.hardware.gpu.gpu_load.pin",
-    );
+    let free_row = GroupIndicator::glyph_only("GPU load", Phosphor::Cpu(Weight::Regular).into())
+        .pin_forced_by(
+            PanelPinSetting::Free,
+            "panel_menus.hardware.gpu.gpu_load.pin",
+        );
     let indicator_pin = GroupMenuState::default().indicator_pin(
         GroupMenuTopic::Hardware,
         &GPU_GROUP,

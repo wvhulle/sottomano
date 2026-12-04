@@ -7,7 +7,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::network_connectivity::{
     icmp_gateway_latency::GatewayLatencies,
@@ -57,15 +56,8 @@ impl InterfaceAddressIndicator {
             AddressFamily::Ipv4 => Phosphor::NumberCircleFour(Weight::Regular).into(),
             AddressFamily::Ipv6 => Phosphor::NumberCircleSix(Weight::Regular).into(),
         };
-        GroupIndicator::glyph_only(
-            self.family.title(),
-            glyph,
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_hover_card(Box::new(|_| Vec::new()))
+        GroupIndicator::glyph_only(self.family.title(), glyph)
+            .with_hover_card(Box::new(|_| Vec::new()))
     }
 }
 
@@ -73,15 +65,8 @@ pub struct InterfaceDnsIndicator;
 
 impl InterfaceDnsIndicator {
     pub fn indicator<'indicator>() -> GroupIndicator<'indicator> {
-        GroupIndicator::glyph_only(
-            "DNS",
-            Phosphor::AddressBook(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_hover_card(Box::new(|_| Vec::new()))
+        GroupIndicator::glyph_only("DNS", Phosphor::AddressBook(Weight::Regular).into())
+            .with_hover_card(Box::new(|_| Vec::new()))
     }
 }
 

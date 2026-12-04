@@ -39,12 +39,9 @@ impl<'view> PortConnectionSwitch<'view> {
         } else {
             Phosphor::ToggleLeft(Weight::Regular).into()
         };
-        GroupIndicator::glyph_only(
-            "Connection",
-            icon,
-            StatusLook::from(self.port_state.link_state),
-        )
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Connection", icon)
+            .with_status_look(StatusLook::from(self.port_state.link_state))
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     #[must_use]

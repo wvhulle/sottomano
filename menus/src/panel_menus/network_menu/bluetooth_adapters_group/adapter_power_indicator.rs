@@ -9,7 +9,6 @@ use sottomano_surfaces::{
 use sottomano_system_readings::network_connectivity::bluez_bluetooth::{
     AdapterPower, BluetoothAdapter,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{
     BluetoothAdaptersGroup, BluetoothInteraction, adapter_radio_indicator::power_description,
@@ -48,28 +47,22 @@ impl<'view> AdapterPowerSwitch<'view> {
         let state = match self.adapter.power {
             AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             AdapterPower::Off => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
-            AdapterPower::On(_) => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            AdapterPower::On(_) => StatusLook::default(),
         };
-        GroupIndicator::glyph_only(
-            "Bluetooth power",
-            Phosphor::Power(Weight::Regular).into(),
-            state,
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(power_description(&self.adapter.power).to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Bluetooth power", Phosphor::Power(Weight::Regular).into())
+            .with_status_look(state)
+            .with_readout(IndicatorReadout {
+                label: ReadoutLabel::Labeled(power_description(&self.adapter.power).to_owned()),
+                gauge: ReadoutGauge::Ungauged,
+                badge: ReadoutBadge::Unbadged,
+            })
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     #[must_use]

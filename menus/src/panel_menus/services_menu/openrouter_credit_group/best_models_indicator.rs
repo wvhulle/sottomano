@@ -14,13 +14,11 @@ use sottomano_surfaces::{
         amount_text::spend_text,
         localized_quantities::{DisplayUnit, Quantity},
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
     ai_usage_spend::openrouter_model_rankings::{OpenRouterModelRankings, ScoredModel},
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{OpenRouterCreditGroup, OpenRouterCreditSource, credit_refresh_interaction};
 use crate::group_indicators::{
@@ -53,10 +51,6 @@ pub(crate) fn best_models_indicator(rankings: &OpenRouterModelRankings) -> Group
     GroupIndicator::glyph_only(
         OpenRouterModelRankings::NAME,
         Phosphor::Ranking(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
     )
     .with_readout(IndicatorReadout {
         label,

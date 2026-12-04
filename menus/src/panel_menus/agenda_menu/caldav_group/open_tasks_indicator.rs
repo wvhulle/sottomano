@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -118,24 +118,18 @@ pub(crate) fn open_tasks_indicator(open_tasks: &OpenTaskList, clock: Clock) -> G
         (
             ReadoutLabel::Labeled(overdue_count.to_string()),
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             },
         )
     } else {
-        (
-            ReadoutLabel::Unlabeled,
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
+        (ReadoutLabel::Unlabeled, StatusLook::default())
     };
     GroupIndicator::glyph_only(
         OpenTaskList::NAME,
         Phosphor::ListChecks(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label,
         gauge: ReadoutGauge::Ungauged,

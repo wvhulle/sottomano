@@ -3,15 +3,15 @@ use corredo::{
     value_controls::{SliderAccents, SliderLook},
 };
 use iced::{Color, Theme};
-use sottomano_surfaces::shell_theme::status_look::{Activity, StatusLook};
+use sottomano_surfaces::shell_theme::status_look::StatusLook;
 use sottomano_toml_config::{Config, severity::Severity};
 
 fn accent_for_level(level: Severity, normal: fn(&Theme) -> Color) -> Box<dyn Fn(&Theme) -> Color> {
     Box::new(match level {
         Severity::Quiet | Severity::Normal => normal,
         severity @ (Severity::Good | Severity::Warning | Severity::Critical) => StatusLook {
-            activity: Activity::On,
             severity,
+            ..StatusLook::default()
         }
         .glyph_color(),
     })

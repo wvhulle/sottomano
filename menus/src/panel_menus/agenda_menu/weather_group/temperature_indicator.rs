@@ -7,13 +7,11 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
     weather::open_meteo_temperature::{HourlyTemperature, SkyCondition, Temperature},
 };
-use sottomano_toml_config::severity::Severity;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{f64::ThermodynamicTemperature, thermodynamic_temperature::degree_celsius},
@@ -36,20 +34,13 @@ pub fn temperature_indicator(temperature: &Temperature) -> GroupIndicator<'_> {
         }
         SkyCondition::UnrecognizedCode(_) => TEMPERATURE_FALLBACK_GLYPH,
     };
-    GroupIndicator::glyph_only(
-        Temperature::NAME,
-        glyph,
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Labeled(celsius_text(temperature.temp)),
-        gauge: ReadoutGauge::Ungauged,
-        badge: ReadoutBadge::Unbadged,
-    })
-    .with_hover_card(Box::new(move |_| temperature_hover_card(temperature)))
+    GroupIndicator::glyph_only(Temperature::NAME, glyph)
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Labeled(celsius_text(temperature.temp)),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |_| temperature_hover_card(temperature)))
 }
 
 pub fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> {

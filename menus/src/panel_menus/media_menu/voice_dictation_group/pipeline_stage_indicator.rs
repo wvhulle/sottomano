@@ -49,13 +49,10 @@ pub(crate) const NOTULIST_PIPELINE_FALLBACK_GLYPH: IconGlyph =
 
 pub fn notulist_pipeline_indicator(pipeline: &NotulistPipeline) -> GroupIndicator<'_> {
     let state = match pipeline.activity.stage {
-        PipelineStage::Idle => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        PipelineStage::Idle => StatusLook::default(),
         PipelineStage::Capturing => StatusLook {
-            activity: Activity::On,
             severity: Severity::Good,
+            ..StatusLook::default()
         },
         PipelineStage::Gating
         | PipelineStage::DetectingLanguage
@@ -64,14 +61,14 @@ pub fn notulist_pipeline_indicator(pipeline: &NotulistPipeline) -> GroupIndicato
         | PipelineStage::Reconciling
         | PipelineStage::CleaningText => StatusLook {
             activity: Activity::Pending,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
     };
     GroupIndicator::glyph_only(
         NotulistPipeline::NAME,
         stage_icon(pipeline.activity.stage).into(),
-        state,
     )
+    .with_status_look(state)
     .with_hover_card(Box::new(move |_| notulist_pipeline_hover_card(pipeline)))
 }
 

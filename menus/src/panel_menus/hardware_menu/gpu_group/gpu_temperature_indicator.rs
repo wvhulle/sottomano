@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::cpu_memory_compute::{
     pci_gpu_samples::{GpuTemperatureLimits, GpuTemperatureThreshold, PciBusId},
@@ -39,8 +39,8 @@ impl GpuTemperatureLabel {
         GroupIndicator::glyph_only(
             "GPU temperature",
             Phosphor::ThermometerSimple(Weight::Regular).into(),
-            state,
         )
+        .with_status_look(state)
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(label.clone()),
             gauge: ReadoutGauge::Ungauged,
@@ -56,19 +56,16 @@ impl GpuTemperatureLabel {
         let reached = |threshold: GpuTemperatureThreshold| matches!(threshold, GpuTemperatureThreshold::Reported(limit) if self.current >= limit);
         if reached(self.limits.slowdown) {
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Critical,
+                ..StatusLook::default()
             }
         } else if reached(self.limits.target_max) {
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             }
         } else {
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            }
+            StatusLook::default()
         }
     }
 

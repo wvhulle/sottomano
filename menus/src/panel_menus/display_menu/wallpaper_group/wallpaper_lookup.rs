@@ -11,7 +11,6 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource,
@@ -24,7 +23,6 @@ use sottomano_system_readings::{
         unsplash_photo_article::{self, Wallpaper},
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{
     WALLPAPER_GLYPH, WallpaperGroup, article_indicator::WallpaperArticle,
@@ -127,15 +125,8 @@ fn displayed_lookups(
 
 impl Lookup {
     pub(super) fn indicator(&self) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(
-            "Wallpaper lookup",
-            Phosphor::Image(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_hover_card(Box::new(move |_| self.hover_card()))
+        GroupIndicator::glyph_only("Wallpaper lookup", Phosphor::Image(Weight::Regular).into())
+            .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

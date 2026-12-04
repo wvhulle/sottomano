@@ -42,18 +42,19 @@ impl<'view> ModemSignalIndicator<'view> {
         let state = match self.modem.link_state() {
             LinkPhase::Switching => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             LinkPhase::Up => StatusLook {
-                activity: Activity::On,
                 severity: signal_severity,
+                ..StatusLook::default()
             },
             LinkPhase::Down => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         };
-        GroupIndicator::glyph_only("Signal", Phosphor::Broadcast(Weight::Regular).into(), state)
+        GroupIndicator::glyph_only("Signal", Phosphor::Broadcast(Weight::Regular).into())
+            .with_status_look(state)
             .with_readout(IndicatorReadout {
                 label: ReadoutLabel::Unlabeled,
                 gauge,

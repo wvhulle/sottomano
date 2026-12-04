@@ -34,7 +34,7 @@ use super::{
     player_interaction,
 };
 use crate::group_indicators::{
-    group_indicator::{GroupIndicator, IndicatorValue},
+    group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorIcon, ReadoutGauge},
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -42,13 +42,13 @@ use crate::group_indicators::{
 fn playback_state(media: &Media) -> StatusLook {
     if media.status == Status::Playing {
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Good,
+            ..StatusLook::default()
         }
     } else {
         StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         }
     }
 }
@@ -69,18 +69,12 @@ pub(super) fn track_indicator<'view>(
     let track = GroupIndicator::composed(
         "Track",
         icon,
-        IndicatorValue::drawn(move || {
+        move || {
             rich_text(label_spans(config, media))
-                .style(
-                    StatusLook {
-                        activity: Activity::On,
-                        severity: Severity::Normal,
-                    }
-                    .text_style(),
-                )
+                .style(StatusLook::default().text_style())
                 .size(config.theme.font.text_size_px)
                 .into()
-        }),
+        },
         Box::new(|_| Vec::new()),
     )
     .with_status_look(playback_state(media));
@@ -109,7 +103,9 @@ pub(super) fn player_headline_indicator<'view>(
         },
         None => ReadoutGauge::Ungauged,
     };
-    GroupIndicator::glyph_only("Player", glyph, playback_state(media)).with_gauge(gauge)
+    GroupIndicator::glyph_only("Player", glyph)
+        .with_status_look(playback_state(media))
+        .with_gauge(gauge)
 }
 
 pub(super) fn label_spans<'view>(config: &Config, media: &Media) -> Vec<Span<'view>> {
@@ -185,8 +181,8 @@ mod tests {
         assert_eq!(
             playback_state(&titled_player("Playing player", Status::Playing)),
             StatusLook {
-                activity: Activity::On,
                 severity: Severity::Good,
+                ..StatusLook::default()
             }
         );
         assert_eq!(

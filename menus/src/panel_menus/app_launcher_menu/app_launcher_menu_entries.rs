@@ -12,14 +12,14 @@ use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::IconCatalog,
     shell_theme::{
         engaged_looks::{drawable_looks, glyph_looks},
-        status_look::{Activity, StatusLook},
+        status_look::StatusLook,
     },
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entry_app_catalog::{AppCategory, LaunchableApp},
     theme_icons::icon_requests::app_icon_request,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use super::{AppLauncherMenu, AppLauncherMessage, AppLauncherSubmenu, InspectedApp};
 use crate::group_indicators::indicator_group_content::GroupEvent;
@@ -111,10 +111,7 @@ impl AppLauncherMenu {
     ) -> MenuRowContent<'view, GroupEvent> {
         MenuRowContent::new(title).icon(glyph_looks(
             glyph.into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            StatusLook::default(),
             config.theme.font.icon_size_px,
         ))
     }

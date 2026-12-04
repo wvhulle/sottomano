@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     shell_theme::{
         engaged_looks::{image_opacity, status_glyph},
         shell_layer_appearance::LayerAppearance,
-        status_look::{Activity, StatusLook},
+        status_look::StatusLook,
     },
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
@@ -203,8 +203,8 @@ impl<'view> GroupMenuView<'view> {
         let handle_badge = &self.handle_badge;
         let handle_look = |engagement: Engagement| -> Element<'view, GroupEvent> {
             let state = StatusLook {
-                activity: Activity::On,
                 severity: highest_alert_severity,
+                ..StatusLook::default()
             }
             .engaged_as(engagement);
             let topic_glyph = status_glyph(IconGlyph::from(topic.glyph()), state, icon_size);

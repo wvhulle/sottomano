@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     battery_power_profiles::upower_battery_state::ChargeStatus,
@@ -188,21 +188,18 @@ impl<'view> ConnectedDeviceIndicator<'view> {
         let state =
             if self.battery_drain_to(CRITICAL_BATTERY_PERCENT) == BatteryDrain::BelowThreshold {
                 StatusLook {
-                    activity: Activity::On,
                     severity: Severity::Critical,
+                    ..StatusLook::default()
                 }
             } else if self.battery_drain_to(LOW_BATTERY_PERCENT) == BatteryDrain::BelowThreshold
                 || self.connection_stability() == ConnectionStability::Unstable
             {
                 StatusLook {
-                    activity: Activity::On,
                     severity: Severity::Warning,
+                    ..StatusLook::default()
                 }
             } else {
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                }
+                StatusLook::default()
             };
         let gauge = match self.device.battery {
             DeviceBattery::Reported { level_percent, .. } => {
@@ -219,8 +216,8 @@ impl<'view> ConnectedDeviceIndicator<'view> {
         GroupIndicator::glyph_only(
             format!("{} {}", self.device.name, self.device.address),
             kind_glyph(self.device.kind),
-            state,
         )
+        .with_status_look(state)
         .with_readout(IndicatorReadout {
             label,
             gauge,

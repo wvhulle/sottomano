@@ -268,11 +268,13 @@ impl AudioGroup {
                     .with_headline_glyph(Phosphor::Equalizer(Weight::Regular).into()),
             )
             .forwards_scroll("change the output volume"),
-            None => audio_content(GroupIndicator::glyph_only(
-                IndicatorGroupFamily::Audio.title(),
-                Phosphor::Equalizer(Weight::Regular).into(),
-                self.sink_control.shown_status_look(),
-            )),
+            None => audio_content(
+                GroupIndicator::glyph_only(
+                    IndicatorGroupFamily::Audio.title(),
+                    Phosphor::Equalizer(Weight::Regular).into(),
+                )
+                .with_status_look(self.sink_control.shown_status_look()),
+            ),
         }
     }
 

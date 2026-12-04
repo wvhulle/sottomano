@@ -16,7 +16,6 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -28,7 +27,7 @@ use sottomano_system_readings::{
         user_service_manager::UserServiceManager,
     },
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -198,10 +197,6 @@ impl LoginSessionGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::LoginSession.title(),
                 Phosphor::StackSimple(Weight::Regular).into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             LoginSessionInteraction::Expansion,

@@ -12,7 +12,6 @@ use sottomano_system_readings::network_connectivity::{
     network_manager_proxies::{LinkPhase, NetworkName, RadioPower},
     wifi_connection::{AccessPointAssociation, AdapterAddressing, WifiAdapter, WifiAdapterDetails},
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{WifiAdaptersBusRequest, WifiAdaptersGroup, WifiAdaptersInteraction};
 use crate::{
@@ -36,8 +35,8 @@ impl<'view> AdapterSignalIndicator<'view> {
                 let fill = percent_fill(link.signal);
                 (
                     StatusLook {
-                        activity: Activity::On,
                         severity: signal_level(link.signal),
+                        ..StatusLook::default()
                     },
                     ReadoutGauge::Gauged { fill, live: fill },
                 )
@@ -45,7 +44,7 @@ impl<'view> AdapterSignalIndicator<'view> {
             AccessPointAssociation::Unassociated => (
                 StatusLook {
                     activity: Activity::Off,
-                    severity: Severity::Normal,
+                    ..StatusLook::default()
                 },
                 ReadoutGauge::Ungauged,
             ),
@@ -53,12 +52,13 @@ impl<'view> AdapterSignalIndicator<'view> {
         let state = if self.adapter.link_state == LinkPhase::Switching {
             StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             }
         } else {
             state
         };
-        GroupIndicator::glyph_only("Signal", Phosphor::WifiHigh(Weight::Regular).into(), state)
+        GroupIndicator::glyph_only("Signal", Phosphor::WifiHigh(Weight::Regular).into())
+            .with_status_look(state)
             .with_readout(IndicatorReadout {
                 label: ReadoutLabel::Unlabeled,
                 gauge,

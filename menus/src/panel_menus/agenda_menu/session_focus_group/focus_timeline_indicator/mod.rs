@@ -10,41 +10,34 @@ impl SessionFocusGroup {
         let focus_session = self.focus_session(config);
         let severity = focus_session.severity(clock.utc());
         let long_session_toast = focus_session.long_session_toast(clock.utc(), locale);
-        GroupIndicator::glyph_only(
-            "Timeline",
-            Phosphor::ChartBar(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
-        )
-        .with_label(ReadoutLabel::Labeled(
-            self.focus_timeline(config)
-                .break_due_text(clock.utc(), locale),
-        ))
-        .with_hover_card(Box::new(move |card_clock: Clock| {
-            let accounting = self
-                .tracker
-                .ledger
-                .accounted(&config.panel_menus.agenda.session_focus);
-            vec![
-                Section::new(
-                    "Last 24 hours",
-                    timeline_widget(self.focus_timeline(config).timeline(
-                        card_clock.utc(),
-                        locale,
-                        label_face,
-                    )),
-                ),
-                BreakLog { accounting }.focus_settings(),
-            ]
-        }))
-        .with_status_look(StatusLook {
-            activity: Activity::On,
-            severity,
-        })
-        .with_state_toast(long_session_toast)
-        .ongoing_toast_action_buttons(break_action_buttons())
+        GroupIndicator::glyph_only("Timeline", Phosphor::ChartBar(Weight::Regular).into())
+            .with_label(ReadoutLabel::Labeled(
+                self.focus_timeline(config)
+                    .break_due_text(clock.utc(), locale),
+            ))
+            .with_hover_card(Box::new(move |card_clock: Clock| {
+                let accounting = self
+                    .tracker
+                    .ledger
+                    .accounted(&config.panel_menus.agenda.session_focus);
+                vec![
+                    Section::new(
+                        "Last 24 hours",
+                        timeline_widget(self.focus_timeline(config).timeline(
+                            card_clock.utc(),
+                            locale,
+                            label_face,
+                        )),
+                    ),
+                    BreakLog { accounting }.focus_settings(),
+                ]
+            }))
+            .with_status_look(StatusLook {
+                severity,
+                ..StatusLook::default()
+            })
+            .with_state_toast(long_session_toast)
+            .ongoing_toast_action_buttons(break_action_buttons())
     }
 
     fn focus_timeline<'view>(&'view self, config: &'view Config) -> FocusTimeline<'view> {
@@ -74,15 +67,12 @@ use sottomano_surfaces::{
     localized_text::{
         localized_durations::duration_text, localized_timeline_text::LocalizedTimelineText,
     },
-    shell_theme::{
-        status_look::{Activity, StatusLook},
-        themed_text::resolved_text_face,
-    },
+    shell_theme::{status_look::StatusLook, themed_text::resolved_text_face},
 };
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, BreakCause, FocusRun, FocusUnit, Interval, LAST_DAY, ScreenRun, TakenBreak,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use self::break_log::BreakLog;
 use super::{SessionFocusGroup, break_action_buttons, focus_session_indicator::FocusSession};

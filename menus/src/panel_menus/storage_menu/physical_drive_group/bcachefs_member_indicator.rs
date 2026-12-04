@@ -6,7 +6,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::disk_storage::{
     bcachefs_filesystem_space::{AllowedDeviceData, BcachefsDeviceSpace},
@@ -54,11 +53,8 @@ impl<'view> BcachefsMemberIndicator<'view> {
         GroupIndicator::glyph_only(
             self.device.partition.clone(),
             Phosphor::HardDrives(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: self.writable_severity(),
-            },
         )
+        .with_severity(self.writable_severity())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(format!(
                 "{} free",

@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::Activity,
 };
 use sottomano_system_commands::{
     container_power::ContainerEngineApi, sink_write_errors::GuestPowerError,
@@ -81,11 +81,9 @@ impl<'view> UnreadableEngineIndicator<'view> {
         let base = GroupIndicator::glyph_only(
             self.engine.owner.to_string(),
             Phosphor::Cube(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Critical,
-            },
         )
+        .with_activity(Activity::Off)
+        .with_severity(Severity::Critical)
         .with_hover_card(Box::new(move |_| self.hover_card()));
         base.with_label(label)
     }
@@ -295,14 +293,7 @@ impl PodmanEnginesGroup {
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::PodmanEngines,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::PodmanEngines.title(),
-                podman_glyph(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
-            ),
+            GroupIndicator::glyph_only(IndicatorGroupFamily::PodmanEngines.title(), podman_glyph()),
             &self.expansion,
             |expansion| {
                 IndicatorGroupInteraction::from(VirtualizationMenuInteraction::PodmanEngines(

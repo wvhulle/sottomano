@@ -11,22 +11,16 @@ fn notifying_from(minimum_severity: Severity) -> StateToast {
     SeverityToast::new(minimum_severity, "summary").into()
 }
 
-fn alert_for(state: StatusLook, state_toast: StateToast) -> Option<OngoingToast<u8>> {
-    let alerts = IndicatorAlerts {
-        state_toast,
-        ..IndicatorAlerts::default()
-    };
+fn alert_for(look: StatusLook, state_toast: &StateToast) -> Option<OngoingToast<u8>> {
     OngoingToast::indicator_state_alert(
-        &RowNotice {
-            indicator: IndicatorKey {
-                group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power),
-                name: "Fixed reading".into(),
-            },
-            widget_name: "Fixed reading".into(),
-            state,
-            alerts: &alerts,
-            on_body_clicked: 0,
+        "Fixed reading".into(),
+        IndicatorKey {
+            group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power),
+            name: "Fixed reading".into(),
         },
+        look,
+        state_toast,
+        0,
         Clock::real(),
     )
 }
@@ -36,10 +30,10 @@ fn widgets_that_never_notify_have_no_alert() {
     assert!(
         alert_for(
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Critical
+                severity: Severity::Critical,
+                ..StatusLook::default()
             },
-            StateToast::NeverNotify
+            &StateToast::NeverNotify
         )
         .is_none()
     );
@@ -47,33 +41,24 @@ fn widgets_that_never_notify_have_no_alert() {
 
 #[test]
 fn indicators_below_the_minimum_level_have_no_alert() {
+    assert!(alert_for(StatusLook::default(), &notifying_from(Severity::Warning)).is_none());
     assert!(
         alert_for(
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal
+                severity: Severity::Warning,
+                ..StatusLook::default()
             },
-            notifying_from(Severity::Warning)
-        )
-        .is_none()
-    );
-    assert!(
-        alert_for(
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
-            },
-            notifying_from(Severity::Critical)
+            &notifying_from(Severity::Critical)
         )
         .is_none()
     );
     assert_eq!(
         alert_for(
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Critical
+                severity: Severity::Critical,
+                ..StatusLook::default()
             },
-            notifying_from(Severity::Critical)
+            &notifying_from(Severity::Critical)
         )
         .map(|alert| alert.severity),
         Some(Severity::Critical)
@@ -88,7 +73,7 @@ fn failed_indicators_alert_as_critical() {
                 activity: Activity::Off,
                 severity: Severity::Critical
             },
-            notifying_from(Severity::Warning)
+            &notifying_from(Severity::Warning)
         )
         .map(|alert| alert.severity),
         Some(Severity::Critical)
@@ -132,10 +117,10 @@ fn moments_on_later_days_name_their_weekday() {
 fn mapping_messages_keeps_the_body_message_and_the_action_buttons() {
     let alert = alert_for(
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Warning,
+            ..StatusLook::default()
         },
-        notifying_from(Severity::Warning),
+        &notifying_from(Severity::Warning),
     )
     .expect("warning reading alerts")
     .with_action_button(proceed_button("first", 1))
@@ -151,10 +136,10 @@ fn a_good_indicator_never_raises_a_state_toast() {
     assert!(
         alert_for(
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Good
+                severity: Severity::Good,
+                ..StatusLook::default()
             },
-            notifying_from(Severity::Quiet)
+            &notifying_from(Severity::Quiet)
         )
         .is_none()
     );

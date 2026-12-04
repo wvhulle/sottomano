@@ -67,24 +67,22 @@ pub fn notulist_dictation_indicator(dictation: &NotulistDictation) -> GroupIndic
     }
     .into();
     let state = match dictation.phase {
-        DictationPhase::Idle => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
+        DictationPhase::Idle => StatusLook::default(),
         DictationPhase::Listening => StatusLook {
-            activity: Activity::On,
             severity: Severity::Good,
+            ..StatusLook::default()
         },
         DictationPhase::LoadingModel | DictationPhase::Finishing => StatusLook {
             activity: Activity::Pending,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         DictationPhase::StoppedByError(_) => StatusLook {
             activity: Activity::Off,
             severity: Severity::Critical,
         },
     };
-    GroupIndicator::glyph_only(NotulistDictation::NAME, glyph, state)
+    GroupIndicator::glyph_only(NotulistDictation::NAME, glyph)
+        .with_status_look(state)
         .with_hover_card(Box::new(move |_| notulist_dictation_hover_card(dictation)))
 }
 

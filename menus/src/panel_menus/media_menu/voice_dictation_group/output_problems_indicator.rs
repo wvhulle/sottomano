@@ -33,8 +33,8 @@ pub fn notulist_output_problems_indicator(output: &NotulistOutputProblems) -> Gr
         }
     } else {
         StatusLook {
-            activity: Activity::On,
             severity: Severity::Warning,
+            ..StatusLook::default()
         }
     };
     let panel_visibility = if output.problems.is_empty() {
@@ -49,8 +49,8 @@ pub fn notulist_output_problems_indicator(output: &NotulistOutputProblems) -> Gr
     GroupIndicator::glyph_only(
         NotulistOutputProblems::NAME,
         Phosphor::Keyboard(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Unlabeled,
         gauge: ReadoutGauge::Ungauged,
@@ -145,8 +145,8 @@ mod tests {
         assert_eq!(
             discarded_indicator.shown_status_look(),
             StatusLook {
-                activity: Activity::On,
-                severity: Severity::Warning
+                severity: Severity::Warning,
+                ..StatusLook::default()
             }
         );
         assert_eq!(

@@ -8,9 +8,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationSource};
 use crate::group_indicators::group_indicator::GroupIndicator;
@@ -44,10 +42,6 @@ pub fn runtime_configuration_indicator(engine: &DictationEngine) -> GroupIndicat
     GroupIndicator::glyph_only(
         "Runtime configuration",
         Phosphor::SlidersHorizontal(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
     )
     .with_hover_card(Box::new(move |_| runtime_configuration_hover_card(engine)))
 }

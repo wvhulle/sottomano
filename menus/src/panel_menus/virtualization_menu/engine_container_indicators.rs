@@ -8,7 +8,6 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
     container_power::{ContainerEngineApi, start_container, stop_container},
@@ -23,7 +22,6 @@ use sottomano_system_readings::{
         systemd_service_engine_discovery::EngineOwner,
     },
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -104,8 +102,8 @@ impl<'view> RunningContainerIndicator<'view> {
         GroupIndicator::glyph_only(
             engine_container_name(&self.container.container_name, self.owner),
             Phosphor::Package(Weight::Regular).into(),
-            ContainerRunState::Running.into(),
         )
+        .with_status_look(ContainerRunState::Running.into())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(approximate_memory_text(self.container.resident_memory)),
             gauge: ReadoutGauge::Ungauged,
@@ -146,8 +144,8 @@ impl<'view> StoppedContainerIndicator<'view> {
         GroupIndicator::glyph_only(
             engine_container_name(&self.container.container_name, self.owner),
             Phosphor::Package(Weight::Regular).into(),
-            ContainerRunState::Stopped.into(),
         )
+        .with_status_look(ContainerRunState::Stopped.into())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(ContainerRunState::Stopped.label().to_owned()),
             gauge: ReadoutGauge::Ungauged,
@@ -179,10 +177,6 @@ impl HiddenContainersIndicator {
         GroupIndicator::glyph_only(
             format!("{} more", self.hidden_count),
             Phosphor::DotsThree(Weight::Regular).into(),
-            StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
         )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }

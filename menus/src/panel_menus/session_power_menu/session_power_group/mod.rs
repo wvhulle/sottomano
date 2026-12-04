@@ -13,9 +13,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        engaged_looks::glyph_looks,
-        status_look::{Activity, StatusLook},
-        themed_text::resolved_text_face,
+        engaged_looks::glyph_looks, status_look::StatusLook, themed_text::resolved_text_face,
     },
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
@@ -23,7 +21,7 @@ use sottomano_system_readings::login_session_presence::{
     logind_action_permissions::{self, ActionAuthorisation, Permissions},
     session_power_actions::SessionAction,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
 use crate::panel_menus::{
@@ -75,10 +73,7 @@ impl SessionMenuEntry {
                 MenuRowContent::new(self.action.verb())
                     .icon(glyph_looks(
                         session_action_icon(self.action).into(),
-                        StatusLook {
-                            activity: Activity::On,
-                            severity: Severity::Normal,
-                        },
+                        StatusLook::default(),
                         config.theme.font.icon_size_px,
                     ))
                     .value(value),

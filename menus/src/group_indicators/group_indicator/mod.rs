@@ -89,31 +89,13 @@ pub struct RowHoverCard {
     pub header: CardHeader,
 }
 
-pub enum IndicatorValue<'view> {
-    Nothing,
-    Drawn(DrawItem<'view>),
-}
-
-impl<'view> IndicatorValue<'view> {
-    pub fn drawn(draw: impl Fn() -> Element<'view, GroupEvent> + 'view) -> Self {
-        IndicatorValue::Drawn(Box::new(draw))
-    }
-
-    fn view(&self) -> Option<Element<'view, GroupEvent>> {
-        match self {
-            IndicatorValue::Nothing => None,
-            IndicatorValue::Drawn(draw) => Some(draw()),
-        }
-    }
-}
-
 enum RowValueControl<'view> {
     IndicatorReadout(IndicatorReadout),
     Slider {
         draw: DrawControl<'view>,
         adjust_by_scroll: AdjustByScroll<'view>,
     },
-    Drawn(IndicatorValue<'view>),
+    Drawn(DrawItem<'view>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,15 +114,7 @@ pub(crate) fn indicator_toast_severity(indicator: &GroupIndicator<'_>) -> Option
 
 #[cfg(test)]
 pub(crate) fn named_test_indicator<'indicator>(name: &'static str) -> GroupIndicator<'indicator> {
-    GroupIndicator::glyph_only(
-        name,
-        IconGlyph::default(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_hover_card(Box::new(|_| Vec::new()))
+    GroupIndicator::glyph_only(name, IconGlyph::default()).with_hover_card(Box::new(|_| Vec::new()))
 }
 
 pub struct GroupIndicator<'view> {
@@ -187,12 +161,26 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub fn glyph_only(
-        name: impl Into<Cow<'static, str>>,
-        glyph: IconGlyph,
-        state: StatusLook,
-    ) -> Self {
-        Self::icon_only(name, IndicatorIcon::Glyph(glyph)).with_status_look(state)
+    pub fn glyph_only(name: impl Into<Cow<'static, str>>, glyph: IconGlyph) -> Self {
+        Self::icon_only(name, IndicatorIcon::Glyph(glyph))
+    }
+
+    #[must_use]
+    pub fn with_severity(self, severity: Severity) -> Self {
+        let status_look = StatusLook {
+            severity,
+            ..self.face.status_look
+        };
+        self.with_status_look(status_look)
+    }
+
+    #[must_use]
+    pub fn with_activity(self, activity: Activity) -> Self {
+        let status_look = StatusLook {
+            activity,
+            ..self.face.status_look
+        };
+        self.with_status_look(status_look)
     }
 
     #[must_use]
@@ -201,10 +189,7 @@ impl<'view> GroupIndicator<'view> {
             IndicatorFace {
                 name: name.into(),
                 icon,
-                status_look: StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
+                status_look: StatusLook::default(),
                 ordinal: IdentityOrdinal::Unnumbered,
             },
             RowValueControl::IndicatorReadout(IndicatorReadout {
@@ -241,7 +226,7 @@ impl<'view> GroupIndicator<'view> {
             RowValueControl::IndicatorReadout(readout) => {
                 (readout.badge, readout_view(config, &look_face, readout))
             }
-            RowValueControl::Drawn(value) => (ReadoutBadge::Unbadged, value.view()),
+            RowValueControl::Drawn(draw) => (ReadoutBadge::Unbadged, Some(draw())),
             RowValueControl::Slider { .. } => (ReadoutBadge::Unbadged, None),
         };
         let hidden = 1.0 - reveal_fraction;

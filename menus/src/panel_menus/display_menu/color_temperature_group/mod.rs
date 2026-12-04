@@ -13,7 +13,6 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::screen_brightness_color::gammarelay_color_writes;
 use sottomano_system_readings::{
@@ -23,7 +22,7 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 use sun_follow_indicator::SUN_FOLLOW;
 use uom::si::thermodynamic_temperature::kelvin;
 
@@ -269,10 +268,6 @@ impl ColorTemperatureGroup {
             warmth_content(GroupIndicator::glyph_only(
                 IndicatorGroupFamily::ColorTemperature.title(),
                 Phosphor::ThermometerHot(Weight::Regular).into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ))
         }
     }

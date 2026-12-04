@@ -2,12 +2,9 @@ use iced::Task;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::{
-        shell_layer_appearance::ShellLayer,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::shell_layer_appearance::ShellLayer,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
@@ -77,10 +74,6 @@ impl TooltipSettingsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::TooltipSettings.title(),
                 Phosphor::ChatCenteredText(Weight::Regular).into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             TooltipSettingsMessage::Expansion,

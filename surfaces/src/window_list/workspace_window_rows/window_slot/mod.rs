@@ -20,7 +20,6 @@ use sottomano_system_readings::{
     },
     media_playback_audio::pipewire_audio::WindowAudio,
 };
-use sottomano_toml_config::severity::Severity;
 
 use super::{
     WindowListInteraction, capped_window_title,
@@ -213,7 +212,7 @@ impl WindowSlot<'_> {
     ) -> Element<'view, WindowListInteraction> {
         let look = StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         };
         IconGlyph::from(icon(look.weight())).view(
             self.slot_context.config.theme.font.icon_size_px,
@@ -255,16 +254,13 @@ impl WindowSlot<'_> {
         let (state, icon) = match self.extras.audio {
             WindowSound::Untracked | WindowSound::Tracked(WindowAudio::Silent) => return None,
             WindowSound::Tracked(WindowAudio::Audible) => (
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
+                StatusLook::default(),
                 Phosphor::SpeakerHigh(Weight::Regular),
             ),
             WindowSound::Tracked(WindowAudio::Muted) => (
                 StatusLook {
                     activity: Activity::Off,
-                    severity: Severity::Normal,
+                    ..StatusLook::default()
                 },
                 Phosphor::SpeakerX(Weight::Regular),
             ),
@@ -377,14 +373,7 @@ impl WindowSlot<'_> {
         Some(view_simple_icon(
             brand_icon,
             self.slot_context.config.theme.font.icon_size_px,
-            glyph_color(
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
-                self.opacity,
-                self.slot_backdrop(),
-            ),
+            glyph_color(StatusLook::default(), self.opacity, self.slot_backdrop()),
         ))
     }
 

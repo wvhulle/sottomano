@@ -30,7 +30,7 @@ use crate::{
         value_cells::{ValueCell, ValueCellPressMessages, ValueCellView},
     },
     shell_theme::{
-        status_look::{Activity, StatusLook},
+        status_look::StatusLook,
         themed_text::{column_heading, panel_text},
     },
     window_list::process_tree::{Folding, ProcessTree},
@@ -89,8 +89,8 @@ impl HoverCardContent<'_> {
             key_cell: Rc::new(move |record| key_view.key(record.key.clone(), secondary_text_color)),
             value_cell: Rc::new(move |record, position| {
                 let state = StatusLook {
-                    activity: Activity::On,
                     severity: record.level,
+                    ..StatusLook::default()
                 };
                 cell_view.value(
                     record
@@ -141,8 +141,8 @@ impl HoverCardContent<'_> {
                         callout.anchor,
                         panel_text(font, callout.label.clone()).style(
                             StatusLook {
-                                activity: Activity::On,
                                 severity: callout.level,
+                                ..StatusLook::default()
                             }
                             .text_style(),
                         ),

@@ -189,9 +189,7 @@ mod tests {
     use sottomano_surfaces::{
         glyph_icons::icon_glyph::IconGlyph,
         indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupTitle},
-        shell_theme::status_look::{Activity, StatusLook},
     };
-    use sottomano_toml_config::severity::Severity;
 
     use super::{GroupMenuEntry, IndicatorGroupIdentity, IndicatorListing, one_entry_per_identity};
     use crate::group_indicators::group_indicator::GroupIndicator;
@@ -203,14 +201,7 @@ mod tests {
         GroupMenuEntry {
             group_identity,
             group_title: IndicatorGroupTitle::Named(title.to_owned().into()),
-            headline_indicator: GroupIndicator::glyph_only(
-                title.to_owned(),
-                IconGlyph::default(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
-            ),
+            headline_indicator: GroupIndicator::glyph_only(title.to_owned(), IconGlyph::default()),
             listing: IndicatorListing::Listed(Vec::new()),
         }
     }

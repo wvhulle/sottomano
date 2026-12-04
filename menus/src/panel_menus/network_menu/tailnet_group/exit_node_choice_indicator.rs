@@ -52,8 +52,10 @@ impl<'view> ExitNodeChoiceIndicator<'view> {
         GroupIndicator::glyph_only(
             format!("Exit via {}", self.exit_node_option.name),
             Phosphor::SignOut(Weight::Regular).into(),
-            StatusLook::from(SwitchPosition::from(self.exit_node_option.node_use)),
         )
+        .with_status_look(StatusLook::from(SwitchPosition::from(
+            self.exit_node_option.node_use,
+        )))
         .with_readout(IndicatorReadout {
             label,
             gauge: ReadoutGauge::Ungauged,
@@ -108,8 +110,10 @@ impl<'view> ExitNodeLanAccessIndicator<'view> {
         GroupIndicator::glyph_only(
             "LAN while exiting",
             Phosphor::HouseLine(Weight::Regular).into(),
-            StatusLook::from(SwitchPosition::from(self.exit_node_choices.lan_access)),
         )
+        .with_status_look(StatusLook::from(SwitchPosition::from(
+            self.exit_node_choices.lan_access,
+        )))
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

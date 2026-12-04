@@ -8,13 +8,10 @@ use sottomano_surfaces::{
     background_runtime::background_work::logged_failure_task,
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::{
-        shell_layer_appearance::ShellLayer,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::shell_layer_appearance::ShellLayer,
     window_list::{window_preferences::WindowPreferenceMessage, workspace_window_rows::WindowList},
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use self::setting_switch_toggles::{
     disconnected_toggle, pinned_groups_toggle, window_row_layout_toggle, window_title_length_toggle,
@@ -275,10 +272,6 @@ impl PanelSettingsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::PanelSettings.title(),
                 Phosphor::Rows(Weight::Regular).into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             PanelSettingsMessage::Expansion,

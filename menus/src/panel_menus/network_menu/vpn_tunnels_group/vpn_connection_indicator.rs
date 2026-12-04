@@ -21,35 +21,32 @@ fn vpn_connection_indicator(connection: &VpnConnection) -> GroupIndicator<'_> {
     let state = match &connection.activity {
         VpnActivity::Inactive => StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal,
+            ..StatusLook::default()
         },
         VpnActivity::Active(tunnel) => match tunnel.vpn_state {
-            VpnState::Activated => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            VpnState::Activated => StatusLook::default(),
             VpnState::Failed => StatusLook {
-                activity: Activity::On,
                 severity: Severity::Warning,
+                ..StatusLook::default()
             },
             VpnState::Disconnected => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             VpnState::Preparing
             | VpnState::NeedsAuthentication
             | VpnState::Connecting
             | VpnState::AwaitingAddress => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         },
     };
     GroupIndicator::glyph_only(
         connection.name.clone(),
         Phosphor::LockKey(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_hover_card(Box::new(move |_| vpn_connection_hover_card(connection)))
 }
 

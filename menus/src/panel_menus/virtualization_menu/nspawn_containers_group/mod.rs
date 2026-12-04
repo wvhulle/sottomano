@@ -18,7 +18,6 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
-use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -115,17 +114,14 @@ impl<'view> NspawnContainerIndicator<'view> {
 
     fn state(&self) -> StatusLook {
         match self.shown_activity {
-            UnitActivity::Running => StatusLook {
-                activity: Activity::On,
-                severity: Severity::Normal,
-            },
+            UnitActivity::Running => StatusLook::default(),
             UnitActivity::Starting | UnitActivity::Stopping => StatusLook {
                 activity: Activity::Pending,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
             UnitActivity::Stopped => StatusLook {
                 activity: Activity::Off,
-                severity: Severity::Normal,
+                ..StatusLook::default()
             },
         }
     }
@@ -145,8 +141,8 @@ impl<'view> NspawnContainerIndicator<'view> {
         let base = GroupIndicator::glyph_only(
             self.container.machine_name.clone(),
             Phosphor::ShippingContainer(Weight::Regular).into(),
-            self.state(),
         )
+        .with_status_look(self.state())
         .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)));
         base.with_label(label)
     }
@@ -325,10 +321,6 @@ impl NspawnContainersGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::NspawnContainers.title(),
                 nspawn_glyph.into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             NspawnContainersInteraction::Expansion,

@@ -17,12 +17,9 @@ struct DoNotDisturbStatus {
 }
 
 fn do_not_disturb_indicator<'indicator>(status: DoNotDisturbStatus) -> GroupIndicator<'indicator> {
-    GroupIndicator::glyph_only(
-        "Do not disturb",
-        Phosphor::Prohibit(Weight::Regular).into(),
-        StatusLook::from(status.quiet_phase),
-    )
-    .with_hover_card(Box::new(|_| Vec::new()))
+    GroupIndicator::glyph_only("Do not disturb", Phosphor::Prohibit(Weight::Regular).into())
+        .with_status_look(StatusLook::from(status.quiet_phase))
+        .with_hover_card(Box::new(|_| Vec::new()))
 }
 
 impl NotificationGroup {

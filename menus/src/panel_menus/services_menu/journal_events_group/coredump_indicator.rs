@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
@@ -78,12 +78,12 @@ pub(super) fn live_coredumps(entries: &[CoredumpEntry], now: SystemTime) -> Vec<
 
 pub(super) fn coredump_log_state(entries: &[CoredumpEntry]) -> StatusLook {
     StatusLook {
-        activity: Activity::On,
         severity: entries
             .iter()
             .map(|entry| entry.severity)
             .max()
             .unwrap_or_default(),
+        ..StatusLook::default()
     }
 }
 
@@ -92,18 +92,15 @@ pub(super) fn coredump_log_panel_visibility(entries: &[CoredumpEntry]) -> PanelV
 }
 
 pub(super) fn coredump_log_indicator<'view>(entries: Vec<CoredumpEntry>) -> GroupIndicator<'view> {
-    GroupIndicator::glyph_only(
-        "Coredumps",
-        COREDUMP_LOG_GLYPH.into(),
-        coredump_log_state(&entries),
-    )
-    .with_readout(IndicatorReadout {
-        label: ReadoutLabel::Unlabeled,
-        gauge: ReadoutGauge::Ungauged,
-        badge: ReadoutBadge::Counted(entries.len()),
-    })
-    .with_panel_visibility(coredump_log_panel_visibility(&entries))
-    .with_hover_card(Box::new(move |_| coredump_log_hover_card(&entries)))
+    GroupIndicator::glyph_only("Coredumps", COREDUMP_LOG_GLYPH.into())
+        .with_status_look(coredump_log_state(&entries))
+        .with_readout(IndicatorReadout {
+            label: ReadoutLabel::Unlabeled,
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Counted(entries.len()),
+        })
+        .with_panel_visibility(coredump_log_panel_visibility(&entries))
+        .with_hover_card(Box::new(move |_| coredump_log_hover_card(&entries)))
 }
 
 pub(super) fn coredump_log_hover_card(entries: &[CoredumpEntry]) -> Vec<Section> {

@@ -12,7 +12,7 @@ use crate::{
         hover_card_body::hover_card_figure_payloads::{PhysicalCoreCells, ThreadCell},
     },
     shell_theme::{
-        status_look::{Activity, StatusLook},
+        status_look::StatusLook,
         stroke_metrics::{OUTLINE_WIDTH_PX, SMALL_CORNER_RADIUS_PX},
     },
 };
@@ -60,8 +60,8 @@ impl<'cores> CoreCellGrid<'cores> {
 
 fn thread_column(thread: ThreadCell) -> Element<'static, PopupMessage> {
     let bar_color = StatusLook {
-        activity: Activity::On,
         severity: thread.level,
+        ..StatusLook::default()
     }
     .glyph_color();
     progress_bar(0.0..=1.0, thread.fill.get::<ratio>() as f32)

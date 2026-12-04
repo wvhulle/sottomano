@@ -9,7 +9,6 @@ use sottomano_surfaces::{
         value_cells::ValueCell,
     },
     localized_text::localized_durations::duration_text,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -67,20 +66,17 @@ pub(super) fn last_shutdown_indicator(
     shutdown: &LastShutdown,
     locale: Locale,
 ) -> GroupIndicator<'_> {
-    let base = GroupIndicator::glyph_only(
-        LastShutdown::NAME,
-        Phosphor::Power(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: shutdown
-                .slowest_stops
-                .iter()
-                .map(|stop| stop.outcome.severity())
-                .max()
-                .unwrap_or_default(),
-        },
-    )
-    .with_hover_card(Box::new(move |_| last_shutdown_hover_card(shutdown)));
+    let base =
+        GroupIndicator::glyph_only(LastShutdown::NAME, Phosphor::Power(Weight::Regular).into())
+            .with_severity(
+                shutdown
+                    .slowest_stops
+                    .iter()
+                    .map(|stop| stop.outcome.severity())
+                    .max()
+                    .unwrap_or_default(),
+            )
+            .with_hover_card(Box::new(move |_| last_shutdown_hover_card(shutdown)));
     base.with_label(ReadoutLabel::Labeled(duration_text(
         shutdown.duration,
         locale,

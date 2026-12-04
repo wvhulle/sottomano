@@ -9,7 +9,7 @@ use sottomano_surfaces::{
     },
     localized_text::localized_time::LocalizedTimeFormat,
     notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::ActionTint,
@@ -69,12 +69,12 @@ pub(super) fn firmware_upgrades_panel_visibility(upgrades: &[FirmwareUpgrade]) -
 
 pub(super) fn firmware_upgrades_state(upgrades: &[FirmwareUpgrade]) -> StatusLook {
     StatusLook {
-        activity: Activity::On,
         severity: upgrades
             .iter()
             .map(FirmwareUpgrade::severity)
             .max()
             .unwrap_or_default(),
+        ..StatusLook::default()
     }
 }
 
@@ -100,12 +100,9 @@ pub(super) fn firmware_upgrades_hover_card(upgrades: &[FirmwareUpgrade]) -> Vec<
 }
 
 pub(super) fn firmware_upgrades_indicator(upgrades: &[FirmwareUpgrade]) -> GroupIndicator<'_> {
-    let base = GroupIndicator::glyph_only(
-        LABEL,
-        Phosphor::Circuitry(Weight::Regular).into(),
-        firmware_upgrades_state(upgrades),
-    )
-    .with_hover_card(Box::new(move |_| firmware_upgrades_hover_card(upgrades)));
+    let base = GroupIndicator::glyph_only(LABEL, Phosphor::Circuitry(Weight::Regular).into())
+        .with_status_look(firmware_upgrades_state(upgrades))
+        .with_hover_card(Box::new(move |_| firmware_upgrades_hover_card(upgrades)));
     let badge = match firmware_upgrades_badge(upgrades) {
         0 => ReadoutBadge::Unbadged,
         count => ReadoutBadge::Counted(count),

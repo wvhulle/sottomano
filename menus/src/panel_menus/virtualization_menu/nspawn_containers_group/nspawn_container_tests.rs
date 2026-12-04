@@ -57,7 +57,7 @@ fn a_pending_switch_overrides_the_listed_activity() {
         row.state(),
         StatusLook {
             activity: Activity::Pending,
-            severity: Severity::Normal
+            ..StatusLook::default()
         }
     );
 }
@@ -80,7 +80,7 @@ fn a_stopped_container_lists_only_its_state_and_unit() {
         row.state(),
         StatusLook {
             activity: Activity::Off,
-            severity: Severity::Normal
+            ..StatusLook::default()
         }
     );
 }

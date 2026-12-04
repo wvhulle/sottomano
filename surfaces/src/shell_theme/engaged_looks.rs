@@ -1,6 +1,6 @@
 use corredo::engagement::Engagement;
 use iced::Element;
-use sottomano_toml_config::{severity::Severity, theme::font::ResolvedFont};
+use sottomano_toml_config::theme::font::ResolvedFont;
 
 use crate::{
     glyph_icons::icon_glyph::IconGlyph,
@@ -53,12 +53,9 @@ pub fn label_looks<'view, Message: 'view>(
 }
 
 #[must_use]
-pub const fn image_opacity(engagement: Engagement) -> f32 {
-    StatusLook {
-        activity: Activity::On,
-        severity: Severity::Normal,
-    }
-    .engaged_as(engagement)
-    .activity
-    .image_opacity()
+pub fn image_opacity(engagement: Engagement) -> f32 {
+    StatusLook::default()
+        .engaged_as(engagement)
+        .activity
+        .image_opacity()
 }

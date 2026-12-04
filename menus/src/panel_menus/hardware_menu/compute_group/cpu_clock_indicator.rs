@@ -6,13 +6,11 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     SnapshotSource,
     cpu_memory_compute::{cpu_clock_frequency::CpuClock, cpu_core_loads::CpuCoreLoads},
 };
-use sottomano_toml_config::severity::Severity;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{f64::Frequency, frequency::gigahertz},
@@ -39,20 +37,13 @@ pub(super) fn cpu_clock_indicator(cpu_clock: &CpuClock) -> GroupIndicator<'_> {
         Some(average) => ReadoutLabel::Labeled(frequency_text(average)),
         None => ReadoutLabel::Unlabeled,
     };
-    GroupIndicator::glyph_only(
-        CpuClock::NAME,
-        Phosphor::WaveSine(Weight::Regular).into(),
-        StatusLook {
-            activity: Activity::On,
-            severity: Severity::Normal,
-        },
-    )
-    .with_readout(IndicatorReadout {
-        label,
-        gauge: ReadoutGauge::Ungauged,
-        badge: ReadoutBadge::Unbadged,
-    })
-    .with_hover_card(Box::new(move |_| cpu_clock_hover_card(cpu_clock)))
+    GroupIndicator::glyph_only(CpuClock::NAME, Phosphor::WaveSine(Weight::Regular).into())
+        .with_readout(IndicatorReadout {
+            label,
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |_| cpu_clock_hover_card(cpu_clock)))
 }
 
 pub(super) fn cpu_clock_hover_card(cpu_clock: &CpuClock) -> Vec<Section> {

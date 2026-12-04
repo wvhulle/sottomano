@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -44,9 +44,9 @@ pub fn claude_usage_windows_indicator(
     let quota_windows = windows.quotas(clock.utc());
     let fullest_used = windows.fullest_window_used();
     let state = StatusLook {
-        activity: Activity::On,
         severity: Quota::worst_severity(&quota_windows)
             .unwrap_or_else(|| level_from_used(fullest_used)),
+        ..StatusLook::default()
     };
     let panel_visibility = if fullest_used.get::<percent>() > 0.0 {
         PanelVisibility::Shown
@@ -56,8 +56,8 @@ pub fn claude_usage_windows_indicator(
     GroupIndicator::glyph_only(
         ClaudeUsageWindows::NAME,
         Phosphor::Gauge(Weight::Regular).into(),
-        state,
     )
+    .with_status_look(state)
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Unlabeled,
         gauge: ReadoutGauge::Gauged {

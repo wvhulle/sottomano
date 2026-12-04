@@ -7,7 +7,6 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::switch_nm_connection;
 use sottomano_system_readings::{
@@ -19,7 +18,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
@@ -163,10 +162,6 @@ impl VpnTunnelsGroup {
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::VpnTunnels.title(),
                 Phosphor::ShieldCheck(Weight::Regular).into(),
-                StatusLook {
-                    activity: Activity::On,
-                    severity: Severity::Normal,
-                },
             ),
             &self.expansion,
             VpnTunnelsInteraction::Expansion,
