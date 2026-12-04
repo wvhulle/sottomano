@@ -32,21 +32,12 @@ impl ExpireTimeout {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActionTint {
-    Proceed,
-    Hold,
-    Refuse,
-    Inspect,
-}
-
-impl From<&str> for ActionTint {
-    fn from(action_key: &str) -> Self {
-        match action_key {
-            "quit" | "deny" | "end" | "reject" => ActionTint::Refuse,
-            "stop" | "cancel" | "later" | "snooze" => ActionTint::Hold,
-            _ => ActionTint::Proceed,
-        }
+#[must_use]
+pub fn action_key_severity(action_key: &str) -> Severity {
+    match action_key {
+        "quit" | "deny" | "end" | "reject" => Severity::Critical,
+        "stop" | "cancel" | "later" | "snooze" => Severity::Warning,
+        _ => Severity::Good,
     }
 }
 
@@ -54,7 +45,7 @@ impl From<&str> for ActionTint {
 pub struct NotifAction {
     pub key: String,
     pub label: String,
-    pub tint: ActionTint,
+    pub severity: Severity,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

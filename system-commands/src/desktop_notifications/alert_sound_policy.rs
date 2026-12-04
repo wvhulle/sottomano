@@ -102,9 +102,7 @@ pub fn sound_choice(data: &NotificationData, toast_slot: ToastSlot) -> SoundChoi
 
 #[cfg(test)]
 mod tests {
-    use sottomano_system_readings::desktop_notifications::notification_data::{
-        ActionTint, NotifAction,
-    };
+    use sottomano_system_readings::desktop_notifications::notification_data::NotifAction;
 
     use super::*;
 
@@ -217,7 +215,7 @@ mod tests {
         device_plug.actions = vec![NotifAction {
             key: "default".to_owned(),
             label: "Open".to_owned(),
-            tint: ActionTint::Proceed,
+            severity: Severity::Good,
         }];
         assert_eq!(first_sound(&device_plug), "device-added");
     }

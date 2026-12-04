@@ -332,6 +332,13 @@ impl DesktopShell {
                             .overlay_settings_group
                             .layer
                             .appearance(),
+                        panel_appearance: self
+                            .panel_contents
+                            .panel_menus
+                            .settings
+                            .panel_settings_group
+                            .layer
+                            .appearance(),
                         panel_clearance: self.panel_clearance(output),
                         background_fade: self.toast_background_fade(output),
                     },

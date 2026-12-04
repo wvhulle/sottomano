@@ -21,7 +21,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
 use sottomano_system_readings::{
-    desktop_notifications::notification_data::ActionTint,
     desktop_windows_apps::terminal_emulator_windows::WindowProcesses,
     login_session_presence::{
         focus_time_ledger::{FocusSignal, ScreenEdge},
@@ -29,7 +28,9 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::{Config, panel_menus::agenda_menu::session_focus::SessionFocusConfig};
+use sottomano_toml_config::{
+    Config, panel_menus::agenda_menu::session_focus::SessionFocusConfig, severity::Severity,
+};
 
 use crate::{
     group_indicators::indicator_group_content::{
@@ -251,17 +252,17 @@ pub(super) fn break_action_buttons() -> [OngoingToastActionButton<SessionFocusMe
     [
         OngoingToastActionButton {
             button_label: "Lock screen".to_owned(),
-            tint: ActionTint::Proceed,
+            severity: Severity::Good,
             on_button_pressed: SessionFocusMessage::BreakStarted(SessionAction::Lock),
         },
         OngoingToastActionButton {
             button_label: "Screen off".to_owned(),
-            tint: ActionTint::Proceed,
+            severity: Severity::Good,
             on_button_pressed: SessionFocusMessage::BreakStarted(SessionAction::ScreenOff),
         },
         OngoingToastActionButton {
             button_label: "Snooze".to_owned(),
-            tint: ActionTint::Hold,
+            severity: Severity::Warning,
             on_button_pressed: SessionFocusMessage::WarningSnoozed,
         },
     ]

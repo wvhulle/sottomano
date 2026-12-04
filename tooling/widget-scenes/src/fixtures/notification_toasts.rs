@@ -16,8 +16,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
-        ActionTint, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
-        NotificationProgress, NotifyingAppName, SenderWindowHint,
+        ExpireTimeout, NotifAction, NotificationBody, NotificationData, NotificationProgress,
+        NotifyingAppName, SenderWindowHint, action_key_severity,
     },
     spec_hints::SoundRequest,
 };
@@ -157,7 +157,7 @@ fn action(key: &str, label: &str) -> NotifAction {
     NotifAction {
         key: key.to_owned(),
         label: label.to_owned(),
-        tint: ActionTint::from(key),
+        severity: action_key_severity(key),
     }
 }
 

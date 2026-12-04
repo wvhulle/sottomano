@@ -7,8 +7,7 @@ use sottomano_system_readings::{
     ai_usage_spend::usage_quota::{Pace, Quota},
     desktop_notifications::{
         notification_data::{
-            ActionTint, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
-            NotifyingAppName,
+            ExpireTimeout, NotifAction, NotificationBody, NotificationData, NotifyingAppName,
         },
         spec_hints::SoundRequest,
     },
@@ -87,7 +86,7 @@ fn quota_pace_body(quotas: &[Quota], now: DateTime<Utc>, locale: Locale) -> Mark
 #[derive(Debug, Clone)]
 pub struct OngoingToastActionButton<Message> {
     pub button_label: String,
-    pub tint: ActionTint,
+    pub severity: Severity,
     pub on_button_pressed: Message,
 }
 
@@ -98,7 +97,7 @@ impl<Message> OngoingToastActionButton<Message> {
     ) -> OngoingToastActionButton<Lifted> {
         OngoingToastActionButton {
             button_label: self.button_label,
-            tint: self.tint,
+            severity: self.severity,
             on_button_pressed: lift(self.on_button_pressed),
         }
     }
@@ -283,7 +282,7 @@ impl<Message> OngoingToast<Message> {
                 .map(|(index, button)| NotifAction {
                     key: index.to_string(),
                     label: button.button_label.clone(),
-                    tint: button.tint,
+                    severity: button.severity,
                 })
                 .collect(),
             severity: self.severity,

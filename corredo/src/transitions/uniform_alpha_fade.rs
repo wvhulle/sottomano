@@ -8,7 +8,7 @@ use crate::alpha_fade_shaders::{FadeShader, ReplacingFade};
 
 const STRENGTH_SCALE: f32 = 65535.0;
 
-pub(crate) fn fade_toward_color(
+pub fn fade_toward_color(
     restored_fill: Color,
     fade_strength: f32,
     renderer: &mut iced::Renderer,

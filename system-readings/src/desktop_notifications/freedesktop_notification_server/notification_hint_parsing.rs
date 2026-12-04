@@ -8,7 +8,7 @@ use super::{NIRI_WINDOW_ID_HINT, TERMINAL_SHELL_PID_HINT, WINDOW_ID_HINT};
 use crate::{
     desktop_notifications::{
         notification_data::{
-            ActionTint, NotifAction, NotificationProgress, ReplyPrompt, SenderWindowHint,
+            NotifAction, NotificationProgress, ReplyPrompt, SenderWindowHint, action_key_severity,
         },
         spec_hints::hint_str,
     },
@@ -23,7 +23,7 @@ pub(super) fn parse_actions(actions: &[String]) -> Vec<NotifAction> {
         .map(|pair| NotifAction {
             key: pair[0].clone(),
             label: pair[1].clone(),
-            tint: ActionTint::from(pair[0].as_str()),
+            severity: action_key_severity(pair[0].as_str()),
         })
         .collect()
 }
@@ -163,7 +163,7 @@ mod tests {
         NotifAction {
             key: "inline-reply".to_owned(),
             label: "Reply".to_owned(),
-            tint: ActionTint::Proceed,
+            severity: Severity::Good,
         }
     }
 

@@ -1,7 +1,8 @@
+use corredo::transitions::fade_toward_color;
 use iced::{
-    Element, Event, Length, Rectangle, Shadow, Size, Vector,
+    Color, Element, Event, Length, Rectangle, Shadow, Size, Vector,
     advanced::{
-        Clipboard, Layout, Shell, Widget,
+        Clipboard, Layout, Renderer as _, Shell, Widget,
         layout::{Limits, Node},
         mouse, overlay, renderer,
         widget::{Operation, Tree, tree},
@@ -15,6 +16,7 @@ use crate::notification_toasts::typing_under_cards::CardBackgroundFade;
 pub struct ToastCardBackdrop<'view, Message> {
     content: Element<'view, Message>,
     resting_style: container::Style,
+    pointed_style: container::Style,
     background_fade: CardBackgroundFade,
 }
 
@@ -22,22 +24,21 @@ impl<'view, Message> ToastCardBackdrop<'view, Message> {
     pub fn new(
         content: impl Into<Element<'view, Message>>,
         resting_style: container::Style,
+        pointed_style: container::Style,
         background_fade: CardBackgroundFade,
     ) -> Self {
         Self {
             content: content.into(),
             resting_style,
+            pointed_style,
             background_fade,
         }
     }
 }
 
-fn faded_backdrop_style(resting_style: &container::Style, fade_level: f32) -> container::Style {
+fn faded_shadow_style(resting_style: &container::Style, fade_level: f32) -> container::Style {
     let remaining = 1.0 - fade_level;
     container::Style {
-        background: resting_style
-            .background
-            .map(|background| background.scale_alpha(remaining)),
         shadow: Shadow {
             color: resting_style.shadow.color.scale_alpha(remaining),
             ..resting_style.shadow
@@ -81,15 +82,29 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for ToastCardBackdrop
         cursor: Cursor,
         viewport: &Rectangle,
     ) {
-        let fade_level = self.background_fade.fade_level_over(layout.bounds());
+        let card_bounds = layout.bounds();
+        let fade_level = self.background_fade.fade_level_over(card_bounds);
+        let control_interaction = self
+            .content
+            .as_widget()
+            .mouse_interaction(tree, layout, cursor, viewport, renderer);
+        let shown_style = match control_interaction {
+            mouse::Interaction::None | mouse::Interaction::Idle if cursor.is_over(card_bounds) => {
+                &self.pointed_style
+            }
+            _ => &self.resting_style,
+        };
         container::draw_background(
             renderer,
-            &faded_backdrop_style(&self.resting_style, fade_level),
-            layout.bounds(),
+            &faded_shadow_style(shown_style, fade_level),
+            card_bounds,
         );
         self.content
             .as_widget()
             .draw(tree, renderer, theme, style, layout, cursor, viewport);
+        renderer.with_layer(card_bounds, |renderer| {
+            fade_toward_color(Color::TRANSPARENT, fade_level, renderer, card_bounds);
+        });
     }
 
     fn operate(
@@ -155,12 +170,12 @@ impl<'view, Message: 'view> From<ToastCardBackdrop<'view, Message>> for Element<
 
 #[cfg(test)]
 mod tests {
-    use iced::{Background, Color, Shadow, border, widget::container};
+    use iced::{Color, Shadow, border, widget::container};
 
-    use super::faded_backdrop_style;
+    use super::faded_shadow_style;
 
     #[test]
-    fn fading_scales_the_fill_and_shadow_but_keeps_the_outline() {
+    fn fading_scales_the_shadow_and_leaves_the_card_to_the_uniform_fade() {
         let resting_style = container::Style::default()
             .background(Color::WHITE)
             .border(border::rounded(4.0).color(Color::WHITE).width(1.0))
@@ -168,11 +183,8 @@ mod tests {
                 color: Color::BLACK,
                 ..Shadow::default()
             });
-        let faded = faded_backdrop_style(&resting_style, 0.75);
-        let Some(Background::Color(fill)) = faded.background else {
-            panic!("the fill stays a colour");
-        };
-        assert!((fill.a - 0.25).abs() <= 0.001);
+        let faded = faded_shadow_style(&resting_style, 0.75);
+        assert_eq!(faded.background, resting_style.background);
         assert!((faded.shadow.color.a - 0.25).abs() <= 0.001);
         assert_eq!(faded.border, resting_style.border);
     }

@@ -17,7 +17,7 @@ impl Default for OverlaySurfacesConfig {
         Self {
             surface_morph_duration: Duration::from_millis(160),
             typing_idle_delay: Duration::from_millis(750),
-            typing_background_opacity: 0.3,
+            typing_background_opacity: 0.5,
         }
     }
 }

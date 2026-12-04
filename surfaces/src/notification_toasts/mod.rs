@@ -53,7 +53,7 @@ use window_anchored_toasts::WindowAnchoredToasts;
 
 use crate::{
     background_runtime::{clock::Clock, layer_surfaces::SurfaceRequest},
-    hover_cards::{PointerPresence, PopupMessage},
+    hover_cards::PopupMessage,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     notification_toasts::{
         announced_change::ChangeToastRequest,
@@ -85,6 +85,7 @@ impl Default for NotificationSettings {
 #[derive(Debug, Clone, Copy)]
 pub struct ToastSurfaceStyle {
     pub overlay_appearance: LayerAppearance,
+    pub panel_appearance: LayerAppearance,
     pub panel_clearance: Padding,
     pub background_fade: CardBackgroundFade,
 }
@@ -200,6 +201,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
         theme: &'view Theme,
         ToastSurfaceStyle {
             overlay_appearance,
+            panel_appearance,
             panel_clearance,
             background_fade,
         }: ToastSurfaceStyle,
@@ -229,13 +231,9 @@ impl<Routed: Clone> NotificationLayer<Routed> {
                         config,
                         theme,
                         overlay_appearance,
+                        panel_appearance,
                         clock.wall,
                     )
-                    .pointer_presence(if self.hovered == HoveredToast::Hovered(notif.data.id) {
-                        PointerPresence::PointedAt
-                    } else {
-                        PointerPresence::NotPointedAt
-                    })
                     .background_fade(background_fade)
                     .reveal(notif.opacity(now)),
                     notif.slot.interpolate(0.0, 1.0, now),

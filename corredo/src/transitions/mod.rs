@@ -1,6 +1,7 @@
 mod expand_transition;
 mod uniform_alpha_fade;
 pub use expand_transition::{ExpansionState, expand_transition};
+pub use uniform_alpha_fade::fade_toward_color;
 mod axis_reveal;
 pub(crate) use axis_reveal::clip_cursor;
 pub use axis_reveal::{Reveal, reveal};

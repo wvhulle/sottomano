@@ -18,18 +18,15 @@ use sottomano_surfaces::{
     },
     shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::{
-    desktop_notifications::notification_data::ActionTint,
-    systemd_units_journal::{
-        SystemdUnitScope, UnitStateChange,
-        failed_units::{
-            FailedUnitInfo, FailedUnitRestart, FailedUnits, ServiceEnding, ServiceOutcome,
-            UNIT_FAILURE_PRIORITY,
-        },
-        journal_coredumps::{CoreFileStorage, CoredumpEntry, CoredumpInspection},
+use sottomano_system_readings::systemd_units_journal::{
+    SystemdUnitScope, UnitStateChange,
+    failed_units::{
+        FailedUnitInfo, FailedUnitRestart, FailedUnits, ServiceEnding, ServiceOutcome,
+        UNIT_FAILURE_PRIORITY,
     },
+    journal_coredumps::{CoreFileStorage, CoredumpEntry, CoredumpInspection},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
     group_indicators::{
@@ -69,12 +66,12 @@ pub(super) fn wired_failed_units_indicator<'view>(
             [
                 OngoingToastActionButton {
                     button_label: "Info".to_owned(),
-                    tint: ActionTint::Inspect,
+                    severity: Severity::Normal,
                     on_button_pressed: inspect_coredump(crash, CoredumpInspection::Info),
                 },
                 OngoingToastActionButton {
                     button_label: "Debug".to_owned(),
-                    tint: ActionTint::Inspect,
+                    severity: Severity::Normal,
                     on_button_pressed: inspect_coredump(crash, CoredumpInspection::Debug),
                 },
             ]
@@ -82,7 +79,7 @@ pub(super) fn wired_failed_units_indicator<'view>(
             .chain(match &crash.core_file {
                 CoreFileStorage::OnDisk(file) => Some(OngoingToastActionButton {
                     button_label: "Copy path".to_owned(),
-                    tint: ActionTint::Inspect,
+                    severity: Severity::Normal,
                     on_button_pressed: SystemdManagerInteraction::CopyToClipboard(
                         file.display().to_string(),
                     ),
@@ -105,7 +102,7 @@ pub(super) fn wired_failed_units_indicator<'view>(
         [
             OngoingToastActionButton {
                 button_label: "Restart".to_owned(),
-                tint: ActionTint::Proceed,
+                severity: Severity::Good,
                 on_button_pressed: SystemdManagerInteraction::RestartFailedUnit(
                     FailedUnitRestart {
                         unit_scope: failed.scope,
@@ -115,12 +112,12 @@ pub(super) fn wired_failed_units_indicator<'view>(
             },
             OngoingToastActionButton {
                 button_label: "Journal".to_owned(),
-                tint: ActionTint::Inspect,
+                severity: Severity::Normal,
                 on_button_pressed: open_unit_log,
             },
             OngoingToastActionButton {
                 button_label: "Copy name".to_owned(),
-                tint: ActionTint::Inspect,
+                severity: Severity::Normal,
                 on_button_pressed: SystemdManagerInteraction::CopyToClipboard(unit.name.clone()),
             },
         ]

@@ -83,7 +83,7 @@ fn failed_indicators_alert_as_critical() {
 fn proceed_button(button_label: &str, on_button_pressed: u8) -> OngoingToastActionButton<u8> {
     OngoingToastActionButton {
         button_label: button_label.to_owned(),
-        tint: ActionTint::Proceed,
+        severity: Severity::Good,
         on_button_pressed,
     }
 }

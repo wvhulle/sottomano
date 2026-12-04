@@ -35,7 +35,6 @@ use crate::{
 
 #[derive(Debug, Clone, Copy)]
 struct FamilyShades {
-    weak: Pair,
     base: Pair,
     strong: Pair,
 }
@@ -43,27 +42,22 @@ struct FamilyShades {
 fn family_shades(palette: &Extended, severity: Severity) -> FamilyShades {
     match severity {
         Severity::Quiet => FamilyShades {
-            weak: palette.secondary.weak,
             base: palette.secondary.base,
             strong: palette.secondary.strong,
         },
         Severity::Normal => FamilyShades {
-            weak: palette.primary.weak,
             base: palette.primary.base,
             strong: palette.primary.strong,
         },
         Severity::Good => FamilyShades {
-            weak: palette.success.weak,
             base: palette.success.base,
             strong: palette.success.strong,
         },
         Severity::Warning => FamilyShades {
-            weak: palette.warning.weak,
             base: palette.warning.base,
             strong: palette.warning.strong,
         },
         Severity::Critical => FamilyShades {
-            weak: palette.danger.weak,
             base: palette.danger.base,
             strong: palette.danger.strong,
         },
@@ -79,8 +73,8 @@ pub struct ToastCard<'toast, Routed> {
     config: &'toast Config,
     theme: &'toast Theme,
     overlay_appearance: LayerAppearance,
+    panel_appearance: LayerAppearance,
     now: SystemTime,
-    pointer_presence: PointerPresence,
     reveal: f32,
     background_fade: CardBackgroundFade,
 }
@@ -92,6 +86,7 @@ impl<'toast, Routed> ToastCard<'toast, Routed> {
         config: &'toast Config,
         theme: &'toast Theme,
         overlay_appearance: LayerAppearance,
+        panel_appearance: LayerAppearance,
         now: SystemTime,
     ) -> Self {
         Self {
@@ -100,17 +95,11 @@ impl<'toast, Routed> ToastCard<'toast, Routed> {
             config,
             theme,
             overlay_appearance,
+            panel_appearance,
             now,
-            pointer_presence: PointerPresence::NotPointedAt,
             reveal: 1.0,
             background_fade: CardBackgroundFade::Resting,
         }
-    }
-
-    #[must_use]
-    pub fn pointer_presence(mut self, pointer_presence: PointerPresence) -> Self {
-        self.pointer_presence = pointer_presence;
-        self
     }
 
     #[must_use]
@@ -129,7 +118,7 @@ impl<'toast, Routed> ToastCard<'toast, Routed> {
 impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
     fn from(card: ToastCard<'_, Routed>) -> Self {
         let id = card.notif.data.id;
-        let style = card.style();
+        let style = card.style(PointerPresence::NotPointedAt);
         let text = style.text_color.unwrap_or_default();
         let mut body_row = Row::new()
             .spacing(card.config.theme.spacing.group_gap)
@@ -146,7 +135,12 @@ impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
                 text_color: style.text_color,
                 ..container::Style::default()
             });
-        let backdropped_card = ToastCardBackdrop::new(framed_card, style, card.background_fade);
+        let backdropped_card = ToastCardBackdrop::new(
+            framed_card,
+            style,
+            card.style(PointerPresence::PointedAt),
+            card.background_fade,
+        );
 
         mouse_area(backdropped_card)
             .on_enter(NotificationMessage::Lifecycle(
@@ -172,35 +166,36 @@ impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
 }
 
 impl<Routed> ToastCard<'_, Routed> {
-    fn urgency_family(&self) -> FamilyShades {
-        family_shades(self.theme.extended_palette(), self.notif.data.severity)
-    }
-
-    fn urgency_pair(&self) -> Pair {
-        let family = self.urgency_family();
-        match self.pointer_presence {
-            PointerPresence::PointedAt => family.strong,
-            PointerPresence::NotPointedAt => family.base,
+    fn card_surface(&self, pointer_presence: PointerPresence) -> Pair {
+        let background = self.theme.extended_palette().background;
+        match pointer_presence {
+            PointerPresence::PointedAt => background.strong,
+            PointerPresence::NotPointedAt => background.weak,
         }
     }
 
-    fn style(&self) -> container::Style {
-        let urgency = self.urgency_pair();
-        let opacity = match self.pointer_presence {
+    fn style(&self, pointer_presence: PointerPresence) -> container::Style {
+        let surface = self.card_surface(pointer_presence);
+        let severity = family_shades(self.theme.extended_palette(), self.notif.data.severity);
+        let opacity = match pointer_presence {
             PointerPresence::PointedAt => 1.0,
             PointerPresence::NotPointedAt => self.overlay_appearance.frame.opacity,
         };
+        let outline = match pointer_presence {
+            PointerPresence::PointedAt => severity.strong.color,
+            PointerPresence::NotPointedAt => severity.base.color,
+        };
         let shadow = self.overlay_appearance.frame.lifted_drop_shadow();
         container::Style::default()
-            .background(urgency.color.scale_alpha(opacity * self.reveal))
+            .background(surface.color.scale_alpha(opacity * self.reveal))
             .border(
                 thin_outline(
-                    urgency.color.scale_alpha(self.reveal),
+                    outline.scale_alpha(self.reveal),
                     self.config.theme.line_widths.outlines_and_dividers,
                 )
                 .rounded(self.overlay_appearance.frame.corner_radius_px),
             )
-            .color(urgency.text.scale_alpha(self.reveal))
+            .color(surface.text.scale_alpha(self.reveal))
             .shadow(Shadow {
                 color: shadow.color.scale_alpha(self.reveal),
                 ..shadow
@@ -211,12 +206,16 @@ impl<Routed> ToastCard<'_, Routed> {
 impl<Routed> ToastCard<'_, Routed> {
     fn body(&self, body: &str) -> Element<'static, NotificationMessage> {
         let font = &self.config.theme.font;
-        MarkupText::new(body, resolved_text_face(font), self.urgency_pair().color)
-            .size(font.small_text_size_px)
-            .block_spacing(self.config.theme.spacing.item_gap)
-            .column_gap(self.config.theme.spacing.group_gap)
-            .corner_radius(self.overlay_appearance.frame.corner_radius_px)
-            .into()
+        MarkupText::new(
+            body,
+            resolved_text_face(font),
+            self.card_surface(PointerPresence::NotPointedAt).color,
+        )
+        .size(font.small_text_size_px)
+        .block_spacing(self.config.theme.spacing.item_gap)
+        .column_gap(self.config.theme.spacing.group_gap)
+        .corner_radius(self.overlay_appearance.frame.corner_radius_px)
+        .into()
     }
 
     fn column<'view>(&self, text: Color) -> Column<'view, NotificationMessage> {
@@ -301,8 +300,10 @@ impl<Routed> ToastCard<'_, Routed> {
         if let NotificationProgress::Measured(progress) = data.progress {
             column = column.push(progress_widget(
                 progress,
-                text,
-                self.urgency_family().weak.color,
+                family_shades(self.theme.extended_palette(), self.notif.data.severity)
+                    .base
+                    .color,
+                self.theme.extended_palette().background.strong.color,
                 self.config.theme.line_widths.sliders_progress_and_markers,
             ));
         }
@@ -326,7 +327,7 @@ impl<Routed> ToastCard<'_, Routed> {
 #[allow(clippy::cast_possible_truncation)]
 fn progress_widget<'view>(
     progress: Ratio,
-    text: Color,
+    bar: Color,
     track: Color,
     thickness: f32,
 ) -> Element<'view, NotificationMessage> {
@@ -334,7 +335,7 @@ fn progress_widget<'view>(
         .girth(thickness)
         .style(move |_| progress_bar::Style {
             background: track.into(),
-            bar: text.into(),
+            bar: bar.into(),
             border: pill_corners(thickness),
         })
         .into()

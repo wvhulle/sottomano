@@ -11,12 +11,9 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
     shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::{
-    desktop_notifications::notification_data::ActionTint,
-    host_machine_identity::{
-        fwupd_firmware_upgrades::{FirmwareReleaseDate, FirmwareUpgrade, ReleaseSummary, Urgency},
-        udev_hardware_identity::HardwareText,
-    },
+use sottomano_system_readings::host_machine_identity::{
+    fwupd_firmware_upgrades::{FirmwareReleaseDate, FirmwareUpgrade, ReleaseSummary, Urgency},
+    udev_hardware_identity::HardwareText,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -49,7 +46,7 @@ impl PendingUpgradesGroup {
             .on_press("run fwupdmgr update in a terminal", install.clone())
             .ongoing_toast_action_buttons([OngoingToastActionButton {
                 button_label: "Install".to_owned(),
-                tint: ActionTint::Proceed,
+                severity: Severity::Good,
                 on_button_pressed: install,
             }])
             .with_hover_card(Box::new(move |_| {

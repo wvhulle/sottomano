@@ -1,7 +1,6 @@
 use chrono::Locale;
 use sottomano_surfaces::notification_toasts::ongoing_toast::OngoingToastActionButton;
-use sottomano_system_readings::desktop_notifications::notification_data::ActionTint;
-use sottomano_toml_config::event_sounds::PowerSounds;
+use sottomano_toml_config::{event_sounds::PowerSounds, severity::Severity};
 
 use super::BatteryTime;
 use crate::{
@@ -23,7 +22,7 @@ impl PowerGroup {
                 .profiles_saving_more_power()
                 .map(|profile| OngoingToastActionButton {
                     button_label: profile.title().to_owned(),
-                    tint: ActionTint::Proceed,
+                    severity: Severity::Good,
                     on_button_pressed: PowerInteraction::PowerProfile(
                         PowerProfileInteraction::SwitchToProfile(profile),
                     ),
