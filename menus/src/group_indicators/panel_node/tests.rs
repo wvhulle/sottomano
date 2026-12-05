@@ -1,21 +1,39 @@
+use std::{collections::BTreeSet, hash::Hasher as _};
+
 use corredo::popovers::NestedMenuAction;
-use iced::{Element, Subscription, widget::Space};
+use iced::{
+    Element, Subscription,
+    advanced::subscription::{Hasher, Recipe, into_recipes},
+    widget::Space,
+};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode, live_alerts};
+use super::{
+    NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode, live_alerts, live_sources,
+};
 use crate::{
     group_indicators::indicator_group_content::GroupEvent,
     group_menus::group_menu_state::{GroupMenuState, GroupMenuTopic, OpenGroupMenu},
-    panel_menus::menu_routing::PanelMenusMessage,
+    panel_menus::{
+        agenda_menu::clock_group::{ClockMessage, local_time_indicator::LocalTime},
+        menu_routing::PanelMenusMessage,
+    },
 };
+
+#[derive(Clone, Copy)]
+enum DeclaredSource {
+    Nothing,
+    LocalTime,
+}
 
 struct FixtureNode {
     key: NodeKey,
     severity: Severity,
+    declared_source: DeclaredSource,
     children: Vec<FixtureNode>,
 }
 
@@ -27,7 +45,12 @@ impl PanelNode<'static> for FixtureNode {
     }
 
     fn sources(&self) -> Subscription<PanelMenusMessage> {
-        Subscription::none()
+        match self.declared_source {
+            DeclaredSource::Nothing => Subscription::none(),
+            DeclaredSource::LocalTime => snapshot_subscription::<LocalTime>(())
+                .map(ClockMessage::Time)
+                .map(PanelMenusMessage::from),
+        }
     }
 
     fn alerts(&self, _clock: Clock) -> NodeAlerts {
@@ -43,6 +66,7 @@ impl PanelNode<'static> for FixtureNode {
             .map(|child| FixtureNode {
                 key: child.key.clone(),
                 severity: child.severity,
+                declared_source: child.declared_source,
                 children: Vec::new(),
             })
             .collect()
@@ -57,9 +81,11 @@ fn gaming_menu_with_critical_group() -> FixtureNode {
     FixtureNode {
         key: NodeKey::Menu(GroupMenuTopic::Gaming),
         severity: Severity::Normal,
+        declared_source: DeclaredSource::Nothing,
         children: vec![FixtureNode {
             key: NodeKey::Group(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Gamepad)),
             severity: Severity::Critical,
+            declared_source: DeclaredSource::Nothing,
             children: Vec::new(),
         }],
     }
@@ -126,4 +152,35 @@ fn a_group_opens_while_its_submenu_is_open() {
         group_menus.opening(&NodeKey::Group(gamepad)),
         NodeOpening::Opened
     );
+}
+
+fn recipe_identity(recipe: &dyn Recipe<Output = PanelMenusMessage>) -> u64 {
+    let mut hasher = Hasher::default();
+    recipe.hash(&mut hasher);
+    hasher.finish()
+}
+
+#[test]
+fn two_nodes_declaring_one_source_share_its_subscription() {
+    let menu_reading_the_clock = FixtureNode {
+        key: NodeKey::Menu(GroupMenuTopic::Agenda),
+        severity: Severity::Normal,
+        declared_source: DeclaredSource::LocalTime,
+        children: vec![FixtureNode {
+            key: NodeKey::Group(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Clock)),
+            severity: Severity::Normal,
+            declared_source: DeclaredSource::LocalTime,
+            children: Vec::new(),
+        }],
+    };
+    let recipes = into_recipes(live_sources(
+        &menu_reading_the_clock,
+        &menus_showing(GroupMenuTopic::Agenda),
+    ));
+    let identities: BTreeSet<u64> = recipes
+        .iter()
+        .map(|recipe| recipe_identity(recipe.as_ref()))
+        .collect();
+    assert_eq!(recipes.len(), 2);
+    assert_eq!(identities.len(), 1);
 }

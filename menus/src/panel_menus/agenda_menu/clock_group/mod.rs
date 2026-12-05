@@ -1,7 +1,7 @@
 use chrono::Locale;
 
 mod local_date_indicator;
-mod local_time_indicator;
+pub(crate) mod local_time_indicator;
 mod zone_time_indicator;
 
 use std::time::Duration;
