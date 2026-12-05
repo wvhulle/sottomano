@@ -1,8 +1,5 @@
-use corredo::{
-    popovers::{MenuRowContent, MenuRowEmphasis, anchor_marker},
-    theming::{primary_color, primary_weak_text_color},
-};
-use iced::{Color, Element, Theme};
+use corredo::popovers::{MenuRowContent, MenuRowEmphasis, anchor_marker};
+use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -47,33 +44,21 @@ pub(crate) enum PinState {
     Unpinned,
 }
 
-pub(crate) fn pinned_color(emphasis: MenuRowEmphasis) -> fn(&Theme) -> Color {
-    match emphasis {
-        MenuRowEmphasis::Selected => primary_weak_text_color,
-        MenuRowEmphasis::Plain | MenuRowEmphasis::Opened | MenuRowEmphasis::Unavailable => {
-            primary_color
-        }
-    }
-}
-
 pub(crate) fn pin_toggle<'view>(
     entry: GroupMenuPin,
     pin_state: PinState,
     emphasis: MenuRowEmphasis,
     icon_size_px: f32,
 ) -> Element<'view, GroupEvent> {
-    let (glyph, color) = match pin_state {
-        PinState::Pinned => (Phosphor::PushPin(Weight::Fill), pinned_color(emphasis)),
-        PinState::Unpinned => (
-            Phosphor::PushPin(Weight::Regular),
-            emphasis.secondary_glyph_color(),
-        ),
+    let pin_weight = match pin_state {
+        PinState::Pinned => Weight::Fill,
+        PinState::Unpinned => Weight::Regular,
     };
     anchor_marker(
         glyph_button(
-            glyph,
+            Phosphor::PushPin(pin_weight),
             icon_size_px,
-            color,
+            emphasis.secondary_glyph_color(),
             menu_event(GroupMenuMessage::TogglePin {
                 entry: entry.clone(),
             }),

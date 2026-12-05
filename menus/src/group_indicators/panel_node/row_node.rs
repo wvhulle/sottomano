@@ -34,7 +34,7 @@ use crate::{
             PanelPinDuration,
         },
         group_menu_view::menu_event,
-        menu_rows::group_menu_entries::{PinState, pin_toggle, pinned_color},
+        menu_rows::group_menu_entries::{PinState, pin_toggle},
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -131,7 +131,7 @@ impl<'model> RowNode<'model> {
                 ..
             }) => vec![
                 IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
-                    .view(icon_size_px, pinned_color(emphasis)),
+                    .view(icon_size_px, emphasis.secondary_glyph_color()),
             ],
             IndicatorPin::Unpinned(entry) => {
                 vec![pin_toggle(
