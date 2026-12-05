@@ -1,7 +1,7 @@
 use corredo::{
     popovers::{
         CascadeDirection, IconColumn, MenuEntry, MenuRow, MenuRowEmphasis, MenuRowLayout,
-        MenuSubmenu, PanelSubmenus,
+        MenuSubmenu, PanelSubmenus, submenu_header_emphasis,
     },
     transitions::ExpansionState,
 };
@@ -141,7 +141,11 @@ impl<'model> GroupNode<'model> {
             NodeOpening::Closed => Vec::new(),
         };
         let header_emphasis = match self.group_menus.opening(&self.key()) {
-            NodeOpening::Opened => MenuRowEmphasis::Selected,
+            NodeOpening::Opened if rows.is_empty() => MenuRowEmphasis::Unavailable,
+            NodeOpening::Opened => submenu_header_emphasis(
+                self.group_menus.presentation.layout,
+                ExpansionState::Expanded,
+            ),
             NodeOpening::Closed => MenuRowEmphasis::Plain,
         };
         let header_layout =
