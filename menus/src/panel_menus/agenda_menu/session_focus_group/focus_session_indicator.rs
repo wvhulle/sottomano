@@ -9,7 +9,8 @@ use sottomano_surfaces::{
     },
     localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
     notification_toasts::{
-        ongoing_toast::{SeverityToast, ToastBody, moment_text},
+        ongoing_toast::{ToastBody, moment_text},
+        state_toast::{SeverityToast, StateToast},
         toast_body::definition_list,
     },
 };
@@ -131,12 +132,22 @@ impl FocusSession<'_> {
         [self.current_session(now), self.session_alerts()]
     }
 
-    pub(super) fn long_session_toast(&self, now: DateTime<Utc>, locale: Locale) -> SeverityToast {
+    pub(super) fn long_session_toast(
+        &self,
+        severity: Severity,
+        now: DateTime<Utc>,
+        locale: Locale,
+    ) -> StateToast {
+        if severity < Severity::Warning {
+            return StateToast::NeverNotify;
+        }
         let body = match self.screen_run_summary(now, locale) {
             Some(summary) => ToastBody::from(summary),
             None => ToastBody::Bodiless,
         };
-        SeverityToast::new(Severity::Warning, "Long focus session").with_body(body)
+        SeverityToast::new(Severity::Warning, "Long focus session")
+            .with_body(body)
+            .into()
     }
 
     fn current_session(&self, now: DateTime<Utc>) -> Section {
@@ -190,9 +201,10 @@ impl<'view> FocusSession<'view> {
             .map(|run_length| TimeDelta::minutes(run_length.num_minutes()))
             .filter(|whole_minutes| !whole_minutes.is_zero())
             .map(|whole_minutes| duration_text(whole_minutes, locale));
-        let long_session_toast = self.long_session_toast(clock.utc(), locale);
+        let severity = self.severity(clock.utc());
+        let long_session_toast = self.long_session_toast(severity, clock.utc(), locale);
         GroupIndicator::glyph_only("Current focus", Phosphor::UserFocus(Weight::Regular).into())
-            .with_severity(self.severity(clock.utc()))
+            .with_severity(severity)
             .with_readout(IndicatorReadout {
                 label: match label {
                     Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text),

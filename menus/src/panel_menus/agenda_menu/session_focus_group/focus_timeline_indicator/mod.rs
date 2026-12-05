@@ -9,7 +9,7 @@ impl SessionFocusGroup {
         let label_face = resolved_text_face(&config.theme.font);
         let focus_session = self.focus_session(config);
         let severity = focus_session.severity(clock.utc());
-        let long_session_toast = focus_session.long_session_toast(clock.utc(), locale);
+        let long_session_toast = focus_session.long_session_toast(severity, clock.utc(), locale);
         GroupIndicator::glyph_only("Timeline", Phosphor::ChartBar(Weight::Regular).into())
             .with_label(ReadoutLabel::Labeled(
                 self.focus_timeline(config)
