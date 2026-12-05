@@ -7,7 +7,6 @@ use iced::{Element, Subscription};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
-        glyph_button::glyph_button,
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
@@ -31,10 +30,11 @@ use crate::{
     },
     group_menus::{
         group_menu_state::{
-            GroupMenuMessage, GroupMenuPin, GroupMenuState, GroupMenuTopic, IndicatorPin, PanelPin,
+            GroupMenuMessage, GroupMenuState, GroupMenuTopic, IndicatorPin, PanelPin,
             PanelPinDuration,
         },
         group_menu_view::menu_event,
+        menu_rows::group_menu_entries::{PinState, pin_toggle, pinned_color},
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -119,39 +119,28 @@ impl<'model> RowNode<'model> {
         let emphasis = self.menu_emphasis();
         let config = self.config;
         let icon_size_px = config.theme.font.icon_size_px;
-        let pin_button =
-            |entry: GroupMenuPin, pin_weight, pin_color: fn(&iced::Theme) -> iced::Color| {
-                anchor_marker(
-                    glyph_button(
-                        Phosphor::PushPin(pin_weight),
-                        icon_size_px,
-                        pin_color,
-                        menu_event(GroupMenuMessage::TogglePin {
-                            entry: entry.clone(),
-                        }),
-                    ),
-                    entry,
-                )
-            };
         let indicator_pins = match self.indicator_pin() {
             IndicatorPin::Unpinnable => Vec::new(),
             IndicatorPin::Pinned(PanelPin {
                 entry,
                 duration: PanelPinDuration::Permanent,
                 ..
-            }) => vec![pin_button(entry, Weight::Fill, emphasis.text_color())],
+            }) => vec![pin_toggle(entry, PinState::Pinned, emphasis, icon_size_px)],
             IndicatorPin::Pinned(PanelPin {
                 duration: PanelPinDuration::ForcedByConfig { .. },
                 ..
             }) => vec![
                 IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
-                    .view(icon_size_px, emphasis.text_color()),
+                    .view(icon_size_px, pinned_color(emphasis)),
             ],
-            IndicatorPin::Unpinned(entry) => vec![pin_button(
-                entry,
-                Weight::Regular,
-                emphasis.secondary_glyph_color(),
-            )],
+            IndicatorPin::Unpinned(entry) => {
+                vec![pin_toggle(
+                    entry,
+                    PinState::Unpinned,
+                    emphasis,
+                    icon_size_px,
+                )]
+            }
         };
         let indicator_key = self.indicator_key();
         let indicator = self.indicator;

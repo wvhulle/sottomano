@@ -26,7 +26,7 @@ use crate::{
     },
     group_menus::{
         group_menu_state::{GroupMenuPin, GroupMenuState, GroupMenuTopic, PanelItems},
-        menu_rows::group_menu_entries::group_header,
+        menu_rows::group_menu_entries::{PinState, group_header},
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -63,6 +63,13 @@ impl<'model> GroupNode<'model> {
     #[must_use]
     pub fn identity(&self) -> &IndicatorGroupIdentity {
         &self.content.group_identity
+    }
+
+    fn pin_state(&self) -> PinState {
+        match self.panel_pin() {
+            PanelPinOrigin::Pinned(_) => PinState::Pinned,
+            PanelPinOrigin::Unpinned => PinState::Unpinned,
+        }
     }
 
     pub(crate) fn panel_pin(&self) -> PanelPinOrigin {
@@ -140,6 +147,7 @@ impl<'model> GroupNode<'model> {
         let header_layout =
             MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Present);
         let config = self.config;
+        let pin_state = self.pin_state();
         let IndicatorGroupContent {
             group_identity,
             group_title,
@@ -153,6 +161,7 @@ impl<'model> GroupNode<'model> {
             config,
             clock,
             header_emphasis,
+            pin_state,
         ))
         .view(header_layout, menu_metrics(config));
         match opening {
@@ -232,6 +241,7 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
                 self.config,
                 clock,
                 MenuRowEmphasis::Plain,
+                self.pin_state(),
             ))
             .view(row_layout, menu_metrics(self.config)),
             NodePlacement::Card => {

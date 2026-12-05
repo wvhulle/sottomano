@@ -1,5 +1,8 @@
-use corredo::popovers::{MenuRowContent, MenuRowEmphasis, anchor_marker};
-use iced::Element;
+use corredo::{
+    popovers::{MenuRowContent, MenuRowEmphasis, anchor_marker},
+    theming::{primary_color, primary_weak_text_color},
+};
+use iced::{Color, Element, Theme};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -25,28 +28,56 @@ pub(crate) fn group_header<'view>(
     config: &'view Config,
     clock: Clock,
     emphasis: MenuRowEmphasis,
+    pin_state: PinState,
 ) -> MenuRowContent<'view, GroupEvent> {
     MenuRowContent::new(group_title.to_string())
         .icon(headline_indicator.menu_icon(config))
         .value(headline_indicator.menu_value(config, clock))
-        .trailing([group_pin(group_identity, config, emphasis)])
+        .trailing([pin_toggle(
+            GroupMenuPin::Group(group_identity.clone()),
+            pin_state,
+            emphasis,
+            config.theme.font.icon_size_px,
+        )])
 }
 
-fn group_pin<'view>(
-    group_identity: &IndicatorGroupIdentity,
-    config: &Config,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PinState {
+    Pinned,
+    Unpinned,
+}
+
+pub(crate) fn pinned_color(emphasis: MenuRowEmphasis) -> fn(&Theme) -> Color {
+    match emphasis {
+        MenuRowEmphasis::Selected => primary_weak_text_color,
+        MenuRowEmphasis::Plain | MenuRowEmphasis::Opened | MenuRowEmphasis::Unavailable => {
+            primary_color
+        }
+    }
+}
+
+pub(crate) fn pin_toggle<'view>(
+    entry: GroupMenuPin,
+    pin_state: PinState,
     emphasis: MenuRowEmphasis,
+    icon_size_px: f32,
 ) -> Element<'view, GroupEvent> {
-    let pinned_entry = GroupMenuPin::Group(group_identity.clone());
+    let (glyph, color) = match pin_state {
+        PinState::Pinned => (Phosphor::PushPin(Weight::Fill), pinned_color(emphasis)),
+        PinState::Unpinned => (
+            Phosphor::PushPin(Weight::Regular),
+            emphasis.secondary_glyph_color(),
+        ),
+    };
     anchor_marker(
         glyph_button(
-            Phosphor::PushPin(Weight::Regular),
-            config.theme.font.icon_size_px,
-            emphasis.secondary_glyph_color(),
+            glyph,
+            icon_size_px,
+            color,
             menu_event(GroupMenuMessage::TogglePin {
-                entry: pinned_entry.clone(),
+                entry: entry.clone(),
             }),
         ),
-        pinned_entry,
+        entry,
     )
 }

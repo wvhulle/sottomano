@@ -1,7 +1,6 @@
 use corredo::popovers::{CascadeOrientation, NestedMenuSurfaces};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::PanelPinOrigin,
-    shell_theme::shell_layer_appearance::LayerAppearance,
+    background_runtime::clock::Clock, shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 use super::{MenuContents, TopicMenuNode};
@@ -27,7 +26,6 @@ impl<'model> TopicMenuNode<'model> {
             MenuContents::Groups => self
                 .children()
                 .into_iter()
-                .filter(|group| matches!(group.panel_pin(), PanelPinOrigin::Unpinned))
                 .map(|group| group.menu_entry(orientation.direction, clock))
                 .collect(),
         };
