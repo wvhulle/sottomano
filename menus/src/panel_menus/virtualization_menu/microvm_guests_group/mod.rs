@@ -34,7 +34,7 @@ use self::microvm_guest_indicators::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -238,21 +238,22 @@ impl MicrovmGuestsGroup {
                 microvm_glyph(),
             )
             .with_status_look(self.shown_status_look()),
-            move || self.indicator_listing(),
+            move || self.indicator_rows(),
         )
         .with_sources(|_| Self::listing_sources())
         .with_row_sources(move |_| self.guest_sources())
     }
 
-    fn indicator_listing(&self) -> IndicatorListing<'_> {
+    fn indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
         [
-            self.units.indicator_listing(
+            self.units.indicator_rows(
                 |units| units.units.iter().map(|unit| self.unit_row(unit)).collect(),
                 microvm_glyph(),
             ),
-            self.unmanaged_guest_listing(self.unit_listing()),
+            self.unmanaged_guest_rows(self.unit_listing()),
         ]
         .into_iter()
+        .flatten()
         .collect()
     }
 
@@ -284,41 +285,39 @@ impl MicrovmGuestsGroup {
         }
     }
 
-    fn unmanaged_guest_listing<'view>(
+    fn unmanaged_guest_rows<'view>(
         &'view self,
         units: &'view [MicrovmUnit],
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         let managed_by_unit =
             |machine: &MicrovmGuest| units.iter().any(|unit| managed_by(machine, unit));
         if let Some(detail) = self.detail.get() {
-            return IndicatorListing::Listed(
-                detail
-                    .details
-                    .iter()
-                    .filter(|machine| !managed_by_unit(machine))
-                    .map(|machine| {
-                        let row = MicrovmGuestIndicator { machine }
-                            .indicator()
-                            .with_hover_card(Box::new(move |clock| {
-                                self.detail.hover_card_with(
-                                    MicrovmGuestIndicator { machine }.hover_card(clock),
-                                )
-                            }));
-                        match power_button_socket(machine) {
-                            Some(api_socket) => row.on_stop_press(
-                                POWER_BUTTON_HINT,
-                                MicrovmGuestsInteraction::PressPowerButton(
-                                    machine.hypervisor,
-                                    api_socket.clone(),
-                                ),
+            return detail
+                .details
+                .iter()
+                .filter(|machine| !managed_by_unit(machine))
+                .map(|machine| {
+                    let row = MicrovmGuestIndicator { machine }
+                        .indicator()
+                        .with_hover_card(Box::new(move |clock| {
+                            self.detail.hover_card_with(
+                                MicrovmGuestIndicator { machine }.hover_card(clock),
+                            )
+                        }));
+                    match power_button_socket(machine) {
+                        Some(api_socket) => row.on_stop_press(
+                            POWER_BUTTON_HINT,
+                            MicrovmGuestsInteraction::PressPowerButton(
+                                machine.hypervisor,
+                                api_socket.clone(),
                             ),
-                            None => row.inert_switch(SwitchPosition::On),
-                        }
-                    })
-                    .collect(),
-            );
+                        ),
+                        None => row.inert_switch(SwitchPosition::On),
+                    }
+                })
+                .collect();
         }
-        self.listings.indicator_listing(
+        self.listings.indicator_rows(
             |listings| {
                 listings
                     .listings

@@ -17,8 +17,7 @@ use sottomano_toml_config::{SecretPaths, secrets::StoredSecret};
 
 use self::wallpaper_lookup::Lookup;
 use crate::group_indicators::{
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
-    subscribed_snapshot::SubscribedSnapshot,
+    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub(super) const WALLPAPER_GLYPH: Phosphor = Phosphor::Image(Weight::Regular);
@@ -76,16 +75,15 @@ impl WallpaperGroup {
             headline_indicator,
             move || {
                 [
-                    self.lookup_listing(),
-                    IndicatorListing::Listed(
-                        self.place_rows()
-                            .into_iter()
-                            .chain(self.article_rows())
-                            .chain(self.photo_credit_rows())
-                            .collect(),
-                    ),
+                    self.lookup_rows(),
+                    self.place_rows()
+                        .into_iter()
+                        .chain(self.article_rows())
+                        .chain(self.photo_credit_rows())
+                        .collect(),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

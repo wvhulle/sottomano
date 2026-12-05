@@ -10,9 +10,8 @@ use sottomano_surfaces::{
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_drawing::IndicatorIcon,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        group_indicator::GroupIndicator, indicator_drawing::IndicatorIcon,
+        indicator_group_content::IndicatorGroupContent,
     },
     panel_menus::settings_menu::appearance_presets::{AppearancePreset, ShellAppearance},
 };
@@ -58,12 +57,10 @@ impl AppearancePresetsGroup {
                 Phosphor::Palette(Weight::Regular).into(),
             ),
             move || {
-                IndicatorListing::Listed(
-                    AppearancePreset::ALL
-                        .into_iter()
-                        .map(|preset| preset_group_indicator(preset, &current))
-                        .collect(),
-                )
+                AppearancePreset::ALL
+                    .into_iter()
+                    .map(|preset| preset_group_indicator(preset, &current))
+                    .collect()
             },
         )
     }

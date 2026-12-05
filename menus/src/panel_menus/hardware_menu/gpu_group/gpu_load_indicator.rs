@@ -22,7 +22,6 @@ use super::{
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -56,34 +55,31 @@ pub fn gpu_load_hover_card(snapshot: &GpuSnapshot) -> Vec<Section> {
 }
 
 impl GpuGroup {
-    pub(super) fn gpu_load_listing<'view>(
+    pub(super) fn gpu_load_rows<'view>(
         &'view self,
         bus: &'view PciBusId,
         device: &'view GpuDevice,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         match &device.access {
             GpuDeviceAccess::Readable { snapshot, .. } => snapshot
-                .indicator_listing(
+                .indicator_rows(
                     |held_snapshot| vec![gpu_load_indicator(held_snapshot)],
                     GPU_LOAD_GLYPH.into(),
                 )
-                .map_indicators(|load_row| {
-                    self.wired_gpu_load_indicator(bus, device, snapshot, load_row)
-                }),
-            GpuDeviceAccess::Unreadable { handle_failure } => IndicatorListing::Incomplete {
-                listed_indicators: Vec::new(),
-                unread_sources: vec![
-                    handle_failure
-                        .indicator(GPU_LOAD_GLYPH.into())
-                        .with_hover_card(Box::new(move |_| {
-                            [handle_failure.source_state()]
-                                .into_iter()
-                                .chain(self.model_sections(device))
-                                .collect()
-                        }))
-                        .refreshed_by(GpuInteraction::Refresh(bus.clone())),
-                ],
-            },
+                .into_iter()
+                .map(|load_row| self.wired_gpu_load_indicator(bus, device, snapshot, load_row))
+                .collect(),
+            GpuDeviceAccess::Unreadable { handle_failure } => vec![
+                handle_failure
+                    .indicator(GPU_LOAD_GLYPH.into())
+                    .with_hover_card(Box::new(move |_| {
+                        [handle_failure.source_state()]
+                            .into_iter()
+                            .chain(self.model_sections(device))
+                            .collect()
+                    }))
+                    .refreshed_by(GpuInteraction::Refresh(bus.clone())),
+            ],
         }
     }
 

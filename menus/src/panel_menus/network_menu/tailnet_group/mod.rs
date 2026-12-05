@@ -28,8 +28,7 @@ use sottomano_system_readings::{
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::{
@@ -190,7 +189,7 @@ impl TailnetGroup {
     #[must_use]
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
         let tailscale_listing = move || {
-            self.tailscale.indicator_listing(
+            self.tailscale.indicator_rows(
                 |held_snapshot| {
                     let membership_indicator = tailscale_indicator(held_snapshot, clock);
                     let membership_indicators = self
@@ -207,18 +206,19 @@ impl TailnetGroup {
             )
         };
         let exit_node_listing = move || match self.tailscale_exit_nodes.failure() {
-            Some(failure_indicator) => IndicatorListing::Incomplete {
-                listed_indicators: self.exit_node_choice_indicators(),
-                unread_sources: vec![
+            Some(failure_indicator) => self
+                .exit_node_choice_indicators()
+                .into_iter()
+                .chain(vec![
                     failure_indicator
                         .indicator(TAILSCALE_EXIT_NODES_GLYPH.into())
                         .with_hover_card(Box::new(move |_| {
                             self.tailscale_exit_nodes
                                 .sections_described_by(|_| Vec::new())
                         })),
-                ],
-            },
-            None => IndicatorListing::Listed(self.exit_node_choice_indicators()),
+                ])
+                .collect(),
+            None => self.exit_node_choice_indicators(),
         };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Tailnet,
@@ -229,10 +229,11 @@ impl TailnetGroup {
             move || {
                 [tailscale_listing(), exit_node_listing()]
                     .into_iter()
-                    .collect::<IndicatorListing<'_>>()
-                    .map_indicators(|tailnet_indicator| {
+                    .flatten()
+                    .map(|tailnet_indicator| {
                         tailnet_indicator.refreshed_by(TailnetInteraction::Refresh)
                     })
+                    .collect()
             },
         )
         .with_sources(|_| Self::headline_sources())

@@ -26,7 +26,6 @@ use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const MEMORY_GROWTH_GLYPH: Phosphor = Phosphor::TrendUp(Weight::Regular);
@@ -133,13 +132,15 @@ pub fn memory_growth_hover_card(growth: &MemoryGrowth) -> Vec<Section> {
 }
 
 impl MemoryBoardGroup {
-    pub(super) fn memory_growth_listing(&self, locale: Locale) -> IndicatorListing<'_> {
+    pub(super) fn memory_growth_rows(&self, locale: Locale) -> Vec<GroupIndicator<'_>> {
         self.memory_growth
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| memory_growth_indicator(held_snapshot, locale).when_shown(),
                 MEMORY_GROWTH_GLYPH.into(),
             )
-            .map_indicators(|row| self.wired_memory_growth_indicator(row))
+            .into_iter()
+            .map(|row| self.wired_memory_growth_indicator(row))
+            .collect()
     }
 
     fn wired_memory_growth_indicator<'view>(

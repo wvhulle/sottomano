@@ -20,7 +20,6 @@ use crate::group_indicators::{
     gauge::percent_fill,
     group_indicator::GroupIndicator,
     indicator_drawing::{IdentityOrdinal, ReadoutGauge},
-    indicator_group_content::IndicatorListing,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,18 +81,20 @@ impl PhysicalDriveGroup {
             })
     }
 
-    pub(super) fn disk_space_listing<'view>(
+    pub(super) fn disk_space_rows<'view>(
         &self,
         disk: &'view KernelDevice,
         samples: &'view PhysicalDiskSamples,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         samples
             .space
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![disk_space_indicator(held_snapshot, self.disk_marking(disk))],
                 HARD_DRIVES_GLYPH.into(),
             )
-            .map_indicators(|space_row| Self::wired_disk_space_indicator(disk, samples, space_row))
+            .into_iter()
+            .map(|space_row| Self::wired_disk_space_indicator(disk, samples, space_row))
+            .collect()
     }
 
     pub(super) fn wired_disk_space_indicator<'view>(

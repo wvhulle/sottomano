@@ -11,7 +11,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     },
     panel_menus::{
@@ -112,16 +112,14 @@ impl NotificationSettingsGroup {
                 Phosphor::Stack(Weight::Regular).into(),
             ),
             move || {
-                IndicatorListing::Listed(
-                    self.layer
-                        .indicators(config, NotificationSettingsMessage::Appearance)
-                        .into_iter()
-                        .chain([GroupIndicator::toggle(
-                            toast_spatial_layout_toggle(toast_arrangement),
-                            NotificationSettingsMessage::ToggleToastSpatialLayout,
-                        )])
-                        .collect(),
-                )
+                self.layer
+                    .indicators(config, NotificationSettingsMessage::Appearance)
+                    .into_iter()
+                    .chain([GroupIndicator::toggle(
+                        toast_spatial_layout_toggle(toast_arrangement),
+                        NotificationSettingsMessage::ToggleToastSpatialLayout,
+                    )])
+                    .collect()
             },
         )
     }

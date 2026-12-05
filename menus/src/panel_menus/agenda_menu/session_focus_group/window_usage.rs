@@ -76,6 +76,6 @@ impl WindowUsage<'_> {
         ]
         .into_iter()
         .flatten()
-        .collect::<Vec<_>>()
+        .collect()
     }
 }

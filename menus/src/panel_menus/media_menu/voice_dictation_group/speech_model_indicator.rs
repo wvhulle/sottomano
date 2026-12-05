@@ -22,10 +22,7 @@ use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationMessage, VoiceDictationSource};
 use crate::{
-    group_indicators::{
-        group_indicator::{GroupIndicator, PanelVisibility},
-        indicator_group_content::IndicatorListing,
-    },
+    group_indicators::group_indicator::{GroupIndicator, PanelVisibility},
     panel_menus::{
         menu_routing::PanelMenusMessage,
         services_menu::llama_server_group::huggingface_hub_sections::hugging_face_model_card_sections,
@@ -200,13 +197,15 @@ fn spoken_languages(engine: &DictationEngine) -> String {
 }
 
 impl VoiceDictationGroup {
-    pub(super) fn speech_model_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn speech_model_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.engine
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| notulist_engine_indicator(held_snapshot).when_shown(),
                 NOTULIST_ENGINE_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.engine_indicator(row))
+            .into_iter()
+            .map(|row| self.engine_indicator(row))
+            .collect()
     }
 
     fn engine_indicator<'view>(

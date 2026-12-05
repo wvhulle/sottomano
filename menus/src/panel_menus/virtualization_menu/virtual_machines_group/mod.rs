@@ -162,7 +162,7 @@ impl VirtualMachinesGroup {
                 group_glyph.into(),
             ),
             move || {
-                self.readout.indicator_listing(
+                self.readout.indicator_rows(
                     |readout| {
                         readout
                             .machines

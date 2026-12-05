@@ -2,10 +2,7 @@ use iced::{Subscription, Task};
 use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
 use sottomano_toml_config::Config;
 
-use crate::{
-    group_indicators::indicator_group_content::IndicatorListing,
-    panel_menus::agenda_menu::weather_group::temperature_indicator::temperature_indicator,
-};
+use crate::panel_menus::agenda_menu::weather_group::temperature_indicator::temperature_indicator;
 
 mod pollen_indicator;
 mod rain_indicator;
@@ -164,23 +161,24 @@ impl WeatherGroup {
         .with_headline_glyph(Phosphor::Umbrella(Weight::Regular).into())
     }
 
-    fn weather_listing<'view>(
+    fn weather_rows<'view>(
         &'view self,
         config: &'view Config,
         clock: Clock,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         if self.location.get().is_none() {
             return self
                 .location
-                .indicator_listing(|_| Vec::new(), WEATHER_GLYPH.into());
+                .indicator_rows(|_| Vec::new(), WEATHER_GLYPH.into());
         }
         [
-            self.temperature_listing(),
-            self.rain_listing(config, clock),
-            self.wind_listing(),
-            self.pollen_listing(),
+            self.temperature_indicator_rows(),
+            self.rain_rows(config, clock),
+            self.wind_rows(),
+            self.pollen_rows(),
         ]
         .into_iter()
+        .flatten()
         .collect()
     }
 
@@ -194,7 +192,7 @@ impl WeatherGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Weather,
             headline_indicator,
-            move || self.weather_listing(config, clock),
+            move || self.weather_rows(config, clock),
         )
         .with_row_sources(move |_| {
             let Some(here) = self.location.get() else {

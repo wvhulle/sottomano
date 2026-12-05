@@ -15,11 +15,9 @@ use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
         indicator_group_interaction::IndicatorGroupInteraction,
-        subscribed_snapshot::SubscribedSnapshot,
-        toggle_control::SwitchPosition,
+        subscribed_snapshot::SubscribedSnapshot, toggle_control::SwitchPosition,
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -148,11 +146,11 @@ where
             .unwrap_or_default()
     }
 
-    fn indicator_listing(&self) -> IndicatorListing<'_> {
+    fn indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
         let listed_indicator = |row| switchable_indicator(stamped_by_source(&self.listings, row));
         let detail_indicators = self.detail_indicators();
         if detail_indicators.is_empty() {
-            return self.listings.indicator_listing(
+            return self.listings.indicator_rows(
                 |listings| {
                     Family::listing_indicators(listings)
                         .into_iter()
@@ -168,13 +166,11 @@ where
             .get()
             .map(|listings| Family::stopped_indicators(listings))
             .unwrap_or_default();
-        IndicatorListing::Listed(
-            detail_indicators
-                .into_iter()
-                .map(|row| switchable_indicator(stamped_by_source(&self.detail, row)))
-                .chain(stopped_indicators.into_iter().map(listed_indicator))
-                .collect(),
-        )
+        detail_indicators
+            .into_iter()
+            .map(|row| switchable_indicator(stamped_by_source(&self.detail, row)))
+            .chain(stopped_indicators.into_iter().map(listed_indicator))
+            .collect()
     }
 
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
@@ -188,7 +184,7 @@ where
                         ..StatusLook::default()
                     },
                 }),
-            move || self.indicator_listing(),
+            move || self.indicator_rows(),
         )
         .with_sources(|_| {
             snapshot_subscription::<Family::Listings>(())

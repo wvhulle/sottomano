@@ -18,7 +18,7 @@ use super::{
 };
 use crate::group_indicators::{
     gauge::percent_fill, group_indicator::GroupIndicator, indicator_alert::IndicatorAlert,
-    indicator_drawing::ReadoutGauge, indicator_group_content::IndicatorListing,
+    indicator_drawing::ReadoutGauge,
 };
 
 const FREE_WARN: ByteSize = ByteSize::gb(100);
@@ -72,16 +72,16 @@ pub(crate) fn filesystem_usage_hover_card(usage: &FilesystemUsage) -> Vec<Sectio
 }
 
 impl StorageSpaceGroup {
-    pub(super) fn filesystem_usage_listing(filesystem: &MountedFilesystem) -> IndicatorListing<'_> {
+    pub(super) fn filesystem_usage_rows(filesystem: &MountedFilesystem) -> Vec<GroupIndicator<'_>> {
         filesystem
             .usage
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![filesystem_usage_indicator(held_snapshot)],
                 FILESYSTEM_USAGE_GLYPH.into(),
             )
-            .map_indicators(|usage_row| {
-                Self::wired_filesystem_usage_indicator(filesystem, usage_row)
-            })
+            .into_iter()
+            .map(|usage_row| Self::wired_filesystem_usage_indicator(filesystem, usage_row))
+            .collect()
     }
 
     pub(super) fn wired_filesystem_usage_indicator<'view>(

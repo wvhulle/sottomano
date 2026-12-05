@@ -309,7 +309,7 @@ impl NspawnContainersGroup {
                 nspawn_glyph.into(),
             ),
             move || {
-                self.listing.indicator_listing(
+                self.listing.indicator_rows(
                     |readout| readout.containers.iter().map(container_indicator).collect(),
                     nspawn_glyph.into(),
                 )

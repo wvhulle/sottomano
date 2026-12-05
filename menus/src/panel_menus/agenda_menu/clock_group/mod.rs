@@ -119,19 +119,20 @@ impl ClockGroup {
                 LOCAL_TIME_GLYPH.into(),
             ))
             .with_headline_glyph(Phosphor::Watch(Weight::Regular).into());
-        let indicator_listing = move || {
+        let indicator_rows = move || {
             [
-                self.local_time_listing(&config.local_time, clock, locale),
-                self.local_date_listing(clock, locale),
+                self.local_time_rows(&config.local_time, clock, locale),
+                self.local_date_rows(clock, locale),
             ]
             .into_iter()
             .chain(self.zone_time_listings(clock, locale))
+            .flatten()
             .collect()
         };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Clock,
             headline_indicator,
-            indicator_listing,
+            indicator_rows,
         )
         .with_row_sources(|config| {
             Subscription::batch(config.calendar.other_time_zones.iter().map(|zone| {

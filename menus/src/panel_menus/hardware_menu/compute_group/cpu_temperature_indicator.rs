@@ -47,7 +47,6 @@ use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const CPU_TEMPERATURE_GLYPH: Phosphor = Phosphor::ThermometerSimple(Weight::Regular);
@@ -290,17 +289,19 @@ impl ChipletLiveState<'_> {
 }
 
 impl ComputeGroup {
-    pub(super) fn cpu_temperature_listing(
+    pub(super) fn cpu_temperature_rows(
         &self,
         clock: Clock,
         locale: Locale,
-    ) -> IndicatorListing<'_> {
+    ) -> Vec<GroupIndicator<'_>> {
         self.cpu_temperature
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| temperature_indicator(held_snapshot, clock, locale).when_shown(),
                 CPU_TEMPERATURE_GLYPH.into(),
             )
-            .map_indicators(|temperature_row| self.wired_cpu_temperature_indicator(temperature_row))
+            .into_iter()
+            .map(|temperature_row| self.wired_cpu_temperature_indicator(temperature_row))
+            .collect()
     }
 
     fn wired_cpu_temperature_indicator<'view>(

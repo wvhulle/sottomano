@@ -41,10 +41,8 @@ use self::{
     steam_tool_indicator::tools_group,
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::IndicatorIcon,
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
-    subscribed_snapshot::SubscribedSnapshot,
+    group_indicator::GroupIndicator, indicator_drawing::IndicatorIcon,
+    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
 };
 
 fn steam_game_icon_request(app_id: SteamAppId) -> IconRequest {
@@ -295,7 +293,7 @@ impl SteamGamesGroup {
             ),
             IndicatorGroupTitle::Named(installed_app.name.clone().into()),
             headline_indicator,
-            move || IndicatorListing::Listed(self.game_rows(activity, locale)),
+            move || self.game_rows(activity, locale),
         )
     }
 

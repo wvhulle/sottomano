@@ -23,7 +23,6 @@ use crate::{
         group_indicator::GroupIndicator,
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::{
         spend_forecast_basis::{
@@ -135,13 +134,15 @@ pub fn claude_ccusage_periods_hover_card(
 }
 
 impl ClaudeUsageGroup {
-    pub(super) fn ccusage_periods_listing(&self, clock: Clock) -> IndicatorListing<'_> {
+    pub(super) fn ccusage_periods_rows(&self, clock: Clock) -> Vec<GroupIndicator<'_>> {
         self.ccusage_periods
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| claude_ccusage_periods_indicator(held_snapshot, clock).when_shown(),
                 CLAUDE_CCUSAGE_PERIODS_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.ccusage_periods_indicator(row))
+            .into_iter()
+            .map(|row| self.ccusage_periods_indicator(row))
+            .collect()
     }
 
     fn ccusage_periods_indicator<'view>(

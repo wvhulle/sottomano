@@ -19,7 +19,6 @@ use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const STALL_PRESSURE_GLYPH: Phosphor = Phosphor::Gauge(Weight::Regular);
@@ -98,13 +97,15 @@ pub fn memory_stall_hover_card(pressure: &MemoryStallPressure) -> Vec<Section> {
 }
 
 impl MemoryBoardGroup {
-    pub(super) fn stall_pressure_listing(&self, locale: Locale) -> IndicatorListing<'_> {
+    pub(super) fn stall_pressure_rows(&self, locale: Locale) -> Vec<GroupIndicator<'_>> {
         self.stall_pressure
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| memory_stall_indicator(held_snapshot, locale).when_shown(),
                 STALL_PRESSURE_GLYPH.into(),
             )
-            .map_indicators(|row| self.wired_stall_pressure_indicator(row))
+            .into_iter()
+            .map(|row| self.wired_stall_pressure_indicator(row))
+            .collect()
     }
 
     fn wired_stall_pressure_indicator<'view>(

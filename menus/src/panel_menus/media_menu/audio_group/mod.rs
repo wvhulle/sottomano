@@ -228,8 +228,8 @@ impl AudioGroup {
             .state
             .get()
             .and_then(|state| resolved_levels(&state.sink));
-        let indicator_listing = move || {
-            self.state.indicator_listing(
+        let indicator_rows = move || {
+            self.state.indicator_rows(
                 |state| {
                     self.output_volume_rows(config, state)
                         .into_iter()
@@ -243,7 +243,7 @@ impl AudioGroup {
             IndicatorGroupContent::expandable(
                 IndicatorGroupFamily::Audio,
                 headline_indicator,
-                indicator_listing,
+                indicator_rows,
             )
         };
         match sink {

@@ -25,7 +25,6 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::{
         spend_forecast_basis::MONTH_HEADING_FORMAT, spend_to_level::level_from_cost,
@@ -104,13 +103,15 @@ pub fn copilot_ccusage_hover_card(ccusage: &CopilotCcusage) -> Vec<Section> {
 }
 
 impl CopilotUsageGroup {
-    pub(super) fn cli_spend_listing(&self, clock: Clock) -> IndicatorListing<'_> {
+    pub(super) fn cli_spend_rows(&self, clock: Clock) -> Vec<GroupIndicator<'_>> {
         self.cli
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| copilot_ccusage_indicator(held_snapshot, clock).when_shown(),
                 COPILOT_CCUSAGE_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.cli_indicator(row))
+            .into_iter()
+            .map(|row| self.cli_indicator(row))
+            .collect()
     }
 
     fn cli_indicator<'view>(&'view self, cli_row: GroupIndicator<'view>) -> GroupIndicator<'view> {

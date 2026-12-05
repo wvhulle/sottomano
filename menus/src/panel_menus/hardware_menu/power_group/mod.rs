@@ -198,12 +198,13 @@ impl PowerGroup {
             self.headline_indicator(config),
             move || {
                 [
-                    self.power_profile_listing(config),
-                    self.battery_charge_listing(),
-                    self.power_draw_listing(locale),
-                    self.battery_time_listing(locale, &config.panel_menus.hardware.power.sounds),
+                    self.power_profile_rows(config),
+                    self.battery_charge_rows(),
+                    self.power_draw_rows(locale),
+                    self.battery_time_rows(locale, &config.panel_menus.hardware.power.sounds),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

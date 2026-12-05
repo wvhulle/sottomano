@@ -21,7 +21,6 @@ use super::MemoryBoardGroup;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,8 +187,8 @@ impl MemorySlotIndicator {
 }
 
 impl MemoryBoardGroup {
-    pub(super) fn memory_slot_listing(&self, locale: Locale) -> IndicatorListing<'_> {
-        IndicatorListing::Listed(self.slot_indicators(locale).collect())
+    pub(super) fn memory_slot_rows(&self, locale: Locale) -> Vec<GroupIndicator<'_>> {
+        self.slot_indicators(locale).collect()
     }
 
     fn slot_indicators(&self, locale: Locale) -> impl Iterator<Item = GroupIndicator<'_>> {

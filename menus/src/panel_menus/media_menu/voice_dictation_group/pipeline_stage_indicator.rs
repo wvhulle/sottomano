@@ -18,9 +18,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationSource};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
-};
+use crate::group_indicators::group_indicator::GroupIndicator;
 
 fn stage_rows(activity: &PipelineActivity) -> impl Iterator<Item = LabeledValue> {
     let last_tick = activity.last_tick.as_ref();
@@ -124,7 +122,7 @@ fn seconds_cell(seconds: f64) -> Option<ValueCell> {
 }
 
 impl VoiceDictationGroup {
-    pub(super) fn pipeline_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn pipeline_rows(&self) -> Vec<GroupIndicator<'_>> {
         let pipeline_active = self.dictation.get().is_some_and(|held_dictation| {
             matches!(
                 held_dictation.phase,
@@ -132,14 +130,16 @@ impl VoiceDictationGroup {
             )
         });
         if !pipeline_active && self.pipeline.failure().is_none() {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         }
         self.pipeline
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| notulist_pipeline_indicator(held_snapshot).when_shown(),
                 NOTULIST_PIPELINE_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.pipeline_indicator(row))
+            .into_iter()
+            .map(|row| self.pipeline_indicator(row))
+            .collect()
     }
 
     fn pipeline_indicator<'view>(

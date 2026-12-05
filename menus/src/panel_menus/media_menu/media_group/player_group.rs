@@ -25,8 +25,7 @@ use super::{
     transport_indicator::transport_button_indicators,
 };
 use crate::group_indicators::{
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
-    subscribed_snapshot::SubscribedSnapshot,
+    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
 };
 
 fn player_group_identity(media: &Media, bus: &str) -> IndicatorGroupIdentity {
@@ -81,7 +80,7 @@ pub(super) fn player_group<'view>(
         player_group_identity(media, bus),
         group_title,
         headline_indicator,
-        move || IndicatorListing::Listed(rows()),
+        rows,
     );
     Some(match seek_availability {
         SeekAvailability::Seekable => {

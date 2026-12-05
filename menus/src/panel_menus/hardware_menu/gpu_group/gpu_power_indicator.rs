@@ -21,7 +21,6 @@ use super::{
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 fn watt_text(power: Power) -> String {
@@ -62,25 +61,23 @@ pub fn gpu_power_hover_card(power: &GpuPowerDraw) -> Vec<Section> {
 }
 
 impl GpuGroup {
-    pub(super) fn gpu_power_listing<'view>(
+    pub(super) fn gpu_power_rows<'view>(
         bus: &'view PciBusId,
         device: &'view GpuDevice,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         };
-        IndicatorListing::Listed(
-            device
-                .power_label()
-                .map(|power_label| {
-                    gpu_power_indicator(power_label)
-                        .with_hover_card(Box::new(move |_| {
-                            snapshot.hover_card_with(gpu_power_hover_card(&power_label))
-                        }))
-                        .refreshed_by(GpuInteraction::Refresh(bus.clone()))
-                })
-                .into_iter()
-                .collect(),
-        )
+        device
+            .power_label()
+            .map(|power_label| {
+                gpu_power_indicator(power_label)
+                    .with_hover_card(Box::new(move |_| {
+                        snapshot.hover_card_with(gpu_power_hover_card(&power_label))
+                    }))
+                    .refreshed_by(GpuInteraction::Refresh(bus.clone()))
+            })
+            .into_iter()
+            .collect()
     }
 }

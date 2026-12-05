@@ -18,7 +18,6 @@ use crate::group_indicators::{
     gauge::percent_fill,
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const WRITABLE_MEMBER_STATE: &str = "rw";
@@ -88,12 +87,12 @@ impl<'view> BcachefsMemberIndicator<'view> {
 }
 
 impl PhysicalDriveGroup {
-    pub(super) fn bcachefs_member_listing<'view>(
+    pub(super) fn bcachefs_member_rows<'view>(
         disk: &'view KernelDevice,
         samples: &'view PhysicalDiskSamples,
         locale: Locale,
-    ) -> IndicatorListing<'view> {
-        IndicatorListing::Listed(Self::member_indicators(disk, samples, locale).collect())
+    ) -> Vec<GroupIndicator<'view>> {
+        Self::member_indicators(disk, samples, locale).collect()
     }
 
     fn member_indicators<'view>(

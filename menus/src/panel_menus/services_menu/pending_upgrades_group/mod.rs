@@ -4,10 +4,7 @@ use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupFamily,
 };
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_drawing::ReadoutBadge,
-    indicator_group_content::IndicatorListing,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, indicator_drawing::ReadoutBadge};
 
 mod firmware_upgrades_indicator;
 
@@ -87,10 +84,11 @@ impl PendingUpgradesGroup {
             headline_indicator,
             move || {
                 [
-                    IndicatorListing::Listed(vec![build_pending_upgrades_indicator()]),
-                    self.firmware_upgrades_listing(config),
+                    vec![build_pending_upgrades_indicator()],
+                    self.firmware_upgrades_rows(config),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

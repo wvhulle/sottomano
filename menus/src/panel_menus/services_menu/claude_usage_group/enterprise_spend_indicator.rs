@@ -24,7 +24,6 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::spend_to_level::level_from_used,
 };
@@ -112,13 +111,15 @@ pub fn claude_organization_sections(claude_organization: &ClaudeOrganization) ->
 }
 
 impl ClaudeUsageGroup {
-    pub(super) fn enterprise_spend_listing(&self, clock: Clock) -> IndicatorListing<'_> {
+    pub(super) fn enterprise_spend_rows(&self, clock: Clock) -> Vec<GroupIndicator<'_>> {
         self.enterprise_spend
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| claude_enterprise_indicator(held_snapshot, clock).when_shown(),
                 CLAUDE_ENTERPRISE_SPEND_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.enterprise_spend_indicator(row))
+            .into_iter()
+            .map(|row| self.enterprise_spend_indicator(row))
+            .collect()
     }
 
     fn enterprise_spend_indicator<'view>(

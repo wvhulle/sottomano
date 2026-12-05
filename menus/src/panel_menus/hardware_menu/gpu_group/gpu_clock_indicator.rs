@@ -24,7 +24,6 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -114,46 +113,40 @@ fn throttle_reason_text(reason: GpuThrottleReason) -> &'static str {
 }
 
 impl GpuGroup {
-    pub(super) fn gpu_clock_listing<'view>(
+    pub(super) fn gpu_clock_rows<'view>(
         &'view self,
         bus: &'view PciBusId,
         device: &'view GpuDevice,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         };
-        IndicatorListing::Listed(
-            device
-                .clock_label()
-                .map(|clock_label| {
-                    clock_label
-                        .indicator()
-                        .with_hover_card(Box::new(move |_| {
-                            let mut sections = snapshot.hover_card_with(clock_label.hover_card());
-                            sections.extend(
-                                self.clocks.get(bus).map_or_else(Vec::new, |snapshot| {
-                                    snapshot.sections_described_by(gpu_clocks_sections)
-                                }),
-                            );
-                            sections
-                        }))
-                        .with_card_sources(move |_| {
-                            device.readable_handle().cloned().map_or_else(
-                                Subscription::none,
-                                |handle| {
-                                    snapshot_subscription::<GpuClocks>(handle)
-                                        .with(bus.clone())
-                                        .map(|(bus, delivery)| {
-                                            GpuMessage::ClocksFetched(bus, delivery)
-                                        })
-                                        .map(PanelMenusMessage::from)
-                                },
-                            )
-                        })
-                        .refreshed_by(GpuInteraction::Refresh(bus.clone()))
-                })
-                .into_iter()
-                .collect(),
-        )
+        device
+            .clock_label()
+            .map(|clock_label| {
+                clock_label
+                    .indicator()
+                    .with_hover_card(Box::new(move |_| {
+                        let mut sections = snapshot.hover_card_with(clock_label.hover_card());
+                        sections.extend(self.clocks.get(bus).map_or_else(Vec::new, |snapshot| {
+                            snapshot.sections_described_by(gpu_clocks_sections)
+                        }));
+                        sections
+                    }))
+                    .with_card_sources(move |_| {
+                        device.readable_handle().cloned().map_or_else(
+                            Subscription::none,
+                            |handle| {
+                                snapshot_subscription::<GpuClocks>(handle)
+                                    .with(bus.clone())
+                                    .map(|(bus, delivery)| GpuMessage::ClocksFetched(bus, delivery))
+                                    .map(PanelMenusMessage::from)
+                            },
+                        )
+                    })
+                    .refreshed_by(GpuInteraction::Refresh(bus.clone()))
+            })
+            .into_iter()
+            .collect()
     }
 }

@@ -10,7 +10,6 @@ use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 #[derive(Clone)]
@@ -42,8 +41,8 @@ impl MemoryModuleTemperatureIndicator {
 }
 
 impl MemoryBoardGroup {
-    pub(super) fn module_temperature_listing(&self) -> IndicatorListing<'_> {
-        IndicatorListing::Listed(self.temperature_indicators().collect())
+    pub(super) fn module_temperature_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.temperature_indicators().collect()
     }
 
     fn temperature_indicators(&self) -> impl Iterator<Item = GroupIndicator<'_>> {

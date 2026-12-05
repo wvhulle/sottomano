@@ -20,10 +20,7 @@ use super::{
     DICTATION_GLYPH, VoiceDictationGroup, VoiceDictationInteraction, VoiceDictationSource,
     speech_model_indicator::model_load_error_rows,
 };
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
-    toggle_control::SwitchPosition,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, toggle_control::SwitchPosition};
 
 const fn phase_text(phase: &DictationPhase) -> &'static str {
     match phase {
@@ -167,13 +164,15 @@ impl VoiceDictationGroup {
         .with_headline_glyph(Phosphor::ChatTeardropText(Weight::Regular).into())
     }
 
-    pub(super) fn dictation_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn dictation_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.dictation
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![notulist_dictation_indicator(held_snapshot)],
                 DICTATION_GLYPH.into(),
             )
-            .map_indicators(|dictation_row| self.wired_dictation_row(dictation_row))
+            .into_iter()
+            .map(|dictation_row| self.wired_dictation_row(dictation_row))
+            .collect()
     }
 
     fn wired_dictation_row<'view>(

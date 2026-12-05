@@ -41,7 +41,6 @@ use super::CaldavGroup;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const LISTED_EVENTS: NonZeroUsize = NonZeroUsize::new(10).unwrap();
@@ -247,23 +246,25 @@ pub(crate) fn upcoming_events_hover_card(
 }
 
 impl CaldavGroup {
-    pub(super) fn upcoming_events_listing(
+    pub(super) fn upcoming_events_rows(
         &self,
         config: &CaldavAccountConfig,
         clock: Clock,
         locale: Locale,
-    ) -> IndicatorListing<'_> {
+    ) -> Vec<GroupIndicator<'_>> {
         if self.upcoming_events.awaits_first_delivery() && self.account(config).is_none() {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         }
         self.upcoming_events
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| {
                     upcoming_events_indicator(held_snapshot, clock, locale).when_shown()
                 },
                 UPCOMING_EVENT_LIST_FALLBACK_GLYPH,
             )
-            .map_indicators(|events_row| self.wired_upcoming_events_indicator(events_row))
+            .into_iter()
+            .map(|events_row| self.wired_upcoming_events_indicator(events_row))
+            .collect()
     }
 
     fn wired_upcoming_events_indicator<'view>(

@@ -21,10 +21,7 @@ use self::{
     volume_identity_indicator::VolumeIdentityIndicator,
 };
 use super::{MountedFilesystem, StorageInteraction, StorageSource, StorageSpaceGroup};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_alert::IndicatorAlert,
-    indicator_group_content::IndicatorListing,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, indicator_alert::IndicatorAlert};
 
 const LISTED_PROPERTIES: [FilesystemProperty; 7] = [
     FilesystemProperty::Mount,
@@ -171,11 +168,11 @@ pub(super) fn filesystem_property_alerts(
 }
 
 impl StorageSpaceGroup {
-    pub(super) fn filesystem_property_listing(
+    pub(super) fn filesystem_property_rows(
         filesystem: &MountedFilesystem,
         locale: Locale,
-    ) -> IndicatorListing<'_> {
-        IndicatorListing::Listed(Self::property_indicators(filesystem, locale).collect())
+    ) -> Vec<GroupIndicator<'_>> {
+        Self::property_indicators(filesystem, locale).collect()
     }
 
     fn property_indicators(

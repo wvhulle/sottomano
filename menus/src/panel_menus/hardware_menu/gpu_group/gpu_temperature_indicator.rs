@@ -24,7 +24,6 @@ use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const GPU_TEMPERATURE_NAME: &str = "GPU temperature";
@@ -103,26 +102,24 @@ impl GpuTemperatureLabel {
 }
 
 impl GpuGroup {
-    pub(super) fn gpu_temperature_listing<'view>(
+    pub(super) fn gpu_temperature_rows<'view>(
         bus: &'view PciBusId,
         device: &'view GpuDevice,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         };
-        IndicatorListing::Listed(
-            device
-                .temperature_label()
-                .map(|temperature_label| {
-                    temperature_label
-                        .indicator()
-                        .with_hover_card(Box::new(move |_| {
-                            snapshot.hover_card_with(temperature_label.hover_card())
-                        }))
-                        .refreshed_by(GpuInteraction::Refresh(bus.clone()))
-                })
-                .into_iter()
-                .collect(),
-        )
+        device
+            .temperature_label()
+            .map(|temperature_label| {
+                temperature_label
+                    .indicator()
+                    .with_hover_card(Box::new(move |_| {
+                        snapshot.hover_card_with(temperature_label.hover_card())
+                    }))
+                    .refreshed_by(GpuInteraction::Refresh(bus.clone()))
+            })
+            .into_iter()
+            .collect()
     }
 }

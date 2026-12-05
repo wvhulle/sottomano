@@ -32,7 +32,6 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::spend_to_level::level_from_used,
 };
@@ -159,13 +158,15 @@ fn extra_section(extra: &ExtraUsageOffer) -> Section {
 }
 
 impl ClaudeUsageGroup {
-    pub(super) fn usage_windows_listing(&self, clock: Clock) -> IndicatorListing<'_> {
+    pub(super) fn usage_windows_rows(&self, clock: Clock) -> Vec<GroupIndicator<'_>> {
         self.usage_windows
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![claude_usage_windows_indicator(held_snapshot, clock)],
                 Phosphor::Gauge(Weight::Regular).into(),
             )
-            .map_indicators(|row| self.usage_windows_indicator(row))
+            .into_iter()
+            .map(|row| self.usage_windows_indicator(row))
+            .collect()
     }
 
     pub(super) fn usage_windows_indicator<'view>(

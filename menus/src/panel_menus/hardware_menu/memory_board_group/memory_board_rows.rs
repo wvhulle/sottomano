@@ -33,22 +33,23 @@ impl MemoryBoardGroup {
     #[must_use]
     pub fn group_content(&self, locale: Locale) -> IndicatorGroupContent<'_> {
         let headline_indicator = self.memory_usage_headline(locale);
-        let indicator_listing = move || {
+        let indicator_rows = move || {
             [
-                self.memory_usage_listing(locale),
-                self.memory_growth_listing(locale),
-                self.stall_pressure_listing(locale),
-                self.swap_activity_listing(locale),
-                self.memory_slot_listing(locale),
-                self.module_temperature_listing(),
+                self.memory_usage_rows(locale),
+                self.memory_growth_rows(locale),
+                self.stall_pressure_rows(locale),
+                self.swap_activity_rows(locale),
+                self.memory_slot_rows(locale),
+                self.module_temperature_rows(),
             ]
             .into_iter()
+            .flatten()
             .collect()
         };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::MemoryBoard,
             headline_indicator,
-            indicator_listing,
+            indicator_rows,
         )
     }
 

@@ -26,7 +26,6 @@ use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const SWAP_ACTIVITY_GLYPH: Phosphor = Phosphor::ArrowsClockwise(Weight::Regular);
@@ -132,13 +131,15 @@ pub fn swap_activity_hover_card(activity: &SwapActivity) -> Vec<Section> {
 }
 
 impl MemoryBoardGroup {
-    pub(super) fn swap_activity_listing(&self, locale: Locale) -> IndicatorListing<'_> {
+    pub(super) fn swap_activity_rows(&self, locale: Locale) -> Vec<GroupIndicator<'_>> {
         self.swap_activity
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| swap_activity_indicator(held_snapshot, locale).when_shown(),
                 SWAP_ACTIVITY_GLYPH.into(),
             )
-            .map_indicators(|row| self.wired_swap_activity_indicator(row))
+            .into_iter()
+            .map(|row| self.wired_swap_activity_indicator(row))
+            .collect()
     }
 
     fn wired_swap_activity_indicator<'view>(

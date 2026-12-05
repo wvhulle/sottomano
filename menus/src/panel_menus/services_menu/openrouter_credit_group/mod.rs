@@ -1,7 +1,4 @@
-use crate::{
-    group_indicators::indicator_group_content::IndicatorListing,
-    panel_menus::services_menu::openrouter_credit_group::spend_indicator::spend_indicator,
-};
+use crate::panel_menus::services_menu::openrouter_credit_group::spend_indicator::spend_indicator;
 mod best_models_indicator;
 mod most_used_model_indicator;
 mod spend_indicator;
@@ -173,12 +170,13 @@ impl OpenRouterCreditGroup {
             headline_indicator,
             move || {
                 [
-                    self.spend_listing(clock),
-                    self.strict_budget_listing(),
-                    self.best_models_listing(),
-                    IndicatorListing::Listed(self.most_used_model_rows()),
+                    self.spend_rows(clock),
+                    self.strict_budget_rows(),
+                    self.best_models_rows(),
+                    self.most_used_model_rows(),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

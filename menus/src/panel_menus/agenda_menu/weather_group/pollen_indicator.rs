@@ -18,7 +18,6 @@ use super::{WeatherGroup, WeatherSource, refresh_online};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 struct ConcentrationThresholds {
@@ -139,9 +138,9 @@ pub(crate) const POLLEN_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::Phosphor(Phosphor::Flower(Weight::Regular));
 
 impl WeatherGroup {
-    pub(super) fn pollen_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn pollen_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.pollen
-            .indicator_listing(
+            .indicator_rows(
                 |pollen| {
                     pollen
                         .airborne()
@@ -155,8 +154,8 @@ impl WeatherGroup {
                 },
                 POLLEN_FALLBACK_GLYPH,
             )
-            .map_indicators(|pollen_row| {
-                pollen_row.refreshed_by(refresh_online(WeatherSource::Pollen))
-            })
+            .into_iter()
+            .map(|pollen_row| pollen_row.refreshed_by(refresh_online(WeatherSource::Pollen)))
+            .collect()
     }
 }

@@ -19,7 +19,6 @@ use super::{VoiceDictationGroup, VoiceDictationSource};
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(crate) const NOTULIST_OUTPUT_PROBLEMS_FALLBACK_GLYPH: IconGlyph =
@@ -63,11 +62,7 @@ pub fn notulist_output_problems_indicator(output: &NotulistOutputProblems) -> Gr
 }
 
 pub fn notulist_output_problems_hover_card(output: &NotulistOutputProblems) -> Vec<Section> {
-    output
-        .problems
-        .iter()
-        .map(output_problem_section)
-        .collect::<Vec<_>>()
+    output.problems.iter().map(output_problem_section).collect()
 }
 
 const fn output_problem_label(problem: &OutputProblem) -> &'static str {
@@ -87,13 +82,15 @@ fn output_problem_section(problem: &OutputProblem) -> Section {
 }
 
 impl VoiceDictationGroup {
-    pub(super) fn output_problems_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn output_problems_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.output_problems
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| notulist_output_problems_indicator(held_snapshot).when_shown(),
                 NOTULIST_OUTPUT_PROBLEMS_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.output_problems_indicator(row))
+            .into_iter()
+            .map(|row| self.output_problems_indicator(row))
+            .collect()
     }
 
     fn output_problems_indicator<'view>(

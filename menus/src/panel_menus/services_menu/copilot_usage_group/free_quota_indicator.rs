@@ -25,7 +25,6 @@ use super::{
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(crate) const COPILOT_FREE_FALLBACK_GLYPH: IconGlyph =
@@ -91,13 +90,15 @@ pub fn copilot_free_hover_card(free: &CopilotFree) -> Vec<Section> {
 }
 
 impl CopilotUsageGroup {
-    pub(super) fn free_quota_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn free_quota_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.free
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| copilot_free_indicator(held_snapshot).when_shown(),
                 COPILOT_FREE_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.free_indicator(row))
+            .into_iter()
+            .map(|row| self.free_indicator(row))
+            .collect()
     }
 
     fn free_indicator<'view>(

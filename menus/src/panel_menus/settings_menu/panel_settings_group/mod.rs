@@ -17,7 +17,7 @@ use self::setting_switch_toggles::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         slider_control::{Action as SliderAction, ControlMessage, SliderControl},
     },
     panel_menus::{
@@ -263,35 +263,33 @@ impl PanelSettingsGroup {
                 Phosphor::Rows(Weight::Regular).into(),
             ),
             move || {
-                IndicatorListing::Listed(
-                    self.layer
-                        .indicators(config, PanelSettingsMessage::Appearance)
-                        .into_iter()
-                        .chain([
-                            GroupIndicator::slider(
-                                &self.float_offset,
-                                config,
-                                PanelSettingsMessage::FloatOffset,
-                            ),
-                            GroupIndicator::toggle(
-                                disconnected_toggle(self.group_framing),
-                                PanelSettingsMessage::ToggleDisconnectedGroups,
-                            ),
-                            GroupIndicator::toggle(
-                                pinned_groups_toggle(self.group_collapsing),
-                                PanelSettingsMessage::ToggleAutoCollapseGroups,
-                            ),
-                            GroupIndicator::toggle(
-                                window_row_layout_toggle(window_list.row_layout),
-                                PanelSettingsMessage::ToggleWindowRowLayout,
-                            ),
-                            GroupIndicator::toggle(
-                                window_title_length_toggle(window_list.title_length),
-                                PanelSettingsMessage::ToggleWindowTitleLength,
-                            ),
-                        ])
-                        .collect(),
-                )
+                self.layer
+                    .indicators(config, PanelSettingsMessage::Appearance)
+                    .into_iter()
+                    .chain([
+                        GroupIndicator::slider(
+                            &self.float_offset,
+                            config,
+                            PanelSettingsMessage::FloatOffset,
+                        ),
+                        GroupIndicator::toggle(
+                            disconnected_toggle(self.group_framing),
+                            PanelSettingsMessage::ToggleDisconnectedGroups,
+                        ),
+                        GroupIndicator::toggle(
+                            pinned_groups_toggle(self.group_collapsing),
+                            PanelSettingsMessage::ToggleAutoCollapseGroups,
+                        ),
+                        GroupIndicator::toggle(
+                            window_row_layout_toggle(window_list.row_layout),
+                            PanelSettingsMessage::ToggleWindowRowLayout,
+                        ),
+                        GroupIndicator::toggle(
+                            window_title_length_toggle(window_list.title_length),
+                            PanelSettingsMessage::ToggleWindowTitleLength,
+                        ),
+                    ])
+                    .collect()
             },
         )
     }

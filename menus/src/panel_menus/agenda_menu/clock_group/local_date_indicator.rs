@@ -18,7 +18,6 @@ use super::{ClockGroup, ClockInteraction, ClockSource};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const LOCAL_DATE_GLYPH: Phosphor = Phosphor::CalendarBlank(Weight::Regular);
@@ -102,13 +101,15 @@ impl LocalDate {
 }
 
 impl ClockGroup {
-    pub(super) fn local_date_listing(&self, clock: Clock, locale: Locale) -> IndicatorListing<'_> {
+    pub(super) fn local_date_rows(&self, clock: Clock, locale: Locale) -> Vec<GroupIndicator<'_>> {
         self.date
-            .indicator_listing(
+            .indicator_rows(
                 |_| LocalDate::indicator(clock, locale).when_shown(),
                 LOCAL_DATE_GLYPH.into(),
             )
-            .map_indicators(|date_row| self.wired_local_date_indicator(date_row))
+            .into_iter()
+            .map(|date_row| self.wired_local_date_indicator(date_row))
+            .collect()
     }
 
     fn wired_local_date_indicator<'view>(

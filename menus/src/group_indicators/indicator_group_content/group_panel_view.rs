@@ -27,7 +27,6 @@ use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
 use super::{
     GroupEvent, HandleScrollForwarding, IndicatorGroupContent, IndicatorGroupExpansionMessage,
-    IndicatorListing,
 };
 use crate::group_indicators::group_indicator::GroupIndicator;
 
@@ -40,22 +39,20 @@ impl<'view> IndicatorGroupContent<'view> {
         panel_position: Position,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
-        let listing = self.listing();
-        self.view_events(listing, expansion_state, config, panel_position, clock)
+        let group_rows = self.group_rows();
+        self.view_events(group_rows, expansion_state, config, panel_position, clock)
     }
 
     #[must_use]
     pub fn view_events(
         self,
-        listing: IndicatorListing<'view>,
+        group_rows: Vec<GroupIndicator<'view>>,
         expansion_state: ExpansionState,
         config: &'view Config,
         panel_position: Position,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
-        if let IndicatorListing::Listed(listed_indicators) = &listing
-            && listed_indicators.is_empty()
-        {
+        if group_rows.is_empty() {
             return self.nothing_listed_handle(config, panel_position);
         }
         let toggle = GroupEvent::Interaction(
@@ -101,7 +98,7 @@ impl<'view> IndicatorGroupContent<'view> {
                         indicators_row(
                             config,
                             &group_identity,
-                            listing.iter(),
+                            group_rows.iter(),
                             clock,
                             panel_position,
                         ),

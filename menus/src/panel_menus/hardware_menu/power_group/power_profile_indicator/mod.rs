@@ -8,23 +8,19 @@ use self::{
     cpu_tuning_sections::cpu_tuning_sections, power_profile_control::PowerProfileInteraction,
 };
 use super::{PowerBusRequest, PowerGroup, PowerInteraction, PowerRefreshedSource};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
-};
+use crate::group_indicators::group_indicator::GroupIndicator;
 
 impl PowerGroup {
-    pub(super) fn power_profile_listing<'view>(
+    pub(super) fn power_profile_rows<'view>(
         &'view self,
         config: &'view Config,
-    ) -> IndicatorListing<'view> {
-        IndicatorListing::Listed(
-            self.power_profile
-                .status
-                .get()
-                .map(|_| self.power_profile_indicator(config))
-                .into_iter()
-                .collect(),
-        )
+    ) -> Vec<GroupIndicator<'view>> {
+        self.power_profile
+            .status
+            .get()
+            .map(|_| self.power_profile_indicator(config))
+            .into_iter()
+            .collect()
     }
 
     fn power_profile_indicator<'view>(&'view self, config: &'view Config) -> GroupIndicator<'view> {

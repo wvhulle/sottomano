@@ -19,7 +19,6 @@ use super::{ComputeGroup, ComputeInteraction, ComputeSource, core_grid_sections:
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
     toggle_control::{SwitchPosition, ToggleableSource},
 };
 
@@ -133,10 +132,10 @@ impl ToggleableSource for X3dCachePreference {
 }
 
 impl ComputeGroup {
-    pub(super) fn x3d_cache_preference_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn x3d_cache_preference_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.x3d_cache_preference
             .sample
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| {
                     x3d_cache_preference_indicator(held_snapshot)
                         .on_switch_press(
@@ -148,9 +147,9 @@ impl ComputeGroup {
                 },
                 X3D_CACHE_PREFERENCE_GLYPH.into(),
             )
-            .map_indicators(|preference_row| {
-                self.wired_x3d_cache_preference_indicator(preference_row)
-            })
+            .into_iter()
+            .map(|preference_row| self.wired_x3d_cache_preference_indicator(preference_row))
+            .collect()
     }
 
     fn wired_x3d_cache_preference_indicator<'view>(

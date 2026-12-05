@@ -27,7 +27,6 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::ReadoutBadge,
-        indicator_group_content::IndicatorListing,
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::services_menu::systemd_manager_group::{
@@ -160,12 +159,12 @@ fn slow_jobs_entry<'view>(
     }))
 }
 
-pub(super) fn slow_jobs_listing<'view>(
+pub(super) fn slow_jobs_rows<'view>(
     slow_jobs: &'view SubscribedSnapshot<SlowJobs>,
     config: &'view Config,
     clock: Clock,
-) -> IndicatorListing<'view> {
-    slow_jobs.indicator_listing(
+) -> Vec<GroupIndicator<'view>> {
+    slow_jobs.indicator_rows(
         |held_snapshot| match slow_jobs_panel_visibility(held_snapshot) {
             PanelVisibility::Shown => {
                 vec![slow_jobs_entry(slow_jobs, held_snapshot, config, clock)]

@@ -9,8 +9,7 @@ use sottomano_toml_config::{event_sounds::PowerSounds, severity::Severity};
 use super::BatteryTime;
 use crate::{
     group_indicators::{
-        indicator_alert::IndicatorAlert, indicator_group_content::IndicatorListing,
-        panel_node::NodeAlerts,
+        group_indicator::GroupIndicator, indicator_alert::IndicatorAlert, panel_node::NodeAlerts,
     },
     panel_menus::hardware_menu::power_group::{
         PowerGroup, PowerInteraction, battery_refresh,
@@ -19,24 +18,22 @@ use crate::{
 };
 
 impl PowerGroup {
-    pub(in crate::panel_menus::hardware_menu::power_group) fn battery_time_listing(
+    pub(in crate::panel_menus::hardware_menu::power_group) fn battery_time_rows(
         &self,
         locale: Locale,
         sounds: &PowerSounds,
-    ) -> IndicatorListing<'_> {
-        IndicatorListing::Listed(
-            self.battery_time()
-                .map(|time| {
-                    time.indicator(locale, sounds)
-                        .with_alert(self.battery_time_alert(time, locale, sounds))
-                        .with_hover_card(Box::new(move |_| {
-                            self.battery.hover_card_with(time.hover_card())
-                        }))
-                        .refreshed_by(battery_refresh())
-                })
-                .into_iter()
-                .collect(),
-        )
+    ) -> Vec<GroupIndicator<'_>> {
+        self.battery_time()
+            .map(|time| {
+                time.indicator(locale, sounds)
+                    .with_alert(self.battery_time_alert(time, locale, sounds))
+                    .with_hover_card(Box::new(move |_| {
+                        self.battery.hover_card_with(time.hover_card())
+                    }))
+                    .refreshed_by(battery_refresh())
+            })
+            .into_iter()
+            .collect()
     }
 
     fn battery_time_alert(

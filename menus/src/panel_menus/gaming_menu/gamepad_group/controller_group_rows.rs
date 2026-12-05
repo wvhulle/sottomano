@@ -17,7 +17,7 @@ use super::{
     steam_firmware_indicator::SteamFirmwareIndicator, steam_radio_indicator::SteamRadioIndicator,
     usb_cable_indicator::UsbCableIndicator,
 };
-use crate::group_indicators::indicator_group_content::{IndicatorGroupContent, IndicatorListing};
+use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
 
 impl GamepadGroup {
     pub(super) fn controllers_in_player_order(
@@ -81,11 +81,9 @@ impl GamepadGroup {
             group_title,
             headline_indicator,
             move || {
-                IndicatorListing::Listed(
-                    iter::once(self.connected_controller_row(gamepad, link, bindings))
-                        .chain(rows())
-                        .collect(),
-                )
+                iter::once(self.connected_controller_row(gamepad, link, bindings))
+                    .chain(rows())
+                    .collect()
             },
         )
         .with_row_sources(|_| GamepadGroup::link_row_sources())

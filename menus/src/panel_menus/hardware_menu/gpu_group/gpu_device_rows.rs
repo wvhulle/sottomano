@@ -87,13 +87,14 @@ impl GpuGroup {
                     headline_indicator,
                     move || {
                         [
-                            self.gpu_load_listing(bus, device),
-                            self.gpu_clock_listing(bus, device),
-                            self.gpu_memory_listing(bus, device),
-                            Self::gpu_temperature_listing(bus, device),
-                            Self::gpu_power_listing(bus, device),
+                            self.gpu_load_rows(bus, device),
+                            self.gpu_clock_rows(bus, device),
+                            self.gpu_memory_rows(bus, device),
+                            Self::gpu_temperature_rows(bus, device),
+                            Self::gpu_power_rows(bus, device),
                         ]
                         .into_iter()
+                        .flatten()
                         .collect()
                     },
                 )

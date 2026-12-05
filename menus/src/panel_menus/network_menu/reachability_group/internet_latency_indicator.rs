@@ -11,10 +11,7 @@ use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::{ReachabilityBusRequest, ReachabilityGroup, ReachabilityInteraction};
 use crate::{
-    group_indicators::{
-        group_indicator::GroupIndicator, indicator_drawing::ReadoutGauge,
-        indicator_group_content::IndicatorListing,
-    },
+    group_indicators::{group_indicator::GroupIndicator, indicator_drawing::ReadoutGauge},
     panel_menus::network_menu::echo_probe_window_rows::{
         probe_window_section, probe_window_severity,
     },
@@ -60,8 +57,8 @@ pub(super) fn internet_latency_indicator(latency: &InternetLatency) -> GroupIndi
 }
 
 impl ReachabilityGroup {
-    pub(super) fn internet_latency_listing(&self) -> IndicatorListing<'_> {
-        self.latency.indicator_listing(
+    pub(super) fn internet_latency_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.latency.indicator_rows(
             |held_snapshot| {
                 self.wired_internet_latency_indicator(internet_latency_indicator(held_snapshot))
                     .when_shown()

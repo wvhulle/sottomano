@@ -15,9 +15,8 @@ use sottomano_system_readings::steam_client_files::{
 
 use super::{LibraryEntry, install_size_indicator::size_text};
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::ReadoutLabel,
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
+    indicator_group_content::IndicatorGroupContent,
 };
 
 fn steam_tool_indicator<'library>(
@@ -83,14 +82,10 @@ pub(super) fn tools_group<'library>(
         IndicatorGroupFamily::SteamTools,
         headline_indicator,
         move || {
-            IndicatorListing::Listed(
-                tools
-                    .iter()
-                    .map(|entry| {
-                        steam_tool_indicator(entry.installed_app, entry.folder_usage, locale)
-                    })
-                    .collect(),
-            )
+            tools
+                .iter()
+                .map(|entry| steam_tool_indicator(entry.installed_app, entry.folder_usage, locale))
+                .collect()
         },
     ))
 }

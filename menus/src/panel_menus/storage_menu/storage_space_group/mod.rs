@@ -216,11 +216,13 @@ impl StorageSpaceGroup {
             headline_indicator,
             move || {
                 self.discovery
-                    .indicator_listing(
+                    .indicator_rows(
                         |held_snapshot| vec![block_filesystem_discovery_indicator(held_snapshot)],
                         FILESYSTEM_USAGE_GLYPH.into(),
                     )
-                    .map_indicators(|discovery_row| self.discovery_indicator(discovery_row))
+                    .into_iter()
+                    .map(|discovery_row| self.discovery_indicator(discovery_row))
+                    .collect()
             },
         )]
     }

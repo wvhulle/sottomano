@@ -27,7 +27,6 @@ use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(super) const MEMORY_USAGE_GLYPH: Phosphor = Phosphor::Memory(Weight::Regular);
@@ -99,13 +98,15 @@ pub fn memory_hover_card(memory: &Memory) -> Vec<Section> {
 }
 
 impl MemoryBoardGroup {
-    pub(super) fn memory_usage_listing(&self, locale: Locale) -> IndicatorListing<'_> {
+    pub(super) fn memory_usage_rows(&self, locale: Locale) -> Vec<GroupIndicator<'_>> {
         self.memory
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![memory_indicator(held_snapshot, locale)],
                 MEMORY_USAGE_GLYPH.into(),
             )
-            .map_indicators(|row| self.memory_usage_indicator(row))
+            .into_iter()
+            .map(|row| self.memory_usage_indicator(row))
+            .collect()
     }
 
     pub(super) fn memory_usage_indicator<'view>(

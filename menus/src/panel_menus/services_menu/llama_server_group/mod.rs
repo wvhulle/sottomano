@@ -1,4 +1,3 @@
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod context_fill_indicator;
 mod generation_rate_indicator;
 mod gguf_model_card_sections;
@@ -198,20 +197,18 @@ impl LlamaServerGroup {
                 Phosphor::Robot(Weight::Regular).into(),
             ),
             move || {
-                IndicatorListing::Listed(
-                    self.user
-                        .indicators(
-                            LlamaServerInteraction::User,
-                            move || self.model_sections(),
-                            move |unit| self.model_card_sources(Bus::Session, unit),
-                        )
-                        .chain(self.system.indicators(
-                            LlamaServerInteraction::System,
-                            move || self.model_sections(),
-                            move |unit| self.model_card_sources(Bus::System, unit),
-                        ))
-                        .collect(),
-                )
+                self.user
+                    .indicators(
+                        LlamaServerInteraction::User,
+                        move || self.model_sections(),
+                        move |unit| self.model_card_sources(Bus::Session, unit),
+                    )
+                    .chain(self.system.indicators(
+                        LlamaServerInteraction::System,
+                        move || self.model_sections(),
+                        move |unit| self.model_card_sources(Bus::System, unit),
+                    ))
+                    .collect()
             },
         )
     }

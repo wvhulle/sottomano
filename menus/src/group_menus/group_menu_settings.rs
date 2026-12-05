@@ -8,7 +8,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         toggle_control::{IconToggle, SwitchPresses},
     },
     group_menus::{
@@ -99,37 +99,35 @@ impl GroupMenuState {
                 Phosphor::ListDashes(Weight::Regular).into(),
             ),
             move || {
-                IndicatorListing::Listed(
-                    self.layer
-                        .indicators(config, GroupMenuMessage::Appearance)
-                        .into_iter()
-                        .chain([
-                            GroupIndicator::toggle(
-                                accordion_layout_toggle(presentation),
-                                GroupMenuMessage::SwitchPresentation(
-                                    presentation.with_layout_toggled(),
-                                ),
+                self.layer
+                    .indicators(config, GroupMenuMessage::Appearance)
+                    .into_iter()
+                    .chain([
+                        GroupIndicator::toggle(
+                            accordion_layout_toggle(presentation),
+                            GroupMenuMessage::SwitchPresentation(
+                                presentation.with_layout_toggled(),
                             ),
-                            GroupIndicator::toggle(
-                                click_to_open_menus_toggle(presentation),
-                                GroupMenuMessage::SwitchPresentation(
-                                    presentation.with_open_trigger_toggled(),
-                                ),
+                        ),
+                        GroupIndicator::toggle(
+                            click_to_open_menus_toggle(presentation),
+                            GroupMenuMessage::SwitchPresentation(
+                                presentation.with_open_trigger_toggled(),
                             ),
-                            GroupIndicator::toggle(
-                                submenu_connector_toggle(presentation),
-                                GroupMenuMessage::SwitchPresentation(
-                                    presentation.with_submenu_connector_toggled(),
-                                ),
+                        ),
+                        GroupIndicator::toggle(
+                            submenu_connector_toggle(presentation),
+                            GroupMenuMessage::SwitchPresentation(
+                                presentation.with_submenu_connector_toggled(),
                             ),
-                            GroupIndicator::toggle(
-                                empty_groups_toggle(self.empty_group_listing),
-                                GroupMenuMessage::ToggleEmptyGroupListing,
-                            ),
-                        ])
-                        .chain(accordion_only_indicator())
-                        .collect(),
-                )
+                        ),
+                        GroupIndicator::toggle(
+                            empty_groups_toggle(self.empty_group_listing),
+                            GroupMenuMessage::ToggleEmptyGroupListing,
+                        ),
+                    ])
+                    .chain(accordion_only_indicator())
+                    .collect()
             },
         )
     }

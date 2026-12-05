@@ -33,7 +33,7 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    group_indicators::indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    group_indicators::indicator_group_content::IndicatorGroupContent,
     panel_menus::agenda_menu::session_focus_group::{
         daily_totals_indicator::DailyTotalsGauge,
         focus_tracker::{FocusTracker, TrackerMessage},
@@ -224,11 +224,11 @@ impl SessionFocusGroup {
             IndicatorGroupFamily::SessionFocus,
             headline_indicator,
             move || {
-                IndicatorListing::Listed(Vec::from([
+                Vec::from([
                     self.focus_timeline_row(config, clock),
                     self.daily_totals.indicator(locale),
                     self.context_switch_rate(config).indicator(clock),
-                ]))
+                ])
             },
         )
     }

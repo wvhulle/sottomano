@@ -21,7 +21,6 @@ use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::spend_to_level::level_from_cost,
 };
@@ -95,13 +94,15 @@ pub fn claude_ccusage_block_hover_card(block: &ClaudeCcusageBlock, clock: Clock)
 }
 
 impl ClaudeUsageGroup {
-    pub(super) fn ccusage_block_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn ccusage_block_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.ccusage_block
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| claude_ccusage_block_indicator(held_snapshot).when_shown(),
                 CLAUDE_CCUSAGE_BLOCK_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.ccusage_block_indicator(row))
+            .into_iter()
+            .map(|row| self.ccusage_block_indicator(row))
+            .collect()
     }
 
     fn ccusage_block_indicator<'view>(

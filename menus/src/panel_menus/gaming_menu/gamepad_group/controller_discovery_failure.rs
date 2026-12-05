@@ -11,7 +11,7 @@ use super::GamepadGroup;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    indicator_group_content::IndicatorGroupContent,
 };
 
 const CONTROLLER_DISCOVERY_GROUP: &str = "controller_discovery";
@@ -89,12 +89,10 @@ impl GamepadGroup {
             group_title,
             headline_indicator,
             move || {
-                IndicatorListing::Listed(
-                    self.controller_discovery_failure_indicator()
-                        .map(ControllerDiscoveryFailureIndicator::indicator)
-                        .into_iter()
-                        .collect(),
-                )
+                self.controller_discovery_failure_indicator()
+                    .map(ControllerDiscoveryFailureIndicator::indicator)
+                    .into_iter()
+                    .collect()
             },
         ))
     }

@@ -26,7 +26,7 @@ use self::docker_engine_indicators::{ListedContainerIndicator, UnreadableEngineI
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         indicator_group_interaction::IndicatorGroupInteraction,
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
@@ -235,7 +235,7 @@ impl DockerEnginesGroup {
             IndicatorGroupFamily::DockerEngines,
             GroupIndicator::glyph_only(IndicatorGroupFamily::DockerEngines.title(), docker_glyph())
                 .with_status_look(self.shown_status_look()),
-            move || self.indicator_listing(),
+            move || self.indicator_rows(),
         )
         .with_sources(move |_| self.listing_sources())
         .with_row_sources(move |_| self.readout_sources())
@@ -274,66 +274,59 @@ impl DockerEnginesGroup {
             .collect()
     }
 
-    fn indicator_listing(&self) -> IndicatorListing<'_> {
-        self.engines
-            .iter()
-            .map(|engine| self.engine_indicator_listing(engine))
-            .collect::<IndicatorListing<'_>>()
-            .with_listed(indicators_ending_in_hidden_count)
+    fn indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
+        indicators_ending_in_hidden_count(
+            self.engines
+                .iter()
+                .flat_map(|engine| self.engine_indicator_rows(engine))
+                .collect(),
+        )
     }
 
-    fn engine_indicator_listing<'view>(
+    fn engine_indicator_rows<'view>(
         &'view self,
         engine: &'view DockerEngineSocket,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         match self.readouts.get(&engine.socket_path) {
             Some(
                 engine_readout @ SubscribedSnapshot::Available {
                     snapshot: DockerEngineReadout { engine_listing },
                     ..
                 },
-            ) => IndicatorListing::Listed(
-                Self::running_container_indicators(engine, engine_listing, engine_readout)
-                    .into_iter()
-                    .chain(Self::stopped_container_indicators(
-                        engine,
-                        engine_listing,
-                        engine_readout,
-                    ))
-                    .collect(),
-            ),
+            ) => Self::running_container_indicators(engine, engine_listing, engine_readout)
+                .into_iter()
+                .chain(Self::stopped_container_indicators(
+                    engine,
+                    engine_listing,
+                    engine_readout,
+                ))
+                .collect(),
             Some(SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::FetchFailed(read_failure),
-            }) => IndicatorListing::Incomplete {
-                listed_indicators: Vec::new(),
-                unread_sources: vec![
-                    UnreadableEngineIndicator {
-                        engine,
-                        read_failure,
-                    }
-                    .indicator(),
-                ],
-            },
+            }) => vec![
+                UnreadableEngineIndicator {
+                    engine,
+                    read_failure,
+                }
+                .indicator(),
+            ],
             Some(SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::SourceAbsent,
-            }) => IndicatorListing::Listed(Vec::new()),
+            }) => Vec::new(),
             Some(SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::Awaiting,
             })
             | None => match self.listings.get(&engine.socket_path) {
                 _ if self.probe_availability(engine) == Some(Availability::Unavailable) => {
-                    IndicatorListing::Listed(Vec::new())
+                    Vec::new()
                 }
-                Some(engine_listings) => engine_listings.indicator_listing(
+                Some(engine_listings) => engine_listings.indicator_rows(
                     |listing| Self::listed_indicators(engine, engine_listings, listing),
                     docker_glyph(),
                 ),
-                None => IndicatorListing::Incomplete {
-                    listed_indicators: Vec::new(),
-                    unread_sources: vec![awaiting_source_indicator::<DockerEngineListing>(
-                        docker_glyph(),
-                    )],
-                },
+                None => vec![awaiting_source_indicator::<DockerEngineListing>(
+                    docker_glyph(),
+                )],
             },
         }
     }

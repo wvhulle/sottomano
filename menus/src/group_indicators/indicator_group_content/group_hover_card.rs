@@ -25,8 +25,8 @@ impl<'view> IndicatorGroupContent<'view> {
                 if indicator_key.group != self.group_identity {
                     return None;
                 }
-                self.listing()
-                    .into_indicators()
+                self.group_rows()
+                    .into_iter()
                     .find(|indicator| indicator.indicator_name() == indicator_key.name)
                     .map(|indicator| read(&indicator))
             }

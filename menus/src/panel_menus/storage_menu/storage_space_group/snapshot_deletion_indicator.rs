@@ -13,7 +13,6 @@ use super::{MountedFilesystem, StorageInteraction, StorageSource, StorageSpaceGr
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 struct SnapshotDeletionIndicator;
@@ -41,18 +40,17 @@ impl SnapshotDeletionIndicator {
 }
 
 impl StorageSpaceGroup {
-    pub(super) fn snapshot_deletion_listing(
+    pub(super) fn snapshot_deletion_rows(
         filesystem: &MountedFilesystem,
-    ) -> IndicatorListing<'_> {
-        let deleting_snapshots = if let Some(usage) = filesystem.usage.get()
+    ) -> Vec<GroupIndicator<'_>> {
+        if let Some(usage) = filesystem.usage.get()
             && let Filesystem::Bcachefs(space) = &usage.filesystem
             && space.snapshot_deletion == SnapshotDeletion::Running
         {
             vec![Self::snapshot_deletion_indicator(filesystem)]
         } else {
             Vec::new()
-        };
-        IndicatorListing::Listed(deleting_snapshots)
+        }
     }
 
     fn snapshot_deletion_indicator(filesystem: &MountedFilesystem) -> GroupIndicator<'_> {

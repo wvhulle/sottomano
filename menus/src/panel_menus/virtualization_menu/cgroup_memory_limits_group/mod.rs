@@ -249,7 +249,7 @@ impl CgroupMemoryLimitsGroup {
                 cgroup_glyph.into(),
             ),
             move || {
-                self.listing.indicator_listing(
+                self.listing.indicator_rows(
                     |listing| listing.cgroups.iter().map(cgroup_row).collect(),
                     cgroup_glyph.into(),
                 )

@@ -17,7 +17,6 @@ use super::{ComputeGroup, ComputeInteraction, ComputeSource, core_grid_sections:
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(super) fn cause_text(cause: FrequencyLimitCause) -> String {
@@ -134,21 +133,19 @@ impl<'view> ClockLimitCauses<'view> {
 }
 
 impl ComputeGroup {
-    pub(super) fn cpu_clock_limits_listing(&self) -> IndicatorListing<'_> {
-        IndicatorListing::Listed(
-            self.cpu_clock
-                .get()
-                .map(|held_snapshot| {
-                    ClockLimitCauses {
-                        clock: held_snapshot,
-                    }
-                    .indicator()
-                })
-                .into_iter()
-                .flat_map(GroupIndicator::when_shown)
-                .map(|limits_row| self.wired_cpu_clock_limits_indicator(limits_row))
-                .collect(),
-        )
+    pub(super) fn cpu_clock_limits_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.cpu_clock
+            .get()
+            .map(|held_snapshot| {
+                ClockLimitCauses {
+                    clock: held_snapshot,
+                }
+                .indicator()
+            })
+            .into_iter()
+            .flat_map(GroupIndicator::when_shown)
+            .map(|limits_row| self.wired_cpu_clock_limits_indicator(limits_row))
+            .collect()
     }
 
     fn wired_cpu_clock_limits_indicator<'view>(

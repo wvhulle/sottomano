@@ -19,7 +19,6 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::hardware_menu::power_group::charger_connection::ChargerConnection,
 };
@@ -156,13 +155,11 @@ impl PowerDraw {
 }
 
 impl PowerGroup {
-    pub(super) fn power_draw_listing(&self, locale: Locale) -> IndicatorListing<'_> {
-        IndicatorListing::Listed(
-            self.draw()
-                .map(|draw| self.power_draw_indicator(draw, locale))
-                .into_iter()
-                .collect(),
-        )
+    pub(super) fn power_draw_rows(&self, locale: Locale) -> Vec<GroupIndicator<'_>> {
+        self.draw()
+            .map(|draw| self.power_draw_indicator(draw, locale))
+            .into_iter()
+            .collect()
     }
 
     pub(super) fn draw(&self) -> Option<PowerDraw> {

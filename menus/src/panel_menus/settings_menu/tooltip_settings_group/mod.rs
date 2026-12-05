@@ -8,8 +8,7 @@ use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
     },
     panel_menus::settings_menu::layer_appearance_controls::{
         AppearanceMessage, LayerAppearanceControls,
@@ -63,12 +62,10 @@ impl TooltipSettingsGroup {
                 Phosphor::ChatCenteredText(Weight::Regular).into(),
             ),
             move || {
-                IndicatorListing::Listed(
-                    self.layer
-                        .indicators(config, TooltipSettingsMessage::Appearance)
-                        .into_iter()
-                        .collect(),
-                )
+                self.layer
+                    .indicators(config, TooltipSettingsMessage::Appearance)
+                    .into_iter()
+                    .collect()
             },
         )
     }

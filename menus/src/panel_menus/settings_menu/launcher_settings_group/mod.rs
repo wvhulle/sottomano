@@ -6,7 +6,7 @@ use sottomano_surfaces::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         toggle_control::{IconToggle, SwitchPresses},
     },
     panel_menus::app_launcher_menu::{
@@ -48,7 +48,7 @@ pub fn launcher_settings_group(app_launcher_menu: &AppLauncherMenu) -> Indicator
             Phosphor::SquaresFour(Weight::Regular).into(),
         ),
         move || {
-            IndicatorListing::Listed(vec![
+            vec![
                 GroupIndicator::toggle(
                     hide_open_apps_toggle(app_launcher_menu.open_app_listing),
                     AppLauncherMessage::ToggleHideOpenApps,
@@ -57,7 +57,7 @@ pub fn launcher_settings_group(app_launcher_menu: &AppLauncherMenu) -> Indicator
                     sort_by_usage_toggle(app_launcher_menu.category_app_order),
                     AppLauncherMessage::ToggleSortByUsage,
                 ),
-            ])
+            ]
         },
     )
 }

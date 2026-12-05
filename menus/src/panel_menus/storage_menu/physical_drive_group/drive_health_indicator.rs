@@ -24,7 +24,6 @@ use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(crate) fn drive_health_alert(health: &DriveHealth) -> IndicatorAlert {
@@ -122,19 +121,19 @@ fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
 const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
 
 impl PhysicalDriveGroup {
-    pub(super) fn drive_health_listing<'view>(
+    pub(super) fn drive_health_rows<'view>(
         disk: &'view KernelDevice,
         samples: &'view PhysicalDiskSamples,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         samples
             .drive_health
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| drive_health_indicator(held_snapshot).when_shown(),
                 DRIVE_HEALTH_GLYPH.into(),
             )
-            .map_indicators(|health_row| {
-                Self::wired_drive_health_indicator(disk, samples, health_row)
-            })
+            .into_iter()
+            .map(|health_row| Self::wired_drive_health_indicator(disk, samples, health_row))
+            .collect()
     }
 
     fn wired_drive_health_indicator<'view>(

@@ -24,8 +24,7 @@ use self::{
     waiting_indicator::{hidden_entries_indicator, waiting_indicator},
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -127,7 +126,7 @@ impl SteamDownloadsGroup {
         Some(IndicatorGroupContent::expandable(
             IndicatorGroupFamily::SteamDownloads,
             headline_indicator,
-            move || IndicatorListing::Listed(download_rows(activity, clock, locale)),
+            move || download_rows(activity, clock, locale),
         ))
     }
 }

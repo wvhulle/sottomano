@@ -48,22 +48,23 @@ impl PhysicalDriveGroup {
         locale: Locale,
     ) -> IndicatorGroupContent<'view> {
         let headline_indicator = self.disk_space_headline(disk, samples);
-        let indicator_listing = move || {
+        let indicator_rows = move || {
             [
-                self.disk_space_listing(disk, samples),
-                Self::bcachefs_member_listing(disk, samples, locale),
-                Self::drive_health_listing(disk, samples),
-                Self::disk_activity_listing(disk, samples),
-                Self::disk_transfer_listing(disk, samples),
+                self.disk_space_rows(disk, samples),
+                Self::bcachefs_member_rows(disk, samples, locale),
+                Self::drive_health_rows(disk, samples),
+                Self::disk_activity_rows(disk, samples),
+                Self::disk_transfer_rows(disk, samples),
             ]
             .into_iter()
+            .flatten()
             .collect()
         };
         IndicatorGroupContent::expandable_instance(
             disk_group_identity(disk),
             self.disk_group_title(disk),
             headline_indicator,
-            indicator_listing,
+            indicator_rows,
         )
         .with_sources(move |_| {
             snapshot_subscription::<DiskSpaceOccupancy>(self.occupancy_inputs(disk))

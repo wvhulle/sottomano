@@ -13,7 +13,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     },
     panel_menus::{
@@ -141,7 +141,7 @@ impl SidebarSettingsGroup {
                 IndicatorGroupFamily::SidebarSettings.title(),
                 Phosphor::Sidebar(Weight::Regular).into(),
             ),
-            move || IndicatorListing::Listed(rows()),
+            rows,
         )
     }
 }

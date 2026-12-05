@@ -25,7 +25,6 @@ use super::SystemdManagerGroup;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{ReadoutBadge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const BOOT_TIMELINE_GLYPH: Phosphor = Phosphor::RocketLaunch(Weight::Regular);
@@ -241,8 +240,8 @@ impl<'view> StartupUnits<'view> {
 }
 
 impl SystemdManagerGroup {
-    pub(super) fn boot_timeline_listing(&self, locale: Locale) -> IndicatorListing<'_> {
-        self.boot.indicator_listing(
+    pub(super) fn boot_timeline_rows(&self, locale: Locale) -> Vec<GroupIndicator<'_>> {
+        self.boot.indicator_rows(
             |timeline| {
                 vec![
                     boot_timeline_indicator(timeline, locale).with_hover_card(Box::new(

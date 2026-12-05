@@ -13,7 +13,7 @@ use self::{
     pending_notifications_indicator::NotificationStatus,
 };
 use crate::{
-    group_indicators::indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    group_indicators::indicator_group_content::IndicatorGroupContent,
     panel_menus::agenda_menu::quiet_schedule_group::QuietScheduleGroup,
 };
 
@@ -54,11 +54,11 @@ impl NotificationGroup {
             IndicatorGroupFamily::Notification,
             headline_indicator,
             move || {
-                IndicatorListing::Listed(Vec::from([
+                Vec::from([
                     status.indicator(),
                     Self::do_not_disturb_row(status.quiet_phase, quiet_schedule),
                     alert_sound_row(alert_sound),
-                ]))
+                ])
             },
         )
     }

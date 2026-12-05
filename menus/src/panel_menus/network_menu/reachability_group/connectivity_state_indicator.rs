@@ -18,8 +18,7 @@ use sottomano_toml_config::severity::Severity;
 
 use super::ReachabilityGroup;
 use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_alert::IndicatorAlert,
-    indicator_group_content::IndicatorListing, panel_node::NodeAlerts,
+    group_indicator::GroupIndicator, indicator_alert::IndicatorAlert, panel_node::NodeAlerts,
 };
 
 pub(super) const CONNECTIVITY_GLYPH: Phosphor = Phosphor::CloudCheck(Weight::Regular);
@@ -75,8 +74,8 @@ impl ReachabilityGroup {
             .collect()
     }
 
-    pub(super) fn connectivity_listing(&self) -> IndicatorListing<'_> {
-        self.connectivity.indicator_listing(
+    pub(super) fn connectivity_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.connectivity.indicator_rows(
             |held_snapshot| vec![uplink_connectivity_indicator(held_snapshot)],
             CONNECTIVITY_GLYPH.into(),
         )

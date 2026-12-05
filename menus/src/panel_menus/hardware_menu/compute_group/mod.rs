@@ -199,15 +199,16 @@ impl ComputeGroup {
             self.cpu_load_headline(),
             move || {
                 [
-                    self.cpu_load_listing(),
-                    self.cpu_clock_listing(),
-                    self.cpu_clock_limits_listing(),
-                    self.cpu_temperature_listing(clock, locale),
-                    self.cpu_power_draw_listing(),
-                    self.cpu_model_listing(),
-                    self.x3d_cache_preference_listing(),
+                    self.cpu_load_rows(),
+                    self.cpu_clock_rows(),
+                    self.cpu_clock_limits_rows(),
+                    self.cpu_temperature_rows(clock, locale),
+                    self.cpu_power_draw_rows(),
+                    self.cpu_model_rows(),
+                    self.x3d_cache_preference_rows(),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

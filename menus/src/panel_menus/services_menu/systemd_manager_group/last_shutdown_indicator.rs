@@ -19,10 +19,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{SystemdManagerGroup, SystemdManagerInteraction};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
-    indicator_group_content::IndicatorListing,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel};
 
 const LAST_SHUTDOWN_GLYPH: Phosphor = Phosphor::Power(Weight::Regular);
 
@@ -84,11 +81,11 @@ pub(super) fn last_shutdown_indicator(
 }
 
 impl SystemdManagerGroup {
-    pub(super) fn last_shutdown_listing<'view>(
+    pub(super) fn last_shutdown_rows<'view>(
         &'view self,
         config: &'view Config,
-    ) -> IndicatorListing<'view> {
-        self.last_shutdown.indicator_listing(
+    ) -> Vec<GroupIndicator<'view>> {
+        self.last_shutdown.indicator_rows(
             |held_snapshot| vec![self.wired_last_shutdown_indicator(held_snapshot, config)],
             LAST_SHUTDOWN_GLYPH.into(),
         )

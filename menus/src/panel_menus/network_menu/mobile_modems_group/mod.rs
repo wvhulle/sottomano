@@ -1,6 +1,5 @@
 use std::iter;
 
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod all_radios_indicator;
 mod modem_address_indicator;
 mod modem_connection_indicator;
@@ -97,11 +96,9 @@ impl MobileModemsGroup {
             group_title,
             headline_indicator,
             move || {
-                IndicatorListing::Listed(
-                    iter::once(self.modem_signal_row(modem))
-                        .chain(rows())
-                        .collect(),
-                )
+                iter::once(self.modem_signal_row(modem))
+                    .chain(rows())
+                    .collect()
             },
         )
     }

@@ -28,9 +28,7 @@ use super::{
     WALLPAPER_GLYPH, WallpaperGroup, article_indicator::WallpaperArticle,
     photo_credit_indicator::Photo, place_indicator::WallpaperPlace,
 };
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
-};
+use crate::group_indicators::group_indicator::GroupIndicator;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lookup {
@@ -138,8 +136,8 @@ impl Lookup {
 }
 
 impl WallpaperGroup {
-    pub(super) fn lookup_listing(&self) -> IndicatorListing<'_> {
-        self.lookup.indicator_listing(
+    pub(super) fn lookup_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.lookup.indicator_rows(
             |held_snapshot| vec![held_snapshot.indicator()],
             WALLPAPER_GLYPH.into(),
         )

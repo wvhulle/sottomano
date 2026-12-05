@@ -289,8 +289,8 @@ impl DarkModeGroup {
         clock: Clock,
     ) -> IndicatorGroupContent<'view> {
         let locale = config.calendar.locale;
-        let indicator_listing = move || {
-            self.mode_toggle.sample.indicator_listing(
+        let indicator_rows = move || {
+            self.mode_toggle.sample.indicator_rows(
                 |held_snapshot| {
                     self.mode_toggle_rows(held_snapshot)
                         .into_iter()
@@ -310,7 +310,7 @@ impl DarkModeGroup {
                 IndicatorGroupFamily::DarkMode.title(),
                 Phosphor::MoonStars(Weight::Regular).into(),
             ),
-            indicator_listing,
+            indicator_rows,
         )
     }
 }

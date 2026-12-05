@@ -30,7 +30,6 @@ use super::{
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::ReadoutGauge,
-    indicator_group_content::IndicatorListing,
 };
 
 const INTERFACE_THROUGHPUT_GLYPH: Phosphor = Phosphor::ArrowsDownUp(Weight::Regular);
@@ -141,8 +140,8 @@ pub(super) fn interface_throughput_indicator(
 }
 
 impl ReachabilityGroup {
-    pub(super) fn network_throughput_listing(&self) -> IndicatorListing<'_> {
-        self.throughput.indicator_listing(
+    pub(super) fn network_throughput_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.throughput.indicator_rows(
             |samples| {
                 self.wired_interface_throughput_indicator(interface_throughput_indicator(samples))
                     .when_shown()

@@ -21,7 +21,6 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::agenda_menu::clock_group::TICK,
 };
@@ -73,21 +72,23 @@ impl LocalTime {
 }
 
 impl ClockGroup {
-    pub(super) fn local_time_listing(
+    pub(super) fn local_time_rows(
         &self,
         config: &LocalTimeConfig,
         clock: Clock,
         locale: Locale,
-    ) -> IndicatorListing<'_> {
+    ) -> Vec<GroupIndicator<'_>> {
         self.time
-            .indicator_listing(
+            .indicator_rows(
                 |_| vec![LocalTime::indicator(clock, locale)],
                 LOCAL_TIME_GLYPH.into(),
             )
-            .map_indicators(|time_row| {
+            .into_iter()
+            .map(|time_row| {
                 self.wired_local_time_indicator(time_row)
                     .pin_forced_by(config.pin, LOCAL_TIME_PIN_SETTING)
             })
+            .collect()
     }
 
     pub(super) fn wired_local_time_indicator<'view>(

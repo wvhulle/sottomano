@@ -30,7 +30,7 @@ use self::incus_instance_indicators::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -184,7 +184,7 @@ impl IncusInstancesGroup {
             move || {
                 WATCHED_DAEMONS
                     .into_iter()
-                    .map(|instance_daemon| self.daemon_indicator_listing(instance_daemon))
+                    .flat_map(|instance_daemon| self.daemon_indicator_rows(instance_daemon))
                     .collect()
             },
         )
@@ -192,51 +192,47 @@ impl IncusInstancesGroup {
         .with_row_sources(|_| Self::detail_sources())
     }
 
-    fn daemon_indicator_listing(&self, instance_daemon: InstanceDaemon) -> IndicatorListing<'_> {
+    fn daemon_indicator_rows(&self, instance_daemon: InstanceDaemon) -> Vec<GroupIndicator<'_>> {
         if let Some(detail_indicator) = self.details.get(&instance_daemon)
             && let Some(instances) = detail_indicator.get()
         {
-            return IndicatorListing::Listed(
-                instances
-                    .details
-                    .iter()
-                    .map(|instance| {
-                        let row = IncusInstanceIndicator {
-                            instance_daemon,
-                            instance,
-                        }
-                        .indicator();
-                        instance_power_switch(row, instance_daemon, &instance.listing)
-                            .with_hover_card(Box::new(move |_| {
-                                detail_indicator.hover_card_with(
-                                    IncusInstanceIndicator {
-                                        instance_daemon,
-                                        instance,
-                                    }
-                                    .hover_card(),
-                                )
-                            }))
-                    })
-                    .collect(),
-            );
+            return instances
+                .details
+                .iter()
+                .map(|instance| {
+                    let row = IncusInstanceIndicator {
+                        instance_daemon,
+                        instance,
+                    }
+                    .indicator();
+                    instance_power_switch(row, instance_daemon, &instance.listing).with_hover_card(
+                        Box::new(move |_| {
+                            detail_indicator.hover_card_with(
+                                IncusInstanceIndicator {
+                                    instance_daemon,
+                                    instance,
+                                }
+                                .hover_card(),
+                            )
+                        }),
+                    )
+                })
+                .collect();
         }
         if self.probe_availability(instance_daemon) == Some(Availability::Unavailable) {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         }
         match self.listings.get(&instance_daemon) {
             Some(SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::FetchFailed(read_failure),
-            }) => IndicatorListing::Incomplete {
-                listed_indicators: Vec::new(),
-                unread_sources: vec![
-                    UnreadableDaemonIndicator {
-                        instance_daemon,
-                        read_failure,
-                    }
-                    .indicator(),
-                ],
-            },
-            Some(listing_indicator) => listing_indicator.indicator_listing(
+            }) => vec![
+                UnreadableDaemonIndicator {
+                    instance_daemon,
+                    read_failure,
+                }
+                .indicator(),
+            ],
+            Some(listing_indicator) => listing_indicator.indicator_rows(
                 |listings| {
                     listings
                         .listings
@@ -263,12 +259,9 @@ impl IncusInstancesGroup {
                 },
                 incus_glyph(),
             ),
-            None => IndicatorListing::Incomplete {
-                listed_indicators: Vec::new(),
-                unread_sources: vec![awaiting_source_indicator::<
-                    FamilyListings<DaemonInstanceListing>,
-                >(incus_glyph())],
-            },
+            None => vec![awaiting_source_indicator::<
+                FamilyListings<DaemonInstanceListing>,
+            >(incus_glyph())],
         }
     }
 }

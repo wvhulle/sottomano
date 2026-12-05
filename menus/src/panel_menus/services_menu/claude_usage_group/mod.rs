@@ -32,8 +32,7 @@ use sottomano_toml_config::{Config, secrets::StoredSecret};
 use self::usage_windows_indicator::claude_usage_windows_indicator;
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::menu_routing::PanelMenusMessage,
@@ -238,13 +237,14 @@ impl ClaudeUsageGroup {
             headline_indicator,
             move || {
                 [
-                    self.usage_windows_listing(clock),
-                    self.enterprise_spend_listing(clock),
-                    self.ccusage_periods_listing(clock),
-                    self.ccusage_block_listing(),
-                    IndicatorListing::Listed(self.most_used_model_rows()),
+                    self.usage_windows_rows(clock),
+                    self.enterprise_spend_rows(clock),
+                    self.ccusage_periods_rows(clock),
+                    self.ccusage_block_rows(),
+                    self.most_used_model_rows(),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

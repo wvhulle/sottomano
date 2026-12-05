@@ -84,13 +84,13 @@ impl LocationGroup {
             GroupIndicator::glyph_only(IndicatorGroupFamily::Location.title(), LOCATION_GLYPH),
             move || {
                 self.location
-                    .indicator_listing(
+                    .indicator_rows(
                         |location| self.location_indicators(location),
                         LOCATION_GLYPH,
                     )
-                    .map_indicators(|location_row| {
-                        location_row.refreshed_by(LocationInteraction::LookUpAgain)
-                    })
+                    .into_iter()
+                    .map(|location_row| location_row.refreshed_by(LocationInteraction::LookUpAgain))
+                    .collect()
             },
         )
     }

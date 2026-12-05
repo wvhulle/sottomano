@@ -1,6 +1,5 @@
 use std::iter;
 
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod adapter_power_indicator;
 mod adapter_radio_indicator;
 mod connected_device_indicator;
@@ -171,12 +170,10 @@ impl BluetoothAdaptersGroup {
             adapter_group_title(self.adapter_naming(adapter)),
             headline_indicator,
             move || {
-                IndicatorListing::Listed(
-                    iter::once(self.adapter_radio_row(adapter, clock))
-                        .chain(iter::once(self.adapter_power_row(adapter)))
-                        .chain(self.connected_device_rows(adapter, &report_timing_for, clock))
-                        .collect(),
-                )
+                iter::once(self.adapter_radio_row(adapter, clock))
+                    .chain(iter::once(self.adapter_power_row(adapter)))
+                    .chain(self.connected_device_rows(adapter, &report_timing_for, clock))
+                    .collect()
             },
         )
     }

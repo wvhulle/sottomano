@@ -21,7 +21,6 @@ use super::{WEATHER_GLYPH, WeatherGroup, WeatherSource, refresh_online};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(crate) const TEMPERATURE_FALLBACK_GLYPH: IconGlyph =
@@ -127,13 +126,15 @@ fn weather_temperature(temperature: ThermodynamicTemperature) -> Quantity {
 }
 
 impl WeatherGroup {
-    pub(super) fn temperature_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn temperature_indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.temperature
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![temperature_indicator(held_snapshot)],
                 WEATHER_GLYPH.into(),
             )
-            .map_indicators(|temperature_row| self.wired_temperature_indicator(temperature_row))
+            .into_iter()
+            .map(|temperature_row| self.wired_temperature_indicator(temperature_row))
+            .collect()
     }
 
     pub(super) fn wired_temperature_indicator<'view>(

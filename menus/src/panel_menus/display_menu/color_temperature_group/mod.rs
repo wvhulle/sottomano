@@ -1,4 +1,3 @@
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod dim_indicator;
 mod sun_follow_indicator;
 mod warmth_indicator;
@@ -236,7 +235,7 @@ impl ColorTemperatureGroup {
             IndicatorGroupContent::expandable(
                 IndicatorGroupFamily::ColorTemperature,
                 headline_indicator,
-                move || IndicatorListing::Listed(rows()),
+                rows,
             )
         };
         if gamma_available {

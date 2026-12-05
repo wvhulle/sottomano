@@ -16,9 +16,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::severity::Severity;
 
 use super::{VoiceDictationGroup, VoiceDictationSource};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
-};
+use crate::group_indicators::group_indicator::GroupIndicator;
 
 const MISMATCH_REMEDY: &str =
     "build sottomano and notulist against the same notulist-client revision";
@@ -63,13 +61,15 @@ fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValu
 }
 
 impl VoiceDictationGroup {
-    pub(super) fn interface_mismatch_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn interface_mismatch_indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.interface_mismatch
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| notulist_interface_mismatch_indicator(held_snapshot).when_shown(),
                 NOTULIST_INTERFACE_MISMATCH_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.interface_mismatch_indicator(row))
+            .into_iter()
+            .map(|row| self.interface_mismatch_indicator(row))
+            .collect()
     }
 
     fn interface_mismatch_indicator<'view>(

@@ -18,7 +18,6 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::hardware_menu::power_group::charger_connection::ChargerConnection,
 };
@@ -84,8 +83,8 @@ pub fn battery_hover_card(battery: &Battery) -> Vec<Section> {
 }
 
 impl PowerGroup {
-    pub(super) fn battery_charge_listing(&self) -> IndicatorListing<'_> {
-        self.battery.indicator_listing(
+    pub(super) fn battery_charge_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.battery.indicator_rows(
             |held_snapshot| {
                 self.battery_charge_indicator(battery_indicator(held_snapshot))
                     .when_shown()

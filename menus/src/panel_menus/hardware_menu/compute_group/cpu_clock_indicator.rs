@@ -22,7 +22,6 @@ use super::{
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -123,13 +122,15 @@ impl ChipletLiveState<'_> {
 }
 
 impl ComputeGroup {
-    pub(super) fn cpu_clock_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn cpu_clock_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.cpu_clock
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| cpu_clock_indicator(held_snapshot).when_shown(),
                 CPU_CLOCK_GLYPH.into(),
             )
-            .map_indicators(|clock_row| self.wired_cpu_clock_indicator(clock_row))
+            .into_iter()
+            .map(|clock_row| self.wired_cpu_clock_indicator(clock_row))
+            .collect()
     }
 
     fn wired_cpu_clock_indicator<'view>(

@@ -7,9 +7,9 @@ use sottomano_surfaces::{
 
 use self::{
     failed_units_indicator::{
-        FailedUnitsScope, failed_units_alert, failed_units_listing, failed_units_panel_visibility,
+        FailedUnitsScope, failed_units_alert, failed_units_panel_visibility, failed_units_rows,
     },
-    slow_jobs_indicator::slow_jobs_listing,
+    slow_jobs_indicator::slow_jobs_rows,
 };
 
 mod boot_timeline_indicator;
@@ -183,16 +183,17 @@ impl SystemdManagerGroup {
         config: &'view Config,
         clock: Clock,
     ) -> IndicatorGroupContent<'view> {
-        let indicator_listing = move || {
+        let indicator_rows = move || {
             [
-                self.boot_timeline_listing(config.calendar.locale),
-                slow_jobs_listing(&self.slow_system_jobs, config, clock),
-                slow_jobs_listing(&self.slow_user_jobs, config, clock),
-                failed_units_listing(&self.failed_system, FailedUnitsScope::System, config, clock),
-                failed_units_listing(&self.failed_user, FailedUnitsScope::User, config, clock),
-                self.last_shutdown_listing(config),
+                self.boot_timeline_rows(config.calendar.locale),
+                slow_jobs_rows(&self.slow_system_jobs, config, clock),
+                slow_jobs_rows(&self.slow_user_jobs, config, clock),
+                failed_units_rows(&self.failed_system, FailedUnitsScope::System, config, clock),
+                failed_units_rows(&self.failed_user, FailedUnitsScope::User, config, clock),
+                self.last_shutdown_rows(config),
             ]
             .into_iter()
+            .flatten()
             .collect()
         };
         IndicatorGroupContent::expandable(
@@ -202,7 +203,7 @@ impl SystemdManagerGroup {
                 Phosphor::Speedometer(Weight::Regular).into(),
             )
             .with_status_look(self.state()),
-            indicator_listing,
+            indicator_rows,
         )
     }
 }

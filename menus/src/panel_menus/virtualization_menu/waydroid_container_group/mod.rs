@@ -30,7 +30,7 @@ use sottomano_system_readings::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -188,7 +188,7 @@ impl WaydroidContainerGroup {
                 IconGlyph::SimpleIcon(SimpleIcon::Android),
             )
             .with_status_look(self.shown_status_look()),
-            move || self.indicator_listing(),
+            move || self.indicator_rows(),
         )
         .with_sources(|_| Self::listing_sources())
         .with_row_sources(move |_| self.container_sources())
@@ -214,13 +214,11 @@ impl WaydroidContainerGroup {
         }
     }
 
-    fn indicator_listing(&self) -> IndicatorListing<'_> {
+    fn indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
         if let Some(readout) = self.detail.get() {
-            return IndicatorListing::Listed(
-                self.waydroid_indicators(ShownWaydroid::Detailed(readout)),
-            );
+            return self.waydroid_indicators(ShownWaydroid::Detailed(readout));
         }
-        self.listing.indicator_listing(
+        self.listing.indicator_rows(
             |listing| self.waydroid_indicators(ShownWaydroid::Listed(listing)),
             IconGlyph::SimpleIcon(SimpleIcon::Android),
         )

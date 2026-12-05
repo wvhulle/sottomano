@@ -27,7 +27,6 @@ use super::{PhysicalDiskSamples, PhysicalDriveGroup, refresh_activity};
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::ReadoutGauge,
-    indicator_group_content::IndicatorListing,
 };
 
 const BACKGROUND_TRANSFER_KIB_PER_S: f64 = 64.0;
@@ -100,26 +99,26 @@ pub(crate) fn disk_transfer_hover_card(transfer: &DiskTransfer) -> Vec<Section> 
 const DISK_ACTIVITY_GLYPH: Phosphor = Phosphor::TrayArrowUp(Weight::Regular);
 
 impl PhysicalDriveGroup {
-    pub(super) fn disk_activity_listing<'view>(
+    pub(super) fn disk_activity_rows<'view>(
         disk: &'view KernelDevice,
         samples: &'view PhysicalDiskSamples,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         samples
             .activity
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| disk_activity_indicator(held_snapshot).when_shown(),
                 DISK_ACTIVITY_GLYPH.into(),
             )
-            .map_indicators(|activity_row| {
-                Self::wired_disk_activity_indicator(disk, samples, activity_row)
-            })
+            .into_iter()
+            .map(|activity_row| Self::wired_disk_activity_indicator(disk, samples, activity_row))
+            .collect()
     }
 
-    pub(super) fn disk_transfer_listing<'view>(
+    pub(super) fn disk_transfer_rows<'view>(
         disk: &'view KernelDevice,
         samples: &'view PhysicalDiskSamples,
-    ) -> IndicatorListing<'view> {
-        IndicatorListing::Listed(Self::transfer_indicators(disk, samples).collect())
+    ) -> Vec<GroupIndicator<'view>> {
+        Self::transfer_indicators(disk, samples).collect()
     }
 
     fn transfer_indicators<'view>(

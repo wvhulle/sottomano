@@ -18,7 +18,7 @@ use sottomano_toml_config::event_sounds::PresenceSounds;
 
 use crate::group_indicators::{
     group_notices::{GroupUpdate, ShellNotice},
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    indicator_group_content::IndicatorGroupContent,
     indicator_group_interaction::IndicatorGroupInteraction,
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -104,7 +104,7 @@ impl MtpDeviceGroup {
             device_group_identity(device),
             IndicatorGroupTitle::Named(device.name.clone().into()),
             headline_indicator,
-            move || IndicatorListing::Listed(device_storage_indicator::storage_access_rows(device)),
+            move || device_storage_indicator::storage_access_rows(device),
         )
     }
 

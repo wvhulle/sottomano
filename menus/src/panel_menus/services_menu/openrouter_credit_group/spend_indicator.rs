@@ -21,7 +21,6 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::spend_forecast_basis::{
         MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry,
@@ -124,13 +123,15 @@ pub(crate) fn spend_hover_card(spend: &OpenRouterSpend, clock: Clock) -> Vec<Sec
 }
 
 impl OpenRouterCreditGroup {
-    pub(super) fn spend_listing(&self, clock: Clock) -> IndicatorListing<'_> {
+    pub(super) fn spend_rows(&self, clock: Clock) -> Vec<GroupIndicator<'_>> {
         self.spend
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![spend_indicator(held_snapshot, clock)],
                 Phosphor::Coins(Weight::Regular).into(),
             )
-            .map_indicators(|row| self.wired_spend_indicator(row))
+            .into_iter()
+            .map(|row| self.wired_spend_indicator(row))
+            .collect()
     }
 
     pub(super) fn wired_spend_indicator<'view>(

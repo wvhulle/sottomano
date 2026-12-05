@@ -22,8 +22,7 @@ use sottomano_system_readings::{
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::menu_routing::PanelMenusMessage,
@@ -136,12 +135,10 @@ impl VpnTunnelsGroup {
                 Phosphor::ShieldCheck(Weight::Regular).into(),
             ),
             move || {
-                [
-                    IndicatorListing::Listed(self.tunnel_rows()),
-                    IndicatorListing::Listed(self.vpn_connection_rows()),
-                ]
-                .into_iter()
-                .collect()
+                [self.tunnel_rows(), self.vpn_connection_rows()]
+                    .into_iter()
+                    .flatten()
+                    .collect()
             },
         )
         .with_sources(|_| Self::headline_sources())

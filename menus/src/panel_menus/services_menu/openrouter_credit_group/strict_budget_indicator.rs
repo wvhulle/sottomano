@@ -23,7 +23,6 @@ use super::{OpenRouterCreditGroup, OpenRouterCreditSource, credit_refresh_intera
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(crate) const OPEN_ROUTER_STRICT_BUDGET_FALLBACK_GLYPH: IconGlyph =
@@ -69,7 +68,7 @@ pub(crate) fn strict_budget_hover_card(budget: &OpenRouterStrictBudget) -> Vec<S
     )]
     .into_iter()
     .chain(budget.key_limits.iter().map(key_limit_section))
-    .collect::<Vec<_>>()
+    .collect()
 }
 
 fn key_limit_section(key_limit: &KeyLimit) -> Section {
@@ -99,13 +98,15 @@ fn remaining_entry(remaining: Money) -> LabeledValue {
 }
 
 impl OpenRouterCreditGroup {
-    pub(super) fn strict_budget_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn strict_budget_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.strict_budget
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| strict_budget_indicator(held_snapshot).when_shown(),
                 OPEN_ROUTER_STRICT_BUDGET_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.wired_strict_budget_indicator(row))
+            .into_iter()
+            .map(|row| self.wired_strict_budget_indicator(row))
+            .collect()
     }
 
     fn wired_strict_budget_indicator<'view>(

@@ -1,7 +1,6 @@
 mod auto_brightness_indicator;
 mod backlight_indicator;
 
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod output_details;
 
 use std::{
@@ -237,10 +236,11 @@ impl MonitorGroup {
             },
             move || {
                 [
-                    IndicatorListing::Listed(self.backlight_rows(config, outputs)),
-                    self.auto_brightness_listing(),
+                    self.backlight_rows(config, outputs),
+                    self.auto_brightness_rows(),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         );

@@ -6,37 +6,32 @@ use super::{
     precipitation_model_hover_card, rain_hover_card,
 };
 use crate::{
-    group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
-    },
+    group_indicators::group_indicator::GroupIndicator,
     panel_menus::agenda_menu::weather_group::{WeatherGroup, WeatherSource, refresh_online},
 };
 
 impl WeatherGroup {
-    pub(in crate::panel_menus::agenda_menu::weather_group) fn rain_listing<'view>(
+    pub(in crate::panel_menus::agenda_menu::weather_group) fn rain_rows<'view>(
         &'view self,
         config: &'view Config,
         clock: Clock,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         if let Some(forecast) = self.rain_forecast(config) {
-            return IndicatorListing::Listed(vec![
+            return vec![
                 self.wired_rain_indicator(
                     config,
                     forecast.indicator(clock, config.calendar.locale),
                 ),
-            ]);
+            ];
         }
         let unread_rain = if let Some(rain_failure) = self.rain.failure() {
             rain_failure.indicator(RAIN_FALLBACK_GLYPH)
         } else if let Some(model_failure) = self.precipitation_model.failure() {
             model_failure.indicator(PRECIPITATION_MODEL_FALLBACK_GLYPH)
         } else {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         };
-        IndicatorListing::Incomplete {
-            listed_indicators: Vec::new(),
-            unread_sources: vec![self.wired_rain_indicator(config, unread_rain)],
-        }
+        vec![self.wired_rain_indicator(config, unread_rain)]
     }
 
     fn rain_forecast<'forecast>(

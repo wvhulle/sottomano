@@ -28,7 +28,6 @@ use super::{
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(super) const CPU_LOAD_GLYPH: Phosphor = Phosphor::Cpu(Weight::Regular);
@@ -167,13 +166,15 @@ pub fn cpu_busy_processes_sections(cpu_busy_processes: &CpuBusyProcesses) -> Vec
 }
 
 impl ComputeGroup {
-    pub(super) fn cpu_load_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn cpu_load_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.cpu_load
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![cpu_usage_indicator(held_snapshot)],
                 CPU_LOAD_GLYPH.into(),
             )
-            .map_indicators(|load_row| self.wired_cpu_load_indicator(load_row))
+            .into_iter()
+            .map(|load_row| self.wired_cpu_load_indicator(load_row))
+            .collect()
     }
 
     pub(super) fn wired_cpu_load_indicator<'view>(

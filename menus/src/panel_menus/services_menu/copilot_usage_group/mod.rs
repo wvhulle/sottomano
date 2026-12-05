@@ -1,7 +1,4 @@
-use crate::{
-    group_indicators::indicator_group_content::IndicatorListing,
-    panel_menus::services_menu::copilot_usage_group::metered_quota_indicator::copilot_metered_indicator,
-};
+use crate::panel_menus::services_menu::copilot_usage_group::metered_quota_indicator::copilot_metered_indicator;
 mod cli_spend_indicator;
 mod free_quota_indicator;
 mod metered_quota_indicator;
@@ -155,12 +152,13 @@ impl CopilotUsageGroup {
             headline_indicator,
             move || {
                 [
-                    self.metered_quota_listing(clock),
-                    self.free_quota_listing(),
-                    self.cli_spend_listing(clock),
-                    IndicatorListing::Listed(self.most_used_model_rows()),
+                    self.metered_quota_rows(clock),
+                    self.free_quota_rows(),
+                    self.cli_spend_rows(clock),
+                    self.most_used_model_rows(),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

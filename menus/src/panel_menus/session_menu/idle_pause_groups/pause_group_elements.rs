@@ -29,10 +29,8 @@ use super::{
 };
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_drawing::ReadoutLabel,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
-        slider_control::SliderActivity,
+        group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
+        indicator_group_content::IndicatorGroupContent, slider_control::SliderActivity,
     },
     panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::timer::IdleTimer,
 };
@@ -257,7 +255,7 @@ impl IdlePauseGroups {
             IndicatorGroupTitle::fixed(IDLE_CHAIN_TITLE),
             GroupIndicator::glyph_only(IDLE_CHAIN_TITLE, Phosphor::Moon(Weight::Regular).into())
                 .with_status_look(self.headline_state()),
-            move || IndicatorListing::Listed(rows()),
+            rows,
         )
     }
 }

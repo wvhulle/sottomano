@@ -1,4 +1,3 @@
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod account_indicator;
 mod compositor_indicator;
 mod desktop_services_indicator;
@@ -166,21 +165,19 @@ impl LoginSessionGroup {
                 Phosphor::StackSimple(Weight::Regular).into(),
             ),
             move || {
-                IndicatorListing::Listed(
-                    self.kernel_rows()
-                        .into_iter()
-                        .chain(self.identity.get().into_iter().flat_map(|identity| {
-                            [
-                                self.seat_row(identity),
-                                self.login_row(identity),
-                                self.account_row(identity),
-                                self.service_manager_row(),
-                                self.compositor_row(identity),
-                                self.desktop_services_row(),
-                            ]
-                        }))
-                        .collect(),
-                )
+                self.kernel_rows()
+                    .into_iter()
+                    .chain(self.identity.get().into_iter().flat_map(|identity| {
+                        [
+                            self.seat_row(identity),
+                            self.login_row(identity),
+                            self.account_row(identity),
+                            self.service_manager_row(),
+                            self.compositor_row(identity),
+                            self.desktop_services_row(),
+                        ]
+                    }))
+                    .collect()
             },
         )
     }

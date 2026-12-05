@@ -20,7 +20,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use super::{CompositorStylingGroup, CompositorStylingMessage};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    indicator_group_content::IndicatorGroupContent,
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
 
@@ -122,17 +122,15 @@ impl CompositorStylingGroup {
                 compositor_face(self.rules_file.compositor()),
             ),
             move || {
-                IndicatorListing::Listed(
-                    styling_indicators()
-                        .into_iter()
-                        .filter(|(control, _)| {
-                            self.control_support(*control) == CompositorFeatureSupport::Available
-                        })
-                        .map(|(_, styling_indicator)| {
-                            self.with_unwritable_rules_warning(styling_indicator)
-                        })
-                        .collect(),
-                )
+                styling_indicators()
+                    .into_iter()
+                    .filter(|(control, _)| {
+                        self.control_support(*control) == CompositorFeatureSupport::Available
+                    })
+                    .map(|(_, styling_indicator)| {
+                        self.with_unwritable_rules_warning(styling_indicator)
+                    })
+                    .collect()
             },
         )
     }

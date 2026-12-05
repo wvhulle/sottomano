@@ -15,7 +15,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{GroupEvent, IndicatorGroupContent, IndicatorListing};
+use super::{GroupEvent, IndicatorGroupContent};
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, RowHoverCard},
@@ -79,10 +79,10 @@ impl<'model> GroupNode<'model> {
         )
     }
 
-    fn row_nodes(&self, listing: IndicatorListing<'model>) -> Vec<RowNode<'model>> {
+    fn row_nodes(&self, group_rows: Vec<GroupIndicator<'model>>) -> Vec<RowNode<'model>> {
         let expand = self.content.expand_interaction();
-        listing
-            .into_indicators()
+        group_rows
+            .into_iter()
             .map(|indicator| RowNode {
                 group: self.content.group_identity.clone(),
                 indicator,
@@ -208,18 +208,18 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
     }
 
     fn children(&self) -> Vec<RowNode<'model>> {
-        self.row_nodes(self.content.listing())
+        self.row_nodes(self.content.group_rows())
     }
 
     fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {
         match placement {
             NodePlacement::OnPanel(panel_position) => {
                 if let PanelPinOrigin::Pinned(_) = self.panel_pin() {
-                    let listing = self.content.listing();
+                    let group_rows = self.content.group_rows();
                     let topic = self.topic;
                     let expansion_state = self.expansion_state();
                     return self.content.pinned_from(topic).view_events(
-                        listing,
+                        group_rows,
                         expansion_state,
                         self.config,
                         panel_position,

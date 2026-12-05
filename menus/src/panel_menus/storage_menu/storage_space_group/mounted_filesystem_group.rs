@@ -63,12 +63,13 @@ impl StorageSpaceGroup {
             headline_indicator,
             move || {
                 [
-                    Self::filesystem_usage_listing(filesystem),
-                    Self::filesystem_property_listing(filesystem, locale),
-                    Self::subvolume_usage_listing(filesystem, locale),
-                    Self::snapshot_deletion_listing(filesystem),
+                    Self::filesystem_usage_rows(filesystem),
+                    Self::filesystem_property_rows(filesystem, locale),
+                    Self::subvolume_usage_rows(filesystem, locale),
+                    Self::snapshot_deletion_rows(filesystem),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

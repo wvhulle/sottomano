@@ -12,7 +12,7 @@ use super::{WindowMenuBar, WindowMenuBarInteraction};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    indicator_group_content::IndicatorGroupContent,
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
 
@@ -162,7 +162,7 @@ impl WindowMenuBar {
                 },
                 None => StatusLook::default(),
             }),
-            move || IndicatorListing::Listed(rows()),
+            rows,
         )
     }
 }

@@ -1,6 +1,5 @@
 use std::iter;
 
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod port_address_indicator;
 mod port_connection_indicator;
 mod port_dns_indicator;
@@ -165,14 +164,11 @@ impl EthernetPortsGroup {
             group_title,
             headline_indicator,
             move || {
-                IndicatorListing::Listed(
-                    iter::once(self.port_link_row(port_state))
-                        .chain(
-                            rows()
-                                .map(|port_item| port_item.with_card_sources(details_card_sources)),
-                        )
-                        .collect(),
-                )
+                iter::once(self.port_link_row(port_state))
+                    .chain(
+                        rows().map(|port_item| port_item.with_card_sources(details_card_sources)),
+                    )
+                    .collect()
             },
         )
         .with_row_sources(|_| {

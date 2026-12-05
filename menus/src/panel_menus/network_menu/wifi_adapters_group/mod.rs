@@ -1,6 +1,5 @@
 use std::iter;
 
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod adapter_address_indicator;
 mod adapter_connection_indicator;
 mod adapter_dns_indicator;
@@ -148,13 +147,13 @@ impl WifiAdaptersGroup {
             group_title,
             headline_indicator,
             move || {
-                IndicatorListing::Listed(
-                    iter::once(self.adapter_signal_row(adapter, radio_power))
-                        .chain(rows().map(|adapter_item| {
+                iter::once(self.adapter_signal_row(adapter, radio_power))
+                    .chain(
+                        rows().map(|adapter_item| {
                             adapter_item.with_card_sources(details_card_sources)
-                        }))
-                        .collect(),
-                )
+                        }),
+                    )
+                    .collect()
             },
         )
         .with_row_sources(|_| {

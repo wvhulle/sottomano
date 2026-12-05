@@ -16,7 +16,6 @@ use super::{ComputeGroup, ComputeInteraction, ComputeSource};
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 fn watt_text(power: Power) -> String {
@@ -76,16 +75,14 @@ pub(super) fn cpu_power_hover_card(power: &CpuPower) -> Vec<Section> {
 }
 
 impl ComputeGroup {
-    pub(super) fn cpu_power_draw_listing(&self) -> IndicatorListing<'_> {
-        IndicatorListing::Listed(
-            self.cpu_power_draw
-                .get()
-                .map(cpu_power_indicator)
-                .into_iter()
-                .flat_map(GroupIndicator::when_shown)
-                .map(|power_row| self.wired_cpu_power_draw_indicator(power_row))
-                .collect(),
-        )
+    pub(super) fn cpu_power_draw_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.cpu_power_draw
+            .get()
+            .map(cpu_power_indicator)
+            .into_iter()
+            .flat_map(GroupIndicator::when_shown)
+            .map(|power_row| self.wired_cpu_power_draw_indicator(power_row))
+            .collect()
     }
 
     fn wired_cpu_power_draw_indicator<'view>(

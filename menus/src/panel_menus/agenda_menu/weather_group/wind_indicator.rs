@@ -14,7 +14,6 @@ use super::{WeatherGroup, WeatherSource, refresh_online};
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(crate) const WIND_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::StrongWind);
@@ -59,16 +58,18 @@ pub fn wind_hover_card(wind: &Wind) -> Vec<Section> {
 }
 
 impl WeatherGroup {
-    pub(super) fn wind_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn wind_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.wind
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| match wind_indicator(held_snapshot) {
                     wind_row if wind_row.panel_visibility == PanelVisibility::Hidden => Vec::new(),
                     wind_row => vec![wind_row],
                 },
                 WIND_FALLBACK_GLYPH,
             )
-            .map_indicators(|wind_row| self.wired_wind_indicator(wind_row))
+            .into_iter()
+            .map(|wind_row| self.wired_wind_indicator(wind_row))
+            .collect()
     }
 
     fn wired_wind_indicator<'view>(

@@ -21,7 +21,6 @@ use crate::group_indicators::{
     gauge::percent_fill,
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 pub(super) struct SubvolumeUsageIndicator<'view> {
@@ -112,20 +111,19 @@ pub(crate) fn subvolume_usage_hover_card(usage: &BcachefsSubvolumeUsage) -> Vec<
 }
 
 impl StorageSpaceGroup {
-    pub(super) fn subvolume_usage_listing(
+    pub(super) fn subvolume_usage_rows(
         filesystem: &MountedFilesystem,
         locale: Locale,
-    ) -> IndicatorListing<'_> {
-        let subvolume_indicators = Self::subvolume_indicators(filesystem, locale).collect();
+    ) -> Vec<GroupIndicator<'_>> {
+        let subvolume_indicators = Self::subvolume_indicators(filesystem, locale);
         match filesystem.subvolume_usage.failure() {
-            Some(failure) => IndicatorListing::Incomplete {
-                listed_indicators: subvolume_indicators,
-                unread_sources: vec![Self::subvolume_failure_indicator(
+            Some(failure) => subvolume_indicators
+                .chain([Self::subvolume_failure_indicator(
                     filesystem,
                     failure.indicator(SUBVOLUME_USAGE_GLYPH.into()),
-                )],
-            },
-            None => IndicatorListing::Listed(subvolume_indicators),
+                )])
+                .collect(),
+            None => subvolume_indicators.collect(),
         }
     }
 

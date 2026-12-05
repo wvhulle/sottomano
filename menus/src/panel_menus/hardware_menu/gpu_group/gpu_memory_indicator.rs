@@ -21,7 +21,6 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -109,47 +108,45 @@ pub fn gpu_processes_sections(gpu_processes: &GpuProcesses) -> Vec<Section> {
 }
 
 impl GpuGroup {
-    pub(super) fn gpu_memory_listing<'view>(
+    pub(super) fn gpu_memory_rows<'view>(
         &'view self,
         bus: &'view PciBusId,
         device: &'view GpuDevice,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         };
-        IndicatorListing::Listed(
-            device
-                .memory()
-                .map(|memory| {
-                    let card_memory = memory.clone();
-                    gpu_memory_indicator(memory)
-                        .with_hover_card(Box::new(move |_| {
-                            let mut sections =
-                                snapshot.hover_card_with(gpu_memory_sections(&card_memory));
-                            sections.extend(
-                                self.processes.get(bus).map_or_else(Vec::new, |snapshot| {
-                                    snapshot.sections_described_by(gpu_processes_sections)
-                                }),
-                            );
-                            sections
-                        }))
-                        .with_card_sources(move |_| {
-                            device.readable_handle().cloned().map_or_else(
-                                Subscription::none,
-                                |handle| {
-                                    snapshot_subscription::<GpuProcesses>(handle)
-                                        .with(bus.clone())
-                                        .map(|(bus, delivery)| {
-                                            GpuMessage::ProcessesFetched(bus, delivery)
-                                        })
-                                        .map(PanelMenusMessage::from)
-                                },
-                            )
-                        })
-                        .refreshed_by(GpuInteraction::Refresh(bus.clone()))
-                })
-                .into_iter()
-                .collect(),
-        )
+        device
+            .memory()
+            .map(|memory| {
+                let card_memory = memory.clone();
+                gpu_memory_indicator(memory)
+                    .with_hover_card(Box::new(move |_| {
+                        let mut sections =
+                            snapshot.hover_card_with(gpu_memory_sections(&card_memory));
+                        sections.extend(
+                            self.processes.get(bus).map_or_else(Vec::new, |snapshot| {
+                                snapshot.sections_described_by(gpu_processes_sections)
+                            }),
+                        );
+                        sections
+                    }))
+                    .with_card_sources(move |_| {
+                        device.readable_handle().cloned().map_or_else(
+                            Subscription::none,
+                            |handle| {
+                                snapshot_subscription::<GpuProcesses>(handle)
+                                    .with(bus.clone())
+                                    .map(|(bus, delivery)| {
+                                        GpuMessage::ProcessesFetched(bus, delivery)
+                                    })
+                                    .map(PanelMenusMessage::from)
+                            },
+                        )
+                    })
+                    .refreshed_by(GpuInteraction::Refresh(bus.clone()))
+            })
+            .into_iter()
+            .collect()
     }
 }

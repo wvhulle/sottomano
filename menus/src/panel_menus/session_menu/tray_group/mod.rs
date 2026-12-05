@@ -31,7 +31,7 @@ use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         group_indicator::GroupIndicator,
-        indicator_group_content::{GroupEvent, IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::{GroupEvent, IndicatorGroupContent},
         panel_node::NodeKey,
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -299,9 +299,7 @@ impl TrayGroup {
                 IndicatorGroupFamily::Tray.title(),
                 Phosphor::DotsThreeVertical(Weight::Regular).into(),
             ),
-            move || {
-                IndicatorListing::Listed(self.tray_item_rows(config, icon_catalog, &window_matches))
-            },
+            move || self.tray_item_rows(config, icon_catalog, &window_matches),
         )
     }
 }

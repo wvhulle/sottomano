@@ -32,7 +32,7 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::ReadoutLabel,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::IndicatorGroupContent,
         indicator_group_interaction::IndicatorGroupInteraction,
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
@@ -232,49 +232,42 @@ impl PodmanEnginesGroup {
             .collect()
     }
 
-    fn indicator_listing(&self) -> IndicatorListing<'_> {
-        self.engines
-            .iter()
-            .map(|engine| self.engine_indicator_listing(engine))
-            .collect::<IndicatorListing<'_>>()
-            .with_listed(indicators_ending_in_hidden_count)
+    fn indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
+        indicators_ending_in_hidden_count(
+            self.engines
+                .iter()
+                .flat_map(|engine| self.engine_indicator_rows(engine))
+                .collect(),
+        )
     }
 
-    fn engine_indicator_listing<'view>(
+    fn engine_indicator_rows<'view>(
         &'view self,
         engine: &'view DiscoveredPodmanEngine,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         match self.readouts.get(&engine.socket_path) {
             Some(sample @ SubscribedSnapshot::Available { snapshot, .. }) => {
-                IndicatorListing::Listed(
-                    Self::running_container_indicators(engine, snapshot, sample)
-                        .into_iter()
-                        .chain(Self::stopped_container_indicators(engine, snapshot, sample))
-                        .collect(),
-                )
+                Self::running_container_indicators(engine, snapshot, sample)
+                    .into_iter()
+                    .chain(Self::stopped_container_indicators(engine, snapshot, sample))
+                    .collect()
             }
             Some(SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::FetchFailed(read_failure),
-            }) => IndicatorListing::Incomplete {
-                listed_indicators: Vec::new(),
-                unread_sources: vec![
-                    UnreadableEngineIndicator {
-                        engine,
-                        read_failure,
-                    }
-                    .indicator(),
-                ],
-            },
+            }) => vec![
+                UnreadableEngineIndicator {
+                    engine,
+                    read_failure,
+                }
+                .indicator(),
+            ],
             Some(SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::SourceAbsent,
-            }) => IndicatorListing::Listed(Vec::new()),
+            }) => Vec::new(),
             Some(SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::Awaiting,
             })
-            | None => IndicatorListing::Incomplete {
-                listed_indicators: Vec::new(),
-                unread_sources: vec![awaiting_source_indicator::<EngineListing>(podman_glyph())],
-            },
+            | None => vec![awaiting_source_indicator::<EngineListing>(podman_glyph())],
         }
     }
 
@@ -283,7 +276,7 @@ impl PodmanEnginesGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::PodmanEngines,
             GroupIndicator::glyph_only(IndicatorGroupFamily::PodmanEngines.title(), podman_glyph()),
-            move || self.indicator_listing(),
+            move || self.indicator_rows(),
         )
     }
 }

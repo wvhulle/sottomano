@@ -14,7 +14,6 @@ use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
-    indicator_group_content::IndicatorListing,
     snapshot_absence::{AbsenceCause, Staleness, failed_source_indicator},
 };
 
@@ -108,45 +107,39 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
         }
     }
 
-    pub fn indicator_listing<'view>(
+    pub fn indicator_rows<'view>(
         &'view self,
         describe: impl FnOnce(&'view S) -> Vec<GroupIndicator<'view>>,
         absent_glyph: IconGlyph,
-    ) -> IndicatorListing<'view> {
+    ) -> Vec<GroupIndicator<'view>> {
         match self {
             SubscribedSnapshot::Available {
                 snapshot,
                 staleness: Staleness::Current,
                 ..
-            } => IndicatorListing::Listed(describe(snapshot)),
+            } => describe(snapshot),
             SubscribedSnapshot::Available {
                 snapshot,
                 staleness: Staleness::StaleAfterFailure(fetch_failure),
                 ..
             } => match describe(snapshot) {
-                stale_indicators if stale_indicators.is_empty() => IndicatorListing::Incomplete {
-                    listed_indicators: Vec::new(),
-                    unread_sources: vec![failed_source_indicator::<S>(fetch_failure, absent_glyph)],
-                },
-                stale_indicators => IndicatorListing::Listed(
-                    stale_indicators
-                        .into_iter()
-                        .map(|stale_indicator| {
-                            stale_indicator.with_status_look(StatusLook {
-                                activity: Activity::Off,
-                                severity: Severity::Critical,
-                            })
+                stale_indicators if stale_indicators.is_empty() => {
+                    vec![failed_source_indicator::<S>(fetch_failure, absent_glyph)]
+                }
+                stale_indicators => stale_indicators
+                    .into_iter()
+                    .map(|stale_indicator| {
+                        stale_indicator.with_status_look(StatusLook {
+                            activity: Activity::Off,
+                            severity: Severity::Critical,
                         })
-                        .collect(),
-                ),
+                    })
+                    .collect(),
             },
             SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::SourceAbsent,
-            } => IndicatorListing::Listed(Vec::new()),
-            SubscribedSnapshot::Unavailable { cause } => IndicatorListing::Incomplete {
-                listed_indicators: Vec::new(),
-                unread_sources: vec![cause.indicator(absent_glyph)],
-            },
+            } => Vec::new(),
+            SubscribedSnapshot::Unavailable { cause } => vec![cause.indicator(absent_glyph)],
         }
     }
 

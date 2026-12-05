@@ -14,7 +14,7 @@ use sottomano_toml_config::{Config, theme::palette::Palette};
 use self::sqlite_screen_edge_shadow::StoredScreenEdgeShadow;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    indicator_group_content::IndicatorGroupContent,
     slider_control::{Action as SliderAction, ControlMessage, SliderControl},
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
@@ -221,7 +221,7 @@ impl ScreenEdgeGroup {
                 Phosphor::SquareHalfBottom(Weight::Regular).into(),
             ),
             move || {
-                IndicatorListing::Listed(vec![
+                vec![
                     GroupIndicator::toggle(
                         edge_shadow_toggle(self.visibility),
                         ScreenEdgeMessage::ToggleEdgeShadow,
@@ -236,7 +236,7 @@ impl ScreenEdgeGroup {
                         config,
                         ScreenEdgeMessage::EdgeShadowReach,
                     ),
-                ])
+                ]
             },
         )
     }

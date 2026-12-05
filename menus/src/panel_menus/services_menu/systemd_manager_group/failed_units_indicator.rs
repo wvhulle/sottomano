@@ -33,7 +33,6 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::ReadoutBadge,
-        indicator_group_content::IndicatorListing,
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::services_menu::systemd_manager_group::{
@@ -287,17 +286,17 @@ pub(super) enum FailedUnitsScope {
     User,
 }
 
-pub(super) fn failed_units_listing<'view>(
+pub(super) fn failed_units_rows<'view>(
     failed_units: &'view SubscribedSnapshot<FailedUnits>,
     scope: FailedUnitsScope,
     config: &'view Config,
     clock: Clock,
-) -> IndicatorListing<'view> {
+) -> Vec<GroupIndicator<'view>> {
     let failed_units_glyph = match scope {
         FailedUnitsScope::System => Phosphor::HardDrives(Weight::Regular),
         FailedUnitsScope::User => Phosphor::User(Weight::Regular),
     };
-    failed_units.indicator_listing(
+    failed_units.indicator_rows(
         |held_snapshot| match failed_units_panel_visibility(held_snapshot) {
             PanelVisibility::Shown => {
                 vec![failed_units_entry(

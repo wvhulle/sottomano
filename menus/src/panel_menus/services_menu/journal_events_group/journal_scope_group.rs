@@ -19,8 +19,7 @@ use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::services_menu::journal_events_group::{
@@ -55,29 +54,30 @@ impl JournalScopeGroup {
         config: &'view Config,
         now: SystemTime,
     ) -> IndicatorGroupContent<'view> {
-        let indicator_listing = move || {
+        let indicator_rows = move || {
             [
-                self.kernel_log_listing(config, now),
-                self.service_errors_listing(config, now),
-                self.coredump_log_listing(config, now),
-                self.oom_kill_log_listing(config, now),
+                self.kernel_log_rows(config, now),
+                self.service_errors_rows(config, now),
+                self.coredump_log_rows(config, now),
+                self.oom_kill_log_rows(config, now),
             ]
             .into_iter()
+            .flatten()
             .collect()
         };
         IndicatorGroupContent::expandable(
             self.family(),
             GroupIndicator::glyph_only(self.family().title(), self.icon()),
-            indicator_listing,
+            indicator_rows,
         )
     }
 
-    fn kernel_log_listing<'view>(
+    fn kernel_log_rows<'view>(
         &'view self,
         config: &'view Config,
         now: SystemTime,
-    ) -> IndicatorListing<'view> {
-        self.kernel.indicator_listing(
+    ) -> Vec<GroupIndicator<'view>> {
+        self.kernel.indicator_rows(
             |held_entries| {
                 self.wired_kernel_log_indicator(
                     config,
@@ -90,12 +90,12 @@ impl JournalScopeGroup {
         )
     }
 
-    fn service_errors_listing<'view>(
+    fn service_errors_rows<'view>(
         &'view self,
         config: &'view Config,
         now: SystemTime,
-    ) -> IndicatorListing<'view> {
-        self.service_errors.indicator_listing(
+    ) -> Vec<GroupIndicator<'view>> {
+        self.service_errors.indicator_rows(
             |held_entries| {
                 let live_errors = live_service_errors(held_entries, now);
                 let service_errors_row = service_errors_indicator(live_errors);
@@ -113,12 +113,12 @@ impl JournalScopeGroup {
         )
     }
 
-    fn coredump_log_listing<'view>(
+    fn coredump_log_rows<'view>(
         &'view self,
         config: &'view Config,
         now: SystemTime,
-    ) -> IndicatorListing<'view> {
-        self.coredumps.indicator_listing(
+    ) -> Vec<GroupIndicator<'view>> {
+        self.coredumps.indicator_rows(
             |held_entries| {
                 self.wired_coredump_log_indicator(
                     config,
@@ -131,12 +131,12 @@ impl JournalScopeGroup {
         )
     }
 
-    fn oom_kill_log_listing<'view>(
+    fn oom_kill_log_rows<'view>(
         &'view self,
         config: &'view Config,
         now: SystemTime,
-    ) -> IndicatorListing<'view> {
-        self.oom_kills.indicator_listing(
+    ) -> Vec<GroupIndicator<'view>> {
+        self.oom_kills.indicator_rows(
             |held_entries| {
                 self.wired_oom_kill_log_indicator(
                     config,

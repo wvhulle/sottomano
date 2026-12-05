@@ -3,7 +3,6 @@ mod group_expansion_state;
 mod group_hover_card;
 mod group_node;
 pub(crate) mod group_panel_view;
-mod indicator_listing;
 
 use std::rc::Rc;
 
@@ -17,7 +16,6 @@ use sottomano_toml_config::Config;
 pub use self::{
     group_expansion_state::{GroupExpansions, IndicatorGroupExpansionMessage},
     group_node::GroupNode,
-    indicator_listing::IndicatorListing,
 };
 use crate::{
     group_indicators::{
@@ -66,7 +64,7 @@ enum HandleScrollForwarding<'view> {
     },
 }
 
-type RowsBuilder<'view> = Box<dyn Fn() -> IndicatorListing<'view> + 'view>;
+type RowsBuilder<'view> = Box<dyn Fn() -> Vec<GroupIndicator<'view>> + 'view>;
 
 pub struct IndicatorGroupContent<'view> {
     pub(crate) group_identity: IndicatorGroupIdentity,
@@ -83,7 +81,7 @@ impl<'view> IndicatorGroupContent<'view> {
     pub fn expandable(
         family: IndicatorGroupFamily,
         headline_indicator: GroupIndicator<'view>,
-        rows: impl Fn() -> IndicatorListing<'view> + 'view,
+        rows: impl Fn() -> Vec<GroupIndicator<'view>> + 'view,
     ) -> Self {
         Self::expandable_instance(
             IndicatorGroupIdentity::sole(family),
@@ -97,7 +95,7 @@ impl<'view> IndicatorGroupContent<'view> {
         group_identity: IndicatorGroupIdentity,
         group_title: IndicatorGroupTitle,
         headline_indicator: GroupIndicator<'view>,
-        rows: impl Fn() -> IndicatorListing<'view> + 'view,
+        rows: impl Fn() -> Vec<GroupIndicator<'view>> + 'view,
     ) -> Self {
         Self {
             group_identity,
@@ -121,7 +119,7 @@ impl<'view> IndicatorGroupContent<'view> {
         self.group_identity.family
     }
 
-    pub(crate) fn listing(&self) -> IndicatorListing<'view> {
+    pub(crate) fn group_rows(&self) -> Vec<GroupIndicator<'view>> {
         (self.rows)()
     }
 

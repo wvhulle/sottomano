@@ -16,8 +16,7 @@ use super::{
     quiet_window::{QuietPhase, QuietScheduleAdherence},
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
 };
 
 impl QuietScheduleGroup {
@@ -61,12 +60,12 @@ impl QuietScheduleGroup {
                 self.face_icon().into(),
             ),
             move || {
-                IndicatorListing::Listed(Vec::from([
+                Vec::from([
                     self.follow_schedule_row(),
                     self.quiet_slider_row(config, QuietSlider::Start),
                     self.quiet_slider_row(config, QuietSlider::End),
                     self.quiet_slider_row(config, QuietSlider::ScreenOff),
-                ]))
+                ])
             },
         )
     }

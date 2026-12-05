@@ -24,7 +24,6 @@ use super::{OpenRouterCreditGroup, OpenRouterCreditSource, credit_refresh_intera
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
 };
 
 const LISTED_MODELS: NonZeroUsize = NonZeroUsize::new(16).unwrap();
@@ -114,7 +113,7 @@ pub(crate) fn best_models_hover_card(rankings: &OpenRouterModelRankings) -> Vec<
         .into_iter()
         .chain(unscored_note)
         .chain([source_links])
-        .collect::<Vec<_>>()
+        .collect()
 }
 
 fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
@@ -139,13 +138,15 @@ fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
 }
 
 impl OpenRouterCreditGroup {
-    pub(super) fn best_models_listing(&self) -> IndicatorListing<'_> {
+    pub(super) fn best_models_rows(&self) -> Vec<GroupIndicator<'_>> {
         self.model_rankings
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| best_models_indicator(held_snapshot).when_shown(),
                 OPEN_ROUTER_MODEL_RANKINGS_FALLBACK_GLYPH,
             )
-            .map_indicators(|row| self.model_rankings_indicator(row))
+            .into_iter()
+            .map(|row| self.model_rankings_indicator(row))
+            .collect()
     }
 
     fn model_rankings_indicator<'view>(

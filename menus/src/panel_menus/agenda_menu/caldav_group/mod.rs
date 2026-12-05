@@ -132,10 +132,11 @@ impl CaldavGroup {
             ),
             move || {
                 [
-                    self.upcoming_events_listing(config, clock, locale),
-                    self.open_tasks_listing(config, clock),
+                    self.upcoming_events_rows(config, clock, locale),
+                    self.open_tasks_rows(config, clock),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

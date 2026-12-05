@@ -27,7 +27,6 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::spend_to_level::level_from_used,
 };
@@ -109,13 +108,15 @@ pub fn copilot_metered_hover_card(metered: &CopilotMetered) -> Vec<Section> {
 }
 
 impl CopilotUsageGroup {
-    pub(super) fn metered_quota_listing(&self, clock: Clock) -> IndicatorListing<'_> {
+    pub(super) fn metered_quota_rows(&self, clock: Clock) -> Vec<GroupIndicator<'_>> {
         self.metered
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| vec![copilot_metered_indicator(held_snapshot, clock)],
                 Phosphor::Gauge(Weight::Regular).into(),
             )
-            .map_indicators(|row| self.wired_metered_indicator(row))
+            .into_iter()
+            .map(|row| self.wired_metered_indicator(row))
+            .collect()
     }
 
     pub(super) fn wired_metered_indicator<'view>(

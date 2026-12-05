@@ -30,7 +30,6 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::agenda_menu::caldav_group::upcoming_events_indicator::{
         event_date_cell, event_time_cell, linked_title, nextcloud_app_link,
@@ -204,20 +203,22 @@ pub(crate) fn open_tasks_hover_card(open_tasks: &OpenTaskList, clock: Clock) -> 
 }
 
 impl CaldavGroup {
-    pub(super) fn open_tasks_listing(
+    pub(super) fn open_tasks_rows(
         &self,
         config: &CaldavAccountConfig,
         clock: Clock,
-    ) -> IndicatorListing<'_> {
+    ) -> Vec<GroupIndicator<'_>> {
         if self.open_tasks.awaits_first_delivery() && self.account(config).is_none() {
-            return IndicatorListing::Listed(Vec::new());
+            return Vec::new();
         }
         self.open_tasks
-            .indicator_listing(
+            .indicator_rows(
                 |held_snapshot| open_tasks_indicator(held_snapshot, clock).when_shown(),
                 OPEN_TASKS_GLYPH.into(),
             )
-            .map_indicators(|tasks_row| self.wired_open_tasks_indicator(tasks_row))
+            .into_iter()
+            .map(|tasks_row| self.wired_open_tasks_indicator(tasks_row))
+            .collect()
     }
 
     fn wired_open_tasks_indicator<'view>(

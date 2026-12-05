@@ -15,7 +15,6 @@ use sottomano_system_readings::{
 use super::{MonitorBusRequest, MonitorGroup, MonitorInteraction, MonitorSource};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::IndicatorListing,
     toggle_control::{SwitchPosition, ToggleableSource},
 };
 
@@ -68,8 +67,8 @@ impl ToggleableSource for AutoBrightness {
 }
 
 impl MonitorGroup {
-    pub(super) fn auto_brightness_listing(&self) -> IndicatorListing<'_> {
-        self.clight.sample.indicator_listing(
+    pub(super) fn auto_brightness_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.clight.sample.indicator_rows(
             |held_snapshot| {
                 self.wired_auto_brightness_indicator(auto_brightness_indicator(held_snapshot))
                     .on_switch_press(

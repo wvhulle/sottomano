@@ -38,7 +38,7 @@ use sottomano_toml_config::event_sounds::DictationSounds;
 
 use crate::group_indicators::{
     group_notices::GroupUpdate,
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    indicator_group_content::IndicatorGroupContent,
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPresses,
     unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -242,16 +242,17 @@ impl VoiceDictationGroup {
             headline_indicator,
             move || {
                 [
-                    self.dictation_listing(),
-                    self.interface_mismatch_listing(),
-                    self.pipeline_listing(),
-                    IndicatorListing::Listed(self.runtime_switch_rows()),
-                    self.speech_model_listing(),
-                    IndicatorListing::Listed(self.runtime_configuration_rows()),
-                    IndicatorListing::Listed(self.inference_hardware_rows()),
-                    self.output_problems_listing(),
+                    self.dictation_rows(),
+                    self.interface_mismatch_indicator_rows(),
+                    self.pipeline_rows(),
+                    self.runtime_switch_rows(),
+                    self.speech_model_rows(),
+                    self.runtime_configuration_rows(),
+                    self.inference_hardware_rows(),
+                    self.output_problems_rows(),
                 ]
                 .into_iter()
+                .flatten()
                 .collect()
             },
         )

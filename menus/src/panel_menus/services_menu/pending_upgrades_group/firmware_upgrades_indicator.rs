@@ -21,7 +21,6 @@ use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_drawing::ReadoutBadge,
-        indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::pending_upgrades_group::{
         PendingUpgradesGroup, PendingUpgradesInteraction,
@@ -143,11 +142,11 @@ fn firmware_upgrade_table_row(firmware_upgrade: &FirmwareUpgrade) -> TableRecord
 }
 
 impl PendingUpgradesGroup {
-    pub(super) fn firmware_upgrades_listing<'view>(
+    pub(super) fn firmware_upgrades_rows<'view>(
         &'view self,
         config: &'view Config,
-    ) -> IndicatorListing<'view> {
-        self.firmware.indicator_listing(
+    ) -> Vec<GroupIndicator<'view>> {
+        self.firmware.indicator_rows(
             |upgrades| match firmware_upgrades_panel_visibility(upgrades) {
                 PanelVisibility::Shown => vec![self.firmware_upgrade_indicator(upgrades, config)],
                 PanelVisibility::Hidden => Vec::new(),

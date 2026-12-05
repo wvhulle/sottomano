@@ -21,7 +21,6 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::agenda_menu::clock_group::TICK,
@@ -118,16 +117,16 @@ impl ClockGroup {
         &self,
         clock: Clock,
         locale: Locale,
-    ) -> impl Iterator<Item = IndicatorListing<'_>> {
+    ) -> impl Iterator<Item = Vec<GroupIndicator<'_>>> {
         self.zone_times.iter().map(move |(zone, zone_time)| {
             zone_time
-                .indicator_listing(
+                .indicator_rows(
                     |held_snapshot| held_snapshot.indicator(clock, locale).when_shown(),
                     ZONE_TIME_GLYPH.into(),
                 )
-                .map_indicators(|zone_row| {
-                    Self::wired_zone_time_indicator(*zone, zone_time, zone_row)
-                })
+                .into_iter()
+                .map(|zone_row| Self::wired_zone_time_indicator(*zone, zone_time, zone_row))
+                .collect()
         })
     }
 

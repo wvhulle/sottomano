@@ -1,6 +1,5 @@
 use chrono::Locale;
 
-use crate::group_indicators::indicator_group_content::IndicatorListing;
 mod ci_runner_watches;
 mod ci_task_indicator;
 pub mod discovered_systemd_services;
@@ -230,7 +229,7 @@ impl CiRunsGroup {
                 IndicatorGroupTitle::Named(ci_runs_title(total_runs).into()).to_string(),
                 Phosphor::FlowArrow(Weight::Regular).into(),
             ),
-            move || IndicatorListing::Listed(rows()),
+            rows,
         )
     }
 }
