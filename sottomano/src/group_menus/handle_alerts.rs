@@ -1,6 +1,6 @@
 use sottomano_menus::{
-    group_indicators::panel_node::{NodeAlerts, PanelNode},
-    group_menus::group_menu_state::GroupMenuTopic,
+    group_indicators::panel_node::{NodeAlerts, NodeKey, NodeOpening, PanelNode},
+    group_menus::group_menu_state::{GroupMenuTopic, PanelItems},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
@@ -72,10 +72,19 @@ impl DesktopShell {
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower => self.topic_group_menu(topic),
         };
+        let group_menus = &self.panel_contents.group_menus;
+        let menu_opening = group_menus.opening(&NodeKey::Menu(topic));
         menu_node
             .children()
             .into_iter()
             .filter(|group| families.contains(&group.identity().family))
+            .filter(|group| {
+                let walked_in_menu = menu_opening == NodeOpening::Opened
+                    && group.opening(group_menus) == NodeOpening::Opened;
+                let walked_on_panel =
+                    group_menus.panel_items_of(group.identity()) == PanelItems::Present;
+                !walked_in_menu && !walked_on_panel
+            })
             .flat_map(|group| group.children())
             .map(|row| row.alerts(clock))
             .collect()
