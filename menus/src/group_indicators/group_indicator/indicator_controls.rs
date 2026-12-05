@@ -170,6 +170,19 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
+    pub fn on_middle_press(
+        mut self,
+        description: &'static str,
+        message: impl Into<IndicatorGroupInteraction>,
+    ) -> Self {
+        self.gestures.middle = IndicatorGesture::Performs {
+            description,
+            message: Box::new(message.into()),
+        };
+        self
+    }
+
+    #[must_use]
     pub fn with_button_actions(
         self,
         button_actions: impl IntoIterator<Item = PressAction>,
@@ -219,6 +232,10 @@ impl<'view> GroupIndicator<'view> {
         };
         gesture_action(MouseGesture::LeftClick, &self.gestures.left)
             .into_iter()
+            .chain(gesture_action(
+                MouseGesture::MiddleClick,
+                &self.gestures.middle,
+            ))
             .chain(gesture_action(
                 MouseGesture::RightClick,
                 &self.gestures.right,

@@ -28,6 +28,7 @@ pub struct MenuRow<'view, Message> {
     press: RowGesture<Message>,
     entered: RowGesture<Message>,
     right_pressed: RowGesture<Message>,
+    middle_pressed: RowGesture<Message>,
     scrolled: RowGesture<ScrollAdjustment<'view, Message>>,
 }
 
@@ -39,6 +40,7 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
             press: RowGesture::Inert,
             entered: RowGesture::Inert,
             right_pressed: RowGesture::Inert,
+            middle_pressed: RowGesture::Inert,
             scrolled: RowGesture::Inert,
         }
     }
@@ -68,6 +70,14 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
     }
 
     #[must_use]
+    pub fn on_middle_press(self, message: Message) -> Self {
+        Self {
+            middle_pressed: RowGesture::Publishes(message),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn on_scroll(self, adjust: impl Fn(ScrollDelta) -> Message + 'view) -> Self {
         Self {
             scrolled: RowGesture::Publishes(Box::new(adjust)),
@@ -82,6 +92,7 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
             press,
             entered,
             right_pressed,
+            middle_pressed,
             scrolled,
         } = self;
         let drawn = drawn_menu_row(metrics, content, layout, press);
@@ -92,6 +103,10 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
         };
         let gestured = match right_pressed {
             RowGesture::Publishes(message) => gestured.on_right_press(message),
+            RowGesture::Inert => gestured,
+        };
+        let gestured = match middle_pressed {
+            RowGesture::Publishes(message) => gestured.on_middle_press(message),
             RowGesture::Inert => gestured,
         };
         match scrolled {

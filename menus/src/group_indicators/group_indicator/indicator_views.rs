@@ -171,6 +171,11 @@ impl<'view> GroupIndicator<'view> {
                 .on_right_press(GroupEvent::Interaction(*message))
                 .into();
         }
+        if let IndicatorGesture::Performs { message, .. } = self.gestures.middle.clone() {
+            element = mouse_area(element)
+                .on_middle_press(GroupEvent::Interaction(*message))
+                .into();
+        }
         element
     }
 }

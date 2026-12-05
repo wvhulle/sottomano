@@ -23,6 +23,7 @@ impl IndicatorGesture {
 pub struct IndicatorGestures {
     pub left: IndicatorGesture,
     pub right: IndicatorGesture,
+    pub middle: IndicatorGesture,
 }
 
 impl IndicatorGestures {
@@ -31,6 +32,7 @@ impl IndicatorGestures {
         Self {
             left: IndicatorGesture::Inert,
             right: IndicatorGesture::Inert,
+            middle: IndicatorGesture::Inert,
         }
     }
 }

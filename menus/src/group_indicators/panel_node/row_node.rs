@@ -165,6 +165,12 @@ impl<'model> RowNode<'model> {
             }
             IndicatorGesture::Inert => row,
         };
+        let row = match gestures.middle {
+            IndicatorGesture::Performs { message, .. } => {
+                row.on_middle_press(GroupEvent::Interaction(*message))
+            }
+            IndicatorGesture::Inert => row,
+        };
         let row = match indicator.row_scroll() {
             RowScroll::AdjustsValue(adjust_by_scroll) => {
                 row.on_scroll(move |delta| GroupEvent::Interaction(adjust_by_scroll(delta)))

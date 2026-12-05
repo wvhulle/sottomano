@@ -1,18 +1,12 @@
-use corredo::{gauges::activity_line, orientation::Axis, theming::primary_color};
-use iced::{
-    Alignment, Element,
-    widget::{Column, container, mouse_area},
-};
 use sottomano_surfaces::{
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{MouseGesture, PressAction},
     icon_catalog::drawable_icon_catalog::{
         DrawableIcon, DrawableIconSources, IconCatalog, IconFreshness,
     },
-    shell_theme::status_look::StatusLook,
+    shell_theme::status_look::Activity,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::{
@@ -28,10 +22,7 @@ use sottomano_toml_config::{
 };
 
 use super::{TrayGroup, TrayMessage};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_drawing::IndicatorIcon,
-    indicator_group_content::GroupEvent,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, indicator_drawing::IndicatorIcon};
 
 const UNIDENTIFIED_APP_ICON: &str = "application-x-executable";
 
@@ -93,21 +84,6 @@ pub(super) const fn click_hint(action: ClickAction, item_window: &TrayItemWindow
     }
 }
 
-pub(super) fn item_press_actions(
-    rule: &TrayRule,
-    item_window: &TrayItemWindow,
-) -> Vec<PressAction> {
-    [
-        (MouseGesture::LeftClick, rule.left_click),
-        (MouseGesture::MiddleClick, rule.middle_click),
-        (MouseGesture::RightClick, rule.right_click),
-    ]
-    .into_iter()
-    .filter(|(_, click_action)| *click_action != ClickAction::Ignore)
-    .map(|(gesture, click_action)| PressAction::new(gesture, click_hint(click_action, item_window)))
-    .collect()
-}
-
 pub(super) fn unidentified_tray_icon_request() -> IconRequest {
     tray_item_icon_request(UNIDENTIFIED_APP_ICON, &ItemThemePath::Unset)
 }
@@ -134,52 +110,14 @@ pub(super) fn tray_item_drawable(
     }
 }
 
-pub(super) fn item_view<'view>(
-    config: &Config,
+fn tray_item_icon(
     icon_sources: DrawableIconSources<'_>,
-    item: &TrayItem,
-    item_window: &TrayItemWindow,
-) -> Element<'view, GroupEvent> {
-    let side = config.theme.font.icon_size_px;
-    let look = StatusLook::default();
-    let glyph: Element<'view, GroupEvent> = match tray_item_drawable(icon_sources, &item.icon) {
-        Some(drawable_icon) => drawable_icon.view_with_symbolic_tint(side, 1.0, look.glyph_color()),
-        None => IconGlyph::from(Phosphor::Question(Weight::Regular)).view(side, look.glyph_color()),
-    };
-
-    let marked: Element<'view, GroupEvent> = if item.status == Status::NeedsAttention {
-        Column::with_children([
-            glyph,
-            container(activity_line(
-                Axis::Horizontal,
-                primary_color,
-                1.0,
-                config.theme.line_widths.sliders_progress_and_markers,
-            ))
-            .width(side)
-            .into(),
-        ])
-        .align_x(Alignment::Center)
-        .into()
-    } else {
-        glyph
-    };
-
-    let rule = config.panel_menus.session.tray.rule(&item.id);
-    let left = click_message(rule.left_click, item_window, item);
-    let middle = click_message(rule.middle_click, item_window, item);
-    let right = click_message(rule.right_click, item_window, item);
-    let mut clickable = mouse_area(marked);
-    if let Some(message) = left {
-        clickable = clickable.on_press(GroupEvent::from(message));
+    tray_item_icon: &TrayItemIcon,
+) -> IndicatorIcon {
+    match tray_item_drawable(icon_sources, tray_item_icon) {
+        Some(drawable_icon) => IndicatorIcon::Image(drawable_icon.handle),
+        None => IndicatorIcon::Glyph(IconGlyph::from(Phosphor::Question(Weight::Regular))),
     }
-    if let Some(message) = middle {
-        clickable = clickable.on_middle_press(GroupEvent::from(message));
-    }
-    if let Some(message) = right {
-        clickable = clickable.on_right_press(GroupEvent::from(message));
-    }
-    clickable.into()
 }
 
 impl TrayGroup {
@@ -192,26 +130,47 @@ impl TrayGroup {
         self.visible(config)
             .into_iter()
             .map(|item| {
-                let item_window = TrayItemWindow::resolve(
-                    &config.panel_menus.session.tray.rule(&item.id),
-                    item,
-                    window_matches,
-                );
                 let item_rule = config.panel_menus.session.tray.rule(&item.id);
-                let press_actions = item_press_actions(&item_rule, &item_window);
-                GroupIndicator::composed(
+                let item_window = TrayItemWindow::resolve(&item_rule, item, window_matches);
+                let icon_sources = DrawableIconSources {
+                    icon_catalog,
+                    pixmap_handles: &self.pixmap_handles,
+                };
+                let activity = if item.status == Status::NeedsAttention {
+                    Activity::Engaged
+                } else {
+                    Activity::On
+                };
+                let tray_row = GroupIndicator::icon_only(
                     item.name.clone(),
-                    IndicatorIcon::Absent,
-                    move || {
-                        let icon_sources = DrawableIconSources {
-                            icon_catalog,
-                            pixmap_handles: &self.pixmap_handles,
-                        };
-                        item_view(config, icon_sources, item, &item_window)
-                    },
-                    Box::new(move |_| self.items.hover_card_with(Self::item_hover_card(item))),
+                    tray_item_icon(icon_sources, &item.icon),
                 )
-                .with_button_actions(press_actions)
+                .unpinnable()
+                .with_activity(activity)
+                .with_hover_card(Box::new(move |_| {
+                    self.items.hover_card_with(Self::item_hover_card(item))
+                }));
+                let left_click = item_rule.left_click;
+                let tray_row = match click_message(left_click, &item_window, item) {
+                    Some(message) => {
+                        tray_row.on_press(click_hint(left_click, &item_window), message)
+                    }
+                    None => tray_row,
+                };
+                let middle_click = item_rule.middle_click;
+                let tray_row = match click_message(middle_click, &item_window, item) {
+                    Some(message) => {
+                        tray_row.on_middle_press(click_hint(middle_click, &item_window), message)
+                    }
+                    None => tray_row,
+                };
+                let right_click = item_rule.right_click;
+                match click_message(right_click, &item_window, item) {
+                    Some(message) => {
+                        tray_row.on_right_press(click_hint(right_click, &item_window), message)
+                    }
+                    None => tray_row,
+                }
             })
             .collect()
     }
