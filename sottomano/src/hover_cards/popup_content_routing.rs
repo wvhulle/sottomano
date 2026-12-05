@@ -100,12 +100,6 @@ impl DesktopShell {
         let groups = &self.panel_contents;
         let direction = self.group_menu_orientation().direction;
         match target {
-            HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::WindowMenuBar)) => self.cascading_menu(
-                groups
-                    .window_menu_bar
-                    .menu_entries(&self.config, &self.icon_catalog, direction),
-                GroupMenuTopic::WindowMenuBar,
-            ),
             HoverTarget::Node(NodeKey::DbusMenuItem(top_menu_id)) => self.cascading_menu(
                 groups.window_menu_bar.top_menu_entries(
                     *top_menu_id,
@@ -114,35 +108,6 @@ impl DesktopShell {
                     direction,
                 ),
                 GroupMenuTopic::WindowMenuBar,
-            ),
-            HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Applications)) => {
-                let app_card_view = |sections: Vec<Section>| {
-                    self.inspection_card(&sections)
-                        .view(&self.config)
-                        .map(|card| card.map(GroupEvent::Popup))
-                };
-                self.cascading_menu(
-                    groups.app_launcher_menu.menu_entries(
-                        &self.icon_catalog,
-                        &self.config,
-                        self.menu_output(),
-                        &app_card_view,
-                        direction,
-                    ),
-                    GroupMenuTopic::Applications,
-                )
-            }
-            HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::SessionPower)) => self.cascading_menu(
-                groups
-                    .panel_menus
-                    .session_power
-                    .session_power_group
-                    .menu_entries(
-                        &self.config,
-                        groups.panel_menus.session.idle_pause_groups.idle_chain(),
-                        direction,
-                    ),
-                GroupMenuTopic::SessionPower,
             ),
             HoverTarget::Node(NodeKey::Menu(topic)) => self.group_menu_surfaces(*topic),
             HoverTarget::Node(NodeKey::Row(indicator_key))
@@ -198,7 +163,7 @@ impl DesktopShell {
         }
     }
 
-    fn inspection_card<'sections>(
+    pub(crate) fn inspection_card<'sections>(
         &self,
         sections: &'sections [Section],
     ) -> InspectionCard<'sections, '_> {

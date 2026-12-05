@@ -3,7 +3,7 @@ use std::iter::once;
 use corredo::{
     engagement::Engagement,
     panel_button::panel_button,
-    popovers::{MenuRow, MenuRowContent, NestedMenuAction},
+    popovers::{CascadeDirection, MenuEntry, MenuRow, MenuRowContent, NestedMenuAction},
     transitions::ExpansionState,
 };
 use iced::{
@@ -50,6 +50,13 @@ mod group_menu_cascade;
 type GroupsBuilder<'model> = Box<dyn Fn() -> Vec<IndicatorGroupContent<'model>> + 'model>;
 type HandleAlerts<'model> = Box<dyn Fn(Clock) -> NodeAlerts + 'model>;
 type HandleSources<'model> = Box<dyn Fn() -> Subscription<PanelMenusMessage> + 'model>;
+type EntriesBuilder<'model> =
+    Box<dyn Fn(CascadeDirection) -> Vec<MenuEntry<'model, NodeKey, GroupEvent>> + 'model>;
+
+enum MenuContents<'model> {
+    Groups,
+    Entries(EntriesBuilder<'model>),
+}
 
 pub struct TopicMenuNode<'model> {
     topic: GroupMenuTopic,
@@ -62,6 +69,7 @@ pub struct TopicMenuNode<'model> {
     handle_alerts: HandleAlerts<'model>,
     handle_sources: HandleSources<'model>,
     handle_expansion: ExpansionState,
+    contents: MenuContents<'model>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -129,6 +137,18 @@ impl<'model> TopicMenuNode<'model> {
             handle_alerts: Box::new(|_| NodeAlerts::default()),
             handle_sources: Box::new(Subscription::none),
             handle_expansion: ExpansionState::Collapsed,
+            contents: MenuContents::Groups,
+        }
+    }
+
+    #[must_use]
+    pub fn with_cascade_entries(
+        self,
+        entries: impl Fn(CascadeDirection) -> Vec<MenuEntry<'model, NodeKey, GroupEvent>> + 'model,
+    ) -> Self {
+        Self {
+            contents: MenuContents::Entries(Box::new(entries)),
+            ..self
         }
     }
 

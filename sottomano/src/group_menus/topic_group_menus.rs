@@ -1,6 +1,6 @@
 use iced::Subscription;
 use sottomano_menus::{
-    group_indicators::indicator_group_content::IndicatorGroupContent,
+    group_indicators::indicator_group_content::{GroupEvent, IndicatorGroupContent},
     group_menus::{
         group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode,
         group_source_demand::GroupSourceDemand, panel_root_node::PanelRootNode,
@@ -10,7 +10,9 @@ use sottomano_menus::{
         menu_routing::PanelMenusMessage,
     },
 };
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::Section, indicator_group_identity::IndicatorGroupFamily,
+};
 
 use crate::{
     desktop_panels::composed_menu_topics, desktop_shell::DesktopShell,
@@ -63,9 +65,42 @@ impl DesktopShell {
             })
             .with_handle_alerts(move |clock| self.handle_alerts(topic, clock))
             .with_handle_sources(move || self.handle_sources(topic));
+        let config = &self.config;
+        let icon_catalog = &self.icon_catalog;
         match topic {
-            GroupMenuTopic::Gaming => menu_node
-                .with_handle_badge(groups.panel_menus.gaming.handle_badge(&self.icon_catalog)),
+            GroupMenuTopic::Gaming => {
+                menu_node.with_handle_badge(groups.panel_menus.gaming.handle_badge(icon_catalog))
+            }
+            GroupMenuTopic::WindowMenuBar => menu_node.with_cascade_entries(move |direction| {
+                groups
+                    .window_menu_bar
+                    .menu_entries(config, icon_catalog, direction)
+            }),
+            GroupMenuTopic::Applications => menu_node.with_cascade_entries(move |direction| {
+                let app_card_view = |sections: Vec<Section>| {
+                    self.inspection_card(&sections)
+                        .view(config)
+                        .map(|card| card.map(GroupEvent::Popup))
+                };
+                groups.app_launcher_menu.menu_entries(
+                    icon_catalog,
+                    config,
+                    self.menu_output(),
+                    &app_card_view,
+                    direction,
+                )
+            }),
+            GroupMenuTopic::SessionPower => menu_node.with_cascade_entries(move |direction| {
+                groups
+                    .panel_menus
+                    .session_power
+                    .session_power_group
+                    .menu_entries(
+                        config,
+                        groups.panel_menus.session.idle_pause_groups.idle_chain(),
+                        direction,
+                    )
+            }),
             GroupMenuTopic::Hardware
             | GroupMenuTopic::Storage
             | GroupMenuTopic::Network
@@ -75,10 +110,7 @@ impl DesktopShell {
             | GroupMenuTopic::Virtualization
             | GroupMenuTopic::Services
             | GroupMenuTopic::Session
-            | GroupMenuTopic::Settings
-            | GroupMenuTopic::Applications
-            | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => menu_node,
+            | GroupMenuTopic::Settings => menu_node,
         }
     }
 
