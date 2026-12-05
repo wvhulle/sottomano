@@ -4,7 +4,6 @@ mod launch_usage;
 pub mod launcher_options;
 mod sqlite_app_launches;
 
-use corredo::popovers::{NestedMenuAction, NestedMenuState};
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_compositors::compositor_connection::send_compositor_request;
@@ -44,7 +43,6 @@ enum InspectedApp {
 
 #[derive(Debug, Clone)]
 pub enum AppLauncherMessage {
-    Menu(NestedMenuAction<AppLauncherSubmenu>),
     InspectApp(String),
     Launch(String),
     JumpToWindow(u64),
@@ -71,7 +69,6 @@ pub struct AppLauncherMenu {
     pub(crate) open_app_listing: OpenAppListing,
     pub(crate) category_app_order: CategoryAppOrder,
     category_groups: Vec<AppCategoryGroup>,
-    pub menu_state: NestedMenuState<AppLauncherSubmenu>,
     inspected_app: InspectedApp,
 }
 
@@ -90,7 +87,6 @@ impl Default for AppLauncherMenu {
                     shown_apps: Vec::new(),
                 })
                 .collect(),
-            menu_state: NestedMenuState::default(),
             inspected_app: InspectedApp::Nothing,
         }
     }
@@ -128,8 +124,7 @@ impl AppLauncherMenu {
         ])
     }
 
-    pub fn close_menu(&mut self) {
-        self.menu_state.close();
+    pub fn forget_inspected_app(&mut self) {
         self.inspected_app = InspectedApp::Nothing;
     }
 
@@ -180,15 +175,6 @@ impl AppLauncherMenu {
 
     pub fn update(&mut self, message: AppLauncherMessage, config: &Config) -> Action {
         match message {
-            AppLauncherMessage::Menu(menu_action) => {
-                if let NestedMenuAction::Opened(open_submenus) = &menu_action
-                    && *open_submenus != self.menu_state.open_submenus
-                {
-                    self.inspected_app = InspectedApp::Nothing;
-                }
-                self.menu_state.perform(menu_action);
-                Action::Run(Task::none())
-            }
             AppLauncherMessage::InspectApp(app_id) => {
                 self.inspected_app = InspectedApp::App(app_id);
                 Action::Run(Task::none())

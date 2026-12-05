@@ -6,14 +6,15 @@ use iced::{
 };
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
-    group_indicators::indicator_group_content::GroupEvent,
+    group_indicators::{
+        indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+    },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
-        group_menu_state::GroupMenuTopic,
+        group_menu_state::{GroupMenuMessage, GroupMenuTopic},
         group_menu_view::{InspectionCard, TopicMenuNode},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
-    panel_menus::app_launcher_menu::AppLauncherMessage,
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
@@ -101,8 +102,15 @@ impl ShowcaseState {
                     &app_card_view,
                     orientation.direction,
                 ),
-                &launcher.group.menu_state,
-                |menu_action| GroupEvent::from(AppLauncherMessage::Menu(menu_action)),
+                &self.group_menus.inspection.cascade,
+                |action| {
+                    GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(
+                        GroupMenuMessage::Menu {
+                            menu: GroupMenuTopic::Applications,
+                            action,
+                        },
+                    ))
+                },
                 &self.config,
                 MenuAppearance {
                     submenus: self.appearance.menus,

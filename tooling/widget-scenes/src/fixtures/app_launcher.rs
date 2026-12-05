@@ -3,8 +3,9 @@ use std::collections::HashMap;
 use corredo::popovers::NestedMenuAction;
 use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuTopic},
     panel_menus::app_launcher_menu::{
-        AppLauncherMenu, AppLauncherMessage,
+        AppLauncherMenu,
         app_ranking::{
             AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps,
             WorkspaceWindowPresence,
@@ -248,12 +249,13 @@ fn long_utility_app(app_id: &str) -> LaunchableApp {
 
 pub fn scrolled_item_list() -> Vec<ShowcaseMessage> {
     vec![ShowcaseMessage::Interaction(ShowcaseInteraction::Group(
-        IndicatorGroupInteraction::AppLauncher(AppLauncherMessage::Menu(
-            NestedMenuAction::Scrolled {
+        IndicatorGroupInteraction::GroupMenus(GroupMenuMessage::Menu {
+            menu: GroupMenuTopic::Applications,
+            action: NestedMenuAction::Scrolled {
                 depth: 1,
                 scrolled_px: SCROLLED_PAST_FIRST_ROWS_PX,
             },
-        )),
+        }),
     ))]
 }
 

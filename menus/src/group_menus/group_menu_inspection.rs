@@ -1,9 +1,7 @@
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation, NestedMenuState};
-use sottomano_surfaces::{
-    hover_cards::IndicatorKey, indicator_group_identity::IndicatorGroupIdentity,
-};
+use sottomano_surfaces::hover_cards::IndicatorKey;
 
-use crate::group_menus::group_menu_state::GroupMenuTopic;
+use crate::{group_indicators::panel_node::NodeKey, group_menus::group_menu_state::GroupMenuTopic};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum ShownTopic {
@@ -22,7 +20,7 @@ enum RowInspection {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GroupMenuInspection {
     shown_topic: ShownTopic,
-    pub(crate) submenus: NestedMenuState<IndicatorGroupIdentity>,
+    pub cascade: NestedMenuState<NodeKey>,
     row: RowInspection,
 }
 
@@ -36,21 +34,17 @@ impl GroupMenuInspection {
         }
     }
 
-    pub(crate) fn perform(
-        &mut self,
-        menu: GroupMenuTopic,
-        action: NestedMenuAction<IndicatorGroupIdentity>,
-    ) {
+    pub(crate) fn perform(&mut self, menu: GroupMenuTopic, action: NestedMenuAction<NodeKey>) {
         self.showing(menu);
         match &action {
             NestedMenuAction::Scrolled { .. } => self.row = RowInspection::Nothing,
             NestedMenuAction::Opened(open_submenus) => {
-                if open_submenus.as_slice() != self.submenus.open_submenus {
+                if *open_submenus != self.cascade.open_submenus {
                     self.row = RowInspection::Nothing;
                 }
             }
         }
-        self.submenus.perform(action);
+        self.cascade.perform(action);
     }
 
     pub(crate) fn inspect_row(&mut self, menu: GroupMenuTopic, indicator: IndicatorKey) {
@@ -60,7 +54,7 @@ impl GroupMenuInspection {
     }
 
     pub(crate) fn adopt(&mut self, presentation: NestedMenuPresentation) {
-        self.submenus.adopt(presentation);
+        self.cascade.adopt(presentation);
     }
 
     pub(crate) fn close(&mut self) {
@@ -68,11 +62,17 @@ impl GroupMenuInspection {
     }
 
     #[must_use]
-    pub fn open_groups(&self, menu: GroupMenuTopic) -> &[IndicatorGroupIdentity] {
+    pub fn open_nodes(&self, menu: GroupMenuTopic) -> &[NodeKey] {
         if self.shown_topic == ShownTopic::Topic(menu) {
-            &self.submenus.open_submenus
+            &self.cascade.open_submenus
         } else {
             &[]
+        }
+    }
+
+    pub(crate) fn close_topic(&mut self, menu: GroupMenuTopic) {
+        if self.shown_topic == ShownTopic::Topic(menu) {
+            self.cascade.close();
         }
     }
 

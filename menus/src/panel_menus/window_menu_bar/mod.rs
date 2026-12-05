@@ -7,7 +7,7 @@ pub mod top_menu_glyphs;
 
 use corredo::popovers::{
     CascadeDirection, IconColumn, MenuEntry, MenuRow, MenuRowContent, MenuRowLayout, MenuSubmenu,
-    NestedMenuAction, NestedMenuState, PanelSubmenus,
+    PanelSubmenus,
 };
 use iced::{
     Subscription, Task,
@@ -45,10 +45,13 @@ use self::{
     menu_bar_switch::{WindowMenuBarLayout, WindowMenuBarUse},
     top_menu_glyphs::top_menu_glyph,
 };
-use crate::group_menus::{
-    group_menu_state::MenuTopicPresence,
-    menu_node_entries::{
-        PressDismissal, menu_icon_side_px, menu_node_icon_requests, press_dismissal,
+use crate::{
+    group_indicators::{indicator_group_content::GroupEvent, panel_node::NodeKey},
+    group_menus::{
+        group_menu_state::MenuTopicPresence,
+        menu_node_entries::{
+            PressDismissal, menu_icon_side_px, menu_node_icon_requests, press_dismissal,
+        },
     },
 };
 
@@ -59,7 +62,6 @@ pub struct WindowMenuBar {
     focused_window: FocusedWindowIdentity,
     focused_menu_bar: FocusedMenuBar,
     pixmap_handles: PixmapHandles,
-    pub menu_state: NestedMenuState<i32>,
 }
 
 impl Default for WindowMenuBar {
@@ -71,7 +73,6 @@ impl Default for WindowMenuBar {
             focused_window: FocusedWindowIdentity::NoFocusedWindow,
             focused_menu_bar: FocusedMenuBar::NoFocusedWindow,
             pixmap_handles: PixmapHandles::default(),
-            menu_state: NestedMenuState::default(),
         }
     }
 }
@@ -85,12 +86,11 @@ pub enum WindowMenuBarMessage {
     SubmenusPrepared,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum WindowMenuBarInteraction {
     ToggleUse,
     ToggleLayout,
     ItemPressed(i32),
-    Menu(NestedMenuAction<i32>),
 }
 
 #[derive(Debug, Clone)]
@@ -178,7 +178,6 @@ impl WindowMenuBar {
         }
         self.focused_window = focused_window;
         self.focused_menu_bar = FocusedMenuBar::NotExported;
-        self.menu_state.close();
     }
 
     fn top_menus(&self) -> &[MenuNode] {
@@ -274,7 +273,6 @@ impl WindowMenuBar {
                 if self.window_menu_bar_use == WindowMenuBarUse::Disabled {
                     self.registered_menu_bars.clear();
                     self.focused_menu_bar = FocusedMenuBar::NotExported;
-                    self.menu_state.close();
                 }
                 Action::Run(logged_failure_task(
                     "singleton flag: save".to_owned(),
@@ -283,21 +281,13 @@ impl WindowMenuBar {
             }
             WindowMenuBarInteraction::ToggleLayout => {
                 self.window_menu_bar_layout = self.window_menu_bar_layout.toggled();
-                self.menu_state.close();
                 Action::Run(logged_failure_task(
                     "singleton flag: save".to_owned(),
                     sqlite_singleton_flag::save(self.window_menu_bar_layout),
                 ))
             }
-            WindowMenuBarInteraction::Menu(menu_action) => {
-                self.menu_state.perform(menu_action);
-                Action::None
-            }
             WindowMenuBarInteraction::ItemPressed(item_id) => {
                 let dismissal = press_dismissal(self.top_menus(), item_id);
-                if dismissal == PressDismissal::ClosesMenu {
-                    self.menu_state.close();
-                }
                 self.item_activation(item_id, dismissal)
             }
         }
@@ -354,7 +344,7 @@ impl WindowMenuBar {
         config: &Config,
         icon_catalog: &IconCatalog,
         direction: CascadeDirection,
-    ) -> Vec<MenuEntry<'static, i32, WindowMenuBarInteraction>> {
+    ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
         if self.window_menu_bar_use == WindowMenuBarUse::Disabled {
             return Vec::new();
         }
@@ -382,7 +372,10 @@ impl WindowMenuBar {
                 );
                 let child_entries =
                     self.top_menu_children(top_menu, config, icon_catalog, direction);
-                Some(MenuSubmenu::new(top_menu.id, header, child_entries).into())
+                Some(
+                    MenuSubmenu::new(NodeKey::DbusMenuItem(top_menu.id), header, child_entries)
+                        .into(),
+                )
             })
             .collect()
     }

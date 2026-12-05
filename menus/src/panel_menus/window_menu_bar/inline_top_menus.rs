@@ -17,7 +17,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{WindowMenuBar, WindowMenuBarInteraction, menu_bar_switch::WindowMenuBarLayout};
 use crate::{
-    group_indicators::indicator_group_content::GroupEvent,
+    group_indicators::{indicator_group_content::GroupEvent, panel_node::NodeKey},
     group_menus::menu_node_entries::menu_node_entries,
 };
 
@@ -33,7 +33,7 @@ impl WindowMenuBar {
         config: &Config,
         icon_catalog: &IconCatalog,
         direction: CascadeDirection,
-    ) -> Vec<MenuEntry<'static, i32, WindowMenuBarInteraction>> {
+    ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
         menu_node_entries(
             &top_menu.children,
             config,
@@ -41,7 +41,7 @@ impl WindowMenuBar {
                 icon_catalog,
                 pixmap_handles: &self.pixmap_handles,
             },
-            &WindowMenuBarInteraction::ItemPressed,
+            &|item_id| GroupEvent::from(WindowMenuBarInteraction::ItemPressed(item_id)),
             direction,
         )
     }
@@ -53,7 +53,7 @@ impl WindowMenuBar {
         config: &Config,
         icon_catalog: &IconCatalog,
         direction: CascadeDirection,
-    ) -> Vec<MenuEntry<'static, i32, WindowMenuBarInteraction>> {
+    ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
         self.top_menus()
             .iter()
             .filter(|top_menu| top_menu.id == top_menu_id)

@@ -30,7 +30,7 @@ impl<'model> TopicMenuNode<'model> {
             .collect();
         configured_nested_menu(
             menu_entries,
-            &group_menus.inspection.submenus,
+            &group_menus.inspection.cascade,
             messenger.menu_action(),
             config,
             MenuAppearance {

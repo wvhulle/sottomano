@@ -3,7 +3,7 @@ use std::{iter::once, time::Duration};
 use corredo::{
     popovers::{
         CascadeDirection, IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent,
-        MenuRowEmphasis, MenuRowLayout, NestedMenuAction, NestedMenuState, PanelSubmenus,
+        MenuRowEmphasis, MenuRowLayout, PanelSubmenus,
     },
     theming::background_strong_color,
 };
@@ -28,9 +28,12 @@ use sottomano_system_readings::login_session_presence::{
 use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
-use crate::panel_menus::{
-    menu_update::{MenuUpdate, ShellRequest},
-    session_menu::idle_pause_groups::{ResolvedIdleChain, ScheduledAfterIdle},
+use crate::{
+    group_indicators::{indicator_group_content::GroupEvent, panel_node::NodeKey},
+    panel_menus::{
+        menu_update::{MenuUpdate, ShellRequest},
+        session_menu::idle_pause_groups::{ResolvedIdleChain, ScheduledAfterIdle},
+    },
 };
 
 const PRESS_SETTLE_DELAY: Duration = Duration::from_millis(600);
@@ -53,8 +56,8 @@ impl SessionMenuEntry {
         self,
         config: &Config,
         direction: CascadeDirection,
-    ) -> MenuEntry<'view, SessionAction, SessionMessage> {
-        let idle_note = |note: String| -> Element<'view, SessionMessage> {
+    ) -> MenuEntry<'view, NodeKey, GroupEvent> {
+        let idle_note = |note: String| -> Element<'view, GroupEvent> {
             resolved_text_face(&config.theme.font)
                 .text(note)
                 .size(config.theme.font.small_text_size_px)
@@ -86,7 +89,7 @@ impl SessionMenuEntry {
                     ))
                     .value(value),
             )
-            .on_press(SessionMessage::Press(self.action))
+            .on_press(GroupEvent::from(SessionMessage::Press(self.action)))
             .view(
                 MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Absent),
                 menu_metrics(config),
@@ -125,14 +128,12 @@ pub fn session_action_icon(action: SessionAction) -> Phosphor {
 #[derive(Default)]
 pub struct SessionPowerGroup {
     permissions: Permissions,
-    pub menu_state: NestedMenuState<SessionAction>,
 }
 
 #[derive(Debug, Clone)]
 pub enum SessionMessage {
     PermissionsLoaded(Permissions),
     Press(SessionAction),
-    Menu(NestedMenuAction<SessionAction>),
 }
 
 pub enum Action {
@@ -165,10 +166,6 @@ impl SessionPowerGroup {
                 self.permissions = permissions;
                 Action::Run(Task::none())
             }
-            SessionMessage::Menu(action) => {
-                self.menu_state.perform(action);
-                Action::Run(Task::none())
-            }
             SessionMessage::Press(action) => Action::Performed(logged_failure_task(
                 format!("session action {action:?}"),
                 async move {
@@ -185,7 +182,7 @@ impl SessionPowerGroup {
         config: &'view Config,
         idle_chain: ResolvedIdleChain,
         direction: CascadeDirection,
-    ) -> Vec<MenuEntry<'view, SessionAction, SessionMessage>> {
+    ) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>> {
         self.permissions
             .allowed
             .iter()

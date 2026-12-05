@@ -21,7 +21,6 @@ use sottomano_surfaces::{
         hoverable,
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
-    indicator_group_identity::IndicatorGroupIdentity,
     shell_theme::{
         engaged_looks::{glyph_looks, image_opacity, status_glyph},
         menu_row_metrics::menu_metrics,
@@ -103,9 +102,7 @@ pub(crate) fn menu_event(message: GroupMenuMessage) -> GroupEvent {
 }
 
 impl GroupMenuMessenger {
-    pub(crate) fn menu_action(
-        &self,
-    ) -> impl Fn(NestedMenuAction<IndicatorGroupIdentity>) -> GroupEvent + use<> {
+    pub(crate) fn menu_action(&self) -> impl Fn(NestedMenuAction<NodeKey>) -> GroupEvent + use<> {
         let menu = self.topic;
         move |action| menu_event(GroupMenuMessage::Menu { menu, action })
     }

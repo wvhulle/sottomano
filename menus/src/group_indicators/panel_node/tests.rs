@@ -120,7 +120,7 @@ fn a_group_opens_while_its_submenu_is_open() {
     );
     group_menus.inspection.perform(
         GroupMenuTopic::Gaming,
-        NestedMenuAction::Opened(vec![gamepad.clone()]),
+        NestedMenuAction::Opened(vec![NodeKey::Group(gamepad.clone())]),
     );
     assert_eq!(
         group_menus.opening(&NodeKey::Group(gamepad)),

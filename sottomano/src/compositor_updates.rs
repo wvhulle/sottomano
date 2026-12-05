@@ -8,6 +8,7 @@ use sottomano_compositors::compositor_connection::{
 };
 use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    group_menus::group_menu_state::GroupMenuTopic,
     panel_menus::{
         agenda_menu::menu_routing::{AgendaMenuInteraction, AgendaMenuMessage},
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
@@ -100,6 +101,9 @@ impl DesktopShell {
         tasks.push(self.refocus_session());
         if focus_changed {
             self.panel_contents.collapse_when_auto_collapsing();
+            self.panel_contents
+                .group_menus
+                .close_cascade_of(GroupMenuTopic::WindowMenuBar);
         }
         self.panel_contents
             .window_menu_bar

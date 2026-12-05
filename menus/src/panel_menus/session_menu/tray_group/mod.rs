@@ -1,4 +1,4 @@
-use corredo::popovers::{CascadeDirection, MenuEntry, NestedMenuAction, NestedMenuState};
+use corredo::popovers::{CascadeDirection, MenuEntry};
 use iced::Task;
 use sottomano_surfaces::{
     background_runtime::{
@@ -31,7 +31,8 @@ use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        indicator_group_content::{GroupEvent, IndicatorGroupContent, IndicatorListing},
+        panel_node::NodeKey,
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::menu_node_entries::{
@@ -57,7 +58,6 @@ pub struct TrayGroup {
     items: SubscribedSnapshot<Vec<TrayItem>>,
     pixmap_handles: PixmapHandles,
     host: TrayHostConnection,
-    pub menu_state: NestedMenuState<i32>,
 }
 
 #[derive(Debug, Clone)]
@@ -78,7 +78,6 @@ pub enum TrayMessage {
         menu_path: String,
         id: i32,
     },
-    Menu(NestedMenuAction<i32>),
 }
 
 pub enum Action {
@@ -190,9 +189,6 @@ impl TrayGroup {
                     .map_or(PressDismissal::ClosesMenu, |item| {
                         press_dismissal(&item.menu, id)
                     });
-                if dismissal == PressDismissal::ClosesMenu {
-                    self.menu_state.close();
-                }
                 Action::MenuItemActivated {
                     command: TrayCommand::MenuClick {
                         address,
@@ -201,10 +197,6 @@ impl TrayGroup {
                     },
                     dismissal,
                 }
-            }
-            TrayMessage::Menu(action) => {
-                self.menu_state.perform(action);
-                Action::None
             }
         }
     }
@@ -233,7 +225,7 @@ impl TrayGroup {
         config: &Config,
         icon_catalog: &IconCatalog,
         direction: CascadeDirection,
-    ) -> Vec<MenuEntry<'static, i32, TrayMessage>> {
+    ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
         let Some(item) = self
             .items
             .get()
@@ -247,10 +239,12 @@ impl TrayGroup {
             return Vec::new();
         };
         let item_address = item.address.clone();
-        let on_activate = move |id| TrayMessage::MenuItemClicked {
-            address: item_address.clone(),
-            menu_path: menu_path.clone(),
-            id,
+        let on_activate = move |id| {
+            GroupEvent::from(TrayMessage::MenuItemClicked {
+                address: item_address.clone(),
+                menu_path: menu_path.clone(),
+                id,
+            })
         };
         menu_node_entries(
             &item.menu,

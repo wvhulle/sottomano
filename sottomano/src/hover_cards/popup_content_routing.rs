@@ -1,20 +1,17 @@
 use corredo::popovers::{
-    CascadeDirection, CascadeOrientation, MenuEntry, NestedMenuAction, NestedMenuState,
-    NestedMenuSurfaces, PopupGrowth,
+    CascadeDirection, CascadeOrientation, MenuEntry, NestedMenuSurfaces, PopupGrowth,
 };
 use iced::Element;
 use sottomano_menus::{
-    group_indicators::indicator_group_content::GroupEvent,
+    group_indicators::{
+        indicator_group_content::GroupEvent,
+        indicator_group_interaction::IndicatorGroupInteraction, panel_node::NodeKey,
+    },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
-        group_menu_state::{GroupMenuTopic, MenuTopicPresence},
+        group_menu_state::{GroupMenuMessage, GroupMenuTopic, MenuTopicPresence},
         group_menu_view::InspectionCard,
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
-    },
-    panel_menus::{
-        app_launcher_menu::AppLauncherMessage, session_menu::tray_group::TrayMessage,
-        session_power_menu::session_power_group::SessionMessage,
-        window_menu_bar::WindowMenuBarInteraction,
     },
 };
 use sottomano_surfaces::{
@@ -107,8 +104,7 @@ impl DesktopShell {
                 groups
                     .window_menu_bar
                     .menu_entries(&self.config, &self.icon_catalog, direction),
-                &groups.window_menu_bar.menu_state,
-                WindowMenuBarInteraction::Menu,
+                GroupMenuTopic::WindowMenuBar,
             ),
             HoverTarget::WindowTopMenu(top_menu_id) => self.cascading_menu(
                 groups.window_menu_bar.top_menu_entries(
@@ -117,8 +113,7 @@ impl DesktopShell {
                     &self.icon_catalog,
                     direction,
                 ),
-                &groups.window_menu_bar.menu_state,
-                WindowMenuBarInteraction::Menu,
+                GroupMenuTopic::WindowMenuBar,
             ),
             HoverTarget::GroupMenu(GroupMenuTopic::Applications) => {
                 let app_card_view = |sections: Vec<Section>| {
@@ -134,8 +129,7 @@ impl DesktopShell {
                         &app_card_view,
                         direction,
                     ),
-                    &groups.app_launcher_menu.menu_state,
-                    |menu_action| GroupEvent::from(AppLauncherMessage::Menu(menu_action)),
+                    GroupMenuTopic::Applications,
                 )
             }
             HoverTarget::GroupMenu(GroupMenuTopic::SessionPower) => self.cascading_menu(
@@ -148,12 +142,7 @@ impl DesktopShell {
                         groups.panel_menus.session.idle_pause_groups.idle_chain(),
                         direction,
                     ),
-                &groups
-                    .panel_menus
-                    .session_power
-                    .session_power_group
-                    .menu_state,
-                SessionMessage::Menu,
+                GroupMenuTopic::SessionPower,
             ),
             HoverTarget::GroupMenu(topic) => self.group_menu_surfaces(*topic),
             HoverTarget::Indicator(indicator_key)
@@ -167,33 +156,30 @@ impl DesktopShell {
                         &self.icon_catalog,
                         direction,
                     ),
-                    &groups.panel_menus.session.tray_group.menu_state,
-                    TrayMessage::Menu,
+                    GroupMenuTopic::Session,
                 )
             }
             _ => None,
         }
     }
 
-    fn cascading_menu<'view, SubmenuKey, Message>(
-        &self,
-        entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
-        menu_state: &NestedMenuState<SubmenuKey>,
-        on_action: impl Fn(NestedMenuAction<SubmenuKey>) -> Message + 'view,
-    ) -> Option<NestedMenuSurfaces<'view, ShellInteraction>>
-    where
-        SubmenuKey: Clone + PartialEq + 'view,
-        Message: Clone + 'view,
-        GroupEvent: From<Message>,
-    {
+    fn cascading_menu<'view>(
+        &'view self,
+        entries: Vec<MenuEntry<'view, NodeKey, GroupEvent>>,
+        menu: GroupMenuTopic,
+    ) -> Option<NestedMenuSurfaces<'view, ShellInteraction>> {
         configured_nested_menu(
             entries,
-            menu_state,
-            on_action,
+            &self.panel_contents.group_menus.inspection.cascade,
+            move |action| {
+                GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(
+                    GroupMenuMessage::Menu { menu, action },
+                ))
+            },
             &self.config,
             self.menu_appearance(),
         )
-        .map(|surfaces| surfaces.map(|message| ShellInteraction::from(GroupEvent::from(message))))
+        .map(|surfaces| surfaces.map(ShellInteraction::from))
     }
 
     pub(crate) fn menu_appearance(&self) -> MenuAppearance {

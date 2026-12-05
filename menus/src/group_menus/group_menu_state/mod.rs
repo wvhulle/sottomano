@@ -23,7 +23,7 @@ use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, IndicatorPinning},
         indicator_group_content::{GroupExpansions, IndicatorGroupExpansionMessage},
-        panel_node::{NodeKey, NodeOpening},
+        panel_node::NodeKey,
     },
     group_menus::{
         group_menu_inspection::GroupMenuInspection,
@@ -37,6 +37,7 @@ use crate::{
 };
 
 mod family_topics;
+mod node_opening;
 
 pub use family_topics::stored_family_topic;
 
@@ -80,7 +81,7 @@ pub enum GroupMenuMessage {
     PinSaved(Result<(), Arc<StoreError>>),
     Menu {
         menu: GroupMenuTopic,
-        action: NestedMenuAction<IndicatorGroupIdentity>,
+        action: NestedMenuAction<NodeKey>,
     },
     InspectRow {
         menu: GroupMenuTopic,
@@ -259,71 +260,6 @@ impl GroupMenuState {
     }
 
     #[must_use]
-    pub fn panel_items_in(&self, topic: GroupMenuTopic) -> PanelItems {
-        let holds_topic = |stored_family: &str| stored_family_topic(stored_family) == Some(topic);
-        let mut panel_pins = self.pinned.iter().chain(&self.panel_raises);
-        if panel_pins.any(|pin| {
-            let (StoredGroupMenuPin::Group { group_family, .. }
-            | StoredGroupMenuPin::Item { group_family, .. }) = pin;
-            holds_topic(group_family)
-        }) {
-            PanelItems::Present
-        } else {
-            PanelItems::Absent
-        }
-    }
-
-    #[must_use]
-    pub fn panel_items_of(&self, group: &IndicatorGroupIdentity) -> PanelItems {
-        let stored_family = <&'static str>::from(group.family);
-        let stored_instance = StoredGroupInstance::from(&group.instance);
-        let mut panel_pins = self.pinned.iter().chain(&self.panel_raises);
-        if panel_pins.any(|pin| {
-            let (StoredGroupMenuPin::Group {
-                group_family,
-                group_instance,
-            }
-            | StoredGroupMenuPin::Item {
-                group_family,
-                group_instance,
-                ..
-            }) = pin;
-            group_family == stored_family && *group_instance == stored_instance
-        }) {
-            PanelItems::Present
-        } else {
-            PanelItems::Absent
-        }
-    }
-
-    #[must_use]
-    pub fn opening(&self, node: &NodeKey) -> NodeOpening {
-        let ShownMenu::Open(shown_topic) = self.shown_menu else {
-            return match node {
-                NodeKey::Panel => NodeOpening::Opened,
-                NodeKey::Menu(_) | NodeKey::Group(_) | NodeKey::Row(_) | NodeKey::Card(_) => {
-                    NodeOpening::Closed
-                }
-            };
-        };
-        match node {
-            NodeKey::Panel => NodeOpening::Opened,
-            NodeKey::Menu(topic) if *topic == shown_topic => NodeOpening::Opened,
-            NodeKey::Group(group) if self.inspection.open_groups(shown_topic).contains(group) => {
-                NodeOpening::Opened
-            }
-            NodeKey::Row(indicator)
-                if self.inspection.inspected_indicator(shown_topic) == Some(indicator) =>
-            {
-                NodeOpening::Opened
-            }
-            NodeKey::Menu(_) | NodeKey::Group(_) | NodeKey::Row(_) | NodeKey::Card(_) => {
-                NodeOpening::Closed
-            }
-        }
-    }
-
-    #[must_use]
     pub fn topic_presence(&self, topic: GroupMenuTopic) -> MenuTopicPresence {
         if self
             .recently_open_menus
@@ -334,6 +270,10 @@ impl GroupMenuState {
         } else {
             MenuTopicPresence::Closed
         }
+    }
+
+    pub fn close_cascade_of(&mut self, menu: GroupMenuTopic) {
+        self.inspection.close_topic(menu);
     }
 
     pub fn collapse_groups(&mut self) {

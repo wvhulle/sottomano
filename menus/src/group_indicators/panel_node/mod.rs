@@ -11,7 +11,7 @@ use sottomano_toml_config::{screen_edges::Position, severity::Severity};
 use crate::{
     group_indicators::indicator_group_content::{GroupEvent, GroupToastRequests},
     group_menus::group_menu_state::{GroupMenuPin, GroupMenuState, GroupMenuTopic},
-    panel_menus::menu_routing::PanelMenusMessage,
+    panel_menus::{app_launcher_menu::AppLauncherSubmenu, menu_routing::PanelMenusMessage},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +21,8 @@ pub enum NodeKey {
     Group(IndicatorGroupIdentity),
     Row(IndicatorKey),
     Card(IndicatorKey),
+    DbusMenuItem(i32),
+    LauncherSubmenu(AppLauncherSubmenu),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,12 +1,14 @@
 use corredo::popovers::CascadeOrientation;
 use iced::Element;
 use sottomano_menus::{
-    group_indicators::indicator_group_content::GroupEvent,
+    group_indicators::{
+        indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+    },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
+        group_menu_state::{GroupMenuMessage, GroupMenuTopic},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
-    panel_menus::window_menu_bar::WindowMenuBarInteraction,
 };
 use sottomano_surfaces::hover_cards::hover_card_surfaces::CascadingMenu;
 
@@ -55,8 +57,15 @@ impl ShowcaseState {
                 &menu_bar.icon_catalog,
                 orientation.direction,
             ),
-            &menu_bar.group.menu_state,
-            WindowMenuBarInteraction::Menu,
+            &self.group_menus.inspection.cascade,
+            |action| {
+                GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(
+                    GroupMenuMessage::Menu {
+                        menu: GroupMenuTopic::WindowMenuBar,
+                        action,
+                    },
+                ))
+            },
             &self.config,
             MenuAppearance {
                 submenus: self.appearance.menus,
@@ -65,7 +74,7 @@ impl ShowcaseState {
                 orientation,
             },
         )?
-        .map(|interaction| ShowcaseInteraction::from(GroupEvent::from(interaction)));
+        .map(ShowcaseInteraction::from);
         Some(CascadingMenu {
             primary: surfaces.primary,
             satellites: surfaces.satellites,

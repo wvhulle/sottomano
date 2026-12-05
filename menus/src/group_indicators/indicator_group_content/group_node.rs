@@ -130,7 +130,7 @@ impl<'model> GroupNode<'model> {
         self,
         direction: CascadeDirection,
         clock: Clock,
-    ) -> MenuEntry<'model, IndicatorGroupIdentity, GroupEvent> {
+    ) -> MenuEntry<'model, NodeKey, GroupEvent> {
         let opening = self.opening(self.group_menus);
         let rows = match opening {
             NodeOpening::Opened => self.children(),
@@ -159,15 +159,17 @@ impl<'model> GroupNode<'model> {
         ))
         .view(header_layout, menu_metrics(config));
         match opening {
-            NodeOpening::Closed => MenuSubmenu::unopened(group_identity, header).into(),
+            NodeOpening::Closed => {
+                MenuSubmenu::unopened(NodeKey::Group(group_identity), header).into()
+            }
             NodeOpening::Opened => {
                 let row_layout =
                     MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Absent);
-                let entries: Vec<MenuEntry<'model, IndicatorGroupIdentity, GroupEvent>> = rows
+                let entries: Vec<MenuEntry<'model, NodeKey, GroupEvent>> = rows
                     .into_iter()
                     .map(|row| row.menu_item(row_layout, clock).into())
                     .collect();
-                MenuSubmenu::new(group_identity, header, entries).into()
+                MenuSubmenu::new(NodeKey::Group(group_identity), header, entries).into()
             }
         }
     }

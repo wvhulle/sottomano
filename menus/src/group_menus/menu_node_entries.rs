@@ -22,6 +22,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
+use crate::group_indicators::panel_node::NodeKey;
+
 fn menu_row_icon<Message: 'static>(
     icon_sources: DrawableIconSources<'_>,
     menu_item_icon: &MenuItemIcon,
@@ -99,7 +101,7 @@ pub fn menu_node_entries<Message: Clone + 'static>(
     icon_sources: DrawableIconSources<'_>,
     on_activate: &dyn Fn(i32) -> Message,
     direction: CascadeDirection,
-) -> Vec<MenuEntry<'static, i32, Message>> {
+) -> Vec<MenuEntry<'static, NodeKey, Message>> {
     let contents: Vec<_> = nodes
         .iter()
         .map(|node| node_row_content(node, config, icon_sources))
@@ -121,7 +123,7 @@ pub fn menu_node_entries<Message: Clone + 'static>(
         .map(|(node, content)| match node.kind {
             MenuKind::Separator => MenuEntry::Divider,
             MenuKind::Submenu => MenuSubmenu::new(
-                node.id,
+                NodeKey::DbusMenuItem(node.id),
                 MenuRow::new(content).view(row_layout, metrics),
                 menu_node_entries(&node.children, config, icon_sources, on_activate, direction),
             )

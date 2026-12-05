@@ -113,18 +113,25 @@ impl DesktopShell {
     }
 
     pub(crate) fn update_group_menus(&mut self, message: GroupMenuMessage) -> Task<Message> {
-        let expanded_before = self
-            .panel_contents
-            .group_menus
-            .expansions
-            .expanded()
-            .clone();
+        let group_menus = &self.panel_contents.group_menus;
+        let expanded_before = group_menus.expansions.expanded().clone();
+        let cascade_before = group_menus.inspection.cascade.open_submenus.clone();
         let task = self
             .panel_contents
             .group_menus
             .update(message)
             .map(Message::GroupMenuState);
         self.panel_contents.close_collapsed_groups(&expanded_before);
+        if self
+            .panel_contents
+            .group_menus
+            .inspection
+            .cascade
+            .open_submenus
+            != cascade_before
+        {
+            self.panel_contents.app_launcher_menu.forget_inspected_app();
+        }
         task
     }
 }

@@ -216,20 +216,7 @@ impl DesktopShell {
                 .panel_contents
                 .group_menus
                 .update(GroupMenuMessage::Closed);
-            self.panel_contents
-                .panel_menus
-                .session
-                .tray_group
-                .menu_state
-                .close();
-            self.panel_contents
-                .panel_menus
-                .session_power
-                .session_power_group
-                .menu_state
-                .close();
-            self.panel_contents.window_menu_bar.menu_state.close();
-            self.panel_contents.app_launcher_menu.close_menu();
+            self.panel_contents.app_launcher_menu.forget_inspected_app();
         }
         let hover_indicators = if self.hovered_indicator_target() == hovered_before {
             Task::none()

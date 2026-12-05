@@ -26,7 +26,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{AppLauncherMenu, AppLauncherMessage, AppLauncherSubmenu, InspectedApp};
-use crate::group_indicators::indicator_group_content::GroupEvent;
+use crate::group_indicators::{indicator_group_content::GroupEvent, panel_node::NodeKey};
 
 const fn category_glyph(category: AppCategory) -> Phosphor {
     match category {
@@ -69,7 +69,7 @@ impl AppLauncherMenu {
         config: &Config,
         card_view: &dyn Fn(Vec<Section>) -> Option<Element<'view, GroupEvent>>,
         row_layout: MenuRowLayout,
-    ) -> MenuEntry<'view, AppLauncherSubmenu, GroupEvent> {
+    ) -> MenuEntry<'view, NodeKey, GroupEvent> {
         let icon_size_px = config.theme.font.icon_size_px;
         let content = MenuRowContent::new(app.name.clone());
         let content = match icon_catalog.drawable_icon(&app_icon_request(&app.app_id)) {
@@ -150,7 +150,7 @@ impl AppLauncherMenu {
         output: &str,
         card_view: &dyn Fn(Vec<Section>) -> Option<Element<'view, GroupEvent>>,
         direction: CascadeDirection,
-    ) -> Vec<MenuEntry<'view, AppLauncherSubmenu, GroupEvent>> {
+    ) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>> {
         let frequent_layout =
             Self::app_rows_layout(self.frequent_apps_on(output), icon_catalog, direction);
         let frequent_entries: Vec<_> = self
@@ -159,7 +159,7 @@ impl AppLauncherMenu {
             .collect();
         let frequent_submenu = (!frequent_entries.is_empty()).then(|| {
             MenuSubmenu::new(
-                AppLauncherSubmenu::Frequent,
+                NodeKey::LauncherSubmenu(AppLauncherSubmenu::Frequent),
                 Self::submenu_header(
                     self.frequent_scope(output).submenu_title(),
                     Phosphor::ClockCounterClockwise(Weight::Regular),
@@ -178,7 +178,7 @@ impl AppLauncherMenu {
                 let category_layout =
                     Self::app_rows_layout(&group.shown_apps, icon_catalog, direction);
                 MenuSubmenu::new(
-                    AppLauncherSubmenu::Category(group.category),
+                    NodeKey::LauncherSubmenu(AppLauncherSubmenu::Category(group.category)),
                     Self::submenu_header(
                         group.category.title(),
                         category_glyph(group.category),
