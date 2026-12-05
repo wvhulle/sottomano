@@ -131,7 +131,7 @@ impl<'model> RowNode<'model> {
                 ..
             }) => vec![
                 IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
-                    .view(icon_size_px, emphasis.secondary_glyph_color()),
+                    .view(icon_size_px, emphasis.text_color()),
             ],
             IndicatorPin::Unpinned(entry) => {
                 vec![pin_toggle(

@@ -58,7 +58,7 @@ pub(crate) fn pin_toggle<'view>(
         glyph_button(
             Phosphor::PushPin(pin_weight),
             icon_size_px,
-            emphasis.secondary_glyph_color(),
+            emphasis.text_color(),
             menu_event(GroupMenuMessage::TogglePin {
                 entry: entry.clone(),
             }),
