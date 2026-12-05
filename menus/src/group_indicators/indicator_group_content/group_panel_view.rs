@@ -53,8 +53,6 @@ impl<'view> IndicatorGroupContent<'view> {
         {
             return self.nothing_listed_handle(config, panel_position);
         }
-        let group_alert_severity = listing.highest_alert_severity();
-        let listing = listing.map_indicators(GroupIndicator::alert_raised);
         let IndicatorGroupContent {
             group_identity,
             expansion,
@@ -64,7 +62,6 @@ impl<'view> IndicatorGroupContent<'view> {
             panel_pin,
             ..
         } = self;
-        let headline_indicator = headline_indicator.raised_to(group_alert_severity);
         let handle_target = handle_hover_target(panel_pin, &group_identity);
         let expansion_event = move |message| GroupEvent::Interaction(on_expansion(message));
         let toggle = expansion_event(IndicatorGroupExpansionMessage::Toggle);

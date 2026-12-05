@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupIdentity,
     shell_theme::{menu_row_metrics::menu_metrics, shell_layer_appearance::LayerAppearance},
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use super::{GroupEvent, IndicatorGroupContent, IndicatorListing};
 use crate::{
@@ -131,10 +131,6 @@ impl<'model> GroupNode<'model> {
             NodeOpening::Opened => self.children(),
             NodeOpening::Closed => Vec::new(),
         };
-        let rows_severity = rows
-            .iter()
-            .map(|row| row.indicator().alert_severity())
-            .fold(Severity::Normal, Ord::max);
         let header_emphasis = match opening {
             NodeOpening::Opened => MenuRowEmphasis::Selected,
             NodeOpening::Closed => MenuRowEmphasis::Plain,
@@ -150,7 +146,7 @@ impl<'model> GroupNode<'model> {
         } = self.content;
         let header = MenuRow::new(group_header(
             &group_title,
-            &headline_indicator.raised_to(rows_severity),
+            &headline_indicator,
             &group_identity,
             config,
             clock,

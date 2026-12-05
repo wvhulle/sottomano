@@ -142,25 +142,6 @@ impl<'view> GroupIndicator<'view> {
             .fold(Severity::Normal, Ord::max)
     }
 
-    #[must_use]
-    pub(crate) fn raised_to(self, alert_severity: Severity) -> Self {
-        let shown_status_look = self.face.status_look;
-        if alert_severity > shown_status_look.severity {
-            self.with_status_look(StatusLook {
-                severity: alert_severity,
-                ..shown_status_look
-            })
-        } else {
-            self
-        }
-    }
-
-    #[must_use]
-    pub(crate) fn alert_raised(self) -> Self {
-        let alert_severity = self.alert_severity();
-        self.raised_to(alert_severity)
-    }
-
     pub(crate) fn alert_promotion(&self, promotion_severity: Severity) -> AlertPromotion {
         match self.alert_severity() {
             alert_severity @ (Severity::Warning | Severity::Critical)

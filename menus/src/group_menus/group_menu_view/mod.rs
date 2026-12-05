@@ -36,9 +36,7 @@ use crate::{
         group_indicator::{GroupIndicator, RowHoverCard},
         indicator_group_content::{GroupEvent, GroupNode, IndicatorGroupContent},
         indicator_group_interaction::IndicatorGroupInteraction,
-        panel_node::{
-            NodeAlerts, NodeKey, NodePlacement, PanelNode, live_alerts, row_node::RowNode,
-        },
+        panel_node::{NodeAlerts, NodeKey, NodePlacement, PanelNode, row_node::RowNode},
     },
     group_menus::group_menu_state::{
         GroupMenuMessage, GroupMenuState, GroupMenuTopic, OpenGroupMenu, PanelItems,
@@ -249,7 +247,7 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     fn handle_view(self, panel_position: Position, clock: Clock) -> Element<'model, GroupEvent> {
-        let highest_alert_severity = live_alerts(&self, self.group_menus, clock).severity;
+        let highest_alert_severity = self.alerts(clock).severity;
         let icon_size = self.config.theme.font.icon_size_px;
         let topic = self.topic;
         let handle_badge = self.handle_badge;
