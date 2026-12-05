@@ -15,7 +15,7 @@ use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
 use crate::{
     group_indicators::indicator_group_content::{GroupEvent, GroupToastRequests},
-    group_menus::group_menu_state::{GroupMenuPin, GroupMenuState},
+    group_menus::group_menu_state::GroupMenuState,
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
@@ -112,7 +112,6 @@ pub fn live_alerts<'model, Node: PanelNode<'model>>(
 pub struct NodeAlerts {
     pub severity: Severity,
     pub toasts: GroupToastRequests,
-    pub panel_raises: Vec<GroupMenuPin>,
 }
 
 impl Default for NodeAlerts {
@@ -120,7 +119,6 @@ impl Default for NodeAlerts {
         Self {
             severity: Severity::Normal,
             toasts: GroupToastRequests::default(),
-            panel_raises: Vec::new(),
         }
     }
 }
@@ -136,7 +134,6 @@ impl FromIterator<NodeAlerts> for NodeAlerts {
                     .ongoing_toasts
                     .extend(child.toasts.ongoing_toasts);
                 collected.toasts.changes.extend(child.toasts.changes);
-                collected.panel_raises.extend(child.panel_raises);
                 collected
             })
     }

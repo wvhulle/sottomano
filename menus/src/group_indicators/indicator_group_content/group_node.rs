@@ -25,9 +25,7 @@ use crate::{
         },
     },
     group_menus::{
-        group_menu_state::{
-            AlertPromotion, GroupMenuPin, GroupMenuState, GroupMenuTopic, PanelItems,
-        },
+        group_menu_state::{GroupMenuPin, GroupMenuState, GroupMenuTopic, PanelItems},
         menu_rows::group_menu_entries::group_header,
     },
     panel_menus::menu_routing::PanelMenusMessage,
@@ -71,7 +69,6 @@ impl<'model> GroupNode<'model> {
         self.group_menus.panel_pin(
             self.topic,
             GroupMenuPin::Group(self.content.group_identity.clone()),
-            AlertPromotion::Unpromoted,
         )
     }
 

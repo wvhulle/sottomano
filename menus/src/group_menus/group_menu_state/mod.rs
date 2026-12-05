@@ -17,7 +17,6 @@ use sottomano_surfaces::{
     shell_theme::shell_layer_appearance::ShellLayer,
 };
 use sottomano_system_readings::sqlite_state_store::StoreError;
-use sottomano_toml_config::severity::Severity;
 
 use crate::{
     group_indicators::{
@@ -57,12 +56,6 @@ fn stored_menu_pin(pin: GroupMenuPin) -> StoredGroupMenuPin {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AlertPromotion {
-    Promoted,
-    Unpromoted,
-}
-
 pub(crate) enum IndicatorPin {
     Unpinnable,
     Unpinned(GroupMenuPin),
@@ -73,9 +66,6 @@ pub(crate) enum IndicatorPin {
 pub enum GroupMenuMessage {
     PinsLoaded(BTreeSet<StoredGroupMenuPin>),
     TogglePin {
-        entry: GroupMenuPin,
-    },
-    DismissAlertPin {
         entry: GroupMenuPin,
     },
     PinSaved(Result<(), Arc<StoreError>>),
@@ -145,8 +135,6 @@ pub struct GroupMenuState {
     recently_open_menus: Vec<RecentlyOpenMenu>,
     shown_menu: ShownMenu,
     hovered: HoveredNode,
-    panel_raises: BTreeSet<StoredGroupMenuPin>,
-    dismissed_alert_pins: BTreeSet<StoredGroupMenuPin>,
 }
 
 impl Default for GroupMenuState {
@@ -161,8 +149,6 @@ impl Default for GroupMenuState {
             recently_open_menus: Vec::new(),
             shown_menu: ShownMenu::Closed,
             hovered: HoveredNode::Nothing,
-            panel_raises: BTreeSet::new(),
-            dismissed_alert_pins: BTreeSet::new(),
         }
     }
 }
@@ -184,26 +170,14 @@ impl GroupMenuState {
     }
 
     #[must_use]
-    pub fn panel_pin(
-        &self,
-        menu: GroupMenuTopic,
-        entry: GroupMenuPin,
-        alert_promotion: AlertPromotion,
-    ) -> PanelPinOrigin {
-        let stored_pin = stored_menu_pin(entry.clone());
-        let duration = if self.pinned.contains(&stored_pin) {
-            PanelPinDuration::Permanent
-        } else if alert_promotion == AlertPromotion::Promoted
-            && !self.dismissed_alert_pins.contains(&stored_pin)
-        {
-            PanelPinDuration::UntilAlertEnds
-        } else {
+    pub fn panel_pin(&self, menu: GroupMenuTopic, entry: GroupMenuPin) -> PanelPinOrigin {
+        if !self.pinned.contains(&stored_menu_pin(entry.clone())) {
             return PanelPinOrigin::Unpinned;
-        };
+        }
         PanelPinOrigin::Pinned(Box::new(PanelPin {
             menu,
             entry,
-            duration,
+            duration: PanelPinDuration::Permanent,
         }))
     }
 
@@ -212,7 +186,6 @@ impl GroupMenuState {
         menu: GroupMenuTopic,
         group: &IndicatorGroupIdentity,
         indicator: &GroupIndicator<'_>,
-        promotion_severity: Severity,
     ) -> IndicatorPin {
         let Some(entry) = indicator.menu_pin(group) else {
             return IndicatorPin::Unpinnable;
@@ -224,26 +197,10 @@ impl GroupMenuState {
                 duration: PanelPinDuration::ForcedByConfig { setting_path },
             });
         }
-        match self.panel_pin(
-            menu,
-            entry.clone(),
-            indicator.alert_promotion(promotion_severity),
-        ) {
+        match self.panel_pin(menu, entry.clone()) {
             PanelPinOrigin::Pinned(pin) => IndicatorPin::Pinned(*pin),
             PanelPinOrigin::Unpinned => IndicatorPin::Unpinned(entry),
         }
-    }
-
-    pub fn track_raises_and_open_menu(
-        &mut self,
-        open_menu: Option<OpenGroupMenu>,
-        panel_raises: Vec<GroupMenuPin>,
-        now: Instant,
-    ) {
-        self.panel_raises = panel_raises.into_iter().map(stored_menu_pin).collect();
-        self.dismissed_alert_pins
-            .retain(|dismissed_pin| self.panel_raises.contains(dismissed_pin));
-        self.track_open_menu(open_menu, now);
     }
 
     pub fn track_open_menu(&mut self, open_menu: Option<OpenGroupMenu>, now: Instant) {
@@ -314,10 +271,6 @@ impl GroupMenuState {
                 Task::perform(sqlite_panel_pins::save(pin, pin_change), |store_outcome| {
                     GroupMenuMessage::PinSaved(store_outcome.map_err(Arc::new))
                 })
-            }
-            GroupMenuMessage::DismissAlertPin { entry } => {
-                self.dismissed_alert_pins.insert(stored_menu_pin(entry));
-                Task::none()
             }
             GroupMenuMessage::PinSaved(store_outcome) => {
                 if let Err(store_error) = store_outcome {

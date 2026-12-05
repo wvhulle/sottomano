@@ -80,7 +80,6 @@ impl ShowcaseState {
         } = panel_pin;
         let release = match duration {
             PanelPinDuration::Permanent => GroupMenuMessage::TogglePin { entry },
-            PanelPinDuration::UntilAlertEnds => GroupMenuMessage::DismissAlertPin { entry },
             PanelPinDuration::ForcedByConfig { .. } => return Task::none(),
         };
         self.dismiss_tooltip();

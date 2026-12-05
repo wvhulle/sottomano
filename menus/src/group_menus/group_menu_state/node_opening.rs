@@ -13,7 +13,7 @@ impl GroupMenuState {
     #[must_use]
     pub fn panel_items_in(&self, topic: GroupMenuTopic) -> PanelItems {
         let holds_topic = |stored_family: &str| stored_family_topic(stored_family) == Some(topic);
-        let mut panel_pins = self.pinned.iter().chain(&self.panel_raises);
+        let mut panel_pins = self.pinned.iter();
         if panel_pins.any(|pin| {
             let (StoredGroupMenuPin::Group { group_family, .. }
             | StoredGroupMenuPin::Item { group_family, .. }) = pin;
@@ -29,7 +29,7 @@ impl GroupMenuState {
     pub fn panel_items_of(&self, group: &IndicatorGroupIdentity) -> PanelItems {
         let stored_family = <&'static str>::from(group.family);
         let stored_instance = StoredGroupInstance::from(&group.instance);
-        let mut panel_pins = self.pinned.iter().chain(&self.panel_raises);
+        let mut panel_pins = self.pinned.iter();
         if panel_pins.any(|pin| {
             let (StoredGroupMenuPin::Group {
                 group_family,

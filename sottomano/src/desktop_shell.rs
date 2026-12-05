@@ -247,14 +247,11 @@ impl DesktopShell {
     fn rescan_group_alerts(&mut self, open_menu: Option<OpenGroupMenu>) -> Task<Message> {
         let NodeAlerts {
             toasts: toast_requests,
-            panel_raises,
             ..
         } = self.scan_group_alerts();
-        self.panel_contents.group_menus.track_raises_and_open_menu(
-            open_menu,
-            panel_raises,
-            self.clock.instant,
-        );
+        self.panel_contents
+            .group_menus
+            .track_open_menu(open_menu, self.clock.instant);
         self.notifications
             .show_widget_toasts(
                 toast_requests,

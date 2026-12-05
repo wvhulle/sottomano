@@ -129,7 +129,6 @@ impl IndicatorAlert {
                 locale,
                 clock,
             ),
-            panel_raises: Vec::new(),
         }
     }
 }

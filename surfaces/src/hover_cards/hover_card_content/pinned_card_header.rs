@@ -64,10 +64,6 @@ impl HoverCardContent<'_> {
             PanelPinDuration::Permanent => {
                 (Phosphor::PushPin(Weight::Fill), "unpin from the panel")
             }
-            PanelPinDuration::UntilAlertEnds => (
-                Phosphor::PushPinSlash(Weight::Regular),
-                "temporarily pinned while alerting: dismiss until it alerts again",
-            ),
             PanelPinDuration::ForcedByConfig { setting_path } => {
                 return self.forced_pin_row(setting_path);
             }

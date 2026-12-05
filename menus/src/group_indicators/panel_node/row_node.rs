@@ -31,8 +31,8 @@ use crate::{
     },
     group_menus::{
         group_menu_state::{
-            AlertPromotion, GroupMenuMessage, GroupMenuPin, GroupMenuState, GroupMenuTopic,
-            IndicatorPin, PanelPin, PanelPinDuration,
+            GroupMenuMessage, GroupMenuPin, GroupMenuState, GroupMenuTopic, IndicatorPin, PanelPin,
+            PanelPinDuration,
         },
         group_menu_view::menu_event,
     },
@@ -62,12 +62,8 @@ impl<'model> RowNode<'model> {
     }
 
     fn indicator_pin(&self) -> IndicatorPin {
-        self.group_menus.indicator_pin(
-            self.topic,
-            &self.group,
-            &self.indicator,
-            self.config.group_menus.alert_promotion_severity,
-        )
+        self.group_menus
+            .indicator_pin(self.topic, &self.group, &self.indicator)
     }
 
     pub(crate) fn pinned_view(
@@ -151,12 +147,7 @@ impl<'model> RowNode<'model> {
                 IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
                     .view(icon_size_px, emphasis.text_color()),
             ],
-            IndicatorPin::Unpinned(entry)
-            | IndicatorPin::Pinned(PanelPin {
-                entry,
-                duration: PanelPinDuration::UntilAlertEnds,
-                ..
-            }) => vec![pin_button(
+            IndicatorPin::Unpinned(entry) => vec![pin_button(
                 entry,
                 Weight::Regular,
                 emphasis.secondary_glyph_color(),
@@ -210,11 +201,6 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
     }
 
     fn alerts(&self, clock: Clock) -> NodeAlerts {
-        let promotion_severity = self.config.group_menus.alert_promotion_severity;
-        let panel_raises = match self.indicator.alert_promotion(promotion_severity) {
-            AlertPromotion::Promoted => self.indicator.menu_pin(&self.group).into_iter().collect(),
-            AlertPromotion::Unpromoted => Vec::new(),
-        };
         NodeAlerts {
             severity: self.indicator.alert_severity(),
             toasts: self.indicator.toast_requests(
@@ -223,7 +209,6 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
                 self.config.calendar.locale,
                 clock,
             ),
-            panel_raises,
         }
     }
 

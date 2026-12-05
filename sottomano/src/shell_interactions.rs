@@ -64,7 +64,6 @@ impl DesktopShell {
         } = panel_pin;
         let release = match duration {
             PanelPinDuration::Permanent => GroupMenuMessage::TogglePin { entry },
-            PanelPinDuration::UntilAlertEnds => GroupMenuMessage::DismissAlertPin { entry },
             PanelPinDuration::ForcedByConfig { .. } => return Task::none(),
         };
         Task::batch([self.dismiss_popups(), self.update_group_menus(release)])

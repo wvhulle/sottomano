@@ -36,15 +36,6 @@ const PINNED_CPU_TEMPERATURE_ON_PANEL: PanelPin = PanelPin {
     duration: PanelPinDuration::Permanent,
 };
 
-const ALERTING_RAM_GROWTH: PanelPin = PanelPin {
-    menu: GroupMenuTopic::Hardware,
-    entry: GroupMenuPin::Item(sole_indicator_key(
-        IndicatorGroupFamily::MemoryBoard,
-        "RAM growth",
-    )),
-    duration: PanelPinDuration::UntilAlertEnds,
-};
-
 pub(super) const GROUP_MENU_PIN: Demo = Demo {
     name: "group_menu_pin",
     scene: &menu_tour_scenes::HARDWARE_MENU,
@@ -54,17 +45,6 @@ pub(super) const GROUP_MENU_PIN: Demo = Demo {
         Step::PressPin(PINNED_CPU_TEMPERATURE),
         Step::PressAway,
         Step::HoverPinned(PINNED_CPU_TEMPERATURE_ON_PANEL),
-    ],
-};
-
-pub(super) const MEMORY_GROWTH_ALERT: Demo = Demo {
-    name: "memory_growth_alert",
-    scene: &menu_tour_scenes::HARDWARE_MENU_RUNAWAY_MEMORY,
-    script: &[
-        Step::RestFor(Duration::from_millis(3500)),
-        Step::HoverPinned(ALERTING_RAM_GROWTH),
-        Step::ReleasePinned(ALERTING_RAM_GROWTH),
-        Step::RestFor(Duration::from_millis(750)),
     ],
 };
 

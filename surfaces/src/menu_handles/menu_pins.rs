@@ -10,7 +10,6 @@ pub enum GroupMenuPin {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelPinDuration {
     Permanent,
-    UntilAlertEnds,
     ForcedByConfig { setting_path: &'static str },
 }
 

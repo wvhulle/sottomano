@@ -11,16 +11,11 @@ use sottomano_surfaces::{
 use sottomano_toml_config::severity::Severity;
 
 use super::{DescribeCard, GroupIndicator, SharedCard};
-use crate::{
-    group_indicators::{
-        indicator_alert::{
-            DeclaredToasts, IndicatorAlert, declared_severity, declared_toast_requests,
-        },
-        indicator_drawing::IndicatorFace,
-        indicator_group_content::GroupToastRequests,
-        indicator_group_interaction::IndicatorGroupInteraction,
-    },
-    group_menus::group_menu_state::AlertPromotion,
+use crate::group_indicators::{
+    indicator_alert::{DeclaredToasts, IndicatorAlert, declared_severity, declared_toast_requests},
+    indicator_drawing::IndicatorFace,
+    indicator_group_content::GroupToastRequests,
+    indicator_group_interaction::IndicatorGroupInteraction,
 };
 
 impl<'view> GroupIndicator<'view> {
@@ -133,21 +128,6 @@ impl<'view> GroupIndicator<'view> {
             ongoing_toast_action_buttons: alert.action_buttons,
             ongoing_toasts: alert.ongoing_toasts,
             ..self
-        }
-    }
-
-    pub(crate) fn alert_promotion(&self, promotion_severity: Severity) -> AlertPromotion {
-        match self.alert_severity() {
-            alert_severity @ (Severity::Warning | Severity::Critical)
-                if alert_severity >= promotion_severity =>
-            {
-                AlertPromotion::Promoted
-            }
-            Severity::Quiet
-            | Severity::Normal
-            | Severity::Good
-            | Severity::Warning
-            | Severity::Critical => AlertPromotion::Unpromoted,
         }
     }
 }

@@ -27,7 +27,7 @@ Each panel holds menus; a menu holds groups; a group holds indicators; hovering 
 | Press | pin on a group row or indicator | Puts it on the panel next to its menu icon. |
 | Press | unpin in a pinned popup | Returns it to the menu. |
 
-Pins are remembered across restarts. An indicator whose severity reaches `group_menus.alert_promotion_severity` also shows on the panel until it clears or is dismissed from its popup. The Menus group in the [Settings](settings.md) menu switches to accordion menus and to opening menus on hover.
+Pins are remembered across restarts. The Menus group in the [Settings](settings.md) menu switches to accordion menus and to opening menus on hover.
 
 <img src="https://sottomano.work/recordings/group_menu_pin.webp" srcset="https://sottomano.work/recordings/group_menu_pin.webp 2x" alt="Pinning the CPU temperature from the Hardware menu and hovering it on the panel">
 
