@@ -1,8 +1,4 @@
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::Section,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
-};
+use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::hover_card_body::Section};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -12,27 +8,11 @@ use super::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
-        panel_node::NodeAlerts,
     },
     panel_menus::agenda_menu::weather_group::{WeatherGroup, WeatherSource, refresh_online},
 };
 
 impl WeatherGroup {
-    #[must_use]
-    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
-        let locale = config.calendar.locale;
-        self.rain_forecast(config)
-            .map(|forecast| {
-                forecast.alert(clock, locale).node_alerts(
-                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather),
-                    locale,
-                    clock,
-                )
-            })
-            .into_iter()
-            .collect()
-    }
-
     pub(in crate::panel_menus::agenda_menu::weather_group) fn rain_listing<'view>(
         &'view self,
         config: &'view Config,

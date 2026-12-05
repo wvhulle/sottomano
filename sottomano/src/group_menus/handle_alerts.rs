@@ -13,10 +13,10 @@ impl DesktopShell {
             GroupMenuTopic::Hardware => menus.hardware.handle_alerts(config, clock),
             GroupMenuTopic::Storage => menus.storage.handle_alerts(config, clock),
             GroupMenuTopic::Services => menus.services.handle_alerts(config, clock),
-            GroupMenuTopic::Agenda => menus.agenda.handle_alerts(config, clock),
             GroupMenuTopic::Network => menus.network.handle_alerts(config.calendar.locale, clock),
-            GroupMenuTopic::Gaming => menus.gaming.handle_alerts(config.calendar.locale, clock),
-            GroupMenuTopic::Media
+            GroupMenuTopic::Agenda
+            | GroupMenuTopic::Gaming
+            | GroupMenuTopic::Media
             | GroupMenuTopic::Display
             | GroupMenuTopic::Virtualization
             | GroupMenuTopic::Session

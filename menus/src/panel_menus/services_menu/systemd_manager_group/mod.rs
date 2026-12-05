@@ -9,7 +9,7 @@ use self::{
     failed_units_indicator::{
         FailedUnitsScope, failed_units_alert, failed_units_listing, failed_units_panel_visibility,
     },
-    slow_jobs_indicator::{slow_jobs_alert, slow_jobs_listing, slow_jobs_panel_visibility},
+    slow_jobs_indicator::slow_jobs_listing,
 };
 
 mod boot_timeline_indicator;
@@ -215,13 +215,7 @@ impl SystemdManagerGroup {
             .filter_map(SubscribedSnapshot::get)
             .filter(|failed| failed_units_panel_visibility(failed) == PanelVisibility::Shown)
             .map(|failed| failed_units_alert(failed, config, clock));
-        let slow_alerts = [&self.slow_system_jobs, &self.slow_user_jobs]
-            .into_iter()
-            .filter_map(SubscribedSnapshot::get)
-            .filter(|jobs| slow_jobs_panel_visibility(jobs) == PanelVisibility::Shown)
-            .map(|jobs| slow_jobs_alert(jobs, config, clock));
         failed_alerts
-            .chain(slow_alerts)
             .map(|alert| {
                 alert.node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::SystemdManager),

@@ -7,7 +7,6 @@ use sottomano_surfaces::{
 
 use super::{
     MemoryBoardGroup,
-    memory_growth_indicator::memory_growth_alert,
     memory_usage_indicator::{MEMORY_USAGE_GLYPH, memory_alert, memory_indicator},
 };
 use crate::group_indicators::{
@@ -19,13 +18,8 @@ impl MemoryBoardGroup {
     #[must_use]
     pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
         let memory_alert = self.memory.get().map(|memory| memory_alert(memory, locale));
-        let growth_alert = self
-            .memory_growth
-            .get()
-            .map(|growth| memory_growth_alert(growth, locale));
         memory_alert
             .into_iter()
-            .chain(growth_alert)
             .map(|alert| {
                 alert.node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::MemoryBoard),

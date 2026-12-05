@@ -22,9 +22,7 @@ use self::{
     session_focus_group::SessionFocusGroup,
     weather_group::WeatherGroup,
 };
-use crate::group_indicators::{
-    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
-};
+use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
 
 pub struct AgendaMenu {
     pub clock_group: ClockGroup,
@@ -77,17 +75,5 @@ impl AgendaMenu {
             ),
             self.session_focus_group.group_content(config, clock),
         ]
-    }
-
-    #[must_use]
-    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
-        [
-            self.caldav_group
-                .handle_alerts(config.calendar.locale, clock),
-            self.weather_group.handle_alerts(config, clock),
-            self.session_focus_group.handle_alerts(config, clock),
-        ]
-        .into_iter()
-        .collect()
     }
 }

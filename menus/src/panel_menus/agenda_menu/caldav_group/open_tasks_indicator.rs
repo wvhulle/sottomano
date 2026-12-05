@@ -1,6 +1,6 @@
 use std::num::NonZeroUsize;
 
-use chrono::{DateTime, Local, Locale, NaiveDate};
+use chrono::{DateTime, Local, NaiveDate};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -9,7 +9,6 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     localized_text::localized_quantities::Quantity,
 };
 use sottomano_system_readings::{
@@ -32,7 +31,6 @@ use crate::{
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
-        panel_node::NodeAlerts,
     },
     panel_menus::agenda_menu::caldav_group::upcoming_events_indicator::{
         event_date_cell, event_time_cell, linked_title, nextcloud_app_link,
@@ -206,21 +204,6 @@ pub(crate) fn open_tasks_hover_card(open_tasks: &OpenTaskList, clock: Clock) -> 
 }
 
 impl CaldavGroup {
-    #[must_use]
-    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
-        self.open_tasks
-            .get()
-            .map(|open_tasks| {
-                open_tasks_alert(open_tasks, clock).node_alerts(
-                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::Caldav),
-                    locale,
-                    clock,
-                )
-            })
-            .into_iter()
-            .collect()
-    }
-
     pub(super) fn open_tasks_listing(
         &self,
         config: &CaldavAccountConfig,

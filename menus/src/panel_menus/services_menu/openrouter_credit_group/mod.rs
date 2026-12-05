@@ -9,7 +9,6 @@ mod strict_budget_indicator;
 
 use std::path::PathBuf;
 
-use chrono::Locale;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
@@ -20,7 +19,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -34,8 +33,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::group_indicators::{
-    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
-    subscribed_snapshot::SubscribedSnapshot,
+    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,22 +158,6 @@ impl OpenRouterCreditGroup {
             OpenRouterCreditInteraction::OnBuses(_) => {}
         }
         Task::none()
-    }
-
-    #[must_use]
-    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
-        self.spend
-            .get()
-            .map(|spend| spend_indicator::spend_alert(spend, clock))
-            .into_iter()
-            .map(|alert| {
-                alert.node_alerts(
-                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::OpenRouterCredit),
-                    locale,
-                    clock,
-                )
-            })
-            .collect()
     }
 
     #[must_use]

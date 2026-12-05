@@ -78,14 +78,6 @@ impl ServicesMenu {
 
     #[must_use]
     pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
-        let locale = config.calendar.locale;
-        [
-            self.claude_usage_group.handle_alerts(locale, clock),
-            self.copilot_usage_group.handle_alerts(locale, clock),
-            self.openrouter_credit_group.handle_alerts(locale, clock),
-            self.systemd_manager_group.handle_alerts(config, clock),
-        ]
-        .into_iter()
-        .collect()
+        self.systemd_manager_group.handle_alerts(config, clock)
     }
 }
