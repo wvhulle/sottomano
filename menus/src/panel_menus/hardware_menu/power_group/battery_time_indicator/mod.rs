@@ -37,6 +37,7 @@ use crate::{
     group_indicators::{
         gauge::percent_text,
         group_indicator::GroupIndicator,
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
     panel_menus::hardware_menu::power_group::{
@@ -302,28 +303,31 @@ impl BatteryTime {
         }
     }
 
-    pub fn indicator<'indicator>(
-        self,
-        locale: Locale,
-        sounds: &PowerSounds,
-    ) -> GroupIndicator<'indicator> {
+    pub fn alert(self, locale: Locale, sounds: &PowerSounds) -> IndicatorAlert {
         let label = self.label_text(locale);
         let running_out_sound = match self.status_look().severity {
             Severity::Critical => &sounds.critical,
             Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => &sounds.low,
         };
+        IndicatorAlert::new(TIME_LEFT_INDICATOR_NAME, self.status_look()).with_state_toast(
+            SeverityToast::new(Severity::Warning, "Battery running out")
+                .with_body(html! { (label) })
+                .with_sound(running_out_sound),
+        )
+    }
+
+    pub fn indicator<'indicator>(
+        self,
+        locale: Locale,
+        sounds: &PowerSounds,
+    ) -> GroupIndicator<'indicator> {
         GroupIndicator::glyph_only(TIME_LEFT_INDICATOR_NAME, self.glyph())
-            .with_status_look(self.status_look())
+            .with_alert(self.alert(locale, sounds))
             .with_readout(IndicatorReadout {
-                label: ReadoutLabel::Labeled(label.clone()),
+                label: ReadoutLabel::Labeled(self.label_text(locale)),
                 gauge: ReadoutGauge::Ungauged,
                 badge: ReadoutBadge::Unbadged,
             })
-            .with_state_toast(
-                SeverityToast::new(Severity::Warning, "Battery running out")
-                    .with_body(html! { (label) })
-                    .with_sound(running_out_sound),
-            )
             .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

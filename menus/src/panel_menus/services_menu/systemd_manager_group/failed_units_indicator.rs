@@ -31,6 +31,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::ReadoutBadge,
         indicator_group_content::IndicatorListing,
         subscribed_snapshot::SubscribedSnapshot,
@@ -40,13 +41,11 @@ use crate::{
     },
 };
 
-pub(super) fn wired_failed_units_indicator<'view>(
-    failed: &'view FailedUnits,
-    config: &'view Config,
+pub(super) fn failed_units_alert(
+    failed: &FailedUnits,
+    config: &Config,
     clock: Clock,
-) -> GroupIndicator<'view> {
-    let open_log =
-        |args| SystemdManagerInteraction::OpenLog(TerminalCommand::journal(config, args));
+) -> IndicatorAlert {
     let failed_unit_toasts = failed.units.iter().map(|unit| {
         let open_unit_log = SystemdManagerInteraction::OpenLog(TerminalCommand::journal(
             config,
@@ -125,12 +124,24 @@ pub(super) fn wired_failed_units_indicator<'view>(
         .chain(coredump_buttons)
         .fold(failure_toast, OngoingToast::with_action_button)
     });
+    IndicatorAlert::new(failed_units_name(failed), failed_units_state())
+        .with_ongoing_toasts(failed_unit_toasts)
+}
+
+pub(super) fn wired_failed_units_indicator<'view>(
+    failed: &'view FailedUnits,
+    config: &'view Config,
+    clock: Clock,
+) -> GroupIndicator<'view> {
     failed_units_indicator(failed)
+        .with_alert(failed_units_alert(failed, config, clock))
         .on_press(
             TerminalCommand::JOURNAL_PRESS_HINT,
-            open_log(failed.follow_log_args()),
+            SystemdManagerInteraction::OpenLog(TerminalCommand::journal(
+                config,
+                failed.follow_log_args(),
+            )),
         )
-        .ongoing_toasts(failed_unit_toasts)
 }
 
 fn service_outcome_reason(outcome: &ServiceOutcome) -> String {

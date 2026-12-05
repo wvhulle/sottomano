@@ -23,10 +23,13 @@ use super::SessionFocusGroup;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
-    panel_menus::agenda_menu::session_focus_group::WarningSnooze,
+    panel_menus::agenda_menu::session_focus_group::{WarningSnooze, break_action_buttons},
 };
+
+const FOCUS_SESSION_NAME: &str = "Current focus";
 
 pub struct FocusSession<'view> {
     pub accounting: Accounting<'view>,
@@ -195,26 +198,34 @@ impl FocusSession<'_> {
 }
 
 impl<'view> FocusSession<'view> {
+    #[must_use]
+    pub fn alert(&self, clock: Clock, locale: Locale) -> IndicatorAlert {
+        let severity = self.severity(clock.utc());
+        IndicatorAlert::of_severity(FOCUS_SESSION_NAME, severity)
+            .with_state_toast(self.long_session_toast(severity, clock.utc(), locale))
+            .with_action_buttons(break_action_buttons())
+    }
+
     pub fn indicator(self, clock: Clock, locale: Locale) -> GroupIndicator<'view> {
         let label = self
             .run_length(clock.utc())
             .map(|run_length| TimeDelta::minutes(run_length.num_minutes()))
             .filter(|whole_minutes| !whole_minutes.is_zero())
             .map(|whole_minutes| duration_text(whole_minutes, locale));
-        let severity = self.severity(clock.utc());
-        let long_session_toast = self.long_session_toast(severity, clock.utc(), locale);
-        GroupIndicator::glyph_only("Current focus", Phosphor::UserFocus(Weight::Regular).into())
-            .with_severity(severity)
-            .with_readout(IndicatorReadout {
-                label: match label {
-                    Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text),
-                    Some(_) | None => ReadoutLabel::Unlabeled,
-                },
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_state_toast(long_session_toast)
-            .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
+        GroupIndicator::glyph_only(
+            FOCUS_SESSION_NAME,
+            Phosphor::UserFocus(Weight::Regular).into(),
+        )
+        .with_alert(self.alert(clock, locale))
+        .with_readout(IndicatorReadout {
+            label: match label {
+                Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text),
+                Some(_) | None => ReadoutLabel::Unlabeled,
+            },
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        })
+        .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
     }
 
     pub fn hover_card(&self, clock: Clock) -> Vec<Section> {

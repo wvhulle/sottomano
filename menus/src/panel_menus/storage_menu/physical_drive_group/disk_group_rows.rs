@@ -1,5 +1,6 @@
 use chrono::Locale;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
@@ -7,13 +8,38 @@ use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevi
 
 use super::{
     DriveInteraction, HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
-    disk_space_indicator::disk_space_indicator,
+    disk_space_indicator::disk_space_indicator, drive_health_indicator::drive_health_alert,
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+    group_indicator::GroupIndicator,
+    indicator_group_content::{IndicatorGroupContent, IndicatorGroupExpansionMessage},
+    panel_node::NodeAlerts,
 };
 
+fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupIdentity {
+    IndicatorGroupIdentity::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone())
+}
+
 impl PhysicalDriveGroup {
+    #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        self.disks
+            .iter()
+            .filter_map(|(disk, samples)| {
+                let health = samples.drive_health.get()?;
+                Some(drive_health_alert(health).node_alerts(
+                    disk_group_identity(disk),
+                    DriveInteraction::DiskExpansion {
+                        disk: disk.clone(),
+                        expansion: IndicatorGroupExpansionMessage::Expand,
+                    },
+                    locale,
+                    clock,
+                ))
+            })
+            .collect()
+    }
+
     pub(super) fn disk_group<'view>(
         &'view self,
         disk: &'view KernelDevice,
@@ -33,7 +59,7 @@ impl PhysicalDriveGroup {
             .collect()
         };
         IndicatorGroupContent::expandable_instance(
-            IndicatorGroupIdentity::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone()),
+            disk_group_identity(disk),
             self.disk_group_title(disk),
             headline_indicator,
             &samples.expansion,

@@ -1,4 +1,4 @@
-use std::{iter::once, rc::Rc};
+use std::rc::Rc;
 
 use chrono::Locale;
 use sottomano_surfaces::{
@@ -13,6 +13,10 @@ use sottomano_toml_config::severity::Severity;
 use super::{DescribeCard, GroupIndicator, SharedCard};
 use crate::{
     group_indicators::{
+        indicator_alert::{
+            DeclaredToasts, IndicatorAlert, declared_severity, declared_toast_requests,
+        },
+        indicator_drawing::IndicatorFace,
         indicator_group_content::GroupToastRequests,
         indicator_group_interaction::IndicatorGroupInteraction,
     },
@@ -98,48 +102,38 @@ impl<'view> GroupIndicator<'view> {
         locale: Locale,
         clock: Clock,
     ) -> GroupToastRequests {
-        let indicator = self.indicator_key(group);
-        let state_toast = OngoingToast::indicator_state_alert(
-            self.face.name.clone(),
-            indicator.clone(),
-            self.face.status_look,
-            &self.alerts.state_toast,
-            on_body_clicked.clone(),
-            clock,
-        )
-        .map(|alert| {
-            self.ongoing_toast_action_buttons
-                .iter()
-                .cloned()
-                .fold(alert, OngoingToast::with_action_button)
-        });
-        let quota_toast = OngoingToast::quota_pace_alert(
-            self.face.name.clone(),
-            indicator.clone(),
-            &self.alerts.quota_windows,
-            on_body_clicked.clone(),
+        declared_toast_requests(
+            &DeclaredToasts {
+                name: &self.face.name,
+                status_look: self.face.status_look,
+                alerts: &self.alerts,
+                action_buttons: &self.ongoing_toast_action_buttons,
+                ongoing_toasts: &self.ongoing_toasts,
+            },
+            self.indicator_key(group),
+            on_body_clicked,
             locale,
             clock,
-        );
-        GroupToastRequests {
-            ongoing_toasts: state_toast
-                .into_iter()
-                .chain(quota_toast)
-                .chain(self.ongoing_toasts.iter().cloned())
-                .collect(),
-            changes: self
-                .alerts
-                .change
-                .toast_request(indicator, on_body_clicked)
-                .into_iter()
-                .collect(),
-        }
+        )
     }
 
     pub(crate) fn alert_severity(&self) -> Severity {
-        once(self.face.status_look.severity)
-            .chain(self.ongoing_toasts.iter().map(|toast| toast.severity))
-            .fold(Severity::Normal, Ord::max)
+        declared_severity(self.face.status_look, &self.ongoing_toasts)
+    }
+
+    #[must_use]
+    pub fn with_alert(self, alert: IndicatorAlert) -> Self {
+        Self {
+            face: IndicatorFace {
+                name: alert.name,
+                status_look: alert.status_look,
+                ..self.face
+            },
+            alerts: alert.alerts,
+            ongoing_toast_action_buttons: alert.action_buttons,
+            ongoing_toasts: alert.ongoing_toasts,
+            ..self
+        }
     }
 
     pub(crate) fn alert_promotion(&self, promotion_severity: Severity) -> AlertPromotion {

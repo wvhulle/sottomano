@@ -15,12 +15,16 @@ use sottomano_toml_config::severity::Severity;
 use crate::group_indicators::{
     gauge::percent_fill,
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
 
 const FREE_INODES_WARN_SHARE: f64 = 0.1;
 const FREE_INODES_CRITICAL_SHARE: f64 = 0.02;
 
+const INODES_NAME: &str = "Inodes";
+
+#[derive(Clone, Copy)]
 pub(super) struct InodeUsageIndicator {
     pub inodes: InodeCount,
 }
@@ -50,24 +54,33 @@ impl InodeUsageIndicator {
 }
 
 impl InodeUsageIndicator {
-    pub(super) fn indicator<'indicator>(self, locale: Locale) -> GroupIndicator<'indicator> {
-        let label = format!(
+    fn free_label(self, locale: Locale) -> String {
+        format!(
             "{} free",
             Quantity::compact_count(self.inodes.free).localized_text(locale)
-        );
+        )
+    }
+
+    pub(super) fn alert(self, locale: Locale) -> IndicatorAlert {
+        let label = self.free_label(locale);
+        IndicatorAlert::of_severity(INODES_NAME, self.severity()).with_state_toast(
+            SeverityToast::new(Severity::Critical, "Running out of inodes")
+                .with_body(html! { (label) })
+                .with_progress(NotificationProgress::Measured(percent_fill(
+                    self.used_percent(),
+                ))),
+        )
+    }
+
+    pub(super) fn indicator<'indicator>(self, locale: Locale) -> GroupIndicator<'indicator> {
         let fill = percent_fill(self.used_percent());
-        GroupIndicator::glyph_only("Inodes", Phosphor::Files(Weight::Regular).into())
-            .with_severity(self.severity())
+        GroupIndicator::glyph_only(INODES_NAME, Phosphor::Files(Weight::Regular).into())
+            .with_alert(self.alert(locale))
             .with_readout(IndicatorReadout {
-                label: ReadoutLabel::Labeled(label.clone()),
+                label: ReadoutLabel::Labeled(self.free_label(locale)),
                 gauge: ReadoutGauge::Gauged { fill, live: fill },
                 badge: ReadoutBadge::Unbadged,
             })
-            .with_state_toast(
-                SeverityToast::new(Severity::Critical, "Running out of inodes")
-                    .with_body(html! { (label) })
-                    .with_progress(NotificationProgress::Measured(fill)),
-            )
             .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

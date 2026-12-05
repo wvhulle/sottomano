@@ -18,6 +18,7 @@ use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
 
@@ -80,6 +81,8 @@ impl From<&BtrfsSpace> for MetadataPressure {
     }
 }
 
+const METADATA_ROOM_NAME: &str = "Metadata room";
+
 pub(super) enum MetadataRoomIndicator<'view> {
     Btrfs(&'view BtrfsSpace),
     Bcachefs(&'view BcachefsSpace),
@@ -102,22 +105,26 @@ impl MetadataRoomIndicator<'_> {
 }
 
 impl<'view> MetadataRoomIndicator<'view> {
-    pub(super) fn indicator(self, locale: Locale) -> GroupIndicator<'view> {
+    pub(super) fn alert(&self, locale: Locale) -> IndicatorAlert {
         let label = Quantity::size(self.room()).localized_text(locale);
+        IndicatorAlert::of_severity(METADATA_ROOM_NAME, self.pressure().severity())
+            .with_state_toast(
+                SeverityToast::new(Severity::Critical, "No room left for metadata")
+                    .with_body(html! { (label) }),
+            )
+    }
+
+    pub(super) fn indicator(self, locale: Locale) -> GroupIndicator<'view> {
         GroupIndicator::glyph_only(
-            "Metadata room",
+            METADATA_ROOM_NAME,
             Phosphor::TreeStructure(Weight::Regular).into(),
         )
-        .with_severity(self.pressure().severity())
+        .with_alert(self.alert(locale))
         .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(label.clone()),
+            label: ReadoutLabel::Labeled(Quantity::size(self.room()).localized_text(locale)),
             gauge: ReadoutGauge::Ungauged,
             badge: ReadoutBadge::Unbadged,
         })
-        .with_state_toast(
-            SeverityToast::new(Severity::Critical, "No room left for metadata")
-                .with_body(html! { (label) }),
-        )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

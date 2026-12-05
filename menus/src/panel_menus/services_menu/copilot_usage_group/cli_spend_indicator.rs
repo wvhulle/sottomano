@@ -10,7 +10,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -24,6 +23,7 @@ use super::{CopilotUsageGroup, CopilotUsageInteraction};
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
@@ -43,29 +43,29 @@ pub fn copilot_ccusage_panel_visibility(ccusage: &CopilotCcusage) -> PanelVisibi
     }
 }
 
+pub fn copilot_ccusage_alert(ccusage: &CopilotCcusage, clock: Clock) -> IndicatorAlert {
+    let quotas = ccusage.quotas(clock.utc());
+    let severity = Quota::worst_severity(&quotas)
+        .unwrap_or_else(|| level_from_cost(&ccusage.period.usage.cost));
+    IndicatorAlert::of_severity(CopilotCcusage::NAME, severity).with_quota_windows(quotas)
+}
+
 pub fn copilot_ccusage_indicator(ccusage: &CopilotCcusage, clock: Clock) -> GroupIndicator<'_> {
     let label = if ccusage.period.usage.cost.is_positive() {
         format!("{} cli", spend_text(&ccusage.period.usage.cost))
     } else {
         "cli".to_owned()
     };
-    let quotas = ccusage.quotas(clock.utc());
-    let state = StatusLook {
-        severity: Quota::worst_severity(&quotas)
-            .unwrap_or_else(|| level_from_cost(&ccusage.period.usage.cost)),
-        ..StatusLook::default()
-    };
     GroupIndicator::glyph_only(
         CopilotCcusage::NAME,
         Phosphor::TerminalWindow(Weight::Regular).into(),
     )
-    .with_status_look(state)
+    .with_alert(copilot_ccusage_alert(ccusage, clock))
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(label),
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_quota_windows(quotas)
     .with_panel_visibility(copilot_ccusage_panel_visibility(ccusage))
     .with_hover_card(Box::new(move |_| copilot_ccusage_hover_card(ccusage)))
 }

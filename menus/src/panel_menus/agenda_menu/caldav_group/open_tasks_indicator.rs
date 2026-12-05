@@ -1,6 +1,6 @@
 use std::num::NonZeroUsize;
 
-use chrono::{DateTime, Local, NaiveDate};
+use chrono::{DateTime, Local, Locale, NaiveDate};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -9,8 +9,8 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -29,11 +29,17 @@ use super::CaldavGroup;
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::IndicatorListing,
+        indicator_group_content::{IndicatorGroupExpansionMessage, IndicatorListing},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::NodeAlerts,
     },
-    panel_menus::agenda_menu::caldav_group::upcoming_events_indicator::{
-        event_date_cell, event_time_cell, linked_title, nextcloud_app_link,
+    panel_menus::agenda_menu::{
+        caldav_group::upcoming_events_indicator::{
+            event_date_cell, event_time_cell, linked_title, nextcloud_app_link,
+        },
+        menu_routing::AgendaMenuInteraction,
     },
 };
 
@@ -112,24 +118,25 @@ fn progress_cell(task: &OpenTask) -> ValueCell {
     }
 }
 
-pub(crate) fn open_tasks_indicator(open_tasks: &OpenTaskList, clock: Clock) -> GroupIndicator<'_> {
-    let overdue_count = open_tasks.overdue_task_count(clock.local());
-    let (label, state) = if overdue_count > 0 {
-        (
-            ReadoutLabel::Labeled(overdue_count.to_string()),
-            StatusLook {
-                severity: Severity::Warning,
-                ..StatusLook::default()
-            },
-        )
+pub(crate) fn open_tasks_alert(open_tasks: &OpenTaskList, clock: Clock) -> IndicatorAlert {
+    let severity = if open_tasks.overdue_task_count(clock.local()) > 0 {
+        Severity::Warning
     } else {
-        (ReadoutLabel::Unlabeled, StatusLook::default())
+        Severity::Normal
+    };
+    IndicatorAlert::of_severity(OpenTaskList::NAME, severity)
+}
+
+pub(crate) fn open_tasks_indicator(open_tasks: &OpenTaskList, clock: Clock) -> GroupIndicator<'_> {
+    let label = match open_tasks.overdue_task_count(clock.local()) {
+        0 => ReadoutLabel::Unlabeled,
+        overdue_count => ReadoutLabel::Labeled(overdue_count.to_string()),
     };
     GroupIndicator::glyph_only(
         OpenTaskList::NAME,
         Phosphor::ListChecks(Weight::Regular).into(),
     )
-    .with_status_look(state)
+    .with_alert(open_tasks_alert(open_tasks, clock))
     .with_readout(IndicatorReadout {
         label,
         gauge: ReadoutGauge::Ungauged,
@@ -203,6 +210,24 @@ pub(crate) fn open_tasks_hover_card(open_tasks: &OpenTaskList, clock: Clock) -> 
 }
 
 impl CaldavGroup {
+    #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        self.open_tasks
+            .get()
+            .map(|open_tasks| {
+                open_tasks_alert(open_tasks, clock).node_alerts(
+                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::Caldav),
+                    IndicatorGroupInteraction::from(AgendaMenuInteraction::Caldav(
+                        IndicatorGroupExpansionMessage::Expand,
+                    )),
+                    locale,
+                    clock,
+                )
+            })
+            .into_iter()
+            .collect()
+    }
+
     pub(super) fn open_tasks_listing(
         &self,
         config: &CaldavAccountConfig,

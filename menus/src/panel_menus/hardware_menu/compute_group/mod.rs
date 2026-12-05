@@ -23,7 +23,7 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -47,6 +47,7 @@ use crate::{
         indicator_group_content::{
             IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
+        panel_node::NodeAlerts,
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{ToggleControl, ToggleMessage},
     },
@@ -265,6 +266,23 @@ impl ComputeGroup {
                 .collect()
             },
         )
+    }
+
+    #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        self.cpu_temperature
+            .get()
+            .map(|temperature| {
+                cpu_temperature_indicator::temperature_alert(temperature, clock, locale)
+                    .node_alerts(
+                        IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute),
+                        ComputeInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
+                        locale,
+                        clock,
+                    )
+            })
+            .into_iter()
+            .collect()
     }
 
     fn cpu_load_headline(&self) -> GroupIndicator<'_> {

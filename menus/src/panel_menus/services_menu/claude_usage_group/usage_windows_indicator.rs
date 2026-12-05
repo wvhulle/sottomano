@@ -9,7 +9,6 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -31,23 +30,26 @@ use super::{
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::spend_to_level::level_from_used,
 };
 
+pub fn claude_usage_windows_alert(windows: &ClaudeUsageWindows, clock: Clock) -> IndicatorAlert {
+    let quota_windows = windows.quotas(clock.utc());
+    let severity = Quota::worst_severity(&quota_windows)
+        .unwrap_or_else(|| level_from_used(windows.fullest_window_used()));
+    IndicatorAlert::of_severity(ClaudeUsageWindows::NAME, severity)
+        .with_quota_windows(quota_windows)
+}
+
 pub fn claude_usage_windows_indicator(
     windows: &ClaudeUsageWindows,
     clock: Clock,
 ) -> GroupIndicator<'_> {
-    let quota_windows = windows.quotas(clock.utc());
     let fullest_used = windows.fullest_window_used();
-    let state = StatusLook {
-        severity: Quota::worst_severity(&quota_windows)
-            .unwrap_or_else(|| level_from_used(fullest_used)),
-        ..StatusLook::default()
-    };
     let panel_visibility = if fullest_used.get::<percent>() > 0.0 {
         PanelVisibility::Shown
     } else {
@@ -57,7 +59,7 @@ pub fn claude_usage_windows_indicator(
         ClaudeUsageWindows::NAME,
         Phosphor::Gauge(Weight::Regular).into(),
     )
-    .with_status_look(state)
+    .with_alert(claude_usage_windows_alert(windows, clock))
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Unlabeled,
         gauge: ReadoutGauge::Gauged {
@@ -66,7 +68,6 @@ pub fn claude_usage_windows_indicator(
         },
         badge: ReadoutBadge::Unbadged,
     })
-    .with_quota_windows(quota_windows)
     .with_panel_visibility(panel_visibility)
     .with_hover_card(Box::new(move |card_clock| {
         claude_usage_windows_hover_card(windows, card_clock)

@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::Section,
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     notification_toasts::ongoing_toast::OngoingToastActionButton,
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
@@ -33,9 +33,12 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    group_indicators::indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        IndicatorListing,
+    group_indicators::{
+        indicator_group_content::{
+            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
+            IndicatorListing,
+        },
+        panel_node::NodeAlerts,
     },
     panel_menus::agenda_menu::session_focus_group::{
         daily_totals_indicator::DailyTotalsGauge,
@@ -223,6 +226,25 @@ impl SessionFocusGroup {
         usage.body(clock.utc()).into_iter().collect()
     }
 
+    #[must_use]
+    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
+        let locale = config.calendar.locale;
+        [
+            self.focus_session(config).alert(clock, locale),
+            self.daily_totals.alert(),
+        ]
+        .into_iter()
+        .map(|alert| {
+            alert.node_alerts(
+                IndicatorGroupIdentity::sole(IndicatorGroupFamily::SessionFocus),
+                SessionFocusMessage::Expansion(IndicatorGroupExpansionMessage::Expand),
+                locale,
+                clock,
+            )
+        })
+        .collect()
+    }
+
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -232,7 +254,6 @@ impl SessionFocusGroup {
         let headline_indicator = self
             .focus_session(config)
             .indicator(clock, locale)
-            .ongoing_toast_action_buttons(break_action_buttons())
             .with_headline_glyph(Phosphor::Crosshair(Weight::Regular).into());
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::SessionFocus,

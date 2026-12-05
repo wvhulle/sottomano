@@ -6,7 +6,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -20,6 +19,7 @@ use super::{OpenRouterCreditGroup, OpenRouterCreditSource, credit_refresh_intera
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
@@ -37,6 +37,14 @@ pub(crate) fn spend_panel_visibility(spend: &OpenRouterSpend) -> PanelVisibility
     }
 }
 
+pub(crate) fn spend_alert(spend: &OpenRouterSpend, clock: Clock) -> IndicatorAlert {
+    let quotas = spend.quotas(clock.utc());
+    let severity = Quota::worst_severity(&quotas).map_or(spend.daily_severity(), |monthly| {
+        monthly.max(spend.daily_severity())
+    });
+    IndicatorAlert::of_severity(OpenRouterSpend::NAME, severity).with_quota_windows(quotas)
+}
+
 pub(crate) fn spend_indicator(spend: &OpenRouterSpend, clock: Clock) -> GroupIndicator<'_> {
     let today = spend.today.models.total();
     let label = if today.is_positive() {
@@ -44,24 +52,16 @@ pub(crate) fn spend_indicator(spend: &OpenRouterSpend, clock: Clock) -> GroupInd
     } else {
         ReadoutLabel::Unlabeled
     };
-    let quotas = spend.quotas(clock.utc());
-    let state = StatusLook {
-        severity: Quota::worst_severity(&quotas).map_or(spend.daily_severity(), |monthly| {
-            monthly.max(spend.daily_severity())
-        }),
-        ..StatusLook::default()
-    };
     GroupIndicator::glyph_only(
         OpenRouterSpend::NAME,
         Phosphor::Coins(Weight::Regular).into(),
     )
-    .with_status_look(state)
+    .with_alert(spend_alert(spend, clock))
     .with_readout(IndicatorReadout {
         label,
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_quota_windows(quotas)
     .with_panel_visibility(spend_panel_visibility(spend))
     .with_hover_card(Box::new(move |card_clock| {
         spend_hover_card(spend, card_clock)

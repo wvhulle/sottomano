@@ -22,7 +22,8 @@ use self::{
 };
 use super::{MountedFilesystem, StorageInteraction, StorageSource, StorageSpaceGroup};
 use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
+    group_indicator::GroupIndicator, indicator_alert::IndicatorAlert,
+    indicator_group_content::IndicatorListing,
 };
 
 const LISTED_PROPERTIES: [FilesystemProperty; 7] = [
@@ -135,6 +136,18 @@ impl<'view> FilesystemPropertyIndicator<'view> {
         }
     }
 
+    fn alert(&self, locale: Locale) -> Option<IndicatorAlert> {
+        match self {
+            FilesystemPropertyIndicator::Inodes(row) => Some(row.alert(locale)),
+            FilesystemPropertyIndicator::MetadataRoom(row) => Some(row.alert(locale)),
+            FilesystemPropertyIndicator::Mount(_)
+            | FilesystemPropertyIndicator::Volume(_)
+            | FilesystemPropertyIndicator::Compression(_)
+            | FilesystemPropertyIndicator::Ext4Errors(_)
+            | FilesystemPropertyIndicator::Ext4Writes(_) => None,
+        }
+    }
+
     fn hover_card(&self) -> Vec<Section> {
         match self {
             FilesystemPropertyIndicator::Mount(row) => row.hover_card(),
@@ -146,6 +159,15 @@ impl<'view> FilesystemPropertyIndicator<'view> {
             FilesystemPropertyIndicator::Ext4Writes(row) => row.hover_card(),
         }
     }
+}
+
+pub(super) fn filesystem_property_alerts(
+    usage: &FilesystemUsage,
+    locale: Locale,
+) -> impl Iterator<Item = IndicatorAlert> {
+    FilesystemProperty::listed_for(usage)
+        .into_iter()
+        .filter_map(move |property| property.row(usage)?.alert(locale))
 }
 
 impl StorageSpaceGroup {

@@ -39,6 +39,7 @@ use self::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     },
     panel_menus::agenda_menu::weather_group::rain_indicator::{
@@ -128,6 +129,8 @@ impl<'forecast> RainSources<'forecast> {
             .collect()
     }
 }
+
+const RAIN_INDICATOR_NAME: &str = "Rain";
 
 pub struct RainForecast<'forecast> {
     pub sources: RainSources<'forecast>,
@@ -227,19 +230,24 @@ fn method_source_key(method: RainForecastMethod) -> &'static str {
 }
 
 impl<'forecast> RainForecast<'forecast> {
+    #[must_use]
+    pub fn alert(&self, clock: Clock, locale: Locale) -> IndicatorAlert {
+        IndicatorAlert::new(RAIN_INDICATOR_NAME, self.status_look(clock))
+            .with_state_toast(self.state_toast(clock, locale))
+    }
+
     pub fn indicator(self, clock: Clock, locale: Locale) -> GroupIndicator<'forecast> {
         let label = match self.label_text(clock, locale) {
             Some(label) if !label.is_empty() => ReadoutLabel::Labeled(label),
             Some(_) | None => ReadoutLabel::Unlabeled,
         };
-        GroupIndicator::glyph_only("Rain", self.glyph())
-            .with_status_look(self.status_look(clock))
+        GroupIndicator::glyph_only(RAIN_INDICATOR_NAME, self.glyph())
+            .with_alert(self.alert(clock, locale))
             .with_readout(IndicatorReadout {
                 label,
                 gauge: ReadoutGauge::Ungauged,
                 badge: ReadoutBadge::Unbadged,
             })
-            .with_state_toast(self.state_toast(clock, locale))
             .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
     }
 

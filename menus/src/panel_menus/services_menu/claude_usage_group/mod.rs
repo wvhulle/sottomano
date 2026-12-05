@@ -4,6 +4,7 @@ mod enterprise_spend_indicator;
 mod most_used_model_indicator;
 mod usage_windows_indicator;
 
+use chrono::Locale;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
@@ -15,7 +16,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -37,6 +38,7 @@ use crate::group_indicators::{
         IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         IndicatorListing,
     },
+    panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -247,6 +249,35 @@ impl ClaudeUsageGroup {
 }
 
 impl ClaudeUsageGroup {
+    #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        let windows_alert = self
+            .usage_windows
+            .get()
+            .map(|windows| usage_windows_indicator::claude_usage_windows_alert(windows, clock));
+        let enterprise_alert = self
+            .enterprise_spend
+            .get()
+            .map(|spend| enterprise_spend_indicator::claude_enterprise_alert(spend, clock));
+        let periods_alert = self
+            .ccusage_periods
+            .get()
+            .map(|periods| ccusage_periods_indicator::claude_ccusage_periods_alert(periods, clock));
+        windows_alert
+            .into_iter()
+            .chain(enterprise_alert)
+            .chain(periods_alert)
+            .map(|alert| {
+                alert.node_alerts(
+                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::ClaudeUsage),
+                    ClaudeUsageInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
+                    locale,
+                    clock,
+                )
+            })
+            .collect()
+    }
+
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
         let headline_indicator = self.usage_windows_headline(clock);
         IndicatorGroupContent::expandable(

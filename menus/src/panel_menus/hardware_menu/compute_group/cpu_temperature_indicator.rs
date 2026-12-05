@@ -45,6 +45,7 @@ use super::{
 };
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     indicator_group_content::IndicatorListing,
 };
@@ -111,26 +112,32 @@ fn temperature_toast_text(temperature: &Temperature, clock: Clock, locale: Local
     )
 }
 
+pub(crate) fn temperature_alert(
+    temperature: &Temperature,
+    clock: Clock,
+    locale: Locale,
+) -> IndicatorAlert {
+    IndicatorAlert::new(Temperature::NAME, temperature_state(temperature, clock)).with_state_toast(
+        SeverityToast::new(Severity::Critical, "CPU overheating")
+            .with_body(temperature_toast_text(temperature, clock, locale)),
+    )
+}
+
 pub(super) fn temperature_indicator(
     temperature: &Temperature,
     clock: Clock,
     locale: Locale,
 ) -> GroupIndicator<'_> {
-    let state = temperature_state(temperature, clock);
     GroupIndicator::glyph_only(
         Temperature::NAME,
         Phosphor::ThermometerSimple(Weight::Regular).into(),
     )
-    .with_status_look(state)
+    .with_alert(temperature_alert(temperature, clock, locale))
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(celsius_text(temperature.hottest())),
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_state_toast(
-        SeverityToast::new(Severity::Critical, "CPU overheating")
-            .with_body(temperature_toast_text(temperature, clock, locale)),
-    )
     .with_hover_card(Box::new(move |_| temperature_hover_card(temperature)))
 }
 

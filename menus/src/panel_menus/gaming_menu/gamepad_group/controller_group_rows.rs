@@ -1,5 +1,6 @@
 use std::{iter, time::SystemTime};
 
+use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -17,7 +18,12 @@ use super::{
     steam_firmware_indicator::SteamFirmwareIndicator, steam_radio_indicator::SteamRadioIndicator,
     usb_cable_indicator::UsbCableIndicator,
 };
-use crate::group_indicators::indicator_group_content::{IndicatorGroupContent, IndicatorListing};
+use crate::group_indicators::{
+    indicator_group_content::{
+        IndicatorGroupContent, IndicatorGroupExpansionMessage, IndicatorListing,
+    },
+    panel_node::NodeAlerts,
+};
 
 impl GamepadGroup {
     pub(super) fn controllers_in_player_order(
@@ -91,6 +97,29 @@ impl GamepadGroup {
                 )
             },
         ))
+    }
+
+    #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        self.controllers_in_player_order()
+            .iter()
+            .filter_map(|(gamepad, link)| {
+                let battery = ControllerBatteryIndicator::shown_battery(gamepad, link)?;
+                let slot = gamepad.slot;
+                Some(battery.alert().node_alerts(
+                    IndicatorGroupIdentity::durable(
+                        IndicatorGroupFamily::Gamepad,
+                        controller_custody_key(link).to_owned(),
+                    ),
+                    GamepadInteraction::Expansion {
+                        slot,
+                        expansion: IndicatorGroupExpansionMessage::Expand,
+                    },
+                    locale,
+                    clock,
+                ))
+            })
+            .collect()
     }
 
     #[must_use]

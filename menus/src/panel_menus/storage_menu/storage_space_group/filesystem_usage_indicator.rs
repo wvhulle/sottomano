@@ -17,8 +17,8 @@ use super::{
     FILESYSTEM_USAGE_GLYPH, MountedFilesystem, StorageInteraction, StorageSource, StorageSpaceGroup,
 };
 use crate::group_indicators::{
-    gauge::percent_fill, group_indicator::GroupIndicator, indicator_drawing::ReadoutGauge,
-    indicator_group_content::IndicatorListing,
+    gauge::percent_fill, group_indicator::GroupIndicator, indicator_alert::IndicatorAlert,
+    indicator_drawing::ReadoutGauge, indicator_group_content::IndicatorListing,
 };
 
 const FREE_WARN: ByteSize = ByteSize::gb(100);
@@ -41,18 +41,22 @@ fn free_space_severity(usage: &FilesystemUsage) -> Severity {
     }
 }
 
+pub(crate) fn filesystem_usage_alert(usage: &FilesystemUsage) -> IndicatorAlert {
+    IndicatorAlert::of_severity(FilesystemUsage::NAME, free_space_severity(usage)).with_state_toast(
+        SeverityToast::new(Severity::Critical, "Disk almost full").with_progress(
+            NotificationProgress::Measured(percent_fill(usage.used_pct())),
+        ),
+    )
+}
+
 pub(crate) fn filesystem_usage_indicator(usage: &FilesystemUsage) -> GroupIndicator<'_> {
     let fill = percent_fill(usage.used_pct());
     GroupIndicator::glyph_only(
         FilesystemUsage::NAME,
         Phosphor::Folders(Weight::Regular).into(),
     )
-    .with_severity(free_space_severity(usage))
+    .with_alert(filesystem_usage_alert(usage))
     .with_gauge(ReadoutGauge::Gauged { fill, live: fill })
-    .with_state_toast(
-        SeverityToast::new(Severity::Critical, "Disk almost full")
-            .with_progress(NotificationProgress::Measured(fill)),
-    )
     .with_hover_card(Box::new(move |_| filesystem_usage_hover_card(usage)))
 }
 

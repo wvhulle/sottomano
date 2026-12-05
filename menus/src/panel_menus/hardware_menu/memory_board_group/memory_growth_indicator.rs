@@ -24,6 +24,7 @@ use sottomano_toml_config::severity::Severity;
 use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     indicator_group_content::IndicatorListing,
 };
@@ -54,6 +55,13 @@ fn growing_process_row(process: &GrowingMemoryProcess, locale: Locale) -> (Strin
     )
 }
 
+pub fn memory_growth_alert(growth: &MemoryGrowth, locale: Locale) -> IndicatorAlert {
+    IndicatorAlert::of_severity(MemoryGrowth::NAME, growth.filling_severity).with_state_toast(
+        SeverityToast::new(Severity::Warning, "RAM filling fast")
+            .with_body(growth_toast_body(growth, locale)),
+    )
+}
+
 pub fn memory_growth_indicator(growth: &MemoryGrowth, locale: Locale) -> GroupIndicator<'_> {
     let label = match growth.trend {
         MemoryUsageTrend::Steady => "steady".to_owned(),
@@ -61,20 +69,16 @@ pub fn memory_growth_indicator(growth: &MemoryGrowth, locale: Locale) -> GroupIn
             used_per_minute, ..
         } => growth_rate_text(used_per_minute, locale),
     };
-    let toast_body = growth_toast_body(growth, locale);
     GroupIndicator::glyph_only(
         MemoryGrowth::NAME,
         Phosphor::TrendUp(Weight::Regular).into(),
     )
-    .with_severity(growth.filling_severity)
+    .with_alert(memory_growth_alert(growth, locale))
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(label),
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_state_toast(
-        SeverityToast::new(Severity::Warning, "RAM filling fast").with_body(toast_body),
-    )
     .with_hover_card(Box::new(move |_| memory_growth_hover_card(growth)))
 }
 

@@ -1,4 +1,3 @@
-
 use crate::group_indicators::group_indicator::GroupIndicator;
 
 pub enum IndicatorListing<'view> {

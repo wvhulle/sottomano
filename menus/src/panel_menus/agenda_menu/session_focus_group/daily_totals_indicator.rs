@@ -9,7 +9,6 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_durations::duration_text,
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     ai_usage_spend::usage_quota::Quota,
@@ -20,8 +19,11 @@ use sottomano_system_readings::{
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
+
+const DAILY_BUDGET_NAME: &str = "Daily focus budget";
 
 pub struct DailyTotalsGauge {
     pub computed_at: DateTime<Utc>,
@@ -164,6 +166,16 @@ impl DailyTotalsGauge {
 }
 
 impl DailyTotalsGauge {
+    #[must_use]
+    pub fn alert(&self) -> IndicatorAlert {
+        let quotas = self.quotas();
+        IndicatorAlert::of_severity(
+            DAILY_BUDGET_NAME,
+            Quota::worst_severity(&quotas).unwrap_or_default(),
+        )
+        .with_quota_windows(quotas)
+    }
+
     pub fn indicator(&self, locale: Locale) -> GroupIndicator<'_> {
         let coarse = |length| duration_text(length, locale);
         let spent = coarse(self.screen_spent);
@@ -178,22 +190,16 @@ impl DailyTotalsGauge {
             },
             None => ReadoutGauge::Ungauged,
         };
-        let quotas = self.quotas();
-        let state = StatusLook {
-            severity: Quota::worst_severity(&quotas).unwrap_or_default(),
-            ..StatusLook::default()
-        };
         GroupIndicator::glyph_only(
-            "Daily focus budget",
+            DAILY_BUDGET_NAME,
             Phosphor::HourglassMedium(Weight::Regular).into(),
         )
-        .with_status_look(state)
+        .with_alert(self.alert())
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(label),
             gauge,
             badge: ReadoutBadge::Unbadged,
         })
-        .with_quota_windows(quotas)
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

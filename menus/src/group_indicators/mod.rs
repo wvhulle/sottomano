@@ -2,6 +2,7 @@ pub mod app_window_focus;
 pub mod gauge;
 pub mod group_indicator;
 pub mod group_notices;
+pub mod indicator_alert;
 pub mod indicator_drawing;
 pub mod indicator_gestures;
 pub mod indicator_group_content;

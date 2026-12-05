@@ -22,7 +22,9 @@ use self::{
     session_focus_group::SessionFocusGroup,
     weather_group::WeatherGroup,
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
+use crate::group_indicators::{
+    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
+};
 
 pub struct AgendaMenu {
     pub clock_group: ClockGroup,
@@ -88,17 +90,14 @@ impl AgendaMenu {
     }
 
     #[must_use]
-    pub fn coarse_alert_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
-        let locale = config.calendar.locale;
-        vec![
+    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
+        [
             self.caldav_group
-                .group_content(&config.panel_menus.agenda.caldav, clock, locale),
-            self.weather_group.group_content(config, clock),
-            self.session_focus_group.group_content(config, clock),
+                .handle_alerts(config.calendar.locale, clock),
+            self.weather_group.handle_alerts(config, clock),
+            self.session_focus_group.handle_alerts(config, clock),
         ]
+        .into_iter()
+        .collect()
     }
 }

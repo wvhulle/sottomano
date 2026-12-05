@@ -11,7 +11,9 @@ use self::{
     compute_group::ComputeGroup, gpu_group::GpuGroup, memory_board_group::MemoryBoardGroup,
     power_group::PowerGroup,
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
+use crate::group_indicators::{
+    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
+};
 
 #[derive(Default)]
 pub struct HardwareMenu {
@@ -47,11 +49,19 @@ impl HardwareMenu {
     }
 
     #[must_use]
-    pub fn coarse_alert_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
-        self.group_contents(config, clock)
+    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
+        let locale = config.calendar.locale;
+        [
+            self.compute_group.handle_alerts(locale, clock),
+            self.gpu_group.handle_alerts(locale, clock),
+            self.memory_board_group.handle_alerts(locale, clock),
+            self.power_group.handle_alerts(
+                locale,
+                &config.panel_menus.hardware.power.sounds,
+                clock,
+            ),
+        ]
+        .into_iter()
+        .collect()
     }
 }

@@ -6,8 +6,10 @@ use sottomano_surfaces::{
 };
 
 use self::{
-    failed_units_indicator::{FailedUnitsScope, failed_units_listing},
-    slow_jobs_indicator::slow_jobs_listing,
+    failed_units_indicator::{
+        FailedUnitsScope, failed_units_alert, failed_units_listing, failed_units_panel_visibility,
+    },
+    slow_jobs_indicator::{slow_jobs_alert, slow_jobs_listing, slow_jobs_panel_visibility},
 };
 
 mod boot_timeline_indicator;
@@ -43,10 +45,11 @@ use sottomano_toml_config::{
 };
 
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
+    group_indicator::{GroupIndicator, PanelVisibility},
     indicator_group_content::{
         IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
     },
+    panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -218,6 +221,31 @@ impl SystemdManagerGroup {
 }
 
 impl SystemdManagerGroup {
+    #[must_use]
+    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
+        let failed_alerts = [&self.failed_system, &self.failed_user]
+            .into_iter()
+            .filter_map(SubscribedSnapshot::get)
+            .filter(|failed| failed_units_panel_visibility(failed) == PanelVisibility::Shown)
+            .map(|failed| failed_units_alert(failed, config, clock));
+        let slow_alerts = [&self.slow_system_jobs, &self.slow_user_jobs]
+            .into_iter()
+            .filter_map(SubscribedSnapshot::get)
+            .filter(|jobs| slow_jobs_panel_visibility(jobs) == PanelVisibility::Shown)
+            .map(|jobs| slow_jobs_alert(jobs, config, clock));
+        failed_alerts
+            .chain(slow_alerts)
+            .map(|alert| {
+                alert.node_alerts(
+                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::SystemdManager),
+                    SystemdManagerInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
+                    config.calendar.locale,
+                    clock,
+                )
+            })
+            .collect()
+    }
+
     fn state(&self) -> StatusLook {
         match self.boot.get() {
             None => StatusLook {

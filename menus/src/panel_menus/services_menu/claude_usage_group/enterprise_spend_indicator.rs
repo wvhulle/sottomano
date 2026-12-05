@@ -9,7 +9,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -23,6 +22,7 @@ use super::{ClaudeUsageBusRequest, ClaudeUsageGroup, ClaudeUsageInteraction};
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
@@ -32,16 +32,18 @@ use crate::{
 pub(crate) const CLAUDE_ENTERPRISE_SPEND_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::Phosphor(Phosphor::Buildings(Weight::Regular));
 
+pub fn claude_enterprise_alert(spend: &ClaudeEnterpriseSpend, clock: Clock) -> IndicatorAlert {
+    let quota_windows = spend.quotas(clock.utc());
+    let severity =
+        Quota::worst_severity(&quota_windows).unwrap_or_else(|| level_from_used(spend.used_share));
+    IndicatorAlert::of_severity(ClaudeEnterpriseSpend::NAME, severity)
+        .with_quota_windows(quota_windows)
+}
+
 pub fn claude_enterprise_indicator(
     spend: &ClaudeEnterpriseSpend,
     clock: Clock,
 ) -> GroupIndicator<'_> {
-    let quota_windows = spend.quotas(clock.utc());
-    let state = StatusLook {
-        severity: Quota::worst_severity(&quota_windows)
-            .unwrap_or_else(|| level_from_used(spend.used_share)),
-        ..StatusLook::default()
-    };
     let gauge = match spend.limit {
         SpendLimit::Capped(_) => ReadoutGauge::Gauged {
             fill: spend.used_share,
@@ -58,13 +60,12 @@ pub fn claude_enterprise_indicator(
         ClaudeEnterpriseSpend::NAME,
         Phosphor::Buildings(Weight::Regular).into(),
     )
-    .with_status_look(state)
+    .with_alert(claude_enterprise_alert(spend, clock))
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(format!("{} month", spend_text(&spend.used))),
         gauge,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_quota_windows(quota_windows)
     .with_panel_visibility(panel_visibility)
     .with_hover_card(Box::new(move |_| claude_enterprise_hover_card(spend)))
 }

@@ -22,9 +22,12 @@ use super::{
 };
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     indicator_group_content::IndicatorListing,
 };
+
+const GPU_TEMPERATURE_NAME: &str = "GPU temperature";
 
 #[derive(Clone, Copy)]
 pub struct GpuTemperatureLabel {
@@ -33,22 +36,25 @@ pub struct GpuTemperatureLabel {
 }
 
 impl GpuTemperatureLabel {
-    pub fn indicator<'indicator>(self) -> GroupIndicator<'indicator> {
+    #[must_use]
+    pub fn alert(self) -> IndicatorAlert {
         let label = celsius_text(self.current);
-        let state = self.status_look();
+        IndicatorAlert::new(GPU_TEMPERATURE_NAME, self.status_look()).with_state_toast(
+            SeverityToast::new(Severity::Critical, "GPU overheating").with_body(html! { (label) }),
+        )
+    }
+
+    pub fn indicator<'indicator>(self) -> GroupIndicator<'indicator> {
         GroupIndicator::glyph_only(
-            "GPU temperature",
+            GPU_TEMPERATURE_NAME,
             Phosphor::ThermometerSimple(Weight::Regular).into(),
         )
-        .with_status_look(state)
+        .with_alert(self.alert())
         .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(label.clone()),
+            label: ReadoutLabel::Labeled(celsius_text(self.current)),
             gauge: ReadoutGauge::Ungauged,
             badge: ReadoutBadge::Unbadged,
         })
-        .with_state_toast(
-            SeverityToast::new(Severity::Critical, "GPU overheating").with_body(html! { (label) }),
-        )
         .with_hover_card(Box::new(move |_| self.hover_card()))
     }
 

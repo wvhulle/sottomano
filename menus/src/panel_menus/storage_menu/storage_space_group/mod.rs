@@ -37,6 +37,7 @@ use crate::group_indicators::{
     indicator_group_content::{
         IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
     },
+    panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -224,6 +225,13 @@ impl StorageSpaceGroup {
     }
 
     #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        self.filesystems
+            .values()
+            .map(|filesystem| Self::mount_alerts(filesystem, locale, clock))
+            .collect()
+    }
+
     pub fn group_contents(&self, locale: Locale) -> Vec<IndicatorGroupContent<'_>> {
         if !self.filesystems.is_empty() {
             return self

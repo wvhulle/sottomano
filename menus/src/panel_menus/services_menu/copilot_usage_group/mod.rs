@@ -9,6 +9,7 @@ mod most_used_model_indicator;
 
 use std::path::PathBuf;
 
+use chrono::Locale;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
@@ -19,7 +20,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -36,6 +37,7 @@ use crate::group_indicators::{
     indicator_group_content::{
         IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
     },
+    panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -159,6 +161,30 @@ impl CopilotUsageGroup {
             }
             CopilotUsageInteraction::OnBuses(_) => Task::none(),
         }
+    }
+
+    #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        let metered_alert = self
+            .metered
+            .get()
+            .map(|metered| metered_quota_indicator::copilot_metered_alert(metered, clock));
+        let cli_alert = self
+            .cli
+            .get()
+            .map(|ccusage| cli_spend_indicator::copilot_ccusage_alert(ccusage, clock));
+        metered_alert
+            .into_iter()
+            .chain(cli_alert)
+            .map(|alert| {
+                alert.node_alerts(
+                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::CopilotUsage),
+                    CopilotUsageInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
+                    locale,
+                    clock,
+                )
+            })
+            .collect()
     }
 
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {

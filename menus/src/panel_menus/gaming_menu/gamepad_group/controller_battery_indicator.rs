@@ -4,7 +4,6 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::{
     ConnectedGamepad, GamepadPower, GamepadTransport, PhysicalGamepadLink,
@@ -13,6 +12,7 @@ use sottomano_toml_config::severity::Severity;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
 
@@ -43,6 +43,15 @@ impl ControllerBatteryIndicator {
 }
 
 impl ControllerBatteryIndicator {
+    #[must_use]
+    pub fn alert(&self) -> IndicatorAlert {
+        let severity = match self.battery_level() {
+            BatteryLevel::Low => Severity::Warning,
+            BatteryLevel::Comfortable => Severity::Normal,
+        };
+        IndicatorAlert::of_severity(CONTROLLER_BATTERY_NAME, severity)
+    }
+
     pub fn indicator<'indicator>(self) -> GroupIndicator<'indicator> {
         let glyph = match self.power {
             GamepadPower::Charging(_) => Phosphor::BatteryCharging(Weight::Regular),
@@ -64,16 +73,8 @@ impl ControllerBatteryIndicator {
             GamepadPower::Full => ReadoutLabel::Labeled("full".to_owned()),
             GamepadPower::NoBattery => ReadoutLabel::Unlabeled,
         };
-        let state = if self.battery_level() == BatteryLevel::Low {
-            StatusLook {
-                severity: Severity::Warning,
-                ..StatusLook::default()
-            }
-        } else {
-            StatusLook::default()
-        };
-        GroupIndicator::glyph_only("Controller battery", glyph.into())
-            .with_status_look(state)
+        GroupIndicator::glyph_only(CONTROLLER_BATTERY_NAME, glyph.into())
+            .with_alert(self.alert())
             .with_readout(IndicatorReadout {
                 label,
                 gauge: ReadoutGauge::Ungauged,
@@ -98,6 +99,8 @@ impl ControllerBatteryIndicator {
     }
 }
 
+const CONTROLLER_BATTERY_NAME: &str = "Controller battery";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatteryLevel {
     Low,
@@ -105,20 +108,27 @@ pub enum BatteryLevel {
 }
 
 impl ControllerBatteryIndicator {
+    pub(super) fn shown_battery(
+        gamepad: &ConnectedGamepad,
+        link: &PhysicalGamepadLink,
+    ) -> Option<ControllerBatteryIndicator> {
+        if matches!(link.transport, GamepadTransport::Bluetooth { .. })
+            || gamepad.power == GamepadPower::NoBattery
+        {
+            return None;
+        }
+        Some(ControllerBatteryIndicator {
+            power: gamepad.power,
+        })
+    }
+
     pub(super) fn battery_rows<'view>(
         gamepad: &ConnectedGamepad,
         link: &PhysicalGamepadLink,
     ) -> Vec<GroupIndicator<'view>> {
-        if matches!(link.transport, GamepadTransport::Bluetooth { .. })
-            || gamepad.power == GamepadPower::NoBattery
-        {
-            return Vec::new();
-        }
-        vec![
-            ControllerBatteryIndicator {
-                power: gamepad.power,
-            }
-            .indicator(),
-        ]
+        Self::shown_battery(gamepad, link)
+            .map(ControllerBatteryIndicator::indicator)
+            .into_iter()
+            .collect()
     }
 }

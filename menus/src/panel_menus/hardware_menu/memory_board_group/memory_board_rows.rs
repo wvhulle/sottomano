@@ -1,18 +1,43 @@
 use chrono::Locale;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 
 use super::{
     MemoryBoardGroup, MemoryBoardInteraction,
-    memory_usage_indicator::{MEMORY_USAGE_GLYPH, memory_indicator},
+    memory_growth_indicator::memory_growth_alert,
+    memory_usage_indicator::{MEMORY_USAGE_GLYPH, memory_alert, memory_indicator},
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+    group_indicator::GroupIndicator,
+    indicator_group_content::{IndicatorGroupContent, IndicatorGroupExpansionMessage},
+    panel_node::NodeAlerts,
 };
 
 impl MemoryBoardGroup {
+    #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        let memory_alert = self.memory.get().map(|memory| memory_alert(memory, locale));
+        let growth_alert = self
+            .memory_growth
+            .get()
+            .map(|growth| memory_growth_alert(growth, locale));
+        memory_alert
+            .into_iter()
+            .chain(growth_alert)
+            .map(|alert| {
+                alert.node_alerts(
+                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::MemoryBoard),
+                    MemoryBoardInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
+                    locale,
+                    clock,
+                )
+            })
+            .collect()
+    }
+
     pub fn group_content(&self, locale: Locale) -> IndicatorGroupContent<'_> {
         let headline_indicator = self.memory_usage_headline(locale);
         let indicator_listing = move || {

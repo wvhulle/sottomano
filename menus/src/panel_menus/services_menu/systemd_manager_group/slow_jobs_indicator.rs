@@ -25,6 +25,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::ReadoutBadge,
         indicator_group_content::IndicatorListing,
         subscribed_snapshot::SubscribedSnapshot,
@@ -50,11 +51,7 @@ fn slow_job_table_row(slow_job: &SlowJob) -> TableRecord<2> {
     .level(Severity::Warning)
 }
 
-pub(super) fn wired_slow_jobs_indicator<'view>(
-    jobs: &'view SlowJobs,
-    config: &'view Config,
-    clock: Clock,
-) -> GroupIndicator<'view> {
+pub(super) fn slow_jobs_alert(jobs: &SlowJobs, config: &Config, clock: Clock) -> IndicatorAlert {
     let open_log =
         |args| SystemdManagerInteraction::OpenLog(TerminalCommand::journal(config, args));
     let locale = config.calendar.locale;
@@ -86,12 +83,24 @@ pub(super) fn wired_slow_jobs_indicator<'view>(
             ("Scope", scope_name.to_owned()),
         ]))
     });
+    IndicatorAlert::of_severity(slow_jobs_name(jobs), Severity::Warning)
+        .with_ongoing_toasts(slow_job_toasts)
+}
+
+pub(super) fn wired_slow_jobs_indicator<'view>(
+    jobs: &'view SlowJobs,
+    config: &'view Config,
+    clock: Clock,
+) -> GroupIndicator<'view> {
     slow_jobs_indicator(jobs)
+        .with_alert(slow_jobs_alert(jobs, config, clock))
         .on_press(
             TerminalCommand::JOURNAL_PRESS_HINT,
-            open_log(jobs.follow_log_args()),
+            SystemdManagerInteraction::OpenLog(TerminalCommand::journal(
+                config,
+                jobs.follow_log_args(),
+            )),
         )
-        .ongoing_toasts(slow_job_toasts)
 }
 
 pub(super) fn slow_jobs_panel_visibility(jobs: &SlowJobs) -> PanelVisibility {

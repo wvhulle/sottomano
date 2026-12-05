@@ -9,7 +9,6 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -22,6 +21,7 @@ use super::{ClaudeLocalSource, ClaudeUsageGroup, ClaudeUsageInteraction};
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
@@ -37,21 +37,26 @@ use crate::{
 pub(crate) const CLAUDE_CCUSAGE_PERIODS_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::Phosphor(Phosphor::CalendarDots(Weight::Regular));
 
+pub fn claude_ccusage_periods_alert(
+    periods: &ClaudeCcusagePeriods,
+    clock: Clock,
+) -> IndicatorAlert {
+    let quota_windows = periods.quotas(clock.utc());
+    let severity = Quota::worst_severity(&quota_windows)
+        .unwrap_or_else(|| level_from_cost(&periods.recent.today.usage.cost));
+    IndicatorAlert::of_severity(ClaudeCcusagePeriods::NAME, severity)
+        .with_quota_windows(quota_windows)
+}
+
 pub fn claude_ccusage_periods_indicator(
     periods: &ClaudeCcusagePeriods,
     clock: Clock,
 ) -> GroupIndicator<'_> {
-    let quota_windows = periods.quotas(clock.utc());
-    let state = StatusLook {
-        severity: Quota::worst_severity(&quota_windows)
-            .unwrap_or_else(|| level_from_cost(&periods.recent.today.usage.cost)),
-        ..StatusLook::default()
-    };
     GroupIndicator::glyph_only(
         ClaudeCcusagePeriods::NAME,
         Phosphor::CalendarDots(Weight::Regular).into(),
     )
-    .with_status_look(state)
+    .with_alert(claude_ccusage_periods_alert(periods, clock))
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Labeled(format!(
             "{} today",
@@ -60,7 +65,6 @@ pub fn claude_ccusage_periods_indicator(
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_quota_windows(quota_windows)
     .with_hover_card(Box::new(move |card_clock| {
         claude_ccusage_periods_hover_card(periods, card_clock)
     }))

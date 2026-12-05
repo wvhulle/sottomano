@@ -22,37 +22,45 @@ use sottomano_toml_config::severity::Severity;
 use super::{DriveInteraction, DriveSource, PhysicalDiskSamples, PhysicalDriveGroup};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     indicator_group_content::IndicatorListing,
 };
 
-pub(crate) fn drive_health_indicator(health: &DriveHealth) -> GroupIndicator<'_> {
+pub(crate) fn drive_health_alert(health: &DriveHealth) -> IndicatorAlert {
     let error_level = if health.errors.iter().any(|errors| errors.total() > 0) {
         Severity::Critical
     } else {
         Severity::Normal
     };
-    let temperature_text = health.temperature.current().map(celsius_text);
-    let (label, body) = match temperature_text {
-        Some(text) => (
-            ReadoutLabel::Labeled(text.clone()),
-            ToastBody::from(html! { (text) }),
-        ),
-        None => (ReadoutLabel::Unlabeled, ToastBody::Bodiless),
+    let body = match health.temperature.current() {
+        Some(temperature) => ToastBody::from(html! { (celsius_text(temperature)) }),
+        None => ToastBody::Bodiless,
+    };
+    IndicatorAlert::of_severity(
+        DriveHealth::NAME,
+        health.temperature_level().max(error_level),
+    )
+    .with_state_toast(
+        SeverityToast::new(Severity::Critical, "Drive needs attention").with_body(body),
+    )
+}
+
+pub(crate) fn drive_health_indicator(health: &DriveHealth) -> GroupIndicator<'_> {
+    let label = match health.temperature.current() {
+        Some(temperature) => ReadoutLabel::Labeled(celsius_text(temperature)),
+        None => ReadoutLabel::Unlabeled,
     };
     GroupIndicator::glyph_only(
         DriveHealth::NAME,
         Phosphor::Thermometer(Weight::Regular).into(),
     )
-    .with_severity(health.temperature_level().max(error_level))
+    .with_alert(drive_health_alert(health))
     .with_readout(IndicatorReadout {
         label,
         gauge: ReadoutGauge::Ungauged,
         badge: ReadoutBadge::Unbadged,
     })
-    .with_state_toast(
-        SeverityToast::new(Severity::Critical, "Drive needs attention").with_body(body),
-    )
     .with_hover_card(Box::new(move |_| drive_health_hover_card(health)))
 }
 

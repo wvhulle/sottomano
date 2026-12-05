@@ -3,6 +3,7 @@ pub mod menu_routing;
 pub mod steam_downloads_group;
 pub mod steam_games_group;
 
+use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -16,7 +17,7 @@ use self::{
     steam_games_group::SteamGamesGroup,
 };
 use crate::{
-    group_indicators::indicator_group_content::IndicatorGroupContent,
+    group_indicators::{indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts},
     group_menus::group_menu_view::MenuHandleBadge,
 };
 
@@ -68,12 +69,7 @@ impl GamingMenu {
     }
 
     #[must_use]
-    pub fn coarse_alert_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
-        self.gamepad_group
-            .group_contents(&config.panel_menus.gaming.gamepad, clock)
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        self.gamepad_group.handle_alerts(locale, clock)
     }
 }

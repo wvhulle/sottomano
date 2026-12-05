@@ -25,6 +25,7 @@ use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
     gauge::percent_fill,
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     indicator_group_content::IndicatorListing,
 };
@@ -45,7 +46,7 @@ pub fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Sect
     )]
 }
 
-pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
+pub fn memory_alert(memory: &Memory, locale: Locale) -> IndicatorAlert {
     let state = StatusLook {
         severity: match memory.percent() {
             used if used > FULL_CRITICAL_PERCENT => Severity::Critical,
@@ -67,18 +68,22 @@ pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
             Quantity::size(ByteSize::b(available_bytes)).localized_text(locale),
         ),
     ]);
+    IndicatorAlert::new(Memory::NAME, state).with_state_toast(
+        SeverityToast::new(Severity::Critical, "RAM almost full")
+            .with_body(toast_body)
+            .with_progress(NotificationProgress::Measured(fill)),
+    )
+}
+
+pub fn memory_indicator(memory: &Memory, locale: Locale) -> GroupIndicator<'_> {
+    let fill = percent_fill(memory.percent());
     GroupIndicator::glyph_only(Memory::NAME, Phosphor::Memory(Weight::Regular).into())
-        .with_status_look(state)
+        .with_alert(memory_alert(memory, locale))
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Unlabeled,
             gauge: ReadoutGauge::Gauged { fill, live: fill },
             badge: ReadoutBadge::Unbadged,
         })
-        .with_state_toast(
-            SeverityToast::new(Severity::Critical, "RAM almost full")
-                .with_body(toast_body)
-                .with_progress(NotificationProgress::Measured(fill)),
-        )
         .with_hover_card(Box::new(move |_| memory_hover_card(memory)))
 }
 

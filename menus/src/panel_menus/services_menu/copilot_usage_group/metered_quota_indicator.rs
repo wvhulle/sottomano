@@ -9,7 +9,6 @@ use sottomano_surfaces::{
         localized_quantities::{DisplayUnit, Quantity},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -26,23 +25,26 @@ use super::{
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_content::IndicatorListing,
     },
     panel_menus::services_menu::spend_to_level::level_from_used,
 };
 
+pub fn copilot_metered_alert(metered: &CopilotMetered, clock: Clock) -> IndicatorAlert {
+    let quotas = metered.quotas(clock.utc());
+    let severity =
+        Quota::worst_severity(&quotas).unwrap_or_else(|| level_from_used(metered.used_share));
+    IndicatorAlert::of_severity(CopilotMetered::NAME, severity).with_quota_windows(quotas)
+}
+
 pub fn copilot_metered_indicator(metered: &CopilotMetered, clock: Clock) -> GroupIndicator<'_> {
-    let state = StatusLook {
-        severity: Quota::worst_severity(&metered.quotas(clock.utc()))
-            .unwrap_or_else(|| level_from_used(metered.used_share)),
-        ..StatusLook::default()
-    };
     GroupIndicator::glyph_only(
         CopilotMetered::NAME,
         Phosphor::Gauge(Weight::Regular).into(),
     )
-    .with_status_look(state)
+    .with_alert(copilot_metered_alert(metered, clock))
     .with_readout(IndicatorReadout {
         label: ReadoutLabel::Unlabeled,
         gauge: ReadoutGauge::Gauged {
@@ -51,7 +53,6 @@ pub fn copilot_metered_indicator(metered: &CopilotMetered, clock: Clock) -> Grou
         },
         badge: ReadoutBadge::Unbadged,
     })
-    .with_quota_windows(metered.quotas(clock.utc()))
     .with_panel_visibility(copilot_metered_panel_visibility(metered))
     .with_hover_card(Box::new(move |_| copilot_metered_hover_card(metered)))
 }

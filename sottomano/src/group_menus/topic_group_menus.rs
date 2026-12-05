@@ -12,7 +12,10 @@ use sottomano_menus::{
 };
 use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
 
-use crate::{desktop_panels::composed_menu_topics, desktop_shell::DesktopShell};
+use crate::{
+    desktop_panels::composed_menu_topics, desktop_shell::DesktopShell,
+    group_menus::handle_alerts::handle_alert_families,
+};
 
 impl DesktopShell {
     pub(crate) fn panel_root_node(&self) -> PanelRootNode<'_> {
@@ -156,13 +159,9 @@ impl DesktopShell {
     }
 
     fn handle_sources(&self, topic: GroupMenuTopic) -> Subscription<PanelMenusMessage> {
-        let coarse_families: Vec<IndicatorGroupFamily> = self
-            .coarse_alert_contents(topic)
-            .iter()
-            .map(IndicatorGroupContent::family)
-            .collect();
+        let families = handle_alert_families(topic);
         self.topic_sources(topic, |family| {
-            if coarse_families.contains(&family) {
+            if families.contains(&family) {
                 GroupSourceDemand::all_rows()
             } else {
                 GroupSourceDemand::hidden()

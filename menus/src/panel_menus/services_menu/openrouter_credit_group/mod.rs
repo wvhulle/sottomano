@@ -9,6 +9,7 @@ mod strict_budget_indicator;
 
 use std::path::PathBuf;
 
+use chrono::Locale;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
@@ -19,7 +20,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -36,6 +37,7 @@ use crate::group_indicators::{
     indicator_group_content::{
         IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
     },
+    panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -171,6 +173,23 @@ impl OpenRouterCreditGroup {
             OpenRouterCreditInteraction::OnBuses(_) => {}
         }
         Task::none()
+    }
+
+    #[must_use]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        self.spend
+            .get()
+            .map(|spend| spend_indicator::spend_alert(spend, clock))
+            .into_iter()
+            .map(|alert| {
+                alert.node_alerts(
+                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::OpenRouterCredit),
+                    OpenRouterCreditInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
+                    locale,
+                    clock,
+                )
+            })
+            .collect()
     }
 
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {

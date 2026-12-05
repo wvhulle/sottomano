@@ -115,8 +115,9 @@ pub struct GroupIndicator<'view> {
     pub hover_fetch: HoverFetch,
     pub refresh: IndicatorRefresh,
     power_control: IndicatorPowerControl,
-    ongoing_toast_action_buttons: Vec<OngoingToastActionButton<IndicatorGroupInteraction>>,
-    ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
+    pub(crate) ongoing_toast_action_buttons:
+        Vec<OngoingToastActionButton<IndicatorGroupInteraction>>,
+    pub(crate) ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
     pub panel_visibility: PanelVisibility,
 }
 

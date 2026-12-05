@@ -20,7 +20,9 @@ use self::{
     llama_server_group::LlamaServerGroup, openrouter_credit_group::OpenRouterCreditGroup,
     pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
+use crate::group_indicators::{
+    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
+};
 
 pub struct ServicesMenu {
     pub llama_server_group: LlamaServerGroup,
@@ -86,16 +88,15 @@ impl ServicesMenu {
     }
 
     #[must_use]
-    pub fn coarse_alert_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
-        vec![
-            self.claude_usage_group.group_content(clock),
-            self.copilot_usage_group.group_content(clock),
-            self.openrouter_credit_group.group_content(clock),
-            self.systemd_manager_group.group_content(config, clock),
+    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
+        let locale = config.calendar.locale;
+        [
+            self.claude_usage_group.handle_alerts(locale, clock),
+            self.copilot_usage_group.handle_alerts(locale, clock),
+            self.openrouter_credit_group.handle_alerts(locale, clock),
+            self.systemd_manager_group.handle_alerts(config, clock),
         ]
+        .into_iter()
+        .collect()
     }
 }

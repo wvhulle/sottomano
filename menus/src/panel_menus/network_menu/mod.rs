@@ -10,6 +10,7 @@ pub mod tailnet_group;
 pub mod vpn_tunnels_group;
 pub mod wifi_adapters_group;
 
+use chrono::Locale;
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::secrets::StoredSecret;
 
@@ -20,7 +21,7 @@ use self::{
     wifi_adapters_group::WifiAdaptersGroup,
 };
 use crate::{
-    group_indicators::indicator_group_content::IndicatorGroupContent,
+    group_indicators::{indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts},
     panel_menus::gaming_menu::gamepad_group::GamepadGroup,
 };
 
@@ -85,7 +86,7 @@ impl NetworkMenu {
     }
 
     #[must_use]
-    pub fn coarse_alert_contents(&self) -> Vec<IndicatorGroupContent<'_>> {
-        vec![self.reachability_group.group_content()]
+    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
+        self.reachability_group.handle_alerts(locale, clock)
     }
 }
