@@ -129,6 +129,11 @@ impl<'view> IndicatorGroupContent<'view> {
         }
     }
 
+    #[must_use]
+    pub fn family(&self) -> IndicatorGroupFamily {
+        self.group_identity.family
+    }
+
     pub(crate) fn listing(&self) -> IndicatorListing<'view> {
         (self.rows)()
     }

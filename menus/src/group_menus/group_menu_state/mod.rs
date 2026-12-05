@@ -30,7 +30,6 @@ use crate::{
     group_menus::{
         group_menu_inspection::GroupMenuInspection,
         group_menu_presentation::EmptyGroupListing,
-        group_source_demand::{GroupSourceDemand, GroupSurface},
         sqlite_group_menu_presentation, sqlite_panel_pins,
         sqlite_panel_pins::{PinChange, StoredGroupInstance, StoredGroupMenuPin},
     },
@@ -334,35 +333,6 @@ impl GroupMenuState {
         } else {
             MenuTopicPresence::Closed
         }
-    }
-
-    #[must_use]
-    pub fn source_demand(&self, family: IndicatorGroupFamily) -> GroupSourceDemand {
-        let stored_family = <&'static str>::from(family);
-        let on_panel = self.pinned.iter().chain(&self.panel_raises).any(|pin| {
-            let (StoredGroupMenuPin::Group { group_family, .. }
-            | StoredGroupMenuPin::Item { group_family, .. }) = pin;
-            group_family == stored_family
-        });
-        let surface = match self.shown_menu {
-            _ if on_panel => GroupSurface::AllRows,
-            ShownMenu::Open(shown_topic)
-                if self
-                    .inspection
-                    .open_groups(shown_topic)
-                    .iter()
-                    .any(|group| group.family == family) =>
-            {
-                GroupSurface::AllRows
-            }
-            ShownMenu::Open(shown_topic)
-                if stored_family_topic(stored_family) == Some(shown_topic) =>
-            {
-                GroupSurface::SummaryOnly
-            }
-            ShownMenu::Open(_) | ShownMenu::Closed => GroupSurface::Hidden,
-        };
-        GroupSourceDemand::showing(surface)
     }
 
     pub fn collapse_settings(&mut self) {

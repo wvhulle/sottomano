@@ -21,6 +21,20 @@ impl GroupSourceDemand {
         }
     }
 
+    #[must_use]
+    pub const fn hidden() -> Self {
+        Self {
+            surface: GroupSurface::Hidden,
+        }
+    }
+
+    #[must_use]
+    pub const fn all_rows() -> Self {
+        Self {
+            surface: GroupSurface::AllRows,
+        }
+    }
+
     pub(crate) const fn showing(surface: GroupSurface) -> Self {
         Self { surface }
     }

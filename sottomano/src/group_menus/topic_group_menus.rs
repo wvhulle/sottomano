@@ -3,13 +3,14 @@ use sottomano_menus::{
     group_indicators::indicator_group_content::IndicatorGroupContent,
     group_menus::{
         group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode,
-        panel_root_node::PanelRootNode,
+        group_source_demand::GroupSourceDemand, panel_root_node::PanelRootNode,
     },
     panel_menus::{
         agenda_menu::notification_group::pending_notifications_indicator::NotificationStatus,
         menu_routing::PanelMenusMessage,
     },
 };
+use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
 
 use crate::{desktop_panels::composed_menu_topics, desktop_shell::DesktopShell};
 
@@ -40,9 +41,25 @@ impl DesktopShell {
     pub(crate) fn topic_group_menu(&self, topic: GroupMenuTopic) -> TopicMenuNode<'_> {
         let groups = &self.panel_contents;
         let menu_node = self
-            .topic_group_menu_of(topic, move || self.topic_group_contents(topic))
+            .topic_group_menu_of(topic, move || {
+                self.topic_group_contents(topic)
+                    .into_iter()
+                    .map(|content| {
+                        let family = content.family();
+                        content.with_sources(move |demand| {
+                            self.topic_sources(topic, |shown_family| {
+                                if shown_family == family {
+                                    demand
+                                } else {
+                                    GroupSourceDemand::hidden()
+                                }
+                            })
+                        })
+                    })
+                    .collect()
+            })
             .with_handle_alerts(move |clock| self.handle_alerts(topic, clock))
-            .with_handle_sources(move || self.topic_sources(topic));
+            .with_handle_sources(move || self.handle_sources(topic));
         match topic {
             GroupMenuTopic::Gaming => menu_node
                 .with_handle_badge(groups.panel_menus.gaming.handle_badge(&self.icon_catalog)),
@@ -125,14 +142,32 @@ impl DesktopShell {
         }
     }
 
-    fn topic_sources(&self, topic: GroupMenuTopic) -> Subscription<PanelMenusMessage> {
-        let group_menus = &self.panel_contents.group_menus;
+    fn topic_sources(
+        &self,
+        topic: GroupMenuTopic,
+        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
+    ) -> Subscription<PanelMenusMessage> {
         self.panel_contents.panel_menus.topic_subscription(
             topic,
             self.desktop_buses.connected_buses(),
             &self.config,
-            |family| group_menus.source_demand(family),
+            source_demand,
         )
+    }
+
+    fn handle_sources(&self, topic: GroupMenuTopic) -> Subscription<PanelMenusMessage> {
+        let coarse_families: Vec<IndicatorGroupFamily> = self
+            .coarse_alert_contents(topic)
+            .iter()
+            .map(IndicatorGroupContent::family)
+            .collect();
+        self.topic_sources(topic, |family| {
+            if coarse_families.contains(&family) {
+                GroupSourceDemand::all_rows()
+            } else {
+                GroupSourceDemand::hidden()
+            }
+        })
     }
 
     pub(crate) fn notification_status(&self) -> NotificationStatus {

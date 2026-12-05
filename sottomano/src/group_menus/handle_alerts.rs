@@ -10,7 +10,10 @@ use sottomano_surfaces::background_runtime::clock::Clock;
 use crate::desktop_shell::DesktopShell;
 
 impl DesktopShell {
-    fn coarse_alert_contents(&self, topic: GroupMenuTopic) -> Vec<IndicatorGroupContent<'_>> {
+    pub(crate) fn coarse_alert_contents(
+        &self,
+        topic: GroupMenuTopic,
+    ) -> Vec<IndicatorGroupContent<'_>> {
         let config = &self.config;
         let menus = &self.panel_contents.panel_menus;
         match topic {
