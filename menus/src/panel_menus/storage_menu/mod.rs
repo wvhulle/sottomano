@@ -39,4 +39,17 @@ impl StorageMenu {
             .chain(self.mtp_device_group.group_contents())
             .collect()
     }
+
+    #[must_use]
+    pub fn coarse_alert_contents<'view>(
+        &'view self,
+        config: &'view Config,
+    ) -> Vec<IndicatorGroupContent<'view>> {
+        let locale = config.calendar.locale;
+        self.storage_space_group
+            .group_contents(locale)
+            .into_iter()
+            .chain(self.physical_drive_group.group_contents(locale))
+            .collect()
+    }
 }

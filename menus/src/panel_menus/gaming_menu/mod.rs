@@ -66,4 +66,14 @@ impl GamingMenu {
             .chain(self.steam_games_group.group_contents(locale, icon_catalog))
             .collect()
     }
+
+    #[must_use]
+    pub fn coarse_alert_contents<'view>(
+        &'view self,
+        config: &'view Config,
+        clock: Clock,
+    ) -> Vec<IndicatorGroupContent<'view>> {
+        self.gamepad_group
+            .group_contents(&config.panel_menus.gaming.gamepad, clock)
+    }
 }

@@ -45,4 +45,13 @@ impl HardwareMenu {
         .chain(self.gpu_group.group_contents())
         .collect()
     }
+
+    #[must_use]
+    pub fn coarse_alert_contents<'view>(
+        &'view self,
+        config: &'view Config,
+        clock: Clock,
+    ) -> Vec<IndicatorGroupContent<'view>> {
+        self.group_contents(config, clock)
+    }
 }

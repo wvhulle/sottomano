@@ -83,4 +83,9 @@ impl NetworkMenu {
             ])
             .collect()
     }
+
+    #[must_use]
+    pub fn coarse_alert_contents(&self) -> Vec<IndicatorGroupContent<'_>> {
+        vec![self.reachability_group.group_content()]
+    }
 }

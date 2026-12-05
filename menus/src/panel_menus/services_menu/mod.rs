@@ -84,4 +84,18 @@ impl ServicesMenu {
             self.pending_upgrades_group.group_content(config),
         ]
     }
+
+    #[must_use]
+    pub fn coarse_alert_contents<'view>(
+        &'view self,
+        config: &'view Config,
+        clock: Clock,
+    ) -> Vec<IndicatorGroupContent<'view>> {
+        vec![
+            self.claude_usage_group.group_content(clock),
+            self.copilot_usage_group.group_content(clock),
+            self.openrouter_credit_group.group_content(clock),
+            self.systemd_manager_group.group_content(config, clock),
+        ]
+    }
 }

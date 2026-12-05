@@ -86,4 +86,19 @@ impl AgendaMenu {
             self.session_focus_group.group_content(config, clock),
         ]
     }
+
+    #[must_use]
+    pub fn coarse_alert_contents<'view>(
+        &'view self,
+        config: &'view Config,
+        clock: Clock,
+    ) -> Vec<IndicatorGroupContent<'view>> {
+        let locale = config.calendar.locale;
+        vec![
+            self.caldav_group
+                .group_content(&config.panel_menus.agenda.caldav, clock, locale),
+            self.weather_group.group_content(config, clock),
+            self.session_focus_group.group_content(config, clock),
+        ]
+    }
 }
