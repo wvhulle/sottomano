@@ -51,7 +51,7 @@ impl DesktopShell {
                     .into_iter()
                     .map(|content| {
                         let family = content.family();
-                        content.with_sources(move |demand| {
+                        content.with_demand_sources(move |demand| {
                             self.topic_sources(topic, |shown_family| {
                                 if shown_family == family {
                                     demand

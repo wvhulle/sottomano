@@ -1,7 +1,8 @@
 use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
 
 use super::{
-    GroupMenuState, GroupMenuTopic, PanelItems, ShownMenu, family_topics::stored_family_topic,
+    GroupMenuState, GroupMenuTopic, HoveredNode, PanelItems, ShownMenu,
+    family_topics::stored_family_topic,
 };
 use crate::{
     group_indicators::panel_node::{NodeKey, NodeOpening},
@@ -48,7 +49,22 @@ impl GroupMenuState {
     }
 
     #[must_use]
+    pub fn hovered_headline(&self, group: &IndicatorGroupIdentity) -> NodeOpening {
+        match &self.hovered {
+            HoveredNode::Node(NodeKey::Group(hovered_group)) if hovered_group == group => {
+                NodeOpening::Opened
+            }
+            HoveredNode::Node(_) | HoveredNode::Nothing => NodeOpening::Closed,
+        }
+    }
+
+    #[must_use]
     pub fn opening(&self, node: &NodeKey) -> NodeOpening {
+        if let NodeKey::Row(_) = node
+            && self.hovered == HoveredNode::Node(node.clone())
+        {
+            return NodeOpening::Opened;
+        }
         let ShownMenu::Open(shown_topic) = self.shown_menu else {
             return match node {
                 NodeKey::Panel => NodeOpening::Opened,

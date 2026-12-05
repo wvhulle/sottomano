@@ -6,7 +6,10 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -58,5 +61,11 @@ impl From<SessionPowerMenuInteraction> for IndicatorGroupInteraction {
 impl From<SessionMessage> for IndicatorGroupInteraction {
     fn from(interaction: SessionMessage) -> Self {
         IndicatorGroupInteraction::from(SessionPowerMenuInteraction::SessionPower(interaction))
+    }
+}
+
+impl From<SessionMessage> for PanelMenusMessage {
+    fn from(message: SessionMessage) -> Self {
+        PanelMenusMessage::SessionPower(SessionPowerMenuMessage::SessionPower(message))
     }
 }

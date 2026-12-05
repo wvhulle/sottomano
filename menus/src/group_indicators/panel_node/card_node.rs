@@ -7,7 +7,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{NoChildren, NodeAlerts, NodeKey, NodePlacement, PanelNode};
+use super::{NoChildren, NodeAlerts, NodeKey, NodePlacement, NodeSources, PanelNode};
 use crate::{
     group_indicators::{group_indicator::SharedCard, indicator_group_content::GroupEvent},
     group_menus::group_menu_view::InspectionCard,
@@ -17,6 +17,7 @@ use crate::{
 pub struct CardNode<'model> {
     pub(crate) indicator_key: IndicatorKey,
     pub(crate) card: SharedCard<'model>,
+    pub(crate) card_sources: NodeSources<'model>,
     pub(crate) press_actions: Vec<PressAction>,
     pub(crate) config: &'model Config,
     pub(crate) assets: WindowAssets<'model>,
@@ -41,7 +42,7 @@ impl<'model> PanelNode<'model> for CardNode<'model> {
     }
 
     fn sources(&self) -> Subscription<PanelMenusMessage> {
-        Subscription::none()
+        (self.card_sources)(self.config)
     }
 
     fn alerts(&self, _clock: Clock) -> NodeAlerts {

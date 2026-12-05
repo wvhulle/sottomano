@@ -12,6 +12,7 @@ use sottomano_surfaces::{
     hover_cards::{HoverCardMessage, PanelPinOrigin, PopupMessage},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
+use sottomano_toml_config::Config;
 
 pub use self::{
     group_expansion_state::{GroupExpansions, IndicatorGroupExpansionMessage},
@@ -20,7 +21,9 @@ pub use self::{
 };
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_interaction::IndicatorGroupInteraction,
+        group_indicator::GroupIndicator,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{NodeSources, no_sources},
     },
     group_menus::{
         group_menu_state::{
@@ -78,6 +81,7 @@ pub struct IndicatorGroupContent<'view> {
     rows: RowsBuilder<'view>,
     panel_pin: PanelPinOrigin,
     sources: GroupSources<'view>,
+    own_sources: NodeSources<'view>,
 }
 
 impl<'view> IndicatorGroupContent<'view> {
@@ -108,11 +112,12 @@ impl<'view> IndicatorGroupContent<'view> {
             rows: Box::new(rows),
             panel_pin: PanelPinOrigin::Unpinned,
             sources: Rc::new(|_| Subscription::none()),
+            own_sources: no_sources(),
         }
     }
 
     #[must_use]
-    pub fn with_sources(
+    pub fn with_demand_sources(
         self,
         sources: impl Fn(GroupSourceDemand) -> Subscription<PanelMenusMessage> + 'view,
     ) -> Self {
@@ -134,6 +139,21 @@ impl<'view> IndicatorGroupContent<'view> {
 
     pub(crate) fn listing(&self) -> IndicatorListing<'view> {
         (self.rows)()
+    }
+
+    #[must_use]
+    pub fn with_sources(
+        self,
+        own_sources: impl Fn(&Config) -> Subscription<PanelMenusMessage> + 'view,
+    ) -> Self {
+        Self {
+            own_sources: Rc::new(own_sources),
+            ..self
+        }
+    }
+
+    pub(crate) fn own_sources(&self, config: &Config) -> Subscription<PanelMenusMessage> {
+        (self.own_sources)(config)
     }
 
     pub(crate) fn headline_sources(&self) -> Subscription<PanelMenusMessage> {

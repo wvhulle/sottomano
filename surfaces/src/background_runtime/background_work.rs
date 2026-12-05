@@ -1,4 +1,4 @@
-use std::{convert::identity, fmt::Display, task::Poll};
+use std::{convert::identity, fmt::Display, hash::Hash, task::Poll};
 
 use iced::{
     Subscription, Task,
@@ -11,6 +11,7 @@ use sottomano_compositors::compositor_connection::send_compositor_request;
 use sottomano_system_commands::desktop_windows_apps::clipboard_copy;
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource, blocking_background_work::blocking,
+    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
 
 use crate::background_runtime::load_tally::{PollOutcome, WorkMeasurement, record_source_poll};
@@ -37,6 +38,51 @@ pub fn snapshot_subscription<S: SnapshotSource>(
             inputs,
         },
         |subscribed| source_spanned_stream(S::NAME, S::delivery_stream(subscribed.inputs.clone())),
+    )
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct OwnBusSource<Key, BusInputs> {
+    name: &'static str,
+    key: Key,
+    bus_inputs: BusInputs,
+}
+
+pub fn own_bus_snapshot_subscription<S: SnapshotSource, Key>(
+    key: Key,
+    bus_inputs: fn(DesktopBuses, Key) -> S::StreamInputs,
+) -> Subscription<SnapshotDelivery<S>>
+where
+    Key: Clone + Hash + Send + Sync + 'static,
+{
+    Subscription::run_with(
+        OwnBusSource {
+            name: S::NAME,
+            key,
+            bus_inputs,
+        },
+        |source| {
+            let key = source.key.clone();
+            let bus_inputs = source.bus_inputs;
+            source_spanned_stream(
+                S::NAME,
+                stream::once(async move {
+                    match DesktopBuses::connect().await {
+                        Ok(buses) => S::delivery_stream(bus_inputs(buses, key)).left_stream(),
+                        Err(connect_error) => {
+                            tracing::warn!(
+                                source = S::NAME,
+                                error = %connect_error,
+                                "could not connect to the desktop buses"
+                            );
+                            stream::once(async { SnapshotDelivery::SourceUnavailable })
+                                .right_stream()
+                        }
+                    }
+                })
+                .flatten(),
+            )
+        },
     )
 }
 

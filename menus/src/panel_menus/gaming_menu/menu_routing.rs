@@ -19,7 +19,7 @@ use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
-        menu_routing::PanelMenusInteraction,
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::{MenuUpdate, ShellRequest},
     },
 };
@@ -134,5 +134,23 @@ impl From<SteamDownloadsInteraction> for IndicatorGroupInteraction {
 impl From<SteamGamesInteraction> for IndicatorGroupInteraction {
     fn from(interaction: SteamGamesInteraction) -> Self {
         IndicatorGroupInteraction::from(GamingMenuInteraction::SteamGames(interaction))
+    }
+}
+
+impl From<GamepadMessage> for PanelMenusMessage {
+    fn from(message: GamepadMessage) -> Self {
+        PanelMenusMessage::Gaming(GamingMenuMessage::Gamepad(message))
+    }
+}
+
+impl From<SteamDownloadsMessage> for PanelMenusMessage {
+    fn from(message: SteamDownloadsMessage) -> Self {
+        PanelMenusMessage::Gaming(GamingMenuMessage::SteamDownloads(message))
+    }
+}
+
+impl From<SteamGamesMessage> for PanelMenusMessage {
+    fn from(message: SteamGamesMessage) -> Self {
+        PanelMenusMessage::Gaming(GamingMenuMessage::SteamGames(message))
     }
 }

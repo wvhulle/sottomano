@@ -22,7 +22,7 @@ use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
-        menu_routing::PanelMenusInteraction,
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::{MenuUpdate, ShellRequest},
     },
 };
@@ -254,5 +254,47 @@ impl From<QuietScheduleMessage> for IndicatorGroupInteraction {
 impl From<SessionFocusMessage> for IndicatorGroupInteraction {
     fn from(interaction: SessionFocusMessage) -> Self {
         IndicatorGroupInteraction::from(AgendaMenuInteraction::SessionFocus(interaction))
+    }
+}
+
+impl From<WeatherMessage> for PanelMenusMessage {
+    fn from(message: WeatherMessage) -> Self {
+        PanelMenusMessage::Agenda(AgendaMenuMessage::Weather(message))
+    }
+}
+
+impl From<LocationMessage> for PanelMenusMessage {
+    fn from(message: LocationMessage) -> Self {
+        PanelMenusMessage::Agenda(AgendaMenuMessage::Location(message))
+    }
+}
+
+impl From<CaldavMessage> for PanelMenusMessage {
+    fn from(message: CaldavMessage) -> Self {
+        PanelMenusMessage::Agenda(AgendaMenuMessage::Caldav(message))
+    }
+}
+
+impl From<ClockMessage> for PanelMenusMessage {
+    fn from(message: ClockMessage) -> Self {
+        PanelMenusMessage::Agenda(AgendaMenuMessage::Clock(message))
+    }
+}
+
+impl From<NotificationGroupMessage> for PanelMenusMessage {
+    fn from(message: NotificationGroupMessage) -> Self {
+        PanelMenusMessage::Agenda(AgendaMenuMessage::NotificationGroup(message))
+    }
+}
+
+impl From<QuietScheduleMessage> for PanelMenusMessage {
+    fn from(message: QuietScheduleMessage) -> Self {
+        PanelMenusMessage::Agenda(AgendaMenuMessage::QuietSchedule(message))
+    }
+}
+
+impl From<SessionFocusMessage> for PanelMenusMessage {
+    fn from(message: SessionFocusMessage) -> Self {
+        PanelMenusMessage::Agenda(AgendaMenuMessage::SessionFocus(message))
     }
 }

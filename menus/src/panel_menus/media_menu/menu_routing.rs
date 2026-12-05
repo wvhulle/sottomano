@@ -17,7 +17,10 @@ use super::{
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -163,5 +166,23 @@ impl From<VoiceDictationInteraction> for IndicatorGroupInteraction {
 impl From<AudioMessage> for IndicatorGroupInteraction {
     fn from(interaction: AudioMessage) -> Self {
         IndicatorGroupInteraction::from(MediaMenuInteraction::Audio(interaction))
+    }
+}
+
+impl From<MediaMessage> for PanelMenusMessage {
+    fn from(message: MediaMessage) -> Self {
+        PanelMenusMessage::Media(MediaMenuMessage::Media(message))
+    }
+}
+
+impl From<VoiceDictationMessage> for PanelMenusMessage {
+    fn from(message: VoiceDictationMessage) -> Self {
+        PanelMenusMessage::Media(MediaMenuMessage::VoiceDictation(Box::new(message)))
+    }
+}
+
+impl From<AudioMessage> for PanelMenusMessage {
+    fn from(message: AudioMessage) -> Self {
+        PanelMenusMessage::Media(MediaMenuMessage::Audio(message))
     }
 }

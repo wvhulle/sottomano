@@ -14,7 +14,10 @@ use super::{
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -113,5 +116,23 @@ impl From<StorageInteraction> for IndicatorGroupInteraction {
 impl From<DriveInteraction> for IndicatorGroupInteraction {
     fn from(interaction: DriveInteraction) -> Self {
         IndicatorGroupInteraction::from(StorageMenuInteraction::PhysicalDrive(interaction))
+    }
+}
+
+impl From<StorageMessage> for PanelMenusMessage {
+    fn from(message: StorageMessage) -> Self {
+        PanelMenusMessage::Storage(StorageMenuMessage::StorageSpace(message))
+    }
+}
+
+impl From<DriveMessage> for PanelMenusMessage {
+    fn from(message: DriveMessage) -> Self {
+        PanelMenusMessage::Storage(StorageMenuMessage::PhysicalDrive(message))
+    }
+}
+
+impl From<MtpDeviceMessage> for PanelMenusMessage {
+    fn from(message: MtpDeviceMessage) -> Self {
+        PanelMenusMessage::Storage(StorageMenuMessage::MtpDevice(message))
     }
 }

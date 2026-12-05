@@ -204,7 +204,10 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
     }
 
     fn sources(&self) -> Subscription<PanelMenusMessage> {
-        (self.sources)(GroupSourceDemand::showing(GroupSurface::AllRows))
+        Subscription::batch([
+            (self.sources)(GroupSourceDemand::showing(GroupSurface::AllRows)),
+            (self.indicator.row_sources)(self.config),
+        ])
     }
 
     fn alerts(&self, clock: Clock) -> NodeAlerts {
@@ -229,6 +232,7 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
         vec![CardNode {
             indicator_key: self.indicator_key(),
             card: Rc::clone(&self.indicator.card),
+            card_sources: Rc::clone(&self.indicator.card_sources),
             press_actions: self.indicator.press_actions(),
             config: self.config,
             assets: self.assets,

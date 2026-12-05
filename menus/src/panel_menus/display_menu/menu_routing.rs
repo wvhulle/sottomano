@@ -14,7 +14,10 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -165,5 +168,29 @@ impl From<ColorTemperatureInteraction> for IndicatorGroupInteraction {
 impl From<DarkModeInteraction> for IndicatorGroupInteraction {
     fn from(interaction: DarkModeInteraction) -> Self {
         IndicatorGroupInteraction::from(DisplayMenuInteraction::DarkMode(interaction))
+    }
+}
+
+impl From<WallpaperMessage> for PanelMenusMessage {
+    fn from(message: WallpaperMessage) -> Self {
+        PanelMenusMessage::Display(DisplayMenuMessage::Wallpaper(message))
+    }
+}
+
+impl From<MonitorMessage> for PanelMenusMessage {
+    fn from(message: MonitorMessage) -> Self {
+        PanelMenusMessage::Display(DisplayMenuMessage::Monitor(message))
+    }
+}
+
+impl From<ColorTemperatureMessage> for PanelMenusMessage {
+    fn from(message: ColorTemperatureMessage) -> Self {
+        PanelMenusMessage::Display(DisplayMenuMessage::ColorTemperature(message))
+    }
+}
+
+impl From<DarkModeMessage> for PanelMenusMessage {
+    fn from(message: DarkModeMessage) -> Self {
+        PanelMenusMessage::Display(DisplayMenuMessage::DarkMode(message))
     }
 }

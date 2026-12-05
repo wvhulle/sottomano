@@ -22,7 +22,10 @@ use super::{
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -279,5 +282,47 @@ impl From<TailnetInteraction> for IndicatorGroupInteraction {
 impl From<VpnTunnelsInteraction> for IndicatorGroupInteraction {
     fn from(interaction: VpnTunnelsInteraction) -> Self {
         IndicatorGroupInteraction::from(NetworkMenuInteraction::VpnTunnels(interaction))
+    }
+}
+
+impl From<WifiAdaptersMessage> for PanelMenusMessage {
+    fn from(message: WifiAdaptersMessage) -> Self {
+        PanelMenusMessage::Network(NetworkMenuMessage::WifiAdapters(message))
+    }
+}
+
+impl From<MobileModemsMessage> for PanelMenusMessage {
+    fn from(message: MobileModemsMessage) -> Self {
+        PanelMenusMessage::Network(NetworkMenuMessage::MobileModems(message))
+    }
+}
+
+impl From<EthernetPortsMessage> for PanelMenusMessage {
+    fn from(message: EthernetPortsMessage) -> Self {
+        PanelMenusMessage::Network(NetworkMenuMessage::EthernetPorts(message))
+    }
+}
+
+impl From<BluetoothMessage> for PanelMenusMessage {
+    fn from(message: BluetoothMessage) -> Self {
+        PanelMenusMessage::Network(NetworkMenuMessage::BluetoothAdapters(message))
+    }
+}
+
+impl From<ReachabilityMessage> for PanelMenusMessage {
+    fn from(message: ReachabilityMessage) -> Self {
+        PanelMenusMessage::Network(NetworkMenuMessage::Reachability(message))
+    }
+}
+
+impl From<TailnetMessage> for PanelMenusMessage {
+    fn from(message: TailnetMessage) -> Self {
+        PanelMenusMessage::Network(NetworkMenuMessage::Tailnet(message))
+    }
+}
+
+impl From<VpnTunnelsMessage> for PanelMenusMessage {
+    fn from(message: VpnTunnelsMessage) -> Self {
+        PanelMenusMessage::Network(NetworkMenuMessage::VpnTunnels(message))
     }
 }

@@ -19,7 +19,10 @@ use super::{
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -186,5 +189,29 @@ impl From<GpuInteraction> for IndicatorGroupInteraction {
 impl From<PowerInteraction> for IndicatorGroupInteraction {
     fn from(interaction: PowerInteraction) -> Self {
         IndicatorGroupInteraction::from(HardwareMenuInteraction::Power(interaction))
+    }
+}
+
+impl From<ComputeMessage> for PanelMenusMessage {
+    fn from(message: ComputeMessage) -> Self {
+        PanelMenusMessage::Hardware(HardwareMenuMessage::Compute(message))
+    }
+}
+
+impl From<MemoryBoardMessage> for PanelMenusMessage {
+    fn from(message: MemoryBoardMessage) -> Self {
+        PanelMenusMessage::Hardware(HardwareMenuMessage::MemoryBoard(message))
+    }
+}
+
+impl From<GpuMessage> for PanelMenusMessage {
+    fn from(message: GpuMessage) -> Self {
+        PanelMenusMessage::Hardware(HardwareMenuMessage::Gpu(message))
+    }
+}
+
+impl From<PowerMessage> for PanelMenusMessage {
+    fn from(message: PowerMessage) -> Self {
+        PanelMenusMessage::Hardware(HardwareMenuMessage::Power(message))
     }
 }

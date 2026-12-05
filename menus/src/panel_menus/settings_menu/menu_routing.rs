@@ -11,7 +11,10 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -149,5 +152,41 @@ impl From<CompositorStylingMessage> for IndicatorGroupInteraction {
 impl From<ScreenEdgeMessage> for IndicatorGroupInteraction {
     fn from(interaction: ScreenEdgeMessage) -> Self {
         IndicatorGroupInteraction::from(SettingsMenuInteraction::ScreenEdge(interaction))
+    }
+}
+
+impl From<PanelSettingsMessage> for PanelMenusMessage {
+    fn from(message: PanelSettingsMessage) -> Self {
+        PanelMenusMessage::Settings(SettingsMenuMessage::PanelSettings(message))
+    }
+}
+
+impl From<SidebarSettingsMessage> for PanelMenusMessage {
+    fn from(message: SidebarSettingsMessage) -> Self {
+        PanelMenusMessage::Settings(SettingsMenuMessage::SidebarSettings(message))
+    }
+}
+
+impl From<NotificationSettingsMessage> for PanelMenusMessage {
+    fn from(message: NotificationSettingsMessage) -> Self {
+        PanelMenusMessage::Settings(SettingsMenuMessage::NotificationSettings(message))
+    }
+}
+
+impl From<TooltipSettingsMessage> for PanelMenusMessage {
+    fn from(message: TooltipSettingsMessage) -> Self {
+        PanelMenusMessage::Settings(SettingsMenuMessage::TooltipSettings(message))
+    }
+}
+
+impl From<CompositorStylingMessage> for PanelMenusMessage {
+    fn from(message: CompositorStylingMessage) -> Self {
+        PanelMenusMessage::Settings(SettingsMenuMessage::CompositorStyling(message))
+    }
+}
+
+impl From<ScreenEdgeMessage> for PanelMenusMessage {
+    fn from(message: ScreenEdgeMessage) -> Self {
+        PanelMenusMessage::Settings(SettingsMenuMessage::ScreenEdge(message))
     }
 }

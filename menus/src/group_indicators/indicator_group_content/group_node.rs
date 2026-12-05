@@ -183,7 +183,16 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
     }
 
     fn sources(&self) -> Subscription<PanelMenusMessage> {
-        self.content.headline_sources()
+        let headline_card_sources = match self.group_menus.hovered_headline(self.identity()) {
+            NodeOpening::Opened => (self.content.headline_indicator.card_sources)(self.config),
+            NodeOpening::Closed => Subscription::none(),
+        };
+        Subscription::batch([
+            self.content.headline_sources(),
+            self.content.own_sources(self.config),
+            (self.content.headline_indicator.row_sources)(self.config),
+            headline_card_sources,
+        ])
     }
 
     fn alerts(&self, _clock: Clock) -> NodeAlerts {

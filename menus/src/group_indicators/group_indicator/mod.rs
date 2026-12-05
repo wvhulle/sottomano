@@ -26,6 +26,7 @@ use crate::group_indicators::{
     indicator_gestures::IndicatorGestures,
     indicator_group_content::GroupEvent,
     indicator_group_interaction::IndicatorGroupInteraction,
+    panel_node::{NodeSources, no_sources},
     toggle_control::SwitchPosition,
 };
 
@@ -119,6 +120,8 @@ pub struct GroupIndicator<'view> {
         Vec<OngoingToastActionButton<IndicatorGroupInteraction>>,
     pub(crate) ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
     pub panel_visibility: PanelVisibility,
+    pub(crate) row_sources: NodeSources<'view>,
+    pub(crate) card_sources: NodeSources<'view>,
 }
 
 impl<'view> GroupIndicator<'view> {
@@ -144,6 +147,8 @@ impl<'view> GroupIndicator<'view> {
             ongoing_toast_action_buttons: Vec::new(),
             ongoing_toasts: Vec::new(),
             panel_visibility: PanelVisibility::Shown,
+            row_sources: no_sources(),
+            card_sources: no_sources(),
         }
     }
 

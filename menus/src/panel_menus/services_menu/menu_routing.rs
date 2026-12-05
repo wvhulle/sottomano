@@ -24,7 +24,10 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -279,5 +282,53 @@ impl From<LlamaServerInteraction> for IndicatorGroupInteraction {
 impl From<CiRunsInteraction> for IndicatorGroupInteraction {
     fn from(interaction: CiRunsInteraction) -> Self {
         IndicatorGroupInteraction::from(ServicesMenuInteraction::CiRuns(interaction))
+    }
+}
+
+impl From<SystemdManagerMessage> for PanelMenusMessage {
+    fn from(message: SystemdManagerMessage) -> Self {
+        PanelMenusMessage::Services(ServicesMenuMessage::SystemdManager(message))
+    }
+}
+
+impl From<JournalEventsMessage> for PanelMenusMessage {
+    fn from(message: JournalEventsMessage) -> Self {
+        PanelMenusMessage::Services(ServicesMenuMessage::JournalEvents(message))
+    }
+}
+
+impl From<PendingUpgradesMessage> for PanelMenusMessage {
+    fn from(message: PendingUpgradesMessage) -> Self {
+        PanelMenusMessage::Services(ServicesMenuMessage::PendingUpgrades(message))
+    }
+}
+
+impl From<ClaudeUsageMessage> for PanelMenusMessage {
+    fn from(message: ClaudeUsageMessage) -> Self {
+        PanelMenusMessage::Services(ServicesMenuMessage::ClaudeUsage(message))
+    }
+}
+
+impl From<CopilotUsageMessage> for PanelMenusMessage {
+    fn from(message: CopilotUsageMessage) -> Self {
+        PanelMenusMessage::Services(ServicesMenuMessage::CopilotUsage(message))
+    }
+}
+
+impl From<OpenRouterCreditMessage> for PanelMenusMessage {
+    fn from(message: OpenRouterCreditMessage) -> Self {
+        PanelMenusMessage::Services(ServicesMenuMessage::OpenRouterCredit(message))
+    }
+}
+
+impl From<LlamaServerMessage> for PanelMenusMessage {
+    fn from(message: LlamaServerMessage) -> Self {
+        PanelMenusMessage::Services(ServicesMenuMessage::LlamaServer(message))
+    }
+}
+
+impl From<CiRunsMessage> for PanelMenusMessage {
+    fn from(message: CiRunsMessage) -> Self {
+        PanelMenusMessage::Services(ServicesMenuMessage::CiRuns(message))
     }
 }

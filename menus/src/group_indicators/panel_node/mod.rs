@@ -1,10 +1,17 @@
-use std::iter::once;
+use std::{iter::once, rc::Rc};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Subscription};
 use sottomano_surfaces::background_runtime::clock::Clock;
 pub use sottomano_surfaces::menu_handles::node_key::NodeKey;
-use sottomano_toml_config::{screen_edges::Position, severity::Severity};
+
+pub type NodeSources<'model> = Rc<dyn Fn(&Config) -> Subscription<PanelMenusMessage> + 'model>;
+
+#[must_use]
+pub fn no_sources<'model>() -> NodeSources<'model> {
+    Rc::new(|_| Subscription::none())
+}
+use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
 use crate::{
     group_indicators::indicator_group_content::{GroupEvent, GroupToastRequests},

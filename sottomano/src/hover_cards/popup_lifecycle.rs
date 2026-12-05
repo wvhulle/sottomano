@@ -1,7 +1,10 @@
 use std::mem::replace;
 
 use iced::{Task, window::Id};
-use sottomano_menus::group_indicators::group_indicator::{HoverFetch, IndicatorRefresh};
+use sottomano_menus::{
+    group_indicators::group_indicator::{HoverFetch, IndicatorRefresh},
+    group_menus::group_menu_state::{GroupMenuPin, HoveredNode},
+};
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::PanelEdge,
     desktop_panels::pointer_drag::PointerDrag,
@@ -335,6 +338,17 @@ impl DesktopShell {
             HoverFetch::NothingToFetch => Task::none(),
         };
         let hovered_target = self.hovered_indicator_target();
+        let hovered_node = match &hovered_target {
+            Some(HoverTarget::Node(node @ (NodeKey::Row(_) | NodeKey::Group(_)))) => {
+                HoveredNode::Node(node.clone())
+            }
+            Some(HoverTarget::PinnedOnPanel(panel_pin)) => match &panel_pin.entry {
+                GroupMenuPin::Item(indicator) => HoveredNode::Node(NodeKey::Row(indicator.clone())),
+                GroupMenuPin::Group(group) => HoveredNode::Node(NodeKey::Group(group.clone())),
+            },
+            Some(_) | None => HoveredNode::Nothing,
+        };
+        self.panel_contents.group_menus.track_hovered(hovered_node);
         let watched_window = self
             .panel_contents
             .output_windows

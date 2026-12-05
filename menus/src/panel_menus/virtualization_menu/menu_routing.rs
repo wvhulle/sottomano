@@ -25,7 +25,10 @@ use super::{
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -324,5 +327,83 @@ impl From<CgroupMemoryLimitsInteraction> for IndicatorGroupInteraction {
         IndicatorGroupInteraction::from(VirtualizationMenuInteraction::CgroupMemoryLimits(
             interaction,
         ))
+    }
+}
+
+impl From<VirtualMachinesMessage> for PanelMenusMessage {
+    fn from(message: VirtualMachinesMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::VirtualMachines(message))
+    }
+}
+
+impl From<VirtualBoxMachinesMessage> for PanelMenusMessage {
+    fn from(message: VirtualBoxMachinesMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::VirtualBoxMachines(message))
+    }
+}
+
+impl From<VmwareMachinesMessage> for PanelMenusMessage {
+    fn from(message: VmwareMachinesMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::VmwareMachines(message))
+    }
+}
+
+impl From<MicrovmGuestsMessage> for PanelMenusMessage {
+    fn from(message: MicrovmGuestsMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::MicrovmGuests(message))
+    }
+}
+
+impl From<IncusInstancesMessage> for PanelMenusMessage {
+    fn from(message: IncusInstancesMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::IncusInstances(message))
+    }
+}
+
+impl From<NspawnContainersMessage> for PanelMenusMessage {
+    fn from(message: NspawnContainersMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::NspawnContainers(message))
+    }
+}
+
+impl From<LxcContainersMessage> for PanelMenusMessage {
+    fn from(message: LxcContainersMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::LxcContainers(message))
+    }
+}
+
+impl From<PodmanEnginesMessage> for PanelMenusMessage {
+    fn from(message: PodmanEnginesMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::PodmanEngines(message))
+    }
+}
+
+impl From<DockerEnginesMessage> for PanelMenusMessage {
+    fn from(message: DockerEnginesMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::DockerEngines(message))
+    }
+}
+
+impl From<ApptainerContainersMessage> for PanelMenusMessage {
+    fn from(message: ApptainerContainersMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::ApptainerContainers(message))
+    }
+}
+
+impl From<WaydroidContainerMessage> for PanelMenusMessage {
+    fn from(message: WaydroidContainerMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::WaydroidContainer(message))
+    }
+}
+
+impl From<FlatpakSandboxesMessage> for PanelMenusMessage {
+    fn from(message: FlatpakSandboxesMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::FlatpakSandboxes(message))
+    }
+}
+
+impl From<CgroupMemoryLimitsMessage> for PanelMenusMessage {
+    fn from(message: CgroupMemoryLimitsMessage) -> Self {
+        PanelMenusMessage::Virtualization(VirtualizationMenuMessage::CgroupMemoryLimits(message))
     }
 }

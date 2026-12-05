@@ -13,7 +13,10 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
+    panel_menus::{
+        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
+        menu_update::MenuUpdate,
+    },
 };
 
 #[derive(Debug)]
@@ -155,5 +158,23 @@ impl From<LoginSessionInteraction> for IndicatorGroupInteraction {
 impl From<TrayMessage> for IndicatorGroupInteraction {
     fn from(interaction: TrayMessage) -> Self {
         IndicatorGroupInteraction::from(SessionMenuInteraction::Tray(interaction))
+    }
+}
+
+impl From<IdlePauseMessage> for PanelMenusMessage {
+    fn from(message: IdlePauseMessage) -> Self {
+        PanelMenusMessage::Session(SessionMenuMessage::IdlePause(message))
+    }
+}
+
+impl From<LoginSessionMessage> for PanelMenusMessage {
+    fn from(message: LoginSessionMessage) -> Self {
+        PanelMenusMessage::Session(SessionMenuMessage::LoginSession(message))
+    }
+}
+
+impl From<TrayMessage> for PanelMenusMessage {
+    fn from(message: TrayMessage) -> Self {
+        PanelMenusMessage::Session(SessionMenuMessage::Tray(message))
     }
 }

@@ -178,6 +178,36 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
+    pub fn with_sources(
+        self,
+        row_sources: impl Fn(
+            &Config,
+        )
+            -> iced::Subscription<crate::panel_menus::menu_routing::PanelMenusMessage>
+        + 'view,
+    ) -> Self {
+        Self {
+            row_sources: Rc::new(row_sources),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_card_sources(
+        self,
+        card_sources: impl Fn(
+            &Config,
+        )
+            -> iced::Subscription<crate::panel_menus::menu_routing::PanelMenusMessage>
+        + 'view,
+    ) -> Self {
+        Self {
+            card_sources: Rc::new(card_sources),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn fetching_on_hover(
         self,
         start: impl Into<IndicatorGroupInteraction>,

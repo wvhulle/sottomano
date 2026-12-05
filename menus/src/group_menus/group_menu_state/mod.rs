@@ -118,6 +118,12 @@ pub enum PanelItems {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HoveredNode {
+    Nothing,
+    Node(NodeKey),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ShownMenu {
     Closed,
     Open(GroupMenuTopic),
@@ -138,6 +144,7 @@ pub struct GroupMenuState {
     pub inspection: GroupMenuInspection,
     recently_open_menus: Vec<RecentlyOpenMenu>,
     shown_menu: ShownMenu,
+    hovered: HoveredNode,
     panel_raises: BTreeSet<StoredGroupMenuPin>,
     dismissed_alert_pins: BTreeSet<StoredGroupMenuPin>,
 }
@@ -153,6 +160,7 @@ impl Default for GroupMenuState {
             inspection: GroupMenuInspection::default(),
             recently_open_menus: Vec::new(),
             shown_menu: ShownMenu::Closed,
+            hovered: HoveredNode::Nothing,
             panel_raises: BTreeSet::new(),
             dismissed_alert_pins: BTreeSet::new(),
         }
@@ -270,6 +278,10 @@ impl GroupMenuState {
         } else {
             MenuTopicPresence::Closed
         }
+    }
+
+    pub fn track_hovered(&mut self, hovered: HoveredNode) {
+        self.hovered = hovered;
     }
 
     pub fn close_cascade_of(&mut self, menu: GroupMenuTopic) {
