@@ -1,5 +1,6 @@
 use notulist_client::{DictationEngine, EngineState, ModelLoadError};
 use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -12,17 +13,23 @@ use sottomano_surfaces::{
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotSource, voice_dictation_input::notulist_dbus_engine::NotulistEngine,
+    SnapshotSource,
+    voice_dictation_input::{
+        huggingface_model_card::HuggingFaceModelCard, notulist_dbus_engine::NotulistEngine,
+    },
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{VoiceDictationGroup, VoiceDictationInteraction, VoiceDictationSource};
+use super::{VoiceDictationGroup, VoiceDictationMessage, VoiceDictationSource};
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_group_content::IndicatorListing,
     },
-    panel_menus::services_menu::llama_server_group::huggingface_hub_sections::hugging_face_model_card_sections,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        services_menu::llama_server_group::huggingface_hub_sections::hugging_face_model_card_sections,
+    },
 };
 
 const HUGGING_FACE_SITE: &str = "https://huggingface.co";
@@ -219,10 +226,11 @@ impl VoiceDictationGroup {
             }))
             .refreshed_by(Self::refreshed_from(VoiceDictationSource::Engine));
         match self.model_repository() {
-            Some(repository) => engine_indicator.fetching_on_hover(
-                VoiceDictationInteraction::StartModelCardFetch(repository),
-                VoiceDictationInteraction::StopHoverFetches,
-            ),
+            Some(repository) => engine_indicator.with_card_sources(move |_| {
+                snapshot_subscription::<HuggingFaceModelCard>(repository.clone())
+                    .map(VoiceDictationMessage::ModelCardFetched)
+                    .map(PanelMenusMessage::from)
+            }),
             None => engine_indicator,
         }
     }

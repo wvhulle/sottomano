@@ -19,7 +19,6 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_commands::voice_dictation_input::notulist_dictation_commands::send_dictation_command;
@@ -35,7 +34,7 @@ use sottomano_system_readings::{
         notulist_dbus_pipeline_activity::NotulistPipeline,
     },
 };
-use sottomano_toml_config::{Config, event_sounds::DictationSounds};
+use sottomano_toml_config::event_sounds::DictationSounds;
 
 use crate::group_indicators::{
     group_notices::GroupUpdate,
@@ -77,7 +76,7 @@ pub struct VoiceDictationGroup {
     engine: SubscribedSnapshot<NotulistEngine>,
     pipeline: SubscribedSnapshot<NotulistPipeline>,
     output_problems: SubscribedSnapshot<NotulistOutputProblems>,
-    model_card: HoverFetchedSnapshot<HuggingFaceModelCard>,
+    model_card: SubscribedSnapshot<HuggingFaceModelCard>,
     runtime: UnitSwitch,
 }
 
@@ -92,12 +91,10 @@ pub enum VoiceDictationMessage {
     Runtime(UnitSwitchMessage),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum VoiceDictationInteraction {
     ToggleRecording,
     RuntimePressed,
-    StartModelCardFetch(String),
-    StopHoverFetches,
     OnBuses(VoiceDictationBusRequest),
 }
 
@@ -120,7 +117,7 @@ impl VoiceDictationGroup {
             engine: SubscribedSnapshot::default(),
             pipeline: SubscribedSnapshot::default(),
             output_problems: SubscribedSnapshot::default(),
-            model_card: HoverFetchedSnapshot::default(),
+            model_card: SubscribedSnapshot::default(),
             runtime: UnitSwitch::new(dictation_unit, SPEECH_RUNTIME),
         }
     }
@@ -224,8 +221,6 @@ impl VoiceDictationGroup {
     pub fn interact(
         &mut self,
         interaction: VoiceDictationInteraction,
-        config: &Config,
-        clock: Clock,
     ) -> Task<VoiceDictationMessage> {
         match interaction {
             VoiceDictationInteraction::ToggleRecording => logged_failure_task(
@@ -234,18 +229,6 @@ impl VoiceDictationGroup {
             ),
             VoiceDictationInteraction::RuntimePressed => {
                 self.runtime.press().map(VoiceDictationMessage::Runtime)
-            }
-            VoiceDictationInteraction::StartModelCardFetch(repository) => {
-                self.model_card.start_hover_fetch(
-                    repository,
-                    VoiceDictationMessage::ModelCardFetched,
-                    config,
-                    clock,
-                )
-            }
-            VoiceDictationInteraction::StopHoverFetches => {
-                self.model_card.stop();
-                Task::none()
             }
             VoiceDictationInteraction::OnBuses(_) => Task::none(),
         }

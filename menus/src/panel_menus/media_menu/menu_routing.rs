@@ -64,7 +64,7 @@ impl MediaMenu {
     pub fn interact(
         &mut self,
         interaction: MediaMenuInteraction,
-        config: &Config,
+        _config: &Config,
         clock: Clock,
     ) -> MenuUpdate<MediaMenuMessage> {
         match interaction {
@@ -72,11 +72,10 @@ impl MediaMenu {
                 MenuUpdate::from(self.media_group.interact(interaction, clock))
                     .map(MediaMenuMessage::Media)
             }
-            MediaMenuInteraction::VoiceDictation(interaction) => MenuUpdate::from(
-                self.voice_dictation_group
-                    .interact(interaction, config, clock),
-            )
-            .map(|message| MediaMenuMessage::VoiceDictation(Box::new(message))),
+            MediaMenuInteraction::VoiceDictation(interaction) => {
+                MenuUpdate::from(self.voice_dictation_group.interact(interaction))
+                    .map(|message| MediaMenuMessage::VoiceDictation(Box::new(message)))
+            }
             MediaMenuInteraction::Audio(interaction) => {
                 MenuUpdate::from(self.audio_group.update(interaction, clock))
                     .map(MediaMenuMessage::Audio)

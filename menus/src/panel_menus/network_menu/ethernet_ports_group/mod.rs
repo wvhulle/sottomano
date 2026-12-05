@@ -15,7 +15,7 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{hover_card_body::Section, hover_fetched_snapshot::HoverFetchedSnapshot},
+    hover_cards::hover_card_body::Section,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::toggle_ethernet_port;
@@ -54,20 +54,19 @@ pub enum EthernetPortsMessage {
 #[derive(Debug, Clone)]
 pub enum EthernetPortsInteraction {
     TogglePort(String),
-    StopHoverFetches,
-    OnBuses(EthernetPortsBusRequest),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EthernetPortsBusRequest {
-    StartDetailsFetch,
 }
 
 #[derive(Default)]
 pub struct EthernetPortsGroup {
     ethernet: SubscribedSnapshot<Ethernet>,
-    ethernet_details: HoverFetchedSnapshot<EthernetDetails>,
+    ethernet_details: SubscribedSnapshot<EthernetDetails>,
     gateway_latencies: SubscribedSnapshot<GatewayLatencies>,
+}
+
+pub(super) fn details_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    own_bus_snapshot_subscription::<EthernetDetails, ()>((), |buses, ()| buses)
+        .map(EthernetPortsMessage::DetailsFetched)
+        .map(PanelMenusMessage::from)
 }
 
 impl EthernetPortsGroup {
@@ -104,28 +103,7 @@ impl EthernetPortsGroup {
                     toggle_ethernet_port(&port_name).await
                 })
             }
-            EthernetPortsInteraction::StopHoverFetches => {
-                self.ethernet_details.stop();
-                Task::none()
-            }
-            EthernetPortsInteraction::OnBuses(_) => Task::none(),
         }
-    }
-
-    pub fn on_buses(
-        &mut self,
-        request: EthernetPortsBusRequest,
-        config: &Config,
-        buses: &DesktopBuses,
-        clock: Clock,
-    ) -> Task<EthernetPortsMessage> {
-        let EthernetPortsBusRequest::StartDetailsFetch = request;
-        self.ethernet_details.start_hover_fetch(
-            buses.clone(),
-            EthernetPortsMessage::DetailsFetched,
-            config,
-            clock,
-        )
     }
 
     fn port_marking(&self, port_state: &PortState) -> PortMarking {
@@ -189,14 +167,10 @@ impl EthernetPortsGroup {
             move || {
                 IndicatorListing::Listed(
                     iter::once(self.port_link_row(port_state))
-                        .chain(rows().map(|port_item| {
-                            port_item.fetching_on_hover(
-                                EthernetPortsInteraction::OnBuses(
-                                    EthernetPortsBusRequest::StartDetailsFetch,
-                                ),
-                                EthernetPortsInteraction::StopHoverFetches,
-                            )
-                        }))
+                        .chain(
+                            rows()
+                                .map(|port_item| port_item.with_card_sources(details_card_sources)),
+                        )
                         .collect(),
                 )
             },

@@ -14,7 +14,7 @@ use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Power, power::watt};
 
-use super::{PowerGroup, PowerInteraction, battery_refresh};
+use super::{PowerGroup, battery_refresh};
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
@@ -184,10 +184,7 @@ impl PowerGroup {
                     sections
                 })
             }))
-            .fetching_on_hover(
-                PowerInteraction::StartChargerFetch,
-                PowerInteraction::StopHoverFetches,
-            )
+            .with_card_sources(super::charger_card_sources)
             .refreshed_by(battery_refresh())
     }
 }

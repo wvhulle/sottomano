@@ -6,9 +6,7 @@ use notulist_client::{
 };
 use sottomano_menus::{
     group_indicators::unit_switch::UnitSwitchMessage,
-    panel_menus::media_menu::voice_dictation_group::{
-        VoiceDictationGroup, VoiceDictationInteraction, VoiceDictationMessage,
-    },
+    panel_menus::media_menu::voice_dictation_group::{VoiceDictationGroup, VoiceDictationMessage},
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
@@ -125,15 +123,10 @@ fn loaded_whisper_engine() -> DictationEngine {
     }
 }
 
-pub fn on_hover(started_fetch: &VoiceDictationInteraction) -> Vec<VoiceDictationMessage> {
-    match started_fetch {
-        VoiceDictationInteraction::StartModelCardFetch(_) => {
-            vec![VoiceDictationMessage::ModelCardFetched(
-                SnapshotDelivery::single_read(Ok(whisper_model_card())),
-            )]
-        }
-        _ => Vec::new(),
-    }
+pub fn on_hover() -> Vec<VoiceDictationMessage> {
+    vec![VoiceDictationMessage::ModelCardFetched(
+        SnapshotDelivery::single_read(Ok(whisper_model_card())),
+    )]
 }
 
 fn whisper_model_card() -> HuggingFaceModelCard {

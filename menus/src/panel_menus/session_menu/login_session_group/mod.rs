@@ -10,11 +10,10 @@ mod service_manager_indicator;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{first_delivery, snapshot_subscription},
+        background_work::{first_delivery, own_bus_snapshot_subscription, snapshot_subscription},
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
@@ -29,9 +28,12 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-    subscribed_snapshot::SubscribedSnapshot,
+use crate::{
+    group_indicators::{
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,16 +44,11 @@ pub enum LoginSessionSource {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoginSessionBusRequest {
-    StartSessionFetch,
-    StartServiceManagerFetch,
-    StartDesktopServicesFetch,
     Refresh(LoginSessionSource),
 }
 
 #[derive(Debug, Clone, Copy)]
 pub enum LoginSessionInteraction {
-    StartCompositorFetch,
-    StopHoverFetches,
     OnBuses(LoginSessionBusRequest),
 }
 
@@ -59,10 +56,10 @@ pub enum LoginSessionInteraction {
 pub struct LoginSessionGroup {
     system: SubscribedSnapshot<OperatingSystemIdentity>,
     identity: SubscribedSnapshot<SessionIdentity>,
-    session: HoverFetchedSnapshot<SessionInfo>,
-    service_manager: HoverFetchedSnapshot<UserServiceManager>,
-    graphical: HoverFetchedSnapshot<GraphicalSession>,
-    graphical_target: HoverFetchedSnapshot<GraphicalSessionTarget>,
+    session: SubscribedSnapshot<SessionInfo>,
+    service_manager: SubscribedSnapshot<UserServiceManager>,
+    graphical: SubscribedSnapshot<GraphicalSession>,
+    graphical_target: SubscribedSnapshot<GraphicalSessionTarget>,
 }
 
 #[derive(Debug)]
@@ -73,6 +70,30 @@ pub enum LoginSessionMessage {
     ServiceManagerFetched(SnapshotDelivery<UserServiceManager>),
     GraphicalFetched(SnapshotDelivery<GraphicalSession>),
     GraphicalTargetFetched(SnapshotDelivery<GraphicalSessionTarget>),
+}
+
+pub(super) fn session_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    own_bus_snapshot_subscription::<SessionInfo, ()>((), |buses, ()| buses)
+        .map(|delivery| LoginSessionMessage::SessionFetched(Box::new(delivery)))
+        .map(PanelMenusMessage::from)
+}
+
+pub(super) fn service_manager_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    own_bus_snapshot_subscription::<UserServiceManager, ()>((), |buses, ()| buses)
+        .map(LoginSessionMessage::ServiceManagerFetched)
+        .map(PanelMenusMessage::from)
+}
+
+pub(super) fn desktop_services_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    own_bus_snapshot_subscription::<GraphicalSessionTarget, ()>((), |buses, ()| buses)
+        .map(LoginSessionMessage::GraphicalTargetFetched)
+        .map(PanelMenusMessage::from)
+}
+
+pub(super) fn compositor_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    snapshot_subscription::<GraphicalSession>(())
+        .map(LoginSessionMessage::GraphicalFetched)
+        .map(PanelMenusMessage::from)
 }
 
 impl LoginSessionGroup {
@@ -88,33 +109,9 @@ impl LoginSessionGroup {
     pub fn on_buses(
         &mut self,
         request: LoginSessionBusRequest,
-        config: &Config,
         buses: &DesktopBuses,
-        clock: Clock,
     ) -> Task<LoginSessionMessage> {
         match request {
-            LoginSessionBusRequest::StartSessionFetch => self.session.start_hover_fetch(
-                buses.clone(),
-                |delivery| LoginSessionMessage::SessionFetched(Box::new(delivery)),
-                config,
-                clock,
-            ),
-            LoginSessionBusRequest::StartServiceManagerFetch => {
-                self.service_manager.start_hover_fetch(
-                    buses.clone(),
-                    LoginSessionMessage::ServiceManagerFetched,
-                    config,
-                    clock,
-                )
-            }
-            LoginSessionBusRequest::StartDesktopServicesFetch => {
-                self.graphical_target.start_hover_fetch(
-                    buses.clone(),
-                    LoginSessionMessage::GraphicalTargetFetched,
-                    config,
-                    clock,
-                )
-            }
             LoginSessionBusRequest::Refresh(LoginSessionSource::OperatingSystem) => {
                 first_delivery::<OperatingSystemIdentity>(buses.clone())
                     .map(LoginSessionMessage::SystemFetched)
@@ -154,26 +151,8 @@ impl LoginSessionGroup {
         Task::none()
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: LoginSessionInteraction,
-        config: &Config,
-        clock: Clock,
-    ) -> Task<LoginSessionMessage> {
+    pub fn interact(&mut self, interaction: LoginSessionInteraction) -> Task<LoginSessionMessage> {
         match interaction {
-            LoginSessionInteraction::StartCompositorFetch => self.graphical.start_hover_fetch(
-                (),
-                LoginSessionMessage::GraphicalFetched,
-                config,
-                clock,
-            ),
-            LoginSessionInteraction::StopHoverFetches => {
-                self.session.stop();
-                self.service_manager.stop();
-                self.graphical.stop();
-                self.graphical_target.stop();
-                Task::none()
-            }
             LoginSessionInteraction::OnBuses(_) => Task::none(),
         }
     }

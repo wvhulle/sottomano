@@ -11,7 +11,7 @@ use sottomano_system_readings::network_connectivity::{
     interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
 };
 
-use super::{EthernetPortsBusRequest, EthernetPortsGroup, EthernetPortsInteraction};
+use super::EthernetPortsGroup;
 use crate::group_indicators::{
     group_indicator::GroupIndicator, indicator_drawing::IdentityOrdinal,
 };
@@ -92,10 +92,7 @@ impl EthernetPortsGroup {
         }
         .indicator()
         .with_hover_card(Box::new(move |_| self.port_link_hover_card(port_state)))
-        .fetching_on_hover(
-            EthernetPortsInteraction::OnBuses(EthernetPortsBusRequest::StartDetailsFetch),
-            EthernetPortsInteraction::StopHoverFetches,
-        )
+        .with_card_sources(super::details_card_sources)
     }
 
     fn port_link_hover_card(&self, port_state: &PortState) -> Vec<Section> {

@@ -2,9 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_menus::panel_menus::gaming_menu::{
-    GamingMenu,
-    steam_downloads_group::SteamDownloadsMessage,
-    steam_games_group::{SteamGamesInteraction, SteamGamesMessage},
+    GamingMenu, steam_downloads_group::SteamDownloadsMessage, steam_games_group::SteamGamesMessage,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, icon_catalog::drawable_icon_catalog::IconCatalog,
@@ -108,11 +106,9 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
     }))
 }
 
-pub fn on_hover(started_fetch: SteamGamesInteraction) -> Vec<SteamGamesMessage> {
-    let SteamGamesInteraction::StartCompatibilityFetch(_) = started_fetch else {
-        return Vec::new();
-    };
+pub fn on_hover(app_id: SteamAppId) -> Vec<SteamGamesMessage> {
     vec![SteamGamesMessage::CompatibilityFetched(
+        app_id,
         SnapshotDelivery::single_read(Ok(ProtonDbCompatibility::Rated(ProtonDbSummary {
             tier: ProtonDbTier::Platinum,
             best_reported_tier: ProtonDbTier::Platinum,

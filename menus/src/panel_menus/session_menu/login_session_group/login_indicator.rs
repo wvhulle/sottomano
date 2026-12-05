@@ -13,7 +13,7 @@ use sottomano_system_readings::login_session_presence::logind_session_facts::{
     GreeterProgram, LeaderName, SessionIdentity, SessionIdleness, SessionInfo,
 };
 
-use super::{LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, identity_refresh};
+use super::{LoginSessionGroup, identity_refresh};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
@@ -135,10 +135,7 @@ impl LoginSessionGroup {
                 sections.extend(self.session.sections_described_by(session_info_sections));
                 sections
             }))
-            .fetching_on_hover(
-                LoginSessionInteraction::OnBuses(LoginSessionBusRequest::StartSessionFetch),
-                LoginSessionInteraction::StopHoverFetches,
-            )
+            .with_card_sources(super::session_card_sources)
             .refreshed_by(identity_refresh())
     }
 }

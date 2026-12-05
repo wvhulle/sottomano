@@ -1,5 +1,6 @@
 use iced::alignment::Horizontal;
 use sottomano_surfaces::{
+    background_runtime::background_work::own_bus_snapshot_subscription,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -12,21 +13,27 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::network_connectivity::{
-    network_manager_proxies::{LinkPhase, NmConnectionSwitch},
-    wireguard_tunnels::{
-        Peer, PeerEndpoint, PeerLink, PeerTraffic, RouteScope, StatisticsAccess, Tunnel,
-        TunnelAddress, TunnelRole,
+use sottomano_system_readings::{
+    network_connectivity::{
+        network_manager_proxies::{LinkPhase, NmConnectionSwitch},
+        wireguard_tunnels::{
+            Peer, PeerEndpoint, PeerLink, PeerTraffic, RouteScope, StatisticsAccess, Tunnel,
+            TunnelAddress, TunnelRole,
+        },
     },
+    system_protocol_clients::dbus_desktop_buses::OnBus,
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{VpnTunnelsBusRequest, VpnTunnelsGroup, VpnTunnelsInteraction};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_interaction::IndicatorGroupInteraction,
-    toggle_control::SwitchPosition,
+use super::{VpnTunnelsBusRequest, VpnTunnelsGroup, VpnTunnelsInteraction, VpnTunnelsMessage};
+use crate::{
+    group_indicators::{
+        group_indicator::GroupIndicator,
+        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        toggle_control::SwitchPosition,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 pub(super) fn wireguard_tunnel_indicator<Message: Into<IndicatorGroupInteraction>>(
@@ -323,16 +330,24 @@ impl VpnTunnelsGroup {
                             self.wireguard.hover_card_with(tunnel_hover_card(tunnel));
                         sections.extend(
                             self.tunnel_address
-                                .sections_described_by(tunnel_address_sections),
+                                .get(&tunnel.interface)
+                                .map_or_else(Vec::new, |snapshot| {
+                                    snapshot.sections_described_by(tunnel_address_sections)
+                                }),
                         );
                         sections
                     }))
-                    .fetching_on_hover(
-                        VpnTunnelsInteraction::OnBuses(
-                            VpnTunnelsBusRequest::StartTunnelAddressFetch(tunnel.interface.clone()),
-                        ),
-                        VpnTunnelsInteraction::StopHoverFetches,
-                    )
+                    .with_card_sources(move |_| {
+                        own_bus_snapshot_subscription::<TunnelAddress, _>(
+                            tunnel.interface.clone(),
+                            |buses, inputs| OnBus { buses, inputs },
+                        )
+                        .with(tunnel.interface.clone())
+                        .map(|(interface, delivery)| {
+                            VpnTunnelsMessage::TunnelAddressFetched(interface, delivery)
+                        })
+                        .map(PanelMenusMessage::from)
+                    })
                     .refreshed_by(VpnTunnelsInteraction::OnBuses(
                         VpnTunnelsBusRequest::RefreshWireguard,
                     ))

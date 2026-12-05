@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
@@ -5,7 +7,6 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::switch_nm_connection;
@@ -16,9 +17,8 @@ use sottomano_system_readings::{
         network_manager_vpn_connections::{NetworkManagerVpns, VpnConnection},
         wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard},
     },
-    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
+    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
@@ -32,9 +32,8 @@ use crate::{
 mod vpn_connection_indicator;
 mod wireguard_tunnel_indicator;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VpnTunnelsBusRequest {
-    StartTunnelAddressFetch(String),
     RefreshWireguard,
     RefreshPluginVpns,
 }
@@ -42,21 +41,20 @@ pub enum VpnTunnelsBusRequest {
 #[derive(Default)]
 pub struct VpnTunnelsGroup {
     wireguard: SubscribedSnapshot<Wireguard>,
-    tunnel_address: HoverFetchedSnapshot<TunnelAddress>,
+    tunnel_address: BTreeMap<String, SubscribedSnapshot<TunnelAddress>>,
     network_manager_vpns: SubscribedSnapshot<NetworkManagerVpns>,
 }
 
 #[derive(Debug)]
 pub enum VpnTunnelsMessage {
     Wireguard(SnapshotDelivery<Wireguard>),
-    TunnelAddressFetched(SnapshotDelivery<TunnelAddress>),
+    TunnelAddressFetched(String, SnapshotDelivery<TunnelAddress>),
     NetworkManagerVpns(SnapshotDelivery<NetworkManagerVpns>),
 }
 
 #[derive(Debug, Clone)]
 pub enum VpnTunnelsInteraction {
     SwitchConnection(NmConnectionSwitch),
-    StopHoverFetches,
     OnBuses(VpnTunnelsBusRequest),
 }
 
@@ -74,22 +72,9 @@ impl VpnTunnelsGroup {
     pub fn on_buses(
         &mut self,
         request: VpnTunnelsBusRequest,
-        config: &Config,
         buses: &DesktopBuses,
-        clock: Clock,
     ) -> Task<VpnTunnelsMessage> {
         match request {
-            VpnTunnelsBusRequest::StartTunnelAddressFetch(interface) => {
-                self.tunnel_address.start_hover_fetch(
-                    OnBus {
-                        buses: buses.clone(),
-                        inputs: interface,
-                    },
-                    VpnTunnelsMessage::TunnelAddressFetched,
-                    config,
-                    clock,
-                )
-            }
             VpnTunnelsBusRequest::RefreshWireguard => {
                 first_delivery::<Wireguard>(buses.clone()).map(VpnTunnelsMessage::Wireguard)
             }
@@ -103,8 +88,11 @@ impl VpnTunnelsGroup {
     pub fn update(&mut self, message: VpnTunnelsMessage, clock: Clock) -> Task<VpnTunnelsMessage> {
         match message {
             VpnTunnelsMessage::Wireguard(delivery) => self.wireguard.receive(delivery, clock),
-            VpnTunnelsMessage::TunnelAddressFetched(delivery) => {
-                self.tunnel_address.receive(delivery, clock);
+            VpnTunnelsMessage::TunnelAddressFetched(interface, delivery) => {
+                self.tunnel_address
+                    .entry(interface)
+                    .or_default()
+                    .receive(delivery, clock);
             }
             VpnTunnelsMessage::NetworkManagerVpns(delivery) => {
                 self.network_manager_vpns.receive(delivery, clock);
@@ -120,9 +108,6 @@ impl VpnTunnelsGroup {
                     format!("NetworkManager VPN {connection_switch:?}"),
                     switch_nm_connection(connection_switch),
                 );
-            }
-            VpnTunnelsInteraction::StopHoverFetches => {
-                self.tunnel_address.stop();
             }
             VpnTunnelsInteraction::OnBuses(_) => {}
         }

@@ -182,10 +182,7 @@ impl ComputeGroup {
     ) -> GroupIndicator<'view> {
         load_indicator
             .with_hover_card(Box::new(move |_| self.cpu_load_card()))
-            .fetching_on_hover(
-                ComputeInteraction::StartCpuLoadFetches,
-                ComputeInteraction::StopHoverFetches,
-            )
+            .with_card_sources(super::cpu_load_card_sources)
             .refreshed_by(ComputeInteraction::Refresh(ComputeSource::CpuLoad))
     }
 

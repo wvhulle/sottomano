@@ -8,14 +8,13 @@ use chrono::Locale;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{first_delivery, snapshot_subscription},
+        background_work::{first_delivery, own_bus_snapshot_subscription, snapshot_subscription},
         clock::Clock,
     },
     glyph_icons::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::{
@@ -32,11 +31,14 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use self::usage_windows_indicator::claude_usage_windows_indicator;
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
-    panel_node::NodeAlerts,
-    subscribed_snapshot::SubscribedSnapshot,
+use crate::{
+    group_indicators::{
+        group_indicator::GroupIndicator,
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+        panel_node::NodeAlerts,
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,14 +50,12 @@ pub enum ClaudeLocalSource {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaudeUsageBusRequest {
-    StartOrganizationFetch,
     RefreshUsageWindows,
     RefreshEnterpriseSpend,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub enum ClaudeUsageInteraction {
-    StopHoverFetches,
     Refresh(ClaudeLocalSource),
     OnBuses(ClaudeUsageBusRequest),
 }
@@ -67,7 +67,7 @@ pub struct ClaudeUsageGroup {
     ccusage_block: SubscribedSnapshot<ClaudeCcusageBlock>,
     ccusage_models: SubscribedSnapshot<ClaudeCcusageModels>,
     oauth_credentials: StoredSecret,
-    organization: HoverFetchedSnapshot<ClaudeOrganization>,
+    organization: SubscribedSnapshot<ClaudeOrganization>,
 }
 
 #[derive(Debug)]
@@ -81,6 +81,18 @@ pub enum ClaudeUsageMessage {
 }
 
 impl ClaudeUsageGroup {
+    fn organization_card_sources(&self) -> Subscription<PanelMenusMessage> {
+        let StoredSecret::Present(credentials) = self.oauth_credentials.clone() else {
+            return Subscription::none();
+        };
+        own_bus_snapshot_subscription::<ClaudeOrganization, _>(credentials, |buses, inputs| OnBus {
+            buses,
+            inputs,
+        })
+        .map(ClaudeUsageMessage::OrganizationFetched)
+        .map(PanelMenusMessage::from)
+    }
+
     #[must_use]
     pub fn new(oauth_credentials: StoredSecret) -> Self {
         Self {
@@ -90,30 +102,19 @@ impl ClaudeUsageGroup {
             ccusage_block: SubscribedSnapshot::default(),
             ccusage_models: SubscribedSnapshot::default(),
             oauth_credentials,
-            organization: HoverFetchedSnapshot::default(),
+            organization: SubscribedSnapshot::default(),
         }
     }
 
     pub fn on_buses(
         &mut self,
         request: ClaudeUsageBusRequest,
-        config: &Config,
         buses: &DesktopBuses,
-        clock: Clock,
     ) -> Task<ClaudeUsageMessage> {
         let StoredSecret::Present(credentials) = self.oauth_credentials.clone() else {
             return Task::none();
         };
         match request {
-            ClaudeUsageBusRequest::StartOrganizationFetch => self.organization.start_hover_fetch(
-                OnBus {
-                    buses: buses.clone(),
-                    inputs: credentials,
-                },
-                ClaudeUsageMessage::OrganizationFetched,
-                config,
-                clock,
-            ),
             ClaudeUsageBusRequest::RefreshUsageWindows => {
                 first_delivery::<ClaudeUsageWindows>(OnBus {
                     buses: buses.clone(),
@@ -224,10 +225,6 @@ impl ClaudeUsageGroup {
         config: &Config,
     ) -> Task<ClaudeUsageMessage> {
         match interaction {
-            ClaudeUsageInteraction::StopHoverFetches => {
-                self.organization.stop();
-                Task::none()
-            }
             ClaudeUsageInteraction::Refresh(source) => self.refresh(source, config),
             ClaudeUsageInteraction::OnBuses(_) => Task::none(),
         }

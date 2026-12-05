@@ -14,10 +14,7 @@ use scoped_servers::{ScopedLlamaServers, ScopedServersInteraction, ScopedServers
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{
-        hover_card_body::Section,
-        hover_fetched_snapshot::{HoverFetchedSnapshot, SnapshotFetchStage},
-    },
+    hover_cards::hover_card_body::Section,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
@@ -30,7 +27,6 @@ use sottomano_system_readings::{
     systemd_units_journal::SystemdUnitScope,
     voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
 };
-use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
@@ -45,24 +41,26 @@ const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
         turning_off: "stop llama-server and free the memory its models hold",
     },
 };
-use crate::panel_menus::services_menu::llama_server_group::{
-    gguf_model_card_sections::gguf_model_card_sections,
-    huggingface_hub_sections::hugging_face_model_card_sections,
-    loaded_model_indicator::llama_model_props_sections,
-};
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServedModelUnit {
-    pub(crate) bus: Bus,
-    pub(crate) unit: String,
-}
+use crate::{
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        services_menu::llama_server_group::{
+            gguf_model_card_sections::gguf_model_card_sections,
+            huggingface_hub_sections::hugging_face_model_card_sections,
+            loaded_model_indicator::llama_model_props_sections,
+        },
+    },
+};
 
 pub struct LlamaServerGroup {
     user: ScopedLlamaServers,
     system: ScopedLlamaServers,
-    model_props: HoverFetchedSnapshot<LlamaModelProps>,
-    gguf_card: HoverFetchedSnapshot<GgufModelCard>,
-    base_model_card: HoverFetchedSnapshot<HuggingFaceModelCard>,
+    model_props: SubscribedSnapshot<LlamaModelProps>,
+    gguf_card: SubscribedSnapshot<GgufModelCard>,
+    base_model_card: SubscribedSnapshot<HuggingFaceModelCard>,
 }
 
 impl Default for LlamaServerGroup {
@@ -70,9 +68,9 @@ impl Default for LlamaServerGroup {
         Self {
             user: ScopedLlamaServers::new(SystemdUnitScope::UserSession),
             system: ScopedLlamaServers::new(SystemdUnitScope::SystemWide),
-            model_props: HoverFetchedSnapshot::default(),
-            gguf_card: HoverFetchedSnapshot::default(),
-            base_model_card: HoverFetchedSnapshot::default(),
+            model_props: SubscribedSnapshot::default(),
+            gguf_card: SubscribedSnapshot::default(),
+            base_model_card: SubscribedSnapshot::default(),
         }
     }
 }
@@ -90,8 +88,6 @@ pub enum LlamaServerMessage {
 pub enum LlamaServerInteraction {
     User(ScopedServersInteraction),
     System(ScopedServersInteraction),
-    StartModelFetches(ServedModelUnit),
-    StopHoverFetches,
 }
 
 impl LlamaServerGroup {
@@ -104,69 +100,9 @@ impl LlamaServerGroup {
         ])
     }
 
-    fn stop_hover_fetches(&mut self) {
-        self.model_props.stop();
-        self.gguf_card.stop();
-        self.base_model_card.stop();
-    }
-
-    fn start_model_fetches(
-        &mut self,
-        served_model: &ServedModelUnit,
-        config: &Config,
-        clock: Clock,
-    ) -> Task<LlamaServerMessage> {
-        let servers = match served_model.bus {
-            Bus::Session => &self.user,
-            Bus::System => &self.system,
-        };
-        let Some(resident_model) = servers.resident_model(&served_model.unit).cloned() else {
-            return Task::none();
-        };
-        let mut model_fetches = Vec::new();
-        if let ChildInstance::Listening(instance) = resident_model.instance {
-            model_fetches.push(self.model_props.start_hover_fetch(
-                instance,
-                LlamaServerMessage::ModelPropsFetched,
-                config,
-                clock,
-            ));
-        }
-        if let ModelFileArgument::Given(model_file) = resident_model.model_file {
-            model_fetches.push(self.gguf_card.start_hover_fetch(
-                model_file,
-                LlamaServerMessage::GgufCardRead,
-                config,
-                clock,
-            ));
-        }
-        Task::batch(model_fetches)
-    }
-
-    fn fetch_base_model_card(&mut self, config: &Config, clock: Clock) -> Task<LlamaServerMessage> {
-        if matches!(self.gguf_card.hover_fetch, SnapshotFetchStage::Idle) {
-            return Task::none();
-        }
-        let Some(repository) = self
-            .gguf_card
-            .sample()
-            .and_then(GgufModelCard::base_model_repository)
-            .map(str::to_owned)
-        else {
-            return Task::none();
-        };
-        self.base_model_card.start_hover_fetch(
-            repository,
-            LlamaServerMessage::BaseModelCardFetched,
-            config,
-            clock,
-        )
-    }
-
     pub fn update(
         &mut self,
         message: LlamaServerMessage,
-        config: &Config,
         clock: Clock,
     ) -> Task<LlamaServerMessage> {
         match message {
@@ -184,7 +120,7 @@ impl LlamaServerGroup {
             }
             LlamaServerMessage::GgufCardRead(delivery) => {
                 self.gguf_card.receive(delivery, clock);
-                self.fetch_base_model_card(config, clock)
+                Task::none()
             }
             LlamaServerMessage::BaseModelCardFetched(delivery) => {
                 self.base_model_card.receive(delivery, clock);
@@ -193,12 +129,7 @@ impl LlamaServerGroup {
         }
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: LlamaServerInteraction,
-        config: &Config,
-        clock: Clock,
-    ) -> Task<LlamaServerMessage> {
+    pub fn interact(&mut self, interaction: LlamaServerInteraction) -> Task<LlamaServerMessage> {
         match interaction {
             LlamaServerInteraction::User(scoped_interaction) => self
                 .user
@@ -208,14 +139,40 @@ impl LlamaServerGroup {
                 .system
                 .interact(scoped_interaction)
                 .map(LlamaServerMessage::System),
-            LlamaServerInteraction::StartModelFetches(served_model) => {
-                self.start_model_fetches(&served_model, config, clock)
-            }
-            LlamaServerInteraction::StopHoverFetches => {
-                self.stop_hover_fetches();
-                Task::none()
-            }
         }
+    }
+
+    fn model_card_sources(&self, bus: Bus, unit: &str) -> Subscription<PanelMenusMessage> {
+        let servers = match bus {
+            Bus::Session => &self.user,
+            Bus::System => &self.system,
+        };
+        let Some(resident_model) = servers.resident_model(unit) else {
+            return Subscription::none();
+        };
+        let props = match &resident_model.instance {
+            ChildInstance::Listening(instance) => {
+                snapshot_subscription::<LlamaModelProps>(instance.clone())
+                    .map(LlamaServerMessage::ModelPropsFetched)
+            }
+            ChildInstance::NotListening => Subscription::none(),
+        };
+        let gguf = match &resident_model.model_file {
+            ModelFileArgument::Given(model_file) => {
+                snapshot_subscription::<GgufModelCard>(model_file.clone())
+                    .map(LlamaServerMessage::GgufCardRead)
+            }
+            ModelFileArgument::NotGiven => Subscription::none(),
+        };
+        let base_model = self
+            .gguf_card
+            .get()
+            .and_then(GgufModelCard::base_model_repository)
+            .map_or_else(Subscription::none, |repository| {
+                snapshot_subscription::<HuggingFaceModelCard>(repository.to_owned())
+                    .map(LlamaServerMessage::BaseModelCardFetched)
+            });
+        Subscription::batch([props, gguf, base_model]).map(PanelMenusMessage::from)
     }
 
     fn model_sections(&self) -> Vec<Section> {
@@ -243,13 +200,16 @@ impl LlamaServerGroup {
             move || {
                 IndicatorListing::Listed(
                     self.user
-                        .indicators(LlamaServerInteraction::User, move || self.model_sections())
-                        .chain(
-                            self.system
-                                .indicators(LlamaServerInteraction::System, move || {
-                                    self.model_sections()
-                                }),
+                        .indicators(
+                            LlamaServerInteraction::User,
+                            move || self.model_sections(),
+                            move |unit| self.model_card_sources(Bus::Session, unit),
                         )
+                        .chain(self.system.indicators(
+                            LlamaServerInteraction::System,
+                            move || self.model_sections(),
+                            move |unit| self.model_card_sources(Bus::System, unit),
+                        ))
                         .collect(),
                 )
             },

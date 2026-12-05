@@ -36,10 +36,7 @@ impl PowerGroup {
             sections.extend(self.cpu_tuning.sections_described_by(cpu_tuning_sections));
             sections
         }))
-        .fetching_on_hover(
-            PowerInteraction::OnBuses(PowerBusRequest::StartCpuTuningFetch),
-            PowerInteraction::StopHoverFetches,
-        )
+        .with_card_sources(super::cpu_tuning_card_sources)
         .refreshed_by(PowerInteraction::OnBuses(PowerBusRequest::Refresh(
             PowerRefreshedSource::Profile,
         )))

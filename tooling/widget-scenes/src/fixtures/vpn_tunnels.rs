@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use bytesize::ByteSize;
 use sottomano_menus::panel_menus::network_menu::vpn_tunnels_group::{
-    VpnTunnelsBusRequest, VpnTunnelsGroup, VpnTunnelsInteraction, VpnTunnelsMessage,
+    VpnTunnelsGroup, VpnTunnelsInteraction, VpnTunnelsMessage,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
@@ -130,18 +130,17 @@ fn home_wireguard_server() -> Tunnel {
     }
 }
 
-pub fn on_hover(started_fetch: &VpnTunnelsInteraction) -> Vec<VpnTunnelsMessage> {
-    let VpnTunnelsInteraction::OnBuses(VpnTunnelsBusRequest::StartTunnelAddressFetch(interface)) =
-        started_fetch
-    else {
-        return Vec::new();
-    };
-    let tunnel_ip = match interface.as_str() {
-        HOME_SERVER_TUNNEL_NAME => "10.8.0.1/24",
-        LAB_TUNNEL_NAME => "10.42.0.7/24",
-        _ => return Vec::new(),
-    };
-    vec![VpnTunnelsMessage::TunnelAddressFetched(
-        SnapshotDelivery::single_read(Ok(TunnelAddress::Assigned(tunnel_ip.to_owned()))),
-    )]
+pub fn on_hover() -> Vec<VpnTunnelsMessage> {
+    [
+        (HOME_SERVER_TUNNEL_NAME, "10.8.0.1/24"),
+        (LAB_TUNNEL_NAME, "10.42.0.7/24"),
+    ]
+    .into_iter()
+    .map(|(interface, tunnel_ip)| {
+        VpnTunnelsMessage::TunnelAddressFetched(
+            interface.to_owned(),
+            SnapshotDelivery::single_read(Ok(TunnelAddress::Assigned(tunnel_ip.to_owned()))),
+        )
+    })
+    .collect()
 }

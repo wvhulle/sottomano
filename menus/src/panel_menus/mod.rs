@@ -9,6 +9,7 @@ pub mod media_menu;
 pub mod menu_routing;
 pub mod menu_update;
 pub mod network_menu;
+pub mod panel_bus_requests;
 pub mod services_menu;
 pub mod session_menu;
 pub mod session_power_menu;

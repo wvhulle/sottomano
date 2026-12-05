@@ -2,10 +2,7 @@ use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::Element;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
-    group_indicators::{
-        group_indicator::HoverFetch,
-        indicator_group_content::{GroupExpansions, IndicatorGroupContent},
-    },
+    group_indicators::indicator_group_content::{GroupExpansions, IndicatorGroupContent},
     group_menus::group_menu_view::MenuHandleBadge,
     panel_menus::{
         agenda_menu::{
@@ -280,19 +277,11 @@ impl ShowcasedGroup {
                 .map(ShowcaseMessage::OutputWindows)
                 .collect();
         }
-        let hovered_fetch = self.group_contents(config, clock).iter().find_map(|group| {
-            group.with_hovered_indicator(target, |hovered_row| hovered_row.hover_fetch.clone())
-        });
-        let Some(HoverFetch::Fetch {
-            start: started_fetch,
-            ..
-        }) = hovered_fetch
-        else {
-            return Vec::new();
-        };
-        let fetch_replies = hover_fetch_replies(&started_fetch);
-        let _started = self.interact(*started_fetch, config, clock);
-        fetch_replies
+        target
+            .indicator_key()
+            .map(|indicator| &indicator.group)
+            .or(target.headline_group())
+            .map_or_else(Vec::new, hover_fetch_replies)
     }
 
     pub fn described_hover_card(

@@ -1,6 +1,4 @@
-use sottomano_menus::group_indicators::group_indicator::{
-    GroupIndicator, HoverFetch, IndicatorRefresh, RowHoverCard,
-};
+use sottomano_menus::group_indicators::group_indicator::{IndicatorRefresh, RowHoverCard};
 use sottomano_surfaces::{
     hover_cards::{
         CardHeader, HoverTarget, MouseGesture, PressAction,
@@ -16,20 +14,6 @@ use crate::{
     desktop_shell::DesktopShell,
 };
 
-pub struct HoveredRowRequests {
-    pub hover_fetch: HoverFetch,
-    pub refresh: IndicatorRefresh,
-}
-
-impl From<&GroupIndicator<'_>> for HoveredRowRequests {
-    fn from(hovered_row: &GroupIndicator<'_>) -> Self {
-        Self {
-            hover_fetch: hovered_row.hover_fetch.clone(),
-            refresh: hovered_row.refresh.clone(),
-        }
-    }
-}
-
 impl DesktopShell {
     fn indicator_hover_card(&self, target: &HoverTarget) -> Option<RowHoverCard> {
         all_panel_entries().find_map(|entry| match entry {
@@ -41,14 +25,14 @@ impl DesktopShell {
     }
 
     #[must_use]
-    pub(crate) fn hovered_indicator_requests(
+    pub(crate) fn hovered_indicator_refresh(
         &self,
         target: &HoverTarget,
-    ) -> Option<HoveredRowRequests> {
+    ) -> Option<IndicatorRefresh> {
         all_panel_entries().find_map(|entry| match entry {
             PanelZoneEntry::Menu(topic) => self
                 .topic_group_menu(topic)
-                .with_hovered_indicator(target, |indicator| HoveredRowRequests::from(indicator)),
+                .with_hovered_indicator(target, |indicator| indicator.refresh.clone()),
             PanelZoneEntry::InlineWorkspaces | PanelZoneEntry::OutputWindows => None,
         })
     }

@@ -72,23 +72,22 @@ impl HardwareMenu {
         &mut self,
         interaction: HardwareMenuInteraction,
         config: &Config,
-        clock: Clock,
+        _clock: Clock,
     ) -> MenuUpdate<HardwareMenuMessage> {
         match interaction {
             HardwareMenuInteraction::Compute(interaction) => {
-                MenuUpdate::from(self.compute_group.interact(interaction, config, clock))
+                MenuUpdate::from(self.compute_group.interact(interaction, config))
                     .map(HardwareMenuMessage::Compute)
             }
             HardwareMenuInteraction::MemoryBoard(interaction) => {
-                MenuUpdate::from(self.memory_board_group.interact(interaction, config, clock))
+                MenuUpdate::from(self.memory_board_group.interact(interaction, config))
                     .map(HardwareMenuMessage::MemoryBoard)
             }
             HardwareMenuInteraction::Gpu(interaction) => {
-                MenuUpdate::from(self.gpu_group.interact(interaction, config, clock))
-                    .map(HardwareMenuMessage::Gpu)
+                MenuUpdate::from(self.gpu_group.interact(interaction)).map(HardwareMenuMessage::Gpu)
             }
             HardwareMenuInteraction::Power(interaction) => {
-                MenuUpdate::from(self.power_group.interact(interaction, config, clock))
+                MenuUpdate::from(self.power_group.interact(interaction))
                     .map(HardwareMenuMessage::Power)
             }
         }
@@ -141,12 +140,12 @@ impl HardwareMenu {
         &mut self,
         request: HardwareMenuBusRequest,
         buses: &DesktopBuses,
-        config: &Config,
-        clock: Clock,
+        _config: &Config,
+        _clock: Clock,
     ) -> MenuUpdate<HardwareMenuMessage> {
         match request {
             HardwareMenuBusRequest::Power(request) => {
-                MenuUpdate::from(self.power_group.on_buses(request, config, buses, clock))
+                MenuUpdate::from(self.power_group.on_buses(request, buses))
                     .map(HardwareMenuMessage::Power)
             }
         }

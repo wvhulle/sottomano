@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use iced::alignment::Horizontal;
 use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, SectionWidget, headed_table},
@@ -12,8 +13,10 @@ use sottomano_system_readings::network_connectivity::tailscale_inbound_access::{
     InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
 };
 
-use super::{TailnetGroup, TailnetInteraction};
-use crate::group_indicators::group_indicator::GroupIndicator;
+use super::{TailnetGroup, TailnetMessage};
+use crate::{
+    group_indicators::group_indicator::GroupIndicator, panel_menus::menu_routing::PanelMenusMessage,
+};
 
 pub(super) struct InboundAccessIndicator;
 
@@ -197,9 +200,10 @@ impl TailnetGroup {
                 self.inbound_access
                     .sections_described_by(tailscale_inbound_access_sections)
             }))
-            .fetching_on_hover(
-                TailnetInteraction::StartInboundAccessFetch,
-                TailnetInteraction::StopHoverFetches,
-            )
+            .with_card_sources(|_| {
+                snapshot_subscription::<TailscaleInboundAccess>(())
+                    .map(TailnetMessage::InboundAccessFetched)
+                    .map(PanelMenusMessage::from)
+            })
     }
 }

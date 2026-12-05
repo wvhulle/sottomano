@@ -6,16 +6,14 @@ use sottomano_toml_config::Config;
 use super::{
     NetworkMenu,
     bluetooth_adapters_group::{BluetoothAdaptersGroup, BluetoothInteraction, BluetoothMessage},
-    ethernet_ports_group::{
-        EthernetPortsBusRequest, EthernetPortsInteraction, EthernetPortsMessage,
-    },
+    ethernet_ports_group::{EthernetPortsInteraction, EthernetPortsMessage},
     mobile_modems_group::{MobileModemsGroup, MobileModemsInteraction, MobileModemsMessage},
     reachability_group::{
         ReachabilityBusRequest, ReachabilityGroup, ReachabilityInteraction, ReachabilityMessage,
     },
-    tailnet_group::{TailnetBusRequest, TailnetInteraction, TailnetMessage},
+    tailnet_group::{TailnetInteraction, TailnetMessage},
     vpn_tunnels_group::{VpnTunnelsBusRequest, VpnTunnelsInteraction, VpnTunnelsMessage},
-    wifi_adapters_group::{WifiAdaptersBusRequest, WifiAdaptersInteraction, WifiAdaptersMessage},
+    wifi_adapters_group::{WifiAdaptersInteraction, WifiAdaptersMessage},
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
@@ -97,8 +95,8 @@ impl NetworkMenu {
     pub fn interact(
         &mut self,
         interaction: NetworkMenuInteraction,
-        config: &Config,
-        clock: Clock,
+        _config: &Config,
+        _clock: Clock,
     ) -> MenuUpdate<NetworkMenuMessage> {
         match interaction {
             NetworkMenuInteraction::WifiAdapters(interaction) => {
@@ -122,7 +120,7 @@ impl NetworkMenu {
                     .map(NetworkMenuMessage::Reachability)
             }
             NetworkMenuInteraction::Tailnet(interaction) => {
-                MenuUpdate::from(self.tailnet_group.interact(interaction, config, clock))
+                MenuUpdate::from(self.tailnet_group.interact(interaction))
                     .map(NetworkMenuMessage::Tailnet)
             }
             NetworkMenuInteraction::VpnTunnels(interaction) => {
@@ -132,11 +130,7 @@ impl NetworkMenu {
         }
     }
 
-    pub fn bus_subscription(
-        &self,
-        buses: &DesktopBuses,
-        _config: &Config,
-    ) -> Subscription<NetworkMenuMessage> {
+    pub fn bus_subscription(&self, buses: &DesktopBuses) -> Subscription<NetworkMenuMessage> {
         Subscription::batch([
             self.reachability_group
                 .subscription(buses)
@@ -153,12 +147,9 @@ impl NetworkMenu {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum NetworkMenuBusRequest {
-    WifiAdapters(WifiAdaptersBusRequest),
-    EthernetPorts(EthernetPortsBusRequest),
     Reachability(ReachabilityBusRequest),
-    Tailnet(TailnetBusRequest),
     VpnTunnels(VpnTunnelsBusRequest),
 }
 
@@ -167,17 +158,8 @@ impl TryFrom<NetworkMenuInteraction> for NetworkMenuBusRequest {
 
     fn try_from(interaction: NetworkMenuInteraction) -> Result<Self, Self::Error> {
         match interaction {
-            NetworkMenuInteraction::WifiAdapters(WifiAdaptersInteraction::OnBuses(request)) => {
-                Ok(Self::WifiAdapters(request))
-            }
-            NetworkMenuInteraction::EthernetPorts(EthernetPortsInteraction::OnBuses(request)) => {
-                Ok(Self::EthernetPorts(request))
-            }
             NetworkMenuInteraction::Reachability(ReachabilityInteraction::OnBuses(request)) => {
                 Ok(Self::Reachability(request))
-            }
-            NetworkMenuInteraction::Tailnet(TailnetInteraction::OnBuses(request)) => {
-                Ok(Self::Tailnet(request))
             }
             NetworkMenuInteraction::VpnTunnels(VpnTunnelsInteraction::OnBuses(request)) => {
                 Ok(Self::VpnTunnels(request))
@@ -192,33 +174,18 @@ impl NetworkMenu {
         &mut self,
         request: NetworkMenuBusRequest,
         buses: &DesktopBuses,
-        config: &Config,
-        clock: Clock,
+        _config: &Config,
+        _clock: Clock,
     ) -> MenuUpdate<NetworkMenuMessage> {
         match request {
-            NetworkMenuBusRequest::WifiAdapters(request) => MenuUpdate::from(
-                self.wifi_adapters_group
-                    .on_buses(request, config, buses, clock),
-            )
-            .map(NetworkMenuMessage::WifiAdapters),
-            NetworkMenuBusRequest::EthernetPorts(request) => MenuUpdate::from(
-                self.ethernet_ports_group
-                    .on_buses(request, config, buses, clock),
-            )
-            .map(NetworkMenuMessage::EthernetPorts),
             NetworkMenuBusRequest::Reachability(request) => {
                 MenuUpdate::from(ReachabilityGroup::on_buses(request, buses))
                     .map(NetworkMenuMessage::Reachability)
             }
-            NetworkMenuBusRequest::Tailnet(request) => {
-                MenuUpdate::from(self.tailnet_group.on_buses(request, config, buses, clock))
-                    .map(NetworkMenuMessage::Tailnet)
+            NetworkMenuBusRequest::VpnTunnels(request) => {
+                MenuUpdate::from(self.vpn_tunnels_group.on_buses(request, buses))
+                    .map(NetworkMenuMessage::VpnTunnels)
             }
-            NetworkMenuBusRequest::VpnTunnels(request) => MenuUpdate::from(
-                self.vpn_tunnels_group
-                    .on_buses(request, config, buses, clock),
-            )
-            .map(NetworkMenuMessage::VpnTunnels),
         }
     }
 }

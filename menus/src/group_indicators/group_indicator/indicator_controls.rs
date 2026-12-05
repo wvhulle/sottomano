@@ -9,8 +9,8 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    DescribeCard, GroupIndicator, HoverFetch, IndicatorPinning, IndicatorPlacement,
-    IndicatorPowerControl, IndicatorRefresh, RowValueControl,
+    DescribeCard, GroupIndicator, IndicatorPinning, IndicatorPlacement, IndicatorPowerControl,
+    IndicatorRefresh, RowValueControl,
 };
 use crate::{
     group_indicators::{
@@ -198,21 +198,6 @@ impl<'view> GroupIndicator<'view> {
     ) -> Self {
         Self {
             card_sources: Rc::new(card_sources),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn fetching_on_hover(
-        self,
-        start: impl Into<IndicatorGroupInteraction>,
-        stop: impl Into<IndicatorGroupInteraction>,
-    ) -> Self {
-        Self {
-            hover_fetch: HoverFetch::Fetch {
-                start: Box::new(start.into()),
-                stop: Box::new(stop.into()),
-            },
             ..self
         }
     }

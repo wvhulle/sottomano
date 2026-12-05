@@ -178,36 +178,33 @@ fn home_exit_nodes(home_server_use: ExitNodeUse, clock: Clock) -> ExitNodeChoice
     }
 }
 
-pub fn on_hover(started_fetch: &TailnetInteraction) -> Vec<TailnetMessage> {
-    match started_fetch {
-        TailnetInteraction::StartInboundAccessFetch => vec![TailnetMessage::InboundAccessFetched(
-            SnapshotDelivery::single_read(Ok(TailscaleInboundAccess {
-                rules: vec![
-                    InboundAccessRule {
-                        source_name: "home-server".to_owned(),
-                        destination: InboundDestination::ThisMachine,
-                        ports: InboundPorts::All,
+pub fn on_hover() -> Vec<TailnetMessage> {
+    vec![TailnetMessage::InboundAccessFetched(
+        SnapshotDelivery::single_read(Ok(TailscaleInboundAccess {
+            rules: vec![
+                InboundAccessRule {
+                    source_name: "home-server".to_owned(),
+                    destination: InboundDestination::ThisMachine,
+                    ports: InboundPorts::All,
+                },
+                InboundAccessRule {
+                    source_name: "office-laptop".to_owned(),
+                    destination: InboundDestination::ThisMachine,
+                    ports: InboundPorts::Single(443),
+                },
+                InboundAccessRule {
+                    source_name: "office-laptop".to_owned(),
+                    destination: InboundDestination::HostedService {
+                        service_name: "nextcloud".to_owned(),
                     },
-                    InboundAccessRule {
-                        source_name: "office-laptop".to_owned(),
-                        destination: InboundDestination::ThisMachine,
-                        ports: InboundPorts::Single(443),
-                    },
-                    InboundAccessRule {
-                        source_name: "office-laptop".to_owned(),
-                        destination: InboundDestination::HostedService {
-                            service_name: "nextcloud".to_owned(),
-                        },
-                        ports: InboundPorts::Single(443),
-                    },
-                    InboundAccessRule {
-                        source_name: "pixel-9".to_owned(),
-                        destination: InboundDestination::ExitNodeInternet,
-                        ports: InboundPorts::All,
-                    },
-                ],
-            })),
-        )],
-        _ => Vec::new(),
-    }
+                    ports: InboundPorts::Single(443),
+                },
+                InboundAccessRule {
+                    source_name: "pixel-9".to_owned(),
+                    destination: InboundDestination::ExitNodeInternet,
+                    ports: InboundPorts::All,
+                },
+            ],
+        })),
+    )]
 }

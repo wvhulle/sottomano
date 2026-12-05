@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use bytesize::ByteSize;
 use sottomano_menus::panel_menus::hardware_menu::memory_board_group::{
-    MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardMessage,
+    MemoryBoardGroup, MemoryBoardMessage,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
@@ -62,16 +62,13 @@ pub fn runaway_growth_live(clock: Clock) -> Vec<ShowcaseMessage> {
 fn live_with_growth(tick: u32, growth: MemoryGrowth) -> Vec<ShowcaseMessage> {
     memory_indicators(tick, growth)
         .into_iter()
-        .chain(hover_fetched_snapshot_messages(
-            MemoryBoardInteraction::StartMemoryProcessesFetch,
-            tick,
-        ))
+        .chain(hover_fetched_snapshot_messages(tick))
         .map(ShowcaseMessage::MemoryBoard)
         .collect()
 }
 
-pub fn on_hover(started_fetch: MemoryBoardInteraction) -> Vec<MemoryBoardMessage> {
-    hover_fetched_snapshot_messages(started_fetch, 0)
+pub fn on_hover() -> Vec<MemoryBoardMessage> {
+    hover_fetched_snapshot_messages(0)
 }
 
 fn polled_every(seconds: u64) -> DeliveryCadence {
@@ -173,61 +170,45 @@ fn stall_pressure(tick: u32) -> MemoryStallPressure {
     }
 }
 
-fn hover_fetched_snapshot_messages(
-    started_fetch: MemoryBoardInteraction,
-    tick: u32,
-) -> Vec<MemoryBoardMessage> {
-    match started_fetch {
-        MemoryBoardInteraction::StartMemoryProcessesFetch => {
-            vec![MemoryBoardMessage::MemoryProcessesFetched(
-                SnapshotDelivery::fixture_delivered(
-                    Ok(MemoryProcesses {
-                        processes: [
-                            ("firefox", 5_800 + u64::from(tick % 4) * 120),
-                            ("rust-analyzer", 3_100 + u64::from(tick % 3) * 90),
-                            ("sottomano", 180),
-                        ]
-                        .into_iter()
-                        .zip(1000..)
-                        .map(|((name, mebibytes), pid)| MemoryProcess {
-                            pid,
-                            name: name.to_owned(),
-                            resident: ByteSize::mib(mebibytes),
-                        })
-                        .collect(),
-                    }),
-                    DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(
-                        3,
-                    ))),
-                ),
-            )]
-        }
-        MemoryBoardInteraction::StartSwappedProcessesFetch => {
-            vec![MemoryBoardMessage::SwappedProcessesFetched(
-                SnapshotDelivery::fixture_delivered(
-                    Ok(SwappedProcesses {
-                        processes: [
-                            ("firefox", 1_400 + u64::from(tick % 4) * 60),
-                            ("rust-analyzer", 620 + u64::from(tick % 3) * 40),
-                            ("Xwayland", 85),
-                        ]
-                        .into_iter()
-                        .zip(3000..)
-                        .map(|((name, mebibytes), pid)| SwappedProcess {
-                            pid,
-                            name: name.to_owned(),
-                            swapped: ByteSize::mib(mebibytes),
-                        })
-                        .collect(),
-                    }),
-                    DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(
-                        3,
-                    ))),
-                ),
-            )]
-        }
-        MemoryBoardInteraction::StopHoverFetches | MemoryBoardInteraction::Refresh(_) => Vec::new(),
-    }
+fn hover_fetched_snapshot_messages(tick: u32) -> Vec<MemoryBoardMessage> {
+    vec![
+        MemoryBoardMessage::MemoryProcessesFetched(SnapshotDelivery::fixture_delivered(
+            Ok(MemoryProcesses {
+                processes: [
+                    ("firefox", 5_800 + u64::from(tick % 4) * 120),
+                    ("rust-analyzer", 3_100 + u64::from(tick % 3) * 90),
+                    ("sottomano", 180),
+                ]
+                .into_iter()
+                .zip(1000..)
+                .map(|((name, mebibytes), pid)| MemoryProcess {
+                    pid,
+                    name: name.to_owned(),
+                    resident: ByteSize::mib(mebibytes),
+                })
+                .collect(),
+            }),
+            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(3))),
+        )),
+        MemoryBoardMessage::SwappedProcessesFetched(SnapshotDelivery::fixture_delivered(
+            Ok(SwappedProcesses {
+                processes: [
+                    ("firefox", 1_400 + u64::from(tick % 4) * 60),
+                    ("rust-analyzer", 620 + u64::from(tick % 3) * 40),
+                    ("Xwayland", 85),
+                ]
+                .into_iter()
+                .zip(3000..)
+                .map(|((name, mebibytes), pid)| SwappedProcess {
+                    pid,
+                    name: name.to_owned(),
+                    swapped: ByteSize::mib(mebibytes),
+                })
+                .collect(),
+            }),
+            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(3))),
+        )),
+    ]
 }
 
 fn module_temperatures(tick: u32) -> MemoryModuleTemperatures {

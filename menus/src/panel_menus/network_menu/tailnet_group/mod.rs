@@ -10,7 +10,6 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_commands::network_connectivity::tailscale_cli_switches::{
@@ -24,12 +23,8 @@ use sottomano_system_readings::{
         tailscale_policy_file::TailscalePolicyFile,
         tailscale_status::{ExitOfferSwitch, Tailscale, TailscaleSwitch},
     },
-    system_protocol_clients::{
-        dbus_desktop_buses::{DesktopBuses, OnBus},
-        shell_command_output,
-    },
+    system_protocol_clients::shell_command_output,
 };
-use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
@@ -57,15 +52,10 @@ mod tailnet_membership_indicator;
 
 use self::policy_file_access::PolicyFileAccess;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TailnetBusRequest {
-    StartPolicyFileFetch,
-}
-
 pub struct TailnetGroup {
     tailscale: SubscribedSnapshot<Tailscale>,
     tailscale_exit_nodes: SubscribedSnapshot<TailscaleExitNodes>,
-    inbound_access: HoverFetchedSnapshot<TailscaleInboundAccess>,
+    inbound_access: SubscribedSnapshot<TailscaleInboundAccess>,
     policy_file_access: PolicyFileAccess,
 }
 
@@ -83,10 +73,7 @@ pub enum TailnetInteraction {
     SwitchExitOffer(ExitOfferSwitch),
     SwitchExitRouting(ExitRoutingSwitch),
     OpenAdminConsole,
-    StartInboundAccessFetch,
-    StopHoverFetches,
     Refresh,
-    OnBuses(TailnetBusRequest),
 }
 
 fn refreshed_after_switch(
@@ -119,7 +106,7 @@ impl TailnetGroup {
         Self {
             tailscale: SubscribedSnapshot::default(),
             tailscale_exit_nodes: SubscribedSnapshot::default(),
-            inbound_access: HoverFetchedSnapshot::default(),
+            inbound_access: SubscribedSnapshot::default(),
             policy_file_access,
         }
     }
@@ -155,82 +142,31 @@ impl TailnetGroup {
         Task::none()
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: TailnetInteraction,
-        config: &Config,
-        clock: Clock,
-    ) -> Task<TailnetMessage> {
+    pub fn interact(&mut self, interaction: TailnetInteraction) -> Task<TailnetMessage> {
         match interaction {
-            TailnetInteraction::SwitchTailscale(tailscale_switch) => {
-                return refreshed_after_switch(
-                    format!("tailscale {tailscale_switch:?}"),
-                    switch_tailscale(tailscale_switch),
-                );
-            }
-            TailnetInteraction::SwitchExitOffer(exit_offer_switch) => {
-                return refreshed_after_switch(
-                    format!("tailscale exit offer {exit_offer_switch:?}"),
-                    switch_exit_offer(exit_offer_switch),
-                );
-            }
-            TailnetInteraction::SwitchExitRouting(exit_routing_switch) => {
-                return refreshed_after_switch(
-                    format!("tailscale exit routing {exit_routing_switch:?}"),
-                    switch_exit_routing(exit_routing_switch),
-                );
-            }
+            TailnetInteraction::SwitchTailscale(tailscale_switch) => refreshed_after_switch(
+                format!("tailscale {tailscale_switch:?}"),
+                switch_tailscale(tailscale_switch),
+            ),
+            TailnetInteraction::SwitchExitOffer(exit_offer_switch) => refreshed_after_switch(
+                format!("tailscale exit offer {exit_offer_switch:?}"),
+                switch_exit_offer(exit_offer_switch),
+            ),
+            TailnetInteraction::SwitchExitRouting(exit_routing_switch) => refreshed_after_switch(
+                format!("tailscale exit routing {exit_routing_switch:?}"),
+                switch_exit_routing(exit_routing_switch),
+            ),
             TailnetInteraction::OpenAdminConsole => {
                 use sottomano_system_readings::blocking_background_work::blocking;
-                return Task::future(blocking("tailscale admin", || {
+                Task::future(blocking("tailscale admin", || {
                     if let Err(open_failure) = open_admin() {
                         tracing::warn!("tailscale admin console: {open_failure}");
                     }
                 }))
-                .discard();
+                .discard()
             }
-            TailnetInteraction::StartInboundAccessFetch => {
-                return self.inbound_access.start_hover_fetch(
-                    (),
-                    TailnetMessage::InboundAccessFetched,
-                    config,
-                    clock,
-                );
-            }
-            TailnetInteraction::StopHoverFetches => {
-                self.inbound_access.stop();
-                self.policy_file_access.stop_hover_fetch();
-            }
-            TailnetInteraction::Refresh => return Self::refresh(),
-            TailnetInteraction::OnBuses(_) => {}
+            TailnetInteraction::Refresh => Self::refresh(),
         }
-        Task::none()
-    }
-
-    pub fn on_buses(
-        &mut self,
-        request: TailnetBusRequest,
-        config: &Config,
-        buses: &DesktopBuses,
-        clock: Clock,
-    ) -> Task<TailnetMessage> {
-        let TailnetBusRequest::StartPolicyFileFetch = request;
-        let PolicyFileAccess::ApiToken {
-            token_path,
-            policy_file,
-        } = &mut self.policy_file_access
-        else {
-            return Task::none();
-        };
-        policy_file.start_hover_fetch(
-            OnBus {
-                buses: buses.clone(),
-                inputs: token_path.clone(),
-            },
-            TailnetMessage::PolicyFileFetched,
-            config,
-            clock,
-        )
     }
 
     fn running_tailnet_indicators<'view>(

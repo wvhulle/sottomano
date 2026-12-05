@@ -1,7 +1,6 @@
 use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{SectionTable, headed_table},
-        hover_fetched_snapshot::HoverFetchedSnapshot,
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -17,6 +16,7 @@ use sottomano_toml_config::severity::Severity;
 use uom::si::f64::{Frequency, Ratio};
 
 use super::cpu_clock_limits_indicator::{cause_level, causes_text};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 enum CoreBusyShare {
     Sampled(Ratio),
@@ -125,7 +125,7 @@ impl From<PhysicalCoreClock> for TableRecord<4> {
 
 pub struct ChipletClockTable<'snapshot> {
     pub clock: &'snapshot CpuClock,
-    pub loads: &'snapshot HoverFetchedSnapshot<CpuCoreLoads>,
+    pub loads: &'snapshot SubscribedSnapshot<CpuCoreLoads>,
     pub group: &'snapshot CoreGroup,
 }
 
@@ -136,7 +136,7 @@ impl ChipletClockTable<'_> {
             .physical_cores
             .iter()
             .filter_map(|core| {
-                PhysicalCoreClock::fastest_thread_clock(core, self.clock, self.loads.sample())
+                PhysicalCoreClock::fastest_thread_clock(core, self.clock, self.loads.get())
             })
             .collect();
         rows.sort_by_key(|row| row.first_thread);

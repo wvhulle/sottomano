@@ -1,5 +1,5 @@
 use sottomano_surfaces::{
-    hover_cards::{hover_fetched_snapshot::HoverFetchedSnapshot, value_cells::LabeledValue},
+    hover_cards::value_cells::LabeledValue,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
 };
 use sottomano_system_readings::cpu_memory_compute::{
@@ -17,7 +17,7 @@ const LOOKUPS_PER_MILLION: f64 = 1_000_000.0;
 pub struct ChipletLiveState<'group> {
     pub clock: &'group SubscribedSnapshot<CpuClock>,
     pub temperature: &'group SubscribedSnapshot<Temperature>,
-    pub cache_traffic: &'group HoverFetchedSnapshot<L3CacheTraffic>,
+    pub cache_traffic: &'group SubscribedSnapshot<L3CacheTraffic>,
 }
 
 impl ChipletLiveState<'_> {
@@ -74,7 +74,7 @@ impl ChipletLiveState<'_> {
 
     pub fn cache_traffic_facts(&self, group: &CoreGroup) -> Vec<LabeledValue> {
         self.cache_traffic
-            .sample()
+            .get()
             .into_iter()
             .flat_map(|traffic| traffic.caches.iter())
             .filter(|cache| group.contains(cache.counted_on_cpu))

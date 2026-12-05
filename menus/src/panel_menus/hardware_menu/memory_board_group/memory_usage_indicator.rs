@@ -121,10 +121,7 @@ impl MemoryBoardGroup {
                 );
                 sections
             }))
-            .fetching_on_hover(
-                MemoryBoardInteraction::StartMemoryProcessesFetch,
-                MemoryBoardInteraction::StopHoverFetches,
-            )
+            .with_card_sources(super::memory_processes_card_sources)
             .refreshed_by(MemoryBoardInteraction::Refresh(MemoryBoardSource::Memory))
     }
 }

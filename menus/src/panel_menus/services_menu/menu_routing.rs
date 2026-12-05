@@ -59,7 +59,7 @@ impl ServicesMenu {
         &mut self,
         message: ServicesMenuMessage,
         clock: Clock,
-        config: &Config,
+        _config: &Config,
     ) -> MenuUpdate<ServicesMenuMessage> {
         match message {
             ServicesMenuMessage::SystemdManager(delivery) => {
@@ -87,7 +87,7 @@ impl ServicesMenu {
                     .map(ServicesMenuMessage::OpenRouterCredit)
             }
             ServicesMenuMessage::LlamaServer(delivery) => {
-                MenuUpdate::from(self.llama_server_group.update(delivery, config, clock))
+                MenuUpdate::from(self.llama_server_group.update(delivery, clock))
                     .map(ServicesMenuMessage::LlamaServer)
             }
             ServicesMenuMessage::CiRuns(delivery) => {
@@ -101,7 +101,7 @@ impl ServicesMenu {
         &mut self,
         interaction: ServicesMenuInteraction,
         config: &Config,
-        clock: Clock,
+        _clock: Clock,
     ) -> MenuUpdate<ServicesMenuMessage> {
         match interaction {
             ServicesMenuInteraction::SystemdManager(interaction) => {
@@ -129,7 +129,7 @@ impl ServicesMenu {
                     .map(ServicesMenuMessage::OpenRouterCredit)
             }
             ServicesMenuInteraction::LlamaServer(interaction) => {
-                MenuUpdate::from(self.llama_server_group.interact(interaction, config, clock))
+                MenuUpdate::from(self.llama_server_group.interact(interaction))
                     .map(ServicesMenuMessage::LlamaServer)
             }
             ServicesMenuInteraction::CiRuns(interaction) => {
@@ -210,14 +210,13 @@ impl ServicesMenu {
         request: ServicesMenuBusRequest,
         buses: &DesktopBuses,
         config: &Config,
-        clock: Clock,
+        _clock: Clock,
     ) -> MenuUpdate<ServicesMenuMessage> {
         match request {
-            ServicesMenuBusRequest::ClaudeUsage(request) => MenuUpdate::from(
-                self.claude_usage_group
-                    .on_buses(request, config, buses, clock),
-            )
-            .map(ServicesMenuMessage::ClaudeUsage),
+            ServicesMenuBusRequest::ClaudeUsage(request) => {
+                MenuUpdate::from(self.claude_usage_group.on_buses(request, buses))
+                    .map(ServicesMenuMessage::ClaudeUsage)
+            }
             ServicesMenuBusRequest::CopilotUsage(request) => {
                 MenuUpdate::from(self.copilot_usage_group.on_buses(request, buses))
                     .map(ServicesMenuMessage::CopilotUsage)

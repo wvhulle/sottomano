@@ -5,7 +5,7 @@ mod running_game_indicator;
 mod steam_page_indicators;
 mod steam_tool_indicator;
 
-use std::cmp::Reverse;
+use std::{cmp::Reverse, collections::BTreeMap};
 
 use chrono::Locale;
 use iced::{Subscription, Task};
@@ -14,7 +14,6 @@ use sottomano_surfaces::{
         background_work::{logged_failure_task, snapshot_subscription},
         clock::Clock,
     },
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
@@ -31,7 +30,6 @@ use sottomano_system_readings::{
     },
     theme_icons::icon_requests::{IconRequest, window_theme_icon_request},
 };
-use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use self::{
@@ -65,14 +63,12 @@ fn steam_game_icon(icon_catalog: &IconCatalog, app_id: SteamAppId) -> IndicatorI
 pub enum SteamGamesMessage {
     RunningGames(SnapshotDelivery<RunningSteamGames>),
     LibraryUsage(SnapshotDelivery<SteamLibraryUsage>),
-    CompatibilityFetched(SnapshotDelivery<ProtonDbCompatibility>),
+    CompatibilityFetched(SteamAppId, SnapshotDelivery<ProtonDbCompatibility>),
 }
 
 #[derive(Debug, Clone, Copy)]
 pub enum SteamGamesInteraction {
     OpenPage(SteamClientPage),
-    StartCompatibilityFetch(SteamAppId),
-    StopCompatibilityFetch,
 }
 
 struct LibraryEntry<'library> {
@@ -145,7 +141,7 @@ fn library_share(installed_app: &InstalledSteamApp, library_bytes: u64) -> Ratio
 pub struct SteamGamesGroup {
     running_games: SubscribedSnapshot<RunningSteamGames>,
     library_usage: SubscribedSnapshot<SteamLibraryUsage>,
-    compatibility_summaries: HoverFetchedSnapshot<ProtonDbCompatibility>,
+    compatibility_summaries: BTreeMap<SteamAppId, SubscribedSnapshot<ProtonDbCompatibility>>,
 }
 
 impl SteamGamesGroup {
@@ -164,36 +160,22 @@ impl SteamGamesGroup {
             SteamGamesMessage::LibraryUsage(delivery) => {
                 self.library_usage.receive(delivery, clock);
             }
-            SteamGamesMessage::CompatibilityFetched(delivery) => {
-                self.compatibility_summaries.receive(delivery, clock);
+            SteamGamesMessage::CompatibilityFetched(app_id, delivery) => {
+                self.compatibility_summaries
+                    .entry(app_id)
+                    .or_default()
+                    .receive(delivery, clock);
             }
         }
         Task::none()
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: SteamGamesInteraction,
-        config: &Config,
-        clock: Clock,
-    ) -> Task<SteamGamesMessage> {
+    pub fn interact(&mut self, interaction: SteamGamesInteraction) -> Task<SteamGamesMessage> {
         match interaction {
             SteamGamesInteraction::OpenPage(page) => logged_failure_task(
                 format!("open Steam page {page:?}"),
                 open_steam_client_page(page),
             ),
-            SteamGamesInteraction::StartCompatibilityFetch(app_id) => {
-                self.compatibility_summaries.start_hover_fetch(
-                    app_id,
-                    SteamGamesMessage::CompatibilityFetched,
-                    config,
-                    clock,
-                )
-            }
-            SteamGamesInteraction::StopCompatibilityFetch => {
-                self.compatibility_summaries.stop();
-                Task::none()
-            }
         }
     }
 

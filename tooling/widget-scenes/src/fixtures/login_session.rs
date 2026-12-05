@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use sottomano_menus::panel_menus::session_menu::login_session_group::{
-    LoginSessionGroup, LoginSessionInteraction, LoginSessionMessage,
+    LoginSessionGroup, LoginSessionMessage,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
@@ -48,15 +48,10 @@ fn session_indicators() -> [LoginSessionMessage; 2] {
     ]
 }
 
-pub fn on_hover(started_fetch: LoginSessionInteraction) -> Vec<LoginSessionMessage> {
-    match started_fetch {
-        LoginSessionInteraction::StartCompositorFetch => {
-            vec![LoginSessionMessage::GraphicalFetched(
-                SnapshotDelivery::single_read(Ok(niri_graphical_session())),
-            )]
-        }
-        _ => Vec::new(),
-    }
+pub fn on_hover() -> Vec<LoginSessionMessage> {
+    vec![LoginSessionMessage::GraphicalFetched(
+        SnapshotDelivery::single_read(Ok(niri_graphical_session())),
+    )]
 }
 
 fn niri_graphical_session() -> GraphicalSession {

@@ -10,7 +10,7 @@ use sottomano_system_readings::systemd_units_journal::{
     SystemdTimestamp, graphical_session_target::GraphicalSessionTarget,
 };
 
-use super::{LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, identity_refresh};
+use super::{LoginSessionGroup, identity_refresh};
 use crate::group_indicators::group_indicator::GroupIndicator;
 
 pub struct DesktopServicesIndicator;
@@ -74,10 +74,7 @@ impl LoginSessionGroup {
                 );
                 sections
             }))
-            .fetching_on_hover(
-                LoginSessionInteraction::OnBuses(LoginSessionBusRequest::StartDesktopServicesFetch),
-                LoginSessionInteraction::StopHoverFetches,
-            )
+            .with_card_sources(super::desktop_services_card_sources)
             .refreshed_by(identity_refresh())
     }
 }

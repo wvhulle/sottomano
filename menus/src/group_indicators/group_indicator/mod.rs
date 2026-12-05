@@ -69,15 +69,6 @@ enum IndicatorPowerControl {
 }
 
 #[derive(Debug, Clone)]
-pub enum HoverFetch {
-    NothingToFetch,
-    Fetch {
-        start: Box<IndicatorGroupInteraction>,
-        stop: Box<IndicatorGroupInteraction>,
-    },
-}
-
-#[derive(Debug, Clone)]
 pub enum IndicatorRefresh {
     Unrefreshable,
     Refreshes(IndicatorGroupInteraction),
@@ -113,7 +104,6 @@ pub struct GroupIndicator<'view> {
     pub(crate) gestures: IndicatorGestures,
     control_actions: Vec<PressAction>,
     button_actions: Vec<PressAction>,
-    pub hover_fetch: HoverFetch,
     pub refresh: IndicatorRefresh,
     power_control: IndicatorPowerControl,
     pub(crate) ongoing_toast_action_buttons:
@@ -141,7 +131,6 @@ impl<'view> GroupIndicator<'view> {
             gestures: IndicatorGestures::inert(),
             control_actions: Vec::new(),
             button_actions: Vec::new(),
-            hover_fetch: HoverFetch::NothingToFetch,
             refresh: IndicatorRefresh::Unrefreshable,
             power_control: IndicatorPowerControl::Absent,
             ongoing_toast_action_buttons: Vec::new(),

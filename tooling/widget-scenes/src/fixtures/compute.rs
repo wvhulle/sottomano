@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use sottomano_menus::{
     group_indicators::toggle_control::ToggleMessage,
-    panel_menus::hardware_menu::compute_group::{ComputeGroup, ComputeInteraction, ComputeMessage},
+    panel_menus::hardware_menu::compute_group::{ComputeGroup, ComputeMessage},
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
@@ -78,16 +78,13 @@ pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
     let tick = sample(clock);
     latest_snapshot_messages(tick)
         .into_iter()
-        .chain(hover_fetched_snapshot_messages(
-            ComputeInteraction::StartCpuLoadFetches,
-            tick,
-        ))
+        .chain(hover_fetched_snapshot_messages(tick))
         .map(ShowcaseMessage::Compute)
         .collect()
 }
 
-pub fn on_hover(started_fetch: ComputeInteraction) -> Vec<ComputeMessage> {
-    hover_fetched_snapshot_messages(started_fetch, 0)
+pub fn on_hover() -> Vec<ComputeMessage> {
+    hover_fetched_snapshot_messages(0)
 }
 
 fn celsius(degrees: f64) -> ThermodynamicTemperature {
@@ -143,45 +140,33 @@ fn latest_snapshot_messages(tick: u32) -> [ComputeMessage; 4] {
     ]
 }
 
-fn hover_fetched_snapshot_messages(
-    started_fetch: ComputeInteraction,
-    tick: u32,
-) -> Vec<ComputeMessage> {
-    match started_fetch {
-        ComputeInteraction::StartCpuLoadFetches => {
-            let busy = cycled(CPU_BUSY_PERCENT, tick);
-            vec![
-                ComputeMessage::CpuBusyProcessesFetched(SnapshotDelivery::fixture_delivered(
-                    Ok(CpuBusyProcesses {
-                        processes: [("cargo", 0.5), ("rust-analyzer", 0.3), ("firefox", 0.15)]
-                            .into_iter()
-                            .zip(1000..)
-                            .map(|((name, share), pid)| CpuBusyProcess {
-                                pid,
-                                name: name.to_owned(),
-                                busy: Ratio::new::<percent>(busy * share),
-                            })
-                            .collect(),
-                    }),
-                    every_seconds(3),
-                )),
-                core_loads_fetched(tick),
-                ComputeMessage::CacheTrafficFetched(SnapshotDelivery::fixture_delivered(
-                    Ok(cache_traffic(tick)),
-                    every_seconds(1),
-                )),
-            ]
-        }
-        ComputeInteraction::StartCpuClockFetch => vec![core_loads_fetched(tick)],
-        ComputeInteraction::StartCoreTemperaturesFetch => {
-            vec![ComputeMessage::CoreTemperaturesFetched(
-                SnapshotDelivery::fixture_delivered(Ok(core_temperatures(tick)), every_seconds(2)),
-            )]
-        }
-        ComputeInteraction::X3dCachePreferencePressed
-        | ComputeInteraction::StopHoverFetches
-        | ComputeInteraction::Refresh(_) => Vec::new(),
-    }
+fn hover_fetched_snapshot_messages(tick: u32) -> Vec<ComputeMessage> {
+    let busy = cycled(CPU_BUSY_PERCENT, tick);
+    vec![
+        ComputeMessage::CpuBusyProcessesFetched(SnapshotDelivery::fixture_delivered(
+            Ok(CpuBusyProcesses {
+                processes: [("cargo", 0.5), ("rust-analyzer", 0.3), ("firefox", 0.15)]
+                    .into_iter()
+                    .zip(1000..)
+                    .map(|((name, share), pid)| CpuBusyProcess {
+                        pid,
+                        name: name.to_owned(),
+                        busy: Ratio::new::<percent>(busy * share),
+                    })
+                    .collect(),
+            }),
+            every_seconds(3),
+        )),
+        core_loads_fetched(tick),
+        ComputeMessage::CacheTrafficFetched(SnapshotDelivery::fixture_delivered(
+            Ok(cache_traffic(tick)),
+            every_seconds(1),
+        )),
+        ComputeMessage::CoreTemperaturesFetched(SnapshotDelivery::fixture_delivered(
+            Ok(core_temperatures(tick)),
+            every_seconds(2),
+        )),
+    ]
 }
 
 fn every_seconds(seconds: u64) -> DeliveryCadence {

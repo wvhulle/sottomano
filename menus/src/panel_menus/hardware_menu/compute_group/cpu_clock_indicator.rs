@@ -2,7 +2,6 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
-        hover_fetched_snapshot::HoverFetchedSnapshot,
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -24,6 +23,7 @@ use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
     indicator_group_content::IndicatorListing,
+    subscribed_snapshot::SubscribedSnapshot,
 };
 
 const CPU_CLOCK_GLYPH: Phosphor = Phosphor::WaveSine(Weight::Regular);
@@ -73,7 +73,7 @@ impl ChipletLiveState<'_> {
     pub fn clock_sections(
         &self,
         clock: &CpuClock,
-        loads: &HoverFetchedSnapshot<CpuCoreLoads>,
+        loads: &SubscribedSnapshot<CpuCoreLoads>,
     ) -> Vec<Section> {
         let chiplet_temperature_rows: Vec<LabeledValue> = clock
             .topology
@@ -138,10 +138,7 @@ impl ComputeGroup {
     ) -> GroupIndicator<'view> {
         clock_indicator
             .with_hover_card(Box::new(move |_| self.cpu_clock_card()))
-            .fetching_on_hover(
-                ComputeInteraction::StartCpuClockFetch,
-                ComputeInteraction::StopHoverFetches,
-            )
+            .with_card_sources(super::cpu_clock_card_sources)
             .refreshed_by(ComputeInteraction::Refresh(ComputeSource::CpuClock))
     }
 

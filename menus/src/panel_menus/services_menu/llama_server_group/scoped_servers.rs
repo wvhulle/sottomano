@@ -19,16 +19,19 @@ use sottomano_system_readings::{
 use uom::si::f64::Frequency;
 
 use super::{
-    LlamaServerInteraction, SERVER_SWITCH, ServedModelUnit,
+    LlamaServerInteraction, SERVER_SWITCH,
     context_fill_indicator::ContextFill,
     generation_rate_indicator::GenerationRate,
     loaded_model_indicator::{ServedModel, llama_model_status_cell},
     slot_occupancy_indicator::SlotOccupancy,
 };
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    subscribed_snapshot::SubscribedSnapshot,
-    unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
+use crate::{
+    group_indicators::{
+        group_indicator::GroupIndicator,
+        subscribed_snapshot::SubscribedSnapshot,
+        unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 struct ServerSamples {
@@ -266,6 +269,7 @@ impl ScopedLlamaServers {
         &'view self,
         lift: fn(ScopedServersInteraction) -> LlamaServerInteraction,
         model_sections: impl Fn() -> Vec<Section> + Copy + 'view,
+        model_card_sources: impl Fn(&str) -> Subscription<PanelMenusMessage> + Copy + 'view,
     ) -> impl Iterator<Item = GroupIndicator<'view>> + 'view {
         self.servers.values().flat_map(move |samples| {
             let unit = &samples.discovered.unit.unit_name;
@@ -283,13 +287,7 @@ impl ScopedLlamaServers {
                     .with_hover_card(Box::new(move |_| {
                         samples.model_hover_card(model_sections())
                     }))
-                    .fetching_on_hover(
-                        LlamaServerInteraction::StartModelFetches(ServedModelUnit {
-                            bus: self.scope.bus(),
-                            unit: unit.clone(),
-                        }),
-                        LlamaServerInteraction::StopHoverFetches,
-                    ),
+                    .with_card_sources(move |_| model_card_sources(unit)),
                 );
                 let server_busy = server.busy_slots().next().is_some();
                 if server_busy && let DecodeRate::Measured(rate) = server.generation_rate {

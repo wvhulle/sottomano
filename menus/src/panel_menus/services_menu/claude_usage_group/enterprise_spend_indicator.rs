@@ -136,10 +136,7 @@ impl ClaudeUsageGroup {
                 );
                 sections
             }))
-            .fetching_on_hover(
-                ClaudeUsageInteraction::OnBuses(ClaudeUsageBusRequest::StartOrganizationFetch),
-                ClaudeUsageInteraction::StopHoverFetches,
-            )
+            .with_card_sources(move |_| self.organization_card_sources())
             .refreshed_by(ClaudeUsageInteraction::OnBuses(
                 ClaudeUsageBusRequest::RefreshEnterpriseSpend,
             ))

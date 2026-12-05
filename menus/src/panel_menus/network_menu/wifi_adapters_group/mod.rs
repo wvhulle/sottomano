@@ -16,7 +16,7 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{hover_card_body::Section, hover_fetched_snapshot::HoverFetchedSnapshot},
+    hover_cards::hover_card_body::Section,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::{
@@ -58,20 +58,19 @@ pub enum WifiAdaptersMessage {
 pub enum WifiAdaptersInteraction {
     ToggleAdapter(String),
     ToggleAllRadios,
-    StopHoverFetches,
-    OnBuses(WifiAdaptersBusRequest),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WifiAdaptersBusRequest {
-    StartDetailsFetch,
 }
 
 #[derive(Default)]
 pub struct WifiAdaptersGroup {
     wifi: SubscribedSnapshot<Wifi>,
-    wifi_details: HoverFetchedSnapshot<WifiDetails>,
+    wifi_details: SubscribedSnapshot<WifiDetails>,
     gateway_latencies: SubscribedSnapshot<GatewayLatencies>,
+}
+
+pub(super) fn details_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    own_bus_snapshot_subscription::<WifiDetails, ()>((), |buses, ()| buses)
+        .map(|delivery| WifiAdaptersMessage::DetailsFetched(Box::new(delivery)))
+        .map(PanelMenusMessage::from)
 }
 
 impl WifiAdaptersGroup {
@@ -100,40 +99,14 @@ impl WifiAdaptersGroup {
 
     pub fn interact(&mut self, interaction: WifiAdaptersInteraction) -> Task<WifiAdaptersMessage> {
         match interaction {
-            WifiAdaptersInteraction::ToggleAdapter(adapter_device) => {
-                return logged_failure_task(
-                    format!("toggle Wi-Fi adapter {adapter_device}"),
-                    async move { toggle_wifi_adapter(&adapter_device).await },
-                );
-            }
+            WifiAdaptersInteraction::ToggleAdapter(adapter_device) => logged_failure_task(
+                format!("toggle Wi-Fi adapter {adapter_device}"),
+                async move { toggle_wifi_adapter(&adapter_device).await },
+            ),
             WifiAdaptersInteraction::ToggleAllRadios => {
-                return logged_failure_task(
-                    "toggle all Wi-Fi radios".to_owned(),
-                    toggle_wifi_radio(),
-                );
+                logged_failure_task("toggle all Wi-Fi radios".to_owned(), toggle_wifi_radio())
             }
-            WifiAdaptersInteraction::StopHoverFetches => {
-                self.wifi_details.stop();
-            }
-            WifiAdaptersInteraction::OnBuses(_) => {}
         }
-        Task::none()
-    }
-
-    pub fn on_buses(
-        &mut self,
-        request: WifiAdaptersBusRequest,
-        config: &Config,
-        buses: &DesktopBuses,
-        clock: Clock,
-    ) -> Task<WifiAdaptersMessage> {
-        let WifiAdaptersBusRequest::StartDetailsFetch = request;
-        self.wifi_details.start_hover_fetch(
-            buses.clone(),
-            |fetched| WifiAdaptersMessage::DetailsFetched(Box::new(fetched)),
-            config,
-            clock,
-        )
     }
 
     fn adapter_detail_sections(
@@ -178,12 +151,7 @@ impl WifiAdaptersGroup {
                 IndicatorListing::Listed(
                     iter::once(self.adapter_signal_row(adapter, radio_power))
                         .chain(rows().map(|adapter_item| {
-                            adapter_item.fetching_on_hover(
-                                WifiAdaptersInteraction::OnBuses(
-                                    WifiAdaptersBusRequest::StartDetailsFetch,
-                                ),
-                                WifiAdaptersInteraction::StopHoverFetches,
-                            )
+                            adapter_item.with_card_sources(details_card_sources)
                         }))
                         .collect(),
                 )

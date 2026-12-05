@@ -7,12 +7,9 @@ mod stall_pressure_indicator;
 mod swap_activity_indicator;
 
 use iced::{Subscription, Task};
-use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{first_delivery, snapshot_subscription},
-        clock::Clock,
-    },
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
+use sottomano_surfaces::background_runtime::{
+    background_work::{first_delivery, snapshot_subscription},
+    clock::Clock,
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -29,7 +26,10 @@ use sottomano_toml_config::{
     Config, panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
 };
 
-use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
+use crate::{
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
+    panel_menus::menu_routing::PanelMenusMessage,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryBoardSource {
@@ -42,9 +42,6 @@ pub enum MemoryBoardSource {
 
 #[derive(Debug, Clone, Copy)]
 pub enum MemoryBoardInteraction {
-    StartMemoryProcessesFetch,
-    StartSwappedProcessesFetch,
-    StopHoverFetches,
     Refresh(MemoryBoardSource),
 }
 
@@ -56,8 +53,8 @@ pub struct MemoryBoardGroup {
     swap_activity: SubscribedSnapshot<SwapActivity>,
     hardware: SubscribedSnapshot<HostHardware>,
     module_temperatures: SubscribedSnapshot<MemoryModuleTemperatures>,
-    memory_processes: HoverFetchedSnapshot<MemoryProcesses>,
-    swapped_processes: HoverFetchedSnapshot<SwappedProcesses>,
+    memory_processes: SubscribedSnapshot<MemoryProcesses>,
+    swapped_processes: SubscribedSnapshot<SwappedProcesses>,
 }
 
 #[derive(Debug)]
@@ -70,6 +67,18 @@ pub enum MemoryBoardMessage {
     ModuleTemperatures(SnapshotDelivery<MemoryModuleTemperatures>),
     MemoryProcessesFetched(SnapshotDelivery<MemoryProcesses>),
     SwappedProcessesFetched(SnapshotDelivery<SwappedProcesses>),
+}
+
+fn memory_processes_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    snapshot_subscription::<MemoryProcesses>(())
+        .map(MemoryBoardMessage::MemoryProcessesFetched)
+        .map(PanelMenusMessage::from)
+}
+
+fn swapped_processes_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    snapshot_subscription::<SwappedProcesses>(())
+        .map(MemoryBoardMessage::SwappedProcessesFetched)
+        .map(PanelMenusMessage::from)
 }
 
 impl MemoryBoardGroup {
@@ -119,30 +128,8 @@ impl MemoryBoardGroup {
         &mut self,
         interaction: MemoryBoardInteraction,
         config: &Config,
-        clock: Clock,
     ) -> Task<MemoryBoardMessage> {
         match interaction {
-            MemoryBoardInteraction::StartMemoryProcessesFetch => {
-                self.memory_processes.start_hover_fetch(
-                    (),
-                    MemoryBoardMessage::MemoryProcessesFetched,
-                    config,
-                    clock,
-                )
-            }
-            MemoryBoardInteraction::StartSwappedProcessesFetch => {
-                self.swapped_processes.start_hover_fetch(
-                    (),
-                    MemoryBoardMessage::SwappedProcessesFetched,
-                    config,
-                    clock,
-                )
-            }
-            MemoryBoardInteraction::StopHoverFetches => {
-                self.memory_processes.stop();
-                self.swapped_processes.stop();
-                Task::none()
-            }
             MemoryBoardInteraction::Refresh(source) => Self::refresh(
                 source,
                 &config.panel_menus.hardware.memory_board.growth_trend,

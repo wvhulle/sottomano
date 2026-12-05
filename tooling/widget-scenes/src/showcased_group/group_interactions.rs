@@ -40,7 +40,7 @@ impl ShowcasedGroup {
                     HardwareMenuInteraction::Compute(interaction),
                 )),
             ) => {
-                let _ = group.interact(interaction, config, clock);
+                let _ = group.interact(interaction, config);
             }
             (
                 ShowcasedGroup::MemoryBoard(group),
@@ -48,7 +48,7 @@ impl ShowcasedGroup {
                     HardwareMenuInteraction::MemoryBoard(interaction),
                 )),
             ) => {
-                let _ = group.interact(interaction, config, clock);
+                let _ = group.interact(interaction, config);
             }
             (
                 ShowcasedGroup::Weather(group),
@@ -119,7 +119,7 @@ impl ShowcasedGroup {
                     SessionMenuInteraction::LoginSession(interaction),
                 )),
             ) => {
-                let _ = group.interact(interaction, config, clock);
+                let _ = group.interact(interaction);
             }
             (
                 ShowcasedGroup::SessionFocus(group),
@@ -157,10 +157,7 @@ impl ShowcasedGroup {
                     GamingMenuInteraction::SteamGames(interaction),
                 )),
             ) => {
-                let _ = gaming
-                    .menu
-                    .steam_games_group
-                    .interact(interaction, config, clock);
+                let _ = gaming.menu.steam_games_group.interact(interaction);
             }
             (service_group, unclaimed) => {
                 return service_group.interact_service_groups(unclaimed, config, clock);
@@ -214,7 +211,7 @@ impl ShowcasedGroup {
                     MediaMenuInteraction::VoiceDictation(interaction),
                 )),
             ) => {
-                let _ = group.interact(interaction, config, clock);
+                let _ = group.interact(interaction);
             }
             (
                 ShowcasedGroup::VpnTunnels(group),
@@ -230,7 +227,7 @@ impl ShowcasedGroup {
                     NetworkMenuInteraction::Tailnet(interaction),
                 )),
             ) => {
-                let _ = group.interact(interaction, config, clock);
+                let _ = group.interact(interaction);
             }
             (
                 ShowcasedGroup::CiRuns(group),

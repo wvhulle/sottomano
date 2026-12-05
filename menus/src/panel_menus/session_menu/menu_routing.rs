@@ -58,7 +58,7 @@ impl SessionMenu {
     pub fn interact(
         &mut self,
         interaction: SessionMenuInteraction,
-        config: &Config,
+        _config: &Config,
         clock: Clock,
     ) -> MenuUpdate<SessionMenuMessage> {
         match interaction {
@@ -66,11 +66,10 @@ impl SessionMenu {
                 MenuUpdate::from(self.idle_pause_groups.interact(interaction))
                     .map(SessionMenuMessage::IdlePause)
             }
-            SessionMenuInteraction::LoginSession(interaction) => MenuUpdate::from(
-                self.login_session_group
-                    .interact(interaction, config, clock),
-            )
-            .map(SessionMenuMessage::LoginSession),
+            SessionMenuInteraction::LoginSession(interaction) => {
+                MenuUpdate::from(self.login_session_group.interact(interaction))
+                    .map(SessionMenuMessage::LoginSession)
+            }
             SessionMenuInteraction::Tray(interaction) => {
                 self.update(SessionMenuMessage::Tray(interaction), clock)
             }
@@ -124,15 +123,14 @@ impl SessionMenu {
         &mut self,
         request: SessionMenuBusRequest,
         buses: &DesktopBuses,
-        config: &Config,
-        clock: Clock,
+        _config: &Config,
+        _clock: Clock,
     ) -> MenuUpdate<SessionMenuMessage> {
         match request {
-            SessionMenuBusRequest::LoginSession(request) => MenuUpdate::from(
-                self.login_session_group
-                    .on_buses(request, config, buses, clock),
-            )
-            .map(SessionMenuMessage::LoginSession),
+            SessionMenuBusRequest::LoginSession(request) => {
+                MenuUpdate::from(self.login_session_group.on_buses(request, buses))
+                    .map(SessionMenuMessage::LoginSession)
+            }
         }
     }
 }

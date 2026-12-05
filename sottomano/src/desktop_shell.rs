@@ -13,7 +13,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_menus::{
-    group_indicators::{group_indicator::HoverFetch, panel_node::NodeAlerts},
+    group_indicators::panel_node::NodeAlerts,
     group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
     panel_menus::app_launcher_menu::AppLauncherMenu,
 };
@@ -100,7 +100,6 @@ pub struct DesktopShell {
     pub edge_shadow_rendering: EdgeShadowRendering,
     pub sidebar_widths: HashMap<Id, f32>,
     pub hover_card: HoverCardHost,
-    pub active_hover_fetch: HoverFetch,
     pub notifications: NotificationLayer<ShellInteraction>,
     pub desktop_entries: Arc<DesktopEntries>,
     pub icon_catalog: IconCatalog,
@@ -141,7 +140,6 @@ impl DesktopShell {
             ),
             sidebar_widths: HashMap::new(),
             hover_card: HoverCardHost::default(),
-            active_hover_fetch: HoverFetch::NothingToFetch,
             notifications: NotificationLayer::default(),
             desktop_entries: Arc::new(DesktopEntries::default()),
             icon_catalog: IconCatalog::default(),

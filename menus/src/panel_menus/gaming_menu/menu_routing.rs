@@ -61,8 +61,8 @@ impl GamingMenu {
     pub fn interact(
         &mut self,
         interaction: GamingMenuInteraction,
-        config: &Config,
-        clock: Clock,
+        _config: &Config,
+        _clock: Clock,
     ) -> MenuUpdate<GamingMenuMessage> {
         match interaction {
             GamingMenuInteraction::Gamepad(interaction) => {
@@ -74,7 +74,7 @@ impl GamingMenu {
                     .map(GamingMenuMessage::SteamDownloads)
             }
             GamingMenuInteraction::SteamGames(interaction) => {
-                MenuUpdate::from(self.steam_games_group.interact(interaction, config, clock))
+                MenuUpdate::from(self.steam_games_group.interact(interaction))
                     .map(GamingMenuMessage::SteamGames)
             }
         }

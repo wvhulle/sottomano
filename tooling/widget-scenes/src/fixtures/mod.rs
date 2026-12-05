@@ -3,15 +3,17 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::{
-        gaming_menu::menu_routing::GamingMenuInteraction,
-        hardware_menu::menu_routing::HardwareMenuInteraction,
-        media_menu::menu_routing::MediaMenuInteraction, menu_routing::PanelMenusInteraction,
-        network_menu::menu_routing::NetworkMenuInteraction,
-        session_menu::menu_routing::SessionMenuInteraction,
+        menu_routing::PanelMenusInteraction, network_menu::menu_routing::NetworkMenuInteraction,
         virtualization_menu::menu_routing::VirtualizationMenuInteraction,
     },
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{
+        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
+    },
+};
+use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 
 use crate::showcase_message::ShowcaseMessage;
 
@@ -112,47 +114,40 @@ pub fn press_replies(
 }
 
 #[must_use]
-pub fn hover_fetch_replies(started_fetch: &IndicatorGroupInteraction) -> Vec<ShowcaseMessage> {
-    match started_fetch {
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Hardware(
-            HardwareMenuInteraction::Compute(interaction),
-        )) => compute::on_hover(*interaction)
+pub fn hover_fetch_replies(hovered_group: &IndicatorGroupIdentity) -> Vec<ShowcaseMessage> {
+    match hovered_group.family {
+        IndicatorGroupFamily::Compute => compute::on_hover()
             .into_iter()
             .map(ShowcaseMessage::Compute)
             .collect(),
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Hardware(
-            HardwareMenuInteraction::MemoryBoard(interaction),
-        )) => memory_board::on_hover(*interaction)
+        IndicatorGroupFamily::MemoryBoard => memory_board::on_hover()
             .into_iter()
             .map(ShowcaseMessage::MemoryBoard)
             .collect(),
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Media(
-            MediaMenuInteraction::VoiceDictation(interaction),
-        )) => voice_dictation::on_hover(interaction)
+        IndicatorGroupFamily::VoiceDictation => voice_dictation::on_hover()
             .into_iter()
             .map(ShowcaseMessage::VoiceDictation)
             .collect(),
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
-            NetworkMenuInteraction::Tailnet(interaction),
-        )) => tailnet::on_hover(interaction)
+        IndicatorGroupFamily::Tailnet => tailnet::on_hover()
             .into_iter()
             .map(ShowcaseMessage::Tailnet)
             .collect(),
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
-            NetworkMenuInteraction::VpnTunnels(interaction),
-        )) => vpn_tunnels::on_hover(interaction)
+        IndicatorGroupFamily::VpnTunnels => vpn_tunnels::on_hover()
             .into_iter()
             .map(ShowcaseMessage::VpnTunnels)
             .collect(),
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Gaming(
-            GamingMenuInteraction::SteamGames(interaction),
-        )) => steam_client::on_hover(*interaction)
+        IndicatorGroupFamily::SteamGame => match &hovered_group.instance {
+            IndicatorGroupInstance::Durable(app_number) => steam_client::on_hover(SteamAppId {
+                number: app_number
+                    .parse()
+                    .expect("Steam game groups are keyed by their app number"),
+            })
             .into_iter()
             .map(ShowcaseMessage::SteamGames)
             .collect(),
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Session(
-            SessionMenuInteraction::LoginSession(interaction),
-        )) => login_session::on_hover(*interaction)
+            IndicatorGroupInstance::Sole | IndicatorGroupInstance::Session { .. } => Vec::new(),
+        },
+        IndicatorGroupFamily::LoginSession => login_session::on_hover()
             .into_iter()
             .map(ShowcaseMessage::LoginSession)
             .collect(),

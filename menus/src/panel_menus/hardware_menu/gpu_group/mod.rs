@@ -15,7 +15,6 @@ use sottomano_surfaces::{
         background_work::{first_delivery, snapshot_subscription},
         clock::Clock,
     },
-    hover_cards::{hover_card_body::Section, hover_fetched_snapshot::HoverFetchedSnapshot},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::{
@@ -24,24 +23,10 @@ use sottomano_system_readings::{
         GpuClocks, GpuDiscovery, GpuProcesses, GpuRuntimePower, GpuSnapshot, PciBusId,
     },
 };
-use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     snapshot_absence::AbsenceCause, subscribed_snapshot::SubscribedSnapshot,
 };
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-enum HoveredGpu {
-    #[default]
-    NothingHovered,
-    Hovered(PciBusId),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum GpuFetchedDetail {
-    Clocks,
-    Processes,
-}
 
 fn gpu_group_identity(bus: &PciBusId) -> IndicatorGroupIdentity {
     IndicatorGroupIdentity::durable(IndicatorGroupFamily::Gpu, bus.bus_address.clone())
@@ -51,9 +36,8 @@ fn gpu_group_identity(bus: &PciBusId) -> IndicatorGroupIdentity {
 pub struct GpuGroup {
     discovery: SubscribedSnapshot<GpuDiscovery>,
     devices: BTreeMap<PciBusId, GpuDevice>,
-    hovered_gpu: HoveredGpu,
-    clocks: HoverFetchedSnapshot<GpuClocks>,
-    processes: HoverFetchedSnapshot<GpuProcesses>,
+    clocks: BTreeMap<PciBusId, SubscribedSnapshot<GpuClocks>>,
+    processes: BTreeMap<PciBusId, SubscribedSnapshot<GpuProcesses>>,
 }
 
 #[derive(Debug)]
@@ -61,15 +45,12 @@ pub enum GpuMessage {
     Discovered(SnapshotDelivery<GpuDiscovery>),
     RuntimePower(PciBusId, SnapshotDelivery<GpuRuntimePower>),
     Snapshot(PciBusId, SnapshotDelivery<GpuSnapshot>),
-    ClocksFetched(SnapshotDelivery<GpuClocks>),
-    ProcessesFetched(SnapshotDelivery<GpuProcesses>),
+    ClocksFetched(PciBusId, SnapshotDelivery<GpuClocks>),
+    ProcessesFetched(PciBusId, SnapshotDelivery<GpuProcesses>),
 }
 
 #[derive(Debug, Clone)]
 pub enum GpuInteraction {
-    StartClocksFetch(PciBusId),
-    StartProcessesFetch(PciBusId),
-    StopHoverFetches,
     Refresh(PciBusId),
 }
 
@@ -97,53 +78,6 @@ impl GpuGroup {
                 .chain(runtime_powers)
                 .chain(snapshots),
         )
-    }
-
-    fn stop_hover_fetches(&mut self) {
-        self.clocks.stop();
-        self.processes.stop();
-        self.hovered_gpu = HoveredGpu::NothingHovered;
-    }
-
-    fn start_detail_fetch(
-        &mut self,
-        bus: PciBusId,
-        detail: GpuFetchedDetail,
-        config: &Config,
-        clock: Clock,
-    ) -> Task<GpuMessage> {
-        let readable_handle = self
-            .devices
-            .get(&bus)
-            .and_then(|device| device.readable_handle().cloned());
-        self.hovered_gpu = HoveredGpu::Hovered(bus);
-        let Some(handle) = readable_handle else {
-            return Task::none();
-        };
-        match detail {
-            GpuFetchedDetail::Clocks => {
-                self.clocks
-                    .start_hover_fetch(handle, GpuMessage::ClocksFetched, config, clock)
-            }
-            GpuFetchedDetail::Processes => self.processes.start_hover_fetch(
-                handle,
-                GpuMessage::ProcessesFetched,
-                config,
-                clock,
-            ),
-        }
-    }
-
-    fn hovered_sections(
-        &self,
-        bus: &PciBusId,
-        sections: impl FnOnce(&Self) -> Vec<Section>,
-    ) -> Vec<Section> {
-        if self.hovered_gpu == HoveredGpu::Hovered(bus.clone()) {
-            sections(self)
-        } else {
-            Vec::new()
-        }
     }
 
     pub fn update(&mut self, msg: GpuMessage, clock: Clock) -> Task<GpuMessage> {
@@ -196,31 +130,21 @@ impl GpuGroup {
                     snapshot.receive(sample, clock);
                 }
             }
-            GpuMessage::ClocksFetched(fetched) => self.clocks.receive(fetched, clock),
-            GpuMessage::ProcessesFetched(fetched) => {
-                self.processes.receive(fetched, clock);
+            GpuMessage::ClocksFetched(bus, fetched) => {
+                self.clocks.entry(bus).or_default().receive(fetched, clock);
+            }
+            GpuMessage::ProcessesFetched(bus, fetched) => {
+                self.processes
+                    .entry(bus)
+                    .or_default()
+                    .receive(fetched, clock);
             }
         }
         Task::none()
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: GpuInteraction,
-        config: &Config,
-        clock: Clock,
-    ) -> Task<GpuMessage> {
+    pub fn interact(&mut self, interaction: GpuInteraction) -> Task<GpuMessage> {
         match interaction {
-            GpuInteraction::StartClocksFetch(bus) => {
-                self.start_detail_fetch(bus, GpuFetchedDetail::Clocks, config, clock)
-            }
-            GpuInteraction::StartProcessesFetch(bus) => {
-                self.start_detail_fetch(bus, GpuFetchedDetail::Processes, config, clock)
-            }
-            GpuInteraction::StopHoverFetches => {
-                self.stop_hover_fetches();
-                Task::none()
-            }
             GpuInteraction::Refresh(bus) => self.refresh(bus),
         }
     }

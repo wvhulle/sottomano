@@ -17,11 +17,10 @@ use power_profile_indicator::power_profile_control::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{first_delivery, snapshot_subscription},
+        background_work::{first_delivery, own_bus_snapshot_subscription, snapshot_subscription},
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
@@ -35,9 +34,12 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, event_sounds::PowerSounds};
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, group_notices::GroupUpdate,
-    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
+use crate::{
+    group_indicators::{
+        group_indicator::GroupIndicator, group_notices::GroupUpdate,
+        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,7 +50,6 @@ pub enum PowerRefreshedSource {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PowerBusRequest {
-    StartCpuTuningFetch,
     Refresh(PowerRefreshedSource),
 }
 
@@ -57,8 +58,8 @@ pub struct PowerGroup {
     battery: SubscribedSnapshot<Battery>,
     time_indicator: BatteryTimeIndicator,
     power_profile: PowerProfileControl,
-    charger: HoverFetchedSnapshot<ChargerSupply>,
-    cpu_tuning: HoverFetchedSnapshot<CpuTuning>,
+    charger: SubscribedSnapshot<ChargerSupply>,
+    cpu_tuning: SubscribedSnapshot<CpuTuning>,
 }
 
 #[derive(Debug)]
@@ -73,9 +74,19 @@ pub enum PowerMessage {
 #[derive(Debug, Clone)]
 pub enum PowerInteraction {
     PowerProfile(PowerProfileInteraction),
-    StartChargerFetch,
-    StopHoverFetches,
     OnBuses(PowerBusRequest),
+}
+
+fn cpu_tuning_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    own_bus_snapshot_subscription::<CpuTuning, ()>((), |buses, ()| buses)
+        .map(PowerMessage::CpuTuningFetched)
+        .map(PanelMenusMessage::from)
+}
+
+fn charger_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    snapshot_subscription::<ChargerSupply>(())
+        .map(PowerMessage::ChargerFetched)
+        .map(PanelMenusMessage::from)
 }
 
 impl PowerGroup {
@@ -93,17 +104,9 @@ impl PowerGroup {
     pub fn on_buses(
         &mut self,
         request: PowerBusRequest,
-        config: &Config,
         buses: &DesktopBuses,
-        clock: Clock,
     ) -> Task<PowerMessage> {
         match request {
-            PowerBusRequest::StartCpuTuningFetch => self.cpu_tuning.start_hover_fetch(
-                buses.clone(),
-                PowerMessage::CpuTuningFetched,
-                config,
-                clock,
-            ),
             PowerBusRequest::Refresh(PowerRefreshedSource::Battery) => {
                 first_delivery::<Battery>(buses.clone()).map(PowerMessage::Battery)
             }
@@ -159,26 +162,12 @@ impl PowerGroup {
         observed.with_notices(charger_notices(previous, current, sounds))
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: PowerInteraction,
-        config: &Config,
-        clock: Clock,
-    ) -> Task<PowerMessage> {
+    pub fn interact(&mut self, interaction: PowerInteraction) -> Task<PowerMessage> {
         match interaction {
             PowerInteraction::PowerProfile(profile_interaction) => self
                 .power_profile
                 .interact(profile_interaction)
                 .map(PowerMessage::PowerProfile),
-            PowerInteraction::StartChargerFetch => {
-                self.charger
-                    .start_hover_fetch((), PowerMessage::ChargerFetched, config, clock)
-            }
-            PowerInteraction::StopHoverFetches => {
-                self.charger.stop();
-                self.cpu_tuning.stop();
-                Task::none()
-            }
             PowerInteraction::OnBuses(_) => Task::none(),
         }
     }

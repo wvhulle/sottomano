@@ -1,8 +1,10 @@
+use std::collections::BTreeMap;
+
 use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, dictionary_table},
-        hover_fetched_snapshot::HoverFetchedSnapshot,
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
@@ -15,8 +17,11 @@ use sottomano_system_readings::steam_client_files::{
     steam_log_lines::SteamAppId,
 };
 
-use super::SteamGamesInteraction;
-use crate::group_indicators::group_indicator::GroupIndicator;
+use super::SteamGamesMessage;
+use crate::{
+    group_indicators::{group_indicator::GroupIndicator, subscribed_snapshot::SubscribedSnapshot},
+    panel_menus::menu_routing::PanelMenusMessage,
+};
 
 const fn tier_text(tier: ProtonDbTier) -> &'static str {
     match tier {
@@ -80,16 +85,22 @@ fn compatibility_sections(
 
 pub(super) fn protondb_rating_indicator(
     app_id: SteamAppId,
-    compatibility_summaries: &HoverFetchedSnapshot<ProtonDbCompatibility>,
+    compatibility_summaries: &BTreeMap<SteamAppId, SubscribedSnapshot<ProtonDbCompatibility>>,
 ) -> GroupIndicator<'_> {
     GroupIndicator::glyph_only("ProtonDB", Phosphor::LinuxLogo(Weight::Regular).into())
         .with_hover_card(Box::new(move |_| {
-            compatibility_summaries.sections_described_by(|compatibility| {
-                compatibility_sections(app_id, compatibility)
-            })
+            compatibility_summaries
+                .get(&app_id)
+                .map_or_else(Vec::new, |snapshot| {
+                    snapshot.sections_described_by(|compatibility| {
+                        compatibility_sections(app_id, compatibility)
+                    })
+                })
         }))
-        .fetching_on_hover(
-            SteamGamesInteraction::StartCompatibilityFetch(app_id),
-            SteamGamesInteraction::StopCompatibilityFetch,
-        )
+        .with_card_sources(move |_| {
+            snapshot_subscription::<ProtonDbCompatibility>(app_id)
+                .with(app_id)
+                .map(|(app_id, delivery)| SteamGamesMessage::CompatibilityFetched(app_id, delivery))
+                .map(PanelMenusMessage::from)
+        })
 }

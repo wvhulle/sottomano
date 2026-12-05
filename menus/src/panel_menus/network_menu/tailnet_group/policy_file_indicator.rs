@@ -14,7 +14,7 @@ use sottomano_system_readings::network_connectivity::tailscale_policy_file::{
     ACCESS_CONTROLS_URL, PolicyRule, PolicySshAction, PolicySshRule, TailscalePolicyFile,
 };
 
-use super::{TailnetBusRequest, TailnetGroup, TailnetInteraction};
+use super::TailnetGroup;
 use crate::group_indicators::group_indicator::GroupIndicator;
 pub(super) struct PolicyFileIndicator;
 
@@ -125,9 +125,6 @@ impl TailnetGroup {
     pub(super) fn policy_file_row(&self) -> GroupIndicator<'_> {
         PolicyFileIndicator::indicator()
             .with_hover_card(Box::new(move |_| self.policy_file_access.sections()))
-            .fetching_on_hover(
-                TailnetInteraction::OnBuses(TailnetBusRequest::StartPolicyFileFetch),
-                TailnetInteraction::StopHoverFetches,
-            )
+            .with_card_sources(move |_| self.policy_file_access.card_sources())
     }
 }

@@ -1,4 +1,6 @@
+use iced::Subscription;
 use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, dictionary_table},
@@ -12,13 +14,16 @@ use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
 };
 
 use super::{
-    GpuGroup, GpuInteraction,
+    GpuGroup, GpuInteraction, GpuMessage,
     gpu_device_access::{GpuDevice, GpuDeviceAccess},
 };
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
+use crate::{
+    group_indicators::{
+        group_indicator::GroupIndicator,
+        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_content::IndicatorListing,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 pub fn gpu_memory_indicator<'indicator>(memory: GpuMemory) -> GroupIndicator<'indicator> {
@@ -121,17 +126,26 @@ impl GpuGroup {
                         .with_hover_card(Box::new(move |_| {
                             let mut sections =
                                 snapshot.hover_card_with(gpu_memory_sections(&card_memory));
-                            sections.extend(self.hovered_sections(bus, |group| {
-                                group
-                                    .processes
-                                    .sections_described_by(gpu_processes_sections)
-                            }));
+                            sections.extend(
+                                self.processes.get(bus).map_or_else(Vec::new, |snapshot| {
+                                    snapshot.sections_described_by(gpu_processes_sections)
+                                }),
+                            );
                             sections
                         }))
-                        .fetching_on_hover(
-                            GpuInteraction::StartProcessesFetch(bus.clone()),
-                            GpuInteraction::StopHoverFetches,
-                        )
+                        .with_card_sources(move |_| {
+                            device.readable_handle().cloned().map_or_else(
+                                Subscription::none,
+                                |handle| {
+                                    snapshot_subscription::<GpuProcesses>(handle)
+                                        .with(bus.clone())
+                                        .map(|(bus, delivery)| {
+                                            GpuMessage::ProcessesFetched(bus, delivery)
+                                        })
+                                        .map(PanelMenusMessage::from)
+                                },
+                            )
+                        })
                         .refreshed_by(GpuInteraction::Refresh(bus.clone()))
                 })
                 .into_iter()

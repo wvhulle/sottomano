@@ -1,8 +1,6 @@
-use std::mem::replace;
-
 use iced::{Task, window::Id};
 use sottomano_menus::{
-    group_indicators::group_indicator::{HoverFetch, IndicatorRefresh},
+    group_indicators::group_indicator::IndicatorRefresh,
     group_menus::group_menu_state::{GroupMenuPin, HoveredNode},
 };
 use sottomano_surfaces::{
@@ -303,40 +301,18 @@ impl DesktopShell {
         }
     }
 
-    fn hovered_row_fetch(&self) -> HoverFetch {
-        self.hovered_indicator_target()
-            .and_then(|target| self.hovered_indicator_requests(&target))
-            .map_or(HoverFetch::NothingToFetch, |requests| requests.hover_fetch)
-    }
-
-    fn start_hovered_row_fetch(&mut self) -> Task<Message> {
-        self.active_hover_fetch = self.hovered_row_fetch();
-        match &self.active_hover_fetch {
-            HoverFetch::Fetch { start, .. } => {
-                let start = start.as_ref().clone();
-                self.dispatch_message(Message::from(start))
-            }
-            HoverFetch::NothingToFetch => Task::none(),
-        }
-    }
-
     pub fn refresh_hovered_indicator(&mut self) -> Task<Message> {
-        let refreshed = match self
+        match self
             .hovered_indicator_target()
-            .and_then(|target| self.hovered_indicator_requests(&target))
-            .map_or(IndicatorRefresh::Unrefreshable, |requests| requests.refresh)
+            .and_then(|target| self.hovered_indicator_refresh(&target))
+            .unwrap_or(IndicatorRefresh::Unrefreshable)
         {
             IndicatorRefresh::Refreshes(refresh) => self.dispatch_message(Message::from(refresh)),
             IndicatorRefresh::Unrefreshable => Task::none(),
-        };
-        Task::batch([refreshed, self.start_hovered_row_fetch()])
+        }
     }
 
     pub fn retarget_hover_indicators(&mut self) -> Task<Message> {
-        let stopped = match replace(&mut self.active_hover_fetch, HoverFetch::NothingToFetch) {
-            HoverFetch::Fetch { stop, .. } => self.dispatch_message(Message::from(*stop)),
-            HoverFetch::NothingToFetch => Task::none(),
-        };
         let hovered_target = self.hovered_indicator_target();
         let hovered_node = match &hovered_target {
             Some(HoverTarget::Node(node @ (NodeKey::Row(_) | NodeKey::Group(_)))) => {
@@ -349,8 +325,7 @@ impl DesktopShell {
             Some(_) | None => HoveredNode::Nothing,
         };
         self.panel_contents.group_menus.track_hovered(hovered_node);
-        let watched_window = self
-            .panel_contents
+        self.panel_contents
             .output_windows
             .follow_window_inspection(
                 &self.compositor,
@@ -358,7 +333,6 @@ impl DesktopShell {
                 &self.config,
                 self.clock,
             )
-            .map(Message::OutputWindows);
-        Task::batch([stopped, watched_window, self.start_hovered_row_fetch()])
+            .map(Message::OutputWindows)
     }
 }

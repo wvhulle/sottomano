@@ -1,4 +1,6 @@
+use iced::Subscription;
 use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, dictionary_table},
@@ -15,13 +17,16 @@ use uom::{
 };
 
 use super::{
-    GpuGroup, GpuInteraction,
+    GpuGroup, GpuInteraction, GpuMessage,
     gpu_device_access::{GpuDevice, GpuDeviceAccess},
 };
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorListing,
+use crate::{
+    group_indicators::{
+        group_indicator::GroupIndicator,
+        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_content::IndicatorListing,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 fn megahertz_text(frequency: Frequency) -> String {
@@ -125,15 +130,26 @@ impl GpuGroup {
                         .indicator()
                         .with_hover_card(Box::new(move |_| {
                             let mut sections = snapshot.hover_card_with(clock_label.hover_card());
-                            sections.extend(self.hovered_sections(bus, |group| {
-                                group.clocks.sections_described_by(gpu_clocks_sections)
-                            }));
+                            sections.extend(
+                                self.clocks.get(bus).map_or_else(Vec::new, |snapshot| {
+                                    snapshot.sections_described_by(gpu_clocks_sections)
+                                }),
+                            );
                             sections
                         }))
-                        .fetching_on_hover(
-                            GpuInteraction::StartClocksFetch(bus.clone()),
-                            GpuInteraction::StopHoverFetches,
-                        )
+                        .with_card_sources(move |_| {
+                            device.readable_handle().cloned().map_or_else(
+                                Subscription::none,
+                                |handle| {
+                                    snapshot_subscription::<GpuClocks>(handle)
+                                        .with(bus.clone())
+                                        .map(|(bus, delivery)| {
+                                            GpuMessage::ClocksFetched(bus, delivery)
+                                        })
+                                        .map(PanelMenusMessage::from)
+                                },
+                            )
+                        })
                         .refreshed_by(GpuInteraction::Refresh(bus.clone()))
                 })
                 .into_iter()

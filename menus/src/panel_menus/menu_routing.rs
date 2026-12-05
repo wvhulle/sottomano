@@ -6,30 +6,23 @@ use strum::IntoStaticStr;
 
 use super::{
     PanelMenus,
-    agenda_menu::menu_routing::{AgendaMenuBusRequest, AgendaMenuInteraction, AgendaMenuMessage},
-    display_menu::menu_routing::{
-        DisplayMenuBusRequest, DisplayMenuInteraction, DisplayMenuMessage,
-    },
+    agenda_menu::menu_routing::{AgendaMenuInteraction, AgendaMenuMessage},
+    display_menu::menu_routing::{DisplayMenuInteraction, DisplayMenuMessage},
     gaming_menu::menu_routing::{GamingMenuInteraction, GamingMenuMessage},
-    hardware_menu::menu_routing::{
-        HardwareMenuBusRequest, HardwareMenuInteraction, HardwareMenuMessage,
-    },
-    media_menu::menu_routing::{MediaMenuBusRequest, MediaMenuInteraction, MediaMenuMessage},
-    network_menu::menu_routing::{
-        NetworkMenuBusRequest, NetworkMenuInteraction, NetworkMenuMessage,
-    },
-    services_menu::menu_routing::{
-        ServicesMenuBusRequest, ServicesMenuInteraction, ServicesMenuMessage,
-    },
+    hardware_menu::menu_routing::{HardwareMenuInteraction, HardwareMenuMessage},
+    media_menu::menu_routing::{MediaMenuInteraction, MediaMenuMessage},
+    network_menu::menu_routing::{NetworkMenuInteraction, NetworkMenuMessage},
+    services_menu::menu_routing::{ServicesMenuInteraction, ServicesMenuMessage},
     session_menu::{
         idle_pause_groups::IdlePauseMessage,
-        menu_routing::{SessionMenuBusRequest, SessionMenuInteraction, SessionMenuMessage},
+        menu_routing::{SessionMenuInteraction, SessionMenuMessage},
     },
     session_power_menu::menu_routing::{SessionPowerMenuInteraction, SessionPowerMenuMessage},
     settings_menu::menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
     storage_menu::menu_routing::{StorageMenuInteraction, StorageMenuMessage},
     virtualization_menu::menu_routing::{VirtualizationMenuInteraction, VirtualizationMenuMessage},
 };
+pub use crate::panel_menus::panel_bus_requests::PanelMenusBusRequest;
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_menu_state::GroupMenuTopic, panel_menus::menu_update::MenuUpdate,
@@ -279,7 +272,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::Display),
             GroupMenuTopic::Network => self
                 .network
-                .bus_subscription(buses, config)
+                .bus_subscription(buses)
                 .map(PanelMenusMessage::Network),
             GroupMenuTopic::Services => self
                 .services
@@ -354,60 +347,6 @@ impl PanelMenus {
                 .session
                 .on_buses(request, buses, config, clock)
                 .map(PanelMenusMessage::Session),
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub enum PanelMenusBusRequest {
-    Hardware(HardwareMenuBusRequest),
-    Display(DisplayMenuBusRequest),
-    Network(NetworkMenuBusRequest),
-    Services(ServicesMenuBusRequest),
-    Media(MediaMenuBusRequest),
-    Agenda(AgendaMenuBusRequest),
-    Session(SessionMenuBusRequest),
-}
-
-impl TryFrom<PanelMenusInteraction> for PanelMenusBusRequest {
-    type Error = PanelMenusInteraction;
-
-    fn try_from(interaction: PanelMenusInteraction) -> Result<Self, Self::Error> {
-        match interaction {
-            PanelMenusInteraction::Hardware(interaction) => {
-                HardwareMenuBusRequest::try_from(interaction)
-                    .map(Self::Hardware)
-                    .map_err(PanelMenusInteraction::Hardware)
-            }
-            PanelMenusInteraction::Display(interaction) => {
-                DisplayMenuBusRequest::try_from(interaction)
-                    .map(Self::Display)
-                    .map_err(PanelMenusInteraction::Display)
-            }
-            PanelMenusInteraction::Network(interaction) => {
-                NetworkMenuBusRequest::try_from(interaction)
-                    .map(Self::Network)
-                    .map_err(PanelMenusInteraction::Network)
-            }
-            PanelMenusInteraction::Services(interaction) => {
-                ServicesMenuBusRequest::try_from(interaction)
-                    .map(Self::Services)
-                    .map_err(PanelMenusInteraction::Services)
-            }
-            PanelMenusInteraction::Media(interaction) => MediaMenuBusRequest::try_from(interaction)
-                .map(Self::Media)
-                .map_err(PanelMenusInteraction::Media),
-            PanelMenusInteraction::Agenda(interaction) => {
-                AgendaMenuBusRequest::try_from(interaction)
-                    .map(Self::Agenda)
-                    .map_err(PanelMenusInteraction::Agenda)
-            }
-            PanelMenusInteraction::Session(interaction) => {
-                SessionMenuBusRequest::try_from(interaction)
-                    .map(Self::Session)
-                    .map_err(PanelMenusInteraction::Session)
-            }
-            local => Err(local),
         }
     }
 }

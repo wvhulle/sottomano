@@ -13,7 +13,7 @@ use sottomano_system_readings::systemd_units_journal::{
     SystemdTimestamp, user_service_manager::UserServiceManager,
 };
 
-use super::{LoginSessionBusRequest, LoginSessionGroup, LoginSessionInteraction, identity_refresh};
+use super::{LoginSessionGroup, identity_refresh};
 use crate::group_indicators::group_indicator::GroupIndicator;
 
 pub struct ServiceManagerIndicator;
@@ -81,10 +81,7 @@ impl LoginSessionGroup {
                 );
                 sections
             }))
-            .fetching_on_hover(
-                LoginSessionInteraction::OnBuses(LoginSessionBusRequest::StartServiceManagerFetch),
-                LoginSessionInteraction::StopHoverFetches,
-            )
+            .with_card_sources(super::service_manager_card_sources)
             .refreshed_by(identity_refresh())
     }
 }

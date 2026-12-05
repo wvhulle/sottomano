@@ -13,7 +13,7 @@ use sottomano_system_readings::network_connectivity::{
     wifi_connection::{AccessPointAssociation, AdapterAddressing, WifiAdapter, WifiAdapterDetails},
 };
 
-use super::{WifiAdaptersBusRequest, WifiAdaptersGroup, WifiAdaptersInteraction};
+use super::WifiAdaptersGroup;
 use crate::{
     group_indicators::{
         gauge::percent_fill,
@@ -126,10 +126,7 @@ impl WifiAdaptersGroup {
         .with_hover_card(Box::new(move |_| {
             self.adapter_signal_hover_card(adapter, radio_power)
         }))
-        .fetching_on_hover(
-            WifiAdaptersInteraction::OnBuses(WifiAdaptersBusRequest::StartDetailsFetch),
-            WifiAdaptersInteraction::StopHoverFetches,
-        )
+        .with_card_sources(super::details_card_sources)
     }
 
     fn adapter_signal_hover_card(

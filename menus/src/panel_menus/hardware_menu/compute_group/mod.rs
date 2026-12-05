@@ -22,7 +22,6 @@ use sottomano_surfaces::{
         background_work::{first_delivery, snapshot_subscription},
         clock::Clock,
     },
-    hover_cards::hover_fetched_snapshot::HoverFetchedSnapshot,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::{
@@ -69,10 +68,10 @@ pub struct ComputeGroup {
     cpu_power_draw: SubscribedSnapshot<CpuPower>,
     host_hardware: SubscribedSnapshot<HostHardware>,
     x3d_cache_preference: ToggleControl<X3dCachePreference>,
-    core_loads: HoverFetchedSnapshot<CpuCoreLoads>,
-    cpu_busy_processes: HoverFetchedSnapshot<CpuBusyProcesses>,
-    core_temperatures: HoverFetchedSnapshot<CpuCoreTemperatures>,
-    cache_traffic: HoverFetchedSnapshot<L3CacheTraffic>,
+    core_loads: SubscribedSnapshot<CpuCoreLoads>,
+    cpu_busy_processes: SubscribedSnapshot<CpuBusyProcesses>,
+    core_temperatures: SubscribedSnapshot<CpuCoreTemperatures>,
+    cache_traffic: SubscribedSnapshot<L3CacheTraffic>,
 }
 
 #[derive(Debug)]
@@ -92,40 +91,38 @@ pub enum ComputeMessage {
 #[derive(Debug, Clone, Copy)]
 pub enum ComputeInteraction {
     X3dCachePreferencePressed,
-    StartCpuLoadFetches,
-    StartCpuClockFetch,
-    StartCoreTemperaturesFetch,
-    StopHoverFetches,
     Refresh(ComputeSource),
 }
 
+fn cpu_load_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    Subscription::batch([
+        snapshot_subscription::<CpuCoreLoads>(()).map(ComputeMessage::CoreLoadsFetched),
+        snapshot_subscription::<CpuBusyProcesses>(()).map(ComputeMessage::CpuBusyProcessesFetched),
+        snapshot_subscription::<L3CacheTraffic>(()).map(ComputeMessage::CacheTrafficFetched),
+    ])
+    .map(PanelMenusMessage::from)
+}
+
+fn cpu_clock_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+    snapshot_subscription::<CpuCoreLoads>(())
+        .map(ComputeMessage::CoreLoadsFetched)
+        .map(PanelMenusMessage::from)
+}
+
+fn core_temperatures_card_sources(config: &Config) -> Subscription<PanelMenusMessage> {
+    snapshot_subscription::<CpuCoreTemperatures>(
+        config
+            .panel_menus
+            .hardware
+            .compute
+            .temperature_sensors
+            .overrides(),
+    )
+    .map(ComputeMessage::CoreTemperaturesFetched)
+    .map(PanelMenusMessage::from)
+}
+
 impl ComputeGroup {
-    fn stop_hover_fetches(&mut self) {
-        self.core_loads.stop();
-        self.cpu_busy_processes.stop();
-        self.core_temperatures.stop();
-        self.cache_traffic.stop();
-    }
-
-    fn start_cpu_load_fetches(&mut self, config: &Config, clock: Clock) -> Task<ComputeMessage> {
-        Task::batch([
-            self.core_loads
-                .start_hover_fetch((), ComputeMessage::CoreLoadsFetched, config, clock),
-            self.cpu_busy_processes.start_hover_fetch(
-                (),
-                ComputeMessage::CpuBusyProcessesFetched,
-                config,
-                clock,
-            ),
-            self.cache_traffic.start_hover_fetch(
-                (),
-                ComputeMessage::CacheTrafficFetched,
-                config,
-                clock,
-            ),
-        ])
-    }
-
     fn live(&self) -> ChipletLiveState<'_> {
         ChipletLiveState {
             clock: &self.cpu_clock,
@@ -182,37 +179,12 @@ impl ComputeGroup {
         &mut self,
         interaction: ComputeInteraction,
         config: &Config,
-        clock: Clock,
     ) -> Task<ComputeMessage> {
         match interaction {
             ComputeInteraction::X3dCachePreferencePressed => self
                 .x3d_cache_preference
                 .press()
                 .map(ComputeMessage::X3dCachePreference),
-            ComputeInteraction::StartCpuLoadFetches => self.start_cpu_load_fetches(config, clock),
-            ComputeInteraction::StartCpuClockFetch => self.core_loads.start_hover_fetch(
-                (),
-                ComputeMessage::CoreLoadsFetched,
-                config,
-                clock,
-            ),
-            ComputeInteraction::StartCoreTemperaturesFetch => {
-                self.core_temperatures.start_hover_fetch(
-                    config
-                        .panel_menus
-                        .hardware
-                        .compute
-                        .temperature_sensors
-                        .overrides(),
-                    ComputeMessage::CoreTemperaturesFetched,
-                    config,
-                    clock,
-                )
-            }
-            ComputeInteraction::StopHoverFetches => {
-                self.stop_hover_fetches();
-                Task::none()
-            }
             ComputeInteraction::Refresh(source) => Self::refresh(
                 source,
                 &config.panel_menus.hardware.compute.temperature_sensors,

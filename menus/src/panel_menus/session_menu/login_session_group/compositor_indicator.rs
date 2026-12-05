@@ -14,7 +14,7 @@ use sottomano_system_readings::{
     systemd_units_journal::graphical_session_target::{DesktopName, GraphicalSession, Xwayland},
 };
 
-use super::{LoginSessionGroup, LoginSessionInteraction, identity_refresh};
+use super::{LoginSessionGroup, identity_refresh};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
@@ -127,10 +127,7 @@ impl LoginSessionGroup {
                 );
                 sections
             }))
-            .fetching_on_hover(
-                LoginSessionInteraction::StartCompositorFetch,
-                LoginSessionInteraction::StopHoverFetches,
-            )
+            .with_card_sources(super::compositor_card_sources)
             .refreshed_by(identity_refresh())
     }
 }
