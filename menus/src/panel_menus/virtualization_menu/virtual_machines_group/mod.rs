@@ -176,22 +176,24 @@ impl VirtualMachinesGroup {
             ),
             &self.expansion,
             VirtualMachinesInteraction::Expansion,
-            self.readout.indicator_listing(
-                |readout| {
-                    readout
-                        .machines
-                        .iter()
-                        .map(|machine| self.running_machine_indicator(machine))
-                        .chain(
-                            readout
-                                .inactive_domains
-                                .iter()
-                                .map(|domain_name| self.inactive_domain_indicator(domain_name)),
-                        )
-                        .collect()
-                },
-                group_glyph.into(),
-            ),
+            move || {
+                self.readout.indicator_listing(
+                    |readout| {
+                        readout
+                            .machines
+                            .iter()
+                            .map(|machine| self.running_machine_indicator(machine))
+                            .chain(
+                                readout
+                                    .inactive_domains
+                                    .iter()
+                                    .map(|domain_name| self.inactive_domain_indicator(domain_name)),
+                            )
+                            .collect()
+                    },
+                    group_glyph.into(),
+                )
+            },
         )
     }
 

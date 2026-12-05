@@ -59,14 +59,16 @@ impl JournalScopeGroup {
         now: SystemTime,
     ) -> IndicatorGroupContent<'view> {
         let unit_scope = self.unit_scope;
-        let indicator_listing = [
-            self.kernel_log_listing(config, now),
-            self.service_errors_listing(config, now),
-            self.coredump_log_listing(config, now),
-            self.oom_kill_log_listing(config, now),
-        ]
-        .into_iter()
-        .collect();
+        let indicator_listing = move || {
+            [
+                self.kernel_log_listing(config, now),
+                self.service_errors_listing(config, now),
+                self.coredump_log_listing(config, now),
+                self.oom_kill_log_listing(config, now),
+            ]
+            .into_iter()
+            .collect()
+        };
         IndicatorGroupContent::expandable(
             self.family(),
             GroupIndicator::glyph_only(self.family().title(), self.icon()),

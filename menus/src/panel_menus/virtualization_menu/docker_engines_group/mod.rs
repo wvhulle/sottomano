@@ -255,7 +255,7 @@ impl DockerEnginesGroup {
                     EngineContainerInteraction::Expansion(expansion),
                 ))
             },
-            self.indicator_listing(),
+            move || self.indicator_listing(),
         )
     }
 

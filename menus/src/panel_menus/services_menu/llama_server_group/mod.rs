@@ -256,17 +256,19 @@ impl LlamaServerGroup {
             ),
             &self.expansion,
             LlamaServerInteraction::Expansion,
-            IndicatorListing::Listed(
-                self.user
-                    .indicators(LlamaServerInteraction::User, move || self.model_sections())
-                    .chain(
-                        self.system
-                            .indicators(LlamaServerInteraction::System, move || {
-                                self.model_sections()
-                            }),
-                    )
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    self.user
+                        .indicators(LlamaServerInteraction::User, move || self.model_sections())
+                        .chain(
+                            self.system
+                                .indicators(LlamaServerInteraction::System, move || {
+                                    self.model_sections()
+                                }),
+                        )
+                        .collect(),
+                )
+            },
         )
     }
 }

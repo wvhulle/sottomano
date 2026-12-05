@@ -73,7 +73,7 @@ impl NetworkMenu {
             .chain(self.mobile_modems_group.group_contents())
             .chain(self.ethernet_ports_group.group_contents())
             .chain(self.bluetooth_adapters_group.group_contents(
-                &|hardware_address| gamepad_group.report_timing_for_address(hardware_address),
+                move |hardware_address| gamepad_group.report_timing_for_address(hardware_address),
                 clock,
             ))
             .chain([

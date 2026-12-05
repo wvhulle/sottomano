@@ -1,11 +1,10 @@
-use core::iter::repeat_n;
 use std::{borrow::Cow, time::Duration};
 
 use iced::{
     Alignment, Element, Length, Padding,
     border::Radius,
-    mouse::ScrollDelta,
-    widget::{Row, Space, button, container, mouse_area, text, text::Wrapping},
+    mouse::{Interaction, ScrollDelta},
+    widget::{Row, Space, container, mouse_area, text::Wrapping},
 };
 
 mod pointer_tracked_row;
@@ -14,10 +13,7 @@ mod row_emphasis;
 use pointer_tracked_row::PointerTrackedRow;
 pub use row_emphasis::MenuRowEmphasis;
 
-use crate::{
-    engagement::Engagement, popovers::CascadeDirection, press_actions::flat_button,
-    theming::TextFace,
-};
+use crate::{engagement::Engagement, popovers::CascadeDirection, theming::TextFace};
 
 pub(crate) enum RowGesture<Payload> {
     Inert,
@@ -28,32 +24,23 @@ type ScrollAdjustment<'view, Message> = Box<dyn Fn(ScrollDelta) -> Message + 'vi
 type IconLooks<'view, Message> = Box<dyn Fn(Engagement) -> Element<'view, Message> + 'view>;
 
 pub struct MenuRow<'view, Message> {
-    pub(crate) content: MenuRowContent<'view, Message>,
-    pub(crate) emphasis: MenuRowEmphasis,
-    pub(crate) press: RowGesture<Message>,
-    pub(crate) hover_reaction: RowHoverReaction<Message>,
+    content: MenuRowContent<'view, Message>,
+    press: RowGesture<Message>,
     entered: RowGesture<Message>,
     right_pressed: RowGesture<Message>,
     scrolled: RowGesture<ScrollAdjustment<'view, Message>>,
 }
 
-impl<'view, Message> MenuRow<'view, Message> {
+impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
     #[must_use]
     pub fn new(content: MenuRowContent<'view, Message>) -> Self {
         Self {
             content,
-            emphasis: MenuRowEmphasis::Plain,
             press: RowGesture::Inert,
-            hover_reaction: RowHoverReaction::Highlights,
             entered: RowGesture::Inert,
             right_pressed: RowGesture::Inert,
             scrolled: RowGesture::Inert,
         }
-    }
-
-    #[must_use]
-    pub fn emphasis(self, emphasis: MenuRowEmphasis) -> Self {
-        Self { emphasis, ..self }
     }
 
     #[must_use]
@@ -81,18 +68,35 @@ impl<'view, Message> MenuRow<'view, Message> {
     }
 
     #[must_use]
-    pub(crate) fn hover_reaction(self, hover_reaction: RowHoverReaction<Message>) -> Self {
+    pub fn on_scroll(self, adjust: impl Fn(ScrollDelta) -> Message + 'view) -> Self {
         Self {
-            hover_reaction,
+            scrolled: RowGesture::Publishes(Box::new(adjust)),
             ..self
         }
     }
 
     #[must_use]
-    pub fn on_scroll(self, adjust: impl Fn(ScrollDelta) -> Message + 'view) -> Self {
-        Self {
-            scrolled: RowGesture::Publishes(Box::new(adjust)),
-            ..self
+    pub fn view(self, layout: MenuRowLayout, metrics: MenuRowMetrics) -> Element<'view, Message> {
+        let MenuRow {
+            content,
+            press,
+            entered,
+            right_pressed,
+            scrolled,
+        } = self;
+        let drawn = drawn_menu_row(metrics, content, layout, press);
+        let gestured = mouse_area(drawn);
+        let gestured = match entered {
+            RowGesture::Publishes(message) => gestured.on_enter(message),
+            RowGesture::Inert => gestured,
+        };
+        let gestured = match right_pressed {
+            RowGesture::Publishes(message) => gestured.on_right_press(message),
+            RowGesture::Inert => gestured,
+        };
+        match scrolled {
+            RowGesture::Publishes(adjust) => gestured.on_scroll(adjust).into(),
+            RowGesture::Inert => gestured.into(),
         }
     }
 }
@@ -128,34 +132,26 @@ impl Default for MenuRowMetrics {
     }
 }
 
-pub(crate) enum RowIcon<'view, Message> {
+enum RowIcon<'view, Message> {
     Absent,
-    Blank,
     Shown(Element<'view, Message>),
     Engaging(IconLooks<'view, Message>),
 }
 
-impl<'view, Message> RowIcon<'view, Message> {
-    fn within(self, column: IconColumn) -> Self {
-        match (column, self) {
-            (IconColumn::Reserved, RowIcon::Absent) => RowIcon::Blank,
-            (IconColumn::Reserved | IconColumn::Omitted, slot) => slot,
-        }
-    }
-
+impl<'view, Message: 'view> RowIcon<'view, Message> {
     fn slot_view(
         self,
+        column: IconColumn,
         slot_width_px: f32,
         engagement: Engagement,
-    ) -> Option<Element<'view, Message>>
-    where
-        Message: 'view,
-    {
-        match self {
-            RowIcon::Absent => None,
-            RowIcon::Blank => Some(Space::new().width(slot_width_px).into()),
-            RowIcon::Shown(glyph) => Some(container(glyph).center_x(slot_width_px).into()),
-            RowIcon::Engaging(looks) => {
+    ) -> Option<Element<'view, Message>> {
+        match (self, column) {
+            (RowIcon::Absent, IconColumn::Omitted) => None,
+            (RowIcon::Absent, IconColumn::Reserved) => {
+                Some(Space::new().width(slot_width_px).into())
+            }
+            (RowIcon::Shown(glyph), _) => Some(container(glyph).center_x(slot_width_px).into()),
+            (RowIcon::Engaging(looks), _) => {
                 Some(container(looks(engagement)).center_x(slot_width_px).into())
             }
         }
@@ -163,35 +159,82 @@ impl<'view, Message> RowIcon<'view, Message> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum IconColumn {
+pub enum IconColumn {
     Reserved,
     Omitted,
 }
 
+impl IconColumn {
+    #[must_use]
+    pub fn shared_by(row_icons: impl IntoIterator<Item = IconColumn>) -> Self {
+        if row_icons
+            .into_iter()
+            .any(|row_icon| row_icon == IconColumn::Reserved)
+        {
+            IconColumn::Reserved
+        } else {
+            IconColumn::Omitted
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum IconSide {
+pub enum IconSide {
     Leading,
     Trailing,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MenuRowLayout {
+    pub icon_column: IconColumn,
+    pub icon_side: IconSide,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelSubmenus {
+    Present,
+    Absent,
+}
+
+impl MenuRowLayout {
+    #[must_use]
+    pub fn in_panel(
+        direction: CascadeDirection,
+        icon_column: IconColumn,
+        panel_submenus: PanelSubmenus,
+    ) -> Self {
+        let icon_side = match (direction, panel_submenus) {
+            (CascadeDirection::Leftward, PanelSubmenus::Present) => IconSide::Trailing,
+            (CascadeDirection::Leftward | CascadeDirection::Rightward, _) => IconSide::Leading,
+        };
+        Self {
+            icon_column,
+            icon_side,
+        }
+    }
+}
+
+impl Default for MenuRowLayout {
+    fn default() -> Self {
+        Self {
+            icon_column: IconColumn::Omitted,
+            icon_side: IconSide::Leading,
+        }
+    }
+}
+
 pub struct MenuRowContent<'view, Message> {
-    pub(crate) indent_levels: usize,
-    pub(crate) leading_caret: RowIcon<'view, Message>,
-    pub(crate) icon: RowIcon<'view, Message>,
-    icon_side: IconSide,
+    icon: RowIcon<'view, Message>,
     label: Cow<'view, str>,
     value: Element<'view, Message>,
-    pub(crate) trailing: Vec<Element<'view, Message>>,
+    trailing: Vec<Element<'view, Message>>,
 }
 
 impl<'view, Message: 'view> MenuRowContent<'view, Message> {
     #[must_use]
     pub fn new(label: impl Into<Cow<'view, str>>) -> Self {
         Self {
-            indent_levels: 0,
-            leading_caret: RowIcon::Absent,
             icon: RowIcon::Absent,
-            icon_side: IconSide::Leading,
             label: label.into(),
             value: Space::new().into(),
             trailing: Vec::new(),
@@ -206,17 +249,19 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
         }
     }
 
-    pub(crate) fn within(
-        self,
-        icon_column: IconColumn,
-        caret_column: IconColumn,
-        icon_side: IconSide,
-    ) -> Self {
+    #[must_use]
+    pub fn glyph(self, glyph: impl Into<Element<'view, Message>>) -> Self {
         Self {
-            icon: self.icon.within(icon_column),
-            icon_side,
-            leading_caret: self.leading_caret.within(caret_column),
+            icon: RowIcon::Shown(glyph.into()),
             ..self
+        }
+    }
+
+    #[must_use]
+    pub fn icon_column(&self) -> IconColumn {
+        match self.icon {
+            RowIcon::Absent => IconColumn::Omitted,
+            RowIcon::Shown(_) | RowIcon::Engaging(_) => IconColumn::Reserved,
         }
     }
 
@@ -240,37 +285,22 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
 fn drawn_menu_row<'view, Message: Clone + 'view>(
     metrics: MenuRowMetrics,
     content: MenuRowContent<'view, Message>,
-    look: MenuRowLook,
+    layout: MenuRowLayout,
     press: RowGesture<Message>,
-    engagement: Engagement,
 ) -> Element<'view, Message> {
     let MenuRowContent {
-        indent_levels,
-        leading_caret,
         icon,
-        icon_side,
         label,
         value,
         trailing,
     } = content;
-    let label_color = look.emphasis.text_color();
-    let label_text = metrics
-        .face
-        .text(label)
-        .wrapping(Wrapping::None)
-        .style(move |theme| text::Style {
-            color: Some(label_color(theme)),
-        });
-    let icon_slot = icon.slot_view(metrics.icon_slot_px, engagement);
-    let (leading_icon, trailing_icon) = match icon_side {
+    let label_text = metrics.face.text(label).wrapping(Wrapping::None);
+    let icon_slot = icon.slot_view(layout.icon_column, metrics.icon_slot_px, Engagement::AtRest);
+    let (leading_icon, trailing_icon) = match layout.icon_side {
         IconSide::Leading => (icon_slot, None),
         IconSide::Trailing => (None, icon_slot),
     };
     let line = Row::new()
-        .extend(
-            repeat_n((), indent_levels).map(|()| Space::new().width(metrics.indent_step_px).into()),
-        )
-        .extend(leading_caret.slot_view(metrics.icon_slot_px, engagement))
         .extend(leading_icon)
         .push(container(label_text).width(Length::Fill).clip(true))
         .push(value)
@@ -279,69 +309,54 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
         .spacing(metrics.item_spacing_px)
         .height(Length::Fill)
         .align_y(Alignment::Center);
-    let padding = Padding::ZERO.horizontal(metrics.side_inset_px);
     match press {
         RowGesture::Inert => container(line)
             .width(Length::Fill)
-            .height(metrics.row_height_px)
-            .padding(padding)
+            .height(Length::Fill)
             .into(),
-        RowGesture::Publishes(press_message) => button(line)
-            .width(Length::Fill)
-            .height(metrics.row_height_px)
-            .padding(padding)
-            .style(flat_button(label_color))
-            .on_press(press_message)
-            .into(),
+        RowGesture::Publishes(press_message) => {
+            mouse_area(container(line).width(Length::Fill).height(Length::Fill))
+                .on_press(press_message)
+                .interaction(Interaction::Pointer)
+                .into()
+        }
     }
 }
 
-pub(crate) fn gestured_menu_row<'view, Message: Clone + 'view>(
-    row: MenuRow<'view, Message>,
+pub(crate) struct RowFrame<'view, Message> {
+    pub(crate) leading: Vec<Element<'view, Message>>,
+    pub(crate) trailing: Vec<Element<'view, Message>>,
+    pub(crate) look: MenuRowLook,
+    pub(crate) hover_reaction: RowHoverReaction<Message>,
+}
+
+pub(crate) fn framed_menu_row<'view, Message: Clone + 'view>(
+    body: Element<'view, Message>,
+    frame: RowFrame<'view, Message>,
     metrics: MenuRowMetrics,
-    frame_corners: Radius,
-    pointed_engagement: Engagement,
-    hovered_message: Message,
-    unhovered_message: Message,
 ) -> Element<'view, Message> {
-    let MenuRow {
-        content,
-        emphasis,
-        press,
-        hover_reaction,
-        entered,
-        right_pressed,
-        scrolled,
-    } = row;
-    let look = MenuRowLook {
-        emphasis,
-        frame_corners,
-    };
-    let engagement = match emphasis {
-        MenuRowEmphasis::Selected | MenuRowEmphasis::Opened => Engagement::Engaged,
-        MenuRowEmphasis::Plain => pointed_engagement,
-        MenuRowEmphasis::Unavailable => Engagement::AtRest,
-    };
-    let drawn = Element::new(PointerTrackedRow {
-        body: drawn_menu_row(metrics, content, look, press, engagement),
+    let RowFrame {
+        leading,
+        trailing,
         look,
         hover_reaction,
-        hovered_message,
-        unhovered_message,
-    });
-    let gestured = mouse_area(drawn);
-    let gestured = match entered {
-        RowGesture::Publishes(message) => gestured.on_enter(message),
-        RowGesture::Inert => gestured,
-    };
-    let gestured = match right_pressed {
-        RowGesture::Publishes(message) => gestured.on_right_press(message),
-        RowGesture::Inert => gestured,
-    };
-    match scrolled {
-        RowGesture::Publishes(adjust) => gestured.on_scroll(adjust).into(),
-        RowGesture::Inert => gestured.into(),
-    }
+    } = frame;
+    let line = Row::new()
+        .extend(leading)
+        .push(container(body).width(Length::Fill).height(Length::Fill))
+        .extend(trailing)
+        .spacing(metrics.item_spacing_px)
+        .height(Length::Fill)
+        .align_y(Alignment::Center);
+    Element::new(PointerTrackedRow {
+        body: container(line)
+            .width(Length::Fill)
+            .height(metrics.row_height_px)
+            .padding(Padding::ZERO.horizontal(metrics.side_inset_px))
+            .into(),
+        look,
+        hover_reaction,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

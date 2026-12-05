@@ -25,6 +25,7 @@ use crate::{
         indicator_group_content::{
             ExpansionChange, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
         },
+        panel_node::{NodeKey, NodeOpening},
     },
     group_menus::{
         group_menu_inspection::GroupMenuInspection,
@@ -37,6 +38,10 @@ use crate::{
         AppearanceMessage, LayerAppearanceControls,
     },
 };
+
+mod family_topics;
+
+pub use family_topics::stored_family_topic;
 
 const MENU_SOURCE_LINGER: Duration = Duration::from_secs(30);
 
@@ -105,6 +110,18 @@ pub struct OpenGroupMenu {
     pub families: Vec<IndicatorGroupFamily>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelItems {
+    Present,
+    Absent,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ShownMenu {
+    Closed,
+    Open(GroupMenuTopic),
+}
+
 #[derive(Debug, Clone)]
 struct RecentlyOpenMenu {
     menu: OpenGroupMenu,
@@ -119,6 +136,7 @@ pub struct GroupMenuState {
     pinned: BTreeSet<StoredGroupMenuPin>,
     pub inspection: GroupMenuInspection,
     recently_open_menus: Vec<RecentlyOpenMenu>,
+    shown_menu: ShownMenu,
     panel_raises: BTreeSet<StoredGroupMenuPin>,
     dismissed_alert_pins: BTreeSet<StoredGroupMenuPin>,
 }
@@ -133,6 +151,7 @@ impl Default for GroupMenuState {
             pinned: BTreeSet::new(),
             inspection: GroupMenuInspection::default(),
             recently_open_menus: Vec::new(),
+            shown_menu: ShownMenu::Closed,
             panel_raises: BTreeSet::new(),
             dismissed_alert_pins: BTreeSet::new(),
         }
@@ -227,11 +246,80 @@ impl GroupMenuState {
                     .expect("a menu was last open at an earlier shell clock reading")
                     < MENU_SOURCE_LINGER
         });
+        self.shown_menu = match &open_menu {
+            Some(menu) => ShownMenu::Open(menu.topic),
+            None => ShownMenu::Closed,
+        };
         if let Some(menu) = open_menu {
             self.recently_open_menus.push(RecentlyOpenMenu {
                 menu,
                 last_open_at: now,
             });
+        }
+    }
+
+    #[must_use]
+    pub fn panel_items_in(&self, topic: GroupMenuTopic) -> PanelItems {
+        let holds_topic = |stored_family: &str| stored_family_topic(stored_family) == Some(topic);
+        let mut panel_pins = self.pinned.iter().chain(&self.panel_raises);
+        if panel_pins.any(|pin| {
+            let (StoredGroupMenuPin::Group { group_family, .. }
+            | StoredGroupMenuPin::Item { group_family, .. }) = pin;
+            holds_topic(group_family)
+        }) {
+            PanelItems::Present
+        } else {
+            PanelItems::Absent
+        }
+    }
+
+    #[must_use]
+    pub fn panel_items_of(&self, group: &IndicatorGroupIdentity) -> PanelItems {
+        let stored_family = <&'static str>::from(group.family);
+        let stored_instance = StoredGroupInstance::from(&group.instance);
+        let mut panel_pins = self.pinned.iter().chain(&self.panel_raises);
+        if panel_pins.any(|pin| {
+            let (StoredGroupMenuPin::Group {
+                group_family,
+                group_instance,
+            }
+            | StoredGroupMenuPin::Item {
+                group_family,
+                group_instance,
+                ..
+            }) = pin;
+            group_family == stored_family && *group_instance == stored_instance
+        }) {
+            PanelItems::Present
+        } else {
+            PanelItems::Absent
+        }
+    }
+
+    #[must_use]
+    pub fn opening(&self, node: &NodeKey) -> NodeOpening {
+        let ShownMenu::Open(shown_topic) = self.shown_menu else {
+            return match node {
+                NodeKey::Panel => NodeOpening::Opened,
+                NodeKey::Menu(_) | NodeKey::Group(_) | NodeKey::Row(_) | NodeKey::Card(_) => {
+                    NodeOpening::Closed
+                }
+            };
+        };
+        match node {
+            NodeKey::Panel => NodeOpening::Opened,
+            NodeKey::Menu(topic) if *topic == shown_topic => NodeOpening::Opened,
+            NodeKey::Group(group) if self.inspection.open_groups(shown_topic).contains(group) => {
+                NodeOpening::Opened
+            }
+            NodeKey::Row(indicator)
+                if self.inspection.inspected_indicator(shown_topic) == Some(indicator) =>
+            {
+                NodeOpening::Opened
+            }
+            NodeKey::Menu(_) | NodeKey::Group(_) | NodeKey::Row(_) | NodeKey::Card(_) => {
+                NodeOpening::Closed
+            }
         }
     }
 
@@ -251,25 +339,28 @@ impl GroupMenuState {
     #[must_use]
     pub fn source_demand(&self, family: IndicatorGroupFamily) -> GroupSourceDemand {
         let stored_family = <&'static str>::from(family);
-        let menu_open = self
-            .recently_open_menus
-            .iter()
-            .any(|recent| recent.menu.families.contains(&family));
-        let mut panel_pins = self.pinned.iter().chain(&self.panel_raises);
-        let group_on_panel = panel_pins.clone().any(|pin| match pin {
-            StoredGroupMenuPin::Group { group_family, .. } => group_family == stored_family,
-            StoredGroupMenuPin::Item { .. } => false,
+        let on_panel = self.pinned.iter().chain(&self.panel_raises).any(|pin| {
+            let (StoredGroupMenuPin::Group { group_family, .. }
+            | StoredGroupMenuPin::Item { group_family, .. }) = pin;
+            group_family == stored_family
         });
-        let indicator_on_panel = panel_pins.any(|pin| match pin {
-            StoredGroupMenuPin::Item { group_family, .. } => group_family == stored_family,
-            StoredGroupMenuPin::Group { .. } => false,
-        });
-        let surface = if menu_open || indicator_on_panel {
-            GroupSurface::AllRows
-        } else if group_on_panel {
-            GroupSurface::SummaryOnly
-        } else {
-            GroupSurface::Hidden
+        let surface = match self.shown_menu {
+            _ if on_panel => GroupSurface::AllRows,
+            ShownMenu::Open(shown_topic)
+                if self
+                    .inspection
+                    .open_groups(shown_topic)
+                    .iter()
+                    .any(|group| group.family == family) =>
+            {
+                GroupSurface::AllRows
+            }
+            ShownMenu::Open(shown_topic)
+                if stored_family_topic(stored_family) == Some(shown_topic) =>
+            {
+                GroupSurface::SummaryOnly
+            }
+            ShownMenu::Open(_) | ShownMenu::Closed => GroupSurface::Hidden,
         };
         GroupSourceDemand::showing(surface)
     }

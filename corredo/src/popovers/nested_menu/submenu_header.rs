@@ -1,14 +1,14 @@
 use iced::{
     Color, Element, Theme,
-    widget::{text, text::Shaping},
+    widget::{mouse_area, text, text::Shaping},
 };
 
-use super::MenuBuilder;
+use super::{MenuBuilder, MenuSubmenu, menu_builder::TrackedRow, menu_entries::EntriesBuilt};
 use crate::{
     popovers::{
-        CascadeDirection, MenuEntry, MenuRow, MenuRowContent, MenuRowEmphasis, NestedMenuAction,
-        NestedMenuLayout, NotchedPanelRegions, PublishedRegions,
-        menu_row::{RowHoverReaction, RowIcon, SatelliteReach},
+        CascadeDirection, MenuRowEmphasis, NestedMenuAction, NestedMenuLayout, NotchedPanelRegions,
+        PublishedRegions,
+        menu_row::{RowHoverReaction, SatelliteReach},
     },
     transitions::ExpansionState,
 };
@@ -27,12 +27,11 @@ pub(super) enum SubmenuContents {
     Nothing,
 }
 
-impl<SubmenuKey, Message> From<&[MenuEntry<'_, SubmenuKey, Message>]> for SubmenuContents {
-    fn from(entries: &[MenuEntry<'_, SubmenuKey, Message>]) -> Self {
-        if entries.is_empty() {
-            SubmenuContents::Nothing
-        } else {
-            SubmenuContents::Entries
+impl<SubmenuKey, Message> From<&MenuSubmenu<'_, SubmenuKey, Message>> for SubmenuContents {
+    fn from(submenu: &MenuSubmenu<'_, SubmenuKey, Message>) -> Self {
+        match submenu.entries_built {
+            EntriesBuilt::Built if submenu.entries.is_empty() => SubmenuContents::Nothing,
+            EntriesBuilt::Built | EntriesBuilt::Unbuilt => SubmenuContents::Entries,
         }
     }
 }
@@ -74,55 +73,67 @@ where
 {
     pub(super) fn header_row(
         &self,
-        header: MenuRowContent<'view, Message>,
+        header: Element<'view, Message>,
         path: &[SubmenuKey],
         expansion_state: ExpansionState,
         satellite_reach: SatelliteReach,
         submenu_contents: SubmenuContents,
-    ) -> MenuRow<'view, Message> {
+    ) -> TrackedRow<'view, Message> {
         let layout = self.presentation.layout;
         let emphasis = match submenu_contents {
             SubmenuContents::Entries => submenu_header_emphasis(layout, expansion_state),
             SubmenuContents::Nothing => MenuRowEmphasis::Unavailable,
         };
         let caret_color = emphasis.secondary_glyph_color();
-        let caret_pointing = |pointing| match submenu_contents {
-            SubmenuContents::Entries => pointing,
-            SubmenuContents::Nothing => CaretPointing::Nowhere,
+        let caret = |pointing| {
+            let shown_pointing = match submenu_contents {
+                SubmenuContents::Entries => pointing,
+                SubmenuContents::Nothing => CaretPointing::Nowhere,
+            };
+            (self.caret)(shown_pointing, caret_color)
         };
-        let mut header = header;
-        match (layout, self.chrome.orientation.direction, expansion_state) {
+        let (leading, trailing) = match (layout, self.chrome.orientation.direction, expansion_state)
+        {
             (NestedMenuLayout::Cascading, CascadeDirection::Leftward, _) => {
-                header.leading_caret = RowIcon::Shown((self.caret)(
-                    caret_pointing(CaretPointing::Leftward),
-                    caret_color,
-                ));
+                (vec![caret(CaretPointing::Leftward)], Vec::new())
             }
             (NestedMenuLayout::Cascading, CascadeDirection::Rightward, _)
-            | (NestedMenuLayout::Accordion, _, ExpansionState::Collapsed) => header.trailing.push(
-                (self.caret)(caret_pointing(CaretPointing::Rightward), caret_color),
-            ),
-            (NestedMenuLayout::Accordion, _, ExpansionState::Expanded) => header.trailing.push(
-                (self.caret)(caret_pointing(CaretPointing::Downward), caret_color),
-            ),
-        }
-        let row = MenuRow::new(header).emphasis(emphasis);
-        match (submenu_contents, layout) {
-            (SubmenuContents::Nothing, _) => row,
+            | (NestedMenuLayout::Accordion, _, ExpansionState::Collapsed) => {
+                (Vec::new(), vec![caret(CaretPointing::Rightward)])
+            }
+            (NestedMenuLayout::Accordion, _, ExpansionState::Expanded) => {
+                (Vec::new(), vec![caret(CaretPointing::Downward)])
+            }
+        };
+        let (body, hover_reaction) = match (submenu_contents, layout) {
+            (SubmenuContents::Nothing, _) => (header, RowHoverReaction::Highlights),
             (SubmenuContents::Entries, NestedMenuLayout::Cascading) => {
                 let reveal = (self.on_action)(NestedMenuAction::Opened(path.to_vec()));
-                row.on_press(reveal.clone())
-                    .hover_reaction(RowHoverReaction::Reveals {
+                (
+                    mouse_area(header).on_press(reveal.clone()).into(),
+                    RowHoverReaction::Reveals {
                         reveal,
                         satellite_reach,
                         reveal_delay: self.chrome.style.reveal_delay,
-                    })
+                    },
+                )
             }
-            (SubmenuContents::Entries, NestedMenuLayout::Accordion) => row.on_press((self
-                .on_action)(
-                self.state
-                    .toggling(path, self.presentation.open_group_limit()),
-            )),
+            (SubmenuContents::Entries, NestedMenuLayout::Accordion) => (
+                mouse_area(header)
+                    .on_press((self.on_action)(
+                        self.state
+                            .toggling(path, self.presentation.open_group_limit()),
+                    ))
+                    .into(),
+                RowHoverReaction::Highlights,
+            ),
+        };
+        TrackedRow {
+            body,
+            emphasis,
+            leading,
+            trailing,
+            hover_reaction,
         }
     }
 }

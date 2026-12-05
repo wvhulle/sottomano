@@ -267,25 +267,26 @@ impl TailnetGroup {
     }
 
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
-        let tailscale_listing = self.tailscale.indicator_listing(
-            |held_snapshot| {
-                let membership_indicator = tailscale_indicator(held_snapshot, clock);
-                let membership_indicators = self
-                    .membership_switch_indicator(membership_indicator, held_snapshot)
-                    .when_shown();
-                let own_node_indicators = self.own_node_rows(held_snapshot);
-                membership_indicators
-                    .into_iter()
-                    .chain(own_node_indicators)
-                    .chain(self.running_tailnet_indicators(held_snapshot))
-                    .collect()
-            },
-            TAILNET_MEMBERSHIP_GLYPH.into(),
-        );
-        let exit_node_indicators = self.exit_node_choice_indicators();
-        let exit_node_listing = match self.tailscale_exit_nodes.failure() {
+        let tailscale_listing = move || {
+            self.tailscale.indicator_listing(
+                |held_snapshot| {
+                    let membership_indicator = tailscale_indicator(held_snapshot, clock);
+                    let membership_indicators = self
+                        .membership_switch_indicator(membership_indicator, held_snapshot)
+                        .when_shown();
+                    let own_node_indicators = self.own_node_rows(held_snapshot);
+                    membership_indicators
+                        .into_iter()
+                        .chain(own_node_indicators)
+                        .chain(self.running_tailnet_indicators(held_snapshot))
+                        .collect()
+                },
+                TAILNET_MEMBERSHIP_GLYPH.into(),
+            )
+        };
+        let exit_node_listing = move || match self.tailscale_exit_nodes.failure() {
             Some(failure_indicator) => IndicatorListing::Incomplete {
-                listed_indicators: exit_node_indicators,
+                listed_indicators: self.exit_node_choice_indicators(),
                 unread_sources: vec![
                     failure_indicator
                         .indicator(TAILSCALE_EXIT_NODES_GLYPH.into())
@@ -295,7 +296,7 @@ impl TailnetGroup {
                         })),
                 ],
             },
-            None => IndicatorListing::Listed(exit_node_indicators),
+            None => IndicatorListing::Listed(self.exit_node_choice_indicators()),
         };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Tailnet,
@@ -305,12 +306,14 @@ impl TailnetGroup {
             ),
             &self.expansion,
             TailnetInteraction::Expansion,
-            [tailscale_listing, exit_node_listing]
-                .into_iter()
-                .collect::<IndicatorListing<'_>>()
-                .map_indicators(|tailnet_indicator| {
-                    tailnet_indicator.refreshed_by(TailnetInteraction::Refresh)
-                }),
+            move || {
+                [tailscale_listing(), exit_node_listing()]
+                    .into_iter()
+                    .collect::<IndicatorListing<'_>>()
+                    .map_indicators(|tailnet_indicator| {
+                        tailnet_indicator.refreshed_by(TailnetInteraction::Refresh)
+                    })
+            },
         )
     }
 }

@@ -167,13 +167,15 @@ impl ReachabilityGroup {
                 )
                 .with_headline_glyph(Phosphor::GlobeSimple(Weight::Regular).into())
         };
-        let indicator_listing = [
-            self.connectivity_listing(),
-            self.network_throughput_listing(),
-            self.internet_latency_listing(),
-        ]
-        .into_iter()
-        .collect();
+        let indicator_listing = move || {
+            [
+                self.connectivity_listing(),
+                self.network_throughput_listing(),
+                self.internet_latency_listing(),
+            ]
+            .into_iter()
+            .collect()
+        };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Reachability,
             headline_indicator,

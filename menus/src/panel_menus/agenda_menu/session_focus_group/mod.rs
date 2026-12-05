@@ -239,11 +239,13 @@ impl SessionFocusGroup {
             headline_indicator,
             &self.expansion,
             SessionFocusMessage::Expansion,
-            IndicatorListing::Listed(Vec::from([
-                self.focus_timeline_row(config, clock),
-                self.daily_totals.indicator(locale),
-                self.context_switch_rate(config).indicator(clock),
-            ])),
+            move || {
+                IndicatorListing::Listed(Vec::from([
+                    self.focus_timeline_row(config, clock),
+                    self.daily_totals.indicator(locale),
+                    self.context_switch_rate(config).indicator(clock),
+                ]))
+            },
         )
     }
 }

@@ -150,7 +150,7 @@ impl MtpDeviceGroup {
                 instance_key: instance_key.clone(),
                 expansion,
             },
-            IndicatorListing::Listed(device_storage_indicator::storage_access_rows(device)),
+            move || IndicatorListing::Listed(device_storage_indicator::storage_access_rows(device)),
         ))
     }
 

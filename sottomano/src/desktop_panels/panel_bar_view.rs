@@ -120,13 +120,12 @@ impl DesktopShell {
             }
             PanelZoneEntry::Menu(topic) => self
                 .topic_group_menu(topic)
-                .panel_views(
-                    config,
-                    position,
+                .with_handle_expansion(
                     self.hover_card
                         .menu_expansion(&HoverTarget::GroupMenu(topic), output),
-                    self.clock,
                 )
+                .panel_views(position, self.clock)
+                .into_iter()
                 .map(|element| element.map(ShellInteraction::from))
                 .collect(),
             PanelZoneEntry::InlineWorkspaces => self

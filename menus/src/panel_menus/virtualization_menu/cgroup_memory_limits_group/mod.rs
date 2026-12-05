@@ -234,7 +234,7 @@ impl CgroupMemoryLimitsGroup {
         config: &'view Config,
     ) -> IndicatorGroupContent<'view> {
         let cgroup_glyph = Phosphor::ChartPieSlice(Weight::Regular);
-        let cgroup_row = |cgroup: &'view LimitedCgroup| {
+        let cgroup_row = move |cgroup: &'view LimitedCgroup| {
             self.cgroup_indicator(cgroup)
                 .indicator()
                 .with_hover_card(Box::new(move |_| {
@@ -261,10 +261,12 @@ impl CgroupMemoryLimitsGroup {
             ),
             &self.expansion,
             CgroupMemoryLimitsInteraction::Expansion,
-            self.listing.indicator_listing(
-                |listing| listing.cgroups.iter().map(cgroup_row).collect(),
-                cgroup_glyph.into(),
-            ),
+            move || {
+                self.listing.indicator_listing(
+                    |listing| listing.cgroups.iter().map(cgroup_row).collect(),
+                    cgroup_glyph.into(),
+                )
+            },
         )
     }
 }

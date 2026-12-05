@@ -74,9 +74,9 @@ impl SettingsMenu {
     pub fn surface_settings_contents<'view>(
         &'view self,
         config: &'view Config,
-        shell_appearance: &ShellAppearance,
-        workspace_switcher: &WorkspaceSwitcher,
-        window_list: &WindowList,
+        shell_appearance: ShellAppearance,
+        workspace_switcher: &'view WorkspaceSwitcher,
+        window_list: &'view WindowList,
         toast_arrangement: ToastArrangement,
     ) -> Vec<IndicatorGroupContent<'view>> {
         vec![

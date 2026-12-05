@@ -249,7 +249,7 @@ impl ShowcasedGroup {
             _ => self
                 .group_contents(config, clock)
                 .into_iter()
-                .map(|group| group.view_events(config, position, clock))
+                .map(|group| group.panel_view(config, position, clock))
                 .map(|element| element.map(ShowcaseInteraction::from))
                 .collect(),
         }
@@ -275,11 +275,9 @@ impl ShowcasedGroup {
                 .map(ShowcaseMessage::OutputWindows)
                 .collect();
         }
-        let hovered_fetch = self
-            .group_contents(config, clock)
-            .iter()
-            .find_map(|group| group.hovered_indicator(target))
-            .map(|hovered_row| hovered_row.hover_fetch.clone());
+        let hovered_fetch = self.group_contents(config, clock).iter().find_map(|group| {
+            group.with_hovered_indicator(target, |hovered_row| hovered_row.hover_fetch.clone())
+        });
         let Some(HoverFetch::Fetch {
             start: started_fetch,
             ..

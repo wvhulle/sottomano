@@ -9,6 +9,10 @@ use sottomano_menus::{
         panel_settings_group::PanelSettingsGroup, sidebar_settings_group::SidebarSettingsGroup,
     },
 };
+use sottomano_surfaces::{
+    window_list::workspace_window_rows::WindowList,
+    workspace_switcher::switcher_state::WorkspaceSwitcher,
+};
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 
 use crate::showcased_group::{ShowcasedGroup, showcased_shell_settings::ShowcasedShellSettings};
@@ -25,5 +29,7 @@ pub fn surface_settings() -> ShowcasedGroup {
             Path::new(UNREAD_CONFIG_HOME),
             CompositorKind::COMPILED_IN.first().copied(),
         )),
+        window_list: WindowList::default(),
+        workspace_switcher: WorkspaceSwitcher::default(),
     }))
 }

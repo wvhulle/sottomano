@@ -217,9 +217,11 @@ impl EthernetPortsGroup {
         let headline_indicator = self
             .port_link_row(port_state)
             .with_headline_glyph(Phosphor::ShareNetwork(Weight::Regular).into());
-        let rows = iter::once(self.port_connection_row(port_state))
-            .chain(self.port_address_rows(port_state))
-            .chain(self.port_dns_rows(port_state));
+        let rows = move || {
+            iter::once(self.port_connection_row(port_state))
+                .chain(self.port_address_rows(port_state))
+                .chain(self.port_dns_rows(port_state))
+        };
         let port_name = port_state.name.clone();
         Some(IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
@@ -233,18 +235,20 @@ impl EthernetPortsGroup {
                 port_name: port_name.clone(),
                 expansion,
             },
-            IndicatorListing::Listed(
-                iter::once(self.port_link_row(port_state))
-                    .chain(rows.map(|port_item| {
-                        port_item.fetching_on_hover(
-                            EthernetPortsInteraction::OnBuses(
-                                EthernetPortsBusRequest::StartDetailsFetch,
-                            ),
-                            EthernetPortsInteraction::StopHoverFetches,
-                        )
-                    }))
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    iter::once(self.port_link_row(port_state))
+                        .chain(rows().map(|port_item| {
+                            port_item.fetching_on_hover(
+                                EthernetPortsInteraction::OnBuses(
+                                    EthernetPortsBusRequest::StartDetailsFetch,
+                                ),
+                                EthernetPortsInteraction::StopHoverFetches,
+                            )
+                        }))
+                        .collect(),
+                )
+            },
         ))
     }
 

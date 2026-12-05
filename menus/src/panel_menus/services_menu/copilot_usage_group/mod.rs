@@ -168,14 +168,16 @@ impl CopilotUsageGroup {
             headline_indicator,
             &self.expansion,
             CopilotUsageInteraction::Expansion,
-            [
-                self.metered_quota_listing(clock),
-                self.free_quota_listing(),
-                self.cli_spend_listing(clock),
-                IndicatorListing::Listed(self.most_used_model_rows()),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    self.metered_quota_listing(clock),
+                    self.free_quota_listing(),
+                    self.cli_spend_listing(clock),
+                    IndicatorListing::Listed(self.most_used_model_rows()),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 

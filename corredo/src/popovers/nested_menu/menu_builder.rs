@@ -1,21 +1,34 @@
 use std::rc::Rc;
 
-use iced::{Element, border::Radius, widget::container};
+use iced::{
+    Element,
+    border::Radius,
+    widget::{Space, container},
+};
 
 use super::{ActionReport, CaretGlyph, MenuChrome, MenuEntry};
 use crate::{
     gauges::activity_line,
     orientation::Axis,
     popovers::{
-        MenuRow, NestedMenuAction, NestedMenuPresentation, NestedMenuState, NotchRowAnchor,
-        NotchedPanel, NotchedPanelRegions, PublishedRegions, RowPath, SatelliteRole,
-        menu_row::gestured_menu_row, notched_panel,
+        MenuRowEmphasis, NestedMenuAction, NestedMenuPresentation, NestedMenuState, NotchRowAnchor,
+        NotchedPanel, NotchedPanelRegions, PublishedRegions, SatelliteRole,
+        menu_row::{MenuRowLook, RowFrame, RowHoverReaction, framed_menu_row},
+        notched_panel,
     },
     selection_scroll::{ScrollEdgeFade, selection_following_scroll},
     theming::background_weak_color,
     transitions::ExpansionState,
     width_layout::equal_width_column,
 };
+
+pub(super) struct TrackedRow<'view, Message> {
+    pub(super) body: Element<'view, Message>,
+    pub(super) emphasis: MenuRowEmphasis,
+    pub(super) leading: Vec<Element<'view, Message>>,
+    pub(super) trailing: Vec<Element<'view, Message>>,
+    pub(super) hover_reaction: RowHoverReaction<Message>,
+}
 
 pub(super) struct MenuBuilder<'view, SubmenuKey, Message, Publish> {
     pub(super) state: NestedMenuState<SubmenuKey>,
@@ -41,23 +54,43 @@ where
 
     pub(super) fn tracked_row(
         &self,
-        row: MenuRow<'view, Message>,
+        row: TrackedRow<'view, Message>,
         row_corners: Radius,
-        panel: &[SubmenuKey],
-        position: usize,
     ) -> Element<'view, Message> {
-        let row_path = RowPath {
-            panel: panel.to_vec(),
-            position,
-        };
-        gestured_menu_row(
-            row,
+        let TrackedRow {
+            body,
+            emphasis,
+            leading,
+            trailing,
+            hover_reaction,
+        } = row;
+        framed_menu_row(
+            body,
+            RowFrame {
+                leading,
+                trailing,
+                look: MenuRowLook {
+                    emphasis,
+                    frame_corners: row_corners,
+                },
+                hover_reaction,
+            },
             self.chrome.metrics,
-            row_corners,
-            self.state.pointed_engagement(&row_path),
-            (self.on_action)(NestedMenuAction::Hovered(row_path.clone())),
-            (self.on_action)(NestedMenuAction::Unhovered(row_path)),
         )
+    }
+
+    pub(super) fn blank_slot(&self) -> Element<'view, Message> {
+        Space::new().width(self.chrome.metrics.icon_slot_px).into()
+    }
+
+    pub(super) fn indent(&self, depth: usize) -> Vec<Element<'view, Message>> {
+        (0..depth)
+            .map(|_| {
+                Space::new()
+                    .width(self.chrome.metrics.indent_step_px)
+                    .into()
+            })
+            .collect()
     }
 
     pub(super) fn divider_height_px(&self) -> f32 {

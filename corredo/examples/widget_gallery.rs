@@ -4,8 +4,9 @@ use corredo::{
     data_tables::text_grouped_table,
     gauges::FillGauge,
     popovers::{
-        MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuSubmenu, NestedMenuAction,
-        NestedMenuPresentation, NestedMenuState, PopupVisibility, nested_menu, popup_trigger,
+        MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout,
+        MenuRowMetrics, MenuSubmenu, NestedMenuAction, NestedMenuPresentation, NestedMenuState,
+        PopupVisibility, nested_menu, popup_trigger,
     },
     press_actions::flash_on_press_text,
     theming::primary_color,
@@ -94,9 +95,16 @@ impl WidgetGallery {
                 ("Mars".to_owned(), vec!["2".to_owned()]),
             ],
         );
+        let submenu_header = |planet: &'static str| {
+            MenuRow::new(MenuRowContent::new(planet))
+                .view(MenuRowLayout::default(), MenuRowMetrics::default())
+        };
         let moon_item = |moon: &'static str| -> MenuEntry<'_, &'static str, GalleryMessage> {
             MenuItem::new(
-                MenuRow::new(MenuRowContent::new(moon)).on_press(GalleryMessage::MenuEntryPressed),
+                MenuRow::new(MenuRowContent::new(moon))
+                    .on_press(GalleryMessage::MenuEntryPressed)
+                    .view(MenuRowLayout::default(), MenuRowMetrics::default()),
+                MenuRowEmphasis::Plain,
             )
             .into()
         };
@@ -107,18 +115,20 @@ impl WidgetGallery {
                         "Pressed {} times",
                         self.menu_presses
                     )))
-                    .on_press(GalleryMessage::MenuEntryPressed),
+                    .on_press(GalleryMessage::MenuEntryPressed)
+                    .view(MenuRowLayout::default(), MenuRowMetrics::default()),
+                    MenuRowEmphasis::Plain,
                 )
                 .into(),
                 MenuEntry::Divider,
                 MenuSubmenu::new(
                     "planets",
-                    MenuRowContent::new("Planets"),
+                    submenu_header("Planets"),
                     [
                         moon_item("Earth"),
                         MenuSubmenu::new(
                             "jupiter",
-                            MenuRowContent::new("Jupiter"),
+                            submenu_header("Jupiter"),
                             [moon_item("Io"), moon_item("Europa")],
                         )
                         .into(),

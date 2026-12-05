@@ -2,40 +2,23 @@ use iced::Subscription;
 use sottomano_menus::group_menus::group_menu_state::MenuTopicPresence;
 use sottomano_surfaces::window_list::OutputWindows;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
-use sottomano_toml_config::Config;
 
 use crate::{panel_contents::PanelContents, shell_message::Message};
 
 impl PanelContents {
-    pub fn subscription(
-        &self,
-        config: &Config,
-        buses: Option<&DesktopBuses>,
-    ) -> Subscription<Message> {
-        let source_demand = |family| self.group_menus.source_demand(family);
-        Subscription::batch([
-            OutputWindows::subscription().map(Message::OutputWindows),
-            self.panel_menus
-                .subscription(buses, config, source_demand)
-                .map(Message::PanelMenus),
-        ])
+    pub fn subscription() -> Subscription<Message> {
+        OutputWindows::subscription().map(Message::OutputWindows)
     }
 
     pub fn desktop_bus_subscription(
         &self,
-        config: &Config,
         buses: &DesktopBuses,
         window_menu_bar_presence: MenuTopicPresence,
     ) -> Subscription<Message> {
-        let menus = &self.panel_menus;
-        let source_demand = |family| self.group_menus.source_demand(family);
         Subscription::batch([
             self.window_menu_bar
                 .subscription(buses, window_menu_bar_presence)
                 .map(Message::WindowMenuBar),
-            menus
-                .bus_subscription(buses, config, source_demand)
-                .map(Message::PanelMenus),
             OutputWindows::launcher_entry_subscription(buses).map(Message::OutputWindows),
         ])
     }

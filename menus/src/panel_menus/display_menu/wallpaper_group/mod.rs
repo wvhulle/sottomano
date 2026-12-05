@@ -99,18 +99,20 @@ impl WallpaperGroup {
             |expansion| {
                 IndicatorGroupInteraction::from(DisplayMenuInteraction::Wallpaper(expansion))
             },
-            [
-                self.lookup_listing(),
-                IndicatorListing::Listed(
-                    self.place_rows()
-                        .into_iter()
-                        .chain(self.article_rows())
-                        .chain(self.photo_credit_rows())
-                        .collect(),
-                ),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    self.lookup_listing(),
+                    IndicatorListing::Listed(
+                        self.place_rows()
+                            .into_iter()
+                            .chain(self.article_rows())
+                            .chain(self.photo_credit_rows())
+                            .collect(),
+                    ),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 }

@@ -1,0 +1,255 @@
+use corredo::{
+    popovers::{
+        CascadeDirection, IconColumn, MenuEntry, MenuRow, MenuRowEmphasis, MenuRowLayout,
+        MenuSubmenu, PanelSubmenus,
+    },
+    transitions::ExpansionState,
+};
+use iced::{Element, Subscription, widget::Row};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::{HoverTarget, IndicatorKey, PanelPinOrigin},
+    icon_catalog::window_icons::WindowAssets,
+    indicator_group_identity::IndicatorGroupIdentity,
+    shell_theme::{menu_row_metrics::menu_metrics, shell_layer_appearance::LayerAppearance},
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{GroupEvent, IndicatorGroupContent, IndicatorListing};
+use crate::{
+    group_indicators::{
+        group_indicator::{GroupIndicator, RowHoverCard},
+        panel_node::{
+            NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode, card_node::card_view,
+            row_node::RowNode,
+        },
+    },
+    group_menus::{
+        group_menu_state::{
+            AlertPromotion, GroupMenuPin, GroupMenuState, GroupMenuTopic, PanelItems,
+        },
+        menu_rows::group_menu_entries::group_header,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
+};
+
+pub struct GroupNode<'model> {
+    content: IndicatorGroupContent<'model>,
+    topic: GroupMenuTopic,
+    config: &'model Config,
+    group_menus: &'model GroupMenuState,
+    assets: WindowAssets<'model>,
+    card_appearance: LayerAppearance,
+}
+
+impl<'model> GroupNode<'model> {
+    #[must_use]
+    pub fn new(
+        content: IndicatorGroupContent<'model>,
+        topic: GroupMenuTopic,
+        config: &'model Config,
+        group_menus: &'model GroupMenuState,
+        assets: WindowAssets<'model>,
+        card_appearance: LayerAppearance,
+    ) -> Self {
+        Self {
+            content,
+            topic,
+            config,
+            group_menus,
+            assets,
+            card_appearance,
+        }
+    }
+
+    #[must_use]
+    pub fn identity(&self) -> &IndicatorGroupIdentity {
+        &self.content.group_identity
+    }
+
+    pub(crate) fn panel_pin(&self) -> PanelPinOrigin {
+        self.group_menus.panel_pin(
+            self.topic,
+            GroupMenuPin::Group(self.content.group_identity.clone()),
+            AlertPromotion::Unpromoted,
+        )
+    }
+
+    fn row_nodes(&self, listing: IndicatorListing<'model>) -> Vec<RowNode<'model>> {
+        let expand = self.content.expand_interaction();
+        listing
+            .into_indicators()
+            .map(|indicator| RowNode {
+                group: self.content.group_identity.clone(),
+                indicator,
+                sources: self.content.shared_sources(),
+                expand: expand.clone(),
+                topic: self.topic,
+                config: self.config,
+                group_menus: self.group_menus,
+                assets: self.assets,
+                card_appearance: self.card_appearance,
+            })
+            .collect()
+    }
+
+    pub fn with_hovered_indicator<Read>(
+        &self,
+        target: &HoverTarget,
+        read: impl FnOnce(&GroupIndicator<'model>) -> Read,
+    ) -> Option<Read> {
+        self.content.with_hovered_indicator(target, read)
+    }
+
+    #[must_use]
+    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<RowHoverCard> {
+        self.content.hover_card(target, clock)
+    }
+
+    #[must_use]
+    pub fn hovered_row(&self, target: &HoverTarget) -> Option<RowNode<'model>> {
+        let indicator_key = target.indicator_key()?;
+        self.row_with_key(indicator_key)
+    }
+
+    fn row_with_key(&self, indicator_key: &IndicatorKey) -> Option<RowNode<'model>> {
+        if indicator_key.group != self.content.group_identity {
+            return None;
+        }
+        self.children()
+            .into_iter()
+            .find(|row| row.indicator().indicator_name() == indicator_key.name)
+    }
+
+    pub(crate) fn menu_entry(
+        self,
+        direction: CascadeDirection,
+        clock: Clock,
+    ) -> MenuEntry<'model, IndicatorGroupIdentity, GroupEvent> {
+        let opening = self.opening(self.group_menus);
+        let rows = match opening {
+            NodeOpening::Opened => self.children(),
+            NodeOpening::Closed => Vec::new(),
+        };
+        let rows_severity = rows
+            .iter()
+            .map(|row| row.indicator().alert_severity())
+            .fold(Severity::Normal, Ord::max);
+        let header_emphasis = match opening {
+            NodeOpening::Opened => MenuRowEmphasis::Selected,
+            NodeOpening::Closed => MenuRowEmphasis::Plain,
+        };
+        let header_layout =
+            MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Present);
+        let config = self.config;
+        let IndicatorGroupContent {
+            group_identity,
+            group_title,
+            headline_indicator,
+            ..
+        } = self.content;
+        let header = MenuRow::new(group_header(
+            &group_title,
+            &headline_indicator.raised_to(rows_severity),
+            &group_identity,
+            config,
+            clock,
+            header_emphasis,
+        ))
+        .view(header_layout, menu_metrics(config));
+        match opening {
+            NodeOpening::Closed => MenuSubmenu::unopened(group_identity, header).into(),
+            NodeOpening::Opened => {
+                let row_layout =
+                    MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Absent);
+                let entries: Vec<MenuEntry<'model, IndicatorGroupIdentity, GroupEvent>> = rows
+                    .into_iter()
+                    .map(|row| row.menu_item(row_layout, clock).into())
+                    .collect();
+                MenuSubmenu::new(group_identity, header, entries).into()
+            }
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for GroupNode<'model> {
+    type Child = RowNode<'model>;
+
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.content.group_identity.clone())
+    }
+
+    fn sources(&self) -> Subscription<PanelMenusMessage> {
+        self.content.headline_sources()
+    }
+
+    fn alerts(&self, _clock: Clock) -> NodeAlerts {
+        NodeAlerts {
+            severity: self.content.headline_indicator.alert_severity(),
+            ..NodeAlerts::default()
+        }
+    }
+
+    fn children(&self) -> Vec<RowNode<'model>> {
+        self.row_nodes(self.content.listing())
+    }
+
+    fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {
+        match placement {
+            NodePlacement::OnPanel(panel_position) => {
+                if let PanelPinOrigin::Pinned(_) = self.panel_pin() {
+                    let listing = self.content.listing();
+                    let topic = self.topic;
+                    return self.content.pinned_from(topic).view_events(
+                        listing,
+                        self.config,
+                        panel_position,
+                        clock,
+                    );
+                }
+                Row::with_children(
+                    self.children()
+                        .into_iter()
+                        .filter_map(|row| row.pinned_view(panel_position, clock)),
+                )
+                .spacing(self.config.theme.spacing.item_gap)
+                .into()
+            }
+            NodePlacement::InMenu(row_layout) => MenuRow::new(group_header(
+                &self.content.group_title,
+                &self.content.headline_indicator,
+                &self.content.group_identity,
+                self.config,
+                clock,
+                MenuRowEmphasis::Plain,
+            ))
+            .view(row_layout, menu_metrics(self.config)),
+            NodePlacement::Card => {
+                let sections = self
+                    .content
+                    .headline_indicator
+                    .card_with_extra_actions(clock, self.content.handle_actions());
+                card_view(
+                    &sections,
+                    self.config,
+                    self.assets,
+                    self.card_appearance,
+                    clock,
+                )
+            }
+        }
+    }
+
+    fn opening(&self, group_menus: &GroupMenuState) -> NodeOpening {
+        match group_menus.opening(&self.key()) {
+            NodeOpening::Opened => NodeOpening::Opened,
+            NodeOpening::Closed
+                if group_menus.panel_items_of(self.identity()) == PanelItems::Present
+                    || self.content.expansion.state == ExpansionState::Expanded =>
+            {
+                NodeOpening::Opened
+            }
+            NodeOpening::Closed => NodeOpening::Closed,
+        }
+    }
+}

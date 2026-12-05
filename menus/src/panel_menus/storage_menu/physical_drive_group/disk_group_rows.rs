@@ -21,15 +21,17 @@ impl PhysicalDriveGroup {
         locale: Locale,
     ) -> IndicatorGroupContent<'view> {
         let headline_indicator = self.disk_space_headline(disk, samples);
-        let indicator_listing = [
-            self.disk_space_listing(disk, samples),
-            Self::bcachefs_member_listing(disk, samples, locale),
-            Self::drive_health_listing(disk, samples),
-            Self::disk_activity_listing(disk, samples),
-            Self::disk_transfer_listing(disk, samples),
-        ]
-        .into_iter()
-        .collect();
+        let indicator_listing = move || {
+            [
+                self.disk_space_listing(disk, samples),
+                Self::bcachefs_member_listing(disk, samples, locale),
+                Self::drive_health_listing(disk, samples),
+                Self::disk_activity_listing(disk, samples),
+                Self::disk_transfer_listing(disk, samples),
+            ]
+            .into_iter()
+            .collect()
+        };
         IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone()),
             self.disk_group_title(disk),

@@ -66,12 +66,14 @@ impl GamepadGroup {
         let headline_indicator = self
             .connected_controller_row(gamepad, link, bindings)
             .with_headline_glyph(Phosphor::Joystick(Weight::Regular).into());
-        let rows = iter::once(self.compositor_driving_row(slot))
-            .chain(self.controller_link_rows(slot, link, now))
-            .chain(SteamRadioIndicator::radio_rows(link))
-            .chain(ControllerBatteryIndicator::battery_rows(gamepad, link))
-            .chain(SteamFirmwareIndicator::firmware_rows(link))
-            .chain(UsbCableIndicator::cable_rows(slot, link));
+        let rows = move || {
+            iter::once(self.compositor_driving_row(slot))
+                .chain(self.controller_link_rows(slot, link, now))
+                .chain(SteamRadioIndicator::radio_rows(link))
+                .chain(ControllerBatteryIndicator::battery_rows(gamepad, link))
+                .chain(SteamFirmwareIndicator::firmware_rows(link))
+                .chain(UsbCableIndicator::cable_rows(slot, link))
+        };
         Some(IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
                 IndicatorGroupFamily::Gamepad,
@@ -81,11 +83,13 @@ impl GamepadGroup {
             headline_indicator,
             expansion,
             move |expansion| GamepadInteraction::Expansion { slot, expansion },
-            IndicatorListing::Listed(
-                iter::once(self.connected_controller_row(gamepad, link, bindings))
-                    .chain(rows)
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    iter::once(self.connected_controller_row(gamepad, link, bindings))
+                        .chain(rows())
+                        .collect(),
+                )
+            },
         ))
     }
 

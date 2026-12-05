@@ -84,34 +84,36 @@ impl CompositorStylingGroup {
         &'view self,
         config: &'view Config,
     ) -> IndicatorGroupContent<'view> {
-        let styling_indicators = [
-            (
-                StylingControl::WindowCornerRadius,
-                GroupIndicator::slider(
-                    &self.corner_radius,
-                    config,
-                    CompositorStylingMessage::CornerRadius,
+        let styling_indicators = move || {
+            [
+                (
+                    StylingControl::WindowCornerRadius,
+                    GroupIndicator::slider(
+                        &self.corner_radius,
+                        config,
+                        CompositorStylingMessage::CornerRadius,
+                    ),
                 ),
-            ),
-            (
-                StylingControl::WindowGaps,
-                GroupIndicator::slider(&self.gaps, config, CompositorStylingMessage::Gaps),
-            ),
-            (
-                StylingControl::ShellBlurDepth,
-                GroupIndicator::toggle(
-                    xray_toggle(self.blur_depth),
-                    CompositorStylingMessage::ToggleXray,
+                (
+                    StylingControl::WindowGaps,
+                    GroupIndicator::slider(&self.gaps, config, CompositorStylingMessage::Gaps),
                 ),
-            ),
-            (
-                StylingControl::SwitchHeatBorders,
-                GroupIndicator::toggle(
-                    self.switch_heat.toggle(),
-                    CompositorStylingMessage::ToggleSwitchHeat,
+                (
+                    StylingControl::ShellBlurDepth,
+                    GroupIndicator::toggle(
+                        xray_toggle(self.blur_depth),
+                        CompositorStylingMessage::ToggleXray,
+                    ),
                 ),
-            ),
-        ];
+                (
+                    StylingControl::SwitchHeatBorders,
+                    GroupIndicator::toggle(
+                        self.switch_heat.toggle(),
+                        CompositorStylingMessage::ToggleSwitchHeat,
+                    ),
+                ),
+            ]
+        };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::CompositorStyling,
             GroupIndicator::glyph_only(
@@ -120,17 +122,19 @@ impl CompositorStylingGroup {
             ),
             &self.expansion,
             CompositorStylingMessage::Expansion,
-            IndicatorListing::Listed(
-                styling_indicators
-                    .into_iter()
-                    .filter(|(control, _)| {
-                        self.control_support(*control) == CompositorFeatureSupport::Available
-                    })
-                    .map(|(_, styling_indicator)| {
-                        self.with_unwritable_rules_warning(styling_indicator)
-                    })
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    styling_indicators()
+                        .into_iter()
+                        .filter(|(control, _)| {
+                            self.control_support(*control) == CompositorFeatureSupport::Available
+                        })
+                        .map(|(_, styling_indicator)| {
+                            self.with_unwritable_rules_warning(styling_indicator)
+                        })
+                        .collect(),
+                )
+            },
         )
     }
 }

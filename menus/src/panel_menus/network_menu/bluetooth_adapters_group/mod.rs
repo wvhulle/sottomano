@@ -183,7 +183,7 @@ impl BluetoothAdaptersGroup {
     fn adapter_group<'view>(
         &'view self,
         adapter: &'view BluetoothAdapter,
-        report_timing_for: &impl Fn(&str) -> Option<ReportTiming>,
+        report_timing_for: impl Fn(&str) -> Option<ReportTiming> + Copy + 'view,
         clock: Clock,
     ) -> Option<IndicatorGroupContent<'view>> {
         let expansion = self.expansions.expansions.get(&adapter.controller_name)?;
@@ -203,21 +203,23 @@ impl BluetoothAdaptersGroup {
                 controller_name: controller_name.clone(),
                 expansion,
             },
-            IndicatorListing::Listed(
-                iter::once(self.adapter_radio_row(adapter, clock))
-                    .chain(iter::once(self.adapter_power_row(adapter)))
-                    .chain(self.connected_device_rows(adapter, report_timing_for, clock))
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    iter::once(self.adapter_radio_row(adapter, clock))
+                        .chain(iter::once(self.adapter_power_row(adapter)))
+                        .chain(self.connected_device_rows(adapter, &report_timing_for, clock))
+                        .collect(),
+                )
+            },
         ))
     }
 
     #[must_use]
-    pub fn group_contents(
-        &self,
-        report_timing_for: &impl Fn(&str) -> Option<ReportTiming>,
+    pub fn group_contents<'view>(
+        &'view self,
+        report_timing_for: impl Fn(&str) -> Option<ReportTiming> + Copy + 'view,
         clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'_>> {
+    ) -> Vec<IndicatorGroupContent<'view>> {
         self.bluetooth
             .get()
             .map(|bluetooth| bluetooth.adapters.as_slice())

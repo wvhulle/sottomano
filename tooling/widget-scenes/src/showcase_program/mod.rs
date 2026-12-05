@@ -271,6 +271,7 @@ impl Program for ShowcaseProgram {
             ShowcaseMessage::Frame(clock) => state.advance_frame(clock),
             routed => state.route_message(routed),
         };
+        state.track_open_menu();
         match state.scene.backdrop {
             SceneBackdrop::FrostablePhoto => message_task.chain(
                 operate(SurfaceRegionsCollector::default())

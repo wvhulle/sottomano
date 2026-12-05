@@ -29,6 +29,18 @@ impl<'view> IndicatorListing<'view> {
         }
     }
 
+    pub(crate) fn into_indicators(self) -> impl Iterator<Item = GroupIndicator<'view>> {
+        match self {
+            IndicatorListing::Listed(listed_indicators) => {
+                listed_indicators.into_iter().chain(Vec::new())
+            }
+            IndicatorListing::Incomplete {
+                listed_indicators,
+                unread_sources,
+            } => listed_indicators.into_iter().chain(unread_sources),
+        }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &GroupIndicator<'view>> {
         self.listed_indicators().iter().chain(self.unread_sources())
     }

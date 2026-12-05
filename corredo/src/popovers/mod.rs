@@ -20,10 +20,13 @@ pub use rectangle_morph::{RectangleMorph, interpolated_rectangle};
 mod nested_menu_state;
 pub use nested_menu_state::{
     NestedMenuAction, NestedMenuLayout, NestedMenuOpenTrigger, NestedMenuPresentation,
-    NestedMenuState, OpenGroupLimit, RowPath, SubmenuConnector,
+    NestedMenuState, OpenGroupLimit, SubmenuConnector,
 };
 mod menu_row;
-pub use menu_row::{MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowMetrics};
+pub use menu_row::{
+    IconColumn, IconSide, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout, MenuRowMetrics,
+    PanelSubmenus,
+};
 mod cascade_row;
 pub use cascade_row::{CascadeRow, cascade_row};
 mod notched_panel;

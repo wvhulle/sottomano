@@ -242,19 +242,20 @@ impl ColorTemperatureGroup {
         config: &'view Config,
     ) -> IndicatorGroupContent<'view> {
         let gamma_available = self.gamma.get().is_some();
-        let rows: Vec<_> = self
-            .warmth_rows(config)
-            .into_iter()
-            .chain(self.dim_rows(config))
-            .chain(self.sun_follow_rows())
-            .collect();
+        let rows = move || -> Vec<_> {
+            self.warmth_rows(config)
+                .into_iter()
+                .chain(self.dim_rows(config))
+                .chain(self.sun_follow_rows())
+                .collect()
+        };
         let warmth_content = |headline_indicator| {
             IndicatorGroupContent::expandable(
                 IndicatorGroupFamily::ColorTemperature,
                 headline_indicator,
                 &self.expansion,
                 ColorTemperatureInteraction::Expansion,
-                IndicatorListing::Listed(rows),
+                move || IndicatorListing::Listed(rows()),
             )
         };
         if gamma_available {

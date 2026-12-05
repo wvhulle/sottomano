@@ -1,6 +1,6 @@
 use corredo::{
     panel_button::panel_button,
-    popovers::{MenuEntry, NestedMenuOpenTrigger},
+    popovers::{CascadeDirection, MenuEntry, NestedMenuOpenTrigger},
     transitions::ExpansionState,
 };
 use iced::Element;
@@ -32,6 +32,7 @@ impl WindowMenuBar {
         top_menu: &MenuNode,
         config: &Config,
         icon_catalog: &IconCatalog,
+        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'static, i32, WindowMenuBarInteraction>> {
         menu_node_entries(
             &top_menu.children,
@@ -41,6 +42,7 @@ impl WindowMenuBar {
                 pixmap_handles: &self.pixmap_handles,
             },
             &WindowMenuBarInteraction::ItemPressed,
+            direction,
         )
     }
 
@@ -50,11 +52,12 @@ impl WindowMenuBar {
         top_menu_id: i32,
         config: &Config,
         icon_catalog: &IconCatalog,
+        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'static, i32, WindowMenuBarInteraction>> {
         self.top_menus()
             .iter()
             .filter(|top_menu| top_menu.id == top_menu_id)
-            .flat_map(|top_menu| self.top_menu_children(top_menu, config, icon_catalog))
+            .flat_map(|top_menu| self.top_menu_children(top_menu, config, icon_catalog, direction))
             .collect()
     }
 

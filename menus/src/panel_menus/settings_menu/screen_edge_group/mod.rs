@@ -235,22 +235,24 @@ impl ScreenEdgeGroup {
             ),
             &self.expansion,
             ScreenEdgeMessage::Expansion,
-            IndicatorListing::Listed(vec![
-                GroupIndicator::toggle(
-                    edge_shadow_toggle(self.visibility),
-                    ScreenEdgeMessage::ToggleEdgeShadow,
-                ),
-                GroupIndicator::slider(
-                    &self.edge_shadow_opacity,
-                    config,
-                    ScreenEdgeMessage::EdgeShadowOpacity,
-                ),
-                GroupIndicator::slider(
-                    &self.edge_shadow_reach,
-                    config,
-                    ScreenEdgeMessage::EdgeShadowReach,
-                ),
-            ]),
+            move || {
+                IndicatorListing::Listed(vec![
+                    GroupIndicator::toggle(
+                        edge_shadow_toggle(self.visibility),
+                        ScreenEdgeMessage::ToggleEdgeShadow,
+                    ),
+                    GroupIndicator::slider(
+                        &self.edge_shadow_opacity,
+                        config,
+                        ScreenEdgeMessage::EdgeShadowOpacity,
+                    ),
+                    GroupIndicator::slider(
+                        &self.edge_shadow_reach,
+                        config,
+                        ScreenEdgeMessage::EdgeShadowReach,
+                    ),
+                ])
+            },
         )
     }
 }

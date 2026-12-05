@@ -267,7 +267,7 @@ impl PanelSettingsGroup {
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
-        window_list: &WindowList,
+        window_list: &'view WindowList,
     ) -> IndicatorGroupContent<'view> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::PanelSettings,
@@ -277,35 +277,37 @@ impl PanelSettingsGroup {
             ),
             &self.expansion,
             PanelSettingsMessage::Expansion,
-            IndicatorListing::Listed(
-                self.layer
-                    .indicators(config, PanelSettingsMessage::Appearance)
-                    .into_iter()
-                    .chain([
-                        GroupIndicator::slider(
-                            &self.float_offset,
-                            config,
-                            PanelSettingsMessage::FloatOffset,
-                        ),
-                        GroupIndicator::toggle(
-                            disconnected_toggle(self.group_framing),
-                            PanelSettingsMessage::ToggleDisconnectedGroups,
-                        ),
-                        GroupIndicator::toggle(
-                            pinned_groups_toggle(self.group_collapsing),
-                            PanelSettingsMessage::ToggleAutoCollapseGroups,
-                        ),
-                        GroupIndicator::toggle(
-                            window_row_layout_toggle(window_list.row_layout),
-                            PanelSettingsMessage::ToggleWindowRowLayout,
-                        ),
-                        GroupIndicator::toggle(
-                            window_title_length_toggle(window_list.title_length),
-                            PanelSettingsMessage::ToggleWindowTitleLength,
-                        ),
-                    ])
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    self.layer
+                        .indicators(config, PanelSettingsMessage::Appearance)
+                        .into_iter()
+                        .chain([
+                            GroupIndicator::slider(
+                                &self.float_offset,
+                                config,
+                                PanelSettingsMessage::FloatOffset,
+                            ),
+                            GroupIndicator::toggle(
+                                disconnected_toggle(self.group_framing),
+                                PanelSettingsMessage::ToggleDisconnectedGroups,
+                            ),
+                            GroupIndicator::toggle(
+                                pinned_groups_toggle(self.group_collapsing),
+                                PanelSettingsMessage::ToggleAutoCollapseGroups,
+                            ),
+                            GroupIndicator::toggle(
+                                window_row_layout_toggle(window_list.row_layout),
+                                PanelSettingsMessage::ToggleWindowRowLayout,
+                            ),
+                            GroupIndicator::toggle(
+                                window_title_length_toggle(window_list.title_length),
+                                PanelSettingsMessage::ToggleWindowTitleLength,
+                            ),
+                        ])
+                        .collect(),
+                )
+            },
         )
     }
 }

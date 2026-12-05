@@ -132,19 +132,22 @@ impl<'failure> MenuLookupFailureIndicator<'failure> {
 
 impl WindowMenuBar {
     pub fn switch_content(&self) -> IndicatorGroupContent<'_> {
-        let mut rows = vec![
-            GroupIndicator::toggle(
-                window_menu_bar_use_toggle(self.window_menu_bar_use),
-                WindowMenuBarInteraction::ToggleUse,
-            ),
-            GroupIndicator::toggle(
-                window_menu_bar_layout_toggle(self.window_menu_bar_layout),
-                WindowMenuBarInteraction::ToggleLayout,
-            ),
-        ];
-        if let Some(lookup_failure) = self.lookup_failure() {
-            rows.push(MenuLookupFailureIndicator { lookup_failure }.indicator());
-        }
+        let rows = move || {
+            let mut rows = vec![
+                GroupIndicator::toggle(
+                    window_menu_bar_use_toggle(self.window_menu_bar_use),
+                    WindowMenuBarInteraction::ToggleUse,
+                ),
+                GroupIndicator::toggle(
+                    window_menu_bar_layout_toggle(self.window_menu_bar_layout),
+                    WindowMenuBarInteraction::ToggleLayout,
+                ),
+            ];
+            if let Some(lookup_failure) = self.lookup_failure() {
+                rows.push(MenuLookupFailureIndicator { lookup_failure }.indicator());
+            }
+            rows
+        };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::WindowMenuBarSwitch,
             GroupIndicator::glyph_only(
@@ -160,7 +163,7 @@ impl WindowMenuBar {
             }),
             &self.switch_expansion,
             WindowMenuBarInteraction::SwitchExpansion,
-            IndicatorListing::Listed(rows),
+            move || IndicatorListing::Listed(rows()),
         )
     }
 }

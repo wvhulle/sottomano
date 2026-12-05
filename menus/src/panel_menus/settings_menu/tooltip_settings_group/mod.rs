@@ -77,12 +77,14 @@ impl TooltipSettingsGroup {
             ),
             &self.expansion,
             TooltipSettingsMessage::Expansion,
-            IndicatorListing::Listed(
-                self.layer
-                    .indicators(config, TooltipSettingsMessage::Appearance)
-                    .into_iter()
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    self.layer
+                        .indicators(config, TooltipSettingsMessage::Appearance)
+                        .into_iter()
+                        .collect(),
+                )
+            },
         )
     }
 }

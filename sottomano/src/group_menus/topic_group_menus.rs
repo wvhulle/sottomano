@@ -1,17 +1,73 @@
+use iced::Subscription;
 use sottomano_menus::{
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::GroupMenuView},
-    panel_menus::agenda_menu::notification_group::pending_notifications_indicator::NotificationStatus,
+    group_indicators::indicator_group_content::IndicatorGroupContent,
+    group_menus::{
+        group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode,
+        panel_root_node::PanelRootNode,
+    },
+    panel_menus::{
+        agenda_menu::notification_group::pending_notifications_indicator::NotificationStatus,
+        menu_routing::PanelMenusMessage,
+    },
 };
 
-use crate::desktop_shell::DesktopShell;
+use crate::{desktop_panels::composed_menu_topics, desktop_shell::DesktopShell};
 
 impl DesktopShell {
-    pub(crate) fn topic_group_menu(&self, topic: GroupMenuTopic) -> GroupMenuView<'_> {
+    pub(crate) fn panel_root_node(&self) -> PanelRootNode<'_> {
+        PanelRootNode::new(move || {
+            composed_menu_topics()
+                .map(|topic| self.topic_group_menu(topic))
+                .collect()
+        })
+    }
+
+    pub(crate) fn topic_group_menu_of<'shell>(
+        &'shell self,
+        topic: GroupMenuTopic,
+        groups: impl Fn() -> Vec<IndicatorGroupContent<'shell>> + 'shell,
+    ) -> TopicMenuNode<'shell> {
+        TopicMenuNode::new(
+            topic,
+            &self.panel_contents.group_menus,
+            &self.config,
+            self.window_assets(),
+            self.menu_appearance().side_cards,
+            groups,
+        )
+    }
+
+    pub(crate) fn topic_group_menu(&self, topic: GroupMenuTopic) -> TopicMenuNode<'_> {
+        let groups = &self.panel_contents;
+        let menu_node = self
+            .topic_group_menu_of(topic, move || self.topic_group_contents(topic))
+            .with_handle_alerts(move |clock| self.handle_alerts(topic, clock))
+            .with_handle_sources(move || self.topic_sources(topic));
+        match topic {
+            GroupMenuTopic::Gaming => menu_node
+                .with_handle_badge(groups.panel_menus.gaming.handle_badge(&self.icon_catalog)),
+            GroupMenuTopic::Hardware
+            | GroupMenuTopic::Storage
+            | GroupMenuTopic::Network
+            | GroupMenuTopic::Agenda
+            | GroupMenuTopic::Media
+            | GroupMenuTopic::Display
+            | GroupMenuTopic::Virtualization
+            | GroupMenuTopic::Services
+            | GroupMenuTopic::Session
+            | GroupMenuTopic::Settings
+            | GroupMenuTopic::Applications
+            | GroupMenuTopic::WindowMenuBar
+            | GroupMenuTopic::SessionPower => menu_node,
+        }
+    }
+
+    fn topic_group_contents(&self, topic: GroupMenuTopic) -> Vec<IndicatorGroupContent<'_>> {
         let config = &self.config;
         let groups = &self.panel_contents;
         let menus = &groups.panel_menus;
         let group_menus = &groups.group_menus;
-        let group_contents = match topic {
+        match topic {
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower => Vec::new(),
@@ -32,14 +88,9 @@ impl DesktopShell {
                     .group_contents(config, &self.desktop_entries, self.clock)
             }
             GroupMenuTopic::Gaming => {
-                return GroupMenuView::new(
-                    topic,
-                    group_menus,
-                    menus
-                        .gaming
-                        .group_contents(config, &self.icon_catalog, self.clock),
-                )
-                .with_handle_badge(menus.gaming.handle_badge(&self.icon_catalog));
+                menus
+                    .gaming
+                    .group_contents(config, &self.icon_catalog, self.clock)
             }
             GroupMenuTopic::Display => {
                 menus
@@ -51,14 +102,14 @@ impl DesktopShell {
             GroupMenuTopic::Session => menus.session.group_contents(
                 config,
                 &self.icon_catalog,
-                &|owner| self.window_placement.window_owned_by(owner).is_some(),
+                move |owner| self.window_placement.window_owned_by(owner).is_some(),
                 self.clock,
             ),
             GroupMenuTopic::Settings => menus
                 .settings
                 .surface_settings_contents(
                     config,
-                    &menus.shell_appearance(group_menus.layer.appearance()),
+                    menus.shell_appearance(group_menus.layer.appearance()),
                     &self.workspace_switcher,
                     &groups.output_windows.window_list,
                     self.notifications.settings.toast_arrangement,
@@ -71,8 +122,17 @@ impl DesktopShell {
                     &groups.app_launcher_menu,
                 ))
                 .collect(),
-        };
-        GroupMenuView::new(topic, group_menus, group_contents)
+        }
+    }
+
+    fn topic_sources(&self, topic: GroupMenuTopic) -> Subscription<PanelMenusMessage> {
+        let group_menus = &self.panel_contents.group_menus;
+        self.panel_contents.panel_menus.topic_subscription(
+            topic,
+            self.desktop_buses.connected_buses(),
+            &self.config,
+            |family| group_menus.source_demand(family),
+        )
     }
 
     pub(crate) fn notification_status(&self) -> NotificationStatus {

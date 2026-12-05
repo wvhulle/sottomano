@@ -239,11 +239,16 @@ impl IdlePauseGroups {
         config: &'view Config,
         clock: Clock,
     ) -> IndicatorGroupContent<'view> {
-        let rows = [self.timeline_indicator(config)].into_iter().chain(
-            IdleAction::ALL
+        let rows = move || {
+            [self.timeline_indicator(config)]
                 .into_iter()
-                .flat_map(|pause| self.stage_rows(pause, config, clock)),
-        );
+                .chain(
+                    IdleAction::ALL
+                        .into_iter()
+                        .flat_map(|pause| self.stage_rows(pause, config, clock)),
+                )
+                .collect::<Vec<_>>()
+        };
         IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
                 IndicatorGroupFamily::IdleTimeouts,
@@ -254,7 +259,7 @@ impl IdlePauseGroups {
                 .with_status_look(self.headline_state()),
             &self.expansion,
             IdlePauseInteraction::Expansion,
-            IndicatorListing::Listed(rows.collect()),
+            move || IndicatorListing::Listed(rows()),
         )
     }
 }

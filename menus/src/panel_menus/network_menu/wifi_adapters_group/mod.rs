@@ -198,12 +198,13 @@ impl WifiAdaptersGroup {
         let headline_indicator = self
             .adapter_signal_row(adapter, radio_power)
             .with_headline_glyph(Phosphor::Broadcast(Weight::Regular).into());
-        let rows = self
-            .adapter_connection_rows(adapter, radio_power)
-            .into_iter()
-            .chain(self.adapter_address_rows(adapter))
-            .chain(self.adapter_dns_rows(adapter))
-            .chain(iter::once(self.all_radios_row(radio_power)));
+        let rows = move || {
+            self.adapter_connection_rows(adapter, radio_power)
+                .into_iter()
+                .chain(self.adapter_address_rows(adapter))
+                .chain(self.adapter_dns_rows(adapter))
+                .chain(iter::once(self.all_radios_row(radio_power)))
+        };
         let adapter_device = adapter.device.clone();
         Some(IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
@@ -217,18 +218,20 @@ impl WifiAdaptersGroup {
                 adapter_device: adapter_device.clone(),
                 expansion,
             },
-            IndicatorListing::Listed(
-                iter::once(self.adapter_signal_row(adapter, radio_power))
-                    .chain(rows.map(|adapter_item| {
-                        adapter_item.fetching_on_hover(
-                            WifiAdaptersInteraction::OnBuses(
-                                WifiAdaptersBusRequest::StartDetailsFetch,
-                            ),
-                            WifiAdaptersInteraction::StopHoverFetches,
-                        )
-                    }))
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    iter::once(self.adapter_signal_row(adapter, radio_power))
+                        .chain(rows().map(|adapter_item| {
+                            adapter_item.fetching_on_hover(
+                                WifiAdaptersInteraction::OnBuses(
+                                    WifiAdaptersBusRequest::StartDetailsFetch,
+                                ),
+                                WifiAdaptersInteraction::StopHoverFetches,
+                            )
+                        }))
+                        .collect(),
+                )
+            },
         ))
     }
 

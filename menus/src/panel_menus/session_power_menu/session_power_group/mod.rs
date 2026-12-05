@@ -1,7 +1,10 @@
 use std::{iter::once, time::Duration};
 
 use corredo::{
-    popovers::{MenuEntry, MenuItem, MenuRow, MenuRowContent, NestedMenuAction, NestedMenuState},
+    popovers::{
+        CascadeDirection, IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent,
+        MenuRowEmphasis, MenuRowLayout, NestedMenuAction, NestedMenuState, PanelSubmenus,
+    },
     theming::background_strong_color,
 };
 use iced::{
@@ -13,7 +16,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        engaged_looks::glyph_looks, status_look::StatusLook, themed_text::resolved_text_face,
+        engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        themed_text::resolved_text_face,
     },
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
@@ -45,7 +49,11 @@ struct SessionMenuEntry {
 }
 
 impl SessionMenuEntry {
-    fn menu_entry<'view>(self, config: &Config) -> MenuEntry<'view, SessionAction, SessionMessage> {
+    fn menu_entry<'view>(
+        self,
+        config: &Config,
+        direction: CascadeDirection,
+    ) -> MenuEntry<'view, SessionAction, SessionMessage> {
         let idle_note = |note: String| -> Element<'view, SessionMessage> {
             resolved_text_face(&config.theme.font)
                 .text(note)
@@ -78,7 +86,12 @@ impl SessionMenuEntry {
                     ))
                     .value(value),
             )
-            .on_press(SessionMessage::Press(self.action)),
+            .on_press(SessionMessage::Press(self.action))
+            .view(
+                MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Absent),
+                menu_metrics(config),
+            ),
+            MenuRowEmphasis::Plain,
         )
         .into()
     }
@@ -171,6 +184,7 @@ impl SessionPowerGroup {
         &self,
         config: &'view Config,
         idle_chain: ResolvedIdleChain,
+        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'view, SessionAction, SessionMessage>> {
         self.permissions
             .allowed
@@ -188,7 +202,7 @@ impl SessionPowerGroup {
                     divider
                         .then_some(MenuEntry::Divider)
                         .into_iter()
-                        .chain(once(entry.menu_entry(config))),
+                        .chain(once(entry.menu_entry(config, direction))),
                 )
             })
             .flatten()

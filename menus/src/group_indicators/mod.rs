@@ -7,6 +7,7 @@ pub mod indicator_gestures;
 pub mod indicator_group_content;
 pub mod indicator_group_interaction;
 pub mod indicator_toggle_switch;
+pub mod panel_node;
 pub(crate) mod process_usage_cells;
 pub mod slider_control;
 pub mod snapshot_absence;

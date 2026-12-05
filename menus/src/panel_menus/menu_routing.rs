@@ -34,7 +34,8 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_source_demand::GroupSourceDemand, panel_menus::menu_update::MenuUpdate,
+    group_menus::{group_menu_state::GroupMenuTopic, group_source_demand::GroupSourceDemand},
+    panel_menus::menu_update::MenuUpdate,
 };
 
 #[derive(Debug, IntoStaticStr)]
@@ -192,79 +193,125 @@ impl PanelMenus {
         }
     }
 
-    pub fn subscription(
+    pub fn topic_subscription(
         &self,
+        topic: GroupMenuTopic,
         buses: Option<&DesktopBuses>,
         config: &Config,
         source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
     ) -> Subscription<PanelMenusMessage> {
+        let bus_subscription = match buses {
+            Some(buses) => self.topic_bus_subscription(topic, buses, config, &source_demand),
+            None => Subscription::none(),
+        };
         Subscription::batch([
-            self.virtualization
-                .subscription(&source_demand)
-                .map(PanelMenusMessage::Virtualization),
-            self.storage
-                .subscription(&config.panel_menus.storage, &source_demand)
-                .map(PanelMenusMessage::Storage),
-            self.gaming
-                .subscription(&config.panel_menus.gaming.gamepad)
-                .map(PanelMenusMessage::Gaming),
-            self.hardware
-                .subscription(config, &source_demand)
-                .map(PanelMenusMessage::Hardware),
-            self.display
-                .subscription(buses)
-                .map(PanelMenusMessage::Display),
-            self.services
-                .subscription(buses, config)
-                .map(PanelMenusMessage::Services),
-            self.media
-                .subscription(config)
-                .map(PanelMenusMessage::Media),
-            self.agenda
-                .subscription(buses, config, &source_demand)
-                .map(PanelMenusMessage::Agenda),
-            self.session.subscription().map(PanelMenusMessage::Session),
+            self.topic_local_subscription(topic, buses, config, &source_demand),
+            bus_subscription,
         ])
     }
 
-    pub fn bus_subscription(
+    fn topic_local_subscription(
         &self,
+        topic: GroupMenuTopic,
+        buses: Option<&DesktopBuses>,
+        config: &Config,
+        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
+    ) -> Subscription<PanelMenusMessage> {
+        match topic {
+            GroupMenuTopic::Virtualization => self
+                .virtualization
+                .subscription(&source_demand)
+                .map(PanelMenusMessage::Virtualization),
+            GroupMenuTopic::Storage => self
+                .storage
+                .subscription(&config.panel_menus.storage, &source_demand)
+                .map(PanelMenusMessage::Storage),
+            GroupMenuTopic::Gaming => self
+                .gaming
+                .subscription(&config.panel_menus.gaming.gamepad)
+                .map(PanelMenusMessage::Gaming),
+            GroupMenuTopic::Hardware => self
+                .hardware
+                .subscription(config, &source_demand)
+                .map(PanelMenusMessage::Hardware),
+            GroupMenuTopic::Display => self
+                .display
+                .subscription(buses)
+                .map(PanelMenusMessage::Display),
+            GroupMenuTopic::Services => self
+                .services
+                .subscription(buses, config)
+                .map(PanelMenusMessage::Services),
+            GroupMenuTopic::Media => self
+                .media
+                .subscription(config)
+                .map(PanelMenusMessage::Media),
+            GroupMenuTopic::Agenda => self
+                .agenda
+                .subscription(buses, config, &source_demand)
+                .map(PanelMenusMessage::Agenda),
+            GroupMenuTopic::Session => self.session.subscription().map(PanelMenusMessage::Session),
+            GroupMenuTopic::Network
+            | GroupMenuTopic::Settings
+            | GroupMenuTopic::Applications
+            | GroupMenuTopic::WindowMenuBar
+            | GroupMenuTopic::SessionPower => Subscription::none(),
+        }
+    }
+
+    fn topic_bus_subscription(
+        &self,
+        topic: GroupMenuTopic,
         buses: &DesktopBuses,
         config: &Config,
         source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
     ) -> Subscription<PanelMenusMessage> {
-        Subscription::batch([
-            self.virtualization
+        match topic {
+            GroupMenuTopic::Virtualization => self
+                .virtualization
                 .bus_subscription(buses, &source_demand)
                 .map(PanelMenusMessage::Virtualization),
-            self.storage
+            GroupMenuTopic::Storage => self
+                .storage
                 .bus_subscription(buses)
                 .map(PanelMenusMessage::Storage),
-            self.gaming
+            GroupMenuTopic::Gaming => self
+                .gaming
                 .bus_subscription(buses, &source_demand)
                 .map(PanelMenusMessage::Gaming),
-            self.hardware
+            GroupMenuTopic::Hardware => self
+                .hardware
                 .bus_subscription(buses)
                 .map(PanelMenusMessage::Hardware),
-            self.display
+            GroupMenuTopic::Display => self
+                .display
                 .bus_subscription(buses)
                 .map(PanelMenusMessage::Display),
-            self.network
+            GroupMenuTopic::Network => self
+                .network
                 .bus_subscription(buses, config, &source_demand)
                 .map(PanelMenusMessage::Network),
-            self.services
+            GroupMenuTopic::Services => self
+                .services
                 .bus_subscription(buses, config)
                 .map(PanelMenusMessage::Services),
-            self.media
+            GroupMenuTopic::Media => self
+                .media
                 .bus_subscription(buses, config, &source_demand)
                 .map(PanelMenusMessage::Media),
-            self.agenda
+            GroupMenuTopic::Agenda => self
+                .agenda
                 .bus_subscription(buses)
                 .map(PanelMenusMessage::Agenda),
-            self.session
+            GroupMenuTopic::Session => self
+                .session
                 .bus_subscription(buses, config)
                 .map(PanelMenusMessage::Session),
-        ])
+            GroupMenuTopic::Settings
+            | GroupMenuTopic::Applications
+            | GroupMenuTopic::WindowMenuBar
+            | GroupMenuTopic::SessionPower => Subscription::none(),
+        }
     }
 
     pub fn load(&self, clock: Clock) -> Task<PanelMenusMessage> {

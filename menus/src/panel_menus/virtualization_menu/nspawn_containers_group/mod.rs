@@ -296,7 +296,7 @@ impl NspawnContainersGroup {
     }
 
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        let container_indicator = |container| {
+        let container_indicator = move |container| {
             let row = self
                 .container_indicator(container)
                 .indicator()
@@ -321,10 +321,12 @@ impl NspawnContainersGroup {
             ),
             &self.expansion,
             NspawnContainersInteraction::Expansion,
-            self.listing.indicator_listing(
-                |readout| readout.containers.iter().map(container_indicator).collect(),
-                nspawn_glyph.into(),
-            ),
+            move || {
+                self.listing.indicator_listing(
+                    |readout| readout.containers.iter().map(container_indicator).collect(),
+                    nspawn_glyph.into(),
+                )
+            },
         )
     }
 }

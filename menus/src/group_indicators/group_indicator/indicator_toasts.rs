@@ -1,16 +1,16 @@
-use std::iter::once;
+use std::{iter::once, rc::Rc};
 
 use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::Section,
+    hover_cards::{PressAction, hover_card_body::Section},
     indicator_group_identity::IndicatorGroupIdentity,
     notification_toasts::ongoing_toast::{OngoingToast, OngoingToastActionButton},
     shell_theme::status_look::StatusLook,
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{DescribeCard, GroupIndicator};
+use super::{DescribeCard, GroupIndicator, SharedCard};
 use crate::{
     group_indicators::{
         indicator_group_content::GroupToastRequests,
@@ -50,22 +50,37 @@ impl<'view> GroupIndicator<'view> {
 
     #[must_use]
     pub fn with_hover_card(self, card: DescribeCard<'view>) -> Self {
-        Self { card, ..self }
+        Self {
+            card: Rc::from(card),
+            ..self
+        }
     }
 
     #[must_use]
     pub fn wrap_hover_card(
         self,
-        wrap: impl FnOnce(DescribeCard<'view>) -> DescribeCard<'view>,
+        wrap: impl FnOnce(SharedCard<'view>) -> DescribeCard<'view>,
     ) -> Self {
         Self {
-            card: wrap(self.card),
+            card: Rc::from(wrap(self.card)),
             ..self
         }
     }
 
     pub fn shown_status_look(&self) -> StatusLook {
         self.face.status_look
+    }
+
+    #[must_use]
+    pub(crate) fn card_with_extra_actions(
+        &self,
+        clock: Clock,
+        actions: Vec<PressAction>,
+    ) -> Vec<Section> {
+        (self.card)(clock)
+            .into_iter()
+            .chain(Section::press_actions(actions))
+            .collect()
     }
 
     #[must_use]

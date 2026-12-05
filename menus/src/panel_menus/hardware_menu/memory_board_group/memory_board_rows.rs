@@ -15,16 +15,18 @@ use crate::group_indicators::{
 impl MemoryBoardGroup {
     pub fn group_content(&self, locale: Locale) -> IndicatorGroupContent<'_> {
         let headline_indicator = self.memory_usage_headline(locale);
-        let indicator_listing = [
-            self.memory_usage_listing(locale),
-            self.memory_growth_listing(locale),
-            self.stall_pressure_listing(locale),
-            self.swap_activity_listing(locale),
-            self.memory_slot_listing(locale),
-            self.module_temperature_listing(),
-        ]
-        .into_iter()
-        .collect();
+        let indicator_listing = move || {
+            [
+                self.memory_usage_listing(locale),
+                self.memory_growth_listing(locale),
+                self.stall_pressure_listing(locale),
+                self.swap_activity_listing(locale),
+                self.memory_slot_listing(locale),
+                self.module_temperature_listing(),
+            ]
+            .into_iter()
+            .collect()
+        };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::MemoryBoard,
             headline_indicator,

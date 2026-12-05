@@ -101,11 +101,12 @@ impl DesktopShell {
         target: &HoverTarget,
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
         let groups = &self.panel_contents;
+        let direction = self.group_menu_orientation().direction;
         match target {
             HoverTarget::GroupMenu(GroupMenuTopic::WindowMenuBar) => self.cascading_menu(
                 groups
                     .window_menu_bar
-                    .menu_entries(&self.config, &self.icon_catalog),
+                    .menu_entries(&self.config, &self.icon_catalog, direction),
                 &groups.window_menu_bar.menu_state,
                 WindowMenuBarInteraction::Menu,
             ),
@@ -114,6 +115,7 @@ impl DesktopShell {
                     *top_menu_id,
                     &self.config,
                     &self.icon_catalog,
+                    direction,
                 ),
                 &groups.window_menu_bar.menu_state,
                 WindowMenuBarInteraction::Menu,
@@ -130,6 +132,7 @@ impl DesktopShell {
                         &self.config,
                         self.menu_output(),
                         &app_card_view,
+                        direction,
                     ),
                     &groups.app_launcher_menu.menu_state,
                     |menu_action| GroupEvent::from(AppLauncherMessage::Menu(menu_action)),
@@ -143,6 +146,7 @@ impl DesktopShell {
                     .menu_entries(
                         &self.config,
                         groups.panel_menus.session.idle_pause_groups.idle_chain(),
+                        direction,
                     ),
                 &groups
                     .panel_menus
@@ -161,6 +165,7 @@ impl DesktopShell {
                         &indicator_key.name,
                         &self.config,
                         &self.icon_catalog,
+                        direction,
                     ),
                     &groups.panel_menus.session.tray_group.menu_state,
                     TrayMessage::Menu,
@@ -191,7 +196,7 @@ impl DesktopShell {
         .map(|surfaces| surfaces.map(|message| ShellInteraction::from(GroupEvent::from(message))))
     }
 
-    fn menu_appearance(&self) -> MenuAppearance {
+    pub(crate) fn menu_appearance(&self) -> MenuAppearance {
         let group_menus = &self.panel_contents.group_menus;
         MenuAppearance {
             submenus: group_menus.layer.appearance(),
@@ -223,21 +228,13 @@ impl DesktopShell {
         &self,
         topic: GroupMenuTopic,
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
-        let group_menu = self.topic_group_menu(topic);
-        let inspected_sections = self
-            .panel_contents
-            .group_menus
-            .inspection
-            .inspected_indicator(topic)
-            .map(|indicator_key| group_menu.indicator_hover_card(indicator_key, self.clock))
-            .unwrap_or_default();
         let appearance = self.menu_appearance();
-        group_menu
+        self.topic_group_menu(topic)
             .surfaces(
-                &self.config,
                 &appearance.submenus,
-                &self.inspection_card(&inspected_sections),
+                appearance.side_cards,
                 appearance.orientation,
+                self.clock,
             )
             .map(|surfaces| surfaces.map(ShellInteraction::from))
     }

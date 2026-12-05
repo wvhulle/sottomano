@@ -1,5 +1,8 @@
 use corredo::{
-    popovers::{MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuSubmenu},
+    popovers::{
+        CascadeDirection, IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent,
+        MenuRowEmphasis, MenuRowLayout, MenuSubmenu, PanelSubmenus,
+    },
     theming::primary_color,
 };
 use iced::Element;
@@ -12,6 +15,7 @@ use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::IconCatalog,
     shell_theme::{
         engaged_looks::{drawable_looks, glyph_looks},
+        menu_row_metrics::menu_metrics,
         status_look::StatusLook,
     },
 };
@@ -64,6 +68,7 @@ impl AppLauncherMenu {
         icon_catalog: &IconCatalog,
         config: &Config,
         card_view: &dyn Fn(Vec<Section>) -> Option<Element<'view, GroupEvent>>,
+        row_layout: MenuRowLayout,
     ) -> MenuEntry<'view, AppLauncherSubmenu, GroupEvent> {
         let icon_size_px = config.theme.font.icon_size_px;
         let content = MenuRowContent::new(app.name.clone());
@@ -90,7 +95,10 @@ impl AppLauncherMenu {
             )),
             None => row,
         };
-        let item = MenuItem::new(row);
+        let item = MenuItem::new(
+            row.view(row_layout, menu_metrics(config)),
+            MenuRowEmphasis::Plain,
+        );
         let inspected_card = match &self.inspected_app {
             InspectedApp::App(app_id) if *app_id == app.app_id => {
                 card_view(self.app_hover_card(app_id))
@@ -108,12 +116,30 @@ impl AppLauncherMenu {
         title: &'static str,
         glyph: Phosphor,
         config: &Config,
-    ) -> MenuRowContent<'view, GroupEvent> {
-        MenuRowContent::new(title).icon(glyph_looks(
+        direction: CascadeDirection,
+    ) -> Element<'view, GroupEvent> {
+        let header_layout =
+            MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Present);
+        MenuRow::new(MenuRowContent::new(title).icon(glyph_looks(
             glyph.into(),
             StatusLook::default(),
             config.theme.font.icon_size_px,
-        ))
+        )))
+        .view(header_layout, menu_metrics(config))
+    }
+
+    fn app_rows_layout<'app>(
+        apps: impl IntoIterator<Item = &'app LaunchableApp>,
+        icon_catalog: &IconCatalog,
+        direction: CascadeDirection,
+    ) -> MenuRowLayout {
+        let icon_column = IconColumn::shared_by(apps.into_iter().map(|app| {
+            match icon_catalog.drawable_icon(&app_icon_request(&app.app_id)) {
+                Some(_) => IconColumn::Reserved,
+                None => IconColumn::Omitted,
+            }
+        }));
+        MenuRowLayout::in_panel(direction, icon_column, PanelSubmenus::Absent)
     }
 
     #[must_use]
@@ -123,10 +149,13 @@ impl AppLauncherMenu {
         config: &Config,
         output: &str,
         card_view: &dyn Fn(Vec<Section>) -> Option<Element<'view, GroupEvent>>,
+        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'view, AppLauncherSubmenu, GroupEvent>> {
+        let frequent_layout =
+            Self::app_rows_layout(self.frequent_apps_on(output), icon_catalog, direction);
         let frequent_entries: Vec<_> = self
             .frequent_apps_on(output)
-            .map(|app| self.app_entry(app, icon_catalog, config, card_view))
+            .map(|app| self.app_entry(app, icon_catalog, config, card_view, frequent_layout))
             .collect();
         let frequent_submenu = (!frequent_entries.is_empty()).then(|| {
             MenuSubmenu::new(
@@ -135,6 +164,7 @@ impl AppLauncherMenu {
                     self.frequent_scope(output).submenu_title(),
                     Phosphor::ClockCounterClockwise(Weight::Regular),
                     config,
+                    direction,
                 ),
                 frequent_entries,
             )
@@ -145,17 +175,19 @@ impl AppLauncherMenu {
             .iter()
             .filter(|group| !group.shown_apps.is_empty())
             .map(|group| {
+                let category_layout =
+                    Self::app_rows_layout(&group.shown_apps, icon_catalog, direction);
                 MenuSubmenu::new(
                     AppLauncherSubmenu::Category(group.category),
                     Self::submenu_header(
                         group.category.title(),
                         category_glyph(group.category),
                         config,
+                        direction,
                     ),
-                    group
-                        .shown_apps
-                        .iter()
-                        .map(|app| self.app_entry(app, icon_catalog, config, card_view)),
+                    group.shown_apps.iter().map(|app| {
+                        self.app_entry(app, icon_catalog, config, card_view, category_layout)
+                    }),
                 )
                 .into()
             });

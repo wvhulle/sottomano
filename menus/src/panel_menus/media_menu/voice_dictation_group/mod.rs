@@ -272,18 +272,20 @@ impl VoiceDictationGroup {
             headline_indicator,
             &self.expansion,
             VoiceDictationInteraction::Expansion,
-            [
-                self.dictation_listing(),
-                self.interface_mismatch_listing(),
-                self.pipeline_listing(),
-                IndicatorListing::Listed(self.runtime_switch_rows()),
-                self.speech_model_listing(),
-                IndicatorListing::Listed(self.runtime_configuration_rows()),
-                IndicatorListing::Listed(self.inference_hardware_rows()),
-                self.output_problems_listing(),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    self.dictation_listing(),
+                    self.interface_mismatch_listing(),
+                    self.pipeline_listing(),
+                    IndicatorListing::Listed(self.runtime_switch_rows()),
+                    self.speech_model_listing(),
+                    IndicatorListing::Listed(self.runtime_configuration_rows()),
+                    IndicatorListing::Listed(self.inference_hardware_rows()),
+                    self.output_problems_listing(),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 }

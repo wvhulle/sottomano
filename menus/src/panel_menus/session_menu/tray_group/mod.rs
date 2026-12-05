@@ -1,4 +1,4 @@
-use corredo::popovers::{MenuEntry, NestedMenuAction, NestedMenuState};
+use corredo::popovers::{CascadeDirection, MenuEntry, NestedMenuAction, NestedMenuState};
 use iced::Task;
 use sottomano_surfaces::{
     background_runtime::{
@@ -245,6 +245,7 @@ impl TrayGroup {
         item_name: &str,
         config: &Config,
         icon_catalog: &IconCatalog,
+        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'static, i32, TrayMessage>> {
         let Some(item) = self
             .items
@@ -272,6 +273,7 @@ impl TrayGroup {
                 pixmap_handles: &self.pixmap_handles,
             },
             &on_activate,
+            direction,
         )
     }
 
@@ -308,7 +310,7 @@ impl TrayGroup {
         &'view self,
         config: &'view Config,
         icon_catalog: &'view IconCatalog,
-        window_matches: &dyn Fn(&WindowOwner) -> bool,
+        window_matches: impl Fn(&WindowOwner) -> bool + Copy + 'view,
     ) -> IndicatorGroupContent<'view> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Tray,
@@ -318,7 +320,9 @@ impl TrayGroup {
             ),
             &self.expansion,
             TrayMessage::Expansion,
-            IndicatorListing::Listed(self.tray_item_rows(config, icon_catalog, window_matches)),
+            move || {
+                IndicatorListing::Listed(self.tray_item_rows(config, icon_catalog, &window_matches))
+            },
         )
     }
 }

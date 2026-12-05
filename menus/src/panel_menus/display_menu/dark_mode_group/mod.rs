@@ -302,19 +302,21 @@ impl DarkModeGroup {
         clock: Clock,
     ) -> IndicatorGroupContent<'view> {
         let locale = config.calendar.locale;
-        let indicator_listing = self.mode_toggle.sample.indicator_listing(
-            |held_snapshot| {
-                self.mode_toggle_rows(held_snapshot)
-                    .into_iter()
-                    .chain([
-                        self.auto_switch_row(clock, locale),
-                        self.offset_slider_row(config, ColorMode::Light),
-                        self.offset_slider_row(config, ColorMode::Dark),
-                    ])
-                    .collect()
-            },
-            DARK_MODE_GLYPH.into(),
-        );
+        let indicator_listing = move || {
+            self.mode_toggle.sample.indicator_listing(
+                |held_snapshot| {
+                    self.mode_toggle_rows(held_snapshot)
+                        .into_iter()
+                        .chain([
+                            self.auto_switch_row(clock, locale),
+                            self.offset_slider_row(config, ColorMode::Light),
+                            self.offset_slider_row(config, ColorMode::Dark),
+                        ])
+                        .collect()
+                },
+                DARK_MODE_GLYPH.into(),
+            )
+        };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::DarkMode,
             GroupIndicator::glyph_only(

@@ -243,12 +243,14 @@ impl StorageSpaceGroup {
             headline_indicator,
             &self.discovery_expansion,
             StorageInteraction::DiscoveryExpansion,
-            self.discovery
-                .indicator_listing(
-                    |held_snapshot| vec![block_filesystem_discovery_indicator(held_snapshot)],
-                    FILESYSTEM_USAGE_GLYPH.into(),
-                )
-                .map_indicators(|discovery_row| self.discovery_indicator(discovery_row)),
+            move || {
+                self.discovery
+                    .indicator_listing(
+                        |held_snapshot| vec![block_filesystem_discovery_indicator(held_snapshot)],
+                        FILESYSTEM_USAGE_GLYPH.into(),
+                    )
+                    .map_indicators(|discovery_row| self.discovery_indicator(discovery_row))
+            },
         )]
     }
 }

@@ -87,7 +87,7 @@ impl PendingUpgradesGroup {
         &'view self,
         config: &'view Config,
     ) -> IndicatorGroupContent<'view> {
-        let build_pending_upgrades_indicator = || {
+        let build_pending_upgrades_indicator = move || {
             self.indicator().with_hover_card(Box::new(move |_| {
                 self.firmware.hover_card_with(self.hover_card())
             }))
@@ -99,12 +99,14 @@ impl PendingUpgradesGroup {
             headline_indicator,
             &self.expansion,
             PendingUpgradesInteraction::Expansion,
-            [
-                IndicatorListing::Listed(vec![build_pending_upgrades_indicator()]),
-                self.firmware_upgrades_listing(config),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    IndicatorListing::Listed(vec![build_pending_upgrades_indicator()]),
+                    self.firmware_upgrades_listing(config),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 

@@ -63,10 +63,7 @@ impl AppearancePresetsGroup {
         self.expansion.update(message);
     }
 
-    pub fn group_content<'view>(
-        &'view self,
-        current: &ShellAppearance,
-    ) -> IndicatorGroupContent<'view> {
+    pub fn group_content(&self, current: ShellAppearance) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::AppearancePresets,
             GroupIndicator::glyph_only(
@@ -75,12 +72,14 @@ impl AppearancePresetsGroup {
             ),
             &self.expansion,
             AppearancePresetsMessage::Expansion,
-            IndicatorListing::Listed(
-                AppearancePreset::ALL
-                    .into_iter()
-                    .map(|preset| preset_group_indicator(preset, current))
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    AppearancePreset::ALL
+                        .into_iter()
+                        .map(|preset| preset_group_indicator(preset, &current))
+                        .collect(),
+                )
+            },
         )
     }
 }

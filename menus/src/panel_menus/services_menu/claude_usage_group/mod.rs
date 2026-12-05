@@ -254,15 +254,17 @@ impl ClaudeUsageGroup {
             headline_indicator,
             &self.expansion,
             ClaudeUsageInteraction::Expansion,
-            [
-                self.usage_windows_listing(clock),
-                self.enterprise_spend_listing(clock),
-                self.ccusage_periods_listing(clock),
-                self.ccusage_block_listing(),
-                IndicatorListing::Listed(self.most_used_model_rows()),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    self.usage_windows_listing(clock),
+                    self.enterprise_spend_listing(clock),
+                    self.ccusage_periods_listing(clock),
+                    self.ccusage_block_listing(),
+                    IndicatorListing::Listed(self.most_used_model_rows()),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 

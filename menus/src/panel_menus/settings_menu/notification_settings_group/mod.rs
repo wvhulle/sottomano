@@ -126,16 +126,18 @@ impl NotificationSettingsGroup {
             ),
             &self.expansion,
             NotificationSettingsMessage::Expansion,
-            IndicatorListing::Listed(
-                self.layer
-                    .indicators(config, NotificationSettingsMessage::Appearance)
-                    .into_iter()
-                    .chain([GroupIndicator::toggle(
-                        toast_spatial_layout_toggle(toast_arrangement),
-                        NotificationSettingsMessage::ToggleToastSpatialLayout,
-                    )])
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    self.layer
+                        .indicators(config, NotificationSettingsMessage::Appearance)
+                        .into_iter()
+                        .chain([GroupIndicator::toggle(
+                            toast_spatial_layout_toggle(toast_arrangement),
+                            NotificationSettingsMessage::ToggleToastSpatialLayout,
+                        )])
+                        .collect(),
+                )
+            },
         )
     }
 }

@@ -215,7 +215,7 @@ where
                 }),
             &self.expansion,
             ContainerFamilyInteraction::Expansion,
-            self.indicator_listing(),
+            move || self.indicator_listing(),
         )
     }
 }

@@ -34,7 +34,7 @@ impl SessionMenu {
         &'view self,
         config: &'view Config,
         icon_catalog: &'view IconCatalog,
-        window_matches: &dyn Fn(&WindowOwner) -> bool,
+        window_matches: impl Fn(&WindowOwner) -> bool + Copy + 'view,
         clock: Clock,
     ) -> Vec<IndicatorGroupContent<'view>> {
         vec![

@@ -96,14 +96,16 @@ impl LocationGroup {
             GroupIndicator::glyph_only(IndicatorGroupFamily::Location.title(), LOCATION_GLYPH),
             &self.expansion,
             LocationInteraction::Expansion,
-            self.location
-                .indicator_listing(
-                    |location| self.location_indicators(location),
-                    LOCATION_GLYPH,
-                )
-                .map_indicators(|location_row| {
-                    location_row.refreshed_by(LocationInteraction::LookUpAgain)
-                }),
+            move || {
+                self.location
+                    .indicator_listing(
+                        |location| self.location_indicators(location),
+                        LOCATION_GLYPH,
+                    )
+                    .map_indicators(|location_row| {
+                        location_row.refreshed_by(LocationInteraction::LookUpAgain)
+                    })
+            },
         )
     }
 }

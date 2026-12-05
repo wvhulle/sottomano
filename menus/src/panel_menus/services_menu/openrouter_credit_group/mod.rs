@@ -185,14 +185,16 @@ impl OpenRouterCreditGroup {
             headline_indicator,
             &self.expansion,
             OpenRouterCreditInteraction::Expansion,
-            [
-                self.spend_listing(clock),
-                self.strict_budget_listing(),
-                self.best_models_listing(),
-                IndicatorListing::Listed(self.most_used_model_rows()),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    self.spend_listing(clock),
+                    self.strict_budget_listing(),
+                    self.best_models_listing(),
+                    IndicatorListing::Listed(self.most_used_model_rows()),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 }

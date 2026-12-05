@@ -200,21 +200,23 @@ impl LoginSessionGroup {
             ),
             &self.expansion,
             LoginSessionInteraction::Expansion,
-            IndicatorListing::Listed(
-                self.kernel_rows()
-                    .into_iter()
-                    .chain(self.identity.get().into_iter().flat_map(|identity| {
-                        [
-                            self.seat_row(identity),
-                            self.login_row(identity),
-                            self.account_row(identity),
-                            self.service_manager_row(),
-                            self.compositor_row(identity),
-                            self.desktop_services_row(),
-                        ]
-                    }))
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    self.kernel_rows()
+                        .into_iter()
+                        .chain(self.identity.get().into_iter().flat_map(|identity| {
+                            [
+                                self.seat_row(identity),
+                                self.login_row(identity),
+                                self.account_row(identity),
+                                self.service_manager_row(),
+                                self.compositor_row(identity),
+                                self.desktop_services_row(),
+                            ]
+                        }))
+                        .collect(),
+                )
+            },
         )
     }
 }

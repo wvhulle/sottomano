@@ -248,7 +248,7 @@ impl MicrovmGuestsGroup {
             .with_status_look(self.shown_status_look()),
             &self.expansion,
             MicrovmGuestsInteraction::Expansion,
-            self.indicator_listing(),
+            move || self.indicator_listing(),
         )
     }
 

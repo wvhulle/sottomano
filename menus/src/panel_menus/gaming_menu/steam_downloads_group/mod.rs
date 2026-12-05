@@ -132,41 +132,52 @@ impl SteamDownloadsGroup {
         if activity.entries.is_empty() {
             return None;
         }
-        let downloading = activity.entries.iter().filter_map(|entry| match entry {
-            SteamContentEntry::Downloading(installed_app) => {
-                Some(downloading_indicator(installed_app, locale))
-            }
-            SteamContentEntry::Queued { .. } | SteamContentEntry::Delayed { .. } => None,
-        });
-        let waiting_entries: Vec<&SteamContentEntry> = activity
-            .entries
-            .iter()
-            .filter(|entry| !matches!(entry, SteamContentEntry::Downloading(_)))
-            .collect();
-        let (shown_waiting, hidden_waiting) =
-            waiting_entries.split_at(waiting_entries.len().min(SHOWN_WAITING_ENTRIES));
-        let waiting = shown_waiting
-            .iter()
-            .map(|entry| waiting_indicator(entry, clock, locale));
-        let mut rows: Vec<GroupIndicator<'_>> = downloading.chain(waiting).collect();
-        if !hidden_waiting.is_empty() {
-            rows.push(hidden_entries_indicator(hidden_waiting.len()));
+        let headline_indicator = match SteamDownloadActivity::from(activity) {
+            SteamDownloadActivity::Downloading => download_rate_indicator(activity, locale),
+            SteamDownloadActivity::Quiet => download_queue_indicator(),
         }
-        let (headline_indicator, rate_rows) = match SteamDownloadActivity::from(activity) {
-            SteamDownloadActivity::Downloading => (
-                download_rate_indicator(activity, locale),
-                vec![download_rate_indicator(activity, locale)],
-            ),
-            SteamDownloadActivity::Quiet => (download_queue_indicator(), Vec::new()),
-        };
-        let headline_indicator = headline_indicator
-            .with_headline_glyph(Phosphor::DownloadSimple(Weight::Regular).into());
+        .with_headline_glyph(Phosphor::DownloadSimple(Weight::Regular).into());
         Some(IndicatorGroupContent::expandable(
             IndicatorGroupFamily::SteamDownloads,
             headline_indicator,
             &self.expansion,
             SteamDownloadsInteraction::Expansion,
-            IndicatorListing::Listed(rate_rows.into_iter().chain(rows).collect()),
+            move || IndicatorListing::Listed(download_rows(activity, clock, locale)),
         ))
     }
+}
+
+fn download_rows(
+    activity: &SteamContentActivity,
+    clock: Clock,
+    locale: Locale,
+) -> Vec<GroupIndicator<'_>> {
+    let rate_rows = match SteamDownloadActivity::from(activity) {
+        SteamDownloadActivity::Downloading => vec![download_rate_indicator(activity, locale)],
+        SteamDownloadActivity::Quiet => Vec::new(),
+    };
+    let downloading = activity.entries.iter().filter_map(|entry| match entry {
+        SteamContentEntry::Downloading(installed_app) => {
+            Some(downloading_indicator(installed_app, locale))
+        }
+        SteamContentEntry::Queued { .. } | SteamContentEntry::Delayed { .. } => None,
+    });
+    let waiting_entries: Vec<&SteamContentEntry> = activity
+        .entries
+        .iter()
+        .filter(|entry| !matches!(entry, SteamContentEntry::Downloading(_)))
+        .collect();
+    let (shown_waiting, hidden_waiting) =
+        waiting_entries.split_at(waiting_entries.len().min(SHOWN_WAITING_ENTRIES));
+    let waiting = shown_waiting
+        .iter()
+        .map(|entry| waiting_indicator(entry, clock, locale));
+    let hidden =
+        (!hidden_waiting.is_empty()).then(|| hidden_entries_indicator(hidden_waiting.len()));
+    rate_rows
+        .into_iter()
+        .chain(downloading)
+        .chain(waiting)
+        .chain(hidden)
+        .collect()
 }

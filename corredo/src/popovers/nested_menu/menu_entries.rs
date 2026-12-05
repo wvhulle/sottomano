@@ -1,9 +1,6 @@
 use iced::Element;
 
-use crate::popovers::{
-    MenuRow, MenuRowContent,
-    menu_row::{IconColumn, RowIcon},
-};
+use crate::popovers::MenuRowEmphasis;
 
 pub enum MenuEntry<'view, SubmenuKey, Message> {
     Item(MenuItem<'view, Message>),
@@ -50,16 +47,18 @@ pub(super) enum BesideRow<'view, Message> {
 }
 
 pub struct MenuItem<'view, Message> {
-    pub(super) row: MenuRow<'view, Message>,
+    pub(super) body: Element<'view, Message>,
+    pub(super) emphasis: MenuRowEmphasis,
     pub(super) beside: BesideRow<'view, Message>,
     pub(super) wrapping: RowWrapping<'view, Message>,
 }
 
 impl<'view, Message> MenuItem<'view, Message> {
     #[must_use]
-    pub fn new(row: MenuRow<'view, Message>) -> Self {
+    pub fn new(body: impl Into<Element<'view, Message>>, emphasis: MenuRowEmphasis) -> Self {
         Self {
-            row,
+            body: body.into(),
+            emphasis,
             beside: BesideRow::Nothing,
             wrapping: RowWrapping::Bare,
         }
@@ -85,29 +84,41 @@ impl<'view, Message> MenuItem<'view, Message> {
     }
 }
 
-impl<'view, Message> From<MenuRow<'view, Message>> for MenuItem<'view, Message> {
-    fn from(row: MenuRow<'view, Message>) -> Self {
-        MenuItem::new(row)
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum EntriesBuilt {
+    Built,
+    Unbuilt,
 }
 
 pub struct MenuSubmenu<'view, SubmenuKey, Message> {
     pub(super) key: SubmenuKey,
-    pub(super) header: MenuRowContent<'view, Message>,
+    pub(super) header: Element<'view, Message>,
     pub(super) entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
+    pub(super) entries_built: EntriesBuilt,
 }
 
 impl<'view, SubmenuKey, Message> MenuSubmenu<'view, SubmenuKey, Message> {
     #[must_use]
     pub fn new(
         key: SubmenuKey,
-        header: MenuRowContent<'view, Message>,
+        header: impl Into<Element<'view, Message>>,
         entries: impl IntoIterator<Item = MenuEntry<'view, SubmenuKey, Message>>,
     ) -> Self {
         Self {
             key,
-            header,
+            header: header.into(),
             entries: entries.into_iter().collect(),
+            entries_built: EntriesBuilt::Built,
+        }
+    }
+
+    #[must_use]
+    pub fn unopened(key: SubmenuKey, header: impl Into<Element<'view, Message>>) -> Self {
+        Self {
+            key,
+            header: header.into(),
+            entries: Vec::new(),
+            entries_built: EntriesBuilt::Unbuilt,
         }
     }
 }
@@ -132,17 +143,4 @@ pub(super) fn without_redundant_dividers<SubmenuKey, Message>(
         kept.pop();
     }
     kept
-}
-
-pub(super) fn shared_icon_column<'row, 'view: 'row, Message: 'view>(
-    contents: impl IntoIterator<Item = &'row MenuRowContent<'view, Message>>,
-) -> IconColumn {
-    if contents
-        .into_iter()
-        .any(|content| matches!(content.icon, RowIcon::Shown(_) | RowIcon::Engaging(_)))
-    {
-        IconColumn::Reserved
-    } else {
-        IconColumn::Omitted
-    }
 }

@@ -13,7 +13,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_menus::{
-    group_indicators::group_indicator::HoverFetch,
+    group_indicators::{group_indicator::HoverFetch, panel_node::NodeAlerts},
     group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
     panel_menus::app_launcher_menu::AppLauncherMenu,
 };
@@ -47,9 +47,7 @@ use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_e
 use crate::{
     compositor_updates::{SwitchHeatEffect, report_missing_compositor, switch_heat_effect},
     desktop_panels::panel_slot_drag::ShellDrag,
-    notification_toasts::notification_updates::{
-        AlertRescanNeed, GroupAlertScan, alert_rescan_need,
-    },
+    notification_toasts::notification_updates::{AlertRescanNeed, alert_rescan_need},
     panel_contents::PanelContents,
     screen_outputs::{
         edge_backdrops::backdrop_view,
@@ -262,9 +260,10 @@ impl DesktopShell {
     }
 
     fn rescan_group_alerts(&mut self, open_menu: Option<OpenGroupMenu>) -> Task<Message> {
-        let GroupAlertScan {
-            toast_requests,
+        let NodeAlerts {
+            toasts: toast_requests,
             panel_raises,
+            ..
         } = self.scan_group_alerts();
         self.panel_contents.group_menus.track_source_demand(
             open_menu,

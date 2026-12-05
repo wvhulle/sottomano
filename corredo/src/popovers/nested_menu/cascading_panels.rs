@@ -2,7 +2,8 @@ use iced::Element;
 
 use super::{
     MenuBuilder, MenuEntry, MenuItem, MenuSubmenu, NestedMenuSurfaces,
-    menu_entries::{BesideRow, shared_icon_column, without_redundant_dividers},
+    menu_builder::TrackedRow,
+    menu_entries::{BesideRow, without_redundant_dividers},
     submenu_header::SubmenuContents,
 };
 use crate::{
@@ -10,7 +11,7 @@ use crate::{
     popovers::{
         CascadeDirection, NotchRowAnchor, NotchedPanel, NotchedPanelRegions, PublishedRegions,
         SatelliteRole,
-        menu_row::{IconColumn, IconSide, SatelliteReach},
+        menu_row::{IconColumn, RowHoverReaction, SatelliteReach},
     },
     transitions::ExpansionState,
 };
@@ -79,15 +80,6 @@ where
             }
             CascadeDirection::Leftward | CascadeDirection::Rightward => IconColumn::Omitted,
         };
-        let icon_side = match caret_column {
-            IconColumn::Reserved => IconSide::Trailing,
-            IconColumn::Omitted => IconSide::Leading,
-        };
-        let icon_column = shared_icon_column(entries.iter().filter_map(|entry| match entry {
-            MenuEntry::Item(item) => Some(&item.row.content),
-            MenuEntry::Submenu(submenu) => Some(&submenu.header),
-            MenuEntry::Divider => None,
-        }));
         let row_offsets: Vec<f32> = entries
             .iter()
             .scan(0.0, |next_offset_px, entry| {
@@ -107,7 +99,8 @@ where
                 let row = match entry {
                     MenuEntry::Divider => self.divider(),
                     MenuEntry::Item(MenuItem {
-                        mut row,
+                        body,
+                        emphasis,
                         beside,
                         wrapping,
                     }) => {
@@ -117,32 +110,44 @@ where
                                 card,
                             };
                         }
-                        row.content = row.content.within(icon_column, caret_column, icon_side);
-                        wrapping.applied(self.tracked_row(row, row_corners, ancestors, position))
+                        let leading = match caret_column {
+                            IconColumn::Reserved => vec![self.blank_slot()],
+                            IconColumn::Omitted => Vec::new(),
+                        };
+                        wrapping.applied(self.tracked_row(
+                            TrackedRow {
+                                body,
+                                emphasis,
+                                leading,
+                                trailing: Vec::new(),
+                                hover_reaction: RowHoverReaction::Highlights,
+                            },
+                            row_corners,
+                        ))
                     }
-                    MenuEntry::Submenu(MenuSubmenu {
-                        key,
-                        header,
-                        entries,
-                    }) => {
+                    MenuEntry::Submenu(submenu) => {
+                        let submenu_contents = SubmenuContents::from(&submenu);
+                        let MenuSubmenu {
+                            key,
+                            header,
+                            entries,
+                            ..
+                        } = submenu;
                         let path: Vec<SubmenuKey> =
                             ancestors.iter().cloned().chain([key.clone()]).collect();
-                        let submenu_contents = SubmenuContents::from(entries.as_slice());
                         let expansion_state = match submenu_contents {
                             SubmenuContents::Entries => self.submenu_expansion(&key),
                             SubmenuContents::Nothing => ExpansionState::Collapsed,
                         };
                         let row = self.tracked_row(
                             self.header_row(
-                                header.within(icon_column, caret_column, icon_side),
+                                header,
                                 &path,
                                 expansion_state,
                                 satellite_reach,
                                 submenu_contents,
                             ),
                             row_corners,
-                            ancestors,
-                            position,
                         );
                         if expansion_state == ExpansionState::Expanded {
                             panel.open_submenu = OpenSubmenu::Open {

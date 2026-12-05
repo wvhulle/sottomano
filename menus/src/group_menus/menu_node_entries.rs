@@ -1,6 +1,9 @@
 use corredo::{
     engagement::Engagement,
-    popovers::{MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuSubmenu},
+    popovers::{
+        CascadeDirection, IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent,
+        MenuRowEmphasis, MenuRowLayout, MenuSubmenu, PanelSubmenus,
+    },
     value_controls::{SwitchResponse, TogglePosition, radio_mark, toggle_switch},
 };
 use iced::Element;
@@ -9,7 +12,7 @@ use sottomano_surfaces::{
         crisp_icon_size::crisp_icon_side_px,
         drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
     },
-    shell_theme::engaged_looks::drawable_looks,
+    shell_theme::{engaged_looks::drawable_looks, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::{
     desktop_windows_apps::application_menu_nodes::{
@@ -95,25 +98,48 @@ pub fn menu_node_entries<Message: Clone + 'static>(
     config: &Config,
     icon_sources: DrawableIconSources<'_>,
     on_activate: &dyn Fn(i32) -> Message,
+    direction: CascadeDirection,
 ) -> Vec<MenuEntry<'static, i32, Message>> {
+    let contents: Vec<_> = nodes
+        .iter()
+        .map(|node| node_row_content(node, config, icon_sources))
+        .collect();
+    let panel_submenus = if nodes.iter().any(|node| node.kind == MenuKind::Submenu) {
+        PanelSubmenus::Present
+    } else {
+        PanelSubmenus::Absent
+    };
+    let row_layout = MenuRowLayout::in_panel(
+        direction,
+        IconColumn::shared_by(contents.iter().map(MenuRowContent::icon_column)),
+        panel_submenus,
+    );
+    let metrics = menu_metrics(config);
     nodes
         .iter()
-        .map(|node| match node.kind {
+        .zip(contents)
+        .map(|(node, content)| match node.kind {
             MenuKind::Separator => MenuEntry::Divider,
             MenuKind::Submenu => MenuSubmenu::new(
                 node.id,
-                node_row_content(node, config, icon_sources),
-                menu_node_entries(&node.children, config, icon_sources, on_activate),
+                MenuRow::new(content).view(row_layout, metrics),
+                menu_node_entries(&node.children, config, icon_sources, on_activate, direction),
             )
             .into(),
-            MenuKind::Standard | MenuKind::Toggle { .. } => {
-                let row = MenuRow::new(node_row_content(node, config, icon_sources));
-                let row = match node.sensitivity {
-                    MenuItemSensitivity::Enabled => row.on_press(on_activate(node.id)),
-                    MenuItemSensitivity::Disabled => row.emphasis(MenuRowEmphasis::Unavailable),
-                };
-                MenuItem::new(row).into()
-            }
+            MenuKind::Standard | MenuKind::Toggle { .. } => match node.sensitivity {
+                MenuItemSensitivity::Enabled => MenuItem::new(
+                    MenuRow::new(content)
+                        .on_press(on_activate(node.id))
+                        .view(row_layout, metrics),
+                    MenuRowEmphasis::Plain,
+                )
+                .into(),
+                MenuItemSensitivity::Disabled => MenuItem::new(
+                    MenuRow::new(content).view(row_layout, metrics),
+                    MenuRowEmphasis::Unavailable,
+                )
+                .into(),
+            },
         })
         .collect()
 }

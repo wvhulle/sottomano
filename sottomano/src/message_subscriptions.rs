@@ -10,6 +10,7 @@ use iced::{
 };
 use iced_wayland_subscriber::output::{self, OutputEvent};
 use sottomano_compositors::compositor_connection;
+use sottomano_menus::group_indicators::panel_node::live_sources;
 use sottomano_surfaces::{
     hover_cards::HoverCardMessage,
     notification_toasts::{
@@ -32,6 +33,7 @@ use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig
 
 use crate::{
     desktop_shell::{DesktopShell, WaylandLink},
+    panel_contents::PanelContents,
     shell_message::{Message, OutputChange},
 };
 
@@ -82,19 +84,17 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
             changes(vec![WatchTarget::WrittenFile(config_file.path.clone())])
         })
         .map(Message::ConfigFileChanged),
-        state
-            .panel_contents
-            .subscription(&state.config, state.desktop_buses.connected_buses()),
+        PanelContents::subscription(),
+        live_sources(&state.panel_root_node(), &state.panel_contents.group_menus)
+            .map(Message::PanelMenus),
         Subscription::run(desktop_bus_events).map(Message::DesktopBus),
         state.desktop_buses.connected_buses().map_or_else(
             || Subscription::run(fallback_icon_theme).map(Message::IconThemeChanged),
             |buses| {
                 Subscription::batch([
-                    state.panel_contents.desktop_bus_subscription(
-                        &state.config,
-                        buses,
-                        state.window_menu_bar_presence(),
-                    ),
+                    state
+                        .panel_contents
+                        .desktop_bus_subscription(buses, state.window_menu_bar_presence()),
                     Subscription::run_with(buses.clone(), |buses| {
                         icon_theme_changes(&buses.session)
                     })

@@ -47,8 +47,7 @@ impl DesktopShell {
         all_panel_entries().find_map(|entry| match entry {
             PanelZoneEntry::Menu(topic) => self
                 .topic_group_menu(topic)
-                .hovered_indicator(target)
-                .map(HoveredRowRequests::from),
+                .with_hovered_indicator(target, |indicator| HoveredRowRequests::from(indicator)),
             PanelZoneEntry::InlineWorkspaces | PanelZoneEntry::OutputWindows => None,
         })
     }

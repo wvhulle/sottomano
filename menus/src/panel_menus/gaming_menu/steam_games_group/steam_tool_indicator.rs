@@ -85,11 +85,15 @@ pub(super) fn tools_group<'library>(
         headline_indicator,
         tools_expansion,
         SteamGamesInteraction::ToolsExpansion,
-        IndicatorListing::Listed(
-            tools
-                .into_iter()
-                .map(|entry| steam_tool_indicator(entry.installed_app, entry.folder_usage, locale))
-                .collect(),
-        ),
+        move || {
+            IndicatorListing::Listed(
+                tools
+                    .iter()
+                    .map(|entry| {
+                        steam_tool_indicator(entry.installed_app, entry.folder_usage, locale)
+                    })
+                    .collect(),
+            )
+        },
     ))
 }

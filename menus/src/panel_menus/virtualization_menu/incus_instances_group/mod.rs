@@ -190,10 +190,12 @@ impl IncusInstancesGroup {
                 ),
             &self.expansion,
             IncusInstancesInteraction::Expansion,
-            WATCHED_DAEMONS
-                .into_iter()
-                .map(|instance_daemon| self.daemon_indicator_listing(instance_daemon))
-                .collect(),
+            move || {
+                WATCHED_DAEMONS
+                    .into_iter()
+                    .map(|instance_daemon| self.daemon_indicator_listing(instance_daemon))
+                    .collect()
+            },
         )
     }
 

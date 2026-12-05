@@ -34,6 +34,7 @@ mod indicator_toasts;
 mod indicator_views;
 
 pub type DescribeCard<'view> = Box<dyn Fn(Clock) -> Vec<Section> + 'view>;
+pub type SharedCard<'view> = Rc<dyn Fn(Clock) -> Vec<Section> + 'view>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelVisibility {
@@ -106,7 +107,7 @@ pub struct GroupIndicator<'view> {
     pub(crate) face: IndicatorFace,
     value: RowValueControl<'view>,
     pub(crate) pinning: IndicatorPinning,
-    pub card: DescribeCard<'view>,
+    pub card: SharedCard<'view>,
     pub(crate) alerts: IndicatorAlerts,
     pub(crate) gestures: IndicatorGestures,
     control_actions: Vec<PressAction>,
@@ -131,7 +132,7 @@ impl<'view> GroupIndicator<'view> {
             face,
             value,
             pinning,
-            card,
+            card: Rc::from(card),
             alerts,
             gestures: IndicatorGestures::inert(),
             control_actions: Vec::new(),

@@ -1,36 +1,34 @@
 use sottomano_surfaces::notification_toasts::toast_requests::ToastRequests;
 mod group_expansion_state;
 mod group_hover_card;
-mod group_menu_sections;
+mod group_node;
 pub(crate) mod group_panel_view;
 mod indicator_listing;
 
-use std::{collections::BTreeSet, rc::Rc};
+use std::rc::Rc;
 
-use chrono::Locale;
+use iced::Subscription;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{
-        HoverCardMessage, IndicatorKey, PanelPinOrigin, PopupMessage,
-        hover_card_body::hover_card_source_delivery::SectionSource,
-    },
+    hover_cards::{HoverCardMessage, PanelPinOrigin, PopupMessage},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
-use sottomano_toml_config::severity::Severity;
 
 pub use self::{
     group_expansion_state::{
         ExpansionChange, IndicatorGroupExpansion, IndicatorGroupExpansionMessage, KeyedExpansions,
     },
+    group_node::GroupNode,
     indicator_listing::IndicatorListing,
 };
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator, indicator_group_interaction::IndicatorGroupInteraction,
     },
-    group_menus::group_menu_state::{
-        AlertPromotion, GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration,
+    group_menus::{
+        group_menu_state::{GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration},
+        group_source_demand::{GroupSourceDemand, GroupSurface},
     },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 #[derive(Debug, Clone)]
@@ -59,17 +57,15 @@ impl<Interaction: Into<IndicatorGroupInteraction>> From<Interaction> for GroupEv
 
 pub type GroupToastRequests = ToastRequests<IndicatorGroupInteraction>;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CardTitleClash {
-    pub indicator_name: String,
-    pub clashing_title: String,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum HandleScrollForwarding {
     NotForwarded,
     Forwarded(&'static str),
 }
+
+pub(crate) type GroupSources<'view> =
+    Rc<dyn Fn(GroupSourceDemand) -> Subscription<PanelMenusMessage> + 'view>;
+type RowsBuilder<'view> = Box<dyn Fn() -> IndicatorListing<'view> + 'view>;
 
 pub struct IndicatorGroupContent<'view> {
     pub(crate) group_identity: IndicatorGroupIdentity,
@@ -78,8 +74,9 @@ pub struct IndicatorGroupContent<'view> {
     on_expansion: Rc<dyn Fn(IndicatorGroupExpansionMessage) -> IndicatorGroupInteraction + 'view>,
     headline_indicator: GroupIndicator<'view>,
     scroll_forwarding: HandleScrollForwarding,
-    pub(crate) listing: IndicatorListing<'view>,
+    rows: RowsBuilder<'view>,
     panel_pin: PanelPinOrigin,
+    sources: GroupSources<'view>,
 }
 
 impl<'view> IndicatorGroupContent<'view> {
@@ -88,7 +85,7 @@ impl<'view> IndicatorGroupContent<'view> {
         headline_indicator: GroupIndicator<'view>,
         expansion: &'view IndicatorGroupExpansion,
         on_expansion: impl Fn(IndicatorGroupExpansionMessage) -> Interaction + 'view,
-        listing: IndicatorListing<'view>,
+        rows: impl Fn() -> IndicatorListing<'view> + 'view,
     ) -> Self {
         Self::expandable_instance(
             IndicatorGroupIdentity::sole(family),
@@ -96,7 +93,7 @@ impl<'view> IndicatorGroupContent<'view> {
             headline_indicator,
             expansion,
             on_expansion,
-            listing,
+            rows,
         )
     }
 
@@ -106,7 +103,7 @@ impl<'view> IndicatorGroupContent<'view> {
         headline_indicator: GroupIndicator<'view>,
         expansion: &'view IndicatorGroupExpansion,
         on_expansion: impl Fn(IndicatorGroupExpansionMessage) -> Interaction + 'view,
-        listing: IndicatorListing<'view>,
+        rows: impl Fn() -> IndicatorListing<'view> + 'view,
     ) -> Self {
         Self {
             group_identity,
@@ -115,65 +112,37 @@ impl<'view> IndicatorGroupContent<'view> {
             on_expansion: Rc::new(move |message| on_expansion(message).into()),
             headline_indicator,
             scroll_forwarding: HandleScrollForwarding::NotForwarded,
-            listing,
+            rows: Box::new(rows),
             panel_pin: PanelPinOrigin::Unpinned,
+            sources: Rc::new(|_| Subscription::none()),
         }
     }
 
     #[must_use]
-    pub fn card_title_clashes(&self, clock: Clock) -> Vec<CardTitleClash> {
-        let group_title = self.group_title.to_string();
-        self.listing
-            .iter()
-            .flat_map(|indicator| {
-                let indicator_name = indicator.indicator_name().into_owned();
-                let group_title = group_title.clone();
-                (indicator.card)(clock)
-                    .into_iter()
-                    .map(|section| {
-                        let source_name = match section.source {
-                            SectionSource::Snapshot { source_name, .. } => source_name.to_owned(),
-                            SectionSource::Local => String::new(),
-                        };
-                        (section.title.text().to_owned(), source_name)
-                    })
-                    .filter(|(section_title, source_name)| {
-                        section_title.is_empty()
-                            || *section_title == indicator_name
-                            || *section_title == group_title
-                            || section_title == source_name
-                    })
-                    .map(|(section_title, _)| CardTitleClash {
-                        indicator_name: indicator_name.clone(),
-                        clashing_title: section_title,
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect()
+    pub fn with_sources(
+        self,
+        sources: impl Fn(GroupSourceDemand) -> Subscription<PanelMenusMessage> + 'view,
+    ) -> Self {
+        Self {
+            sources: Rc::new(sources),
+            ..self
+        }
     }
 
-    #[must_use]
-    pub fn clashing_indicator_names(&self) -> Vec<String> {
-        let group_title = self.group_title.to_string();
-        let mut seen_names = BTreeSet::new();
-        self.listing
-            .iter()
-            .filter(|indicator| indicator.menu_pin(&self.group_identity).is_some())
-            .map(|indicator| indicator.indicator_name().into_owned())
-            .filter(|indicator_name| {
-                *indicator_name == group_title || !seen_names.insert(indicator_name.clone())
-            })
-            .collect()
+    pub(crate) fn listing(&self) -> IndicatorListing<'view> {
+        (self.rows)()
     }
 
-    pub(crate) fn panel_raises(&self, promotion_severity: Severity) -> Vec<GroupMenuPin> {
-        self.listing
-            .iter()
-            .filter(|indicator| {
-                indicator.alert_promotion(promotion_severity) == AlertPromotion::Promoted
-            })
-            .filter_map(|indicator| indicator.menu_pin(&self.group_identity))
-            .collect()
+    pub(crate) fn headline_sources(&self) -> Subscription<PanelMenusMessage> {
+        (self.sources)(GroupSourceDemand::showing(GroupSurface::SummaryOnly))
+    }
+
+    pub(crate) fn shared_sources(&self) -> GroupSources<'view> {
+        Rc::clone(&self.sources)
+    }
+
+    pub(crate) fn expand_interaction(&self) -> IndicatorGroupInteraction {
+        (self.on_expansion)(IndicatorGroupExpansionMessage::Expand)
     }
 
     #[must_use]
@@ -194,43 +163,5 @@ impl<'view> IndicatorGroupContent<'view> {
             scroll_forwarding: HandleScrollForwarding::Forwarded(scroll_does),
             ..self
         }
-    }
-
-    #[must_use]
-    pub fn toast_requests(&self, locale: Locale, clock: Clock) -> GroupToastRequests {
-        let expand = (self.on_expansion)(IndicatorGroupExpansionMessage::Expand);
-        self.listing
-            .iter()
-            .map(|indicator| {
-                indicator.toast_requests(&self.group_identity, expand.clone(), locale, clock)
-            })
-            .collect()
-    }
-
-    fn alerts_shown(self) -> Self {
-        let group_alert_severity = self.listing.highest_alert_severity();
-        Self {
-            headline_indicator: self.headline_indicator.raised_to(group_alert_severity),
-            listing: self.listing.map_indicators(GroupIndicator::alert_raised),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn indicator(&self, indicator_key: &IndicatorKey) -> Option<&GroupIndicator<'view>> {
-        if indicator_key.group != self.group_identity {
-            return None;
-        }
-        self.listing
-            .iter()
-            .find(|indicator| indicator.indicator_name() == indicator_key.name)
-    }
-
-    #[must_use]
-    pub fn indicator_keys(&self) -> Vec<IndicatorKey> {
-        self.listing
-            .iter()
-            .map(|indicator| indicator.indicator_key(&self.group_identity))
-            .collect()
     }
 }

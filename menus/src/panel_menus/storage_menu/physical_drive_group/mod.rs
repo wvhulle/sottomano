@@ -349,12 +349,14 @@ impl PhysicalDriveGroup {
             headline_indicator,
             &self.discovery_expansion,
             DriveInteraction::DiscoveryExpansion,
-            self.discovery
-                .indicator_listing(
-                    |held_snapshot| vec![block_filesystem_discovery_indicator(held_snapshot)],
-                    HARD_DRIVES_GLYPH.into(),
-                )
-                .map_indicators(|discovery_row| self.mount_discovery_indicator(discovery_row)),
+            move || {
+                self.discovery
+                    .indicator_listing(
+                        |held_snapshot| vec![block_filesystem_discovery_indicator(held_snapshot)],
+                        HARD_DRIVES_GLYPH.into(),
+                    )
+                    .map_indicators(|discovery_row| self.mount_discovery_indicator(discovery_row))
+            },
         )]
     }
 }

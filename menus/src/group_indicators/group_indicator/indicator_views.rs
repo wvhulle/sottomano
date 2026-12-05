@@ -3,7 +3,7 @@ use std::{borrow::Cow, rc::Rc};
 use corredo::{
     engagement::Engagement,
     panel_button::panel_button,
-    popovers::{MenuRowEmphasis, NestedMenuOpenTrigger},
+    popovers::NestedMenuOpenTrigger,
     press_actions::flat_button,
     theming::{secondary_text_color, text_color},
     value_controls::SwitchResponse,
@@ -111,18 +111,6 @@ impl<'view> GroupIndicator<'view> {
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
         self.with_switch_indicator(config, self.menu_value(config, clock))
-    }
-
-    pub(crate) fn row_emphasis(
-        &self,
-        group: &IndicatorGroupIdentity,
-        inspected_indicator: Option<&IndicatorKey>,
-    ) -> MenuRowEmphasis {
-        if inspected_indicator == Some(&self.indicator_key(group)) {
-            MenuRowEmphasis::Selected
-        } else {
-            MenuRowEmphasis::Plain
-        }
     }
 
     pub(crate) fn row_scroll(&self) -> RowScroll<'view> {

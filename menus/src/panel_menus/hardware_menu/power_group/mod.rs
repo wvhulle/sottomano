@@ -223,14 +223,16 @@ impl PowerGroup {
             self.headline_indicator(config),
             &self.expansion,
             PowerInteraction::Expansion,
-            [
-                self.power_profile_listing(config),
-                self.battery_charge_listing(),
-                self.power_draw_listing(locale),
-                self.battery_time_listing(locale, &config.panel_menus.hardware.power.sounds),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    self.power_profile_listing(config),
+                    self.battery_charge_listing(),
+                    self.power_draw_listing(locale),
+                    self.battery_time_listing(locale, &config.panel_menus.hardware.power.sounds),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 

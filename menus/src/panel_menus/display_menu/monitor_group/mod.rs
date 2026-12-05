@@ -251,12 +251,14 @@ impl MonitorGroup {
             },
             &self.expansion,
             MonitorInteraction::Expansion,
-            [
-                IndicatorListing::Listed(self.backlight_rows(config, outputs)),
-                self.auto_brightness_listing(),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    IndicatorListing::Listed(self.backlight_rows(config, outputs)),
+                    self.auto_brightness_listing(),
+                ]
+                .into_iter()
+                .collect()
+            },
         );
         if self.sliders.is_empty() {
             monitor_content

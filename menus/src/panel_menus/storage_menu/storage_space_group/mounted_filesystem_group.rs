@@ -37,14 +37,16 @@ impl StorageSpaceGroup {
                 mount_point: owned_mount_point.clone(),
                 expansion,
             },
-            [
-                Self::filesystem_usage_listing(filesystem),
-                Self::filesystem_property_listing(filesystem, locale),
-                Self::subvolume_usage_listing(filesystem, locale),
-                Self::snapshot_deletion_listing(filesystem),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    Self::filesystem_usage_listing(filesystem),
+                    Self::filesystem_property_listing(filesystem, locale),
+                    Self::subvolume_usage_listing(filesystem, locale),
+                    Self::snapshot_deletion_listing(filesystem),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 }

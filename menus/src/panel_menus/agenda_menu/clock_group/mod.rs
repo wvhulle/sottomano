@@ -135,25 +135,27 @@ impl ClockGroup {
         &mut self.zone_times[position].1
     }
 
-    pub fn group_content(
-        &self,
-        config: &ClockGroupConfig,
+    pub fn group_content<'view>(
+        &'view self,
+        config: &'view ClockGroupConfig,
         clock: Clock,
         locale: Locale,
-    ) -> IndicatorGroupContent<'_> {
+    ) -> IndicatorGroupContent<'view> {
         let headline_indicator = self
             .wired_local_time_indicator(self.time.indicator(
                 |_| LocalTime::indicator(clock, locale),
                 LOCAL_TIME_GLYPH.into(),
             ))
             .with_headline_glyph(Phosphor::Watch(Weight::Regular).into());
-        let indicator_listing = [
-            self.local_time_listing(&config.local_time, clock, locale),
-            self.local_date_listing(clock, locale),
-        ]
-        .into_iter()
-        .chain(self.zone_time_listings(clock, locale))
-        .collect();
+        let indicator_listing = move || {
+            [
+                self.local_time_listing(&config.local_time, clock, locale),
+                self.local_date_listing(clock, locale),
+            ]
+            .into_iter()
+            .chain(self.zone_time_listings(clock, locale))
+            .collect()
+        };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Clock,
             headline_indicator,

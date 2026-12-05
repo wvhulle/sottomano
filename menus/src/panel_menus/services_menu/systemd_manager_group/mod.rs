@@ -191,16 +191,18 @@ impl SystemdManagerGroup {
         config: &'view Config,
         clock: Clock,
     ) -> IndicatorGroupContent<'view> {
-        let indicator_listing = [
-            self.boot_timeline_listing(config.calendar.locale),
-            slow_jobs_listing(&self.slow_system_jobs, config, clock),
-            slow_jobs_listing(&self.slow_user_jobs, config, clock),
-            failed_units_listing(&self.failed_system, FailedUnitsScope::System, config, clock),
-            failed_units_listing(&self.failed_user, FailedUnitsScope::User, config, clock),
-            self.last_shutdown_listing(config),
-        ]
-        .into_iter()
-        .collect();
+        let indicator_listing = move || {
+            [
+                self.boot_timeline_listing(config.calendar.locale),
+                slow_jobs_listing(&self.slow_system_jobs, config, clock),
+                slow_jobs_listing(&self.slow_user_jobs, config, clock),
+                failed_units_listing(&self.failed_system, FailedUnitsScope::System, config, clock),
+                failed_units_listing(&self.failed_user, FailedUnitsScope::User, config, clock),
+                self.last_shutdown_listing(config),
+            ]
+            .into_iter()
+            .collect()
+        };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::SystemdManager,
             GroupIndicator::glyph_only(

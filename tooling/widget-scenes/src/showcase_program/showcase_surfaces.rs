@@ -10,7 +10,7 @@ use sottomano_menus::{
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::GroupMenuTopic,
-        group_menu_view::{GroupMenuView, InspectionCard},
+        group_menu_view::{InspectionCard, TopicMenuNode},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
     panel_menus::app_launcher_menu::AppLauncherMessage,
@@ -45,11 +45,14 @@ use crate::{
 };
 
 impl ShowcaseState {
-    pub(super) fn group_menu(&self, kind: GroupMenuTopic) -> GroupMenuView<'_> {
-        GroupMenuView::new(
+    pub(super) fn group_menu(&self, kind: GroupMenuTopic) -> TopicMenuNode<'_> {
+        TopicMenuNode::new(
             kind,
             &self.group_menus,
-            self.group.group_contents(&self.config, self.clock),
+            &self.config,
+            self.window_assets(),
+            self.appearance.tooltips,
+            move || self.group.group_contents(&self.config, self.clock),
         )
         .with_handle_badge(self.group.menu_handle_badge())
     }
@@ -60,13 +63,12 @@ impl ShowcaseState {
             | GroupShown::InMenuPresented { menu: kind, .. }
             | GroupShown::PinnedFrom { menu: kind, .. } => self
                 .group_menu(kind)
-                .panel_views(
-                    &self.config,
-                    self.group.position(),
+                .with_handle_expansion(
                     self.hover_card
                         .menu_expansion(&HoverTarget::GroupMenu(kind), SHOWCASE_OUTPUT),
-                    self.clock,
                 )
+                .panel_views(self.group.position(), self.clock)
+                .into_iter()
                 .map(|element| element.map(ShowcaseInteraction::from))
                 .collect(),
             GroupShown::OnPanel => self
@@ -96,6 +98,7 @@ impl ShowcaseState {
                     &self.config,
                     SHOWCASE_OUTPUT,
                     &app_card_view,
+                    orientation.direction,
                 ),
                 &launcher.group.menu_state,
                 |menu_action| GroupEvent::from(AppLauncherMessage::Menu(menu_action)),
@@ -108,18 +111,11 @@ impl ShowcaseState {
                 },
             )
         } else {
-            let group_menu = self.group_menu(kind);
-            let inspected_sections = self
-                .group_menus
-                .inspection
-                .inspected_indicator(kind)
-                .map(|indicator_key| group_menu.indicator_hover_card(indicator_key, self.clock))
-                .unwrap_or_default();
-            group_menu.surfaces(
-                &self.config,
+            self.group_menu(kind).surfaces(
                 &self.appearance.menus,
-                &self.inspection_card(&inspected_sections),
+                self.appearance.tooltips,
                 orientation,
+                self.clock,
             )
         }?
         .map(ShowcaseInteraction::from);

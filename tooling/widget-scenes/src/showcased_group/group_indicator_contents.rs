@@ -29,7 +29,7 @@ impl ShowcasedGroup {
             ShowcasedGroup::LoginSession(group) => group.group_content(),
             ShowcasedGroup::SessionFocus(group) => group.group_content(config, clock),
             ShowcasedGroup::AppearancePresets(presets) => {
-                presets.group.group_content(&presets.appearance)
+                presets.group.group_content(presets.appearance)
             }
             listed_group => return listed_group.listed_group_contents(config, clock),
         };

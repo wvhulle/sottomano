@@ -165,12 +165,14 @@ impl VpnTunnelsGroup {
             ),
             &self.expansion,
             VpnTunnelsInteraction::Expansion,
-            [
-                IndicatorListing::Listed(self.tunnel_rows()),
-                IndicatorListing::Listed(self.vpn_connection_rows()),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    IndicatorListing::Listed(self.tunnel_rows()),
+                    IndicatorListing::Listed(self.vpn_connection_rows()),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 }

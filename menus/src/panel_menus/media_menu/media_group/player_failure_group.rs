@@ -37,8 +37,10 @@ pub(super) fn player_failure_group<'view>(
         read_failure.indicator(unreadable_player_glyph()),
         &session.expansion,
         move |expansion| player_interaction(bus, PlayerInteraction::Expansion(expansion)),
-        IndicatorListing::Listed(Vec::from([
-            read_failure.indicator(unreadable_player_glyph())
-        ])),
+        move || {
+            IndicatorListing::Listed(Vec::from([
+                read_failure.indicator(unreadable_player_glyph())
+            ]))
+        },
     )
 }

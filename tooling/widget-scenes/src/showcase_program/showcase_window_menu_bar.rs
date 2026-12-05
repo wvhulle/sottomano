@@ -49,9 +49,12 @@ impl ShowcaseState {
             self.scene.backdrop.canvas().width,
         );
         let surfaces = configured_nested_menu(
-            menu_bar
-                .group
-                .top_menu_entries(top_menu_id, &self.config, &menu_bar.icon_catalog),
+            menu_bar.group.top_menu_entries(
+                top_menu_id,
+                &self.config,
+                &menu_bar.icon_catalog,
+                orientation.direction,
+            ),
             &menu_bar.group.menu_state,
             WindowMenuBarInteraction::Menu,
             &self.config,

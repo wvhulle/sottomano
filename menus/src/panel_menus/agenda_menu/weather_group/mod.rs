@@ -220,7 +220,7 @@ impl WeatherGroup {
             headline_indicator,
             &self.expansion,
             WeatherInteraction::Expansion,
-            self.weather_listing(config, clock),
+            move || self.weather_listing(config, clock),
         )
     }
 }

@@ -7,14 +7,15 @@ use iced::{
 use super::{
     MenuBuilder, MenuEntry, MenuItem, MenuSubmenu, NestedMenuSurfaces,
     cascading_panels::SideCard,
-    menu_entries::{BesideRow, shared_icon_column, without_redundant_dividers},
+    menu_builder::TrackedRow,
+    menu_entries::{BesideRow, without_redundant_dividers},
     submenu_header::SubmenuContents,
 };
 use crate::{
     drag_reorder::ListEndCorners,
     popovers::{
-        MenuRowContent, NotchedPanelRegions, PublishedRegions,
-        menu_row::{IconColumn, IconSide, SatelliteReach},
+        NotchedPanelRegions, PublishedRegions,
+        menu_row::{RowHoverReaction, SatelliteReach},
     },
     theming::{background_strong_color, background_weak_color},
     transitions::ExpansionState,
@@ -35,7 +36,7 @@ pub(super) enum AccordionLine<'view, SubmenuKey, Message> {
         depth: usize,
     },
     Header {
-        header: MenuRowContent<'view, Message>,
+        header: Element<'view, Message>,
         path: Vec<SubmenuKey>,
         expansion_state: ExpansionState,
         section_divider: SectionDivider,
@@ -68,15 +69,17 @@ where
             .flat_map(|(entry, section_divider)| match entry {
                 MenuEntry::Item(item) => vec![AccordionLine::Item { item, depth }],
                 MenuEntry::Divider => vec![AccordionLine::Divider { depth }],
-                MenuEntry::Submenu(MenuSubmenu {
-                    key,
-                    header,
-                    entries,
-                }) => {
+                MenuEntry::Submenu(submenu) => {
+                    let submenu_contents = SubmenuContents::from(&submenu);
+                    let MenuSubmenu {
+                        key,
+                        header,
+                        entries,
+                        ..
+                    } = submenu;
                     let path: Vec<SubmenuKey> =
                         ancestors.iter().cloned().chain([key.clone()]).collect();
                     let expansion_state = self.submenu_expansion(&key);
-                    let submenu_contents = SubmenuContents::from(entries.as_slice());
                     let shown_lines = match expansion_state {
                         ExpansionState::Expanded => self.accordion_lines(entries, &path),
                         ExpansionState::Collapsed => Vec::new(),
@@ -113,11 +116,6 @@ where
         entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
     ) -> NestedMenuSurfaces<'view, Message> {
         let lines = self.accordion_lines(entries, &[]);
-        let icon_column = shared_icon_column(lines.iter().filter_map(|line| match line {
-            AccordionLine::Item { item, .. } => Some(&item.row.content),
-            AccordionLine::Header { header, .. } => Some(header),
-            AccordionLine::Divider { .. } => None,
-        }));
         let corners = ListEndCorners::new(lines.len(), self.chrome.style.frame_corners());
         let row_offsets: Vec<f32> = lines
             .iter()
@@ -145,7 +143,8 @@ where
                     AccordionLine::Item {
                         item:
                             MenuItem {
-                                mut row,
+                                body,
+                                emphasis,
                                 beside,
                                 wrapping,
                             },
@@ -157,12 +156,17 @@ where
                                 card,
                             };
                         }
-                        row.content =
-                            row.content
-                                .within(icon_column, IconColumn::Omitted, IconSide::Leading);
-                        row.content.indent_levels = depth;
                         section_row(
-                            wrapping.applied(self.tracked_row(row, row_corners, &[], position)),
+                            wrapping.applied(self.tracked_row(
+                                TrackedRow {
+                                    body,
+                                    emphasis,
+                                    leading: self.indent(depth),
+                                    trailing: Vec::new(),
+                                    hover_reaction: RowHoverReaction::Highlights,
+                                },
+                                row_corners,
+                            )),
                             section_backing(depth),
                             row_corners,
                             SectionDivider::Absent,
@@ -170,38 +174,21 @@ where
                         )
                     }
                     AccordionLine::Header {
-                        mut header,
+                        header,
                         path,
                         expansion_state,
                         section_divider,
                         submenu_contents,
-                    } => {
-                        let depth = path.len() - 1;
-                        header = header.within(icon_column, IconColumn::Omitted, IconSide::Leading);
-                        header.indent_levels = depth;
-                        let backing = match expansion_state {
-                            ExpansionState::Expanded => ExpansionState::Expanded,
-                            ExpansionState::Collapsed => section_backing(depth),
-                        };
-                        section_row(
-                            self.tracked_row(
-                                self.header_row(
-                                    header,
-                                    &path,
-                                    expansion_state,
-                                    SatelliteReach::Closed,
-                                    submenu_contents,
-                                ),
-                                row_corners,
-                                &[],
-                                position,
-                            ),
-                            backing,
-                            row_corners,
+                    } => self.accordion_header(
+                        AccordionHeader {
+                            header,
+                            path,
+                            expansion_state,
                             section_divider,
-                            self.chrome.metrics.outline_width_px,
-                        )
-                    }
+                            submenu_contents,
+                        },
+                        row_corners,
+                    ),
                 }
             })
             .collect();
@@ -210,6 +197,61 @@ where
             primary: self.scrolled_list(rows, 0),
             satellites: self.primary_side_card(side_card, scrolled_px),
         }
+    }
+}
+
+pub(super) struct AccordionHeader<'view, SubmenuKey, Message> {
+    header: Element<'view, Message>,
+    path: Vec<SubmenuKey>,
+    expansion_state: ExpansionState,
+    section_divider: SectionDivider,
+    submenu_contents: SubmenuContents,
+}
+
+impl<'view, SubmenuKey: Clone + PartialEq + 'view, Message: Clone + 'view, Publish>
+    MenuBuilder<'view, SubmenuKey, Message, Publish>
+where
+    Publish: Fn(&NotchedPanelRegions) -> PublishedRegions + Clone + 'view,
+{
+    fn accordion_header(
+        &self,
+        accordion_header: AccordionHeader<'view, SubmenuKey, Message>,
+        row_corners: Radius,
+    ) -> Element<'view, Message> {
+        let AccordionHeader {
+            header,
+            path,
+            expansion_state,
+            section_divider,
+            submenu_contents,
+        } = accordion_header;
+        let depth = path.len() - 1;
+        let backing = match expansion_state {
+            ExpansionState::Expanded => ExpansionState::Expanded,
+            ExpansionState::Collapsed => section_backing(depth),
+        };
+        let header_line = self.header_row(
+            header,
+            &path,
+            expansion_state,
+            SatelliteReach::Closed,
+            submenu_contents,
+        );
+        let indented_header = TrackedRow {
+            leading: self
+                .indent(depth)
+                .into_iter()
+                .chain(header_line.leading)
+                .collect(),
+            ..header_line
+        };
+        section_row(
+            self.tracked_row(indented_header, row_corners),
+            backing,
+            row_corners,
+            section_divider,
+            self.chrome.metrics.outline_width_px,
+        )
     }
 }
 

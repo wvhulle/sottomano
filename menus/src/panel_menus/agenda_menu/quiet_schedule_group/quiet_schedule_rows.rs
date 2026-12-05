@@ -61,12 +61,14 @@ impl QuietScheduleGroup {
             ),
             &self.expansion,
             QuietScheduleMessage::Expansion,
-            IndicatorListing::Listed(Vec::from([
-                self.follow_schedule_row(),
-                self.quiet_slider_row(config, QuietSlider::Start),
-                self.quiet_slider_row(config, QuietSlider::End),
-                self.quiet_slider_row(config, QuietSlider::ScreenOff),
-            ])),
+            move || {
+                IndicatorListing::Listed(Vec::from([
+                    self.follow_schedule_row(),
+                    self.quiet_slider_row(config, QuietSlider::Start),
+                    self.quiet_slider_row(config, QuietSlider::End),
+                    self.quiet_slider_row(config, QuietSlider::ScreenOff),
+                ]))
+            },
         )
     }
 

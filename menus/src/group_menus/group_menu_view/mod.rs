@@ -1,17 +1,21 @@
 use std::iter::once;
 
-use chrono::Locale;
 use corredo::{
-    engagement::Engagement, panel_button::panel_button, popovers::NestedMenuAction,
+    engagement::Engagement,
+    panel_button::panel_button,
+    popovers::{MenuRow, MenuRowContent, NestedMenuAction},
     transitions::ExpansionState,
 };
-use iced::{Alignment, Element, widget::row};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Space, row},
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
-        CardHeader, HoverTarget, IndicatorKey, PanelPinOrigin, PopupMessage,
+        CardHeader, HoverTarget, IndicatorKey, PopupMessage,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},
         hover_card_content::HoverCardContent,
         hoverable,
@@ -19,34 +23,48 @@ use sottomano_surfaces::{
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     indicator_group_identity::IndicatorGroupIdentity,
     shell_theme::{
-        engaged_looks::{image_opacity, status_glyph},
+        engaged_looks::{glyph_looks, image_opacity, status_glyph},
+        menu_row_metrics::menu_metrics,
         shell_layer_appearance::LayerAppearance,
         status_look::StatusLook,
     },
 };
-use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
+use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, RowHoverCard},
-        indicator_group_content::{GroupEvent, GroupToastRequests, IndicatorGroupContent},
+        indicator_group_content::{GroupEvent, GroupNode, IndicatorGroupContent},
         indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{
+            NodeAlerts, NodeKey, NodePlacement, PanelNode, live_alerts, row_node::RowNode,
+        },
     },
     group_menus::group_menu_state::{
-        AlertPromotion, GroupMenuMessage, GroupMenuPin, GroupMenuState, GroupMenuTopic,
-        OpenGroupMenu,
+        GroupMenuMessage, GroupMenuState, GroupMenuTopic, OpenGroupMenu, PanelItems,
     },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 const BADGE_SCALE: f32 = 0.6;
 
 mod group_menu_cascade;
 
-pub struct GroupMenuView<'view> {
-    group_menus: &'view GroupMenuState,
-    messenger: GroupMenuMessenger,
-    groups: Vec<IndicatorGroupContent<'view>>,
+type GroupsBuilder<'model> = Box<dyn Fn() -> Vec<IndicatorGroupContent<'model>> + 'model>;
+type HandleAlerts<'model> = Box<dyn Fn(Clock) -> NodeAlerts + 'model>;
+type HandleSources<'model> = Box<dyn Fn() -> Subscription<PanelMenusMessage> + 'model>;
+
+pub struct TopicMenuNode<'model> {
+    topic: GroupMenuTopic,
+    group_menus: &'model GroupMenuState,
+    config: &'model Config,
+    assets: WindowAssets<'model>,
+    card_appearance: LayerAppearance,
+    groups: GroupsBuilder<'model>,
     handle_badge: MenuHandleBadge,
+    handle_alerts: HandleAlerts<'model>,
+    handle_sources: HandleSources<'model>,
+    handle_expansion: ExpansionState,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -93,116 +111,156 @@ impl GroupMenuMessenger {
         let menu = self.topic;
         move |action| menu_event(GroupMenuMessage::Menu { menu, action })
     }
-
-    pub(crate) fn inspect_row(&self, indicator: IndicatorKey) -> GroupEvent {
-        menu_event(GroupMenuMessage::InspectRow {
-            menu: self.topic,
-            indicator,
-        })
-    }
 }
 
-impl<'view> GroupMenuView<'view> {
+impl<'model> TopicMenuNode<'model> {
+    #[must_use]
     pub fn new(
         topic: GroupMenuTopic,
-        group_menus: &'view GroupMenuState,
-        groups: impl IntoIterator<Item = IndicatorGroupContent<'view>>,
+        group_menus: &'model GroupMenuState,
+        config: &'model Config,
+        assets: WindowAssets<'model>,
+        card_appearance: LayerAppearance,
+        groups: impl Fn() -> Vec<IndicatorGroupContent<'model>> + 'model,
     ) -> Self {
         Self {
+            topic,
             group_menus,
-            messenger: GroupMenuMessenger { topic },
-            groups: groups.into_iter().collect(),
+            config,
+            assets,
+            card_appearance,
+            groups: Box::new(groups),
             handle_badge: MenuHandleBadge::Unbadged,
+            handle_alerts: Box::new(|_| NodeAlerts::default()),
+            handle_sources: Box::new(Subscription::none),
+            handle_expansion: ExpansionState::Collapsed,
         }
     }
 
     #[must_use]
-    pub fn with_handle_badge(mut self, handle_badge: MenuHandleBadge) -> Self {
-        self.handle_badge = handle_badge;
-        self
+    pub fn with_handle_badge(self, handle_badge: MenuHandleBadge) -> Self {
+        Self {
+            handle_badge,
+            ..self
+        }
     }
 
     #[must_use]
-    pub fn indicator(&self, indicator_key: &IndicatorKey) -> Option<&GroupIndicator<'view>> {
-        self.groups
-            .iter()
-            .find_map(|group| group.indicator(indicator_key))
+    pub fn with_handle_alerts(self, handle_alerts: impl Fn(Clock) -> NodeAlerts + 'model) -> Self {
+        Self {
+            handle_alerts: Box::new(handle_alerts),
+            ..self
+        }
     }
 
     #[must_use]
-    pub fn hovered_indicator(&self, target: &HoverTarget) -> Option<&GroupIndicator<'view>> {
-        self.groups
-            .iter()
-            .find_map(|group| group.hovered_indicator(target))
+    pub fn with_handle_sources(
+        self,
+        handle_sources: impl Fn() -> Subscription<PanelMenusMessage> + 'model,
+    ) -> Self {
+        Self {
+            handle_sources: Box::new(handle_sources),
+            ..self
+        }
     }
 
     #[must_use]
-    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<RowHoverCard> {
-        self.groups
-            .iter()
-            .find_map(|group| group.hover_card(target, clock))
-    }
-
-    #[must_use]
-    pub fn indicator_hover_card(&self, indicator_key: &IndicatorKey, clock: Clock) -> Vec<Section> {
-        self.indicator(indicator_key)
-            .map(|indicator| indicator.card_with_actions(clock))
-            .unwrap_or_default()
-    }
-
-    #[must_use]
-    pub fn open_group_menu(&self) -> OpenGroupMenu {
-        OpenGroupMenu {
-            topic: self.messenger.topic,
-            families: self
-                .groups
-                .iter()
-                .map(|group| group.group_identity.family)
-                .collect(),
+    pub fn with_handle_expansion(self, handle_expansion: ExpansionState) -> Self {
+        Self {
+            handle_expansion,
+            ..self
         }
     }
 
     #[must_use]
     pub fn topic(&self) -> GroupMenuTopic {
-        self.messenger.topic
+        self.topic
+    }
+
+    fn messenger(&self) -> GroupMenuMessenger {
+        GroupMenuMessenger { topic: self.topic }
     }
 
     #[must_use]
-    pub fn toast_requests(&self, locale: Locale, clock: Clock) -> GroupToastRequests {
-        self.groups
-            .iter()
-            .map(|member| member.toast_requests(locale, clock))
-            .collect()
+    pub fn open_group_menu(&self) -> OpenGroupMenu {
+        OpenGroupMenu {
+            topic: self.topic,
+            families: self
+                .children()
+                .iter()
+                .map(|group| group.identity().family)
+                .collect(),
+        }
     }
 
-    pub fn panel_raises(&self, promotion_severity: Severity) -> impl Iterator<Item = GroupMenuPin> {
-        self.groups
-            .iter()
-            .flat_map(move |member| member.panel_raises(promotion_severity))
-    }
-
-    fn handle_view(
+    pub fn with_hovered_indicator<Read>(
         &self,
-        config: &'view Config,
-        panel_position: Position,
-        menu_expansion: ExpansionState,
-    ) -> Element<'view, GroupEvent> {
-        let highest_alert_severity = self
-            .groups
+        target: &HoverTarget,
+        read: impl FnOnce(&GroupIndicator<'model>) -> Read,
+    ) -> Option<Read> {
+        self.children()
+            .into_iter()
+            .find(|group| match target.headline_group() {
+                Some(group_identity) => group.identity() == group_identity,
+                None => target
+                    .indicator_key()
+                    .is_some_and(|indicator_key| indicator_key.group == *group.identity()),
+            })?
+            .with_hovered_indicator(target, read)
+    }
+
+    #[must_use]
+    pub fn hovered_row(&self, target: &HoverTarget) -> Option<RowNode<'model>> {
+        self.children()
             .iter()
-            .map(|group| group.listing.highest_alert_severity())
-            .fold(Severity::Normal, Ord::max);
-        let icon_size = config.theme.font.icon_size_px;
-        let topic = self.messenger.topic;
-        let handle_badge = &self.handle_badge;
-        let handle_look = |engagement: Engagement| -> Element<'view, GroupEvent> {
+            .find_map(|group| group.hovered_row(target))
+    }
+
+    #[must_use]
+    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<RowHoverCard> {
+        self.children()
+            .iter()
+            .find_map(|group| group.hover_card(target, clock))
+    }
+
+    #[must_use]
+    pub fn inspected_card_sections(
+        &self,
+        indicator_key: &IndicatorKey,
+        clock: Clock,
+    ) -> Vec<Section> {
+        self.hovered_row(&HoverTarget::Indicator(indicator_key.clone()))
+            .map(|row| row.indicator().card_with_actions(clock))
+            .unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn pinned_groups(&self) -> Vec<GroupNode<'model>> {
+        match self.group_menus.panel_items_in(self.topic) {
+            PanelItems::Present => self
+                .children()
+                .into_iter()
+                .filter(|group| {
+                    self.group_menus.panel_items_of(group.identity()) == PanelItems::Present
+                })
+                .collect(),
+            PanelItems::Absent => Vec::new(),
+        }
+    }
+
+    fn handle_view(self, panel_position: Position, clock: Clock) -> Element<'model, GroupEvent> {
+        let highest_alert_severity = live_alerts(&self, self.group_menus, clock).severity;
+        let icon_size = self.config.theme.font.icon_size_px;
+        let topic = self.topic;
+        let handle_badge = self.handle_badge;
+        let handle_look = move |engagement: Engagement| -> Element<'model, GroupEvent> {
             let state = StatusLook {
                 severity: highest_alert_severity,
                 ..StatusLook::default()
             }
             .engaged_as(engagement);
             let topic_glyph = status_glyph(IconGlyph::from(topic.glyph()), state, icon_size);
-            match handle_badge {
+            match &handle_badge {
                 MenuHandleBadge::Unbadged => topic_glyph,
                 MenuHandleBadge::ImageBadged(badge_image) => row![
                     topic_glyph,
@@ -226,7 +284,7 @@ impl<'view> GroupMenuView<'view> {
         hoverable(
             self.group_menus.presentation.open_trigger,
             panel_button(handle_look, panel_edge(panel_position))
-                .opened(menu_expansion)
+                .opened(self.handle_expansion)
                 .into(),
             HoverTarget::GroupMenu(topic),
             GroupEvent::from,
@@ -235,26 +293,61 @@ impl<'view> GroupMenuView<'view> {
 
     pub fn panel_views(
         self,
-        config: &'view Config,
         panel_position: Position,
-        menu_expansion: ExpansionState,
         clock: Clock,
-    ) -> impl Iterator<Item = Element<'view, GroupEvent>> + 'view {
-        let handle_slot = self.handle_view(config, panel_position, menu_expansion);
-        let topic = self.messenger.topic;
-        let group_menus = self.group_menus;
-        once(handle_slot).chain(self.groups.into_iter().flat_map(move |member| {
-            let group_entry = GroupMenuPin::Group(member.group_identity.clone());
-            if let PanelPinOrigin::Pinned(_) =
-                group_menus.panel_pin(topic, group_entry, AlertPromotion::Unpromoted)
-            {
-                return vec![
-                    member
-                        .pinned_from(topic)
-                        .view_events(config, panel_position, clock),
-                ];
+    ) -> Vec<Element<'model, GroupEvent>> {
+        let pinned_groups = self.pinned_groups();
+        let pinned_views = pinned_groups
+            .into_iter()
+            .map(|group| group.view(NodePlacement::OnPanel(panel_position), clock));
+        let handle = self.handle_view(panel_position, clock);
+        once(handle).chain(pinned_views).collect()
+    }
+}
+
+impl<'model> PanelNode<'model> for TopicMenuNode<'model> {
+    type Child = GroupNode<'model>;
+
+    fn key(&self) -> NodeKey {
+        NodeKey::Menu(self.topic)
+    }
+
+    fn sources(&self) -> Subscription<PanelMenusMessage> {
+        (self.handle_sources)()
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        (self.handle_alerts)(clock)
+    }
+
+    fn children(&self) -> Vec<GroupNode<'model>> {
+        (self.groups)()
+            .into_iter()
+            .map(|content| {
+                GroupNode::new(
+                    content,
+                    self.topic,
+                    self.config,
+                    self.group_menus,
+                    self.assets,
+                    self.card_appearance,
+                )
+            })
+            .collect()
+    }
+
+    fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {
+        match placement {
+            NodePlacement::OnPanel(panel_position) => self.handle_view(panel_position, clock),
+            NodePlacement::InMenu(row_layout) => {
+                MenuRow::new(MenuRowContent::new(self.topic.title()).icon(glyph_looks(
+                    self.topic.glyph().into(),
+                    StatusLook::default(),
+                    self.config.theme.font.icon_size_px,
+                )))
+                .view(row_layout, menu_metrics(self.config))
             }
-            member.panel_indicator_views(group_menus, topic, config, panel_position, clock)
-        }))
+            NodePlacement::Card => Space::new().into(),
+        }
     }
 }

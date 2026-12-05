@@ -200,7 +200,7 @@ impl WaydroidContainerGroup {
             .with_status_look(self.shown_status_look()),
             &self.expansion,
             WaydroidContainerInteraction::Expansion,
-            self.indicator_listing(),
+            move || self.indicator_listing(),
         )
     }
 

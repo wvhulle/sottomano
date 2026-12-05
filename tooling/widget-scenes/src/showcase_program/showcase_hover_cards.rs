@@ -106,6 +106,15 @@ impl ShowcaseState {
         self.schedule_hover_replies(target);
     }
 
+    pub(super) fn track_open_menu(&mut self) {
+        let open_menu = match self.hover_card.menu.target() {
+            Some(HoverTarget::GroupMenu(topic)) => Some(self.group_menu(*topic).open_group_menu()),
+            _ => None,
+        };
+        let now = self.clock.instant;
+        self.group_menus.track_open_menu(open_menu, now);
+    }
+
     pub(super) fn close_held_open_menu(&mut self) {
         let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
         self.dismiss_menu();

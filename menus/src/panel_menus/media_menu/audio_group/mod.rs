@@ -243,15 +243,17 @@ impl AudioGroup {
             .state
             .get()
             .and_then(|state| resolved_levels(&state.sink));
-        let indicator_listing = self.state.indicator_listing(
-            |state| {
-                self.output_volume_rows(config, state)
-                    .into_iter()
-                    .chain(self.input_volume_rows(config, state))
-                    .collect()
-            },
-            AUDIO_STATE_GLYPH.into(),
-        );
+        let indicator_listing = move || {
+            self.state.indicator_listing(
+                |state| {
+                    self.output_volume_rows(config, state)
+                        .into_iter()
+                        .chain(self.input_volume_rows(config, state))
+                        .collect()
+                },
+                AUDIO_STATE_GLYPH.into(),
+            )
+        };
         let audio_content = |headline_indicator| {
             IndicatorGroupContent::expandable(
                 IndicatorGroupFamily::Audio,

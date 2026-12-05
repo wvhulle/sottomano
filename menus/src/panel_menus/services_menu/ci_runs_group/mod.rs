@@ -217,16 +217,24 @@ impl CiRunsGroup {
             .iter()
             .map(|watched| watched.runner.tasks.len())
             .sum();
-        let mut rows = Vec::new();
-        for watched in watched_runners {
-            let reference = CiRunnerReference::from(&watched);
-            if let Some(failure_indicator) = CiRunnerFailureIndicator::failing_runner(watched) {
-                rows.push(self.runner_failure_row(failure_indicator, reference.clone()));
-            }
-            rows.extend(watched.runner.tasks.iter().map(|task| {
-                self.ci_task_row(watched.kind, task, reference.clone(), clock, locale)
-            }));
-        }
+        let rows = move || {
+            self.watched_runners()
+                .into_iter()
+                .flat_map(|watched| {
+                    let reference = CiRunnerReference::from(&watched);
+                    let kind = watched.kind;
+                    let tasks = watched.runner.tasks.iter();
+                    let failure_row = CiRunnerFailureIndicator::failing_runner(watched).map(
+                        |failure_indicator| {
+                            self.runner_failure_row(failure_indicator, reference.clone())
+                        },
+                    );
+                    failure_row.into_iter().chain(tasks.map(move |task| {
+                        self.ci_task_row(kind, task, reference.clone(), clock, locale)
+                    }))
+                })
+                .collect()
+        };
         IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::sole(IndicatorGroupFamily::CiRuns),
             IndicatorGroupTitle::Named(ci_runs_title(total_runs).into()),
@@ -236,7 +244,7 @@ impl CiRunsGroup {
             ),
             &self.expansion,
             CiRunsInteraction::Expansion,
-            IndicatorListing::Listed(rows),
+            move || IndicatorListing::Listed(rows()),
         )
     }
 }

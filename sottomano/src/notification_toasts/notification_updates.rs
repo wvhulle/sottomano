@@ -3,10 +3,11 @@ use std::collections::HashMap;
 use iced::{Task, window::Id};
 use sottomano_menus::{
     group_indicators::{
-        group_notices::ShellNotice, indicator_group_content::GroupToastRequests,
+        group_notices::ShellNotice,
         indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{NodeAlerts, live_alerts},
     },
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin},
+    group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
     hover_cards::PopupMessage,
@@ -14,7 +15,6 @@ use sottomano_surfaces::{
 };
 
 use crate::{
-    desktop_panels::composed_menu_topics,
     desktop_shell::DesktopShell,
     shell_message::{Message, ShellInteraction},
 };
@@ -51,30 +51,13 @@ fn menu_rescan_need(menu_message: &GroupMenuMessage) -> AlertRescanNeed {
     }
 }
 
-pub(crate) struct GroupAlertScan {
-    pub toast_requests: GroupToastRequests,
-    pub panel_raises: Vec<GroupMenuPin>,
-}
-
 impl DesktopShell {
-    pub(crate) fn scan_group_alerts(&self) -> GroupAlertScan {
-        let locale = self.config.calendar.locale;
-        let group_menus: Vec<_> = composed_menu_topics()
-            .map(|topic| self.topic_group_menu(topic))
-            .collect();
-        let toast_requests = group_menus
-            .iter()
-            .map(|group_menu| group_menu.toast_requests(locale, self.clock))
-            .collect();
-        let promotion_severity = self.config.group_menus.alert_promotion_severity;
-        let panel_raises = group_menus
-            .iter()
-            .flat_map(|group_menu| group_menu.panel_raises(promotion_severity))
-            .collect();
-        GroupAlertScan {
-            toast_requests,
-            panel_raises,
-        }
+    pub(crate) fn scan_group_alerts(&self) -> NodeAlerts {
+        live_alerts(
+            &self.panel_root_node(),
+            &self.panel_contents.group_menus,
+            self.clock,
+        )
     }
 
     pub(crate) fn show_shell_notices(&mut self, notices: Vec<ShellNotice>) -> Task<Message> {

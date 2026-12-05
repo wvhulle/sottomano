@@ -30,29 +30,41 @@ use crate::group_indicators::group_indicator::GroupIndicator;
 
 impl<'view> IndicatorGroupContent<'view> {
     #[must_use]
-    pub fn view_events(
+    pub fn panel_view(
         self,
         config: &'view Config,
         panel_position: Position,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
-        let content = self.alerts_shown();
-        if let IndicatorListing::Listed(listed_indicators) = &content.listing
+        let listing = self.listing();
+        self.view_events(listing, config, panel_position, clock)
+    }
+
+    #[must_use]
+    pub fn view_events(
+        self,
+        listing: IndicatorListing<'view>,
+        config: &'view Config,
+        panel_position: Position,
+        clock: Clock,
+    ) -> Element<'view, GroupEvent> {
+        if let IndicatorListing::Listed(listed_indicators) = &listing
             && listed_indicators.is_empty()
         {
-            return content.nothing_listed_handle(config, panel_position);
+            return self.nothing_listed_handle(config, panel_position);
         }
+        let group_alert_severity = listing.highest_alert_severity();
+        let listing = listing.map_indicators(GroupIndicator::alert_raised);
         let IndicatorGroupContent {
             group_identity,
-            group_title: _,
             expansion,
             on_expansion,
             headline_indicator,
             scroll_forwarding,
-            listing,
             panel_pin,
             ..
-        } = content;
+        } = self;
+        let headline_indicator = headline_indicator.raised_to(group_alert_severity);
         let handle_target = handle_hover_target(panel_pin, &group_identity);
         let expansion_event = move |message| GroupEvent::Interaction(on_expansion(message));
         let toggle = expansion_event(IndicatorGroupExpansionMessage::Toggle);

@@ -129,22 +129,25 @@ impl SidebarSettingsGroup {
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
-        workspace_switcher: &WorkspaceSwitcher,
+        workspace_switcher: &'view WorkspaceSwitcher,
     ) -> IndicatorGroupContent<'view> {
-        let mut rows = vec![GroupIndicator::toggle(
-            workspaces_sidebar_toggle(workspace_switcher.placement),
-            SidebarSettingsMessage::ToggleWorkspacesPlacement,
-        )];
-        if workspace_switcher.placement == WorkspacesPlacement::Sidebar {
-            rows.extend(
-                self.layer
-                    .indicators(config, SidebarSettingsMessage::Appearance),
-            );
-        }
-        rows.push(GroupIndicator::toggle(
-            auto_collapse_workspaces_toggle(workspace_switcher.empty_workspace_folding.mode),
-            SidebarSettingsMessage::ToggleEmptyWorkspaces,
-        ));
+        let rows = move || {
+            let mut rows = vec![GroupIndicator::toggle(
+                workspaces_sidebar_toggle(workspace_switcher.placement),
+                SidebarSettingsMessage::ToggleWorkspacesPlacement,
+            )];
+            if workspace_switcher.placement == WorkspacesPlacement::Sidebar {
+                rows.extend(
+                    self.layer
+                        .indicators(config, SidebarSettingsMessage::Appearance),
+                );
+            }
+            rows.push(GroupIndicator::toggle(
+                auto_collapse_workspaces_toggle(workspace_switcher.empty_workspace_folding.mode),
+                SidebarSettingsMessage::ToggleEmptyWorkspaces,
+            ));
+            rows
+        };
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::SidebarSettings,
             GroupIndicator::glyph_only(
@@ -153,7 +156,7 @@ impl SidebarSettingsGroup {
             ),
             &self.expansion,
             SidebarSettingsMessage::Expansion,
-            IndicatorListing::Listed(rows),
+            move || IndicatorListing::Listed(rows()),
         )
     }
 }

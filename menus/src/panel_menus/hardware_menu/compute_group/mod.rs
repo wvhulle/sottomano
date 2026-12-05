@@ -251,17 +251,19 @@ impl ComputeGroup {
             self.cpu_load_headline(),
             &self.expansion,
             ComputeInteraction::Expansion,
-            [
-                self.cpu_load_listing(),
-                self.cpu_clock_listing(),
-                self.cpu_clock_limits_listing(),
-                self.cpu_temperature_listing(clock, locale),
-                self.cpu_power_draw_listing(),
-                self.cpu_model_listing(),
-                self.x3d_cache_preference_listing(),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    self.cpu_load_listing(),
+                    self.cpu_clock_listing(),
+                    self.cpu_clock_limits_listing(),
+                    self.cpu_temperature_listing(clock, locale),
+                    self.cpu_power_draw_listing(),
+                    self.cpu_model_listing(),
+                    self.x3d_cache_preference_listing(),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 

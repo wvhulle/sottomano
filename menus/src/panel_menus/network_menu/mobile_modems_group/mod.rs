@@ -119,12 +119,13 @@ impl MobileModemsGroup {
         let headline_indicator = self
             .modem_signal_row(modem)
             .with_headline_glyph(Phosphor::SimCard(Weight::Regular).into());
-        let rows = self
-            .modem_connection_rows(modem)
-            .into_iter()
-            .chain(self.modem_address_rows(modem))
-            .chain(self.modem_data_rows(modem))
-            .chain(iter::once(self.all_radios_row()));
+        let rows = move || {
+            self.modem_connection_rows(modem)
+                .into_iter()
+                .chain(self.modem_address_rows(modem))
+                .chain(self.modem_data_rows(modem))
+                .chain(iter::once(self.all_radios_row()))
+        };
         let expanded_modem_path = modem_path();
         Some(IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(IndicatorGroupFamily::MobileModems, modem_path()),
@@ -135,11 +136,13 @@ impl MobileModemsGroup {
                 modem_path: expanded_modem_path.clone(),
                 expansion,
             },
-            IndicatorListing::Listed(
-                iter::once(self.modem_signal_row(modem))
-                    .chain(rows)
-                    .collect(),
-            ),
+            move || {
+                IndicatorListing::Listed(
+                    iter::once(self.modem_signal_row(modem))
+                        .chain(rows())
+                        .collect(),
+                )
+            },
         ))
     }
 

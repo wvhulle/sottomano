@@ -69,15 +69,17 @@ impl GpuGroup {
                     headline_indicator,
                     &device.expansion,
                     move |expansion| GpuInteraction::Expansion(expanded_bus.clone(), expansion),
-                    [
-                        self.gpu_load_listing(bus, device),
-                        self.gpu_clock_listing(bus, device),
-                        self.gpu_memory_listing(bus, device),
-                        Self::gpu_temperature_listing(bus, device),
-                        Self::gpu_power_listing(bus, device),
-                    ]
-                    .into_iter()
-                    .collect(),
+                    move || {
+                        [
+                            self.gpu_load_listing(bus, device),
+                            self.gpu_clock_listing(bus, device),
+                            self.gpu_memory_listing(bus, device),
+                            Self::gpu_temperature_listing(bus, device),
+                            Self::gpu_power_listing(bus, device),
+                        ]
+                        .into_iter()
+                        .collect()
+                    },
                 )
             })
     }

@@ -139,12 +139,12 @@ impl CaldavGroup {
     }
 
     #[must_use]
-    pub fn group_content(
-        &self,
-        config: &CaldavAccountConfig,
+    pub fn group_content<'view>(
+        &'view self,
+        config: &'view CaldavAccountConfig,
         clock: Clock,
         locale: Locale,
-    ) -> IndicatorGroupContent<'_> {
+    ) -> IndicatorGroupContent<'view> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Caldav,
             GroupIndicator::glyph_only(
@@ -153,12 +153,14 @@ impl CaldavGroup {
             ),
             &self.expansion,
             |expansion| IndicatorGroupInteraction::from(AgendaMenuInteraction::Caldav(expansion)),
-            [
-                self.upcoming_events_listing(config, clock, locale),
-                self.open_tasks_listing(config, clock),
-            ]
-            .into_iter()
-            .collect(),
+            move || {
+                [
+                    self.upcoming_events_listing(config, clock, locale),
+                    self.open_tasks_listing(config, clock),
+                ]
+                .into_iter()
+                .collect()
+            },
         )
     }
 }

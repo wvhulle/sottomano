@@ -72,8 +72,11 @@ impl GamepadGroup {
     }
 
     pub(super) fn controller_discovery_group(&self) -> Option<IndicatorGroupContent<'_>> {
-        let listed_failure = self.controller_discovery_failure_indicator()?.indicator();
-        let group_title = IndicatorGroupTitle::Named(listed_failure.indicator_name());
+        let group_title = IndicatorGroupTitle::Named(
+            self.controller_discovery_failure_indicator()?
+                .indicator()
+                .indicator_name(),
+        );
         let headline_indicator = self
             .controller_discovery_failure_indicator()?
             .indicator()
@@ -87,7 +90,14 @@ impl GamepadGroup {
             headline_indicator,
             &self.controller_discovery_expansion,
             GamepadInteraction::ControllerDiscoveryExpansion,
-            IndicatorListing::Listed(Vec::from([listed_failure])),
+            move || {
+                IndicatorListing::Listed(
+                    self.controller_discovery_failure_indicator()
+                        .map(ControllerDiscoveryFailureIndicator::indicator)
+                        .into_iter()
+                        .collect(),
+                )
+            },
         ))
     }
 }

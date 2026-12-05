@@ -68,11 +68,13 @@ impl NotificationGroup {
             headline_indicator,
             &self.expansion,
             NotificationGroupMessage::Expansion,
-            IndicatorListing::Listed(Vec::from([
-                status.indicator(),
-                Self::do_not_disturb_row(status.quiet_phase, quiet_schedule),
-                alert_sound_row(alert_sound),
-            ])),
+            move || {
+                IndicatorListing::Listed(Vec::from([
+                    status.indicator(),
+                    Self::do_not_disturb_row(status.quiet_phase, quiet_schedule),
+                    alert_sound_row(alert_sound),
+                ]))
+            },
         )
     }
 }

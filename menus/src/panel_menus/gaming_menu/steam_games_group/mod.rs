@@ -88,12 +88,14 @@ struct LibraryEntry<'library> {
     folder_usage: &'library SteamLibraryFolderUsage,
 }
 
+#[derive(Clone, Copy)]
 struct InstalledGame<'library> {
     installed_app: &'library InstalledSteamApp,
     folder_usage: &'library SteamLibraryFolderUsage,
     library_share: Ratio,
 }
 
+#[derive(Clone, Copy)]
 enum GameActivity<'library> {
     Installed(InstalledGame<'library>),
     Running {
@@ -294,47 +296,56 @@ impl SteamGamesGroup {
         activities
     }
 
+    fn game_rows<'library>(
+        &'library self,
+        activity: GameActivity<'library>,
+        locale: Locale,
+    ) -> Vec<GroupIndicator<'library>> {
+        let app_id = activity.installed_game().installed_app.app_id;
+        let shared_rows = [
+            protondb_rating_indicator(app_id, &self.compatibility_summaries),
+            controller_config_indicator(app_id),
+            store_page_indicator(app_id),
+        ];
+        match activity {
+            GameActivity::Running {
+                installed_game,
+                running_game,
+            } => [
+                running_game_indicator(running_game),
+                game_processes_indicator(running_game),
+                install_size_indicator(&installed_game, locale),
+            ]
+            .into_iter()
+            .chain(shared_rows)
+            .collect(),
+            GameActivity::Installed(installed_game) => [
+                install_size_indicator(&installed_game, locale),
+                launch_indicator(app_id),
+            ]
+            .into_iter()
+            .chain(shared_rows)
+            .collect(),
+        }
+    }
+
     fn game_group<'library>(
         &'library self,
-        activity: &GameActivity<'library>,
+        activity: GameActivity<'library>,
         locale: Locale,
         game_icon: IndicatorIcon,
     ) -> Option<IndicatorGroupContent<'library>> {
         let installed_app = activity.installed_game().installed_app;
         let app_id = installed_app.app_id;
         let expansion = self.game_expansions.expansions.get(&app_id.number)?;
-        let shared_rows = [
-            protondb_rating_indicator(app_id, &self.compatibility_summaries),
-            controller_config_indicator(app_id),
-            store_page_indicator(app_id),
-        ];
-        let (headline_indicator, rows): (GroupIndicator<'library>, Vec<GroupIndicator<'library>>) =
-            match activity {
-                GameActivity::Running {
-                    installed_game,
-                    running_game,
-                } => (
-                    running_game_indicator(running_game).with_icon(game_icon),
-                    [
-                        running_game_indicator(running_game),
-                        game_processes_indicator(running_game),
-                        install_size_indicator(installed_game, locale),
-                    ]
-                    .into_iter()
-                    .chain(shared_rows)
-                    .collect(),
-                ),
-                GameActivity::Installed(installed_game) => (
-                    install_size_indicator(installed_game, locale).with_icon(game_icon),
-                    [
-                        install_size_indicator(installed_game, locale),
-                        launch_indicator(app_id),
-                    ]
-                    .into_iter()
-                    .chain(shared_rows)
-                    .collect(),
-                ),
-            };
+        let headline_indicator = match activity {
+            GameActivity::Running { running_game, .. } => {
+                running_game_indicator(running_game).with_icon(game_icon)
+            }
+            GameActivity::Installed(installed_game) => {
+                install_size_indicator(&installed_game, locale).with_icon(game_icon)
+            }
+        };
         Some(IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
                 IndicatorGroupFamily::SteamGame,
@@ -347,7 +358,7 @@ impl SteamGamesGroup {
                 app_number: app_id.number,
                 expansion,
             },
-            IndicatorListing::Listed(rows),
+            move || IndicatorListing::Listed(self.game_rows(activity, locale)),
         ))
     }
 
@@ -365,7 +376,7 @@ impl SteamGamesGroup {
             .filter_map(|activity| {
                 let game_icon =
                     steam_game_icon(icon_catalog, activity.installed_game().installed_app.app_id);
-                self.game_group(&activity, locale, game_icon)
+                self.game_group(activity, locale, game_icon)
             })
             .chain(tools_group(
                 entries_in_role(library_usage, SteamLibraryRole::Tooling),

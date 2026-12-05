@@ -44,7 +44,6 @@ impl GroupMenuInspection {
         self.showing(menu);
         match &action {
             NestedMenuAction::Scrolled { .. } => self.row = RowInspection::Nothing,
-            NestedMenuAction::Hovered(_) | NestedMenuAction::Unhovered(_) => {}
             NestedMenuAction::Opened(open_submenus) => {
                 if open_submenus.as_slice() != self.submenus.open_submenus {
                     self.row = RowInspection::Nothing;

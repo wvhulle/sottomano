@@ -1,10 +1,13 @@
-use sottomano_surfaces::shell_theme::{engaged_looks::glyph_looks, status_look::StatusLook};
+use sottomano_surfaces::shell_theme::{
+    engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
+};
 pub mod inline_top_menus;
 pub mod menu_bar_switch;
 pub mod top_menu_glyphs;
 
 use corredo::popovers::{
-    MenuEntry, MenuRowContent, MenuSubmenu, NestedMenuAction, NestedMenuState,
+    CascadeDirection, IconColumn, MenuEntry, MenuRow, MenuRowContent, MenuRowLayout, MenuSubmenu,
+    NestedMenuAction, NestedMenuState, PanelSubmenus,
 };
 use iced::{
     Subscription, Task,
@@ -366,6 +369,7 @@ impl WindowMenuBar {
         &self,
         config: &Config,
         icon_catalog: &IconCatalog,
+        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'static, i32, WindowMenuBarInteraction>> {
         if self.window_menu_bar_use == WindowMenuBarUse::Disabled {
             return Vec::new();
@@ -377,12 +381,23 @@ impl WindowMenuBar {
                 let MenuLabel::Labelled(top_menu_label) = top_menu.label.clone() else {
                     return None;
                 };
-                let header = MenuRowContent::new(top_menu_label.clone()).icon(glyph_looks(
-                    top_menu_glyph(&top_menu_label).into(),
-                    StatusLook::default(),
-                    icon_size_px,
-                ));
-                let child_entries = self.top_menu_children(top_menu, config, icon_catalog);
+                let header = MenuRow::new(MenuRowContent::new(top_menu_label.clone()).icon(
+                    glyph_looks(
+                        top_menu_glyph(&top_menu_label).into(),
+                        StatusLook::default(),
+                        icon_size_px,
+                    ),
+                ))
+                .view(
+                    MenuRowLayout::in_panel(
+                        direction,
+                        IconColumn::Reserved,
+                        PanelSubmenus::Present,
+                    ),
+                    menu_metrics(config),
+                );
+                let child_entries =
+                    self.top_menu_children(top_menu, config, icon_catalog, direction);
                 Some(MenuSubmenu::new(top_menu.id, header, child_entries).into())
             })
             .collect()

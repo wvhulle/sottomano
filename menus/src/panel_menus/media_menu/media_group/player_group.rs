@@ -64,27 +64,32 @@ pub(super) fn player_group<'view>(
             Phosphor::MusicNotes(Weight::Regular).into(),
         )
         .with_hover_card(Box::new(move |_| player_hover_card(player_snapshot, media)));
-    let mut rows = vec![
-        track_indicator(config, media, &session.cover_art).with_hover_card(Box::new(
-            move |card_clock| track_hover_card(player_snapshot, media, desktop_entries, card_clock),
-        )),
-    ];
-    rows.extend(
-        lyrics_snapshot
-            .and_then(|lyrics_snapshot| lyrics_row(config, lyrics_snapshot, media, clock.instant)),
-    );
-    if seek_availability == SeekAvailability::Seekable {
-        rows.push(seek_position_indicator(config, clock, media, session));
-    }
-    rows.extend(transport_button_indicators(media));
-    rows.extend(session_button_indicators(config, media, session));
+    let rows =
+        move || {
+            let mut rows = vec![
+                track_indicator(config, media, &session.cover_art).with_hover_card(Box::new(
+                    move |card_clock| {
+                        track_hover_card(player_snapshot, media, desktop_entries, card_clock)
+                    },
+                )),
+            ];
+            rows.extend(lyrics_snapshot.and_then(|lyrics_snapshot| {
+                lyrics_row(config, lyrics_snapshot, media, clock.instant)
+            }));
+            if seek_availability == SeekAvailability::Seekable {
+                rows.push(seek_position_indicator(config, clock, media, session));
+            }
+            rows.extend(transport_button_indicators(media));
+            rows.extend(session_button_indicators(config, media, session));
+            rows
+        };
     let player_content = IndicatorGroupContent::expandable_instance(
         player_group_identity(media, bus),
         group_title,
         headline_indicator,
         &session.expansion,
         move |expansion| player_interaction(bus, PlayerInteraction::Expansion(expansion)),
-        IndicatorListing::Listed(rows),
+        move || IndicatorListing::Listed(rows()),
     );
     Some(match seek_availability {
         SeekAvailability::Seekable => player_content.forwards_scroll("seek in the track"),

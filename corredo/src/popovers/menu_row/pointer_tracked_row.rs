@@ -23,8 +23,6 @@ pub(super) struct PointerTrackedRow<'view, Message> {
     pub(super) body: Element<'view, Message>,
     pub(super) look: MenuRowLook,
     pub(super) hover_reaction: RowHoverReaction<Message>,
-    pub(super) hovered_message: Message,
-    pub(super) unhovered_message: Message,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,15 +99,6 @@ struct RowPointerState {
     pending_reveal: PendingReveal,
 }
 
-impl<Message: Clone> PointerTrackedRow<'_, Message> {
-    fn presence_message(&self, pointer_presence: RowPointerPresence) -> Message {
-        match pointer_presence {
-            RowPointerPresence::PointedAt => self.hovered_message.clone(),
-            RowPointerPresence::NotPointedAt => self.unhovered_message.clone(),
-        }
-    }
-}
-
 impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for PointerTrackedRow<'_, Message> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<RowPointerState>()
@@ -177,7 +166,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for PointerTrackedRo
         else {
             if state.pointer_presence != pointer_presence {
                 state.pointer_presence = pointer_presence;
-                shell.publish(self.presence_message(pointer_presence));
+                shell.request_redraw();
             }
             return;
         };
@@ -200,7 +189,7 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for PointerTrackedRo
             return;
         }
         state.pointer_presence = pointer_presence;
-        shell.publish(self.presence_message(pointer_presence));
+        shell.request_redraw();
         state.pending_reveal = PendingReveal::Idle;
         if pointer_presence == RowPointerPresence::NotPointedAt {
             return;

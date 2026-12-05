@@ -49,15 +49,17 @@ pub fn launcher_settings_group(app_launcher_menu: &AppLauncherMenu) -> Indicator
         ),
         &app_launcher_menu.settings_expansion,
         AppLauncherMessage::SettingsExpansion,
-        IndicatorListing::Listed(vec![
-            GroupIndicator::toggle(
-                hide_open_apps_toggle(app_launcher_menu.open_app_listing),
-                AppLauncherMessage::ToggleHideOpenApps,
-            ),
-            GroupIndicator::toggle(
-                sort_by_usage_toggle(app_launcher_menu.category_app_order),
-                AppLauncherMessage::ToggleSortByUsage,
-            ),
-        ]),
+        move || {
+            IndicatorListing::Listed(vec![
+                GroupIndicator::toggle(
+                    hide_open_apps_toggle(app_launcher_menu.open_app_listing),
+                    AppLauncherMessage::ToggleHideOpenApps,
+                ),
+                GroupIndicator::toggle(
+                    sort_by_usage_toggle(app_launcher_menu.category_app_order),
+                    AppLauncherMessage::ToggleSortByUsage,
+                ),
+            ])
+        },
     )
 }
