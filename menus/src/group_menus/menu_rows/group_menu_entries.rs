@@ -165,13 +165,13 @@ pub(crate) fn indicator_entry<'view>(
         .on_enter(layout.menu.inspect_row(indicator_key.clone()));
     let row = match gestures.left {
         IndicatorGesture::Performs { message, .. } => {
-            row.on_press(GroupEvent::Interaction(message))
+            row.on_press(GroupEvent::Interaction(*message))
         }
         IndicatorGesture::Inert => row,
     };
     let row = match gestures.right {
         IndicatorGesture::Performs { message, .. } => {
-            row.on_right_press(GroupEvent::Interaction(message))
+            row.on_right_press(GroupEvent::Interaction(*message))
         }
         IndicatorGesture::Inert => row,
     };

@@ -148,7 +148,7 @@ impl<'view> GroupIndicator<'view> {
     ) -> Self {
         self.gestures.left = IndicatorGesture::Performs {
             description,
-            message: message.into(),
+            message: Box::new(message.into()),
         };
         self
     }
@@ -161,7 +161,7 @@ impl<'view> GroupIndicator<'view> {
     ) -> Self {
         self.gestures.right = IndicatorGesture::Performs {
             description,
-            message: message.into(),
+            message: Box::new(message.into()),
         };
         self
     }

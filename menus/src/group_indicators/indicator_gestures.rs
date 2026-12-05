@@ -5,7 +5,7 @@ pub enum IndicatorGesture {
     Inert,
     Performs {
         description: &'static str,
-        message: IndicatorGroupInteraction,
+        message: Box<IndicatorGroupInteraction>,
     },
 }
 

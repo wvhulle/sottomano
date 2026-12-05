@@ -175,12 +175,12 @@ impl<'view> GroupIndicator<'view> {
             element = button(element)
                 .padding(0)
                 .style(flat_button(text_color))
-                .on_press(GroupEvent::Interaction(message))
+                .on_press(GroupEvent::Interaction(*message))
                 .into();
         }
         if let IndicatorGesture::Performs { message, .. } = self.gestures.right.clone() {
             element = mouse_area(element)
-                .on_right_press(GroupEvent::Interaction(message))
+                .on_right_press(GroupEvent::Interaction(*message))
                 .into();
         }
         element
