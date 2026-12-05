@@ -44,9 +44,7 @@ use sottomano_toml_config::{
 
 use crate::{
     group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
+        indicator_group_content::IndicatorGroupContent,
         panel_node::NodeAlerts,
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{ToggleControl, ToggleMessage},
@@ -75,7 +73,6 @@ pub struct ComputeGroup {
     cpu_busy_processes: HoverFetchedSnapshot<CpuBusyProcesses>,
     core_temperatures: HoverFetchedSnapshot<CpuCoreTemperatures>,
     cache_traffic: HoverFetchedSnapshot<L3CacheTraffic>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -95,7 +92,6 @@ pub enum ComputeMessage {
 #[derive(Debug, Clone, Copy)]
 pub enum ComputeInteraction {
     X3dCachePreferencePressed,
-    Expansion(IndicatorGroupExpansionMessage),
     StartCpuLoadFetches,
     StartCpuClockFetch,
     StartCoreTemperaturesFetch,
@@ -104,10 +100,6 @@ pub enum ComputeInteraction {
 }
 
 impl ComputeGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     fn stop_hover_fetches(&mut self) {
         self.core_loads.stop();
         self.cpu_busy_processes.stop();
@@ -147,7 +139,6 @@ impl ComputeGroup {
         sensor: &SensorConfig,
         demand: GroupSourceDemand,
     ) -> Subscription<ComputeMessage> {
-        let demand = demand.expanded_when(self.expansion.state);
         Subscription::batch([
             demand.while_headline_shown(
                 snapshot_subscription::<CpuUsage>(()).map(ComputeMessage::CpuLoad),
@@ -211,10 +202,6 @@ impl ComputeGroup {
                 .x3d_cache_preference
                 .press()
                 .map(ComputeMessage::X3dCachePreference),
-            ComputeInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             ComputeInteraction::StartCpuLoadFetches => self.start_cpu_load_fetches(config, clock),
             ComputeInteraction::StartCpuClockFetch => self.core_loads.start_hover_fetch(
                 (),
@@ -246,12 +233,11 @@ impl ComputeGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(&self, clock: Clock, locale: Locale) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Compute,
             self.cpu_load_headline(),
-            &self.expansion,
-            ComputeInteraction::Expansion,
             move || {
                 [
                     self.cpu_load_listing(),
@@ -276,7 +262,6 @@ impl ComputeGroup {
                 cpu_temperature_indicator::temperature_alert(temperature, clock, locale)
                     .node_alerts(
                         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute),
-                        ComputeInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                         locale,
                         clock,
                     )

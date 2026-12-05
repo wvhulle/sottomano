@@ -16,12 +16,10 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{ReachabilityGroup, ReachabilityInteraction};
+use super::ReachabilityGroup;
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_alert::IndicatorAlert,
-    indicator_group_content::{IndicatorGroupExpansionMessage, IndicatorListing},
-    panel_node::NodeAlerts,
+    group_indicator::GroupIndicator, indicator_alert::IndicatorAlert,
+    indicator_group_content::IndicatorListing, panel_node::NodeAlerts,
 };
 
 pub(super) const CONNECTIVITY_GLYPH: Phosphor = Phosphor::CloudCheck(Weight::Regular);
@@ -69,7 +67,6 @@ impl ReachabilityGroup {
             .map(|uplink| {
                 uplink_connectivity_alert(*uplink).node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::Reachability),
-                    ReachabilityInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                     locale,
                     clock,
                 )

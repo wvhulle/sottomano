@@ -8,14 +8,13 @@ use sottomano_surfaces::{
 };
 
 use super::{
-    FILESYSTEM_USAGE_GLYPH, MountedFilesystem, StorageInteraction, StorageSpaceGroup,
+    FILESYSTEM_USAGE_GLYPH, MountedFilesystem, StorageSpaceGroup,
     filesystem_property_indicators::filesystem_property_alerts,
     filesystem_usage_indicator::{filesystem_usage_alert, filesystem_usage_indicator},
     mount_group_title,
 };
 use crate::group_indicators::{
-    indicator_group_content::{IndicatorGroupContent, IndicatorGroupExpansionMessage},
-    panel_node::NodeAlerts,
+    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
 };
 
 fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentity {
@@ -40,15 +39,7 @@ impl StorageSpaceGroup {
                 once(filesystem_usage_alert(usage)).chain(filesystem_property_alerts(usage, locale))
             })
             .map(|alert| {
-                alert.node_alerts(
-                    mount_group_identity(primary_mount_point),
-                    StorageInteraction::MountExpansion {
-                        mount_point: primary_mount_point.to_path_buf(),
-                        expansion: IndicatorGroupExpansionMessage::Expand,
-                    },
-                    locale,
-                    clock,
-                )
+                alert.node_alerts(mount_group_identity(primary_mount_point), locale, clock)
             })
             .collect()
     }
@@ -66,16 +57,10 @@ impl StorageSpaceGroup {
             ),
         )
         .with_headline_glyph(Phosphor::Archive(Weight::Regular).into());
-        let owned_mount_point = primary_mount_point.to_path_buf();
         IndicatorGroupContent::expandable_instance(
             mount_group_identity(primary_mount_point),
             mount_group_title(primary_mount_point),
             headline_indicator,
-            &filesystem.expansion,
-            move |expansion| StorageInteraction::MountExpansion {
-                mount_point: owned_mount_point.clone(),
-                expansion,
-            },
             move || {
                 [
                     Self::filesystem_usage_listing(filesystem),

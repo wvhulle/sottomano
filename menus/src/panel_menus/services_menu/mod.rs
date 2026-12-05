@@ -36,17 +36,6 @@ pub struct ServicesMenu {
 }
 
 impl ServicesMenu {
-    pub fn collapse(&mut self) {
-        self.llama_server_group.collapse();
-        self.ci_runs_group.collapse();
-        self.claude_usage_group.collapse();
-        self.copilot_usage_group.collapse();
-        self.openrouter_credit_group.collapse();
-        self.systemd_manager_group.collapse();
-        self.journal_events_group.collapse();
-        self.pending_upgrades_group.collapse();
-    }
-
     #[must_use]
     pub fn new(
         claude_code_oauth: StoredSecret,

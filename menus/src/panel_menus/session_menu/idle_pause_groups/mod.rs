@@ -54,13 +54,7 @@ pub use self::{
     stage_schedule_cards::ScreenOffOverride,
 };
 use crate::{
-    group_indicators::{
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
-        slider_control::ControlMessage,
-        subscribed_snapshot::SubscribedSnapshot,
-    },
+    group_indicators::{slider_control::ControlMessage, subscribed_snapshot::SubscribedSnapshot},
     panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::{
         ArmedIdleChain, IdleTimeout, performed_idle_action_edges,
         timer::{IdleTimer, TimerChange},
@@ -93,7 +87,6 @@ pub struct IdlePauseGroups {
     sleep: IdlePause,
     hibernate: IdlePause,
     power_down: IdlePause,
-    expansion: IndicatorGroupExpansion,
     screen_off_override: ScreenOffOverride,
     external_power_standby: ExternalPowerStandby,
     idle_watch: IdleWatch,
@@ -118,7 +111,6 @@ pub enum IdlePauseMessage {
 
 #[derive(Debug, Clone)]
 pub enum IdlePauseInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     Timer(IdleAction, ControlMessage),
     ToggleExternalPowerStandby,
 }
@@ -131,7 +123,6 @@ impl Default for IdlePauseGroups {
             sleep: IdlePause::new(IdleAction::Sleep),
             hibernate: IdlePause::new(IdleAction::Hibernate),
             power_down: IdlePause::new(IdleAction::PowerOff),
-            expansion: IndicatorGroupExpansion::default(),
             screen_off_override: ScreenOffOverride::FollowsSlider,
             external_power_standby: ExternalPowerStandby::Skipped,
             idle_watch: IdleWatch::Disarmed,
@@ -194,10 +185,8 @@ impl IdlePauseGroups {
         }
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_all_timers();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_all_timers();
     }
 
     fn close_all_timers(&mut self) {
@@ -264,12 +253,6 @@ impl IdlePauseGroups {
 
     pub fn interact(&mut self, interaction: IdlePauseInteraction) -> Task<IdlePauseMessage> {
         match interaction {
-            IdlePauseInteraction::Expansion(expansion_message) => {
-                if self.expansion.update(expansion_message) == ExpansionChange::JustCollapsed {
-                    self.close_all_timers();
-                }
-                Task::none()
-            }
             IdlePauseInteraction::Timer(kind, control_message) => {
                 self.update_timer(kind, control_message)
             }

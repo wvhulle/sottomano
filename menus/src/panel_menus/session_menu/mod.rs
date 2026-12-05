@@ -23,12 +23,6 @@ pub struct SessionMenu {
 }
 
 impl SessionMenu {
-    pub fn collapse(&mut self) {
-        self.idle_pause_groups.collapse();
-        self.login_session_group.collapse();
-        self.tray_group.collapse();
-    }
-
     #[must_use]
     pub fn group_contents<'view>(
         &'view self,

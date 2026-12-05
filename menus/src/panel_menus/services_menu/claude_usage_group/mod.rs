@@ -34,10 +34,7 @@ use sottomano_toml_config::{Config, secrets::StoredSecret};
 use self::usage_windows_indicator::claude_usage_windows_indicator;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        IndicatorListing,
-    },
+    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -58,7 +55,6 @@ pub enum ClaudeUsageBusRequest {
 
 #[derive(Debug, Clone, Copy)]
 pub enum ClaudeUsageInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     StopHoverFetches,
     Refresh(ClaudeLocalSource),
     OnBuses(ClaudeUsageBusRequest),
@@ -72,7 +68,6 @@ pub struct ClaudeUsageGroup {
     ccusage_models: SubscribedSnapshot<ClaudeCcusageModels>,
     oauth_credentials: StoredSecret,
     organization: HoverFetchedSnapshot<ClaudeOrganization>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -86,10 +81,6 @@ pub enum ClaudeUsageMessage {
 }
 
 impl ClaudeUsageGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     #[must_use]
     pub fn new(oauth_credentials: StoredSecret) -> Self {
         Self {
@@ -100,7 +91,6 @@ impl ClaudeUsageGroup {
             ccusage_models: SubscribedSnapshot::default(),
             oauth_credentials,
             organization: HoverFetchedSnapshot::default(),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 
@@ -234,10 +224,6 @@ impl ClaudeUsageGroup {
         config: &Config,
     ) -> Task<ClaudeUsageMessage> {
         match interaction {
-            ClaudeUsageInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             ClaudeUsageInteraction::StopHoverFetches => {
                 self.organization.stop();
                 Task::none()
@@ -270,7 +256,6 @@ impl ClaudeUsageGroup {
             .map(|alert| {
                 alert.node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::ClaudeUsage),
-                    ClaudeUsageInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                     locale,
                     clock,
                 )
@@ -278,13 +263,12 @@ impl ClaudeUsageGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
         let headline_indicator = self.usage_windows_headline(clock);
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::ClaudeUsage,
             headline_indicator,
-            &self.expansion,
-            ClaudeUsageInteraction::Expansion,
             move || {
                 [
                     self.usage_windows_listing(clock),

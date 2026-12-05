@@ -26,9 +26,7 @@ use self::docker_engine_indicators::{ListedContainerIndicator, UnreadableEngineI
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         indicator_group_interaction::IndicatorGroupInteraction,
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
@@ -49,7 +47,6 @@ pub struct DockerEnginesGroup {
     probes: BTreeMap<PathBuf, SubscribedSnapshot<DockerEngineProbe>>,
     listings: BTreeMap<PathBuf, SubscribedSnapshot<DockerEngineListing>>,
     readouts: BTreeMap<PathBuf, SubscribedSnapshot<DockerEngineReadout>>,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl Default for DockerEnginesGroup {
@@ -76,16 +73,10 @@ impl DockerEnginesGroup {
             probes: BTreeMap::new(),
             listings: BTreeMap::new(),
             readouts: BTreeMap::new(),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(&self, demand: GroupSourceDemand) -> Subscription<DockerEnginesMessage> {
-        let demand = demand.expanded_when(self.expansion.state);
         Subscription::batch(self.engines.iter().flat_map(|engine| {
             let socket_path = engine.socket_path.clone();
             [
@@ -155,10 +146,6 @@ impl DockerEnginesGroup {
                 request,
                 DockerEnginesMessage::PowerChangeRefused,
             ),
-            EngineContainerInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
@@ -249,12 +236,6 @@ impl DockerEnginesGroup {
             IndicatorGroupFamily::DockerEngines,
             GroupIndicator::glyph_only(IndicatorGroupFamily::DockerEngines.title(), docker_glyph())
                 .with_status_look(self.shown_status_look()),
-            &self.expansion,
-            |expansion| {
-                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::DockerEngines(
-                    EngineContainerInteraction::Expansion(expansion),
-                ))
-            },
             move || self.indicator_listing(),
         )
     }

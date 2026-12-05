@@ -29,12 +29,7 @@ use self::{
     sqlite_quiet_hours::{QuietHoursSchedule, ScreenOffWhileQuiet},
 };
 use crate::{
-    group_indicators::{
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
-        slider_control::{Action, ControlMessage, SliderControl},
-    },
+    group_indicators::slider_control::{Action, ControlMessage, SliderControl},
     panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::{
         IdleTimeout, MAX_POSITION, timeout_at,
     },
@@ -58,7 +53,6 @@ pub enum QuietScheduleMessage {
     ToggleQuietNow,
     ToggleFollowsSchedule,
     Slider(QuietSlider, ControlMessage),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,7 +76,6 @@ pub struct QuietScheduleGroup {
     control: QuietControl,
     pub phase: QuietPhase,
     edge_timer: EdgeTimer,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl Default for QuietScheduleGroup {
@@ -108,7 +101,6 @@ impl Default for QuietScheduleGroup {
             control: QuietControl::Scheduled,
             phase: QuietPhase::Inactive,
             edge_timer: EdgeTimer::Disarmed,
-            expansion: IndicatorGroupExpansion::default(),
         };
         quiet_schedule_group.adopt_schedule(defaults);
         quiet_schedule_group
@@ -255,12 +247,6 @@ impl QuietScheduleGroup {
                 )
             }
             QuietScheduleMessage::Slider(slider, control) => self.update_slider(slider, control),
-            QuietScheduleMessage::Expansion(expansion_message) => {
-                if self.expansion.update(expansion_message) == ExpansionChange::JustCollapsed {
-                    self.close_sliders();
-                }
-                Task::none()
-            }
         }
     }
 
@@ -322,9 +308,7 @@ impl QuietScheduleGroup {
         }
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_sliders();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_sliders();
     }
 }

@@ -13,10 +13,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-            IndicatorGroupExpansionMessage, IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     },
     panel_menus::{
@@ -69,21 +66,18 @@ fn auto_collapse_workspaces_toggle(empty_workspaces_mode: EmptyWorkspaces) -> Ic
 
 #[derive(Debug, Clone)]
 pub enum SidebarSettingsMessage {
-    Expansion(IndicatorGroupExpansionMessage),
     ToggleWorkspacesPlacement,
     ToggleEmptyWorkspaces,
     Appearance(AppearanceMessage),
 }
 
 pub struct SidebarSettingsGroup {
-    expansion: IndicatorGroupExpansion,
     pub layer: LayerAppearanceControls,
 }
 
 impl Default for SidebarSettingsGroup {
     fn default() -> Self {
         Self {
-            expansion: IndicatorGroupExpansion::default(),
             layer: LayerAppearanceControls::new(ShellLayer::Sidebar),
         }
     }
@@ -94,10 +88,8 @@ impl SidebarSettingsGroup {
         LayerAppearanceControls::load(ShellLayer::Sidebar).map(SidebarSettingsMessage::Appearance)
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.layer.close();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.layer.close();
     }
 
     pub fn update(
@@ -105,12 +97,6 @@ impl SidebarSettingsGroup {
         settings_message: SidebarSettingsMessage,
     ) -> MenuUpdate<SidebarSettingsMessage> {
         match settings_message {
-            SidebarSettingsMessage::Expansion(expansion_message) => {
-                if self.expansion.update(expansion_message) == ExpansionChange::JustCollapsed {
-                    self.layer.close();
-                }
-                Task::none().into()
-            }
             SidebarSettingsMessage::ToggleWorkspacesPlacement => {
                 ShellRequest::WorkspaceSwitcher(WorkspaceSwitcherMessage::TogglePlacement).into()
             }
@@ -126,6 +112,7 @@ impl SidebarSettingsGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -154,8 +141,6 @@ impl SidebarSettingsGroup {
                 IndicatorGroupFamily::SidebarSettings.title(),
                 Phosphor::Sidebar(Weight::Regular).into(),
             ),
-            &self.expansion,
-            SidebarSettingsMessage::Expansion,
             move || IndicatorListing::Listed(rows()),
         )
     }

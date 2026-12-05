@@ -21,10 +21,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{SnapshotDelivery, weather::situo_location_fix::Location};
 
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -32,7 +29,6 @@ const LOCATION_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::MapPin(Weight::R
 
 #[derive(Debug, Clone, Copy)]
 pub enum LocationInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     LookUpAgain,
 }
 
@@ -44,14 +40,9 @@ pub enum LocationMessage {
 #[derive(Default)]
 pub struct LocationGroup {
     location: SubscribedSnapshot<Location>,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl LocationGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(&self) -> Subscription<LocationMessage> {
         snapshot_subscription::<Location>(()).map(LocationMessage::Location)
     }
@@ -64,10 +55,6 @@ impl LocationGroup {
 
     pub fn interact(&mut self, interaction: LocationInteraction) -> Task<LocationMessage> {
         match interaction {
-            LocationInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             LocationInteraction::LookUpAgain => {
                 logged_failure_task("request a situo lookup".to_owned(), async {
                     LocationRequests::default()
@@ -90,12 +77,11 @@ impl LocationGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Location,
             GroupIndicator::glyph_only(IndicatorGroupFamily::Location.title(), LOCATION_GLYPH),
-            &self.expansion,
-            LocationInteraction::Expansion,
             move || {
                 self.location
                     .indicator_listing(

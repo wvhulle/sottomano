@@ -108,7 +108,6 @@ impl IndicatorAlert {
     pub fn node_alerts(
         &self,
         group: IndicatorGroupIdentity,
-        on_body_clicked: impl Into<IndicatorGroupInteraction>,
         locale: Locale,
         clock: Clock,
     ) -> NodeAlerts {
@@ -123,10 +122,10 @@ impl IndicatorAlert {
                     ongoing_toasts: &self.ongoing_toasts,
                 },
                 IndicatorKey {
-                    group,
+                    group: group.clone(),
                     name: self.name.clone(),
                 },
-                on_body_clicked.into(),
+                IndicatorGroupInteraction::expand_group(group),
                 locale,
                 clock,
             ),

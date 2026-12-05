@@ -21,10 +21,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
-    group_indicator::PanelVisibility,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
+    group_indicator::PanelVisibility, indicator_group_content::IndicatorGroupContent,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -57,7 +54,6 @@ impl Default for JournalEventsGroup {
                 service_errors: SubscribedSnapshot::default(),
                 coredumps: SubscribedSnapshot::default(),
                 oom_kills: SubscribedSnapshot::default(),
-                expansion: IndicatorGroupExpansion::default(),
             },
             user_journal: JournalScopeGroup {
                 unit_scope: SystemdUnitScope::UserSession,
@@ -65,7 +61,6 @@ impl Default for JournalEventsGroup {
                 service_errors: SubscribedSnapshot::default(),
                 coredumps: SubscribedSnapshot::default(),
                 oom_kills: SubscribedSnapshot::default(),
-                expansion: IndicatorGroupExpansion::default(),
             },
         }
     }
@@ -82,7 +77,6 @@ pub enum JournalEventsMessage {
 #[derive(Debug, Clone)]
 pub enum JournalEventsInteraction {
     OpenLog(TerminalCommand),
-    Expansion(SystemdUnitScope, IndicatorGroupExpansionMessage),
 }
 
 fn scoped_delivery<Snapshot>(
@@ -144,11 +138,6 @@ fn oom_kills_in_scope(
 }
 
 impl JournalEventsGroup {
-    pub fn collapse(&mut self) {
-        self.system_journal.expansion.collapse();
-        self.user_journal.expansion.collapse();
-    }
-
     pub fn subscription() -> Subscription<JournalEventsMessage> {
         Subscription::batch([
             snapshot_subscription::<Vec<RepeatedKernelMessage>>(())
@@ -215,26 +204,9 @@ impl JournalEventsGroup {
         Task::none()
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: JournalEventsInteraction,
-    ) -> Task<JournalEventsMessage> {
-        match interaction {
-            JournalEventsInteraction::OpenLog(journal) => return journal.open(),
-            JournalEventsInteraction::Expansion(
-                SystemdUnitScope::SystemWide,
-                expansion_message,
-            ) => {
-                self.system_journal.expansion.update(expansion_message);
-            }
-            JournalEventsInteraction::Expansion(
-                SystemdUnitScope::UserSession,
-                expansion_message,
-            ) => {
-                self.user_journal.expansion.update(expansion_message);
-            }
-        }
-        Task::none()
+    pub fn interact(interaction: JournalEventsInteraction) -> Task<JournalEventsMessage> {
+        let JournalEventsInteraction::OpenLog(journal) = interaction;
+        journal.open()
     }
 
     #[must_use]

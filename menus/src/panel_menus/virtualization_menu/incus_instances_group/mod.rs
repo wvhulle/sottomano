@@ -30,10 +30,7 @@ use self::incus_instance_indicators::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -47,7 +44,6 @@ pub struct IncusInstancesGroup {
     probes: BTreeMap<InstanceDaemon, SubscribedSnapshot<InstanceDaemonProbe>>,
     listings: BTreeMap<InstanceDaemon, SubscribedSnapshot<FamilyListings<DaemonInstanceListing>>>,
     details: BTreeMap<InstanceDaemon, SubscribedSnapshot<FamilyDetails<DaemonInstance>>>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -72,16 +68,10 @@ pub enum IncusInstancesInteraction {
         instance_name: String,
         run_change: RunChange,
     },
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl IncusInstancesGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(&self, demand: GroupSourceDemand) -> Subscription<IncusInstancesMessage> {
-        let demand = demand.expanded_when(self.expansion.state);
         Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
             [
                 snapshot_subscription::<InstanceDaemonProbe>(instance_daemon)
@@ -157,10 +147,6 @@ impl IncusInstancesGroup {
                     .err()
             })
             .and_then(|refusal| Task::done(IncusInstancesMessage::StateChangeRefused(refusal))),
-            IncusInstancesInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
@@ -172,6 +158,7 @@ impl IncusInstancesGroup {
         )
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::IncusInstances,
@@ -188,8 +175,6 @@ impl IncusInstancesGroup {
                         }
                     },
                 ),
-            &self.expansion,
-            IncusInstancesInteraction::Expansion,
             move || {
                 WATCHED_DAEMONS
                     .into_iter()

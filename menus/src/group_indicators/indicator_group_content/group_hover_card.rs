@@ -1,5 +1,6 @@
 use std::iter::once;
 
+use corredo::transitions::ExpansionState;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{CardHeader, HoverTarget, MouseGesture, PressAction},
@@ -33,11 +34,16 @@ impl<'view> IndicatorGroupContent<'view> {
     }
 
     #[must_use]
-    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<RowHoverCard> {
+    pub fn hover_card(
+        &self,
+        target: &HoverTarget,
+        expansion_state: ExpansionState,
+        clock: Clock,
+    ) -> Option<RowHoverCard> {
         let sections = match target.headline_group() {
             Some(group_identity) if *group_identity == self.group_identity => self
                 .headline_indicator
-                .card_with_extra_actions(clock, self.handle_actions()),
+                .card_with_extra_actions(clock, self.handle_actions(expansion_state)),
             Some(_) => return None,
             None => {
                 self.with_hovered_indicator(target, |indicator| indicator.card_with_actions(clock))?
@@ -60,12 +66,12 @@ impl<'view> IndicatorGroupContent<'view> {
         Some(RowHoverCard { sections, header })
     }
 
-    pub(crate) fn handle_actions(&self) -> Vec<PressAction> {
+    pub(crate) fn handle_actions(&self, expansion_state: ExpansionState) -> Vec<PressAction> {
         let face_actions = self.headline_indicator.press_actions();
-        let expansion_action = PressAction::group_handle(self.expansion.state);
-        let scroll_action = match self.scroll_forwarding {
-            HandleScrollForwarding::Forwarded(scroll_does) => {
-                Some(PressAction::new(MouseGesture::Scroll, scroll_does))
+        let expansion_action = PressAction::group_handle(expansion_state);
+        let scroll_action = match &self.scroll_forwarding {
+            HandleScrollForwarding::Forwarded { scroll_does, .. } => {
+                Some(PressAction::new(MouseGesture::Scroll, *scroll_does))
             }
             HandleScrollForwarding::NotForwarded => None,
         };

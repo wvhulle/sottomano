@@ -19,10 +19,7 @@ use super::{
     weather_group::{WeatherBusRequest, WeatherInteraction, WeatherMessage},
 };
 use crate::{
-    group_indicators::{
-        indicator_group_content::IndicatorGroupExpansionMessage,
-        indicator_group_interaction::IndicatorGroupInteraction,
-    },
+    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
         menu_routing::PanelMenusInteraction,
@@ -46,7 +43,6 @@ pub enum AgendaMenuMessage {
 pub enum AgendaMenuInteraction {
     Weather(WeatherInteraction),
     Location(LocationInteraction),
-    Caldav(IndicatorGroupExpansionMessage),
     Clock(ClockInteraction),
     NotificationGroup(NotificationGroupMessage),
     QuietSchedule(QuietScheduleMessage),
@@ -128,10 +124,6 @@ impl AgendaMenu {
             AgendaMenuInteraction::Location(interaction) => {
                 MenuUpdate::from(self.location_group.interact(interaction))
                     .map(AgendaMenuMessage::Location)
-            }
-            AgendaMenuInteraction::Caldav(interaction) => {
-                MenuUpdate::from(self.caldav_group.interact(interaction))
-                    .map(AgendaMenuMessage::Caldav)
             }
             AgendaMenuInteraction::Clock(interaction) => {
                 MenuUpdate::from(self.clock_group.interact(interaction))

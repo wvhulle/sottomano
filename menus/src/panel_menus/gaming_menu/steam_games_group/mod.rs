@@ -45,10 +45,7 @@ use self::{
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::IndicatorIcon,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        IndicatorListing, KeyedExpansions,
-    },
+    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -74,11 +71,6 @@ pub enum SteamGamesMessage {
 #[derive(Debug, Clone, Copy)]
 pub enum SteamGamesInteraction {
     OpenPage(SteamClientPage),
-    GameExpansion {
-        app_number: u32,
-        expansion: IndicatorGroupExpansionMessage,
-    },
-    ToolsExpansion(IndicatorGroupExpansionMessage),
     StartCompatibilityFetch(SteamAppId),
     StopCompatibilityFetch,
 }
@@ -153,34 +145,15 @@ fn library_share(installed_app: &InstalledSteamApp, library_bytes: u64) -> Ratio
 pub struct SteamGamesGroup {
     running_games: SubscribedSnapshot<RunningSteamGames>,
     library_usage: SubscribedSnapshot<SteamLibraryUsage>,
-    game_expansions: KeyedExpansions<u32>,
-    tools_expansion: IndicatorGroupExpansion,
     compatibility_summaries: HoverFetchedSnapshot<ProtonDbCompatibility>,
 }
 
 impl SteamGamesGroup {
-    pub fn collapse(&mut self) {
-        self.game_expansions.collapse();
-        self.tools_expansion.collapse();
-    }
-
     pub fn subscription() -> Subscription<SteamGamesMessage> {
         Subscription::batch([
             snapshot_subscription::<RunningSteamGames>(()).map(SteamGamesMessage::RunningGames),
             snapshot_subscription::<SteamLibraryUsage>(()).map(SteamGamesMessage::LibraryUsage),
         ])
-    }
-
-    fn track_game_expansions(&mut self) {
-        self.game_expansions.track(
-            self.library_usage
-                .get()
-                .into_iter()
-                .flat_map(|library_usage| {
-                    entries_in_role(library_usage, SteamLibraryRole::Playable)
-                })
-                .map(|entry| entry.installed_app.app_id.number),
-        );
     }
 
     pub fn update(&mut self, message: SteamGamesMessage, clock: Clock) -> Task<SteamGamesMessage> {
@@ -190,7 +163,6 @@ impl SteamGamesGroup {
             }
             SteamGamesMessage::LibraryUsage(delivery) => {
                 self.library_usage.receive(delivery, clock);
-                self.track_game_expansions();
             }
             SteamGamesMessage::CompatibilityFetched(delivery) => {
                 self.compatibility_summaries.receive(delivery, clock);
@@ -210,17 +182,6 @@ impl SteamGamesGroup {
                 format!("open Steam page {page:?}"),
                 open_steam_client_page(page),
             ),
-            SteamGamesInteraction::GameExpansion {
-                app_number,
-                expansion,
-            } => {
-                self.game_expansions.update(&app_number, expansion);
-                Task::none()
-            }
-            SteamGamesInteraction::ToolsExpansion(expansion) => {
-                self.tools_expansion.update(expansion);
-                Task::none()
-            }
             SteamGamesInteraction::StartCompatibilityFetch(app_id) => {
                 self.compatibility_summaries.start_hover_fetch(
                     app_id,
@@ -334,10 +295,9 @@ impl SteamGamesGroup {
         activity: GameActivity<'library>,
         locale: Locale,
         game_icon: IndicatorIcon,
-    ) -> Option<IndicatorGroupContent<'library>> {
+    ) -> IndicatorGroupContent<'library> {
         let installed_app = activity.installed_game().installed_app;
         let app_id = installed_app.app_id;
-        let expansion = self.game_expansions.expansions.get(&app_id.number)?;
         let headline_indicator = match activity {
             GameActivity::Running { running_game, .. } => {
                 running_game_indicator(running_game).with_icon(game_icon)
@@ -346,20 +306,15 @@ impl SteamGamesGroup {
                 install_size_indicator(&installed_game, locale).with_icon(game_icon)
             }
         };
-        Some(IndicatorGroupContent::expandable_instance(
+        IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
                 IndicatorGroupFamily::SteamGame,
                 app_id.number.to_string(),
             ),
             IndicatorGroupTitle::Named(installed_app.name.clone().into()),
             headline_indicator,
-            expansion,
-            move |expansion| SteamGamesInteraction::GameExpansion {
-                app_number: app_id.number,
-                expansion,
-            },
             move || IndicatorListing::Listed(self.game_rows(activity, locale)),
-        ))
+        )
     }
 
     #[must_use]
@@ -373,14 +328,13 @@ impl SteamGamesGroup {
         };
         self.game_activities(library_usage)
             .into_iter()
-            .filter_map(|activity| {
+            .map(|activity| {
                 let game_icon =
                     steam_game_icon(icon_catalog, activity.installed_game().installed_app.app_id);
                 self.game_group(activity, locale, game_icon)
             })
             .chain(tools_group(
                 entries_in_role(library_usage, SteamLibraryRole::Tooling),
-                &self.tools_expansion,
                 locale,
             ))
             .collect()

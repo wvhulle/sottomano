@@ -48,7 +48,7 @@ fn session_indicators() -> [LoginSessionMessage; 2] {
     ]
 }
 
-pub fn on_hover(started_fetch: &LoginSessionInteraction) -> Vec<LoginSessionMessage> {
+pub fn on_hover(started_fetch: LoginSessionInteraction) -> Vec<LoginSessionMessage> {
     match started_fetch {
         LoginSessionInteraction::StartCompositorFetch => {
             vec![LoginSessionMessage::GraphicalFetched(

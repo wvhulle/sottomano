@@ -1,14 +1,13 @@
 use notulist_client::DictationPhase;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::desktop_notifications::spec_categories::NotificationCategory;
 use sottomano_toml_config::event_sounds::DictationSounds;
 
-use super::VoiceDictationInteraction;
 use crate::group_indicators::{
-    group_notices::ShellNotice, indicator_group_content::IndicatorGroupExpansionMessage,
+    group_notices::ShellNotice, indicator_group_interaction::IndicatorGroupInteraction,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +35,9 @@ fn dictation_notice(summary_text: &'static str, glyph: Phosphor) -> ShellNotice 
         glyph.into(),
         summary_text,
         NotificationCategory::Unspecified,
-        VoiceDictationInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
+        IndicatorGroupInteraction::expand_group(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::VoiceDictation,
+        )),
     )
 }
 

@@ -39,10 +39,7 @@ use sottomano_toml_config::{Config, event_sounds::DictationSounds};
 
 use crate::group_indicators::{
     group_notices::GroupUpdate,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        IndicatorListing,
-    },
+    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPresses,
     unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -82,7 +79,6 @@ pub struct VoiceDictationGroup {
     output_problems: SubscribedSnapshot<NotulistOutputProblems>,
     model_card: HoverFetchedSnapshot<HuggingFaceModelCard>,
     runtime: UnitSwitch,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -100,7 +96,6 @@ pub enum VoiceDictationMessage {
 pub enum VoiceDictationInteraction {
     ToggleRecording,
     RuntimePressed,
-    Expansion(IndicatorGroupExpansionMessage),
     StartModelCardFetch(String),
     StopHoverFetches,
     OnBuses(VoiceDictationBusRequest),
@@ -127,7 +122,6 @@ impl VoiceDictationGroup {
             output_problems: SubscribedSnapshot::default(),
             model_card: HoverFetchedSnapshot::default(),
             runtime: UnitSwitch::new(dictation_unit, SPEECH_RUNTIME),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 
@@ -175,10 +169,6 @@ impl VoiceDictationGroup {
 
     fn refreshed_from(source: VoiceDictationSource) -> VoiceDictationInteraction {
         VoiceDictationInteraction::OnBuses(VoiceDictationBusRequest::Refresh(source))
-    }
-
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
     }
 
     pub fn update(
@@ -245,10 +235,6 @@ impl VoiceDictationGroup {
             VoiceDictationInteraction::RuntimePressed => {
                 self.runtime.press().map(VoiceDictationMessage::Runtime)
             }
-            VoiceDictationInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             VoiceDictationInteraction::StartModelCardFetch(repository) => {
                 self.model_card.start_hover_fetch(
                     repository,
@@ -265,13 +251,12 @@ impl VoiceDictationGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         let headline_indicator = self.dictation_headline();
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::VoiceDictation,
             headline_indicator,
-            &self.expansion,
-            VoiceDictationInteraction::Expansion,
             move || {
                 [
                     self.dictation_listing(),

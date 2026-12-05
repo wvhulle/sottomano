@@ -20,9 +20,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::services_menu::journal_events_group::{
@@ -42,7 +40,6 @@ pub struct JournalScopeGroup {
     pub(super) service_errors: SubscribedSnapshot<Vec<ServiceErrorEntry>>,
     pub(super) coredumps: SubscribedSnapshot<Vec<CoredumpEntry>>,
     pub(super) oom_kills: SubscribedSnapshot<Vec<OomKillEntry>>,
-    pub(super) expansion: IndicatorGroupExpansion,
 }
 
 impl JournalScopeGroup {
@@ -58,7 +55,6 @@ impl JournalScopeGroup {
         config: &'view Config,
         now: SystemTime,
     ) -> IndicatorGroupContent<'view> {
-        let unit_scope = self.unit_scope;
         let indicator_listing = move || {
             [
                 self.kernel_log_listing(config, now),
@@ -72,10 +68,6 @@ impl JournalScopeGroup {
         IndicatorGroupContent::expandable(
             self.family(),
             GroupIndicator::glyph_only(self.family().title(), self.icon()),
-            &self.expansion,
-            move |expansion_message| {
-                JournalEventsInteraction::Expansion(unit_scope, expansion_message)
-            },
             indicator_listing,
         )
     }

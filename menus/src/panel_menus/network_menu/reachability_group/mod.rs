@@ -29,10 +29,7 @@ use sottomano_toml_config::panel_menus::network_menu::reachability::Reachability
 use self::connectivity_state_indicator::uplink_connectivity_indicator;
 use crate::{
     group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
-        subscribed_snapshot::SubscribedSnapshot,
+        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::network_menu::reachability_group::{
@@ -48,7 +45,6 @@ pub enum ReachabilityBusRequest {
 
 #[derive(Debug, Clone, Copy)]
 pub enum ReachabilityInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     OnBuses(ReachabilityBusRequest),
 }
 
@@ -58,7 +54,6 @@ pub struct ReachabilityGroup {
     latency: SubscribedSnapshot<InternetLatency>,
     connectivity: SubscribedSnapshot<UplinkConnectivity>,
     metered_volume: MeteredVolumeTally,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -70,17 +65,12 @@ pub enum ReachabilityMessage {
 }
 
 impl ReachabilityGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(
         &self,
         config: &ReachabilityConfig,
         buses: &DesktopBuses,
         demand: GroupSourceDemand,
     ) -> Subscription<ReachabilityMessage> {
-        let demand = demand.expanded_when(self.expansion.state);
         Subscription::batch([
             snapshot_subscription::<InterfaceThroughput>(buses.clone())
                 .map(ReachabilityMessage::Throughput),
@@ -127,9 +117,6 @@ impl ReachabilityGroup {
 
     pub fn interact(&mut self, interaction: ReachabilityInteraction) -> Task<ReachabilityMessage> {
         match interaction {
-            ReachabilityInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-            }
             ReachabilityInteraction::OnBuses(_) => {}
         }
         Task::none()
@@ -158,6 +145,7 @@ impl ReachabilityGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         let headline_indicator = {
             self.connectivity
@@ -179,8 +167,6 @@ impl ReachabilityGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Reachability,
             headline_indicator,
-            &self.expansion,
-            ReachabilityInteraction::Expansion,
             indicator_listing,
         )
     }

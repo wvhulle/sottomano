@@ -14,8 +14,7 @@ use super::{
     gpu_load_indicator::{GPU_LOAD_GLYPH, gpu_load_indicator},
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{IndicatorGroupContent, IndicatorGroupExpansionMessage},
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
     panel_node::NodeAlerts,
 };
 
@@ -62,12 +61,11 @@ impl GpuGroup {
             .filter(|(_, device)| device.runtime_power == GpuRuntimePower::Awake)
             .filter_map(|(bus, device)| {
                 let temperature_label = device.temperature_label()?;
-                Some(temperature_label.alert().node_alerts(
-                    gpu_group_identity(bus),
-                    GpuInteraction::Expansion(bus.clone(), IndicatorGroupExpansionMessage::Expand),
-                    locale,
-                    clock,
-                ))
+                Some(
+                    temperature_label
+                        .alert()
+                        .node_alerts(gpu_group_identity(bus), locale, clock),
+                )
             })
             .collect()
     }
@@ -82,14 +80,11 @@ impl GpuGroup {
             ))
             .filter(|((_, device), _)| device.runtime_power == GpuRuntimePower::Awake)
             .map(move |((bus, device), group_title)| {
-                let expanded_bus = bus.clone();
                 let headline_indicator = self.device_headline(bus, device);
                 IndicatorGroupContent::expandable_instance(
                     gpu_group_identity(bus),
                     group_title,
                     headline_indicator,
-                    &device.expansion,
-                    move |expansion| GpuInteraction::Expansion(expanded_bus.clone(), expansion),
                     move || {
                         [
                             self.gpu_load_listing(bus, device),

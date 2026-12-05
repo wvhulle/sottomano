@@ -31,15 +31,11 @@ use crate::{
         group_indicator::{GroupIndicator, PanelVisibility},
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-        indicator_group_content::{IndicatorGroupExpansionMessage, IndicatorListing},
-        indicator_group_interaction::IndicatorGroupInteraction,
+        indicator_group_content::IndicatorListing,
         panel_node::NodeAlerts,
     },
-    panel_menus::agenda_menu::{
-        caldav_group::upcoming_events_indicator::{
-            event_date_cell, event_time_cell, linked_title, nextcloud_app_link,
-        },
-        menu_routing::AgendaMenuInteraction,
+    panel_menus::agenda_menu::caldav_group::upcoming_events_indicator::{
+        event_date_cell, event_time_cell, linked_title, nextcloud_app_link,
     },
 };
 
@@ -217,9 +213,6 @@ impl CaldavGroup {
             .map(|open_tasks| {
                 open_tasks_alert(open_tasks, clock).node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::Caldav),
-                    IndicatorGroupInteraction::from(AgendaMenuInteraction::Caldav(
-                        IndicatorGroupExpansionMessage::Expand,
-                    )),
                     locale,
                     clock,
                 )

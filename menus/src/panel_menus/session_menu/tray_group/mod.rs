@@ -31,10 +31,7 @@ use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::menu_node_entries::{
@@ -61,13 +58,11 @@ pub struct TrayGroup {
     pixmap_handles: PixmapHandles,
     host: TrayHostConnection,
     pub menu_state: NestedMenuState<i32>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug, Clone)]
 pub enum TrayMessage {
     Update(TrayUpdate),
-    Expansion(IndicatorGroupExpansionMessage),
     Activate(String),
     Secondary(String),
     FocusWindow {
@@ -119,10 +114,6 @@ impl From<Action> for MenuUpdate<TrayMessage> {
     }
 }
 impl TrayGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription() -> iced::Subscription<TrayMessage> {
         iced::Subscription::run(status_notifier_tray::updates).map(TrayMessage::Update)
     }
@@ -168,10 +159,6 @@ impl TrayGroup {
                 self.host = TrayHostConnection::Disconnected;
                 self.items
                     .receive(SnapshotDelivery::live_push(Err(failure)), clock);
-                Action::None
-            }
-            TrayMessage::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
                 Action::None
             }
             TrayMessage::Activate(address) => {
@@ -318,8 +305,6 @@ impl TrayGroup {
                 IndicatorGroupFamily::Tray.title(),
                 Phosphor::DotsThreeVertical(Weight::Regular).into(),
             ),
-            &self.expansion,
-            TrayMessage::Expansion,
             move || {
                 IndicatorListing::Listed(self.tray_item_rows(config, icon_catalog, &window_matches))
             },

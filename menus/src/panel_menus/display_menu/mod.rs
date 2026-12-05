@@ -24,13 +24,6 @@ pub struct DisplayMenu {
 }
 
 impl DisplayMenu {
-    pub fn collapse(&mut self) {
-        self.monitor_group.collapse();
-        self.dark_mode_group.collapse();
-        self.color_temperature_group.collapse();
-        self.wallpaper_group.collapse();
-    }
-
     #[must_use]
     pub fn new(config: &Config, secrets: &SecretPaths, clock: Clock) -> Self {
         Self {

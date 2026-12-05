@@ -46,9 +46,7 @@ use sottomano_toml_config::{
 
 use crate::group_indicators::{
     group_indicator::{GroupIndicator, PanelVisibility},
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
+    indicator_group_content::IndicatorGroupContent,
     panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -78,7 +76,6 @@ pub struct SystemdManagerGroup {
     slow_system_jobs: SubscribedSnapshot<SlowJobs>,
     slow_user_jobs: SubscribedSnapshot<SlowJobs>,
     last_shutdown: SubscribedSnapshot<LastShutdown>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -97,14 +94,9 @@ pub enum SystemdManagerInteraction {
     RestartFailedUnit(FailedUnitRestart),
     InspectCoredump(TerminalCommand),
     CopyToClipboard(String),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl SystemdManagerGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(
         config: &SystemdManagerConfig,
         buses: &DesktopBuses,
@@ -182,13 +174,10 @@ impl SystemdManagerGroup {
             ),
             SystemdManagerInteraction::InspectCoredump(command) => command.open(),
             SystemdManagerInteraction::CopyToClipboard(text) => copy_to_clipboard(text),
-            SystemdManagerInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -213,8 +202,6 @@ impl SystemdManagerGroup {
                 Phosphor::Speedometer(Weight::Regular).into(),
             )
             .with_status_look(self.state()),
-            &self.expansion,
-            SystemdManagerInteraction::Expansion,
             indicator_listing,
         )
     }
@@ -238,7 +225,6 @@ impl SystemdManagerGroup {
             .map(|alert| {
                 alert.node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::SystemdManager),
-                    SystemdManagerInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                     config.calendar.locale,
                     clock,
                 )

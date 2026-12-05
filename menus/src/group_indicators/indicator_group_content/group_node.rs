@@ -102,8 +102,13 @@ impl<'model> GroupNode<'model> {
     }
 
     #[must_use]
+    fn expansion_state(&self) -> ExpansionState {
+        self.group_menus.expansions.state_of(self.identity())
+    }
+
     pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<RowHoverCard> {
-        self.content.hover_card(target, clock)
+        self.content
+            .hover_card(target, self.expansion_state(), clock)
     }
 
     #[must_use]
@@ -196,8 +201,10 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
                 if let PanelPinOrigin::Pinned(_) = self.panel_pin() {
                     let listing = self.content.listing();
                     let topic = self.topic;
+                    let expansion_state = self.expansion_state();
                     return self.content.pinned_from(topic).view_events(
                         listing,
+                        expansion_state,
                         self.config,
                         panel_position,
                         clock,
@@ -221,10 +228,10 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
             ))
             .view(row_layout, menu_metrics(self.config)),
             NodePlacement::Card => {
-                let sections = self
-                    .content
-                    .headline_indicator
-                    .card_with_extra_actions(clock, self.content.handle_actions());
+                let sections = self.content.headline_indicator.card_with_extra_actions(
+                    clock,
+                    self.content.handle_actions(self.expansion_state()),
+                );
                 card_view(
                     &sections,
                     self.config,
@@ -241,7 +248,7 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
             NodeOpening::Opened => NodeOpening::Opened,
             NodeOpening::Closed
                 if group_menus.panel_items_of(self.identity()) == PanelItems::Present
-                    || self.content.expansion.state == ExpansionState::Expanded =>
+                    || self.expansion_state() == ExpansionState::Expanded =>
             {
                 NodeOpening::Opened
             }

@@ -36,16 +36,6 @@ pub struct NetworkMenu {
 }
 
 impl NetworkMenu {
-    pub fn collapse(&mut self) {
-        self.wifi_adapters_group.collapse();
-        self.mobile_modems_group.collapse();
-        self.ethernet_ports_group.collapse();
-        self.bluetooth_adapters_group.collapse();
-        self.reachability_group.collapse();
-        self.tailnet_group.collapse();
-        self.vpn_tunnels_group.collapse();
-    }
-
     #[must_use]
     pub fn new(tailscale_api_token: StoredSecret) -> Self {
         Self {

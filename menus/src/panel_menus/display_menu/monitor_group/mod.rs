@@ -31,10 +31,7 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::{
-        ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-        IndicatorGroupExpansionMessage,
-    },
+    indicator_group_content::IndicatorGroupContent,
     slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
     subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::{ToggleControl, ToggleMessage},
@@ -59,7 +56,6 @@ pub struct MonitorGroup {
     backlights: SubscribedSnapshot<Vec<Backlight>>,
     sliders: BTreeMap<String, SliderControl>,
     clight: ToggleControl<AutoBrightness>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -72,7 +68,7 @@ pub enum MonitorMessage {
 
 #[derive(Debug, Clone)]
 pub enum MonitorInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
+    ScrollAllBacklights(ScrollDelta),
     Backlight(String, ControlMessage),
     AutoBrightnessPressed,
     OnBuses(MonitorBusRequest),
@@ -104,10 +100,8 @@ impl MonitorGroup {
         self.close_backlight_sliders(None);
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_controls();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_controls();
     }
 
     pub fn update(&mut self, msg: MonitorMessage, clock: Clock) -> Task<MonitorMessage> {
@@ -136,15 +130,7 @@ impl MonitorGroup {
 
     pub fn interact(&mut self, interaction: MonitorInteraction) -> Task<MonitorMessage> {
         match interaction {
-            MonitorInteraction::Expansion(IndicatorGroupExpansionMessage::HandleScrolled(
-                delta,
-            )) => self.scroll_all_backlights(delta),
-            MonitorInteraction::Expansion(expansion_message) => {
-                if self.expansion.update(expansion_message) == ExpansionChange::JustCollapsed {
-                    self.close_controls();
-                }
-                Task::none()
-            }
+            MonitorInteraction::ScrollAllBacklights(delta) => self.scroll_all_backlights(delta),
             MonitorInteraction::Backlight(serial, control_message) => {
                 self.update_backlight(serial, control_message)
             }
@@ -249,8 +235,6 @@ impl MonitorGroup {
                     Phosphor::Lightbulb(Weight::Regular).into(),
                 ),
             },
-            &self.expansion,
-            MonitorInteraction::Expansion,
             move || {
                 [
                     IndicatorListing::Listed(self.backlight_rows(config, outputs)),
@@ -263,7 +247,10 @@ impl MonitorGroup {
         if self.sliders.is_empty() {
             monitor_content
         } else {
-            monitor_content.forwards_scroll("change every backlight")
+            monitor_content.forwards_scroll(
+                "change every backlight",
+                MonitorInteraction::ScrollAllBacklights,
+            )
         }
     }
 }

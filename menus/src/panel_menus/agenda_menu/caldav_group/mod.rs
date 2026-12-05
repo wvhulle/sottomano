@@ -27,22 +27,14 @@ use sottomano_toml_config::{
     secrets::StoredSecret,
 };
 
-use crate::{
-    group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
-        indicator_group_interaction::IndicatorGroupInteraction,
-        subscribed_snapshot::SubscribedSnapshot,
-    },
-    panel_menus::agenda_menu::menu_routing::AgendaMenuInteraction,
+use crate::group_indicators::{
+    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub struct CaldavGroup {
     upcoming_events: SubscribedSnapshot<UpcomingEventList>,
     open_tasks: SubscribedSnapshot<OpenTaskList>,
     password: StoredSecret,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -52,17 +44,12 @@ pub enum CaldavMessage {
 }
 
 impl CaldavGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     #[must_use]
     pub fn new(secrets: &SecretPaths) -> Self {
         Self {
             upcoming_events: SubscribedSnapshot::default(),
             open_tasks: SubscribedSnapshot::default(),
             password: secrets.caldav_password.clone(),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 
@@ -114,14 +101,6 @@ impl CaldavGroup {
         Task::none()
     }
 
-    pub fn interact(
-        &mut self,
-        expansion_message: IndicatorGroupExpansionMessage,
-    ) -> Task<CaldavMessage> {
-        self.expansion.update(expansion_message);
-        Task::none()
-    }
-
     fn account_handle_glyph(&self) -> IconGlyph {
         let provider = self
             .upcoming_events
@@ -151,8 +130,6 @@ impl CaldavGroup {
                 IndicatorGroupFamily::Caldav.title(),
                 self.account_handle_glyph(),
             ),
-            &self.expansion,
-            |expansion| IndicatorGroupInteraction::from(AgendaMenuInteraction::Caldav(expansion)),
             move || {
                 [
                     self.upcoming_events_listing(config, clock, locale),

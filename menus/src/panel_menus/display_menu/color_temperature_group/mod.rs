@@ -28,10 +28,7 @@ use uom::si::thermodynamic_temperature::kelvin;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::{
-        ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-        IndicatorGroupExpansionMessage,
-    },
+    indicator_group_content::IndicatorGroupContent,
     slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
     subscribed_snapshot::SubscribedSnapshot,
     unit_switch::{UnitSwitch, UnitSwitchMessage},
@@ -52,7 +49,6 @@ pub struct ColorTemperatureGroup {
     dim: SliderControl,
     warmth: SliderControl,
     auto: UnitSwitch,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -65,7 +61,6 @@ pub enum ColorTemperatureMessage {
 
 #[derive(Debug, Clone)]
 pub enum ColorTemperatureInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     Dim(ControlMessage),
     Warmth(ControlMessage),
     AutoPressed,
@@ -101,7 +96,6 @@ impl ColorTemperatureGroup {
             .readout(|value, _| format!("{}K", as_kelvin(value)))
             .label_with_gauge(|value, _| Some(format!("{}K", as_kelvin(value)))),
             auto: UnitSwitch::new(user_service(service_unit_name), SUN_FOLLOW),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 
@@ -137,10 +131,8 @@ impl ColorTemperatureGroup {
         self.warmth.close();
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_controls();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_controls();
     }
 
     pub fn update(
@@ -178,15 +170,6 @@ impl ColorTemperatureGroup {
         interaction: ColorTemperatureInteraction,
     ) -> Task<ColorTemperatureMessage> {
         match interaction {
-            ColorTemperatureInteraction::Expansion(
-                IndicatorGroupExpansionMessage::HandleScrolled(delta),
-            ) => self.control_warmth(ControlMessage::Scroll(delta)),
-            ColorTemperatureInteraction::Expansion(expansion_message) => {
-                if self.expansion.update(expansion_message) == ExpansionChange::JustCollapsed {
-                    self.close_controls();
-                }
-                Task::none()
-            }
             ColorTemperatureInteraction::Dim(control_message) => self.control_dim(control_message),
             ColorTemperatureInteraction::Warmth(control_message) => {
                 self.control_warmth(control_message)
@@ -253,8 +236,6 @@ impl ColorTemperatureGroup {
             IndicatorGroupContent::expandable(
                 IndicatorGroupFamily::ColorTemperature,
                 headline_indicator,
-                &self.expansion,
-                ColorTemperatureInteraction::Expansion,
                 move || IndicatorListing::Listed(rows()),
             )
         };
@@ -264,7 +245,9 @@ impl ColorTemperatureGroup {
                     .indicator(config.calendar.locale)
                     .with_headline_glyph(Phosphor::ThermometerHot(Weight::Regular).into()),
             )
-            .forwards_scroll("change the screen warmth")
+            .forwards_scroll("change the screen warmth", |delta| {
+                ColorTemperatureInteraction::Warmth(ControlMessage::Scroll(delta))
+            })
         } else {
             warmth_content(GroupIndicator::glyph_only(
                 IndicatorGroupFamily::ColorTemperature.title(),

@@ -7,16 +7,14 @@ mod indicator_listing;
 
 use std::rc::Rc;
 
-use iced::Subscription;
+use iced::{Subscription, mouse::ScrollDelta};
 use sottomano_surfaces::{
     hover_cards::{HoverCardMessage, PanelPinOrigin, PopupMessage},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
 
 pub use self::{
-    group_expansion_state::{
-        ExpansionChange, IndicatorGroupExpansion, IndicatorGroupExpansionMessage, KeyedExpansions,
-    },
+    group_expansion_state::{GroupExpansions, IndicatorGroupExpansionMessage},
     group_node::GroupNode,
     indicator_listing::IndicatorListing,
 };
@@ -25,7 +23,9 @@ use crate::{
         group_indicator::GroupIndicator, indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::{
-        group_menu_state::{GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration},
+        group_menu_state::{
+            GroupMenuMessage, GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration,
+        },
         group_source_demand::{GroupSourceDemand, GroupSurface},
     },
     panel_menus::menu_routing::PanelMenusMessage,
@@ -57,10 +57,13 @@ impl<Interaction: Into<IndicatorGroupInteraction>> From<Interaction> for GroupEv
 
 pub type GroupToastRequests = ToastRequests<IndicatorGroupInteraction>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum HandleScrollForwarding {
+#[derive(Clone)]
+enum HandleScrollForwarding<'view> {
     NotForwarded,
-    Forwarded(&'static str),
+    Forwarded {
+        scroll_does: &'static str,
+        on_scroll: Rc<dyn Fn(ScrollDelta) -> IndicatorGroupInteraction + 'view>,
+    },
 }
 
 pub(crate) type GroupSources<'view> =
@@ -70,46 +73,36 @@ type RowsBuilder<'view> = Box<dyn Fn() -> IndicatorListing<'view> + 'view>;
 pub struct IndicatorGroupContent<'view> {
     pub(crate) group_identity: IndicatorGroupIdentity,
     pub(crate) group_title: IndicatorGroupTitle,
-    expansion: &'view IndicatorGroupExpansion,
-    on_expansion: Rc<dyn Fn(IndicatorGroupExpansionMessage) -> IndicatorGroupInteraction + 'view>,
     headline_indicator: GroupIndicator<'view>,
-    scroll_forwarding: HandleScrollForwarding,
+    scroll_forwarding: HandleScrollForwarding<'view>,
     rows: RowsBuilder<'view>,
     panel_pin: PanelPinOrigin,
     sources: GroupSources<'view>,
 }
 
 impl<'view> IndicatorGroupContent<'view> {
-    pub fn expandable<Interaction: Into<IndicatorGroupInteraction>>(
+    pub fn expandable(
         family: IndicatorGroupFamily,
         headline_indicator: GroupIndicator<'view>,
-        expansion: &'view IndicatorGroupExpansion,
-        on_expansion: impl Fn(IndicatorGroupExpansionMessage) -> Interaction + 'view,
         rows: impl Fn() -> IndicatorListing<'view> + 'view,
     ) -> Self {
         Self::expandable_instance(
             IndicatorGroupIdentity::sole(family),
             IndicatorGroupTitle::fixed(family.title()),
             headline_indicator,
-            expansion,
-            on_expansion,
             rows,
         )
     }
 
-    pub fn expandable_instance<Interaction: Into<IndicatorGroupInteraction>>(
+    pub fn expandable_instance(
         group_identity: IndicatorGroupIdentity,
         group_title: IndicatorGroupTitle,
         headline_indicator: GroupIndicator<'view>,
-        expansion: &'view IndicatorGroupExpansion,
-        on_expansion: impl Fn(IndicatorGroupExpansionMessage) -> Interaction + 'view,
         rows: impl Fn() -> IndicatorListing<'view> + 'view,
     ) -> Self {
         Self {
             group_identity,
             group_title,
-            expansion,
-            on_expansion: Rc::new(move |message| on_expansion(message).into()),
             headline_indicator,
             scroll_forwarding: HandleScrollForwarding::NotForwarded,
             rows: Box::new(rows),
@@ -130,6 +123,11 @@ impl<'view> IndicatorGroupContent<'view> {
     }
 
     #[must_use]
+    pub fn identity(&self) -> &IndicatorGroupIdentity {
+        &self.group_identity
+    }
+
+    #[must_use]
     pub fn family(&self) -> IndicatorGroupFamily {
         self.group_identity.family
     }
@@ -147,7 +145,17 @@ impl<'view> IndicatorGroupContent<'view> {
     }
 
     pub(crate) fn expand_interaction(&self) -> IndicatorGroupInteraction {
-        (self.on_expansion)(IndicatorGroupExpansionMessage::Expand)
+        IndicatorGroupInteraction::expand_group(self.group_identity.clone())
+    }
+
+    pub(crate) fn expansion_interaction(
+        &self,
+        expansion: IndicatorGroupExpansionMessage,
+    ) -> IndicatorGroupInteraction {
+        IndicatorGroupInteraction::GroupMenus(GroupMenuMessage::Expansion {
+            group: self.group_identity.clone(),
+            expansion,
+        })
     }
 
     #[must_use]
@@ -163,9 +171,16 @@ impl<'view> IndicatorGroupContent<'view> {
     }
 
     #[must_use]
-    pub fn forwards_scroll(self, scroll_does: &'static str) -> Self {
+    pub fn forwards_scroll<Interaction: Into<IndicatorGroupInteraction>>(
+        self,
+        scroll_does: &'static str,
+        on_scroll: impl Fn(ScrollDelta) -> Interaction + 'view,
+    ) -> Self {
         Self {
-            scroll_forwarding: HandleScrollForwarding::Forwarded(scroll_does),
+            scroll_forwarding: HandleScrollForwarding::Forwarded {
+                scroll_does,
+                on_scroll: Rc::new(move |delta| on_scroll(delta).into()),
+            },
             ..self
         }
     }

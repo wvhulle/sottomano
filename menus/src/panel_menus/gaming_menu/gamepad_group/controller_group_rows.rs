@@ -13,15 +13,13 @@ use sottomano_system_readings::gamepad_controller_input::{
 use sottomano_toml_config::panel_menus::gaming_menu::gamepad_bindings::GamepadBindingsConfig;
 
 use super::{
-    GamepadGroup, GamepadInteraction, connected_controller_indicator::ControllerMarking,
+    GamepadGroup, connected_controller_indicator::ControllerMarking,
     controller_battery_indicator::ControllerBatteryIndicator, controller_custody_key,
     steam_firmware_indicator::SteamFirmwareIndicator, steam_radio_indicator::SteamRadioIndicator,
     usb_cable_indicator::UsbCableIndicator,
 };
 use crate::group_indicators::{
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansionMessage, IndicatorListing,
-    },
+    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     panel_node::NodeAlerts,
 };
 
@@ -66,9 +64,8 @@ impl GamepadGroup {
         group_title: IndicatorGroupTitle,
         bindings: &'view GamepadBindingsConfig,
         now: SystemTime,
-    ) -> Option<IndicatorGroupContent<'view>> {
+    ) -> IndicatorGroupContent<'view> {
         let slot = gamepad.slot;
-        let expansion = self.expansions.expansions.get(&slot)?;
         let headline_indicator = self
             .connected_controller_row(gamepad, link, bindings)
             .with_headline_glyph(Phosphor::Joystick(Weight::Regular).into());
@@ -80,15 +77,13 @@ impl GamepadGroup {
                 .chain(SteamFirmwareIndicator::firmware_rows(link))
                 .chain(UsbCableIndicator::cable_rows(slot, link))
         };
-        Some(IndicatorGroupContent::expandable_instance(
+        IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
                 IndicatorGroupFamily::Gamepad,
                 controller_custody_key(link).to_owned(),
             ),
             group_title,
             headline_indicator,
-            expansion,
-            move |expansion| GamepadInteraction::Expansion { slot, expansion },
             move || {
                 IndicatorListing::Listed(
                     iter::once(self.connected_controller_row(gamepad, link, bindings))
@@ -96,7 +91,7 @@ impl GamepadGroup {
                         .collect(),
                 )
             },
-        ))
+        )
     }
 
     #[must_use]
@@ -105,16 +100,11 @@ impl GamepadGroup {
             .iter()
             .filter_map(|(gamepad, link)| {
                 let battery = ControllerBatteryIndicator::shown_battery(gamepad, link)?;
-                let slot = gamepad.slot;
                 Some(battery.alert().node_alerts(
                     IndicatorGroupIdentity::durable(
                         IndicatorGroupFamily::Gamepad,
                         controller_custody_key(link).to_owned(),
                     ),
-                    GamepadInteraction::Expansion {
-                        slot,
-                        expansion: IndicatorGroupExpansionMessage::Expand,
-                    },
                     locale,
                     clock,
                 ))
@@ -135,7 +125,7 @@ impl GamepadGroup {
         controllers
             .iter()
             .zip(titles)
-            .filter_map(|((gamepad, link), group_title)| {
+            .map(|((gamepad, link), group_title)| {
                 self.controller_group(gamepad, link, group_title, bindings, clock.wall)
             })
             .chain(self.controller_discovery_group())

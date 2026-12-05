@@ -75,22 +75,6 @@ impl ShowcasedGroup {
                 let _ = group.interact(interaction);
             }
             (
-                ShowcasedGroup::Wallpaper(group),
-                IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Display(
-                    DisplayMenuInteraction::Wallpaper(expansion),
-                )),
-            ) => {
-                let _ = group.interact(expansion);
-            }
-            (
-                ShowcasedGroup::Caldav(group),
-                IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Agenda(
-                    AgendaMenuInteraction::Caldav(expansion),
-                )),
-            ) => {
-                let _ = group.interact(expansion);
-            }
-            (
                 ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session),
                 IndicatorGroupInteraction::OutputWindows(interaction),
             ) => {
@@ -99,14 +83,10 @@ impl ShowcasedGroup {
             (
                 ShowcasedGroup::AppearancePresets(presets),
                 IndicatorGroupInteraction::AppearancePresets(presets_message),
-            ) => match presets_message {
-                AppearancePresetsMessage::Apply(preset) => {
-                    presets.appearance = preset.applied_to(presets.appearance);
-                }
-                AppearancePresetsMessage::Expansion(expansion) => {
-                    presets.group.update_expansion(expansion);
-                }
-            },
+            ) => {
+                let AppearancePresetsMessage::Apply(preset) = presets_message;
+                presets.appearance = preset.applied_to(presets.appearance);
+            }
             (ShowcasedGroup::MenuMembers(groups), unclaimed) => {
                 return groups
                     .iter_mut()

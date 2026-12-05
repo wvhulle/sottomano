@@ -98,8 +98,6 @@ impl GroupMenuState {
                 IndicatorGroupFamily::GroupMenuSettings.title(),
                 Phosphor::ListDashes(Weight::Regular).into(),
             ),
-            &self.settings_expansion,
-            GroupMenuMessage::SettingsExpansion,
             move || {
                 IndicatorListing::Listed(
                     self.layer

@@ -12,7 +12,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    QuietScheduleGroup, QuietScheduleMessage, QuietSlider,
+    QuietScheduleGroup, QuietSlider,
     quiet_window::{QuietPhase, QuietScheduleAdherence},
 };
 use crate::group_indicators::{
@@ -49,6 +49,7 @@ impl QuietScheduleGroup {
         )]
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -59,8 +60,6 @@ impl QuietScheduleGroup {
                 IndicatorGroupFamily::QuietSchedule.title(),
                 self.face_icon().into(),
             ),
-            &self.expansion,
-            QuietScheduleMessage::Expansion,
             move || {
                 IndicatorListing::Listed(Vec::from([
                     self.follow_schedule_row(),

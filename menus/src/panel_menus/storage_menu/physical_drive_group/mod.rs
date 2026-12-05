@@ -1,5 +1,7 @@
 mod bcachefs_member_indicator;
 mod disk_group_rows;
+
+use disk_group_rows::disk_group_identity;
 mod disk_space_indicator;
 mod disk_transfer_indicator;
 mod drive_health_indicator;
@@ -7,7 +9,6 @@ mod drive_health_indicator;
 use std::collections::BTreeMap;
 
 use chrono::Locale;
-use corredo::transitions::ExpansionState;
 use iced::{Subscription, Task};
 use maud::html;
 use sottomano_surfaces::{
@@ -37,18 +38,13 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         group_notices::{GroupUpdate, ShellNotice},
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
+        indicator_group_content::IndicatorGroupContent,
         indicator_group_interaction::IndicatorGroupInteraction,
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::storage_menu::{
-        block_filesystem_discovery_indicator::{
-            block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
-        },
-        menu_routing::StorageMenuInteraction,
+    panel_menus::storage_menu::block_filesystem_discovery_indicator::{
+        block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
     },
 };
 
@@ -67,7 +63,6 @@ struct PhysicalDiskSamples {
     space: SubscribedSnapshot<DiskSpaceOccupancy>,
     activity: SubscribedSnapshot<DiskActivity>,
     drive_health: SubscribedSnapshot<DriveHealth>,
-    expansion: IndicatorGroupExpansion,
 }
 
 fn kernel_name_title(disk: &KernelDevice) -> IndicatorGroupTitle {
@@ -85,7 +80,6 @@ fn kernel_name_title(disk: &KernelDevice) -> IndicatorGroupTitle {
 pub struct PhysicalDriveGroup {
     discovery: SubscribedSnapshot<BlockFilesystemDiscovery>,
     disks: BTreeMap<KernelDevice, PhysicalDiskSamples>,
-    discovery_expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -98,34 +92,15 @@ pub enum DriveMessage {
 
 #[derive(Debug, Clone)]
 pub enum DriveInteraction {
-    DiscoveryExpansion(IndicatorGroupExpansionMessage),
-    DiskExpansion {
-        disk: KernelDevice,
-        expansion: IndicatorGroupExpansionMessage,
-    },
     Refresh(DriveSource),
 }
 
 impl PhysicalDriveGroup {
-    pub fn collapse(&mut self) {
-        self.discovery_expansion.collapse();
-        self.disks.values_mut().for_each(|samples| {
-            samples.expansion.collapse();
-        });
-    }
-
     pub fn subscription(
         &self,
         drive_sensor: &SensorConfig,
         demand: GroupSourceDemand,
     ) -> Subscription<DriveMessage> {
-        let disk_expansion = self
-            .disks
-            .values()
-            .map(|samples| samples.expansion.state)
-            .find(|expansion_state| *expansion_state == ExpansionState::Expanded)
-            .unwrap_or(ExpansionState::Collapsed);
-        let demand = demand.expanded_when(disk_expansion);
         let per_disk = self.disks.keys().flat_map(|disk| {
             [
                 demand.while_headline_shown(
@@ -250,12 +225,7 @@ impl PhysicalDriveGroup {
                 HARD_DRIVES_GLYPH.into(),
                 summary_text,
                 category,
-                IndicatorGroupInteraction::from(StorageMenuInteraction::PhysicalDrive(
-                    DriveInteraction::DiskExpansion {
-                        disk: disk.clone(),
-                        expansion: IndicatorGroupExpansionMessage::Expand,
-                    },
-                )),
+                IndicatorGroupInteraction::expand_group(disk_group_identity(disk)),
             )
             .with_body(html! { (drive_name) })
         };
@@ -279,20 +249,8 @@ impl PhysicalDriveGroup {
         interaction: DriveInteraction,
         drive_sensor: &SensorConfig,
     ) -> Task<DriveMessage> {
-        match interaction {
-            DriveInteraction::DiscoveryExpansion(expansion) => {
-                self.discovery_expansion.update(expansion);
-            }
-            DriveInteraction::DiskExpansion { disk, expansion } => {
-                if let Some(samples) = self.disks.get_mut(&disk) {
-                    samples.expansion.update(expansion);
-                }
-            }
-            DriveInteraction::Refresh(source) => {
-                return self.refresh(&source, drive_sensor);
-            }
-        }
-        Task::none()
+        let DriveInteraction::Refresh(source) = interaction;
+        self.refresh(&source, drive_sensor)
     }
 
     fn disk_group_title(&self, disk: &KernelDevice) -> IndicatorGroupTitle {
@@ -347,8 +305,6 @@ impl PhysicalDriveGroup {
         vec![IndicatorGroupContent::expandable(
             IndicatorGroupFamily::PhysicalDrive,
             headline_indicator,
-            &self.discovery_expansion,
-            DriveInteraction::DiscoveryExpansion,
             move || {
                 self.discovery
                     .indicator_listing(

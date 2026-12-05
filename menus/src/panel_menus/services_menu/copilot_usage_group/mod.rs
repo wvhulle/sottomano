@@ -33,12 +33,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
-    panel_node::NodeAlerts,
-    subscribed_snapshot::SubscribedSnapshot,
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+    panel_node::NodeAlerts, subscribed_snapshot::SubscribedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,7 +50,6 @@ pub enum CopilotUsageBusRequest {
 
 #[derive(Debug, Clone, Copy)]
 pub enum CopilotUsageInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     RefreshCli,
     OnBuses(CopilotUsageBusRequest),
 }
@@ -64,7 +59,6 @@ pub struct CopilotUsageGroup {
     free: SubscribedSnapshot<CopilotFree>,
     cli: SubscribedSnapshot<CopilotCcusage>,
     gh_auth_token: StoredSecret,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -75,10 +69,6 @@ pub enum CopilotUsageMessage {
 }
 
 impl CopilotUsageGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     #[must_use]
     pub fn new(gh_auth_token: StoredSecret) -> Self {
         Self {
@@ -86,7 +76,6 @@ impl CopilotUsageGroup {
             free: SubscribedSnapshot::default(),
             cli: SubscribedSnapshot::default(),
             gh_auth_token,
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 
@@ -152,10 +141,6 @@ impl CopilotUsageGroup {
         config: &Config,
     ) -> Task<CopilotUsageMessage> {
         match interaction {
-            CopilotUsageInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             CopilotUsageInteraction::RefreshCli => {
                 first_delivery::<CopilotCcusage>(cli_budget(config)).map(CopilotUsageMessage::Cli)
             }
@@ -179,7 +164,6 @@ impl CopilotUsageGroup {
             .map(|alert| {
                 alert.node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::CopilotUsage),
-                    CopilotUsageInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                     locale,
                     clock,
                 )
@@ -187,13 +171,12 @@ impl CopilotUsageGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
         let headline_indicator = self.metered_headline(clock);
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::CopilotUsage,
             headline_indicator,
-            &self.expansion,
-            CopilotUsageInteraction::Expansion,
             move || {
                 [
                     self.metered_quota_listing(clock),

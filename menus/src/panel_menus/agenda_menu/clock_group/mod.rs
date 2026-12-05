@@ -26,10 +26,7 @@ use self::{
 };
 use crate::{
     group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
-        subscribed_snapshot::SubscribedSnapshot,
+        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
 };
@@ -45,7 +42,6 @@ pub enum ClockSource {
 
 #[derive(Debug, Clone, Copy)]
 pub enum ClockInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     Refresh(ClockSource),
 }
 
@@ -54,7 +50,6 @@ pub struct ClockGroup {
     time: SubscribedSnapshot<LocalTime>,
     date: SubscribedSnapshot<LocalDate>,
     zone_times: Vec<(Tz, SubscribedSnapshot<ZoneTime>)>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -65,10 +60,6 @@ pub enum ClockMessage {
 }
 
 impl ClockGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn update(&mut self, message: ClockMessage, clock: Clock) -> Task<ClockMessage> {
         match message {
             ClockMessage::Time(sample) => self.time.receive(sample, clock),
@@ -82,10 +73,6 @@ impl ClockGroup {
 
     pub fn interact(&mut self, interaction: ClockInteraction) -> Task<ClockMessage> {
         match interaction {
-            ClockInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             ClockInteraction::Refresh(source) => Self::refresh(source),
         }
     }
@@ -95,7 +82,6 @@ impl ClockGroup {
         config: &Config,
         demand: GroupSourceDemand,
     ) -> Subscription<ClockMessage> {
-        let demand = demand.expanded_when(self.expansion.state);
         let zones = config.calendar.other_time_zones.iter().map(|zone| {
             demand.while_indicators_shown(
                 snapshot_subscription::<ZoneTime>(*zone)
@@ -135,6 +121,7 @@ impl ClockGroup {
         &mut self.zone_times[position].1
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view ClockGroupConfig,
@@ -159,8 +146,6 @@ impl ClockGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Clock,
             headline_indicator,
-            &self.expansion,
-            ClockInteraction::Expansion,
             indicator_listing,
         )
     }

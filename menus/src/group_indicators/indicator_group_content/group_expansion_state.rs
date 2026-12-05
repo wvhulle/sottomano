@@ -1,95 +1,59 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::HashSet;
 
 use corredo::transitions::ExpansionState;
-use iced::mouse::ScrollDelta;
+use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
 
 #[derive(Debug, Clone, Copy)]
 pub enum IndicatorGroupExpansionMessage {
     Toggle,
     Expand,
     Collapse,
-    HandleScrolled(ScrollDelta),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ExpansionChange {
-    JustCollapsed,
-    Unchanged,
 }
 
 #[derive(Default)]
-pub struct IndicatorGroupExpansion {
-    pub state: ExpansionState,
+pub struct GroupExpansions {
+    expanded: HashSet<IndicatorGroupIdentity>,
 }
 
-pub struct KeyedExpansions<Key> {
-    pub expansions: BTreeMap<Key, IndicatorGroupExpansion>,
-}
-
-impl<Key> Default for KeyedExpansions<Key> {
-    fn default() -> Self {
-        Self {
-            expansions: BTreeMap::new(),
+impl GroupExpansions {
+    #[must_use]
+    pub fn state_of(&self, group: &IndicatorGroupIdentity) -> ExpansionState {
+        if self.expanded.contains(group) {
+            ExpansionState::Expanded
+        } else {
+            ExpansionState::Collapsed
         }
-    }
-}
-
-impl<Key: Ord> KeyedExpansions<Key> {
-    pub fn collapse(&mut self) {
-        self.expansions.values_mut().for_each(|expansion| {
-            expansion.collapse();
-        });
     }
 
     #[must_use]
-    pub fn combined_state(&self) -> ExpansionState {
-        self.expansions
-            .values()
-            .map(|expansion| expansion.state)
-            .find(|expansion_state| *expansion_state == ExpansionState::Expanded)
-            .unwrap_or(ExpansionState::Collapsed)
+    pub fn expanded(&self) -> &HashSet<IndicatorGroupIdentity> {
+        &self.expanded
     }
 
-    pub fn update(&mut self, key: &Key, message: IndicatorGroupExpansionMessage) {
-        if let Some(expansion) = self.expansions.get_mut(key) {
-            expansion.update(message);
-        }
-    }
-
-    pub fn clear(&mut self) {
-        self.expansions.clear();
-    }
-
-    pub fn track(&mut self, keys: impl IntoIterator<Item = Key>) {
-        let current: BTreeSet<Key> = keys.into_iter().collect();
-        self.expansions.retain(|key, _| current.contains(key));
-        for key in current {
-            self.expansions.entry(key).or_default();
-        }
-    }
-}
-
-impl IndicatorGroupExpansion {
-    pub fn update(&mut self, msg: IndicatorGroupExpansionMessage) -> ExpansionChange {
-        let previous_state = self.state;
-        match msg {
-            IndicatorGroupExpansionMessage::Toggle => {
-                self.state = match self.state {
-                    ExpansionState::Expanded => ExpansionState::Collapsed,
-                    ExpansionState::Collapsed => ExpansionState::Expanded,
-                }
+    pub fn update(
+        &mut self,
+        group: IndicatorGroupIdentity,
+        message: IndicatorGroupExpansionMessage,
+    ) {
+        match (message, self.state_of(&group)) {
+            (
+                IndicatorGroupExpansionMessage::Expand | IndicatorGroupExpansionMessage::Toggle,
+                ExpansionState::Collapsed,
+            ) => {
+                self.expanded.insert(group);
             }
-            IndicatorGroupExpansionMessage::Expand => self.state = ExpansionState::Expanded,
-            IndicatorGroupExpansionMessage::Collapse => self.state = ExpansionState::Collapsed,
-            IndicatorGroupExpansionMessage::HandleScrolled(_) => {}
-        }
-        match (previous_state, self.state) {
-            (ExpansionState::Expanded, ExpansionState::Collapsed) => ExpansionChange::JustCollapsed,
-            _ => ExpansionChange::Unchanged,
+            (
+                IndicatorGroupExpansionMessage::Collapse | IndicatorGroupExpansionMessage::Toggle,
+                ExpansionState::Expanded,
+            ) => {
+                self.expanded.remove(&group);
+            }
+            (IndicatorGroupExpansionMessage::Expand, ExpansionState::Expanded)
+            | (IndicatorGroupExpansionMessage::Collapse, ExpansionState::Collapsed) => {}
         }
     }
 
-    pub fn collapse(&mut self) -> ExpansionChange {
-        self.update(IndicatorGroupExpansionMessage::Collapse)
+    pub fn collapse_all(&mut self) {
+        self.expanded.clear();
     }
 }

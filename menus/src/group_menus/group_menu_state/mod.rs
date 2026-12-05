@@ -22,9 +22,7 @@ use sottomano_toml_config::severity::Severity;
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, IndicatorPinning},
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
+        indicator_group_content::{GroupExpansions, IndicatorGroupExpansionMessage},
         panel_node::{NodeKey, NodeOpening},
     },
     group_menus::{
@@ -88,7 +86,10 @@ pub enum GroupMenuMessage {
         menu: GroupMenuTopic,
         indicator: IndicatorKey,
     },
-    SettingsExpansion(IndicatorGroupExpansionMessage),
+    Expansion {
+        group: IndicatorGroupIdentity,
+        expansion: IndicatorGroupExpansionMessage,
+    },
     Appearance(AppearanceMessage),
     PresentationLoaded(NestedMenuPresentation),
     SwitchPresentation(NestedMenuPresentation),
@@ -129,7 +130,7 @@ struct RecentlyOpenMenu {
 
 pub struct GroupMenuState {
     pub layer: LayerAppearanceControls,
-    pub(crate) settings_expansion: IndicatorGroupExpansion,
+    pub expansions: GroupExpansions,
     pub presentation: NestedMenuPresentation,
     pub empty_group_listing: EmptyGroupListing,
     pinned: BTreeSet<StoredGroupMenuPin>,
@@ -144,7 +145,7 @@ impl Default for GroupMenuState {
     fn default() -> Self {
         Self {
             layer: LayerAppearanceControls::new(ShellLayer::Menus),
-            settings_expansion: IndicatorGroupExpansion::default(),
+            expansions: GroupExpansions::default(),
             presentation: NestedMenuPresentation::default(),
             empty_group_listing: EmptyGroupListing::default(),
             pinned: BTreeSet::new(),
@@ -335,10 +336,8 @@ impl GroupMenuState {
         }
     }
 
-    pub fn collapse_settings(&mut self) {
-        if self.settings_expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.layer.close();
-        }
+    pub fn collapse_groups(&mut self) {
+        self.expansions.collapse_all();
     }
 
     fn adopt_presentation(&mut self, presentation: NestedMenuPresentation) {
@@ -378,10 +377,8 @@ impl GroupMenuState {
                 self.inspection.perform(menu, action);
                 Task::none()
             }
-            GroupMenuMessage::SettingsExpansion(expansion) => {
-                if self.settings_expansion.update(expansion) == ExpansionChange::JustCollapsed {
-                    self.layer.close();
-                }
+            GroupMenuMessage::Expansion { group, expansion } => {
+                self.expansions.update(group, expansion);
                 Task::none()
             }
             GroupMenuMessage::Appearance(appearance) => self

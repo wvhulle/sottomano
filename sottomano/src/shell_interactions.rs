@@ -102,16 +102,6 @@ impl DesktopShell {
             IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Apply(
                 preset,
             )) => self.adopt_appearance_preset(preset),
-            IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Expansion(
-                expansion,
-            )) => {
-                self.panel_contents
-                    .panel_menus
-                    .settings
-                    .appearance_presets_group
-                    .update_expansion(expansion);
-                Task::none()
-            }
             IndicatorGroupInteraction::WindowMenuBar(interaction) => {
                 self.interact_window_menu_bar(interaction)
             }
@@ -123,9 +113,18 @@ impl DesktopShell {
     }
 
     pub(crate) fn update_group_menus(&mut self, message: GroupMenuMessage) -> Task<Message> {
-        self.panel_contents
+        let expanded_before = self
+            .panel_contents
+            .group_menus
+            .expansions
+            .expanded()
+            .clone();
+        let task = self
+            .panel_contents
             .group_menus
             .update(message)
-            .map(Message::GroupMenuState)
+            .map(Message::GroupMenuState);
+        self.panel_contents.close_collapsed_groups(&expanded_before);
+        task
     }
 }

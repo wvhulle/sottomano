@@ -23,10 +23,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
@@ -47,7 +44,6 @@ pub struct VpnTunnelsGroup {
     wireguard: SubscribedSnapshot<Wireguard>,
     tunnel_address: HoverFetchedSnapshot<TunnelAddress>,
     network_manager_vpns: SubscribedSnapshot<NetworkManagerVpns>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -59,17 +55,12 @@ pub enum VpnTunnelsMessage {
 
 #[derive(Debug, Clone)]
 pub enum VpnTunnelsInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     SwitchConnection(NmConnectionSwitch),
     StopHoverFetches,
     OnBuses(VpnTunnelsBusRequest),
 }
 
 impl VpnTunnelsGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(
         &self,
         buses: &DesktopBuses,
@@ -126,9 +117,6 @@ impl VpnTunnelsGroup {
 
     pub fn interact(&mut self, interaction: VpnTunnelsInteraction) -> Task<VpnTunnelsMessage> {
         match interaction {
-            VpnTunnelsInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-            }
             VpnTunnelsInteraction::SwitchConnection(connection_switch) => {
                 return logged_failure_task(
                     format!("NetworkManager VPN {connection_switch:?}"),
@@ -156,6 +144,7 @@ impl VpnTunnelsGroup {
             .map_or(&[][..], |vpns| &vpns.connections)
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::VpnTunnels,
@@ -163,8 +152,6 @@ impl VpnTunnelsGroup {
                 IndicatorGroupFamily::VpnTunnels.title(),
                 Phosphor::ShieldCheck(Weight::Regular).into(),
             ),
-            &self.expansion,
-            VpnTunnelsInteraction::Expansion,
             move || {
                 [
                     IndicatorListing::Listed(self.tunnel_rows()),

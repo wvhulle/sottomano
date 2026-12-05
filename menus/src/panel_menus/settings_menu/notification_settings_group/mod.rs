@@ -11,10 +11,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-            IndicatorGroupExpansionMessage, IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
     },
     panel_menus::{
@@ -65,20 +62,17 @@ fn toast_spatial_layout_toggle(toast_arrangement: ToastArrangement) -> IconToggl
 
 #[derive(Debug, Clone)]
 pub enum NotificationSettingsMessage {
-    Expansion(IndicatorGroupExpansionMessage),
     ToggleToastSpatialLayout,
     Appearance(AppearanceMessage),
 }
 
 pub struct NotificationSettingsGroup {
-    expansion: IndicatorGroupExpansion,
     pub layer: LayerAppearanceControls,
 }
 
 impl Default for NotificationSettingsGroup {
     fn default() -> Self {
         Self {
-            expansion: IndicatorGroupExpansion::default(),
             layer: LayerAppearanceControls::new(ShellLayer::Notifications),
         }
     }
@@ -90,20 +84,12 @@ impl NotificationSettingsGroup {
             .map(NotificationSettingsMessage::Appearance)
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.layer.close();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.layer.close();
     }
 
     pub fn update(&mut self, msg: NotificationSettingsMessage) -> Action {
         match msg {
-            NotificationSettingsMessage::Expansion(menu) => {
-                if self.expansion.update(menu) == ExpansionChange::JustCollapsed {
-                    self.layer.close();
-                }
-                Action::Run(Task::none())
-            }
             NotificationSettingsMessage::ToggleToastSpatialLayout => Action::ToggleToastArrangement,
             NotificationSettingsMessage::Appearance(msg) => Action::Run(
                 self.layer
@@ -113,6 +99,7 @@ impl NotificationSettingsGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -124,8 +111,6 @@ impl NotificationSettingsGroup {
                 IndicatorGroupFamily::NotificationSettings.title(),
                 Phosphor::Stack(Weight::Regular).into(),
             ),
-            &self.expansion,
-            NotificationSettingsMessage::Expansion,
             move || {
                 IndicatorListing::Listed(
                     self.layer

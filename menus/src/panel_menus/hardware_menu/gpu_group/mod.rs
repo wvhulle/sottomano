@@ -27,9 +27,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
-    indicator_group_content::{IndicatorGroupExpansion, IndicatorGroupExpansionMessage},
-    snapshot_absence::AbsenceCause,
-    subscribed_snapshot::SubscribedSnapshot,
+    snapshot_absence::AbsenceCause, subscribed_snapshot::SubscribedSnapshot,
 };
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -69,7 +67,6 @@ pub enum GpuMessage {
 
 #[derive(Debug, Clone)]
 pub enum GpuInteraction {
-    Expansion(PciBusId, IndicatorGroupExpansionMessage),
     StartClocksFetch(PciBusId),
     StartProcessesFetch(PciBusId),
     StopHoverFetches,
@@ -77,12 +74,6 @@ pub enum GpuInteraction {
 }
 
 impl GpuGroup {
-    pub fn collapse(&mut self) {
-        for device in self.devices.values_mut() {
-            device.expansion.collapse();
-        }
-    }
-
     pub fn subscription(&self) -> Subscription<GpuMessage> {
         let runtime_powers = self.devices.keys().map(|bus| {
             snapshot_subscription::<GpuRuntimePower>(bus.clone())
@@ -179,7 +170,6 @@ impl GpuGroup {
                             model: gpu.model.clone(),
                             access,
                             runtime_power: GpuRuntimePower::Unreported,
-                            expansion: IndicatorGroupExpansion::default(),
                         };
                         (gpu.bus.clone(), device)
                     })
@@ -221,12 +211,6 @@ impl GpuGroup {
         clock: Clock,
     ) -> Task<GpuMessage> {
         match interaction {
-            GpuInteraction::Expansion(bus, expansion_message) => {
-                if let Some(device) = self.devices.get_mut(&bus) {
-                    device.expansion.update(expansion_message);
-                }
-                Task::none()
-            }
             GpuInteraction::StartClocksFetch(bus) => {
                 self.start_detail_fetch(bus, GpuFetchedDetail::Clocks, config, clock)
             }

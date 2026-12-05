@@ -9,8 +9,7 @@ use sottomano_toml_config::{event_sounds::PowerSounds, severity::Severity};
 use super::BatteryTime;
 use crate::{
     group_indicators::{
-        indicator_alert::IndicatorAlert,
-        indicator_group_content::{IndicatorGroupExpansionMessage, IndicatorListing},
+        indicator_alert::IndicatorAlert, indicator_group_content::IndicatorListing,
         panel_node::NodeAlerts,
     },
     panel_menus::hardware_menu::power_group::{
@@ -66,7 +65,6 @@ impl PowerGroup {
             .map(|time| {
                 self.battery_time_alert(time, locale, sounds).node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power),
-                    PowerInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                     locale,
                     clock,
                 )

@@ -34,10 +34,7 @@ use sottomano_toml_config::{
 
 use crate::{
     group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         panel_node::NodeAlerts,
     },
     panel_menus::agenda_menu::session_focus_group::{
@@ -56,7 +53,6 @@ pub enum WarningSnooze {
 pub struct SessionFocusGroup {
     tracker: FocusTracker,
     snooze: WarningSnooze,
-    expansion: IndicatorGroupExpansion,
     daily_totals: DailyTotalsGauge,
 }
 
@@ -65,7 +61,6 @@ pub enum SessionFocusMessage {
     Tracker(TrackerMessage),
     BreakStarted(SessionAction),
     WarningSnoozed,
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl SessionFocusGroup {
@@ -76,7 +71,6 @@ impl SessionFocusGroup {
         Self {
             tracker,
             snooze: WarningSnooze::NotSnoozed,
-            expansion: IndicatorGroupExpansion::default(),
             daily_totals,
         }
     }
@@ -90,10 +84,6 @@ impl SessionFocusGroup {
 
     fn recompute_daily_totals(&mut self, config: &SessionFocusConfig, now: DateTime<Utc>) {
         self.daily_totals = DailyTotalsGauge::new(&self.tracker.ledger.accounted(config), now);
-    }
-
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
     }
 
     pub fn record_signal(
@@ -172,10 +162,6 @@ impl SessionFocusGroup {
                 self.snooze = WarningSnooze::SnoozedUntil(clock.utc() + snooze_length);
                 Task::none()
             }
-            SessionFocusMessage::Expansion(expansion) => {
-                self.expansion.update(expansion);
-                Task::none()
-            }
         }
     }
 
@@ -237,7 +223,6 @@ impl SessionFocusGroup {
         .map(|alert| {
             alert.node_alerts(
                 IndicatorGroupIdentity::sole(IndicatorGroupFamily::SessionFocus),
-                SessionFocusMessage::Expansion(IndicatorGroupExpansionMessage::Expand),
                 locale,
                 clock,
             )
@@ -245,6 +230,7 @@ impl SessionFocusGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -258,8 +244,6 @@ impl SessionFocusGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::SessionFocus,
             headline_indicator,
-            &self.expansion,
-            SessionFocusMessage::Expansion,
             move || {
                 IndicatorListing::Listed(Vec::from([
                     self.focus_timeline_row(config, clock),

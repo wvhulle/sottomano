@@ -25,10 +25,7 @@ use self::{
 };
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        IndicatorListing,
-    },
+    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -49,13 +46,11 @@ pub enum SteamDownloadsMessage {
 #[derive(Debug, Clone, Copy)]
 pub enum SteamDownloadsInteraction {
     OpenDownloadsPage,
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 #[derive(Default)]
 pub struct SteamDownloadsGroup {
     content_activity: SubscribedSnapshot<SteamContentActivity>,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl From<&SteamContentActivity> for SteamDownloadActivity {
@@ -77,10 +72,6 @@ fn opens_downloads(indicator: GroupIndicator<'_>) -> GroupIndicator<'_> {
 }
 
 impl SteamDownloadsGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription() -> Subscription<SteamDownloadsMessage> {
         snapshot_subscription::<SteamContentActivity>(())
             .map(SteamDownloadsMessage::ContentActivity)
@@ -108,10 +99,6 @@ impl SteamDownloadsGroup {
                 "open Steam downloads page".to_owned(),
                 open_steam_client_page(SteamClientPage::Downloads),
             ),
-            SteamDownloadsInteraction::Expansion(expansion) => {
-                self.expansion.update(expansion);
-                Task::none()
-            }
         }
     }
 
@@ -140,8 +127,6 @@ impl SteamDownloadsGroup {
         Some(IndicatorGroupContent::expandable(
             IndicatorGroupFamily::SteamDownloads,
             headline_indicator,
-            &self.expansion,
-            SteamDownloadsInteraction::Expansion,
             move || IndicatorListing::Listed(download_rows(activity, clock, locale)),
         ))
     }

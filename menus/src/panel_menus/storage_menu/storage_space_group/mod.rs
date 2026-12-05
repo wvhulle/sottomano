@@ -33,12 +33,8 @@ use super::block_filesystem_discovery_indicator::{
     block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
-    panel_node::NodeAlerts,
-    subscribed_snapshot::SubscribedSnapshot,
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+    panel_node::NodeAlerts, subscribed_snapshot::SubscribedSnapshot,
 };
 
 const BCACHEFS_FS_TYPE: &str = "bcachefs";
@@ -60,14 +56,12 @@ struct MountedFilesystem {
     mount: FilesystemMount,
     usage: SubscribedSnapshot<FilesystemUsage>,
     subvolume_usage: SubscribedSnapshot<BcachefsSubvolumeUsage>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Default)]
 pub struct StorageSpaceGroup {
     discovery: SubscribedSnapshot<BlockFilesystemDiscovery>,
     filesystems: BTreeMap<PathBuf, MountedFilesystem>,
-    discovery_expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -79,22 +73,10 @@ pub enum StorageMessage {
 
 #[derive(Debug, Clone)]
 pub enum StorageInteraction {
-    DiscoveryExpansion(IndicatorGroupExpansionMessage),
-    MountExpansion {
-        mount_point: PathBuf,
-        expansion: IndicatorGroupExpansionMessage,
-    },
     Refresh(StorageSource),
 }
 
 impl StorageSpaceGroup {
-    pub fn collapse(&mut self) {
-        self.discovery_expansion.collapse();
-        self.filesystems.values_mut().for_each(|filesystem| {
-            filesystem.expansion.collapse();
-        });
-    }
-
     pub fn subscription(&self) -> Subscription<StorageMessage> {
         let usages = self.filesystems.iter().map(|(mount_point, filesystem)| {
             snapshot_subscription::<FilesystemUsage>(filesystem.mount.clone())
@@ -164,13 +146,10 @@ impl StorageSpaceGroup {
                             let mount_point = mount.primary_mount_point().to_path_buf();
                             let filesystem = match self.filesystems.remove(&mount_point) {
                                 Some(known) if &known.mount == mount => known,
-                                known => MountedFilesystem {
+                                Some(_) | None => MountedFilesystem {
                                     mount: mount.clone(),
                                     usage: SubscribedSnapshot::default(),
                                     subvolume_usage: SubscribedSnapshot::default(),
-                                    expansion: known
-                                        .map(|known| known.expansion)
-                                        .unwrap_or_default(),
                                 },
                             };
                             (mount_point, filesystem)
@@ -193,23 +172,8 @@ impl StorageSpaceGroup {
     }
 
     pub fn interact(&mut self, interaction: StorageInteraction) -> Task<StorageMessage> {
-        match interaction {
-            StorageInteraction::DiscoveryExpansion(expansion) => {
-                self.discovery_expansion.update(expansion);
-            }
-            StorageInteraction::MountExpansion {
-                mount_point,
-                expansion,
-            } => {
-                if let Some(filesystem) = self.filesystems.get_mut(&mount_point) {
-                    filesystem.expansion.update(expansion);
-                }
-            }
-            StorageInteraction::Refresh(source) => {
-                return self.refresh(source);
-            }
-        }
-        Task::none()
+        let StorageInteraction::Refresh(source) = interaction;
+        self.refresh(source)
     }
 
     fn discovery_indicator<'view>(
@@ -232,6 +196,7 @@ impl StorageSpaceGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn group_contents(&self, locale: Locale) -> Vec<IndicatorGroupContent<'_>> {
         if !self.filesystems.is_empty() {
             return self
@@ -249,8 +214,6 @@ impl StorageSpaceGroup {
         vec![IndicatorGroupContent::expandable(
             IndicatorGroupFamily::StorageSpace,
             headline_indicator,
-            &self.discovery_expansion,
-            StorageInteraction::DiscoveryExpansion,
             move || {
                 self.discovery
                     .indicator_listing(

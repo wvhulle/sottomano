@@ -14,10 +14,7 @@ use sottomano_toml_config::{Config, theme::palette::Palette};
 use self::sqlite_screen_edge_shadow::StoredScreenEdgeShadow;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::{
-        ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-        IndicatorGroupExpansionMessage, IndicatorListing,
-    },
+    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     slider_control::{Action as SliderAction, ControlMessage, SliderControl},
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
@@ -26,7 +23,6 @@ const PERCENT_PER_UNIT: f32 = 100.0;
 
 #[derive(Debug, Clone)]
 pub enum ScreenEdgeMessage {
-    Expansion(IndicatorGroupExpansionMessage),
     ToggleEdgeShadow,
     EdgeShadowOpacity(ControlMessage),
     EdgeShadowReach(ControlMessage),
@@ -55,7 +51,6 @@ fn edge_shadow_toggle(visibility: EdgeShadowVisibility) -> IconToggle {
 }
 
 pub struct ScreenEdgeGroup {
-    expansion: IndicatorGroupExpansion,
     visibility: EdgeShadowVisibility,
     edge_shadow_opacity: SliderControl,
     edge_shadow_reach: SliderControl,
@@ -66,7 +61,6 @@ impl Default for ScreenEdgeGroup {
         let opacity_percent_range = EdgeShadowShape::OPACITY_RANGE.start() * PERCENT_PER_UNIT
             ..=EdgeShadowShape::OPACITY_RANGE.end() * PERCENT_PER_UNIT;
         let mut screen_edge_group = Self {
-            expansion: IndicatorGroupExpansion::default(),
             visibility: EdgeShadowVisibility::default(),
             edge_shadow_opacity: SliderControl::new(
                 "Edge shadow opacity",
@@ -149,10 +143,8 @@ impl ScreenEdgeGroup {
         self.edge_shadow_reach.close();
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_sliders();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_sliders();
     }
 
     fn persisted_stored(&self) -> Task<ScreenEdgeMessage> {
@@ -186,12 +178,6 @@ impl ScreenEdgeGroup {
 
     pub fn update(&mut self, msg: ScreenEdgeMessage) -> Task<ScreenEdgeMessage> {
         match msg {
-            ScreenEdgeMessage::Expansion(menu) => {
-                if self.expansion.update(menu) == ExpansionChange::JustCollapsed {
-                    self.close_sliders();
-                }
-                Task::none()
-            }
             ScreenEdgeMessage::ToggleEdgeShadow => {
                 self.visibility = self.visibility.toggled();
                 self.persisted_stored()
@@ -223,6 +209,7 @@ impl ScreenEdgeGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -233,8 +220,6 @@ impl ScreenEdgeGroup {
                 IndicatorGroupFamily::ScreenEdge.title(),
                 Phosphor::SquareHalfBottom(Weight::Regular).into(),
             ),
-            &self.expansion,
-            ScreenEdgeMessage::Expansion,
             move || {
                 IndicatorListing::Listed(vec![
                     GroupIndicator::toggle(

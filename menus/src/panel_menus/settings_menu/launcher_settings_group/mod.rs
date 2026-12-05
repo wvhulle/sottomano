@@ -47,8 +47,6 @@ pub fn launcher_settings_group(app_launcher_menu: &AppLauncherMenu) -> Indicator
             IndicatorGroupFamily::LauncherSettings.title(),
             Phosphor::SquaresFour(Weight::Regular).into(),
         ),
-        &app_launcher_menu.settings_expansion,
-        AppLauncherMessage::SettingsExpansion,
         move || {
             IndicatorListing::Listed(vec![
                 GroupIndicator::toggle(

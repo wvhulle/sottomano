@@ -34,10 +34,7 @@ use sottomano_system_readings::{
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
@@ -60,7 +57,6 @@ pub enum WeatherBusRequest {
 
 #[derive(Debug, Clone, Copy)]
 pub enum WeatherInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     OnBuses(WeatherBusRequest),
 }
 
@@ -72,7 +68,6 @@ pub struct WeatherGroup {
     precipitation_model: SubscribedSnapshot<PrecipitationModel>,
     pollen: SubscribedSnapshot<Pollen>,
     location: SubscribedSnapshot<Location>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -86,16 +81,11 @@ pub enum WeatherMessage {
 }
 
 impl WeatherGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(
         &self,
         buses: Option<&DesktopBuses>,
         demand: GroupSourceDemand,
     ) -> Subscription<WeatherMessage> {
-        let demand = demand.expanded_when(self.expansion.state);
         let location = snapshot_subscription::<Location>(()).map(WeatherMessage::Location);
         let (Some(here), Some(buses)) = (self.location.get(), buses) else {
             return location;
@@ -141,9 +131,6 @@ impl WeatherGroup {
 
     pub fn interact(&mut self, interaction: WeatherInteraction) -> Task<WeatherMessage> {
         match interaction {
-            WeatherInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-            }
             WeatherInteraction::OnBuses(_) => {}
         }
         Task::none()
@@ -209,6 +196,7 @@ impl WeatherGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -218,8 +206,6 @@ impl WeatherGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Weather,
             headline_indicator,
-            &self.expansion,
-            WeatherInteraction::Expansion,
             move || self.weather_listing(config, clock),
         )
     }

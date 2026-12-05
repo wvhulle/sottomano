@@ -7,7 +7,7 @@ use sottomano_toml_config::panel_menus::storage_menu::StorageMenuConfig;
 
 use super::{
     StorageMenu,
-    mtp_device_group::{MtpDeviceGroup, MtpDeviceInteraction, MtpDeviceMessage},
+    mtp_device_group::{MtpDeviceGroup, MtpDeviceMessage},
     physical_drive_group::{DriveInteraction, DriveMessage},
     storage_space_group::{StorageInteraction, StorageMessage},
 };
@@ -28,7 +28,6 @@ pub enum StorageMenuMessage {
 pub enum StorageMenuInteraction {
     StorageSpace(StorageInteraction),
     PhysicalDrive(DriveInteraction),
-    MtpDevice(MtpDeviceInteraction),
 }
 
 impl StorageMenu {
@@ -71,10 +70,6 @@ impl StorageMenu {
                     .interact(interaction, &config.physical_drive.temperature_sensors),
             )
             .map(StorageMenuMessage::PhysicalDrive),
-            StorageMenuInteraction::MtpDevice(interaction) => {
-                MenuUpdate::from(self.mtp_device_group.interact(interaction))
-                    .map(StorageMenuMessage::MtpDevice)
-            }
         }
     }
 
@@ -118,11 +113,5 @@ impl From<StorageInteraction> for IndicatorGroupInteraction {
 impl From<DriveInteraction> for IndicatorGroupInteraction {
     fn from(interaction: DriveInteraction) -> Self {
         IndicatorGroupInteraction::from(StorageMenuInteraction::PhysicalDrive(interaction))
-    }
-}
-
-impl From<MtpDeviceInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: MtpDeviceInteraction) -> Self {
-        IndicatorGroupInteraction::from(StorageMenuInteraction::MtpDevice(interaction))
     }
 }

@@ -1,7 +1,10 @@
-use sottomano_surfaces::window_list::OutputWindowsInteraction;
+use sottomano_surfaces::{
+    indicator_group_identity::IndicatorGroupIdentity, window_list::OutputWindowsInteraction,
+};
 use strum::IntoStaticStr;
 
 use crate::{
+    group_indicators::indicator_group_content::IndicatorGroupExpansionMessage,
     group_menus::group_menu_state::GroupMenuMessage,
     panel_menus::{
         app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusInteraction,
@@ -18,6 +21,16 @@ pub enum IndicatorGroupInteraction {
     OutputWindows(OutputWindowsInteraction),
     AppLauncher(AppLauncherMessage),
     GroupMenus(GroupMenuMessage),
+}
+
+impl IndicatorGroupInteraction {
+    #[must_use]
+    pub fn expand_group(group: IndicatorGroupIdentity) -> Self {
+        IndicatorGroupInteraction::GroupMenus(GroupMenuMessage::Expansion {
+            group,
+            expansion: IndicatorGroupExpansionMessage::Expand,
+        })
+    }
 }
 
 impl From<WindowMenuBarInteraction> for IndicatorGroupInteraction {

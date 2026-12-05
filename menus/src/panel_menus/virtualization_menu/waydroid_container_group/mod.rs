@@ -28,10 +28,7 @@ use sottomano_system_readings::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -62,7 +59,6 @@ pub struct WaydroidContainerGroup {
     listing: SubscribedSnapshot<WaydroidListing>,
     detail: SubscribedSnapshot<WaydroidReadout>,
     container_switch: UnitSwitch,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl Default for WaydroidContainerGroup {
@@ -78,7 +74,6 @@ impl Default for WaydroidContainerGroup {
                 },
                 CONTAINER_SWITCH_FACE,
             ),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 }
@@ -97,7 +92,6 @@ pub enum WaydroidContainerInteraction {
     ContainerSwitchPressed,
     StartSession,
     StopSession,
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 fn refused_session_change(
@@ -108,16 +102,11 @@ fn refused_session_change(
 }
 
 impl WaydroidContainerGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(
         &self,
         buses: &DesktopBuses,
         demand: GroupSourceDemand,
     ) -> Subscription<WaydroidContainerMessage> {
-        let demand = demand.expanded_when(self.expansion.state);
         Subscription::batch([
             snapshot_subscription::<WaydroidProbe>(()).map(WaydroidContainerMessage::Probe),
             demand
@@ -176,10 +165,6 @@ impl WaydroidContainerGroup {
             WaydroidContainerInteraction::StopSession => {
                 refused_session_change(stop_waydroid_session())
             }
-            WaydroidContainerInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
@@ -190,6 +175,7 @@ impl WaydroidContainerGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::WaydroidContainer,
@@ -198,8 +184,6 @@ impl WaydroidContainerGroup {
                 IconGlyph::SimpleIcon(SimpleIcon::Android),
             )
             .with_status_look(self.shown_status_look()),
-            &self.expansion,
-            WaydroidContainerInteraction::Expansion,
             move || self.indicator_listing(),
         )
     }

@@ -1,7 +1,7 @@
 use maud::html;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
 use sottomano_system_readings::{
@@ -10,13 +10,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::event_sounds::PresenceSounds;
 
-use super::BluetoothInteraction;
-use crate::{
-    group_indicators::{
-        group_notices::ShellNotice, indicator_group_content::IndicatorGroupExpansionMessage,
-        indicator_group_interaction::IndicatorGroupInteraction,
-    },
-    panel_menus::network_menu::menu_routing::NetworkMenuInteraction,
+use crate::group_indicators::{
+    group_notices::ShellNotice, indicator_group_interaction::IndicatorGroupInteraction,
 };
 
 #[derive(Debug, Clone)]
@@ -54,11 +49,9 @@ fn peripheral_notice(
         Phosphor::BluetoothConnected(Weight::Regular).into(),
         summary_text,
         category,
-        IndicatorGroupInteraction::from(NetworkMenuInteraction::BluetoothAdapters(
-            BluetoothInteraction::Expansion {
-                controller_name: peripheral.controller_name.clone(),
-                expansion: IndicatorGroupExpansionMessage::Expand,
-            },
+        IndicatorGroupInteraction::expand_group(IndicatorGroupIdentity::durable(
+            IndicatorGroupFamily::BluetoothAdapters,
+            peripheral.controller_name.clone(),
         )),
     )
     .with_body(html! { (peripheral.name) })

@@ -106,7 +106,7 @@ impl ServicesMenu {
                     .map(ServicesMenuMessage::SystemdManager)
             }
             ServicesMenuInteraction::JournalEvents(interaction) => {
-                MenuUpdate::from(self.journal_events_group.interact(interaction))
+                MenuUpdate::from(JournalEventsGroup::interact(interaction))
                     .map(ServicesMenuMessage::JournalEvents)
             }
             ServicesMenuInteraction::PendingUpgrades(interaction) => {

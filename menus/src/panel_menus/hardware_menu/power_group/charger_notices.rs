@@ -1,13 +1,12 @@
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity};
 use sottomano_system_readings::desktop_notifications::spec_categories::NotificationCategory;
 use sottomano_toml_config::event_sounds::PowerSounds;
 
 use super::{
-    PowerInteraction, battery_charge_indicator::BATTERY_CHARGE_GLYPH,
-    charger_connection::ChargerConnection,
+    battery_charge_indicator::BATTERY_CHARGE_GLYPH, charger_connection::ChargerConnection,
 };
 use crate::group_indicators::{
-    group_notices::ShellNotice, indicator_group_content::IndicatorGroupExpansionMessage,
+    group_notices::ShellNotice, indicator_group_interaction::IndicatorGroupInteraction,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +32,9 @@ fn charger_notice(summary_text: &'static str) -> ShellNotice {
         BATTERY_CHARGE_GLYPH.into(),
         summary_text,
         NotificationCategory::Device,
-        PowerInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
+        IndicatorGroupInteraction::expand_group(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::Power,
+        )),
     )
 }
 

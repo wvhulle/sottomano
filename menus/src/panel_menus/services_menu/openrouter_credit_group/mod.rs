@@ -34,10 +34,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::group_indicators::{
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
-    panel_node::NodeAlerts,
+    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -55,7 +52,6 @@ pub enum OpenRouterCreditBusRequest {
 
 #[derive(Debug, Clone, Copy)]
 pub enum OpenRouterCreditInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     OnBuses(OpenRouterCreditBusRequest),
 }
 
@@ -64,7 +60,6 @@ pub struct OpenRouterCreditGroup {
     strict_budget: SubscribedSnapshot<OpenRouterStrictBudget>,
     model_rankings: SubscribedSnapshot<OpenRouterModelRankings>,
     management_key: StoredSecret,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -75,10 +70,6 @@ pub enum OpenRouterCreditMessage {
 }
 
 impl OpenRouterCreditGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     #[must_use]
     pub fn new(management_key: StoredSecret) -> Self {
         Self {
@@ -86,7 +77,6 @@ impl OpenRouterCreditGroup {
             strict_budget: SubscribedSnapshot::default(),
             model_rankings: SubscribedSnapshot::default(),
             management_key,
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 
@@ -167,9 +157,6 @@ impl OpenRouterCreditGroup {
         interaction: OpenRouterCreditInteraction,
     ) -> Task<OpenRouterCreditMessage> {
         match interaction {
-            OpenRouterCreditInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-            }
             OpenRouterCreditInteraction::OnBuses(_) => {}
         }
         Task::none()
@@ -184,7 +171,6 @@ impl OpenRouterCreditGroup {
             .map(|alert| {
                 alert.node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::OpenRouterCredit),
-                    OpenRouterCreditInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                     locale,
                     clock,
                 )
@@ -192,6 +178,7 @@ impl OpenRouterCreditGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
         let headline_indicator = self
             .wired_spend_indicator(self.spend.indicator(
@@ -202,8 +189,6 @@ impl OpenRouterCreditGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::OpenRouterCredit,
             headline_indicator,
-            &self.expansion,
-            OpenRouterCreditInteraction::Expansion,
             move || {
                 [
                     self.spend_listing(clock),

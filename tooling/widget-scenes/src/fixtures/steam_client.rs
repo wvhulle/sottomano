@@ -108,7 +108,7 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
     }))
 }
 
-pub fn on_hover(started_fetch: &SteamGamesInteraction) -> Vec<SteamGamesMessage> {
+pub fn on_hover(started_fetch: SteamGamesInteraction) -> Vec<SteamGamesMessage> {
     let SteamGamesInteraction::StartCompatibilityFetch(_) = started_fetch else {
         return Vec::new();
     };

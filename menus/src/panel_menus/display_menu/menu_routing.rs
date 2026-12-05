@@ -13,10 +13,7 @@ use super::{
     wallpaper_group::WallpaperMessage,
 };
 use crate::{
-    group_indicators::{
-        indicator_group_content::IndicatorGroupExpansionMessage,
-        indicator_group_interaction::IndicatorGroupInteraction,
-    },
+    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::{menu_routing::PanelMenusInteraction, menu_update::MenuUpdate},
 };
 
@@ -30,7 +27,6 @@ pub enum DisplayMenuMessage {
 
 #[derive(Debug, Clone)]
 pub enum DisplayMenuInteraction {
-    Wallpaper(IndicatorGroupExpansionMessage),
     Monitor(MonitorInteraction),
     ColorTemperature(ColorTemperatureInteraction),
     DarkMode(DarkModeInteraction),
@@ -68,10 +64,6 @@ impl DisplayMenu {
         clock: Clock,
     ) -> MenuUpdate<DisplayMenuMessage> {
         match interaction {
-            DisplayMenuInteraction::Wallpaper(interaction) => {
-                MenuUpdate::from(self.wallpaper_group.interact(interaction))
-                    .map(DisplayMenuMessage::Wallpaper)
-            }
             DisplayMenuInteraction::Monitor(interaction) => {
                 MenuUpdate::from(self.monitor_group.interact(interaction))
                     .map(DisplayMenuMessage::Monitor)

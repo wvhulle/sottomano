@@ -33,10 +33,7 @@ use self::{
 };
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::{
-        ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-        IndicatorGroupExpansionMessage,
-    },
+    indicator_group_content::IndicatorGroupContent,
     slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -51,7 +48,6 @@ pub struct AudioGroup {
     command_link: PipewireCommandLink,
     sink_control: SliderControl,
     source_control: SliderControl,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl Default for AudioGroup {
@@ -60,7 +56,6 @@ impl Default for AudioGroup {
             state: SubscribedSnapshot::default(),
             window_spectra: Arc::default(),
             command_link: PipewireCommandLink::Disconnected,
-            expansion: IndicatorGroupExpansion::default(),
             sink_control: SliderControl::new(
                 "Speaker volume",
                 RANGE,
@@ -111,7 +106,6 @@ pub enum AudioMessage {
     Disconnected,
     ConnectFailed(AudioConnectError),
     Control(ControlKind, ControlMessage),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl AudioGroup {
@@ -172,15 +166,6 @@ impl AudioGroup {
             }
             AudioMessage::Control(kind, control_message) => {
                 self.update_control(kind, control_message)
-            }
-            AudioMessage::Expansion(IndicatorGroupExpansionMessage::HandleScrolled(delta)) => {
-                self.update_control(ControlKind::Sink, ControlMessage::Scroll(delta))
-            }
-            AudioMessage::Expansion(expansion_message) => {
-                if self.expansion.update(expansion_message) == ExpansionChange::JustCollapsed {
-                    self.close_sliders();
-                }
-                Task::none()
             }
         }
     }
@@ -258,8 +243,6 @@ impl AudioGroup {
             IndicatorGroupContent::expandable(
                 IndicatorGroupFamily::Audio,
                 headline_indicator,
-                &self.expansion,
-                AudioMessage::Expansion,
                 indicator_listing,
             )
         };
@@ -269,7 +252,9 @@ impl AudioGroup {
                     .indicator(config.calendar.locale)
                     .with_headline_glyph(Phosphor::Equalizer(Weight::Regular).into()),
             )
-            .forwards_scroll("change the output volume"),
+            .forwards_scroll("change the output volume", |delta| {
+                AudioMessage::Control(ControlKind::Sink, ControlMessage::Scroll(delta))
+            }),
             None => audio_content(
                 GroupIndicator::glyph_only(
                     IndicatorGroupFamily::Audio.title(),
@@ -280,10 +265,8 @@ impl AudioGroup {
         }
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_sliders();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_sliders();
     }
 
     fn close_sliders(&mut self) {

@@ -32,10 +32,7 @@ use self::microvm_guest_indicators::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -64,7 +61,6 @@ pub struct MicrovmGuestsGroup {
     detail: SubscribedSnapshot<FamilyDetails<MicrovmGuest>>,
     units: SubscribedSnapshot<MicrovmUnits>,
     unit_switches: BTreeMap<String, UnitSwitch>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -81,20 +77,14 @@ pub enum MicrovmGuestsMessage {
 pub enum MicrovmGuestsInteraction {
     PressPowerButton(MicrovmHypervisor, PathBuf),
     UnitSwitchPressed(String),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl MicrovmGuestsGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(
         &self,
         demand: GroupSourceDemand,
         buses: &DesktopBuses,
     ) -> Subscription<MicrovmGuestsMessage> {
-        let demand = demand.expanded_when(self.expansion.state);
         let unit_switch_subscriptions = Subscription::batch(self.unit_switches.iter().map(
             |(instance_name, unit_switch)| {
                 unit_switch
@@ -172,10 +162,6 @@ impl MicrovmGuestsGroup {
                 })
                 .and_then(|refusal| Task::done(MicrovmGuestsMessage::PowerButtonRefused(refusal)))
             }
-            MicrovmGuestsInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
@@ -238,6 +224,7 @@ impl MicrovmGuestsGroup {
             .find(|machine| managed_by(machine, unit))
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::MicrovmGuests,
@@ -246,8 +233,6 @@ impl MicrovmGuestsGroup {
                 microvm_glyph(),
             )
             .with_status_look(self.shown_status_look()),
-            &self.expansion,
-            MicrovmGuestsInteraction::Expansion,
             move || self.indicator_listing(),
         )
     }

@@ -13,11 +13,11 @@ use sottomano_system_readings::steam_client_files::{
     steam_app_manifests::InstalledSteamApp, steam_library_usage::SteamLibraryFolderUsage,
 };
 
-use super::{LibraryEntry, SteamGamesInteraction, install_size_indicator::size_text};
+use super::{LibraryEntry, install_size_indicator::size_text};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::ReadoutLabel,
-    indicator_group_content::{IndicatorGroupContent, IndicatorGroupExpansion, IndicatorListing},
+    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
 };
 
 fn steam_tool_indicator<'library>(
@@ -66,7 +66,6 @@ fn tools_summary_indicator<'library>(
 
 pub(super) fn tools_group<'library>(
     tool_entries: impl Iterator<Item = LibraryEntry<'library>>,
-    tools_expansion: &'library IndicatorGroupExpansion,
     locale: Locale,
 ) -> Option<IndicatorGroupContent<'library>> {
     let mut tools: Vec<LibraryEntry<'library>> = tool_entries.collect();
@@ -83,8 +82,6 @@ pub(super) fn tools_group<'library>(
     Some(IndicatorGroupContent::expandable(
         IndicatorGroupFamily::SteamTools,
         headline_indicator,
-        tools_expansion,
-        SteamGamesInteraction::ToolsExpansion,
         move || {
             IndicatorListing::Listed(
                 tools

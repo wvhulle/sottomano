@@ -63,14 +63,14 @@ fn live_with_growth(tick: u32, growth: MemoryGrowth) -> Vec<ShowcaseMessage> {
     memory_indicators(tick, growth)
         .into_iter()
         .chain(hover_fetched_snapshot_messages(
-            &MemoryBoardInteraction::StartMemoryProcessesFetch,
+            MemoryBoardInteraction::StartMemoryProcessesFetch,
             tick,
         ))
         .map(ShowcaseMessage::MemoryBoard)
         .collect()
 }
 
-pub fn on_hover(started_fetch: &MemoryBoardInteraction) -> Vec<MemoryBoardMessage> {
+pub fn on_hover(started_fetch: MemoryBoardInteraction) -> Vec<MemoryBoardMessage> {
     hover_fetched_snapshot_messages(started_fetch, 0)
 }
 
@@ -174,7 +174,7 @@ fn stall_pressure(tick: u32) -> MemoryStallPressure {
 }
 
 fn hover_fetched_snapshot_messages(
-    started_fetch: &MemoryBoardInteraction,
+    started_fetch: MemoryBoardInteraction,
     tick: u32,
 ) -> Vec<MemoryBoardMessage> {
     match started_fetch {
@@ -226,9 +226,7 @@ fn hover_fetched_snapshot_messages(
                 ),
             )]
         }
-        MemoryBoardInteraction::Expansion(_)
-        | MemoryBoardInteraction::StopHoverFetches
-        | MemoryBoardInteraction::Refresh(_) => Vec::new(),
+        MemoryBoardInteraction::StopHoverFetches | MemoryBoardInteraction::Refresh(_) => Vec::new(),
     }
 }
 

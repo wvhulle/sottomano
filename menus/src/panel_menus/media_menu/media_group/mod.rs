@@ -25,10 +25,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
-        indicator_group_content::{
-            GroupEvent, IndicatorGroupContent, IndicatorGroupExpansion,
-            IndicatorGroupExpansionMessage,
-        },
+        indicator_group_content::{GroupEvent, IndicatorGroupContent},
         subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     },
     panel_menus::menu_update::{MenuUpdate, ShellRequest},
@@ -66,7 +63,6 @@ struct PlayerSession {
     cover_art: SessionCoverArt,
     seek_bar: SeekBar,
     quit_button: ConfirmButton,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl Default for PlayerSession {
@@ -75,7 +71,6 @@ impl Default for PlayerSession {
             cover_art: SessionCoverArt::NotLoaded,
             seek_bar: SeekBar::default(),
             quit_button: ConfirmButton::new(ConfirmPolicy::ConfirmFirst),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 }
@@ -124,7 +119,6 @@ pub enum MediaInteraction {
 
 #[derive(Debug, Clone)]
 pub enum PlayerInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     Command(Command),
     Seek(SeekMessage),
     Quit,
@@ -165,12 +159,6 @@ fn lifted_to_player<'view>(
 }
 
 impl MediaGroup {
-    pub fn collapse(&mut self) {
-        for session in self.sessions.values_mut() {
-            session.expansion.collapse();
-        }
-    }
-
     fn track_lyrics(&self, media: &Media) -> Option<&SubscribedSnapshot<TrackLyrics>> {
         self.lyrics_snapshots.get(&media.lyrics_query()?)
     }
@@ -303,13 +291,6 @@ impl MediaGroup {
             return Action::Run(Task::none());
         };
         let task = match interaction {
-            PlayerInteraction::Expansion(IndicatorGroupExpansionMessage::HandleScrolled(delta)) => {
-                seek_by(session, &media, SeekMessage::Scroll(delta), clock.instant)
-            }
-            PlayerInteraction::Expansion(expansion) => {
-                session.expansion.update(expansion);
-                Task::none()
-            }
             PlayerInteraction::Command(Command::Raise) => return raise(&media),
             PlayerInteraction::RaiseByMpris => raise_by_mpris(&media),
             PlayerInteraction::Command(command) => send(&media, command),
@@ -347,7 +328,7 @@ impl MediaGroup {
             .filter_map(move |(bus, player_snapshot)| {
                 let session = self.sessions.get(bus)?;
                 if let Some(read_failure) = player_snapshot.failure() {
-                    return Some(player_failure_group(bus, read_failure, session));
+                    return Some(player_failure_group(bus, read_failure));
                 }
                 let media = player_snapshot
                     .get()

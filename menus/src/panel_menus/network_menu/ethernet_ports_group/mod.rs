@@ -30,10 +30,7 @@ use sottomano_toml_config::Config;
 use self::port_link_indicator::PortMarking;
 use crate::{
     group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansionMessage, KeyedExpansions,
-        },
-        subscribed_snapshot::SubscribedSnapshot,
+        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::network_menu::interface_group_titles::AttachmentTitles,
@@ -54,10 +51,6 @@ pub enum EthernetPortsMessage {
 #[derive(Debug, Clone)]
 pub enum EthernetPortsInteraction {
     TogglePort(String),
-    Expansion {
-        port_name: String,
-        expansion: IndicatorGroupExpansionMessage,
-    },
     StopHoverFetches,
     OnBuses(EthernetPortsBusRequest),
 }
@@ -72,21 +65,14 @@ pub struct EthernetPortsGroup {
     ethernet: SubscribedSnapshot<Ethernet>,
     ethernet_details: HoverFetchedSnapshot<EthernetDetails>,
     gateway_latencies: SubscribedSnapshot<GatewayLatencies>,
-    expansions: KeyedExpansions<String>,
 }
 
 impl EthernetPortsGroup {
-    pub fn collapse(&mut self) {
-        self.expansions.collapse();
-    }
-
     pub fn subscription(
         &self,
         buses: &DesktopBuses,
         demand: GroupSourceDemand,
     ) -> Subscription<EthernetPortsMessage> {
-        let port_expansion = self.expansions.combined_state();
-        let demand = demand.expanded_when(port_expansion);
         Subscription::batch([
             snapshot_subscription::<Ethernet>(buses.clone()).map(EthernetPortsMessage::Snapshot),
             demand.while_indicators_shown(
@@ -104,7 +90,6 @@ impl EthernetPortsGroup {
         match message {
             EthernetPortsMessage::Snapshot(delivery) => {
                 self.ethernet.receive(delivery, clock);
-                self.observe_latest_snapshot();
             }
             EthernetPortsMessage::DetailsFetched(fetched) => {
                 self.ethernet_details.receive(fetched, clock);
@@ -126,32 +111,12 @@ impl EthernetPortsGroup {
                     toggle_ethernet_port(&port_name).await
                 })
             }
-            EthernetPortsInteraction::Expansion {
-                port_name,
-                expansion,
-            } => {
-                self.expansions.update(&port_name, expansion);
-                Task::none()
-            }
             EthernetPortsInteraction::StopHoverFetches => {
                 self.ethernet_details.stop();
                 Task::none()
             }
             EthernetPortsInteraction::OnBuses(_) => Task::none(),
         }
-    }
-
-    fn observe_latest_snapshot(&mut self) {
-        let Some(ethernet) = self.ethernet.get() else {
-            self.expansions.clear();
-            return;
-        };
-        self.expansions.track(
-            ethernet
-                .ports
-                .iter()
-                .map(|port_state| port_state.name.clone()),
-        );
     }
 
     pub fn on_buses(
@@ -212,8 +177,7 @@ impl EthernetPortsGroup {
         &'view self,
         port_state: &'view PortState,
         group_title: IndicatorGroupTitle,
-    ) -> Option<IndicatorGroupContent<'view>> {
-        let expansion = self.expansions.expansions.get(&port_state.name)?;
+    ) -> IndicatorGroupContent<'view> {
         let headline_indicator = self
             .port_link_row(port_state)
             .with_headline_glyph(Phosphor::ShareNetwork(Weight::Regular).into());
@@ -222,19 +186,13 @@ impl EthernetPortsGroup {
                 .chain(self.port_address_rows(port_state))
                 .chain(self.port_dns_rows(port_state))
         };
-        let port_name = port_state.name.clone();
-        Some(IndicatorGroupContent::expandable_instance(
+        IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
                 IndicatorGroupFamily::EthernetPorts,
                 port_state.name.clone(),
             ),
             group_title,
             headline_indicator,
-            expansion,
-            move |expansion| EthernetPortsInteraction::Expansion {
-                port_name: port_name.clone(),
-                expansion,
-            },
             move || {
                 IndicatorListing::Listed(
                     iter::once(self.port_link_row(port_state))
@@ -249,7 +207,7 @@ impl EthernetPortsGroup {
                         .collect(),
                 )
             },
-        ))
+        )
     }
 
     #[must_use]
@@ -264,7 +222,7 @@ impl EthernetPortsGroup {
         port_states
             .iter()
             .zip(port_titles)
-            .filter_map(|(port_state, port_title)| self.port_group(port_state, port_title))
+            .map(|(port_state, port_title)| self.port_group(port_state, port_title))
             .collect()
     }
 }

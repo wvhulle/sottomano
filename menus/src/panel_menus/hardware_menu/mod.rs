@@ -24,13 +24,6 @@ pub struct HardwareMenu {
 }
 
 impl HardwareMenu {
-    pub fn collapse(&mut self) {
-        self.power_group.collapse();
-        self.compute_group.collapse();
-        self.memory_board_group.collapse();
-        self.gpu_group.collapse();
-    }
-
     #[must_use]
     pub fn group_contents<'view>(
         &'view self,

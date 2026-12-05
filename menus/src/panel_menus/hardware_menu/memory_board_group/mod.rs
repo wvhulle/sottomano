@@ -29,10 +29,7 @@ use sottomano_toml_config::{
     Config, panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
 };
 
-use crate::group_indicators::{
-    indicator_group_content::{IndicatorGroupExpansion, IndicatorGroupExpansionMessage},
-    subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryBoardSource {
@@ -45,7 +42,6 @@ pub enum MemoryBoardSource {
 
 #[derive(Debug, Clone, Copy)]
 pub enum MemoryBoardInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     StartMemoryProcessesFetch,
     StartSwappedProcessesFetch,
     StopHoverFetches,
@@ -62,7 +58,6 @@ pub struct MemoryBoardGroup {
     module_temperatures: SubscribedSnapshot<MemoryModuleTemperatures>,
     memory_processes: HoverFetchedSnapshot<MemoryProcesses>,
     swapped_processes: HoverFetchedSnapshot<SwappedProcesses>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -78,10 +73,6 @@ pub enum MemoryBoardMessage {
 }
 
 impl MemoryBoardGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(
         growth_trend_config: &MemoryGrowthTrendConfig,
     ) -> Subscription<MemoryBoardMessage> {
@@ -131,10 +122,6 @@ impl MemoryBoardGroup {
         clock: Clock,
     ) -> Task<MemoryBoardMessage> {
         match interaction {
-            MemoryBoardInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             MemoryBoardInteraction::StartMemoryProcessesFetch => {
                 self.memory_processes.start_hover_fetch(
                     (),

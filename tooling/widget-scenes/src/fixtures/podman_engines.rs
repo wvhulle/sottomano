@@ -197,7 +197,6 @@ pub fn on_press(
             change: RunChange::Stop,
             ..
         }) => ToolboxRun::Stopped,
-        EngineContainerInteraction::Expansion(_) => return Vec::new(),
     };
     vec![rootless_engine(toolbox_run, clock)]
 }

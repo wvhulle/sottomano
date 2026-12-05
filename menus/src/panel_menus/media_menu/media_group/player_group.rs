@@ -1,4 +1,4 @@
-use corredo::transitions::ExpansionState;
+use corredo::value_controls::SeekMessage;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -51,13 +51,7 @@ pub(super) fn player_group<'view>(
     let media = player_snapshot.get()?;
     let bus = media.bus.as_str();
     let seek_availability = SeekBar::seek_availability(media, clock.instant);
-    let gauge_fraction = media
-        .progress
-        .fraction(media.status, clock.instant)
-        .filter(|_| {
-            !(seek_availability == SeekAvailability::Seekable
-                && session.expansion.state == ExpansionState::Expanded)
-        });
+    let gauge_fraction = media.progress.fraction(media.status, clock.instant);
     let headline_indicator = player_snapshot
         .indicator(
             |held_media| player_headline_indicator(held_media, gauge_fraction),
@@ -87,12 +81,14 @@ pub(super) fn player_group<'view>(
         player_group_identity(media, bus),
         group_title,
         headline_indicator,
-        &session.expansion,
-        move |expansion| player_interaction(bus, PlayerInteraction::Expansion(expansion)),
         move || IndicatorListing::Listed(rows()),
     );
     Some(match seek_availability {
-        SeekAvailability::Seekable => player_content.forwards_scroll("seek in the track"),
+        SeekAvailability::Seekable => {
+            player_content.forwards_scroll("seek in the track", move |delta| {
+                player_interaction(bus, PlayerInteraction::Seek(SeekMessage::Scroll(delta)))
+            })
+        }
         SeekAvailability::Fixed => player_content,
     })
 }

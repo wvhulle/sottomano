@@ -47,22 +47,6 @@ pub struct VirtualizationMenu {
 }
 
 impl VirtualizationMenu {
-    pub fn collapse(&mut self) {
-        self.virtual_machines_group.collapse();
-        self.virtualbox_machines_group.collapse();
-        self.vmware_machines_group.collapse();
-        self.microvm_guests_group.collapse();
-        self.incus_instances_group.collapse();
-        self.nspawn_containers_group.collapse();
-        self.lxc_containers_group.collapse();
-        self.podman_engines_group.collapse();
-        self.docker_engines_group.collapse();
-        self.apptainer_containers_group.collapse();
-        self.waydroid_container_group.collapse();
-        self.flatpak_sandboxes_group.collapse();
-        self.cgroup_memory_limits_group.collapse();
-    }
-
     #[must_use]
     pub fn group_contents<'view>(
         &'view self,

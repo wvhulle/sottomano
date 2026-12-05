@@ -27,16 +27,12 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
 };
 
 #[derive(Default)]
 pub struct PendingUpgradesGroup {
     firmware: SubscribedSnapshot<Vec<FirmwareUpgrade>>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -47,14 +43,9 @@ pub enum PendingUpgradesMessage {
 #[derive(Debug, Clone)]
 pub enum PendingUpgradesInteraction {
     OpenTerminal(TerminalCommand),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl PendingUpgradesGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(buses: &DesktopBuses) -> Subscription<PendingUpgradesMessage> {
         snapshot_subscription::<Vec<FirmwareUpgrade>>(buses.clone())
             .map(PendingUpgradesMessage::Firmware)
@@ -76,13 +67,10 @@ impl PendingUpgradesGroup {
     ) -> Task<PendingUpgradesMessage> {
         match interaction {
             PendingUpgradesInteraction::OpenTerminal(terminal) => terminal.open(),
-            PendingUpgradesInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -97,8 +85,6 @@ impl PendingUpgradesGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::PendingUpgrades,
             headline_indicator,
-            &self.expansion,
-            PendingUpgradesInteraction::Expansion,
             move || {
                 [
                     IndicatorListing::Listed(vec![build_pending_upgrades_indicator()]),

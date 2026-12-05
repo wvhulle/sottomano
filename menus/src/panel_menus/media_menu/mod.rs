@@ -20,12 +20,6 @@ pub struct MediaMenu {
 }
 
 impl MediaMenu {
-    pub fn collapse(&mut self) {
-        self.media_group.collapse();
-        self.audio_group.collapse();
-        self.voice_dictation_group.collapse();
-    }
-
     #[must_use]
     pub fn group_contents<'view>(
         &'view self,

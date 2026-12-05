@@ -9,7 +9,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::media_playback_audio::mpris_players::{Media, mpris_player_name};
 
-use super::{PlayerInteraction, PlayerSession, player_interaction};
 use crate::group_indicators::{
     indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     snapshot_absence::AbsenceCause,
@@ -22,7 +21,6 @@ fn unreadable_player_glyph() -> IconGlyph {
 pub(super) fn player_failure_group<'view>(
     bus: &'view str,
     read_failure: &'view AbsenceCause<Media>,
-    session: &'view PlayerSession,
 ) -> IndicatorGroupContent<'view> {
     let player_name = mpris_player_name(bus);
     IndicatorGroupContent::expandable_instance(
@@ -35,8 +33,6 @@ pub(super) fn player_failure_group<'view>(
         },
         IndicatorGroupTitle::Named(player_name.to_owned().into()),
         read_failure.indicator(unreadable_player_glyph()),
-        &session.expansion,
-        move |expansion| player_interaction(bus, PlayerInteraction::Expansion(expansion)),
         move || {
             IndicatorListing::Listed(Vec::from([
                 read_failure.indicator(unreadable_player_glyph())

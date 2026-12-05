@@ -13,16 +13,12 @@ use self::{
     pending_notifications_indicator::NotificationStatus,
 };
 use crate::{
-    group_indicators::indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        IndicatorListing,
-    },
+    group_indicators::indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     panel_menus::agenda_menu::quiet_schedule_group::QuietScheduleGroup,
 };
 
 #[derive(Debug, Clone, Copy)]
 pub enum NotificationGroupMessage {
-    Expansion(IndicatorGroupExpansionMessage),
     ToggleSound,
     ToggleDoNotDisturb,
 }
@@ -34,26 +30,17 @@ pub enum Action {
 }
 
 #[derive(Default)]
-pub struct NotificationGroup {
-    expansion: IndicatorGroupExpansion,
-}
+pub struct NotificationGroup {}
 
 impl NotificationGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn update(&mut self, message: NotificationGroupMessage) -> Action {
         match message {
-            NotificationGroupMessage::Expansion(menu) => {
-                self.expansion.update(menu);
-                Action::Run(Task::none())
-            }
             NotificationGroupMessage::ToggleSound => Action::ToggleAlertSound,
             NotificationGroupMessage::ToggleDoNotDisturb => Action::ToggleDoNotDisturb,
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         status: NotificationStatus,
@@ -66,8 +53,6 @@ impl NotificationGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Notification,
             headline_indicator,
-            &self.expansion,
-            NotificationGroupMessage::Expansion,
             move || {
                 IndicatorListing::Listed(Vec::from([
                     status.indicator(),

@@ -36,13 +36,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, event_sounds::PowerSounds};
 
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    group_notices::GroupUpdate,
-    indicator_group_content::{
-        ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-        IndicatorGroupExpansionMessage,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+    group_indicator::GroupIndicator, group_notices::GroupUpdate,
+    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +59,6 @@ pub struct PowerGroup {
     power_profile: PowerProfileControl,
     charger: HoverFetchedSnapshot<ChargerSupply>,
     cpu_tuning: HoverFetchedSnapshot<CpuTuning>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -79,17 +73,14 @@ pub enum PowerMessage {
 #[derive(Debug, Clone)]
 pub enum PowerInteraction {
     PowerProfile(PowerProfileInteraction),
-    Expansion(IndicatorGroupExpansionMessage),
     StartChargerFetch,
     StopHoverFetches,
     OnBuses(PowerBusRequest),
 }
 
 impl PowerGroup {
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.power_profile.close();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.power_profile.close();
     }
 
     pub fn subscription(buses: &DesktopBuses) -> Subscription<PowerMessage> {
@@ -179,12 +170,6 @@ impl PowerGroup {
                 .power_profile
                 .interact(profile_interaction)
                 .map(PowerMessage::PowerProfile),
-            PowerInteraction::Expansion(expansion_message) => {
-                if self.expansion.update(expansion_message) == ExpansionChange::JustCollapsed {
-                    self.power_profile.close();
-                }
-                Task::none()
-            }
             PowerInteraction::StartChargerFetch => {
                 self.charger
                     .start_hover_fetch((), PowerMessage::ChargerFetched, config, clock)
@@ -213,6 +198,7 @@ impl PowerGroup {
         ])
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -221,8 +207,6 @@ impl PowerGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Power,
             self.headline_indicator(config),
-            &self.expansion,
-            PowerInteraction::Expansion,
             move || {
                 [
                     self.power_profile_listing(config),

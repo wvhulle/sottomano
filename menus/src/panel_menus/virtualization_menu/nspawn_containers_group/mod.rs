@@ -22,9 +22,7 @@ use sottomano_system_readings::{
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::ReadoutLabel,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
+    indicator_group_content::IndicatorGroupContent,
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPresses,
     unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
@@ -169,7 +167,6 @@ impl ContainerServiceSwitch {
 pub struct NspawnContainersGroup {
     listing: SubscribedSnapshot<NspawnContainersReadout>,
     service_switches: BTreeMap<String, ContainerServiceSwitch>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -181,14 +178,9 @@ pub enum NspawnContainersMessage {
 #[derive(Debug, Clone)]
 pub enum NspawnContainersInteraction {
     SwitchPressed(String),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl NspawnContainersGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<NspawnContainersMessage> {
         Subscription::batch(
             [
@@ -274,10 +266,6 @@ impl NspawnContainersGroup {
                     None => Task::none(),
                 }
             }
-            NspawnContainersInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
@@ -295,6 +283,7 @@ impl NspawnContainersGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         let container_indicator = move |container| {
             let row = self
@@ -319,8 +308,6 @@ impl NspawnContainersGroup {
                 IndicatorGroupFamily::NspawnContainers.title(),
                 nspawn_glyph.into(),
             ),
-            &self.expansion,
-            NspawnContainersInteraction::Expansion,
             move || {
                 self.listing.indicator_listing(
                     |readout| readout.containers.iter().map(container_indicator).collect(),

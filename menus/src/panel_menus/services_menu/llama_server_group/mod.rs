@@ -33,12 +33,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
-    toggle_control::SwitchPresses,
-    unit_switch::UnitSwitchFace,
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+    toggle_control::SwitchPresses, unit_switch::UnitSwitchFace,
 };
 
 const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
@@ -67,7 +63,6 @@ pub struct LlamaServerGroup {
     model_props: HoverFetchedSnapshot<LlamaModelProps>,
     gguf_card: HoverFetchedSnapshot<GgufModelCard>,
     base_model_card: HoverFetchedSnapshot<HuggingFaceModelCard>,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl Default for LlamaServerGroup {
@@ -78,7 +73,6 @@ impl Default for LlamaServerGroup {
             model_props: HoverFetchedSnapshot::default(),
             gguf_card: HoverFetchedSnapshot::default(),
             base_model_card: HoverFetchedSnapshot::default(),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 }
@@ -96,16 +90,11 @@ pub enum LlamaServerMessage {
 pub enum LlamaServerInteraction {
     User(ScopedServersInteraction),
     System(ScopedServersInteraction),
-    Expansion(IndicatorGroupExpansionMessage),
     StartModelFetches(ServedModelUnit),
     StopHoverFetches,
 }
 
 impl LlamaServerGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<LlamaServerMessage> {
         Subscription::batch([
             self.user.subscription(buses).map(LlamaServerMessage::User),
@@ -219,10 +208,6 @@ impl LlamaServerGroup {
                 .system
                 .interact(scoped_interaction)
                 .map(LlamaServerMessage::System),
-            LlamaServerInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             LlamaServerInteraction::StartModelFetches(served_model) => {
                 self.start_model_fetches(&served_model, config, clock)
             }
@@ -247,6 +232,7 @@ impl LlamaServerGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::LlamaServer,
@@ -254,8 +240,6 @@ impl LlamaServerGroup {
                 IndicatorGroupFamily::LlamaServer.title(),
                 Phosphor::Robot(Weight::Regular).into(),
             ),
-            &self.expansion,
-            LlamaServerInteraction::Expansion,
             move || {
                 IndicatorListing::Listed(
                     self.user

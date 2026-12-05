@@ -6,13 +6,12 @@ use sottomano_surfaces::{
 };
 
 use super::{
-    MemoryBoardGroup, MemoryBoardInteraction,
+    MemoryBoardGroup,
     memory_growth_indicator::memory_growth_alert,
     memory_usage_indicator::{MEMORY_USAGE_GLYPH, memory_alert, memory_indicator},
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{IndicatorGroupContent, IndicatorGroupExpansionMessage},
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
     panel_node::NodeAlerts,
 };
 
@@ -30,7 +29,6 @@ impl MemoryBoardGroup {
             .map(|alert| {
                 alert.node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::MemoryBoard),
-                    MemoryBoardInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                     locale,
                     clock,
                 )
@@ -38,6 +36,7 @@ impl MemoryBoardGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn group_content(&self, locale: Locale) -> IndicatorGroupContent<'_> {
         let headline_indicator = self.memory_usage_headline(locale);
         let indicator_listing = move || {
@@ -55,8 +54,6 @@ impl MemoryBoardGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::MemoryBoard,
             headline_indicator,
-            &self.expansion,
-            MemoryBoardInteraction::Expansion,
             indicator_listing,
         )
     }

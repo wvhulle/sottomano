@@ -79,14 +79,14 @@ pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
     latest_snapshot_messages(tick)
         .into_iter()
         .chain(hover_fetched_snapshot_messages(
-            &ComputeInteraction::StartCpuLoadFetches,
+            ComputeInteraction::StartCpuLoadFetches,
             tick,
         ))
         .map(ShowcaseMessage::Compute)
         .collect()
 }
 
-pub fn on_hover(started_fetch: &ComputeInteraction) -> Vec<ComputeMessage> {
+pub fn on_hover(started_fetch: ComputeInteraction) -> Vec<ComputeMessage> {
     hover_fetched_snapshot_messages(started_fetch, 0)
 }
 
@@ -144,7 +144,7 @@ fn latest_snapshot_messages(tick: u32) -> [ComputeMessage; 4] {
 }
 
 fn hover_fetched_snapshot_messages(
-    started_fetch: &ComputeInteraction,
+    started_fetch: ComputeInteraction,
     tick: u32,
 ) -> Vec<ComputeMessage> {
     match started_fetch {
@@ -179,7 +179,6 @@ fn hover_fetched_snapshot_messages(
             )]
         }
         ComputeInteraction::X3dCachePreferencePressed
-        | ComputeInteraction::Expansion(_)
         | ComputeInteraction::StopHoverFetches
         | ComputeInteraction::Refresh(_) => Vec::new(),
     }

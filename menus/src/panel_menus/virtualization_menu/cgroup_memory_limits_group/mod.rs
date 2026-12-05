@@ -23,9 +23,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
+    indicator_group_content::IndicatorGroupContent,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -151,7 +149,6 @@ impl<'view> LimitedCgroupIndicator<'view> {
 pub struct CgroupMemoryLimitsGroup {
     listing: SubscribedSnapshot<LimitedCgroups>,
     first_seen_oom_kills: BTreeMap<String, u64>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -162,14 +159,9 @@ pub enum CgroupMemoryLimitsMessage {
 #[derive(Debug, Clone)]
 pub enum CgroupMemoryLimitsInteraction {
     OpenCgroupTop(TerminalCommand),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl CgroupMemoryLimitsGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(&self) -> Subscription<CgroupMemoryLimitsMessage> {
         snapshot_subscription::<LimitedCgroups>(()).map(CgroupMemoryLimitsMessage::Cgroups)
     }
@@ -194,10 +186,6 @@ impl CgroupMemoryLimitsGroup {
     ) -> Task<CgroupMemoryLimitsMessage> {
         match interaction {
             CgroupMemoryLimitsInteraction::OpenCgroupTop(cgroup_top) => cgroup_top.open(),
-            CgroupMemoryLimitsInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
@@ -229,6 +217,7 @@ impl CgroupMemoryLimitsGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -259,8 +248,6 @@ impl CgroupMemoryLimitsGroup {
                 IndicatorGroupFamily::CgroupMemoryLimits.title(),
                 cgroup_glyph.into(),
             ),
-            &self.expansion,
-            CgroupMemoryLimitsInteraction::Expansion,
             move || {
                 self.listing.indicator_listing(
                     |listing| listing.cgroups.iter().map(cgroup_row).collect(),

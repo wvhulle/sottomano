@@ -17,10 +17,7 @@ use self::setting_switch_toggles::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-            IndicatorGroupExpansionMessage, IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         slider_control::{Action as SliderAction, ControlMessage, SliderControl},
     },
     panel_menus::{
@@ -100,7 +97,6 @@ impl From<Action> for MenuUpdate<PanelSettingsMessage> {
 
 #[derive(Debug, Clone)]
 pub enum PanelSettingsMessage {
-    Expansion(IndicatorGroupExpansionMessage),
     ToggleDisconnectedGroups,
     ToggleAutoCollapseGroups,
     ToggleWindowRowLayout,
@@ -111,7 +107,6 @@ pub enum PanelSettingsMessage {
 }
 
 pub struct PanelSettingsGroup {
-    expansion: IndicatorGroupExpansion,
     pub group_framing: PanelGroupFraming,
     pub group_collapsing: GroupCollapsing,
     float_offset: SliderControl,
@@ -122,7 +117,6 @@ impl Default for PanelSettingsGroup {
     fn default() -> Self {
         let defaults = PanelLayout::default();
         let mut panel_settings_group = Self {
-            expansion: IndicatorGroupExpansion::default(),
             group_framing: defaults.group_framing,
             group_collapsing: defaults.group_collapsing,
             float_offset: SliderControl::new(
@@ -183,20 +177,12 @@ impl PanelSettingsGroup {
         self.layer.close();
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_sliders();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_sliders();
     }
 
     pub fn update(&mut self, msg: PanelSettingsMessage) -> Action {
         match msg {
-            PanelSettingsMessage::Expansion(menu) => {
-                if self.expansion.update(menu) == ExpansionChange::JustCollapsed {
-                    self.close_sliders();
-                }
-                Action::Run(Task::none())
-            }
             PanelSettingsMessage::ToggleDisconnectedGroups => {
                 self.group_framing = self.group_framing.toggled();
                 Action::Run(logged_failure_task(
@@ -264,6 +250,7 @@ impl PanelSettingsGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -275,8 +262,6 @@ impl PanelSettingsGroup {
                 IndicatorGroupFamily::PanelSettings.title(),
                 Phosphor::Rows(Weight::Regular).into(),
             ),
-            &self.expansion,
-            PanelSettingsMessage::Expansion,
             move || {
                 IndicatorListing::Listed(
                     self.layer

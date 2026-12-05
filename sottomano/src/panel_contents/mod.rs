@@ -1,6 +1,9 @@
 pub(crate) mod group_subscriptions;
 pub(crate) mod surface_appearance_settings;
 
+use std::collections::HashSet;
+
+use corredo::transitions::ExpansionState;
 use iced::Task;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
@@ -13,7 +16,11 @@ use sottomano_menus::{
         window_menu_bar::WindowMenuBar,
     },
 };
-use sottomano_surfaces::{background_runtime::clock::Clock, window_list::OutputWindows};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    window_list::OutputWindows,
+};
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, SecretPaths};
 
@@ -86,9 +93,23 @@ impl PanelContents {
         {
             return;
         }
-        self.panel_menus.collapse_groups();
-        self.window_menu_bar.collapse();
-        self.app_launcher_menu.collapse_settings();
-        self.group_menus.collapse_settings();
+        let expanded_before = self.group_menus.expansions.expanded().clone();
+        self.group_menus.collapse_groups();
+        self.close_collapsed_groups(&expanded_before);
+    }
+
+    pub(crate) fn close_collapsed_groups(
+        &mut self,
+        expanded_before: &HashSet<IndicatorGroupIdentity>,
+    ) {
+        let group_menus = &mut self.group_menus;
+        let panel_menus = &mut self.panel_menus;
+        expanded_before
+            .iter()
+            .filter(|group| group_menus.expansions.state_of(group) == ExpansionState::Collapsed)
+            .for_each(|group| match group.family {
+                IndicatorGroupFamily::GroupMenuSettings => group_menus.layer.close(),
+                _ => panel_menus.group_collapsed(group),
+            });
     }
 }

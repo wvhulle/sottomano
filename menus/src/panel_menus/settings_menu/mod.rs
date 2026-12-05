@@ -47,16 +47,6 @@ pub struct SettingsMenu {
 }
 
 impl SettingsMenu {
-    pub fn collapse(&mut self) {
-        self.appearance_presets_group.collapse();
-        self.panel_settings_group.collapse();
-        self.sidebar_settings_group.collapse();
-        self.notification_settings_group.collapse();
-        self.tooltip_settings_group.collapse();
-        self.compositor_styling_group.collapse();
-        self.screen_edge_group.collapse();
-    }
-
     #[must_use]
     pub fn new(compositor_rules: CompositorRulesFile) -> Self {
         Self {

@@ -16,16 +16,9 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{SecretPaths, secrets::StoredSecret};
 
 use self::wallpaper_lookup::Lookup;
-use crate::{
-    group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
-        indicator_group_interaction::IndicatorGroupInteraction,
-        subscribed_snapshot::SubscribedSnapshot,
-    },
-    panel_menus::display_menu::menu_routing::DisplayMenuInteraction,
+use crate::group_indicators::{
+    indicator_group_content::{IndicatorGroupContent, IndicatorListing},
+    subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub(super) const WALLPAPER_GLYPH: Phosphor = Phosphor::Image(Weight::Regular);
@@ -33,7 +26,6 @@ pub(super) const WALLPAPER_GLYPH: Phosphor = Phosphor::Image(Weight::Regular);
 pub struct WallpaperGroup {
     lookup: SubscribedSnapshot<Lookup>,
     unsplash_key: StoredSecret,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -42,16 +34,11 @@ pub enum WallpaperMessage {
 }
 
 impl WallpaperGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     #[must_use]
     pub fn new(secrets: &SecretPaths) -> Self {
         Self {
             lookup: SubscribedSnapshot::default(),
             unsplash_key: secrets.unsplash_access_key.clone(),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 
@@ -75,14 +62,6 @@ impl WallpaperGroup {
         Task::none()
     }
 
-    pub fn interact(
-        &mut self,
-        expansion_message: IndicatorGroupExpansionMessage,
-    ) -> Task<WallpaperMessage> {
-        self.expansion.update(expansion_message);
-        Task::none()
-    }
-
     #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         let headline_indicator = self
@@ -95,10 +74,6 @@ impl WallpaperGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::Wallpaper,
             headline_indicator,
-            &self.expansion,
-            |expansion| {
-                IndicatorGroupInteraction::from(DisplayMenuInteraction::Wallpaper(expansion))
-            },
             move || {
                 [
                     self.lookup_listing(),

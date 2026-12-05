@@ -80,6 +80,7 @@ impl CompositorStylingGroup {
         }))
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -120,8 +121,6 @@ impl CompositorStylingGroup {
                 IndicatorGroupFamily::CompositorStyling.title(),
                 compositor_face(self.rules_file.compositor()),
             ),
-            &self.expansion,
-            CompositorStylingMessage::Expansion,
             move || {
                 IndicatorListing::Listed(
                     styling_indicators()

@@ -9,10 +9,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-            IndicatorGroupExpansionMessage, IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     },
     panel_menus::settings_menu::layer_appearance_controls::{
         AppearanceMessage, LayerAppearanceControls,
@@ -21,19 +18,16 @@ use crate::{
 
 #[derive(Debug, Clone)]
 pub enum TooltipSettingsMessage {
-    Expansion(IndicatorGroupExpansionMessage),
     Appearance(AppearanceMessage),
 }
 
 pub struct TooltipSettingsGroup {
-    expansion: IndicatorGroupExpansion,
     pub layer: LayerAppearanceControls,
 }
 
 impl Default for TooltipSettingsGroup {
     fn default() -> Self {
         Self {
-            expansion: IndicatorGroupExpansion::default(),
             layer: LayerAppearanceControls::new(ShellLayer::Tooltips),
         }
     }
@@ -44,20 +38,12 @@ impl TooltipSettingsGroup {
         LayerAppearanceControls::load(ShellLayer::Tooltips).map(TooltipSettingsMessage::Appearance)
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.layer.close();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.layer.close();
     }
 
     pub fn update(&mut self, message: TooltipSettingsMessage) -> Task<TooltipSettingsMessage> {
         match message {
-            TooltipSettingsMessage::Expansion(expansion) => {
-                if self.expansion.update(expansion) == ExpansionChange::JustCollapsed {
-                    self.layer.close();
-                }
-                Task::none()
-            }
             TooltipSettingsMessage::Appearance(appearance) => self
                 .layer
                 .update(appearance)
@@ -65,6 +51,7 @@ impl TooltipSettingsGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -75,8 +62,6 @@ impl TooltipSettingsGroup {
                 IndicatorGroupFamily::TooltipSettings.title(),
                 Phosphor::ChatCenteredText(Weight::Regular).into(),
             ),
-            &self.expansion,
-            TooltipSettingsMessage::Expansion,
             move || {
                 IndicatorListing::Listed(
                     self.layer

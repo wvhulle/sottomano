@@ -116,13 +116,13 @@ pub fn hover_fetch_replies(started_fetch: &IndicatorGroupInteraction) -> Vec<Sho
     match started_fetch {
         IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Hardware(
             HardwareMenuInteraction::Compute(interaction),
-        )) => compute::on_hover(interaction)
+        )) => compute::on_hover(*interaction)
             .into_iter()
             .map(ShowcaseMessage::Compute)
             .collect(),
         IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Hardware(
             HardwareMenuInteraction::MemoryBoard(interaction),
-        )) => memory_board::on_hover(interaction)
+        )) => memory_board::on_hover(*interaction)
             .into_iter()
             .map(ShowcaseMessage::MemoryBoard)
             .collect(),
@@ -146,13 +146,13 @@ pub fn hover_fetch_replies(started_fetch: &IndicatorGroupInteraction) -> Vec<Sho
             .collect(),
         IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Gaming(
             GamingMenuInteraction::SteamGames(interaction),
-        )) => steam_client::on_hover(interaction)
+        )) => steam_client::on_hover(*interaction)
             .into_iter()
             .map(ShowcaseMessage::SteamGames)
             .collect(),
         IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Session(
             SessionMenuInteraction::LoginSession(interaction),
-        )) => login_session::on_hover(interaction)
+        )) => login_session::on_hover(*interaction)
             .into_iter()
             .map(ShowcaseMessage::LoginSession)
             .collect(),

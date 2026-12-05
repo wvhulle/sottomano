@@ -30,10 +30,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -53,7 +50,6 @@ pub enum LoginSessionBusRequest {
 
 #[derive(Debug, Clone, Copy)]
 pub enum LoginSessionInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     StartCompositorFetch,
     StopHoverFetches,
     OnBuses(LoginSessionBusRequest),
@@ -67,7 +63,6 @@ pub struct LoginSessionGroup {
     service_manager: HoverFetchedSnapshot<UserServiceManager>,
     graphical: HoverFetchedSnapshot<GraphicalSession>,
     graphical_target: HoverFetchedSnapshot<GraphicalSessionTarget>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -81,10 +76,6 @@ pub enum LoginSessionMessage {
 }
 
 impl LoginSessionGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(buses: &DesktopBuses) -> Subscription<LoginSessionMessage> {
         Subscription::batch([
             snapshot_subscription::<OperatingSystemIdentity>(buses.clone())
@@ -170,10 +161,6 @@ impl LoginSessionGroup {
         clock: Clock,
     ) -> Task<LoginSessionMessage> {
         match interaction {
-            LoginSessionInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             LoginSessionInteraction::StartCompositorFetch => self.graphical.start_hover_fetch(
                 (),
                 LoginSessionMessage::GraphicalFetched,
@@ -191,6 +178,7 @@ impl LoginSessionGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::LoginSession,
@@ -198,8 +186,6 @@ impl LoginSessionGroup {
                 IndicatorGroupFamily::LoginSession.title(),
                 Phosphor::StackSimple(Weight::Regular).into(),
             ),
-            &self.expansion,
-            LoginSessionInteraction::Expansion,
             move || {
                 IndicatorListing::Listed(
                     self.kernel_rows()

@@ -33,10 +33,7 @@ use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansionMessage, KeyedExpansions,
-        },
-        subscribed_snapshot::SubscribedSnapshot,
+        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::network_menu::interface_group_titles::AttachmentTitles,
@@ -58,10 +55,6 @@ pub enum WifiAdaptersMessage {
 pub enum WifiAdaptersInteraction {
     ToggleAdapter(String),
     ToggleAllRadios,
-    Expansion {
-        adapter_device: String,
-        expansion: IndicatorGroupExpansionMessage,
-    },
     StopHoverFetches,
     OnBuses(WifiAdaptersBusRequest),
 }
@@ -76,21 +69,14 @@ pub struct WifiAdaptersGroup {
     wifi: SubscribedSnapshot<Wifi>,
     wifi_details: HoverFetchedSnapshot<WifiDetails>,
     gateway_latencies: SubscribedSnapshot<GatewayLatencies>,
-    expansions: KeyedExpansions<String>,
 }
 
 impl WifiAdaptersGroup {
-    pub fn collapse(&mut self) {
-        self.expansions.collapse();
-    }
-
     pub fn subscription(
         &self,
         buses: &DesktopBuses,
         demand: GroupSourceDemand,
     ) -> Subscription<WifiAdaptersMessage> {
-        let adapter_expansion = self.expansions.combined_state();
-        let demand = demand.expanded_when(adapter_expansion);
         Subscription::batch([
             snapshot_subscription::<Wifi>(buses.clone()).map(WifiAdaptersMessage::Snapshot),
             demand.while_indicators_shown(
@@ -108,7 +94,6 @@ impl WifiAdaptersGroup {
         match message {
             WifiAdaptersMessage::Snapshot(delivery) => {
                 self.wifi.receive(delivery, clock);
-                self.observe_latest_snapshot();
             }
             WifiAdaptersMessage::DetailsFetched(fetched) => {
                 self.wifi_details.receive(*fetched, clock);
@@ -134,27 +119,12 @@ impl WifiAdaptersGroup {
                     toggle_wifi_radio(),
                 );
             }
-            WifiAdaptersInteraction::Expansion {
-                adapter_device,
-                expansion,
-            } => {
-                self.expansions.update(&adapter_device, expansion);
-            }
             WifiAdaptersInteraction::StopHoverFetches => {
                 self.wifi_details.stop();
             }
             WifiAdaptersInteraction::OnBuses(_) => {}
         }
         Task::none()
-    }
-
-    fn observe_latest_snapshot(&mut self) {
-        let Some(wifi) = self.wifi.get() else {
-            self.expansions.clear();
-            return;
-        };
-        self.expansions
-            .track(wifi.adapters.iter().map(|adapter| adapter.device.clone()));
     }
 
     pub fn on_buses(
@@ -193,8 +163,7 @@ impl WifiAdaptersGroup {
         adapter: &'view WifiAdapter,
         radio_power: RadioPower,
         group_title: IndicatorGroupTitle,
-    ) -> Option<IndicatorGroupContent<'view>> {
-        let expansion = self.expansions.expansions.get(&adapter.device)?;
+    ) -> IndicatorGroupContent<'view> {
         let headline_indicator = self
             .adapter_signal_row(adapter, radio_power)
             .with_headline_glyph(Phosphor::Broadcast(Weight::Regular).into());
@@ -205,19 +174,13 @@ impl WifiAdaptersGroup {
                 .chain(self.adapter_dns_rows(adapter))
                 .chain(iter::once(self.all_radios_row(radio_power)))
         };
-        let adapter_device = adapter.device.clone();
-        Some(IndicatorGroupContent::expandable_instance(
+        IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
                 IndicatorGroupFamily::WifiAdapters,
                 adapter.device.clone(),
             ),
             group_title,
             headline_indicator,
-            expansion,
-            move |expansion| WifiAdaptersInteraction::Expansion {
-                adapter_device: adapter_device.clone(),
-                expansion,
-            },
             move || {
                 IndicatorListing::Listed(
                     iter::once(self.adapter_signal_row(adapter, radio_power))
@@ -232,7 +195,7 @@ impl WifiAdaptersGroup {
                         .collect(),
                 )
             },
-        ))
+        )
     }
 
     #[must_use]
@@ -245,7 +208,7 @@ impl WifiAdaptersGroup {
         wifi.adapters
             .iter()
             .zip(adapter_titles)
-            .filter_map(|(adapter, adapter_title)| {
+            .map(|(adapter, adapter_title)| {
                 self.adapter_group(adapter, wifi.radio_power, adapter_title)
             })
             .collect()

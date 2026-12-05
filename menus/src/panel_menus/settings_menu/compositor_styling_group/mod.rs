@@ -23,13 +23,8 @@ use sottomano_system_readings::sqlite_state_store::StoreError;
 use sottomano_toml_config::Config;
 
 use crate::{
-    group_indicators::{
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
-        slider_control::{
-            Action as SliderAction, ControlMessage, ControlWriteFailure, SliderControl,
-        },
+    group_indicators::slider_control::{
+        Action as SliderAction, ControlMessage, ControlWriteFailure, SliderControl,
     },
     panel_menus::settings_menu::compositor_styling_group::switch_heat_borders::{
         SwitchHeatBorders, SwitchHeatVisibility,
@@ -38,7 +33,6 @@ use crate::{
 
 #[derive(Debug, Clone)]
 pub enum CompositorStylingMessage {
-    Expansion(IndicatorGroupExpansionMessage),
     CornerRadius(ControlMessage),
     Gaps(ControlMessage),
     ToggleXray,
@@ -96,7 +90,6 @@ fn followed_rules_save(saved: Result<SaveStep, RulesSaveError>) -> Task<Composit
 }
 
 pub struct CompositorStylingGroup {
-    expansion: IndicatorGroupExpansion,
     rules_file: CompositorRulesFile,
     blur_depth: ShellBlurDepth,
     corner_radius: SliderControl,
@@ -109,7 +102,6 @@ impl CompositorStylingGroup {
     pub fn new(rules_file: CompositorRulesFile) -> Self {
         let defaults = CompositorStyling::default();
         let mut compositor_styling_group = Self {
-            expansion: IndicatorGroupExpansion::default(),
             rules_file,
             blur_depth: defaults.blur_depth,
             corner_radius: SliderControl::new(
@@ -261,20 +253,12 @@ impl CompositorStylingGroup {
         self.gaps.close();
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_sliders();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_sliders();
     }
 
     pub fn update(&mut self, msg: CompositorStylingMessage) -> Task<CompositorStylingMessage> {
         match msg {
-            CompositorStylingMessage::Expansion(menu) => {
-                if self.expansion.update(menu) == ExpansionChange::JustCollapsed {
-                    self.close_sliders();
-                }
-                Task::none()
-            }
             CompositorStylingMessage::CornerRadius(control) => {
                 let SliderAction::Commit(value) = self.corner_radius.update(control) else {
                     return Task::none();

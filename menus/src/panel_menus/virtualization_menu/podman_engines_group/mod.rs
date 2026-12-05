@@ -32,9 +32,7 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::ReadoutLabel,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         indicator_group_interaction::IndicatorGroupInteraction,
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
@@ -94,7 +92,6 @@ pub struct PodmanEnginesGroup {
     services: DiscoveredSystemdServices,
     engines: Vec<DiscoveredPodmanEngine>,
     readouts: BTreeMap<PathBuf, SubscribedSnapshot<EngineListing>>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -107,10 +104,6 @@ pub enum PodmanEnginesMessage {
 pub type PodmanEnginesInteraction = EngineContainerInteraction;
 
 impl PodmanEnginesGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<PodmanEnginesMessage> {
         Subscription::batch(
             [DiscoveredSystemdServices::subscription(buses).map(PodmanEnginesMessage::Services)]
@@ -172,10 +165,6 @@ impl PodmanEnginesGroup {
                 request,
                 PodmanEnginesMessage::PowerChangeRefused,
             ),
-            EngineContainerInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
         }
     }
 
@@ -294,12 +283,6 @@ impl PodmanEnginesGroup {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::PodmanEngines,
             GroupIndicator::glyph_only(IndicatorGroupFamily::PodmanEngines.title(), podman_glyph()),
-            &self.expansion,
-            |expansion| {
-                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::PodmanEngines(
-                    EngineContainerInteraction::Expansion(expansion),
-                ))
-            },
             move || self.indicator_listing(),
         )
     }

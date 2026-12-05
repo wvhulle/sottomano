@@ -131,6 +131,7 @@ impl<'failure> MenuLookupFailureIndicator<'failure> {
 }
 
 impl WindowMenuBar {
+    #[must_use]
     pub fn switch_content(&self) -> IndicatorGroupContent<'_> {
         let rows = move || {
             let mut rows = vec![
@@ -161,8 +162,6 @@ impl WindowMenuBar {
                 },
                 None => StatusLook::default(),
             }),
-            &self.switch_expansion,
-            WindowMenuBarInteraction::SwitchExpansion,
             move || IndicatorListing::Listed(rows()),
         )
     }

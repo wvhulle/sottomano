@@ -7,16 +7,15 @@ use sottomano_surfaces::{
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
 
 use super::{
-    DriveInteraction, HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
+    HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
     disk_space_indicator::disk_space_indicator, drive_health_indicator::drive_health_alert,
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::{IndicatorGroupContent, IndicatorGroupExpansionMessage},
+    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
     panel_node::NodeAlerts,
 };
 
-fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupIdentity {
+pub(super) fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupIdentity {
     IndicatorGroupIdentity::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone())
 }
 
@@ -29,10 +28,6 @@ impl PhysicalDriveGroup {
                 let health = samples.drive_health.get()?;
                 Some(drive_health_alert(health).node_alerts(
                     disk_group_identity(disk),
-                    DriveInteraction::DiskExpansion {
-                        disk: disk.clone(),
-                        expansion: IndicatorGroupExpansionMessage::Expand,
-                    },
                     locale,
                     clock,
                 ))
@@ -62,11 +57,6 @@ impl PhysicalDriveGroup {
             disk_group_identity(disk),
             self.disk_group_title(disk),
             headline_indicator,
-            &samples.expansion,
-            move |expansion| DriveInteraction::DiskExpansion {
-                disk: disk.clone(),
-                expansion,
-            },
             indicator_listing,
         )
     }

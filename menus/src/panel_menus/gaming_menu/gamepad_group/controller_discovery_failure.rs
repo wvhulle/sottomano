@@ -7,7 +7,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::delivery_cadence_drivers::ChangeWatchFailure;
 use sottomano_toml_config::severity::Severity;
 
-use super::{GamepadGroup, GamepadInteraction};
+use super::GamepadGroup;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
@@ -88,8 +88,6 @@ impl GamepadGroup {
             ),
             group_title,
             headline_indicator,
-            &self.controller_discovery_expansion,
-            GamepadInteraction::ControllerDiscoveryExpansion,
             move || {
                 IndicatorListing::Listed(
                     self.controller_discovery_failure_indicator()

@@ -37,16 +37,6 @@ pub struct AgendaMenu {
 }
 
 impl AgendaMenu {
-    pub fn collapse(&mut self) {
-        self.clock_group.collapse();
-        self.caldav_group.collapse();
-        self.weather_group.collapse();
-        self.location_group.collapse();
-        self.quiet_schedule_group.collapse();
-        self.notification_group.collapse();
-        self.session_focus_group.collapse();
-    }
-
     #[must_use]
     pub fn new(config: &Config, secrets: &SecretPaths, clock: Clock) -> Self {
         Self {

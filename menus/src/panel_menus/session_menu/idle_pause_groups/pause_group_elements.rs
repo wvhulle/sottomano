@@ -257,8 +257,6 @@ impl IdlePauseGroups {
             IndicatorGroupTitle::fixed(IDLE_CHAIN_TITLE),
             GroupIndicator::glyph_only(IDLE_CHAIN_TITLE, Phosphor::Moon(Weight::Regular).into())
                 .with_status_look(self.headline_state()),
-            &self.expansion,
-            IdlePauseInteraction::Expansion,
             move || IndicatorListing::Listed(rows()),
         )
     }

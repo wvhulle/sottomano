@@ -38,10 +38,7 @@ use self::{
     reconnect_churn_counting::ReconnectHistory,
 };
 use crate::group_indicators::{
-    group_notices::GroupUpdate,
-    indicator_group_content::{
-        IndicatorGroupContent, IndicatorGroupExpansionMessage, KeyedExpansions,
-    },
+    group_notices::GroupUpdate, indicator_group_content::IndicatorGroupContent,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -55,10 +52,6 @@ pub enum BluetoothMessage {
 pub enum BluetoothInteraction {
     ToggleAdapterPower(OwnedObjectPath),
     Disconnect(OwnedObjectPath),
-    Expansion {
-        controller_name: String,
-        expansion: IndicatorGroupExpansionMessage,
-    },
 }
 
 fn adapter_group_title(naming: AdapterNaming) -> IndicatorGroupTitle {
@@ -79,16 +72,11 @@ fn adapter_group_title(naming: AdapterNaming) -> IndicatorGroupTitle {
 #[derive(Default)]
 pub struct BluetoothAdaptersGroup {
     bluetooth: SubscribedSnapshot<Bluetooth>,
-    expansions: KeyedExpansions<String>,
     reconnects: ReconnectHistory,
     kernel_errors: Vec<DeviceKernelError>,
 }
 
 impl BluetoothAdaptersGroup {
-    pub fn collapse(&mut self) {
-        self.expansions.collapse();
-    }
-
     pub fn subscription(buses: &DesktopBuses) -> Subscription<BluetoothMessage> {
         Subscription::batch([
             snapshot_subscription::<Bluetooth>(buses.clone())
@@ -136,28 +124,14 @@ impl BluetoothAdaptersGroup {
                 "disconnect Bluetooth device".to_owned(),
                 disconnect_bluetooth_device(device),
             ),
-            BluetoothInteraction::Expansion {
-                controller_name,
-                expansion,
-            } => {
-                self.expansions.update(&controller_name, expansion);
-                Task::none()
-            }
         }
     }
 
     fn observe_latest_snapshot(&mut self, clock: Clock) {
         let Some(bluetooth) = self.bluetooth.get() else {
-            self.expansions.clear();
             return;
         };
         self.reconnects.observe(bluetooth, clock.utc());
-        self.expansions.track(
-            bluetooth
-                .adapters
-                .iter()
-                .map(|adapter| adapter.controller_name.clone()),
-        );
     }
 
     fn adapter_naming(&self, adapter: &BluetoothAdapter) -> AdapterNaming {
@@ -185,24 +159,17 @@ impl BluetoothAdaptersGroup {
         adapter: &'view BluetoothAdapter,
         report_timing_for: impl Fn(&str) -> Option<ReportTiming> + Copy + 'view,
         clock: Clock,
-    ) -> Option<IndicatorGroupContent<'view>> {
-        let expansion = self.expansions.expansions.get(&adapter.controller_name)?;
+    ) -> IndicatorGroupContent<'view> {
         let headline_indicator = self
             .adapter_radio_row(adapter, clock)
             .with_headline_glyph(Phosphor::BluetoothConnected(Weight::Regular).into());
-        let controller_name = adapter.controller_name.clone();
-        Some(IndicatorGroupContent::expandable_instance(
+        IndicatorGroupContent::expandable_instance(
             IndicatorGroupIdentity::durable(
                 IndicatorGroupFamily::BluetoothAdapters,
                 adapter.controller_name.clone(),
             ),
             adapter_group_title(self.adapter_naming(adapter)),
             headline_indicator,
-            expansion,
-            move |expansion| BluetoothInteraction::Expansion {
-                controller_name: controller_name.clone(),
-                expansion,
-            },
             move || {
                 IndicatorListing::Listed(
                     iter::once(self.adapter_radio_row(adapter, clock))
@@ -211,7 +178,7 @@ impl BluetoothAdaptersGroup {
                         .collect(),
                 )
             },
-        ))
+        )
     }
 
     #[must_use]
@@ -225,7 +192,7 @@ impl BluetoothAdaptersGroup {
             .map(|bluetooth| bluetooth.adapters.as_slice())
             .unwrap_or_default()
             .iter()
-            .filter_map(|adapter| self.adapter_group(adapter, report_timing_for, clock))
+            .map(|adapter| self.adapter_group(adapter, report_timing_for, clock))
             .collect()
     }
 }

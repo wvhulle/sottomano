@@ -29,12 +29,6 @@ pub struct GamingMenu {
 }
 
 impl GamingMenu {
-    pub fn collapse(&mut self) {
-        self.gamepad_group.collapse();
-        self.steam_downloads_group.collapse();
-        self.steam_games_group.collapse();
-    }
-
     #[must_use]
     pub fn handle_badge(&self, icon_catalog: &IconCatalog) -> MenuHandleBadge {
         if let Some(running_game_icon) = self.steam_games_group.running_game_icon_request() {

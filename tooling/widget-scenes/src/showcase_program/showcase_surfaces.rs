@@ -71,9 +71,10 @@ impl ShowcaseState {
                 .into_iter()
                 .map(|element| element.map(ShowcaseInteraction::from))
                 .collect(),
-            GroupShown::OnPanel => self
-                .window_top_menu_handles()
-                .unwrap_or_else(|| self.group.panel_groups(&self.config, self.clock)),
+            GroupShown::OnPanel => self.window_top_menu_handles().unwrap_or_else(|| {
+                self.group
+                    .panel_groups(&self.config, &self.group_menus.expansions, self.clock)
+            }),
         }
     }
 
@@ -249,8 +250,12 @@ impl ShowcaseState {
     }
 
     pub(super) fn tooltip_content(&self, target: &HoverTarget) -> Option<HoverCard> {
-        self.group
-            .described_hover_card(target, &self.config, self.clock)
+        self.group.described_hover_card(
+            target,
+            &self.config,
+            &self.group_menus.expansions,
+            self.clock,
+        )
     }
 
     pub(super) fn panel_edge(&self) -> PanelEdge {

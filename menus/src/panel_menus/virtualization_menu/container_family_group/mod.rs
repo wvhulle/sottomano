@@ -16,10 +16,7 @@ use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         indicator_group_interaction::IndicatorGroupInteraction,
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPosition,
@@ -79,7 +76,6 @@ pub struct ContainerFamilyGroup<Family: ContainerFamily> {
     probe: SubscribedSnapshot<Family::Probe>,
     listings: SubscribedSnapshot<Family::Listings>,
     detail: SubscribedSnapshot<Family::Detail>,
-    expansion: IndicatorGroupExpansion,
 }
 
 impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
@@ -88,7 +84,6 @@ impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
             probe: SubscribedSnapshot::default(),
             listings: SubscribedSnapshot::default(),
             detail: SubscribedSnapshot::default(),
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 }
@@ -105,22 +100,16 @@ pub enum ContainerFamilyMessage<Family: ContainerFamily> {
 pub enum ContainerFamilyInteraction<Family: ContainerFamily> {
     Stop(Family::PowerRequest),
     Start(Family::PowerRequest),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 impl<Family: ContainerFamily> ContainerFamilyGroup<Family>
 where
     ContainerFamilyInteraction<Family>: Into<IndicatorGroupInteraction>,
 {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(
         &self,
         demand: GroupSourceDemand,
     ) -> Subscription<ContainerFamilyMessage<Family>> {
-        let demand = demand.expanded_when(self.expansion.state);
         Subscription::batch([
             snapshot_subscription::<Family::Probe>(()).map(ContainerFamilyMessage::Probe),
             demand
@@ -158,10 +147,6 @@ where
             }
             ContainerFamilyInteraction::<Family>::Start(request) => {
                 refused_power_change(Family::start(request))
-            }
-            ContainerFamilyInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
             }
         }
     }
@@ -213,8 +198,6 @@ where
                         ..StatusLook::default()
                     },
                 }),
-            &self.expansion,
-            ContainerFamilyInteraction::Expansion,
             move || self.indicator_listing(),
         )
     }

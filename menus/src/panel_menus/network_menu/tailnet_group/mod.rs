@@ -34,10 +34,7 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_source_demand::GroupSourceDemand,
@@ -68,7 +65,6 @@ pub struct TailnetGroup {
     tailscale_exit_nodes: SubscribedSnapshot<TailscaleExitNodes>,
     inbound_access: HoverFetchedSnapshot<TailscaleInboundAccess>,
     policy_file_access: PolicyFileAccess,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -81,7 +77,6 @@ pub enum TailnetMessage {
 
 #[derive(Debug, Clone)]
 pub enum TailnetInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     SwitchTailscale(TailscaleSwitch),
     SwitchExitOffer(ExitOfferSwitch),
     SwitchExitRouting(ExitRoutingSwitch),
@@ -124,12 +119,7 @@ impl TailnetGroup {
             tailscale_exit_nodes: SubscribedSnapshot::default(),
             inbound_access: HoverFetchedSnapshot::default(),
             policy_file_access,
-            expansion: IndicatorGroupExpansion::default(),
         }
-    }
-
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
     }
 
     pub fn subscription(&self, demand: &GroupSourceDemand) -> Subscription<TailnetMessage> {
@@ -174,9 +164,6 @@ impl TailnetGroup {
         clock: Clock,
     ) -> Task<TailnetMessage> {
         match interaction {
-            TailnetInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-            }
             TailnetInteraction::SwitchTailscale(tailscale_switch) => {
                 return refreshed_after_switch(
                     format!("tailscale {tailscale_switch:?}"),
@@ -266,6 +253,7 @@ impl TailnetGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
         let tailscale_listing = move || {
             self.tailscale.indicator_listing(
@@ -304,8 +292,6 @@ impl TailnetGroup {
                 IndicatorGroupFamily::Tailnet.title(),
                 SimpleIcon::Tailscale.into(),
             ),
-            &self.expansion,
-            TailnetInteraction::Expansion,
             move || {
                 [tailscale_listing(), exit_node_listing()]
                     .into_iter()

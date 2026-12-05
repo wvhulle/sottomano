@@ -37,10 +37,7 @@ use self::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::{
-            ExpansionChange, IndicatorGroupContent, IndicatorGroupExpansion,
-            IndicatorGroupExpansionMessage,
-        },
+        indicator_group_content::IndicatorGroupContent,
         slider_control::{Action, ControlMessage, SliderControl},
         subscribed_snapshot::CommandOutcome,
         toggle_control::{ToggleControl, ToggleMessage},
@@ -67,7 +64,6 @@ pub struct DarkModeGroup {
     sunrise_offset_slider: SliderControl,
     sunset_offset_slider: SliderControl,
     switch_timer: SwitchTimer,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -84,7 +80,6 @@ pub enum DarkModeInteraction {
     ModeTogglePressed,
     ToggleAutoSwitch,
     OffsetSlider(ColorMode, ControlMessage),
-    Expansion(IndicatorGroupExpansionMessage),
     SwitchScheme(ColorMode),
     Refresh(DarkModeSource),
 }
@@ -98,7 +93,6 @@ impl DarkModeGroup {
             sunrise_offset_slider: new_offset_slider("Sunrise offset", WeatherIcon::Sunrise),
             sunset_offset_slider: new_offset_slider("Sunset offset", WeatherIcon::Sunset),
             switch_timer: SwitchTimer::Unarmed,
-            expansion: IndicatorGroupExpansion::default(),
         }
     }
 }
@@ -147,10 +141,8 @@ impl DarkModeGroup {
         self.sunset_offset_slider.close();
     }
 
-    pub fn collapse(&mut self) {
-        if self.expansion.collapse() == ExpansionChange::JustCollapsed {
-            self.close_controls();
-        }
+    pub fn group_collapsed(&mut self) {
+        self.close_controls();
     }
 
     pub fn update(&mut self, msg: DarkModeMessage, clock: Clock) -> Task<DarkModeMessage> {
@@ -178,12 +170,6 @@ impl DarkModeGroup {
             }
             DarkModeInteraction::OffsetSlider(edge, control_message) => {
                 self.update_offset_slider(edge, control_message)
-            }
-            DarkModeInteraction::Expansion(expansion_message) => {
-                if self.expansion.update(expansion_message) == ExpansionChange::JustCollapsed {
-                    self.close_controls();
-                }
-                Task::none()
             }
             DarkModeInteraction::SwitchScheme(mode) => self.apply_color_mode(mode),
             DarkModeInteraction::Refresh(source) => Self::refresh(source),
@@ -296,6 +282,7 @@ impl DarkModeGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content<'view>(
         &'view self,
         config: &'view Config,
@@ -323,8 +310,6 @@ impl DarkModeGroup {
                 IndicatorGroupFamily::DarkMode.title(),
                 Phosphor::MoonStars(Weight::Regular).into(),
             ),
-            &self.expansion,
-            DarkModeInteraction::Expansion,
             indicator_listing,
         )
     }

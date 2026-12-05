@@ -51,12 +51,7 @@ use self::{
     controller_link_indicator::WiredFallback, wifi_band_use::WifiBandUse,
 };
 use crate::{
-    group_indicators::{
-        indicator_group_content::{
-            IndicatorGroupExpansion, IndicatorGroupExpansionMessage, KeyedExpansions,
-        },
-        toggle_control::SwitchPosition,
-    },
+    group_indicators::toggle_control::SwitchPosition,
     group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
@@ -72,17 +67,8 @@ pub enum GamepadMessage {
 
 #[derive(Debug, Clone, Copy)]
 pub enum GamepadInteraction {
-    DisconnectBluetooth {
-        slot: usize,
-    },
-    ToggleCompositorDriving {
-        slot: usize,
-    },
-    Expansion {
-        slot: usize,
-        expansion: IndicatorGroupExpansionMessage,
-    },
-    ControllerDiscoveryExpansion(IndicatorGroupExpansionMessage),
+    DisconnectBluetooth { slot: usize },
+    ToggleCompositorDriving { slot: usize },
 }
 
 #[derive(Debug, Clone)]
@@ -122,14 +108,12 @@ impl From<Action> for MenuUpdate<GamepadMessage> {
 #[derive(Default)]
 pub struct GamepadGroup {
     controllers: Vec<ConnectedGamepad>,
-    expansions: KeyedExpansions<usize>,
     report_timings: BTreeMap<usize, ReportTiming>,
     kernel_errors: Vec<DeviceKernelError>,
     wifi_band_use: WifiBandUse,
     wired_fallback: WiredFallback,
     compositor_driving_controllers: BTreeSet<String>,
     controller_discovery: ControllerDiscovery,
-    controller_discovery_expansion: IndicatorGroupExpansion,
 }
 
 fn controller_custody_key(link: &PhysicalGamepadLink) -> &str {
@@ -157,11 +141,6 @@ impl From<ControllerCustody> for SwitchPosition {
 }
 
 impl GamepadGroup {
-    pub fn collapse(&mut self) {
-        self.expansions.collapse();
-        self.controller_discovery_expansion.collapse();
-    }
-
     pub fn load() -> Task<GamepadMessage> {
         Task::perform(
             sqlite_desktop_driving_controllers::load(),
@@ -212,8 +191,6 @@ impl GamepadGroup {
         buses: &DesktopBuses,
         demand: GroupSourceDemand,
     ) -> Subscription<GamepadMessage> {
-        let session_expansion = self.expansions.combined_state();
-        let demand = demand.expanded_when(session_expansion);
         Subscription::batch([
             demand.while_indicators_shown(
                 snapshot_subscription::<Wifi>(buses.clone())
@@ -293,21 +270,11 @@ impl GamepadGroup {
                 }
                 Action::SaveDrivingControllers(self.compositor_driving_controllers.clone())
             }
-            GamepadInteraction::Expansion { slot, expansion } => {
-                self.expansions.update(&slot, expansion);
-                Action::Idle
-            }
-            GamepadInteraction::ControllerDiscoveryExpansion(expansion) => {
-                self.controller_discovery_expansion.update(expansion);
-                Action::Idle
-            }
         }
     }
 
     fn receive_roster(&mut self, controllers: Vec<ConnectedGamepad>) {
         let connected = |slot: &usize| controllers.iter().any(|gamepad| gamepad.slot == *slot);
-        self.expansions
-            .track(controllers.iter().map(|gamepad| gamepad.slot));
         self.report_timings.retain(|slot, _| connected(slot));
         self.controllers = controllers;
     }

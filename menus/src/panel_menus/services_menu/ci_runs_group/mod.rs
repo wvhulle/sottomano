@@ -34,10 +34,7 @@ use sottomano_system_readings::{
 use self::runner_failure_indicator::CiRunnerFailureIndicator;
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
     },
     panel_menus::services_menu::ci_runs_group::discovered_systemd_services::{
         DiscoveredSystemdServices, ScopedServiceCommands,
@@ -66,7 +63,6 @@ pub struct CiRunsGroup {
     services: DiscoveredSystemdServices,
     woodpecker_watches: CiRunnerWatches<WoodpeckerAgentTasks>,
     forgejo_watches: CiRunnerWatches<ForgejoRunnerTasks>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -80,7 +76,6 @@ pub enum CiRunsMessage {
 
 #[derive(Debug, Clone)]
 pub enum CiRunsInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     CancelRun(String, TaskStopControl),
 }
 
@@ -134,10 +129,6 @@ fn delivered_watched_runners<S: CiRunnerSnapshot>(
 }
 
 impl CiRunsGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<CiRunsMessage> {
         Subscription::batch([
             DiscoveredSystemdServices::subscription(buses).map(CiRunsMessage::Services),
@@ -180,10 +171,6 @@ impl CiRunsGroup {
 
     pub fn interact(&mut self, interaction: CiRunsInteraction) -> Task<CiRunsMessage> {
         match interaction {
-            CiRunsInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none()
-            }
             CiRunsInteraction::CancelRun(run_label, stop_control) => {
                 cancel_run_task(run_label, stop_control)
             }
@@ -211,6 +198,7 @@ impl CiRunsGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(&self, clock: Clock, locale: Locale) -> IndicatorGroupContent<'_> {
         let watched_runners = self.watched_runners();
         let total_runs = watched_runners
@@ -242,8 +230,6 @@ impl CiRunsGroup {
                 IndicatorGroupTitle::Named(ci_runs_title(total_runs).into()).to_string(),
                 Phosphor::FlowArrow(Weight::Regular).into(),
             ),
-            &self.expansion,
-            CiRunsInteraction::Expansion,
             move || IndicatorListing::Listed(rows()),
         )
     }

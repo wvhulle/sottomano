@@ -3,7 +3,8 @@ use iced::Element;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
     group_indicators::{
-        group_indicator::HoverFetch, indicator_group_content::IndicatorGroupContent,
+        group_indicator::HoverFetch,
+        indicator_group_content::{GroupExpansions, IndicatorGroupContent},
     },
     group_menus::group_menu_view::MenuHandleBadge,
     panel_menus::{
@@ -240,6 +241,7 @@ impl ShowcasedGroup {
     pub fn panel_groups<'view>(
         &'view self,
         config: &'view Config,
+        expansions: &GroupExpansions,
         clock: Clock,
     ) -> Vec<Element<'view, ShowcaseInteraction>> {
         let position = self.position();
@@ -249,7 +251,10 @@ impl ShowcasedGroup {
             _ => self
                 .group_contents(config, clock)
                 .into_iter()
-                .map(|group| group.panel_view(config, position, clock))
+                .map(|group| {
+                    let expansion_state = expansions.state_of(group.identity());
+                    group.panel_view(expansion_state, config, position, clock)
+                })
                 .map(|element| element.map(ShowcaseInteraction::from))
                 .collect(),
         }
@@ -294,12 +299,12 @@ impl ShowcasedGroup {
         &self,
         target: &HoverTarget,
         config: &Config,
+        expansions: &GroupExpansions,
         clock: Clock,
     ) -> Option<HoverCard> {
-        let indicator_card = self
-            .group_contents(config, clock)
-            .iter()
-            .find_map(|group| group.hover_card(target, clock));
+        let indicator_card = self.group_contents(config, clock).iter().find_map(|group| {
+            group.hover_card(target, expansions.state_of(group.identity()), clock)
+        });
         if let Some(indicator_card) = indicator_card {
             return HoverCard::new(indicator_card.sections, indicator_card.header);
         }

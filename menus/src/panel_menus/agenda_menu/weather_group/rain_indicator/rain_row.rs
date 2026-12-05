@@ -11,13 +11,10 @@ use super::{
 };
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{IndicatorGroupExpansionMessage, IndicatorListing},
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorListing,
         panel_node::NodeAlerts,
     },
-    panel_menus::agenda_menu::weather_group::{
-        WeatherGroup, WeatherInteraction, WeatherSource, refresh_online,
-    },
+    panel_menus::agenda_menu::weather_group::{WeatherGroup, WeatherSource, refresh_online},
 };
 
 impl WeatherGroup {
@@ -28,7 +25,6 @@ impl WeatherGroup {
             .map(|forecast| {
                 forecast.alert(clock, locale).node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather),
-                    WeatherInteraction::Expansion(IndicatorGroupExpansionMessage::Expand),
                     locale,
                     clock,
                 )

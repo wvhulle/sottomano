@@ -28,9 +28,6 @@ use self::{
     app_ranking::{AppLaunchUsage, FrequentAppScope, apps_shown_in_category, frequent_apps_shown},
     launcher_options::{CategoryAppOrder, OpenAppListing},
 };
-use crate::group_indicators::indicator_group_content::{
-    IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppLauncherSubmenu {
@@ -55,7 +52,6 @@ pub enum AppLauncherMessage {
     ToggleSortByUsage,
     HideOpenAppsLoaded(OpenAppListing),
     SortByUsageLoaded(CategoryAppOrder),
-    SettingsExpansion(IndicatorGroupExpansionMessage),
 }
 
 pub enum Action {
@@ -74,7 +70,6 @@ pub struct AppLauncherMenu {
     usage: AppLaunchUsage,
     pub(crate) open_app_listing: OpenAppListing,
     pub(crate) category_app_order: CategoryAppOrder,
-    pub(crate) settings_expansion: IndicatorGroupExpansion,
     category_groups: Vec<AppCategoryGroup>,
     pub menu_state: NestedMenuState<AppLauncherSubmenu>,
     inspected_app: InspectedApp,
@@ -88,7 +83,6 @@ impl Default for AppLauncherMenu {
             usage: AppLaunchUsage::default(),
             open_app_listing: OpenAppListing::Listed,
             category_app_order: CategoryAppOrder::Alphabetical,
-            settings_expansion: IndicatorGroupExpansion::default(),
             category_groups: AppCategory::ALL
                 .into_iter()
                 .map(|category| AppCategoryGroup {
@@ -132,10 +126,6 @@ impl AppLauncherMenu {
                 AppLauncherMessage::SortByUsageLoaded,
             ),
         ])
-    }
-
-    pub fn collapse_settings(&mut self) {
-        self.settings_expansion.collapse();
     }
 
     pub fn close_menu(&mut self) {
@@ -235,10 +225,6 @@ impl AppLauncherMenu {
             AppLauncherMessage::SortByUsageLoaded(category_app_order) => {
                 self.category_app_order = category_app_order;
                 self.rebuild_category_groups();
-                Action::Run(Task::none())
-            }
-            AppLauncherMessage::SettingsExpansion(expansion_message) => {
-                self.settings_expansion.update(expansion_message);
                 Action::Run(Task::none())
             }
         }

@@ -12,10 +12,7 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::IndicatorIcon,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-            IndicatorListing,
-        },
+        indicator_group_content::{IndicatorGroupContent, IndicatorListing},
     },
     panel_menus::settings_menu::appearance_presets::{AppearancePreset, ShellAppearance},
 };
@@ -23,7 +20,6 @@ use crate::{
 #[derive(Debug, Clone)]
 pub enum AppearancePresetsMessage {
     Apply(AppearancePreset),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 fn preset_group_indicator<'view>(
@@ -50,19 +46,10 @@ fn preset_group_indicator<'view>(
 }
 
 #[derive(Default)]
-pub struct AppearancePresetsGroup {
-    expansion: IndicatorGroupExpansion,
-}
+pub struct AppearancePresetsGroup {}
 
 impl AppearancePresetsGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
-    pub fn update_expansion(&mut self, message: IndicatorGroupExpansionMessage) {
-        self.expansion.update(message);
-    }
-
+    #[must_use]
     pub fn group_content(&self, current: ShellAppearance) -> IndicatorGroupContent<'_> {
         IndicatorGroupContent::expandable(
             IndicatorGroupFamily::AppearancePresets,
@@ -70,8 +57,6 @@ impl AppearancePresetsGroup {
                 IndicatorGroupFamily::AppearancePresets.title(),
                 Phosphor::Palette(Weight::Regular).into(),
             ),
-            &self.expansion,
-            AppearancePresetsMessage::Expansion,
             move || {
                 IndicatorListing::Listed(
                     AppearancePreset::ALL

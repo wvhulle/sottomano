@@ -24,12 +24,8 @@ use sottomano_system_readings::{
 
 use crate::{
     group_indicators::{
-        app_window_focus::AppWindowFocus,
-        group_indicator::GroupIndicator,
-        indicator_group_content::{
-            IndicatorGroupContent, IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-        },
-        subscribed_snapshot::SubscribedSnapshot,
+        app_window_focus::AppWindowFocus, group_indicator::GroupIndicator,
+        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPosition,
     },
     panel_menus::menu_update::{MenuUpdate, ShellRequest},
@@ -46,7 +42,6 @@ const POWER_ON_HINT: &str = "Power on";
 #[derive(Default)]
 pub struct VirtualMachinesGroup {
     readout: SubscribedSnapshot<VirtualMachinesReadout>,
-    expansion: IndicatorGroupExpansion,
 }
 
 #[derive(Debug)]
@@ -59,7 +54,6 @@ pub enum VirtualMachinesMessage {
 
 #[derive(Debug, Clone)]
 pub enum VirtualMachinesInteraction {
-    Expansion(IndicatorGroupExpansionMessage),
     FocusWindow(i32),
     PowerOff(GuestPowerControl),
     PowerOn(String),
@@ -109,10 +103,6 @@ fn power_on_task(domain_name: String) -> Task<VirtualMachinesMessage> {
 }
 
 impl VirtualMachinesGroup {
-    pub fn collapse(&mut self) {
-        self.expansion.collapse();
-    }
-
     pub fn subscription(buses: &DesktopBuses) -> Subscription<VirtualMachinesMessage> {
         snapshot_subscription::<VirtualMachinesReadout>(buses.clone())
             .map(VirtualMachinesMessage::Machines)
@@ -148,10 +138,6 @@ impl VirtualMachinesGroup {
         interaction: VirtualMachinesInteraction,
     ) -> MenuUpdate<VirtualMachinesMessage> {
         match interaction {
-            VirtualMachinesInteraction::Expansion(expansion_message) => {
-                self.expansion.update(expansion_message);
-                Task::none().into()
-            }
             VirtualMachinesInteraction::FocusWindow(pid) => {
                 ShellRequest::FocusAppWindow(AppWindowFocus {
                     owner: WindowOwner::Process(pid.unsigned_abs()),
@@ -166,6 +152,7 @@ impl VirtualMachinesGroup {
         }
     }
 
+    #[must_use]
     pub fn group_content(&self) -> IndicatorGroupContent<'_> {
         let group_glyph = Phosphor::Browsers(Weight::Regular);
         IndicatorGroupContent::expandable(
@@ -174,8 +161,6 @@ impl VirtualMachinesGroup {
                 IndicatorGroupFamily::VirtualMachines.title(),
                 group_glyph.into(),
             ),
-            &self.expansion,
-            VirtualMachinesInteraction::Expansion,
             move || {
                 self.readout.indicator_listing(
                     |readout| {

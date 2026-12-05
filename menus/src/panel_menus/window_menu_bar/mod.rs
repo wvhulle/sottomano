@@ -45,15 +45,10 @@ use self::{
     menu_bar_switch::{WindowMenuBarLayout, WindowMenuBarUse},
     top_menu_glyphs::top_menu_glyph,
 };
-use crate::{
-    group_indicators::indicator_group_content::{
-        IndicatorGroupExpansion, IndicatorGroupExpansionMessage,
-    },
-    group_menus::{
-        group_menu_state::MenuTopicPresence,
-        menu_node_entries::{
-            PressDismissal, menu_icon_side_px, menu_node_icon_requests, press_dismissal,
-        },
+use crate::group_menus::{
+    group_menu_state::MenuTopicPresence,
+    menu_node_entries::{
+        PressDismissal, menu_icon_side_px, menu_node_icon_requests, press_dismissal,
     },
 };
 
@@ -65,7 +60,6 @@ pub struct WindowMenuBar {
     focused_menu_bar: FocusedMenuBar,
     pixmap_handles: PixmapHandles,
     pub menu_state: NestedMenuState<i32>,
-    switch_expansion: IndicatorGroupExpansion,
 }
 
 impl Default for WindowMenuBar {
@@ -78,7 +72,6 @@ impl Default for WindowMenuBar {
             focused_menu_bar: FocusedMenuBar::NoFocusedWindow,
             pixmap_handles: PixmapHandles::default(),
             menu_state: NestedMenuState::default(),
-            switch_expansion: IndicatorGroupExpansion::default(),
         }
     }
 }
@@ -98,7 +91,6 @@ pub enum WindowMenuBarInteraction {
     ToggleLayout,
     ItemPressed(i32),
     Menu(NestedMenuAction<i32>),
-    SwitchExpansion(IndicatorGroupExpansionMessage),
 }
 
 #[derive(Debug, Clone)]
@@ -176,10 +168,6 @@ impl WindowMenuBar {
     pub fn shows_top_menus(&self) -> bool {
         self.window_menu_bar_use == WindowMenuBarUse::Enabled
             && matches!(self.focused_menu_bar, FocusedMenuBar::Shown(_))
-    }
-
-    pub fn collapse(&mut self) {
-        self.switch_expansion.collapse();
     }
 
     pub fn observe_focused_window(&mut self, focused_window: FocusedWindowIdentity) {
@@ -303,10 +291,6 @@ impl WindowMenuBar {
             }
             WindowMenuBarInteraction::Menu(menu_action) => {
                 self.menu_state.perform(menu_action);
-                Action::None
-            }
-            WindowMenuBarInteraction::SwitchExpansion(expansion_message) => {
-                self.switch_expansion.update(expansion_message);
                 Action::None
             }
             WindowMenuBarInteraction::ItemPressed(item_id) => {

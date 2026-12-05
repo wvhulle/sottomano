@@ -26,7 +26,6 @@ use sottomano_system_readings::{
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorGroupExpansionMessage,
     indicator_group_interaction::IndicatorGroupInteraction,
     process_usage_cells::{approximate_memory_text, cpu_share_quantity, uptime_entry},
     toggle_control::SwitchPosition,
@@ -51,7 +50,6 @@ pub struct ContainerSwitchRequest {
 #[derive(Debug, Clone)]
 pub enum EngineContainerInteraction {
     SwitchContainer(ContainerSwitchRequest),
-    Expansion(IndicatorGroupExpansionMessage),
 }
 
 pub(crate) fn container_switch_task<Message: Send + 'static>(

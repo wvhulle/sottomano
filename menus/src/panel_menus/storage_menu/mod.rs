@@ -23,12 +23,6 @@ pub struct StorageMenu {
 }
 
 impl StorageMenu {
-    pub fn collapse(&mut self) {
-        self.storage_space_group.collapse();
-        self.physical_drive_group.collapse();
-        self.mtp_device_group.collapse();
-    }
-
     #[must_use]
     pub fn group_contents<'view>(
         &'view self,

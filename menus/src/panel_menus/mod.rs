@@ -17,7 +17,10 @@ pub mod storage_menu;
 pub mod virtualization_menu;
 pub mod window_menu_bar;
 
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+};
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, SecretPaths};
 
@@ -80,17 +83,38 @@ impl PanelMenus {
             .adopt_service(&config.launched_programs.color_temperature_service);
     }
 
-    pub fn collapse_groups(&mut self) {
-        self.hardware.collapse();
-        self.storage.collapse();
-        self.network.collapse();
-        self.agenda.collapse();
-        self.media.collapse();
-        self.gaming.collapse();
-        self.display.collapse();
-        self.virtualization.collapse();
-        self.services.collapse();
-        self.session.collapse();
-        self.settings.collapse();
+    pub fn group_collapsed(&mut self, group: &IndicatorGroupIdentity) {
+        match group.family {
+            IndicatorGroupFamily::Power => self.hardware.power_group.group_collapsed(),
+            IndicatorGroupFamily::QuietSchedule => {
+                self.agenda.quiet_schedule_group.group_collapsed();
+            }
+            IndicatorGroupFamily::Audio => self.media.audio_group.group_collapsed(),
+            IndicatorGroupFamily::Monitor => self.display.monitor_group.group_collapsed(),
+            IndicatorGroupFamily::DarkMode => self.display.dark_mode_group.group_collapsed(),
+            IndicatorGroupFamily::ColorTemperature => {
+                self.display.color_temperature_group.group_collapsed();
+            }
+            IndicatorGroupFamily::IdleTimeouts => {
+                self.session.idle_pause_groups.group_collapsed();
+            }
+            IndicatorGroupFamily::PanelSettings => {
+                self.settings.panel_settings_group.group_collapsed();
+            }
+            IndicatorGroupFamily::SidebarSettings => {
+                self.settings.sidebar_settings_group.group_collapsed();
+            }
+            IndicatorGroupFamily::NotificationSettings => {
+                self.settings.notification_settings_group.group_collapsed();
+            }
+            IndicatorGroupFamily::TooltipSettings => {
+                self.settings.tooltip_settings_group.group_collapsed();
+            }
+            IndicatorGroupFamily::CompositorStyling => {
+                self.settings.compositor_styling_group.group_collapsed();
+            }
+            IndicatorGroupFamily::ScreenEdge => self.settings.screen_edge_group.group_collapsed(),
+            _ => {}
+        }
     }
 }

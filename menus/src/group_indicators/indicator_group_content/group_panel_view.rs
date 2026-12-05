@@ -1,9 +1,11 @@
+use std::rc::Rc;
+
 use corredo::{
     engagement::Engagement,
     orientation::Axis,
     panel_button::panel_button,
     popovers::NestedMenuOpenTrigger,
-    transitions::{expand_transition, reveal},
+    transitions::{ExpansionState, expand_transition, reveal},
 };
 use iced::{
     Alignment, Element, Padding,
@@ -32,18 +34,20 @@ impl<'view> IndicatorGroupContent<'view> {
     #[must_use]
     pub fn panel_view(
         self,
+        expansion_state: ExpansionState,
         config: &'view Config,
         panel_position: Position,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
         let listing = self.listing();
-        self.view_events(listing, config, panel_position, clock)
+        self.view_events(listing, expansion_state, config, panel_position, clock)
     }
 
     #[must_use]
     pub fn view_events(
         self,
         listing: IndicatorListing<'view>,
+        expansion_state: ExpansionState,
         config: &'view Config,
         panel_position: Position,
         clock: Clock,
@@ -53,19 +57,17 @@ impl<'view> IndicatorGroupContent<'view> {
         {
             return self.nothing_listed_handle(config, panel_position);
         }
+        let toggle = GroupEvent::Interaction(
+            self.expansion_interaction(IndicatorGroupExpansionMessage::Toggle),
+        );
         let IndicatorGroupContent {
             group_identity,
-            expansion,
-            on_expansion,
             headline_indicator,
             scroll_forwarding,
             panel_pin,
             ..
         } = self;
         let handle_target = handle_hover_target(panel_pin, &group_identity);
-        let expansion_event = move |message| GroupEvent::Interaction(on_expansion(message));
-        let toggle = expansion_event(IndicatorGroupExpansionMessage::Toggle);
-        let expansion_state = expansion.state;
         let expansion_duration = config.indicator_group_layout.expansion_duration;
         expand_transition(expansion_state, expansion_duration, move |reveal| {
             let handle = hoverable(
@@ -80,13 +82,11 @@ impl<'view> IndicatorGroupContent<'view> {
                 handle_target.clone(),
                 GroupEvent::from,
             );
-            let handle = match scroll_forwarding {
-                HandleScrollForwarding::Forwarded(_) => {
-                    let expansion_event = expansion_event.clone();
+            let handle = match &scroll_forwarding {
+                HandleScrollForwarding::Forwarded { on_scroll, .. } => {
+                    let on_scroll = Rc::clone(on_scroll);
                     mouse_area(handle)
-                        .on_scroll(move |delta| {
-                            expansion_event(IndicatorGroupExpansionMessage::HandleScrolled(delta))
-                        })
+                        .on_scroll(move |delta| GroupEvent::Interaction(on_scroll(delta)))
                         .into()
                 }
                 HandleScrollForwarding::NotForwarded => handle,
