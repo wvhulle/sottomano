@@ -12,8 +12,7 @@ use sottomano_toml_config::severity::Severity;
 
 use super::{DescribeCard, GroupIndicator, SharedCard};
 use crate::group_indicators::{
-    indicator_alert::{DeclaredToasts, IndicatorAlert, declared_severity, declared_toast_requests},
-    indicator_drawing::IndicatorFace,
+    indicator_alert::IndicatorAlert, indicator_drawing::IndicatorFace,
     indicator_group_content::GroupToastRequests,
     indicator_group_interaction::IndicatorGroupInteraction,
 };
@@ -21,30 +20,26 @@ use crate::group_indicators::{
 impl<'view> GroupIndicator<'view> {
     #[must_use]
     pub fn ongoing_toasts<Interaction: Into<IndicatorGroupInteraction>>(
-        self,
+        mut self,
         ongoing_toasts: impl IntoIterator<Item = OngoingToast<Interaction>>,
     ) -> Self {
-        Self {
-            ongoing_toasts: ongoing_toasts
-                .into_iter()
-                .map(|ongoing_toast| ongoing_toast.map_messages(Into::into))
-                .collect(),
-            ..self
-        }
+        self.declared.ongoing_toasts = ongoing_toasts
+            .into_iter()
+            .map(|ongoing_toast| ongoing_toast.map_messages(Into::into))
+            .collect();
+        self
     }
 
     #[must_use]
     pub fn ongoing_toast_action_buttons<Interaction: Into<IndicatorGroupInteraction>>(
-        self,
+        mut self,
         buttons: impl IntoIterator<Item = OngoingToastActionButton<Interaction>>,
     ) -> Self {
-        Self {
-            ongoing_toast_action_buttons: buttons
-                .into_iter()
-                .map(|button| button.map_message(Into::into))
-                .collect(),
-            ..self
-        }
+        self.declared.action_buttons = buttons
+            .into_iter()
+            .map(|button| button.map_message(Into::into))
+            .collect();
+        self
     }
 
     #[must_use]
@@ -97,14 +92,9 @@ impl<'view> GroupIndicator<'view> {
         locale: Locale,
         clock: Clock,
     ) -> GroupToastRequests {
-        declared_toast_requests(
-            &DeclaredToasts {
-                name: &self.face.name,
-                status_look: self.face.status_look,
-                alerts: &self.alerts,
-                action_buttons: &self.ongoing_toast_action_buttons,
-                ongoing_toasts: &self.ongoing_toasts,
-            },
+        self.declared.toast_requests(
+            self.face.name.clone(),
+            self.face.status_look,
             self.indicator_key(group),
             on_body_clicked,
             locale,
@@ -113,7 +103,7 @@ impl<'view> GroupIndicator<'view> {
     }
 
     pub(crate) fn alert_severity(&self) -> Severity {
-        declared_severity(self.face.status_look, &self.ongoing_toasts)
+        self.declared.severity(self.face.status_look)
     }
 
     #[must_use]
@@ -124,9 +114,7 @@ impl<'view> GroupIndicator<'view> {
                 status_look: alert.status_look,
                 ..self.face
             },
-            alerts: alert.alerts,
-            ongoing_toast_action_buttons: alert.action_buttons,
-            ongoing_toasts: alert.ongoing_toasts,
+            declared: alert.declared,
             ..self
         }
     }

@@ -4,16 +4,13 @@ pub mod mtp_device_group;
 pub mod physical_drive_group;
 pub mod storage_space_group;
 
-use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
 use self::{
     mtp_device_group::MtpDeviceGroup, physical_drive_group::PhysicalDriveGroup,
     storage_space_group::StorageSpaceGroup,
 };
-use crate::group_indicators::{
-    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
-};
+use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
 
 #[derive(Default)]
 pub struct StorageMenu {
@@ -35,16 +32,5 @@ impl StorageMenu {
             .chain(self.physical_drive_group.group_contents(locale))
             .chain(self.mtp_device_group.group_contents())
             .collect()
-    }
-
-    #[must_use]
-    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
-        let locale = config.calendar.locale;
-        [
-            self.storage_space_group.handle_alerts(locale, clock),
-            self.physical_drive_group.handle_alerts(locale, clock),
-        ]
-        .into_iter()
-        .collect()
     }
 }

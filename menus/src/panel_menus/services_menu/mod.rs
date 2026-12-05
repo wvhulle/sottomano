@@ -20,9 +20,7 @@ use self::{
     llama_server_group::LlamaServerGroup, openrouter_credit_group::OpenRouterCreditGroup,
     pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
 };
-use crate::group_indicators::{
-    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
-};
+use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
 
 pub struct ServicesMenu {
     pub llama_server_group: LlamaServerGroup,
@@ -74,10 +72,5 @@ impl ServicesMenu {
                 .user_journal_content(config, clock),
             self.pending_upgrades_group.group_content(config),
         ]
-    }
-
-    #[must_use]
-    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
-        self.systemd_manager_group.handle_alerts(config, clock)
     }
 }

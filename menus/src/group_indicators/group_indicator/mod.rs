@@ -10,15 +10,14 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{CardHeader, PressAction, hover_card_body::Section},
-    notification_toasts::ongoing_toast::{
-        ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
-    },
+    notification_toasts::ongoing_toast::{ChangeNotice, IndicatorAlerts, StateToast},
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::ai_usage_spend::usage_quota::Quota;
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting, severity::Severity};
 
 use crate::group_indicators::{
+    indicator_alert::DeclaredToasts,
     indicator_drawing::{
         IdentityOrdinal, IndicatorFace, IndicatorIcon, IndicatorReadout, ReadoutBadge,
         ReadoutGauge, ReadoutLabel, badged_face_icon, readout_view,
@@ -100,15 +99,12 @@ pub struct GroupIndicator<'view> {
     value: RowValueControl<'view>,
     pub(crate) pinning: IndicatorPinning,
     pub card: SharedCard<'view>,
-    pub(crate) alerts: IndicatorAlerts,
+    pub(crate) declared: DeclaredToasts,
     pub(crate) gestures: IndicatorGestures,
     control_actions: Vec<PressAction>,
     button_actions: Vec<PressAction>,
     pub refresh: IndicatorRefresh,
     power_control: IndicatorPowerControl,
-    pub(crate) ongoing_toast_action_buttons:
-        Vec<OngoingToastActionButton<IndicatorGroupInteraction>>,
-    pub(crate) ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
     pub panel_visibility: PanelVisibility,
     pub(crate) row_sources: NodeSources<'view>,
     pub(crate) card_sources: NodeSources<'view>,
@@ -127,14 +123,15 @@ impl<'view> GroupIndicator<'view> {
             value,
             pinning,
             card: Rc::from(card),
-            alerts,
+            declared: DeclaredToasts {
+                alerts,
+                ..DeclaredToasts::default()
+            },
             gestures: IndicatorGestures::inert(),
             control_actions: Vec::new(),
             button_actions: Vec::new(),
             refresh: IndicatorRefresh::Unrefreshable,
             power_control: IndicatorPowerControl::Absent,
-            ongoing_toast_action_buttons: Vec::new(),
-            ongoing_toasts: Vec::new(),
             panel_visibility: PanelVisibility::Shown,
             row_sources: no_sources(),
             card_sources: no_sources(),
@@ -283,36 +280,21 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub fn with_state_toast(self, state_toast: impl Into<StateToast>) -> Self {
-        Self {
-            alerts: IndicatorAlerts {
-                state_toast: state_toast.into(),
-                ..self.alerts
-            },
-            ..self
-        }
+    pub fn with_state_toast(mut self, state_toast: impl Into<StateToast>) -> Self {
+        self.declared.alerts.state_toast = state_toast.into();
+        self
     }
 
     #[must_use]
-    pub fn with_change_notice(self, change: ChangeNotice) -> Self {
-        Self {
-            alerts: IndicatorAlerts {
-                change,
-                ..self.alerts
-            },
-            ..self
-        }
+    pub fn with_change_notice(mut self, change: ChangeNotice) -> Self {
+        self.declared.alerts.change = change;
+        self
     }
 
     #[must_use]
-    pub fn with_quota_windows(self, quota_windows: Vec<Quota>) -> Self {
-        Self {
-            alerts: IndicatorAlerts {
-                quota_windows,
-                ..self.alerts
-            },
-            ..self
-        }
+    pub fn with_quota_windows(mut self, quota_windows: Vec<Quota>) -> Self {
+        self.declared.alerts.quota_windows = quota_windows;
+        self
     }
 
     #[must_use]
@@ -343,8 +325,8 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub fn with_status_look(self, state: StatusLook) -> Self {
-        let change = match self.alerts.change {
+    pub fn with_status_look(mut self, state: StatusLook) -> Self {
+        self.declared.alerts.change = match self.declared.alerts.change {
             ChangeNotice::Announced { change, glyph } => ChangeNotice::Announced {
                 change,
                 glyph: glyph.with_weight(state.activity.weight()),
@@ -355,10 +337,6 @@ impl<'view> GroupIndicator<'view> {
             face: IndicatorFace {
                 status_look: state,
                 ..self.face
-            },
-            alerts: IndicatorAlerts {
-                change,
-                ..self.alerts
             },
             ..self
         }

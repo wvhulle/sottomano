@@ -18,12 +18,71 @@ use crate::group_indicators::{
     indicator_group_interaction::IndicatorGroupInteraction, panel_node::NodeAlerts,
 };
 
-pub struct IndicatorAlert {
-    pub(crate) name: Cow<'static, str>,
-    pub(crate) status_look: StatusLook,
+#[derive(Default)]
+pub(crate) struct DeclaredToasts {
     pub(crate) alerts: IndicatorAlerts,
     pub(crate) action_buttons: Vec<OngoingToastActionButton<IndicatorGroupInteraction>>,
     pub(crate) ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
+}
+
+impl DeclaredToasts {
+    pub(crate) fn severity(&self, status_look: StatusLook) -> Severity {
+        once(status_look.severity)
+            .chain(self.ongoing_toasts.iter().map(|toast| toast.severity))
+            .fold(Severity::Normal, Ord::max)
+    }
+
+    pub(crate) fn toast_requests(
+        &self,
+        name: Cow<'static, str>,
+        status_look: StatusLook,
+        indicator: IndicatorKey,
+        on_body_clicked: IndicatorGroupInteraction,
+        locale: Locale,
+        clock: Clock,
+    ) -> GroupToastRequests {
+        let state_toast = OngoingToast::indicator_state_alert(
+            name.clone(),
+            indicator.clone(),
+            status_look,
+            &self.alerts.state_toast,
+            on_body_clicked.clone(),
+            clock,
+        )
+        .map(|alert| {
+            self.action_buttons
+                .iter()
+                .cloned()
+                .fold(alert, OngoingToast::with_action_button)
+        });
+        let quota_toast = OngoingToast::quota_pace_alert(
+            name,
+            indicator.clone(),
+            &self.alerts.quota_windows,
+            on_body_clicked.clone(),
+            locale,
+            clock,
+        );
+        GroupToastRequests {
+            ongoing_toasts: state_toast
+                .into_iter()
+                .chain(quota_toast)
+                .chain(self.ongoing_toasts.iter().cloned())
+                .collect(),
+            changes: self
+                .alerts
+                .change
+                .toast_request(indicator, on_body_clicked)
+                .into_iter()
+                .collect(),
+        }
+    }
+}
+
+pub struct IndicatorAlert {
+    pub(crate) name: Cow<'static, str>,
+    pub(crate) status_look: StatusLook,
+    pub(crate) declared: DeclaredToasts,
 }
 
 impl IndicatorAlert {
@@ -32,9 +91,7 @@ impl IndicatorAlert {
         Self {
             name: name.into(),
             status_look,
-            alerts: IndicatorAlerts::default(),
-            action_buttons: Vec::new(),
-            ongoing_toasts: Vec::new(),
+            declared: DeclaredToasts::default(),
         }
     }
 
@@ -50,58 +107,44 @@ impl IndicatorAlert {
     }
 
     #[must_use]
-    pub fn with_state_toast(self, state_toast: impl Into<StateToast>) -> Self {
-        Self {
-            alerts: IndicatorAlerts {
-                state_toast: state_toast.into(),
-                ..self.alerts
-            },
-            ..self
-        }
+    pub fn with_state_toast(mut self, state_toast: impl Into<StateToast>) -> Self {
+        self.declared.alerts.state_toast = state_toast.into();
+        self
     }
 
     #[must_use]
-    pub fn with_quota_windows(self, quota_windows: Vec<Quota>) -> Self {
-        Self {
-            alerts: IndicatorAlerts {
-                quota_windows,
-                ..self.alerts
-            },
-            ..self
-        }
+    pub fn with_quota_windows(mut self, quota_windows: Vec<Quota>) -> Self {
+        self.declared.alerts.quota_windows = quota_windows;
+        self
     }
 
     #[must_use]
     pub fn with_action_buttons<Interaction: Into<IndicatorGroupInteraction>>(
-        self,
+        mut self,
         buttons: impl IntoIterator<Item = OngoingToastActionButton<Interaction>>,
     ) -> Self {
-        Self {
-            action_buttons: buttons
-                .into_iter()
-                .map(|button| button.map_message(Into::into))
-                .collect(),
-            ..self
-        }
+        self.declared.action_buttons = buttons
+            .into_iter()
+            .map(|button| button.map_message(Into::into))
+            .collect();
+        self
     }
 
     #[must_use]
     pub fn with_ongoing_toasts<Interaction: Into<IndicatorGroupInteraction>>(
-        self,
+        mut self,
         ongoing_toasts: impl IntoIterator<Item = OngoingToast<Interaction>>,
     ) -> Self {
-        Self {
-            ongoing_toasts: ongoing_toasts
-                .into_iter()
-                .map(|ongoing_toast| ongoing_toast.map_messages(Into::into))
-                .collect(),
-            ..self
-        }
+        self.declared.ongoing_toasts = ongoing_toasts
+            .into_iter()
+            .map(|ongoing_toast| ongoing_toast.map_messages(Into::into))
+            .collect();
+        self
     }
 
     #[must_use]
     pub fn severity(&self) -> Severity {
-        declared_severity(self.status_look, &self.ongoing_toasts)
+        self.declared.severity(self.status_look)
     }
 
     #[must_use]
@@ -113,14 +156,9 @@ impl IndicatorAlert {
     ) -> NodeAlerts {
         NodeAlerts {
             severity: self.severity(),
-            toasts: declared_toast_requests(
-                &DeclaredToasts {
-                    name: &self.name,
-                    status_look: self.status_look,
-                    alerts: &self.alerts,
-                    action_buttons: &self.action_buttons,
-                    ongoing_toasts: &self.ongoing_toasts,
-                },
+            toasts: self.declared.toast_requests(
+                self.name.clone(),
+                self.status_look,
                 IndicatorKey {
                     group: group.clone(),
                     name: self.name.clone(),
@@ -130,67 +168,5 @@ impl IndicatorAlert {
                 clock,
             ),
         }
-    }
-}
-
-pub(crate) struct DeclaredToasts<'alert> {
-    pub(crate) name: &'alert Cow<'static, str>,
-    pub(crate) status_look: StatusLook,
-    pub(crate) alerts: &'alert IndicatorAlerts,
-    pub(crate) action_buttons: &'alert [OngoingToastActionButton<IndicatorGroupInteraction>],
-    pub(crate) ongoing_toasts: &'alert [OngoingToast<IndicatorGroupInteraction>],
-}
-
-pub(crate) fn declared_severity(
-    status_look: StatusLook,
-    ongoing_toasts: &[OngoingToast<IndicatorGroupInteraction>],
-) -> Severity {
-    once(status_look.severity)
-        .chain(ongoing_toasts.iter().map(|toast| toast.severity))
-        .fold(Severity::Normal, Ord::max)
-}
-
-pub(crate) fn declared_toast_requests(
-    declared: &DeclaredToasts<'_>,
-    indicator: IndicatorKey,
-    on_body_clicked: IndicatorGroupInteraction,
-    locale: Locale,
-    clock: Clock,
-) -> GroupToastRequests {
-    let state_toast = OngoingToast::indicator_state_alert(
-        declared.name.clone(),
-        indicator.clone(),
-        declared.status_look,
-        &declared.alerts.state_toast,
-        on_body_clicked.clone(),
-        clock,
-    )
-    .map(|alert| {
-        declared
-            .action_buttons
-            .iter()
-            .cloned()
-            .fold(alert, OngoingToast::with_action_button)
-    });
-    let quota_toast = OngoingToast::quota_pace_alert(
-        declared.name.clone(),
-        indicator.clone(),
-        &declared.alerts.quota_windows,
-        on_body_clicked.clone(),
-        locale,
-        clock,
-    );
-    GroupToastRequests {
-        ongoing_toasts: state_toast
-            .into_iter()
-            .chain(quota_toast)
-            .chain(declared.ongoing_toasts.iter().cloned())
-            .collect(),
-        changes: declared
-            .alerts
-            .change
-            .toast_request(indicator, on_body_clicked)
-            .into_iter()
-            .collect(),
     }
 }
