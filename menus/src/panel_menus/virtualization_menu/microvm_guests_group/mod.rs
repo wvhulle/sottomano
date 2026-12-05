@@ -4,7 +4,10 @@ use std::{borrow::Cow, collections::BTreeMap, mem::take, path::PathBuf};
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{
+        background_work::{own_bus_snapshot_subscription, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -22,7 +25,6 @@ use sottomano_system_readings::{
         EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmProbe, MicrovmUnit, MicrovmUnits,
         hypervisor_command_lines::MicrovmHypervisor, power_button_socket,
     },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
 
@@ -37,7 +39,7 @@ use crate::{
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
     },
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 const POWER_BUTTON_HINT: &str = "press the guest's power button";
@@ -80,36 +82,39 @@ pub enum MicrovmGuestsInteraction {
 }
 
 impl MicrovmGuestsGroup {
-    pub fn subscription(
-        &self,
-        demand: GroupSourceDemand,
-        buses: &DesktopBuses,
-    ) -> Subscription<MicrovmGuestsMessage> {
-        let unit_switch_subscriptions = Subscription::batch(self.unit_switches.iter().map(
-            |(instance_name, unit_switch)| {
-                unit_switch
-                    .subscription(buses)
-                    .with(instance_name.clone())
-                    .map(|(instance_name, switch_message)| {
-                        MicrovmGuestsMessage::Switch(instance_name, switch_message)
-                    })
-            },
-        ));
+    pub fn subscription(&self) -> Subscription<MicrovmGuestsMessage> {
+        snapshot_subscription::<MicrovmProbe>(()).map(MicrovmGuestsMessage::Probe)
+    }
+
+    fn listing_sources() -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            demand
-                .while_headline_shown(snapshot_subscription::<MicrovmUnits>(buses.clone()))
+            own_bus_snapshot_subscription::<MicrovmUnits, ()>((), |buses, ()| buses)
                 .map(MicrovmGuestsMessage::Units),
-            demand.while_indicators_shown(unit_switch_subscriptions),
-            snapshot_subscription::<MicrovmProbe>(()).map(MicrovmGuestsMessage::Probe),
-            demand
-                .while_headline_shown(
-                    snapshot_subscription::<FamilyListings<MicrovmGuestListing>>(()),
-                )
+            snapshot_subscription::<FamilyListings<MicrovmGuestListing>>(())
                 .map(MicrovmGuestsMessage::Listings),
-            demand
-                .while_indicators_shown(snapshot_subscription::<FamilyDetails<MicrovmGuest>>(()))
-                .map(MicrovmGuestsMessage::Machines),
         ])
+        .map(PanelMenusMessage::from)
+    }
+
+    fn guest_sources(&self) -> Subscription<PanelMenusMessage> {
+        let unit_switch_subscriptions =
+            self.unit_switches
+                .iter()
+                .map(|(instance_name, unit_switch)| {
+                    unit_switch
+                        .own_bus_subscription()
+                        .with(instance_name.clone())
+                        .map(|(instance_name, switch_message)| {
+                            MicrovmGuestsMessage::Switch(instance_name, switch_message)
+                        })
+                });
+        Subscription::batch(
+            [snapshot_subscription::<FamilyDetails<MicrovmGuest>>(())
+                .map(MicrovmGuestsMessage::Machines)]
+            .into_iter()
+            .chain(unit_switch_subscriptions),
+        )
+        .map(PanelMenusMessage::from)
     }
 
     pub fn update(
@@ -235,6 +240,8 @@ impl MicrovmGuestsGroup {
             .with_status_look(self.shown_status_look()),
             move || self.indicator_listing(),
         )
+        .with_sources(|_| Self::listing_sources())
+        .with_row_sources(move |_| self.guest_sources())
     }
 
     fn indicator_listing(&self) -> IndicatorListing<'_> {

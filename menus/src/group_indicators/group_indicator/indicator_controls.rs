@@ -1,6 +1,6 @@
 use std::{borrow::Cow, rc::Rc};
 
-use iced::Element;
+use iced::{Element, Subscription};
 use sottomano_surfaces::{
     hover_cards::{MouseGesture, PressAction},
     notification_toasts::ongoing_toast::IndicatorAlerts,
@@ -12,13 +12,16 @@ use super::{
     DescribeCard, GroupIndicator, HoverFetch, IndicatorPinning, IndicatorPlacement,
     IndicatorPowerControl, IndicatorRefresh, RowValueControl,
 };
-use crate::group_indicators::{
-    indicator_drawing::{IdentityOrdinal, IndicatorFace, IndicatorIcon},
-    indicator_gestures::IndicatorGesture,
-    indicator_group_content::GroupEvent,
-    indicator_group_interaction::IndicatorGroupInteraction,
-    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
-    toggle_control::{IconToggle, SwitchPosition},
+use crate::{
+    group_indicators::{
+        indicator_drawing::{IdentityOrdinal, IndicatorFace, IndicatorIcon},
+        indicator_gestures::IndicatorGesture,
+        indicator_group_content::GroupEvent,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+        toggle_control::{IconToggle, SwitchPosition},
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 impl<'view> GroupIndicator<'view> {
@@ -180,11 +183,7 @@ impl<'view> GroupIndicator<'view> {
     #[must_use]
     pub fn with_sources(
         self,
-        row_sources: impl Fn(
-            &Config,
-        )
-            -> iced::Subscription<crate::panel_menus::menu_routing::PanelMenusMessage>
-        + 'view,
+        row_sources: impl Fn(&Config) -> Subscription<PanelMenusMessage> + 'view,
     ) -> Self {
         Self {
             row_sources: Rc::new(row_sources),
@@ -195,11 +194,7 @@ impl<'view> GroupIndicator<'view> {
     #[must_use]
     pub fn with_card_sources(
         self,
-        card_sources: impl Fn(
-            &Config,
-        )
-            -> iced::Subscription<crate::panel_menus::menu_routing::PanelMenusMessage>
-        + 'view,
+        card_sources: impl Fn(&Config) -> Subscription<PanelMenusMessage> + 'view,
     ) -> Self {
         Self {
             card_sources: Rc::new(card_sources),

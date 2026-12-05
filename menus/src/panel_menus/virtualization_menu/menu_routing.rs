@@ -1,7 +1,5 @@
 use iced::Subscription;
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 
 use super::{
@@ -24,7 +22,6 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::MenuUpdate,
@@ -187,31 +184,28 @@ impl VirtualizationMenu {
         }
     }
 
-    pub fn subscription(
-        &self,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
-    ) -> Subscription<VirtualizationMenuMessage> {
+    pub fn subscription(&self) -> Subscription<VirtualizationMenuMessage> {
         Subscription::batch([
             self.incus_instances_group
-                .subscription(source_demand(IndicatorGroupFamily::IncusInstances))
+                .subscription()
                 .map(VirtualizationMenuMessage::IncusInstances),
             self.lxc_containers_group
-                .subscription(source_demand(IndicatorGroupFamily::LxcContainers))
+                .subscription()
                 .map(VirtualizationMenuMessage::LxcContainers),
             self.flatpak_sandboxes_group
-                .subscription(source_demand(IndicatorGroupFamily::FlatpakSandboxes))
+                .subscription()
                 .map(VirtualizationMenuMessage::FlatpakSandboxes),
             self.virtualbox_machines_group
-                .subscription(source_demand(IndicatorGroupFamily::VirtualBoxMachines))
+                .subscription()
                 .map(VirtualizationMenuMessage::VirtualBoxMachines),
             self.vmware_machines_group
-                .subscription(source_demand(IndicatorGroupFamily::VmwareMachines))
+                .subscription()
                 .map(VirtualizationMenuMessage::VmwareMachines),
             self.apptainer_containers_group
-                .subscription(source_demand(IndicatorGroupFamily::ApptainerContainers))
+                .subscription()
                 .map(VirtualizationMenuMessage::ApptainerContainers),
             self.docker_engines_group
-                .subscription(source_demand(IndicatorGroupFamily::DockerEngines))
+                .subscription()
                 .map(VirtualizationMenuMessage::DockerEngines),
             self.cgroup_memory_limits_group
                 .subscription()
@@ -222,7 +216,6 @@ impl VirtualizationMenu {
     pub fn bus_subscription(
         &self,
         buses: &DesktopBuses,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
     ) -> Subscription<VirtualizationMenuMessage> {
         Subscription::batch([
             self.podman_engines_group
@@ -231,16 +224,13 @@ impl VirtualizationMenu {
             VirtualMachinesGroup::subscription(buses)
                 .map(VirtualizationMenuMessage::VirtualMachines),
             self.waydroid_container_group
-                .subscription(
-                    buses,
-                    source_demand(IndicatorGroupFamily::WaydroidContainer),
-                )
+                .subscription()
                 .map(VirtualizationMenuMessage::WaydroidContainer),
             self.nspawn_containers_group
                 .subscription(buses)
                 .map(VirtualizationMenuMessage::NspawnContainers),
             self.microvm_guests_group
-                .subscription(source_demand(IndicatorGroupFamily::MicrovmGuests), buses)
+                .subscription()
                 .map(VirtualizationMenuMessage::MicrovmGuests),
         ])
     }

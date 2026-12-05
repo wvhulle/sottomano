@@ -42,7 +42,6 @@ use crate::{
         indicator_group_interaction::IndicatorGroupInteraction,
         subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::storage_menu::block_filesystem_discovery_indicator::{
         block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
     },
@@ -96,30 +95,14 @@ pub enum DriveInteraction {
 }
 
 impl PhysicalDriveGroup {
-    pub fn subscription(
-        &self,
-        drive_sensor: &SensorConfig,
-        demand: GroupSourceDemand,
-    ) -> Subscription<DriveMessage> {
-        let per_disk = self.disks.keys().flat_map(|disk| {
-            [
-                demand.while_headline_shown(
-                    snapshot_subscription::<DiskSpaceOccupancy>(self.occupancy_inputs(disk))
-                        .with(disk.clone())
-                        .map(|(disk, sample)| DriveMessage::DiskSpace(disk, Box::new(sample))),
-                ),
-                demand.while_indicators_shown(
-                    snapshot_subscription::<DiskActivity>(disk.clone())
-                        .with(disk.clone())
-                        .map(|(disk, sample)| DriveMessage::DiskActivity(disk, sample)),
-                ),
-                snapshot_subscription::<DriveHealth>(DriveHealthInputs {
-                    disk: disk.clone(),
-                    sensor: drive_sensor.clone(),
-                })
-                .with(disk.clone())
-                .map(|(disk, sample)| DriveMessage::DriveHealth(disk, sample)),
-            ]
+    pub fn subscription(&self, drive_sensor: &SensorConfig) -> Subscription<DriveMessage> {
+        let per_disk = self.disks.keys().map(|disk| {
+            snapshot_subscription::<DriveHealth>(DriveHealthInputs {
+                disk: disk.clone(),
+                sensor: drive_sensor.clone(),
+            })
+            .with(disk.clone())
+            .map(|(disk, sample)| DriveMessage::DriveHealth(disk, sample))
         });
         Subscription::batch(
             [snapshot_subscription::<BlockFilesystemDiscovery>(()).map(DriveMessage::Discovered)]
@@ -264,7 +247,7 @@ impl PhysicalDriveGroup {
         }
     }
 
-    fn occupancy_inputs(&self, disk: &KernelDevice) -> DiskOccupancyInputs {
+    pub(super) fn occupancy_inputs(&self, disk: &KernelDevice) -> DiskOccupancyInputs {
         DiskOccupancyInputs {
             disk: disk.clone(),
             filesystems: self

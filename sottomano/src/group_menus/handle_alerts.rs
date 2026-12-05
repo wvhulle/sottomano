@@ -1,49 +1,9 @@
 use sottomano_menus::{
     group_indicators::panel_node::NodeAlerts, group_menus::group_menu_state::GroupMenuTopic,
 };
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 
 use crate::desktop_shell::DesktopShell;
-
-pub(crate) const fn handle_alert_families(
-    topic: GroupMenuTopic,
-) -> &'static [IndicatorGroupFamily] {
-    match topic {
-        GroupMenuTopic::Hardware => &[
-            IndicatorGroupFamily::Compute,
-            IndicatorGroupFamily::Gpu,
-            IndicatorGroupFamily::MemoryBoard,
-            IndicatorGroupFamily::Power,
-        ],
-        GroupMenuTopic::Storage => &[
-            IndicatorGroupFamily::StorageSpace,
-            IndicatorGroupFamily::PhysicalDrive,
-        ],
-        GroupMenuTopic::Services => &[
-            IndicatorGroupFamily::ClaudeUsage,
-            IndicatorGroupFamily::CopilotUsage,
-            IndicatorGroupFamily::OpenRouterCredit,
-            IndicatorGroupFamily::SystemdManager,
-        ],
-        GroupMenuTopic::Agenda => &[
-            IndicatorGroupFamily::Caldav,
-            IndicatorGroupFamily::Weather,
-            IndicatorGroupFamily::SessionFocus,
-        ],
-        GroupMenuTopic::Network => &[IndicatorGroupFamily::Reachability],
-        GroupMenuTopic::Gaming => &[IndicatorGroupFamily::Gamepad],
-        GroupMenuTopic::Media
-        | GroupMenuTopic::Display
-        | GroupMenuTopic::Virtualization
-        | GroupMenuTopic::Session
-        | GroupMenuTopic::Settings
-        | GroupMenuTopic::Applications
-        | GroupMenuTopic::WindowMenuBar
-        | GroupMenuTopic::SessionPower => &[],
-    }
-}
 
 impl DesktopShell {
     pub(crate) fn handle_alerts(&self, topic: GroupMenuTopic, clock: Clock) -> NodeAlerts {

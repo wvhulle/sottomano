@@ -49,7 +49,7 @@ use crate::{
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{ToggleControl, ToggleMessage},
     },
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,23 +134,10 @@ impl ComputeGroup {
         }
     }
 
-    pub fn subscription(
-        &self,
-        sensor: &SensorConfig,
-        demand: GroupSourceDemand,
-    ) -> Subscription<ComputeMessage> {
+    pub fn subscription(&self, sensor: &SensorConfig) -> Subscription<ComputeMessage> {
         Subscription::batch([
-            demand.while_headline_shown(
-                snapshot_subscription::<CpuUsage>(()).map(ComputeMessage::CpuLoad),
-            ),
-            demand.while_indicators_shown(
-                snapshot_subscription::<CpuClock>(()).map(ComputeMessage::CpuClock),
-            ),
             snapshot_subscription::<Temperature>(sensor.clone())
                 .map(ComputeMessage::CpuTemperature),
-            demand.while_indicators_shown(
-                snapshot_subscription::<CpuPower>(()).map(ComputeMessage::CpuPowerDraw),
-            ),
             ToggleControl::<X3dCachePreference>::subscription(())
                 .map(ComputeMessage::X3dCachePreference),
         ])
@@ -252,6 +239,18 @@ impl ComputeGroup {
                 .collect()
             },
         )
+        .with_sources(|_| {
+            snapshot_subscription::<CpuUsage>(())
+                .map(ComputeMessage::CpuLoad)
+                .map(PanelMenusMessage::from)
+        })
+        .with_row_sources(|_| {
+            Subscription::batch([
+                snapshot_subscription::<CpuClock>(()).map(ComputeMessage::CpuClock),
+                snapshot_subscription::<CpuPower>(()).map(ComputeMessage::CpuPowerDraw),
+            ])
+            .map(PanelMenusMessage::from)
+        })
     }
 
     #[must_use]

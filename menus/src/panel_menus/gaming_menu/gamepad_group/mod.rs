@@ -19,7 +19,7 @@ use iced::{Subscription, Task};
 use notulist_client::DictationCommand;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_surfaces::background_runtime::background_work::{
-    logged_failure_task, snapshot_subscription,
+    logged_failure_task, own_bus_snapshot_subscription,
 };
 use sottomano_system_commands::{
     network_connectivity::bluez_bluetooth_commands::disconnect_bluetooth_address,
@@ -37,7 +37,6 @@ use sottomano_system_readings::{
         gamepad_input_stream::gamepad_inputs,
     },
     network_connectivity::{ethernet_connection::Ethernet, wifi_connection::Wifi},
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::journal_device_kernel_errors::{
         DeviceKernelError, device_kernel_error_windows,
     },
@@ -52,8 +51,10 @@ use self::{
 };
 use crate::{
     group_indicators::toggle_control::SwitchPosition,
-    group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::menu_update::{MenuUpdate, ShellRequest},
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        menu_update::{MenuUpdate, ShellRequest},
+    },
 };
 
 #[derive(Debug)]
@@ -186,21 +187,14 @@ impl GamepadGroup {
         ])
     }
 
-    pub fn network_subscription(
-        &self,
-        buses: &DesktopBuses,
-        demand: GroupSourceDemand,
-    ) -> Subscription<GamepadMessage> {
+    pub(super) fn link_row_sources() -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            demand.while_indicators_shown(
-                snapshot_subscription::<Wifi>(buses.clone())
-                    .map(|delivery| GamepadMessage::Wifi(Box::new(delivery))),
-            ),
-            demand.while_indicators_shown(
-                snapshot_subscription::<Ethernet>(buses.clone())
-                    .map(|delivery| GamepadMessage::Ethernet(Box::new(delivery))),
-            ),
+            own_bus_snapshot_subscription::<Wifi, ()>((), |buses, ()| buses)
+                .map(|delivery| GamepadMessage::Wifi(Box::new(delivery))),
+            own_bus_snapshot_subscription::<Ethernet, ()>((), |buses, ()| buses)
+                .map(|delivery| GamepadMessage::Ethernet(Box::new(delivery))),
         ])
+        .map(PanelMenusMessage::from)
     }
 
     pub fn update(&mut self, message: GamepadMessage, bindings: &GamepadBindingsConfig) -> Action {

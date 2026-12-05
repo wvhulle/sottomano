@@ -1,7 +1,5 @@
 use iced::{Subscription, Task};
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
 use strum::IntoStaticStr;
@@ -34,8 +32,7 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::{group_menu_state::GroupMenuTopic, group_source_demand::GroupSourceDemand},
-    panel_menus::menu_update::MenuUpdate,
+    group_menus::group_menu_state::GroupMenuTopic, panel_menus::menu_update::MenuUpdate,
 };
 
 #[derive(Debug, IntoStaticStr)]
@@ -198,14 +195,13 @@ impl PanelMenus {
         topic: GroupMenuTopic,
         buses: Option<&DesktopBuses>,
         config: &Config,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
     ) -> Subscription<PanelMenusMessage> {
         let bus_subscription = match buses {
-            Some(buses) => self.topic_bus_subscription(topic, buses, config, &source_demand),
+            Some(buses) => self.topic_bus_subscription(topic, buses, config),
             None => Subscription::none(),
         };
         Subscription::batch([
-            self.topic_local_subscription(topic, buses, config, &source_demand),
+            self.topic_local_subscription(topic, buses, config),
             bus_subscription,
         ])
     }
@@ -215,16 +211,15 @@ impl PanelMenus {
         topic: GroupMenuTopic,
         buses: Option<&DesktopBuses>,
         config: &Config,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
     ) -> Subscription<PanelMenusMessage> {
         match topic {
             GroupMenuTopic::Virtualization => self
                 .virtualization
-                .subscription(&source_demand)
+                .subscription()
                 .map(PanelMenusMessage::Virtualization),
             GroupMenuTopic::Storage => self
                 .storage
-                .subscription(&config.panel_menus.storage, &source_demand)
+                .subscription(&config.panel_menus.storage)
                 .map(PanelMenusMessage::Storage),
             GroupMenuTopic::Gaming => self
                 .gaming
@@ -232,7 +227,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::Gaming),
             GroupMenuTopic::Hardware => self
                 .hardware
-                .subscription(config, &source_demand)
+                .subscription(config)
                 .map(PanelMenusMessage::Hardware),
             GroupMenuTopic::Display => self
                 .display
@@ -248,7 +243,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::Media),
             GroupMenuTopic::Agenda => self
                 .agenda
-                .subscription(buses, config, &source_demand)
+                .subscription(buses, config)
                 .map(PanelMenusMessage::Agenda),
             GroupMenuTopic::Session => self.session.subscription().map(PanelMenusMessage::Session),
             GroupMenuTopic::Network
@@ -264,21 +259,16 @@ impl PanelMenus {
         topic: GroupMenuTopic,
         buses: &DesktopBuses,
         config: &Config,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
     ) -> Subscription<PanelMenusMessage> {
         match topic {
             GroupMenuTopic::Virtualization => self
                 .virtualization
-                .bus_subscription(buses, &source_demand)
+                .bus_subscription(buses)
                 .map(PanelMenusMessage::Virtualization),
             GroupMenuTopic::Storage => self
                 .storage
                 .bus_subscription(buses)
                 .map(PanelMenusMessage::Storage),
-            GroupMenuTopic::Gaming => self
-                .gaming
-                .bus_subscription(buses, &source_demand)
-                .map(PanelMenusMessage::Gaming),
             GroupMenuTopic::Hardware => self
                 .hardware
                 .bus_subscription(buses)
@@ -289,7 +279,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::Display),
             GroupMenuTopic::Network => self
                 .network
-                .bus_subscription(buses, config, &source_demand)
+                .bus_subscription(buses, config)
                 .map(PanelMenusMessage::Network),
             GroupMenuTopic::Services => self
                 .services
@@ -297,7 +287,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::Services),
             GroupMenuTopic::Media => self
                 .media
-                .bus_subscription(buses, config, &source_demand)
+                .bus_subscription(buses, config)
                 .map(PanelMenusMessage::Media),
             GroupMenuTopic::Agenda => self
                 .agenda
@@ -307,7 +297,8 @@ impl PanelMenus {
                 .session
                 .bus_subscription(buses, config)
                 .map(PanelMenusMessage::Session),
-            GroupMenuTopic::Settings
+            GroupMenuTopic::Gaming
+            | GroupMenuTopic::Settings
             | GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower => Subscription::none(),

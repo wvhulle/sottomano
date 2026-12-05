@@ -92,6 +92,7 @@ impl GamepadGroup {
                 )
             },
         )
+        .with_row_sources(|_| GamepadGroup::link_row_sources())
     }
 
     #[must_use]

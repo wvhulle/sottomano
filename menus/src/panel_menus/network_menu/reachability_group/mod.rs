@@ -31,10 +31,12 @@ use crate::{
     group_indicators::{
         indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::network_menu::reachability_group::{
-        metered_volume_tally::{MeteredVolumeTally, TallyFollowUp},
-        sqlite_daily_metered_traffic::MeteredVolumeTotals,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        network_menu::reachability_group::{
+            metered_volume_tally::{MeteredVolumeTally, TallyFollowUp},
+            sqlite_daily_metered_traffic::MeteredVolumeTotals,
+        },
     },
 };
 
@@ -65,23 +67,12 @@ pub enum ReachabilityMessage {
 }
 
 impl ReachabilityGroup {
-    pub fn subscription(
-        &self,
-        config: &ReachabilityConfig,
-        buses: &DesktopBuses,
-        demand: GroupSourceDemand,
-    ) -> Subscription<ReachabilityMessage> {
+    pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<ReachabilityMessage> {
         Subscription::batch([
             snapshot_subscription::<InterfaceThroughput>(buses.clone())
                 .map(ReachabilityMessage::Throughput),
-            demand.while_headline_shown(
-                snapshot_subscription::<UplinkConnectivity>(buses.clone())
-                    .map(ReachabilityMessage::Connectivity),
-            ),
-            demand.while_indicators_shown(
-                snapshot_subscription::<InternetLatency>(config.latency_target)
-                    .map(ReachabilityMessage::Latency),
-            ),
+            snapshot_subscription::<UplinkConnectivity>(buses.clone())
+                .map(ReachabilityMessage::Connectivity),
         ])
     }
 
@@ -169,5 +160,12 @@ impl ReachabilityGroup {
             headline_indicator,
             indicator_listing,
         )
+        .with_row_sources(|config| {
+            snapshot_subscription::<InternetLatency>(
+                config.panel_menus.network.reachability.latency_target,
+            )
+            .map(ReachabilityMessage::Latency)
+            .map(PanelMenusMessage::from)
+        })
     }
 }

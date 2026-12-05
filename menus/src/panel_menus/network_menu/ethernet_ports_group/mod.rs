@@ -9,7 +9,9 @@ mod port_link_indicator;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{logged_failure_task, snapshot_subscription},
+        background_work::{
+            logged_failure_task, own_bus_snapshot_subscription, snapshot_subscription,
+        },
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -32,8 +34,9 @@ use crate::{
     group_indicators::{
         indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::network_menu::interface_group_titles::AttachmentTitles,
+    panel_menus::{
+        menu_routing::PanelMenusMessage, network_menu::interface_group_titles::AttachmentTitles,
+    },
 };
 
 pub const PORT_TITLES: AttachmentTitles = AttachmentTitles {
@@ -68,18 +71,8 @@ pub struct EthernetPortsGroup {
 }
 
 impl EthernetPortsGroup {
-    pub fn subscription(
-        &self,
-        buses: &DesktopBuses,
-        demand: GroupSourceDemand,
-    ) -> Subscription<EthernetPortsMessage> {
-        Subscription::batch([
-            snapshot_subscription::<Ethernet>(buses.clone()).map(EthernetPortsMessage::Snapshot),
-            demand.while_indicators_shown(
-                snapshot_subscription::<GatewayLatencies>(buses.clone())
-                    .map(EthernetPortsMessage::GatewayLatencies),
-            ),
-        ])
+    pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<EthernetPortsMessage> {
+        snapshot_subscription::<Ethernet>(buses.clone()).map(EthernetPortsMessage::Snapshot)
     }
 
     pub fn update(
@@ -208,6 +201,11 @@ impl EthernetPortsGroup {
                 )
             },
         )
+        .with_row_sources(|_| {
+            own_bus_snapshot_subscription::<GatewayLatencies, ()>((), |buses, ()| buses)
+                .map(EthernetPortsMessage::GatewayLatencies)
+                .map(PanelMenusMessage::from)
+        })
     }
 
     #[must_use]

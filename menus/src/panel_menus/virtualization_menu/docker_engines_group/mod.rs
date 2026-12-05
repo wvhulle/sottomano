@@ -31,14 +31,16 @@ use crate::{
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::virtualization_menu::{
-        engine_container_indicators::{
-            EngineContainerAddress, EngineContainerInteraction, EngineContainers,
-            RunningContainerIndicator, StoppedContainerIndicator, container_switch_task,
-            indicators_ending_in_hidden_count, with_container_switch,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        virtualization_menu::{
+            engine_container_indicators::{
+                EngineContainerAddress, EngineContainerInteraction, EngineContainers,
+                RunningContainerIndicator, StoppedContainerIndicator, container_switch_task,
+                indicators_ending_in_hidden_count, with_container_switch,
+            },
+            menu_routing::VirtualizationMenuInteraction,
         },
-        menu_routing::VirtualizationMenuInteraction,
     },
 };
 
@@ -76,33 +78,30 @@ impl DockerEnginesGroup {
         }
     }
 
-    pub fn subscription(&self, demand: GroupSourceDemand) -> Subscription<DockerEnginesMessage> {
-        Subscription::batch(self.engines.iter().flat_map(|engine| {
-            let socket_path = engine.socket_path.clone();
-            [
-                snapshot_subscription::<DockerEngineProbe>(socket_path.clone())
-                    .with(socket_path.clone())
-                    .map(|(socket_path, delivery)| {
-                        DockerEnginesMessage::Probe(socket_path, delivery)
-                    }),
-                demand
-                    .while_headline_shown(
-                        snapshot_subscription::<DockerEngineListing>(socket_path.clone())
-                            .with(socket_path.clone()),
-                    )
-                    .map(|(socket_path, delivery)| {
-                        DockerEnginesMessage::Listing(socket_path, delivery)
-                    }),
-                demand
-                    .while_indicators_shown(
-                        snapshot_subscription::<DockerEngineReadout>(socket_path.clone())
-                            .with(socket_path),
-                    )
-                    .map(|(socket_path, delivery)| {
-                        DockerEnginesMessage::Engine(socket_path, delivery)
-                    }),
-            ]
+    pub fn subscription(&self) -> Subscription<DockerEnginesMessage> {
+        Subscription::batch(self.engines.iter().map(|engine| {
+            snapshot_subscription::<DockerEngineProbe>(engine.socket_path.clone())
+                .with(engine.socket_path.clone())
+                .map(|(socket_path, delivery)| DockerEnginesMessage::Probe(socket_path, delivery))
         }))
+    }
+
+    fn listing_sources(&self) -> Subscription<PanelMenusMessage> {
+        Subscription::batch(self.engines.iter().map(|engine| {
+            snapshot_subscription::<DockerEngineListing>(engine.socket_path.clone())
+                .with(engine.socket_path.clone())
+                .map(|(socket_path, delivery)| DockerEnginesMessage::Listing(socket_path, delivery))
+        }))
+        .map(PanelMenusMessage::from)
+    }
+
+    fn readout_sources(&self) -> Subscription<PanelMenusMessage> {
+        Subscription::batch(self.engines.iter().map(|engine| {
+            snapshot_subscription::<DockerEngineReadout>(engine.socket_path.clone())
+                .with(engine.socket_path.clone())
+                .map(|(socket_path, delivery)| DockerEnginesMessage::Engine(socket_path, delivery))
+        }))
+        .map(PanelMenusMessage::from)
     }
 
     pub fn update(
@@ -238,6 +237,8 @@ impl DockerEnginesGroup {
                 .with_status_look(self.shown_status_look()),
             move || self.indicator_listing(),
         )
+        .with_sources(move |_| self.listing_sources())
+        .with_row_sources(move |_| self.readout_sources())
     }
 
     fn listed_indicators<'view>(

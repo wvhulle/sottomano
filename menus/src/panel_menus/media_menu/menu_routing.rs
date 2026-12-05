@@ -1,7 +1,5 @@
 use iced::Subscription;
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
 
@@ -16,7 +14,6 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::MenuUpdate,
@@ -95,15 +92,10 @@ impl MediaMenu {
         &self,
         buses: &DesktopBuses,
         config: &Config,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
     ) -> Subscription<MediaMenuMessage> {
         Subscription::batch([
             self.media_group
-                .subscription(
-                    buses,
-                    &config.panel_menus.media.media.lyrics,
-                    &source_demand(IndicatorGroupFamily::Media),
-                )
+                .subscription(buses, &config.panel_menus.media.media.lyrics)
                 .map(MediaMenuMessage::Media),
             self.voice_dictation_group
                 .subscription(buses)

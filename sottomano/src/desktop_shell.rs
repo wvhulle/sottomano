@@ -252,7 +252,7 @@ impl DesktopShell {
             panel_raises,
             ..
         } = self.scan_group_alerts();
-        self.panel_contents.group_menus.track_source_demand(
+        self.panel_contents.group_menus.track_raises_and_open_menu(
             open_menu,
             panel_raises,
             self.clock.instant,

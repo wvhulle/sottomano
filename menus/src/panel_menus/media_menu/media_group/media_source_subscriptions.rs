@@ -16,7 +16,7 @@ use sottomano_toml_config::panel_menus::media_menu::media_lyrics::{
 use super::{MediaGroup, MediaMessage};
 use crate::{
     group_indicators::subscribed_snapshot::SubscribedSnapshot,
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 const PROGRESS_TICK: Duration = Duration::from_secs(1);
@@ -34,7 +34,6 @@ impl MediaGroup {
         &self,
         buses: &DesktopBuses,
         lyrics_config: &MediaLyricsConfig,
-        demand: &GroupSourceDemand,
     ) -> Subscription<MediaMessage> {
         let owner_samples =
             snapshot_subscription::<PlayerBusOwners>(buses.clone()).map(MediaMessage::PlayerOwners);
@@ -63,22 +62,22 @@ impl MediaGroup {
                 .with(query)
                 .map(|(query, delivery)| MediaMessage::LyricsIndicator { query, delivery })
             });
-        let progress_tick = match self.playback_pace() {
-            PlaybackPace::Singing => {
-                Some(every(LYRICS_TICK).map(|_| MediaMessage::ProgressAdvanced))
-            }
-            PlaybackPace::Progressing => {
-                Some(every(PROGRESS_TICK).map(|_| MediaMessage::ProgressAdvanced))
-            }
-            PlaybackPace::Still => None,
-        }
-        .map(|tick| demand.while_headline_shown(tick));
         Subscription::batch(
             iter::once(owner_samples)
                 .chain(player_samples)
-                .chain(lyrics_lookups)
-                .chain(progress_tick),
+                .chain(lyrics_lookups),
         )
+    }
+
+    pub(super) fn progress_tick(&self) -> Subscription<PanelMenusMessage> {
+        match self.playback_pace() {
+            PlaybackPace::Singing => every(LYRICS_TICK).map(|_| MediaMessage::ProgressAdvanced),
+            PlaybackPace::Progressing => {
+                every(PROGRESS_TICK).map(|_| MediaMessage::ProgressAdvanced)
+            }
+            PlaybackPace::Still => Subscription::none(),
+        }
+        .map(PanelMenusMessage::from)
     }
 
     fn playing_lyrics_queries(&self) -> impl Iterator<Item = LyricsQuery> {

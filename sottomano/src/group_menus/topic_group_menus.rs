@@ -3,21 +3,16 @@ use sottomano_menus::{
     group_indicators::indicator_group_content::{GroupEvent, IndicatorGroupContent},
     group_menus::{
         group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode,
-        group_source_demand::GroupSourceDemand, panel_root_node::PanelRootNode,
+        panel_root_node::PanelRootNode,
     },
     panel_menus::{
         agenda_menu::notification_group::pending_notifications_indicator::NotificationStatus,
         menu_routing::PanelMenusMessage,
     },
 };
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::Section, indicator_group_identity::IndicatorGroupFamily,
-};
+use sottomano_surfaces::hover_cards::hover_card_body::Section;
 
-use crate::{
-    desktop_panels::composed_menu_topics, desktop_shell::DesktopShell,
-    group_menus::handle_alerts::handle_alert_families,
-};
+use crate::{desktop_panels::composed_menu_topics, desktop_shell::DesktopShell};
 
 impl DesktopShell {
     pub(crate) fn panel_root_node(&self) -> PanelRootNode<'_> {
@@ -46,23 +41,7 @@ impl DesktopShell {
     pub(crate) fn topic_group_menu(&self, topic: GroupMenuTopic) -> TopicMenuNode<'_> {
         let groups = &self.panel_contents;
         let menu_node = self
-            .topic_group_menu_of(topic, move || {
-                self.topic_group_contents(topic)
-                    .into_iter()
-                    .map(|content| {
-                        let family = content.family();
-                        content.with_demand_sources(move |demand| {
-                            self.topic_sources(topic, |shown_family| {
-                                if shown_family == family {
-                                    demand
-                                } else {
-                                    GroupSourceDemand::hidden()
-                                }
-                            })
-                        })
-                    })
-                    .collect()
-            })
+            .topic_group_menu_of(topic, move || self.topic_group_contents(topic))
             .with_handle_alerts(move |clock| self.handle_alerts(topic, clock))
             .with_handle_sources(move || self.handle_sources(topic));
         let config = &self.config;
@@ -177,28 +156,12 @@ impl DesktopShell {
         }
     }
 
-    fn topic_sources(
-        &self,
-        topic: GroupMenuTopic,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
-    ) -> Subscription<PanelMenusMessage> {
+    fn handle_sources(&self, topic: GroupMenuTopic) -> Subscription<PanelMenusMessage> {
         self.panel_contents.panel_menus.topic_subscription(
             topic,
             self.desktop_buses.connected_buses(),
             &self.config,
-            source_demand,
         )
-    }
-
-    fn handle_sources(&self, topic: GroupMenuTopic) -> Subscription<PanelMenusMessage> {
-        let families = handle_alert_families(topic);
-        self.topic_sources(topic, |family| {
-            if families.contains(&family) {
-                GroupSourceDemand::all_rows()
-            } else {
-                GroupSourceDemand::hidden()
-            }
-        })
     }
 
     pub(crate) fn notification_status(&self) -> NotificationStatus {

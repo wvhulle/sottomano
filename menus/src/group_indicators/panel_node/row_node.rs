@@ -19,14 +19,14 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{
-    NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+    NodeAlerts, NodeKey, NodeOpening, NodePlacement, NodeSources, PanelNode,
     card_node::{CardNode, card_view},
 };
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, RowScroll},
         indicator_gestures::IndicatorGesture,
-        indicator_group_content::{GroupEvent, GroupSources},
+        indicator_group_content::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::{
@@ -35,7 +35,6 @@ use crate::{
             IndicatorPin, PanelPin, PanelPinDuration,
         },
         group_menu_view::menu_event,
-        group_source_demand::{GroupSourceDemand, GroupSurface},
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -43,7 +42,7 @@ use crate::{
 pub struct RowNode<'model> {
     pub(crate) group: IndicatorGroupIdentity,
     pub(crate) indicator: GroupIndicator<'model>,
-    pub(crate) sources: GroupSources<'model>,
+    pub(crate) group_row_sources: NodeSources<'model>,
     pub(crate) expand: IndicatorGroupInteraction,
     pub(crate) topic: GroupMenuTopic,
     pub(crate) config: &'model Config,
@@ -205,8 +204,8 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
 
     fn sources(&self) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            (self.sources)(GroupSourceDemand::showing(GroupSurface::AllRows)),
             (self.indicator.row_sources)(self.config),
+            (self.group_row_sources)(self.config),
         ])
     }
 

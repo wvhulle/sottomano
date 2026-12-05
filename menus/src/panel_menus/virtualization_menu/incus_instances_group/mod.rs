@@ -34,7 +34,7 @@ use crate::{
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 const WATCHED_DAEMONS: [InstanceDaemon; 2] = [InstanceDaemon::Incus, InstanceDaemon::Lxd];
@@ -71,30 +71,36 @@ pub enum IncusInstancesInteraction {
 }
 
 impl IncusInstancesGroup {
-    pub fn subscription(&self, demand: GroupSourceDemand) -> Subscription<IncusInstancesMessage> {
-        Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
-            [
-                snapshot_subscription::<InstanceDaemonProbe>(instance_daemon)
-                    .with(instance_daemon)
-                    .map(|(instance_daemon, delivery)| {
-                        IncusInstancesMessage::Probe(instance_daemon, delivery)
-                    }),
-                demand.while_headline_shown(
-                    snapshot_subscription::<FamilyListings<DaemonInstanceListing>>(instance_daemon)
-                        .with(instance_daemon)
-                        .map(|(instance_daemon, delivery)| {
-                            IncusInstancesMessage::Listings(instance_daemon, delivery)
-                        }),
-                ),
-                demand.while_indicators_shown(
-                    snapshot_subscription::<FamilyDetails<DaemonInstance>>(instance_daemon)
-                        .with(instance_daemon)
-                        .map(|(instance_daemon, delivery)| {
-                            IncusInstancesMessage::Instances(instance_daemon, delivery)
-                        }),
-                ),
-            ]
+    pub fn subscription(&self) -> Subscription<IncusInstancesMessage> {
+        Subscription::batch(WATCHED_DAEMONS.into_iter().map(|instance_daemon| {
+            snapshot_subscription::<InstanceDaemonProbe>(instance_daemon)
+                .with(instance_daemon)
+                .map(|(instance_daemon, delivery)| {
+                    IncusInstancesMessage::Probe(instance_daemon, delivery)
+                })
         }))
+    }
+
+    fn listing_sources() -> Subscription<PanelMenusMessage> {
+        Subscription::batch(WATCHED_DAEMONS.into_iter().map(|instance_daemon| {
+            snapshot_subscription::<FamilyListings<DaemonInstanceListing>>(instance_daemon)
+                .with(instance_daemon)
+                .map(|(instance_daemon, delivery)| {
+                    IncusInstancesMessage::Listings(instance_daemon, delivery)
+                })
+        }))
+        .map(PanelMenusMessage::from)
+    }
+
+    fn detail_sources() -> Subscription<PanelMenusMessage> {
+        Subscription::batch(WATCHED_DAEMONS.into_iter().map(|instance_daemon| {
+            snapshot_subscription::<FamilyDetails<DaemonInstance>>(instance_daemon)
+                .with(instance_daemon)
+                .map(|(instance_daemon, delivery)| {
+                    IncusInstancesMessage::Instances(instance_daemon, delivery)
+                })
+        }))
+        .map(PanelMenusMessage::from)
     }
 
     pub fn update(
@@ -182,6 +188,8 @@ impl IncusInstancesGroup {
                     .collect()
             },
         )
+        .with_sources(|_| Self::listing_sources())
+        .with_row_sources(|_| Self::detail_sources())
     }
 
     fn daemon_indicator_listing(&self, instance_daemon: InstanceDaemon) -> IndicatorListing<'_> {

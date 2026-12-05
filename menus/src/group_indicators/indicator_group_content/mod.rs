@@ -25,11 +25,8 @@ use crate::{
         indicator_group_interaction::IndicatorGroupInteraction,
         panel_node::{NodeSources, no_sources},
     },
-    group_menus::{
-        group_menu_state::{
-            GroupMenuMessage, GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration,
-        },
-        group_source_demand::{GroupSourceDemand, GroupSurface},
+    group_menus::group_menu_state::{
+        GroupMenuMessage, GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration,
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -69,8 +66,6 @@ enum HandleScrollForwarding<'view> {
     },
 }
 
-pub(crate) type GroupSources<'view> =
-    Rc<dyn Fn(GroupSourceDemand) -> Subscription<PanelMenusMessage> + 'view>;
 type RowsBuilder<'view> = Box<dyn Fn() -> IndicatorListing<'view> + 'view>;
 
 pub struct IndicatorGroupContent<'view> {
@@ -80,8 +75,8 @@ pub struct IndicatorGroupContent<'view> {
     scroll_forwarding: HandleScrollForwarding<'view>,
     rows: RowsBuilder<'view>,
     panel_pin: PanelPinOrigin,
-    sources: GroupSources<'view>,
     own_sources: NodeSources<'view>,
+    row_sources: NodeSources<'view>,
 }
 
 impl<'view> IndicatorGroupContent<'view> {
@@ -111,19 +106,8 @@ impl<'view> IndicatorGroupContent<'view> {
             scroll_forwarding: HandleScrollForwarding::NotForwarded,
             rows: Box::new(rows),
             panel_pin: PanelPinOrigin::Unpinned,
-            sources: Rc::new(|_| Subscription::none()),
             own_sources: no_sources(),
-        }
-    }
-
-    #[must_use]
-    pub fn with_demand_sources(
-        self,
-        sources: impl Fn(GroupSourceDemand) -> Subscription<PanelMenusMessage> + 'view,
-    ) -> Self {
-        Self {
-            sources: Rc::new(sources),
-            ..self
+            row_sources: no_sources(),
         }
     }
 
@@ -152,16 +136,23 @@ impl<'view> IndicatorGroupContent<'view> {
         }
     }
 
+    #[must_use]
+    pub fn with_row_sources(
+        self,
+        row_sources: impl Fn(&Config) -> Subscription<PanelMenusMessage> + 'view,
+    ) -> Self {
+        Self {
+            row_sources: Rc::new(row_sources),
+            ..self
+        }
+    }
+
+    pub(crate) fn shared_row_sources(&self) -> NodeSources<'view> {
+        Rc::clone(&self.row_sources)
+    }
+
     pub(crate) fn own_sources(&self, config: &Config) -> Subscription<PanelMenusMessage> {
         (self.own_sources)(config)
-    }
-
-    pub(crate) fn headline_sources(&self) -> Subscription<PanelMenusMessage> {
-        (self.sources)(GroupSourceDemand::showing(GroupSurface::SummaryOnly))
-    }
-
-    pub(crate) fn shared_sources(&self) -> GroupSources<'view> {
-        Rc::clone(&self.sources)
     }
 
     pub(crate) fn expand_interaction(&self) -> IndicatorGroupInteraction {

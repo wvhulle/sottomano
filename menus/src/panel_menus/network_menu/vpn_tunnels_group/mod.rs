@@ -1,7 +1,7 @@
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{first_delivery, logged_failure_task, snapshot_subscription},
+        background_work::{first_delivery, logged_failure_task, own_bus_snapshot_subscription},
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -26,7 +26,7 @@ use crate::{
         indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 mod vpn_connection_indicator;
@@ -61,16 +61,14 @@ pub enum VpnTunnelsInteraction {
 }
 
 impl VpnTunnelsGroup {
-    pub fn subscription(
-        &self,
-        buses: &DesktopBuses,
-        demand: &GroupSourceDemand,
-    ) -> Subscription<VpnTunnelsMessage> {
-        demand.while_headline_shown(Subscription::batch([
-            snapshot_subscription::<Wireguard>(buses.clone()).map(VpnTunnelsMessage::Wireguard),
-            snapshot_subscription::<NetworkManagerVpns>(buses.clone())
+    fn headline_sources() -> Subscription<PanelMenusMessage> {
+        Subscription::batch([
+            own_bus_snapshot_subscription::<Wireguard, ()>((), |buses, ()| buses)
+                .map(VpnTunnelsMessage::Wireguard),
+            own_bus_snapshot_subscription::<NetworkManagerVpns, ()>((), |buses, ()| buses)
                 .map(VpnTunnelsMessage::NetworkManagerVpns),
-        ]))
+        ])
+        .map(PanelMenusMessage::from)
     }
 
     pub fn on_buses(
@@ -161,5 +159,6 @@ impl VpnTunnelsGroup {
                 .collect()
             },
         )
+        .with_sources(|_| Self::headline_sources())
     }
 }

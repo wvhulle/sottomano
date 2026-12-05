@@ -21,7 +21,7 @@ use crate::{
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPosition,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 pub enum RowPower<PowerRequest> {
@@ -105,20 +105,10 @@ pub enum ContainerFamilyInteraction<Family: ContainerFamily> {
 impl<Family: ContainerFamily> ContainerFamilyGroup<Family>
 where
     ContainerFamilyInteraction<Family>: Into<IndicatorGroupInteraction>,
+    ContainerFamilyMessage<Family>: Into<PanelMenusMessage>,
 {
-    pub fn subscription(
-        &self,
-        demand: GroupSourceDemand,
-    ) -> Subscription<ContainerFamilyMessage<Family>> {
-        Subscription::batch([
-            snapshot_subscription::<Family::Probe>(()).map(ContainerFamilyMessage::Probe),
-            demand
-                .while_headline_shown(snapshot_subscription::<Family::Listings>(()))
-                .map(ContainerFamilyMessage::Listings),
-            demand
-                .while_indicators_shown(snapshot_subscription::<Family::Detail>(()))
-                .map(ContainerFamilyMessage::Detail),
-        ])
+    pub fn subscription(&self) -> Subscription<ContainerFamilyMessage<Family>> {
+        snapshot_subscription::<Family::Probe>(()).map(ContainerFamilyMessage::Probe)
     }
 
     pub fn update(
@@ -200,6 +190,16 @@ where
                 }),
             move || self.indicator_listing(),
         )
+        .with_sources(|_| {
+            snapshot_subscription::<Family::Listings>(())
+                .map(ContainerFamilyMessage::Listings)
+                .map(Into::into)
+        })
+        .with_row_sources(|_| {
+            snapshot_subscription::<Family::Detail>(())
+                .map(ContainerFamilyMessage::Detail)
+                .map(Into::into)
+        })
     }
 }
 

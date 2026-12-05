@@ -10,7 +10,9 @@ mod all_radios_indicator;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{logged_failure_task, snapshot_subscription},
+        background_work::{
+            logged_failure_task, own_bus_snapshot_subscription, snapshot_subscription,
+        },
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -35,8 +37,9 @@ use crate::{
     group_indicators::{
         indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::network_menu::interface_group_titles::AttachmentTitles,
+    panel_menus::{
+        menu_routing::PanelMenusMessage, network_menu::interface_group_titles::AttachmentTitles,
+    },
 };
 
 pub const ADAPTER_TITLES: AttachmentTitles = AttachmentTitles {
@@ -72,18 +75,8 @@ pub struct WifiAdaptersGroup {
 }
 
 impl WifiAdaptersGroup {
-    pub fn subscription(
-        &self,
-        buses: &DesktopBuses,
-        demand: GroupSourceDemand,
-    ) -> Subscription<WifiAdaptersMessage> {
-        Subscription::batch([
-            snapshot_subscription::<Wifi>(buses.clone()).map(WifiAdaptersMessage::Snapshot),
-            demand.while_indicators_shown(
-                snapshot_subscription::<GatewayLatencies>(buses.clone())
-                    .map(WifiAdaptersMessage::GatewayLatencies),
-            ),
-        ])
+    pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<WifiAdaptersMessage> {
+        snapshot_subscription::<Wifi>(buses.clone()).map(WifiAdaptersMessage::Snapshot)
     }
 
     pub fn update(
@@ -196,6 +189,11 @@ impl WifiAdaptersGroup {
                 )
             },
         )
+        .with_row_sources(|_| {
+            own_bus_snapshot_subscription::<GatewayLatencies, ()>((), |buses, ()| buses)
+                .map(WifiAdaptersMessage::GatewayLatencies)
+                .map(PanelMenusMessage::from)
+        })
     }
 
     #[must_use]

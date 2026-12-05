@@ -2,7 +2,10 @@ use std::{borrow::Cow, future::Future};
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{
+        background_work::{own_bus_snapshot_subscription, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -20,7 +23,6 @@ use sottomano_system_readings::{
     SnapshotDelivery,
     backing_service_availability::Availability,
     container_run_state::ContainerRunState,
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
     waydroid_container::{WaydroidListing, WaydroidProbe, WaydroidReadout, WaydroidState},
 };
@@ -33,7 +35,7 @@ use crate::{
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
     },
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 mod waydroid_status_indicators;
@@ -102,23 +104,25 @@ fn refused_session_change(
 }
 
 impl WaydroidContainerGroup {
-    pub fn subscription(
-        &self,
-        buses: &DesktopBuses,
-        demand: GroupSourceDemand,
-    ) -> Subscription<WaydroidContainerMessage> {
+    pub fn subscription(&self) -> Subscription<WaydroidContainerMessage> {
+        snapshot_subscription::<WaydroidProbe>(()).map(WaydroidContainerMessage::Probe)
+    }
+
+    fn listing_sources() -> Subscription<PanelMenusMessage> {
+        own_bus_snapshot_subscription::<WaydroidListing, ()>((), |buses, ()| buses)
+            .map(WaydroidContainerMessage::Listing)
+            .map(PanelMenusMessage::from)
+    }
+
+    fn container_sources(&self) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            snapshot_subscription::<WaydroidProbe>(()).map(WaydroidContainerMessage::Probe),
-            demand
-                .while_headline_shown(snapshot_subscription::<WaydroidListing>(buses.clone()))
-                .map(WaydroidContainerMessage::Listing),
-            demand
-                .while_indicators_shown(snapshot_subscription::<WaydroidReadout>(buses.clone()))
+            own_bus_snapshot_subscription::<WaydroidReadout, ()>((), |buses, ()| buses)
                 .map(WaydroidContainerMessage::Readout),
-            demand
-                .while_indicators_shown(self.container_switch.subscription(buses))
+            self.container_switch
+                .own_bus_subscription()
                 .map(WaydroidContainerMessage::ContainerSwitch),
         ])
+        .map(PanelMenusMessage::from)
     }
 
     pub fn update(
@@ -186,6 +190,8 @@ impl WaydroidContainerGroup {
             .with_status_look(self.shown_status_look()),
             move || self.indicator_listing(),
         )
+        .with_sources(|_| Self::listing_sources())
+        .with_row_sources(move |_| self.container_sources())
     }
 
     fn container_indicator<'view>(

@@ -1,18 +1,24 @@
 use chrono::Locale;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
-use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
+use sottomano_system_readings::disk_storage::{
+    block_filesystem_mounts::KernelDevice, disk_io_activity::DiskActivity,
+    whole_disk_space_occupancy::DiskSpaceOccupancy,
+};
 
 use super::{
-    HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
+    DriveMessage, HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
     disk_space_indicator::disk_space_indicator, drive_health_indicator::drive_health_alert,
 };
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-    panel_node::NodeAlerts,
+use crate::{
+    group_indicators::{
+        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+        panel_node::NodeAlerts,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 pub(super) fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupIdentity {
@@ -59,6 +65,18 @@ impl PhysicalDriveGroup {
             headline_indicator,
             indicator_listing,
         )
+        .with_sources(move |_| {
+            snapshot_subscription::<DiskSpaceOccupancy>(self.occupancy_inputs(disk))
+                .with(disk.clone())
+                .map(|(disk, sample)| DriveMessage::DiskSpace(disk, Box::new(sample)))
+                .map(PanelMenusMessage::from)
+        })
+        .with_row_sources(move |_| {
+            snapshot_subscription::<DiskActivity>(disk.clone())
+                .with(disk.clone())
+                .map(|(disk, sample)| DriveMessage::DiskActivity(disk, sample))
+                .map(PanelMenusMessage::from)
+        })
     }
 
     fn disk_space_headline<'view>(

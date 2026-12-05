@@ -37,9 +37,11 @@ use crate::{
         indicator_group_content::{IndicatorGroupContent, IndicatorListing},
         subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
-    panel_menus::network_menu::tailnet_group::tailnet_membership_indicator::{
-        TAILNET_MEMBERSHIP_GLYPH, tailscale_indicator,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        network_menu::tailnet_group::tailnet_membership_indicator::{
+            TAILNET_MEMBERSHIP_GLYPH, tailscale_indicator,
+        },
     },
 };
 
@@ -122,16 +124,12 @@ impl TailnetGroup {
         }
     }
 
-    pub fn subscription(&self, demand: &GroupSourceDemand) -> Subscription<TailnetMessage> {
+    fn headline_sources() -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            demand.while_headline_shown(
-                snapshot_subscription::<Tailscale>(()).map(TailnetMessage::Tailscale),
-            ),
-            demand.while_headline_shown(
-                snapshot_subscription::<TailscaleExitNodes>(())
-                    .map(TailnetMessage::ExitNodesDelivered),
-            ),
+            snapshot_subscription::<Tailscale>(()).map(TailnetMessage::Tailscale),
+            snapshot_subscription::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodesDelivered),
         ])
+        .map(PanelMenusMessage::from)
     }
 
     fn refresh() -> Task<TailnetMessage> {
@@ -301,5 +299,6 @@ impl TailnetGroup {
                     })
             },
         )
+        .with_sources(|_| Self::headline_sources())
     }
 }

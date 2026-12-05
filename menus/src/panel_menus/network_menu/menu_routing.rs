@@ -1,7 +1,5 @@
 use iced::Subscription;
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
 
@@ -21,7 +19,6 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::MenuUpdate,
@@ -138,29 +135,18 @@ impl NetworkMenu {
     pub fn bus_subscription(
         &self,
         buses: &DesktopBuses,
-        config: &Config,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
+        _config: &Config,
     ) -> Subscription<NetworkMenuMessage> {
         Subscription::batch([
             self.reachability_group
-                .subscription(
-                    &config.panel_menus.network.reachability,
-                    buses,
-                    source_demand(IndicatorGroupFamily::Reachability),
-                )
+                .subscription(buses)
                 .map(NetworkMenuMessage::Reachability),
-            self.tailnet_group
-                .subscription(&source_demand(IndicatorGroupFamily::Tailnet))
-                .map(NetworkMenuMessage::Tailnet),
-            self.vpn_tunnels_group
-                .subscription(buses, &source_demand(IndicatorGroupFamily::VpnTunnels))
-                .map(NetworkMenuMessage::VpnTunnels),
             self.wifi_adapters_group
-                .subscription(buses, source_demand(IndicatorGroupFamily::WifiAdapters))
+                .subscription(buses)
                 .map(NetworkMenuMessage::WifiAdapters),
             MobileModemsGroup::subscription(buses).map(NetworkMenuMessage::MobileModems),
             self.ethernet_ports_group
-                .subscription(buses, source_demand(IndicatorGroupFamily::EthernetPorts))
+                .subscription(buses)
                 .map(NetworkMenuMessage::EthernetPorts),
             BluetoothAdaptersGroup::subscription(buses).map(NetworkMenuMessage::BluetoothAdapters),
         ])

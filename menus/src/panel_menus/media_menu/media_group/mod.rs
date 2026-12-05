@@ -342,6 +342,7 @@ impl MediaGroup {
                     self.track_lyrics(media),
                     desktop_entries,
                 )
+                .map(|player_content| player_content.with_sources(move |_| self.progress_tick()))
             })
     }
 }

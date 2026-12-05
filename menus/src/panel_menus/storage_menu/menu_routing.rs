@@ -1,7 +1,5 @@
 use iced::Subscription;
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::panel_menus::storage_menu::StorageMenuConfig;
 
@@ -13,7 +11,6 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::MenuUpdate,
@@ -76,20 +73,13 @@ impl StorageMenu {
         }
     }
 
-    pub fn subscription(
-        &self,
-        config: &StorageMenuConfig,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
-    ) -> Subscription<StorageMenuMessage> {
+    pub fn subscription(&self, config: &StorageMenuConfig) -> Subscription<StorageMenuMessage> {
         Subscription::batch([
             self.storage_space_group
                 .subscription()
                 .map(StorageMenuMessage::StorageSpace),
             self.physical_drive_group
-                .subscription(
-                    &config.physical_drive.temperature_sensors,
-                    source_demand(IndicatorGroupFamily::PhysicalDrive),
-                )
+                .subscription(&config.physical_drive.temperature_sensors)
                 .map(StorageMenuMessage::PhysicalDrive),
         ])
     }

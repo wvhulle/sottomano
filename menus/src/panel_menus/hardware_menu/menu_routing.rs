@@ -1,7 +1,6 @@
 use iced::Subscription;
-use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
-    indicator_group_identity::IndicatorGroupFamily,
+use sottomano_surfaces::background_runtime::{
+    background_work::snapshot_subscription, clock::Clock,
 };
 use sottomano_system_readings::{
     host_machine_identity::udev_hardware_identity::HostHardware,
@@ -18,7 +17,6 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::MenuUpdate,
@@ -96,17 +94,10 @@ impl HardwareMenu {
         }
     }
 
-    pub fn subscription(
-        &self,
-        config: &Config,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
-    ) -> Subscription<HardwareMenuMessage> {
+    pub fn subscription(&self, config: &Config) -> Subscription<HardwareMenuMessage> {
         Subscription::batch([
             self.compute_group
-                .subscription(
-                    &config.panel_menus.hardware.compute.temperature_sensors,
-                    source_demand(IndicatorGroupFamily::Compute),
-                )
+                .subscription(&config.panel_menus.hardware.compute.temperature_sensors)
                 .map(HardwareMenuMessage::Compute),
             MemoryBoardGroup::subscription(&config.panel_menus.hardware.memory_board.growth_trend)
                 .map(HardwareMenuMessage::MemoryBoard),

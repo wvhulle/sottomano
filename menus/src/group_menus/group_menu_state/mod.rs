@@ -234,7 +234,7 @@ impl GroupMenuState {
         }
     }
 
-    pub fn track_source_demand(
+    pub fn track_raises_and_open_menu(
         &mut self,
         open_menu: Option<OpenGroupMenu>,
         panel_raises: Vec<GroupMenuPin>,

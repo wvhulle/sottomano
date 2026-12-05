@@ -2,7 +2,10 @@ use std::borrow::Cow;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{
+        background_work::{own_bus_snapshot_subscription, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -178,6 +181,16 @@ impl UnitSwitch {
         snapshot_subscription::<UnitActiveState>(OnBus {
             buses: buses.clone(),
             inputs: self.unit.clone(),
+        })
+        .map(UnitSwitchMessage::ActiveState)
+    }
+
+    pub fn own_bus_subscription(&self) -> Subscription<UnitSwitchMessage> {
+        own_bus_snapshot_subscription::<UnitActiveState, _>(self.unit.clone(), |buses, unit| {
+            OnBus {
+                buses,
+                inputs: unit,
+            }
         })
         .map(UnitSwitchMessage::ActiveState)
     }

@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::SnapshotDelivery;
-use sottomano_toml_config::{Config, panel_menus::agenda_menu::ClockGroupConfig};
+use sottomano_toml_config::panel_menus::agenda_menu::ClockGroupConfig;
 
 use self::{
     local_date_indicator::LocalDate,
@@ -28,7 +28,7 @@ use crate::{
     group_indicators::{
         indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 pub const TICK: Duration = Duration::from_secs(1);
@@ -77,26 +77,11 @@ impl ClockGroup {
         }
     }
 
-    pub fn subscription(
-        &self,
-        config: &Config,
-        demand: GroupSourceDemand,
-    ) -> Subscription<ClockMessage> {
-        let zones = config.calendar.other_time_zones.iter().map(|zone| {
-            demand.while_indicators_shown(
-                snapshot_subscription::<ZoneTime>(*zone)
-                    .with(*zone)
-                    .map(|(zone, sample)| ClockMessage::Zone(zone, sample)),
-            )
-        });
-        Subscription::batch(
-            [
-                snapshot_subscription::<LocalTime>(()).map(ClockMessage::Time),
-                snapshot_subscription::<LocalDate>(()).map(ClockMessage::Date),
-            ]
-            .into_iter()
-            .chain(zones),
-        )
+    pub fn subscription(&self) -> Subscription<ClockMessage> {
+        Subscription::batch([
+            snapshot_subscription::<LocalTime>(()).map(ClockMessage::Time),
+            snapshot_subscription::<LocalDate>(()).map(ClockMessage::Date),
+        ])
     }
 
     fn refresh(source: ClockSource) -> Task<ClockMessage> {
@@ -148,5 +133,13 @@ impl ClockGroup {
             headline_indicator,
             indicator_listing,
         )
+        .with_row_sources(|config| {
+            Subscription::batch(config.calendar.other_time_zones.iter().map(|zone| {
+                snapshot_subscription::<ZoneTime>(*zone)
+                    .with(*zone)
+                    .map(|(zone, sample)| ClockMessage::Zone(zone, sample))
+            }))
+            .map(PanelMenusMessage::from)
+        })
     }
 }

@@ -14,7 +14,7 @@ mod wind_indicator;
 
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{first_delivery, snapshot_subscription},
+        background_work::{first_delivery, own_bus_snapshot_subscription, snapshot_subscription},
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -37,7 +37,7 @@ use crate::{
         group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_source_demand::GroupSourceDemand,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 const WEATHER_GLYPH: Phosphor = Phosphor::CloudSun(Weight::Regular);
@@ -81,11 +81,7 @@ pub enum WeatherMessage {
 }
 
 impl WeatherGroup {
-    pub fn subscription(
-        &self,
-        buses: Option<&DesktopBuses>,
-        demand: GroupSourceDemand,
-    ) -> Subscription<WeatherMessage> {
+    pub fn subscription(&self, buses: Option<&DesktopBuses>) -> Subscription<WeatherMessage> {
         let location = snapshot_subscription::<Location>(()).map(WeatherMessage::Location);
         let (Some(here), Some(buses)) = (self.location.get(), buses) else {
             return location;
@@ -102,14 +98,6 @@ impl WeatherGroup {
                 .map(WeatherMessage::Rain),
             snapshot_subscription::<PrecipitationModel>(online_on(ForecastGrid::OpenMeteo))
                 .map(WeatherMessage::PrecipitationModel),
-            demand.while_indicators_shown(
-                snapshot_subscription::<Wind>(online_on(ForecastGrid::OpenMeteo))
-                    .map(WeatherMessage::Wind),
-            ),
-            demand.while_indicators_shown(
-                snapshot_subscription::<Pollen>(online_on(ForecastGrid::OpenMeteo))
-                    .map(WeatherMessage::Pollen),
-            ),
         ])
     }
 
@@ -208,6 +196,25 @@ impl WeatherGroup {
             headline_indicator,
             move || self.weather_listing(config, clock),
         )
+        .with_row_sources(move |_| {
+            let Some(here) = self.location.get() else {
+                return Subscription::none();
+            };
+            let position = here.position_on(ForecastGrid::OpenMeteo);
+            Subscription::batch([
+                own_bus_snapshot_subscription::<Wind, _>(position, |buses, inputs| OnBus {
+                    buses,
+                    inputs,
+                })
+                .map(WeatherMessage::Wind),
+                own_bus_snapshot_subscription::<Pollen, _>(position, |buses, inputs| OnBus {
+                    buses,
+                    inputs,
+                })
+                .map(WeatherMessage::Pollen),
+            ])
+            .map(PanelMenusMessage::from)
+        })
     }
 }
 

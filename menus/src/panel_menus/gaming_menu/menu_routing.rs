@@ -1,8 +1,5 @@
 use iced::{Subscription, Task};
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::{
     Config, panel_menus::gaming_menu::gamepad_bindings::GamepadBindingsConfig,
 };
@@ -17,7 +14,6 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::{MenuUpdate, ShellRequest},
@@ -99,17 +95,6 @@ impl GamingMenu {
             SteamDownloadsGroup::subscription().map(GamingMenuMessage::SteamDownloads),
             SteamGamesGroup::subscription().map(GamingMenuMessage::SteamGames),
         ])
-    }
-
-    pub fn bus_subscription(
-        &self,
-        buses: &DesktopBuses,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
-    ) -> Subscription<GamingMenuMessage> {
-        Subscription::batch([self
-            .gamepad_group
-            .network_subscription(buses, source_demand(IndicatorGroupFamily::Gamepad))
-            .map(GamingMenuMessage::Gamepad)])
     }
 }
 

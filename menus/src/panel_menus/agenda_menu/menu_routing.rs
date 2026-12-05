@@ -1,7 +1,6 @@
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    indicator_group_identity::IndicatorGroupFamily,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
@@ -20,7 +19,6 @@ use super::{
 };
 use crate::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_source_demand::GroupSourceDemand,
     panel_menus::{
         menu_routing::{PanelMenusInteraction, PanelMenusMessage},
         menu_update::{MenuUpdate, ShellRequest},
@@ -154,11 +152,10 @@ impl AgendaMenu {
         &self,
         buses: Option<&DesktopBuses>,
         config: &Config,
-        source_demand: impl Fn(IndicatorGroupFamily) -> GroupSourceDemand,
     ) -> Subscription<AgendaMenuMessage> {
         Subscription::batch([
             self.weather_group
-                .subscription(buses, source_demand(IndicatorGroupFamily::Weather))
+                .subscription(buses)
                 .map(AgendaMenuMessage::Weather),
             self.location_group
                 .subscription()
@@ -167,7 +164,7 @@ impl AgendaMenu {
                 .subscription(&config.panel_menus.agenda.caldav, buses)
                 .map(AgendaMenuMessage::Caldav),
             self.clock_group
-                .subscription(config, GroupSourceDemand::on_panel())
+                .subscription()
                 .map(AgendaMenuMessage::Clock),
             SessionFocusGroup::subscription(&config.panel_menus.agenda.session_focus)
                 .map(AgendaMenuMessage::SessionFocus),

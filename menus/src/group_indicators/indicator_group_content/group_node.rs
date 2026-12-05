@@ -82,7 +82,7 @@ impl<'model> GroupNode<'model> {
             .map(|indicator| RowNode {
                 group: self.content.group_identity.clone(),
                 indicator,
-                sources: self.content.shared_sources(),
+                group_row_sources: self.content.shared_row_sources(),
                 expand: expand.clone(),
                 topic: self.topic,
                 config: self.config,
@@ -188,7 +188,6 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
             NodeOpening::Closed => Subscription::none(),
         };
         Subscription::batch([
-            self.content.headline_sources(),
             self.content.own_sources(self.config),
             (self.content.headline_indicator.row_sources)(self.config),
             headline_card_sources,
