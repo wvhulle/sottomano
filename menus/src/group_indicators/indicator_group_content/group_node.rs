@@ -140,7 +140,7 @@ impl<'model> GroupNode<'model> {
             NodeOpening::Opened => self.children(),
             NodeOpening::Closed => Vec::new(),
         };
-        let header_emphasis = match opening {
+        let header_emphasis = match self.group_menus.opening(&self.key()) {
             NodeOpening::Opened => MenuRowEmphasis::Selected,
             NodeOpening::Closed => MenuRowEmphasis::Plain,
         };
