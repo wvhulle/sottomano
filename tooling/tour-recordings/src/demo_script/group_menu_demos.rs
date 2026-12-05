@@ -6,6 +6,7 @@ use sottomano_menus::group_menus::group_menu_state::{
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_widget_scenes::{
     scenes::{group_menu_scenes, menu_tour_scenes},
@@ -18,7 +19,7 @@ pub(super) const GROUP_MENU_ACCORDION_SEVERAL: Demo = Demo {
     name: "group_menu_accordion_several",
     scene: &group_menu_scenes::GROUP_MENU_ACCORDION_SEVERAL,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Hardware)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Hardware))),
         Step::PressText("Compute"),
         Step::PressText("Memory"),
     ],
@@ -48,7 +49,7 @@ pub(super) const GROUP_MENU_PIN: Demo = Demo {
     name: "group_menu_pin",
     scene: &menu_tour_scenes::HARDWARE_MENU,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Hardware)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Hardware))),
         Step::HoverText("Compute"),
         Step::PressPin(PINNED_CPU_TEMPERATURE),
         Step::PressAway,
@@ -71,7 +72,7 @@ pub(super) const GROUP_MENU_SETTINGS: Demo = Demo {
     name: "group_menu_settings",
     scene: &group_menu_scenes::GROUP_MENU_SETTINGS,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Settings)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Settings))),
         Step::PressText("Panel bars"),
         Step::RestFor(Duration::from_millis(600)),
     ],

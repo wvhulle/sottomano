@@ -23,6 +23,7 @@ use sottomano_surfaces::{
         region_reporter::{PointerInput, RegionRoles, region_reporter},
     },
     hover_cards::HoverTarget,
+    menu_handles::node_key::NodeKey,
     shell_theme::configured_scroll::configured_scroll,
     workspace_switcher::{inline_strip, switcher_state::WorkspacesPlacement},
 };
@@ -122,7 +123,7 @@ impl DesktopShell {
                 .topic_group_menu(topic)
                 .with_handle_expansion(
                     self.hover_card
-                        .menu_expansion(&HoverTarget::GroupMenu(topic), output),
+                        .menu_expansion(&HoverTarget::Node(NodeKey::Menu(topic)), output),
                 )
                 .panel_views(position, self.clock)
                 .into_iter()

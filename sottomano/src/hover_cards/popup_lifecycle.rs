@@ -11,6 +11,7 @@ use sottomano_surfaces::{
         hover_card_transition::CardRetention,
         laid_out_anchors::WidgetLiveness,
     },
+    menu_handles::node_key::NodeKey,
     window_list::WindowInspection,
 };
 use sottomano_toml_config::screen_edges::Position;
@@ -286,13 +287,13 @@ impl DesktopShell {
 
     pub(crate) fn hovered_indicator_target(&self) -> Option<HoverTarget> {
         match self.hover_card.menu.target() {
-            Some(HoverTarget::GroupMenu(topic)) => Some(
+            Some(HoverTarget::Node(NodeKey::Menu(topic))) => Some(
                 self.panel_contents
                     .group_menus
                     .inspection
                     .inspected_indicator(*topic)
                     .cloned()
-                    .map_or(HoverTarget::GroupMenu(*topic), HoverTarget::Indicator),
+                    .map_or(HoverTarget::Node(NodeKey::Menu(*topic)), HoverTarget::from),
             ),
             Some(menu_target) => Some(menu_target.clone()),
             None => self.hover_card.tooltip.target().cloned(),

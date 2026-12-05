@@ -1,9 +1,12 @@
 use iced::Task;
 use sottomano_menus::group_menus::group_menu_state::GroupMenuMessage;
-use sottomano_surfaces::hover_cards::{
-    AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
-    hover_card_surfaces::HoverEffect, hover_card_transition::CardRetention,
-    laid_out_anchors::WidgetLiveness,
+use sottomano_surfaces::{
+    hover_cards::{
+        AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
+        hover_card_surfaces::HoverEffect, hover_card_transition::CardRetention,
+        laid_out_anchors::WidgetLiveness,
+    },
+    menu_handles::node_key::NodeKey,
 };
 
 use super::{HOVER_FETCH_LATENCY, PendingFixtureReply, ShowcaseState};
@@ -108,7 +111,9 @@ impl ShowcaseState {
 
     pub(super) fn track_open_menu(&mut self) {
         let open_menu = match self.hover_card.menu.target() {
-            Some(HoverTarget::GroupMenu(topic)) => Some(self.group_menu(*topic).open_group_menu()),
+            Some(HoverTarget::Node(NodeKey::Menu(topic))) => {
+                Some(self.group_menu(*topic).open_group_menu())
+            }
             _ => None,
         };
         let now = self.clock.instant;

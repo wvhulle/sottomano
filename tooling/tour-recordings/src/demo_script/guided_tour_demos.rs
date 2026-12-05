@@ -6,6 +6,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{
         IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
     },
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_widget_scenes::{
     scenes::menu_tour_scenes,
@@ -18,7 +19,7 @@ pub(super) const TOUR_HARDWARE: Demo = Demo {
     name: "tour_hardware",
     scene: &menu_tour_scenes::HARDWARE_MENU,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Hardware)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Hardware))),
         Step::PressText("Compute"),
         Step::Hover(indicator_row(IndicatorGroupFamily::Compute, "CPU load")),
         Step::Hover(indicator_row(
@@ -34,7 +35,7 @@ pub(super) const TOUR_NETWORK: Demo = Demo {
     name: "tour_network",
     scene: &menu_tour_scenes::TOUR_NETWORK,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Network)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Network))),
         Step::PressText("Tailscale"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::Tailnet,
@@ -58,7 +59,7 @@ pub(super) const TOUR_AGENDA: Demo = Demo {
     name: "tour_agenda",
     scene: &menu_tour_scenes::TOUR_AGENDA,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Agenda)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Agenda))),
         Step::PressText("Calendar"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::Caldav,
@@ -75,7 +76,7 @@ pub(super) const TOUR_DISPLAY: Demo = Demo {
     name: "tour_display",
     scene: &menu_tour_scenes::TOUR_DISPLAY,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Display)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Display))),
         Step::PressText("Dark mode"),
         Step::Press(indicator_row(
             IndicatorGroupFamily::DarkMode,
@@ -94,7 +95,7 @@ pub(super) const TOUR_SERVICES: Demo = Demo {
     name: "tour_services",
     scene: &menu_tour_scenes::TOUR_SERVICES,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Services)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Services))),
         Step::PressText("3 CI runs"),
         Step::Hover(indicator_row(IndicatorGroupFamily::CiRuns, "website #185")),
         Step::PressText("Claude usage"),
@@ -109,7 +110,7 @@ pub(super) const TOUR_SESSION: Demo = Demo {
     name: "tour_session",
     scene: &menu_tour_scenes::TOUR_SESSION,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Session)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Session))),
         Step::PressText("Idle"),
         Step::Hover(instance_row(
             IndicatorGroupIdentity {
@@ -141,7 +142,7 @@ pub(super) const TOUR_MEDIA: Demo = Demo {
     name: "tour_media",
     scene: &menu_tour_scenes::MEDIA_MENU,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Media)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Media))),
         Step::PressText("Spotify"),
         Step::Hover(instance_row(
             IndicatorGroupIdentity {
@@ -170,7 +171,9 @@ pub(super) const TOUR_VIRTUALIZATION: Demo = Demo {
     name: "tour_virtualization",
     scene: &menu_tour_scenes::TOUR_VIRTUALIZATION,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Virtualization)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(
+            GroupMenuTopic::Virtualization,
+        ))),
         Step::PressText("Podman containers"),
         Step::Press(indicator_row(
             IndicatorGroupFamily::PodmanEngines,
@@ -202,7 +205,7 @@ pub(super) const TOUR_GAMING: Demo = Demo {
     name: "tour_gaming",
     scene: &menu_tour_scenes::TOUR_GAMING,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Gaming)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Gaming))),
         Step::PressText("Steam downloads"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::SteamDownloads,
@@ -219,10 +222,14 @@ pub(super) const MENU_BAR_INLINE: Demo = Demo {
     name: "menu_bar_inline",
     scene: &menu_tour_scenes::OFFICE_MENU_BAR,
     script: &[
-        Step::Press(HoverTarget::WindowTopMenu(menu_tour_scenes::FILE_MENU_ID)),
+        Step::Press(HoverTarget::Node(NodeKey::DbusMenuItem(
+            menu_tour_scenes::FILE_MENU_ID,
+        ))),
         Step::HoverText("Recent Documents"),
         Step::HoverText("budget-2027.ods"),
-        Step::Hover(HoverTarget::WindowTopMenu(menu_tour_scenes::FORMAT_MENU_ID)),
+        Step::Hover(HoverTarget::Node(NodeKey::DbusMenuItem(
+            menu_tour_scenes::FORMAT_MENU_ID,
+        ))),
         Step::HoverText("Text"),
         Step::HoverText("Italic"),
     ],

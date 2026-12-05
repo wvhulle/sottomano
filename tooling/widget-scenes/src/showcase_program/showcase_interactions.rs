@@ -4,7 +4,10 @@ use sottomano_menus::{
     group_menus::group_menu_state::{GroupMenuMessage, PanelPin, PanelPinDuration},
     panel_menus::settings_menu::appearance_presets_group::AppearancePresetsMessage,
 };
-use sottomano_surfaces::hover_cards::{HoverTarget, PopupMessage};
+use sottomano_surfaces::{
+    hover_cards::{HoverTarget, PopupMessage},
+    menu_handles::node_key::NodeKey,
+};
 
 use super::{
     PRESS_REPLY_LATENCY, PendingFixtureReply, ShowcaseState, configured_theme, scheme_palette,
@@ -90,7 +93,7 @@ impl ShowcaseState {
         message: GroupMenuMessage,
     ) -> Task<ShowcaseMessage> {
         if let GroupMenuMessage::InspectRow { indicator, .. } = &message {
-            self.schedule_hover_replies(&HoverTarget::Indicator(indicator.clone()));
+            self.schedule_hover_replies(&HoverTarget::Node(NodeKey::Row(indicator.clone())));
         }
         let _menu_task = self.group_menus.update(message);
         Task::none()

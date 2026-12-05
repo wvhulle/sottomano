@@ -17,6 +17,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{HoverTarget, PanelPinOrigin, hoverable},
     indicator_group_identity::IndicatorGroupIdentity,
+    menu_handles::node_key::NodeKey,
     shell_theme::{
         engaged_looks::glyph_looks,
         status_look::{Activity, StatusLook},
@@ -159,7 +160,7 @@ fn handle_hover_target(
 ) -> HoverTarget {
     match panel_pin {
         PanelPinOrigin::Pinned(panel_pin) => HoverTarget::PinnedOnPanel(panel_pin),
-        PanelPinOrigin::Unpinned => HoverTarget::GroupHeadline(Box::new(group_identity.clone())),
+        PanelPinOrigin::Unpinned => HoverTarget::Node(NodeKey::Group(group_identity.clone())),
     }
 }
 
@@ -174,7 +175,7 @@ fn indicators_row<'rows, 'view: 'rows>(
         indicator.view(
             config,
             clock,
-            HoverTarget::Indicator(indicator.indicator_key(group_identity)),
+            HoverTarget::Node(NodeKey::Row(indicator.indicator_key(group_identity))),
             panel_position,
         )
     }))

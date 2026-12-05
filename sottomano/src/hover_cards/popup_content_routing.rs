@@ -78,14 +78,14 @@ impl DesktopShell {
 
     pub(crate) fn open_group_menu(&self) -> Option<GroupMenuTopic> {
         match self.hover_card.menu.target() {
-            Some(HoverTarget::GroupMenu(topic)) => Some(*topic),
+            Some(HoverTarget::Node(NodeKey::Menu(topic))) => Some(*topic),
             _ => None,
         }
     }
 
     pub(crate) fn window_menu_bar_presence(&self) -> MenuTopicPresence {
         match self.hover_card.menu.target() {
-            Some(HoverTarget::WindowTopMenu(_)) => MenuTopicPresence::RecentlyOpen,
+            Some(HoverTarget::Node(NodeKey::DbusMenuItem(_))) => MenuTopicPresence::RecentlyOpen,
             _ => self
                 .panel_contents
                 .group_menus
@@ -100,13 +100,13 @@ impl DesktopShell {
         let groups = &self.panel_contents;
         let direction = self.group_menu_orientation().direction;
         match target {
-            HoverTarget::GroupMenu(GroupMenuTopic::WindowMenuBar) => self.cascading_menu(
+            HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::WindowMenuBar)) => self.cascading_menu(
                 groups
                     .window_menu_bar
                     .menu_entries(&self.config, &self.icon_catalog, direction),
                 GroupMenuTopic::WindowMenuBar,
             ),
-            HoverTarget::WindowTopMenu(top_menu_id) => self.cascading_menu(
+            HoverTarget::Node(NodeKey::DbusMenuItem(top_menu_id)) => self.cascading_menu(
                 groups.window_menu_bar.top_menu_entries(
                     *top_menu_id,
                     &self.config,
@@ -115,7 +115,7 @@ impl DesktopShell {
                 ),
                 GroupMenuTopic::WindowMenuBar,
             ),
-            HoverTarget::GroupMenu(GroupMenuTopic::Applications) => {
+            HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Applications)) => {
                 let app_card_view = |sections: Vec<Section>| {
                     self.inspection_card(&sections)
                         .view(&self.config)
@@ -132,7 +132,7 @@ impl DesktopShell {
                     GroupMenuTopic::Applications,
                 )
             }
-            HoverTarget::GroupMenu(GroupMenuTopic::SessionPower) => self.cascading_menu(
+            HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::SessionPower)) => self.cascading_menu(
                 groups
                     .panel_menus
                     .session_power
@@ -144,8 +144,8 @@ impl DesktopShell {
                     ),
                 GroupMenuTopic::SessionPower,
             ),
-            HoverTarget::GroupMenu(topic) => self.group_menu_surfaces(*topic),
-            HoverTarget::Indicator(indicator_key)
+            HoverTarget::Node(NodeKey::Menu(topic)) => self.group_menu_surfaces(*topic),
+            HoverTarget::Node(NodeKey::Row(indicator_key))
                 if indicator_key.group
                     == IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tray) =>
             {

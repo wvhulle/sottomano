@@ -224,7 +224,7 @@ impl<'model> TopicMenuNode<'model> {
         indicator_key: &IndicatorKey,
         clock: Clock,
     ) -> Vec<Section> {
-        self.hovered_row(&HoverTarget::Indicator(indicator_key.clone()))
+        self.hovered_row(&HoverTarget::Node(NodeKey::Row(indicator_key.clone())))
             .map(|row| row.indicator().card_with_actions(clock))
             .unwrap_or_default()
     }
@@ -281,7 +281,7 @@ impl<'model> TopicMenuNode<'model> {
             panel_button(handle_look, panel_edge(panel_position))
                 .opened(self.handle_expansion)
                 .into(),
-            HoverTarget::GroupMenu(topic),
+            HoverTarget::Node(NodeKey::Menu(topic)),
             GroupEvent::from,
         )
     }

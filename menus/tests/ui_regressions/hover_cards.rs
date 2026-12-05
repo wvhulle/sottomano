@@ -1,6 +1,7 @@
 use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     hover_cards::HoverTarget, indicator_group_identity::IndicatorGroupFamily,
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_widget_scenes::{
     scenes::menu_tour_scenes,
@@ -14,7 +15,9 @@ use crate::snapshot_check::assert_matches_snapshot;
 #[test]
 fn weather_forecast_card_shows_on_hover() {
     let mut session = ScriptedSession::start(&menu_tour_scenes::WEATHER_IN_AGENDA, booting_clock());
-    session.perform(&Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Agenda)));
+    session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
+        GroupMenuTopic::Agenda,
+    ))));
     session.perform(&Step::PressText("Weather"));
     session.perform(&Step::Hover(indicator_row(
         IndicatorGroupFamily::Weather,

@@ -1,7 +1,10 @@
 use iced::Rectangle;
 use iced_test::selector::{Candidate, Selector};
 use sottomano_menus::group_menus::group_menu_state::{GroupMenuPin, PanelPin};
-use sottomano_surfaces::hover_cards::{HoverTarget, IndicatorKey};
+use sottomano_surfaces::{
+    hover_cards::{HoverTarget, IndicatorKey},
+    menu_handles::node_key::NodeKey,
+};
 
 pub struct HoveredWidget {
     pub hover_target: HoverTarget,
@@ -15,7 +18,7 @@ impl Selector for HoveredWidget {
             return None;
         };
         let marks_hovered_row = match &self.hover_target {
-            HoverTarget::Indicator(indicator_key) => {
+            HoverTarget::Node(NodeKey::Row(indicator_key)) => {
                 state.downcast_ref::<IndicatorKey>() == Some(indicator_key)
             }
             _ => false,

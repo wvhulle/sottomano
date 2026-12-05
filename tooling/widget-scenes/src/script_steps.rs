@@ -4,6 +4,7 @@ use sottomano_menus::group_menus::group_menu_state::{GroupMenuPin, PanelPin};
 use sottomano_surfaces::{
     hover_cards::{HoverTarget, IndicatorKey},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    menu_handles::node_key::NodeKey,
 };
 
 pub enum Step {
@@ -26,10 +27,10 @@ pub enum Step {
 
 #[must_use]
 pub const fn instance_row(group: IndicatorGroupIdentity, row_name: &'static str) -> HoverTarget {
-    HoverTarget::Indicator(IndicatorKey {
+    HoverTarget::Node(NodeKey::Row(IndicatorKey {
         group,
         name: Cow::Borrowed(row_name),
-    })
+    }))
 }
 
 #[must_use]

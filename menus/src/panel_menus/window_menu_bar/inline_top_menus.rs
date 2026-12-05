@@ -74,7 +74,7 @@ impl WindowMenuBar {
                 let MenuLabel::Labelled(top_menu_label) = &top_menu.label else {
                     return None;
                 };
-                let hover_target = HoverTarget::WindowTopMenu(top_menu.id);
+                let hover_target = HoverTarget::Node(NodeKey::DbusMenuItem(top_menu.id));
                 let opened = menu_expansion(&hover_target);
                 Some(hoverable(
                     open_trigger,

@@ -54,10 +54,7 @@ impl<'view> IndicatorGroupContent<'view> {
                 group_title: self.group_title.clone(),
                 pin: panel_pin.clone(),
             },
-            HoverTarget::Indicator(_)
-            | HoverTarget::GroupHeadline(_)
-            | HoverTarget::GroupMenu(_)
-            | HoverTarget::WindowTopMenu(_)
+            HoverTarget::Node(_)
             | HoverTarget::Window(_)
             | HoverTarget::Workspace(_)
             | HoverTarget::WorkspaceOrder

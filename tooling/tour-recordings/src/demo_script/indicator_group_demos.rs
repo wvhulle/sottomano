@@ -6,6 +6,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{
         IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
     },
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_widget_scenes::{
     scenes::{indicator_group_scenes, menu_tour_scenes},
@@ -18,7 +19,9 @@ pub(super) const APP_LAUNCHER_FREQUENT: Demo = Demo {
     name: "app_launcher_frequent",
     scene: &indicator_group_scenes::APP_LAUNCHER_FREQUENT,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Applications)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(
+            GroupMenuTopic::Applications,
+        ))),
         Step::PressText("Frequently launched on this workspace"),
         Step::HoverText("Firefox"),
     ],
@@ -28,7 +31,9 @@ pub(super) const APP_LAUNCHER_OVERFLOW: Demo = Demo {
     name: "app_launcher_overflow",
     scene: &indicator_group_scenes::APP_LAUNCHER_OVERFLOW,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Applications)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(
+            GroupMenuTopic::Applications,
+        ))),
         Step::PressText("Utilities"),
         Step::HoverText("Utilities"),
     ],
@@ -38,7 +43,7 @@ pub(super) const TAILNET_EXIT_NODE: Demo = Demo {
     name: "tailnet_exit_node",
     scene: &indicator_group_scenes::TAILNET_EXIT_NODE,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Network)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Network))),
         Step::PressText("Tailscale"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::Tailnet,
@@ -51,7 +56,7 @@ pub(super) const LOCATION_ESTIMATE: Demo = Demo {
     name: "location_estimate",
     scene: &indicator_group_scenes::LOCATION_FIX,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Agenda)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Agenda))),
         Step::PressText("Location"),
         Step::Hover(indicator_row(IndicatorGroupFamily::Location, "Estimate")),
     ],
@@ -61,7 +66,7 @@ pub(super) const WEATHER_CONDITIONS: Demo = Demo {
     name: "weather_conditions",
     scene: &menu_tour_scenes::WEATHER_IN_AGENDA,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Agenda)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Agenda))),
         Step::PressText("Weather"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::Weather,
@@ -74,7 +79,7 @@ pub(super) const CALENDAR_EVENTS: Demo = Demo {
     name: "calendar_events",
     scene: &indicator_group_scenes::CALDAV_AGENDA,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Agenda)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Agenda))),
         Step::PressText("Calendar"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::Caldav,
@@ -88,7 +93,7 @@ pub(super) const CLAUDE_USAGE_WINDOWS: Demo = Demo {
     name: "claude_usage_windows",
     scene: &indicator_group_scenes::AI_USAGE_WINDOWS,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Services)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Services))),
         Step::PressText("Claude usage"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::ClaudeUsage,
@@ -101,7 +106,7 @@ pub(super) const IDLE_TIMELINE: Demo = Demo {
     name: "idle_timeline",
     scene: &indicator_group_scenes::IDLE_SCREEN_OFF,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Session)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Session))),
         Step::PressText("Idle"),
         Step::Hover(instance_row(
             IndicatorGroupIdentity {
@@ -117,7 +122,7 @@ pub(super) const APPEARANCE_LOOKS: Demo = Demo {
     name: "appearance_looks",
     scene: &indicator_group_scenes::APPEARANCE_LOOKS,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Settings)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Settings))),
         Step::PressText("Appearance presets"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::AppearancePresets,
@@ -136,7 +141,7 @@ pub(super) const GAMEPAD_BINDINGS: Demo = Demo {
     name: "gamepad_bindings",
     scene: &indicator_group_scenes::GAMEPAD_CONTROLLER,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Gaming)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Gaming))),
         Step::PressText("DualSense Wireless Controller"),
         Step::Hover(instance_row(
             IndicatorGroupIdentity {
@@ -165,7 +170,7 @@ pub(super) const VOICE_DICTATION_MODEL: Demo = Demo {
     name: "voice_dictation_model",
     scene: &indicator_group_scenes::VOICE_DICTATION_MODEL,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Media)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Media))),
         Step::PressText("Voice dictation"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::VoiceDictation,
@@ -178,7 +183,7 @@ pub(super) const LOGIN_SESSION_KERNEL: Demo = Demo {
     name: "login_session_kernel",
     scene: &indicator_group_scenes::LOGIN_SESSION_KERNEL,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Session)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Session))),
         Step::PressText("Login session"),
         Step::Hover(indicator_row(IndicatorGroupFamily::LoginSession, "Kernel")),
         Step::Hover(indicator_row(
@@ -192,7 +197,7 @@ pub(super) const WALLPAPER_ARTICLE: Demo = Demo {
     name: "wallpaper_article",
     scene: &indicator_group_scenes::WALLPAPER_ARTICLE,
     script: &[
-        Step::Press(HoverTarget::GroupMenu(GroupMenuTopic::Display)),
+        Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Display))),
         Step::PressText("Wallpaper"),
         Step::Hover(indicator_row(
             IndicatorGroupFamily::Wallpaper,

@@ -239,7 +239,7 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
     fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {
         match placement {
             NodePlacement::OnPanel(panel_position) => {
-                let hover_target = HoverTarget::Indicator(self.indicator_key());
+                let hover_target = HoverTarget::Node(NodeKey::Row(self.indicator_key()));
                 self.indicator
                     .view(self.config, clock, hover_target, panel_position)
             }

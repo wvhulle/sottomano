@@ -6,6 +6,7 @@ use sottomano_surfaces::{
         CardHeader, HoverTarget, MouseGesture, PressAction,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},
     },
+    menu_handles::node_key::NodeKey,
     window_list::{OutputWindows, WindowTarget},
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
 };
@@ -115,16 +116,15 @@ impl DesktopShell {
             )
             .into_iter()
             .collect(),
-            HoverTarget::GroupMenu(topic) => Section::press_actions(vec![PressAction::new(
-                MouseGesture::LeftClick,
-                format!("open the {} menu", topic.title().to_lowercase()),
-            )])
-            .into_iter()
-            .collect(),
-            HoverTarget::Indicator(_)
-            | HoverTarget::PinnedOnPanel(_)
-            | HoverTarget::GroupHeadline(_)
-            | HoverTarget::WindowTopMenu(_) => Vec::new(),
+            HoverTarget::Node(NodeKey::Menu(topic)) => {
+                Section::press_actions(vec![PressAction::new(
+                    MouseGesture::LeftClick,
+                    format!("open the {} menu", topic.title().to_lowercase()),
+                )])
+                .into_iter()
+                .collect()
+            }
+            HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => Vec::new(),
         }
     }
 }

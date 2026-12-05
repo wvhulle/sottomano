@@ -27,8 +27,8 @@ use crate::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
     menu_handles::{
-        group_menu_topic::GroupMenuTopic,
         menu_pins::{GroupMenuPin, PanelPin},
+        node_key::NodeKey,
     },
     window_list::{OutputWindowsInteraction, WindowTarget},
 };
@@ -41,11 +41,8 @@ pub struct IndicatorKey {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum HoverTarget {
-    Indicator(IndicatorKey),
+    Node(NodeKey),
     PinnedOnPanel(Box<PanelPin>),
-    GroupHeadline(Box<IndicatorGroupIdentity>),
-    GroupMenu(GroupMenuTopic),
-    WindowTopMenu(i32),
     Window(WindowTarget),
     Workspace(u64),
     WorkspaceOrder,
@@ -54,7 +51,13 @@ pub enum HoverTarget {
 
 impl From<IndicatorKey> for HoverTarget {
     fn from(indicator_key: IndicatorKey) -> Self {
-        HoverTarget::Indicator(indicator_key)
+        HoverTarget::Node(NodeKey::Row(indicator_key))
+    }
+}
+
+impl From<NodeKey> for HoverTarget {
+    fn from(node: NodeKey) -> Self {
+        HoverTarget::Node(node)
     }
 }
 
@@ -62,15 +65,20 @@ impl HoverTarget {
     #[must_use]
     pub fn indicator_key(&self) -> Option<&IndicatorKey> {
         match self {
-            HoverTarget::Indicator(indicator_key) => Some(indicator_key),
+            HoverTarget::Node(node) => match node {
+                NodeKey::Row(indicator_key) => Some(indicator_key),
+                NodeKey::Panel
+                | NodeKey::Menu(_)
+                | NodeKey::Group(_)
+                | NodeKey::Card(_)
+                | NodeKey::DbusMenuItem(_)
+                | NodeKey::LauncherSubmenu(_) => None,
+            },
             HoverTarget::PinnedOnPanel(panel_pin) => match &panel_pin.entry {
                 GroupMenuPin::Item(indicator_key) => Some(indicator_key),
                 GroupMenuPin::Group(_) => None,
             },
-            HoverTarget::GroupHeadline(_)
-            | HoverTarget::GroupMenu(_)
-            | HoverTarget::WindowTopMenu(_)
-            | HoverTarget::Window(_)
+            HoverTarget::Window(_)
             | HoverTarget::Workspace(_)
             | HoverTarget::WorkspaceOrder
             | HoverTarget::WorkspaceFolding => None,
@@ -80,15 +88,20 @@ impl HoverTarget {
     #[must_use]
     pub fn headline_group(&self) -> Option<&IndicatorGroupIdentity> {
         match self {
-            HoverTarget::GroupHeadline(group_identity) => Some(group_identity),
+            HoverTarget::Node(node) => match node {
+                NodeKey::Group(group_identity) => Some(group_identity),
+                NodeKey::Panel
+                | NodeKey::Menu(_)
+                | NodeKey::Row(_)
+                | NodeKey::Card(_)
+                | NodeKey::DbusMenuItem(_)
+                | NodeKey::LauncherSubmenu(_) => None,
+            },
             HoverTarget::PinnedOnPanel(panel_pin) => match &panel_pin.entry {
                 GroupMenuPin::Group(group_identity) => Some(group_identity),
                 GroupMenuPin::Item(_) => None,
             },
-            HoverTarget::Indicator(_)
-            | HoverTarget::GroupMenu(_)
-            | HoverTarget::WindowTopMenu(_)
-            | HoverTarget::Window(_)
+            HoverTarget::Window(_)
             | HoverTarget::Workspace(_)
             | HoverTarget::WorkspaceOrder
             | HoverTarget::WorkspaceFolding => None,

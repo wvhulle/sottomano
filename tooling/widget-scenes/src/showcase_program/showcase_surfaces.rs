@@ -25,6 +25,7 @@ use sottomano_surfaces::{
         hover_card_surfaces::{CascadingMenu, HoverCardSurfaceStyle},
     },
     icon_catalog::window_icons::WindowAssets,
+    menu_handles::node_key::NodeKey,
     notification_toasts::{
         ToastSurfaceStyle,
         toast_messages::{NotificationMessage, ToastLifecycleMessage},
@@ -66,7 +67,7 @@ impl ShowcaseState {
                 .group_menu(kind)
                 .with_handle_expansion(
                     self.hover_card
-                        .menu_expansion(&HoverTarget::GroupMenu(kind), SHOWCASE_OUTPUT),
+                        .menu_expansion(&HoverTarget::Node(NodeKey::Menu(kind)), SHOWCASE_OUTPUT),
                 )
                 .panel_views(self.group.position(), self.clock)
                 .into_iter()
@@ -251,8 +252,10 @@ impl ShowcaseState {
         target: &HoverTarget,
     ) -> Option<CascadingMenu<'_, ShowcaseInteraction>> {
         match target {
-            HoverTarget::GroupMenu(kind) => self.menu_cascade(*kind),
-            HoverTarget::WindowTopMenu(top_menu_id) => self.window_top_menu_cascade(*top_menu_id),
+            HoverTarget::Node(NodeKey::Menu(kind)) => self.menu_cascade(*kind),
+            HoverTarget::Node(NodeKey::DbusMenuItem(top_menu_id)) => {
+                self.window_top_menu_cascade(*top_menu_id)
+            }
             _ => None,
         }
     }

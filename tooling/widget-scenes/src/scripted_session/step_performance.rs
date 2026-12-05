@@ -5,6 +5,7 @@ use iced_test::instruction::{Mouse, Target};
 use sottomano_menus::group_menus::group_menu_state::{GroupMenuPin, PanelPin, PanelPinDuration};
 use sottomano_surfaces::{
     hover_cards::HoverTarget, indicator_group_identity::IndicatorGroupIdentity,
+    menu_handles::node_key::NodeKey,
 };
 
 use crate::{
@@ -141,7 +142,7 @@ impl<Watcher: FrameWatcher> ScriptedSession<Watcher> {
                 entry: GroupMenuPin::Group(group.clone()),
                 duration: PanelPinDuration::Permanent,
             })),
-            _ => HoverTarget::GroupHeadline(Box::new(group.clone())),
+            _ => HoverTarget::Node(NodeKey::Group(group.clone())),
         }
     }
 

@@ -7,6 +7,7 @@ mod sqlite_app_launches;
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_compositors::compositor_connection::send_compositor_request;
+pub use sottomano_surfaces::menu_handles::node_key::AppLauncherSubmenu;
 use sottomano_surfaces::{
     background_runtime::{
         background_work::logged_failure_task, sqlite_singleton_flag,
@@ -27,12 +28,6 @@ use self::{
     app_ranking::{AppLaunchUsage, FrequentAppScope, apps_shown_in_category, frequent_apps_shown},
     launcher_options::{CategoryAppOrder, OpenAppListing},
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AppLauncherSubmenu {
-    Frequent,
-    Category(AppCategory),
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 enum InspectedApp {

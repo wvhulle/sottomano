@@ -1,5 +1,5 @@
 use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
-use sottomano_surfaces::hover_cards::HoverTarget;
+use sottomano_surfaces::{hover_cards::HoverTarget, menu_handles::node_key::NodeKey};
 use sottomano_widget_scenes::{
     scenes::group_menu_scenes, script_steps::Step, scripted_session::ScriptedSession,
     showcase_program::booting_clock,
@@ -13,9 +13,9 @@ fn hardware_menu_opens_compute_group() {
         &group_menu_scenes::GROUP_MENU_ACCORDION_SEVERAL,
         booting_clock(),
     );
-    session.perform(&Step::Press(HoverTarget::GroupMenu(
+    session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
         GroupMenuTopic::Hardware,
-    )));
+    ))));
     assert_matches_snapshot(&mut session, "group_menus/hardware_open");
     session.perform(&Step::PressText("Compute"));
     assert_matches_snapshot(&mut session, "group_menus/hardware_compute_expanded");
