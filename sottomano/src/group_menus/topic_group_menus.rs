@@ -104,6 +104,11 @@ impl DesktopShell {
                     .gaming
                     .group_nodes(config, group_menus, &self.icon_catalog);
             }
+            GroupMenuTopic::Display => {
+                return menus
+                    .display
+                    .group_nodes(config, group_menus, &self.outputs);
+            }
             GroupMenuTopic::Hardware => return menus.hardware.group_nodes(config, group_menus),
             GroupMenuTopic::Storage => return menus.storage.group_nodes(config, group_menus),
             GroupMenuTopic::Agenda => {
@@ -127,7 +132,6 @@ impl DesktopShell {
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower
-            | GroupMenuTopic::Display
             | GroupMenuTopic::Virtualization
             | GroupMenuTopic::Services
             | GroupMenuTopic::Session
@@ -157,8 +161,8 @@ impl DesktopShell {
             | GroupMenuTopic::Network
             | GroupMenuTopic::Agenda
             | GroupMenuTopic::Media
-            | GroupMenuTopic::Gaming => Vec::new(),
-            GroupMenuTopic::Display => menus.display.group_contents(config, &self.outputs, clock),
+            | GroupMenuTopic::Gaming
+            | GroupMenuTopic::Display => Vec::new(),
             GroupMenuTopic::Virtualization => menus.virtualization.group_contents(config),
             GroupMenuTopic::Services => menus.services.group_contents(config, clock),
             GroupMenuTopic::Session => menus.session.group_contents(

@@ -9,6 +9,7 @@ use sottomano_menus::{
             caldav_group::CaldavGroupNode, location_group::LocationGroupNode,
             session_focus_group::SessionFocusGroupNode, weather_group::WeatherGroupNode,
         },
+        display_menu::{dark_mode_group::DarkModeGroupNode, wallpaper_group::WallpaperGroupNode},
         hardware_menu::{
             compute_group::ComputeGroupNode, memory_board_group::MemoryBoardGroupNode,
         },
@@ -58,8 +59,20 @@ impl ShowcasedGroup {
                 })];
             }
             ShowcasedGroup::ClaudeUsage(group) => group.group_content(clock),
-            ShowcasedGroup::Wallpaper(group) => group.group_content(),
-            ShowcasedGroup::DarkMode(group) => group.group_content(config, clock),
+            ShowcasedGroup::Wallpaper(wallpaper) => {
+                return vec![Box::new(WallpaperGroupNode {
+                    wallpaper,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::DarkMode(dark_mode) => {
+                return vec![Box::new(DarkModeGroupNode {
+                    dark_mode,
+                    config,
+                    node_states,
+                })];
+            }
             ShowcasedGroup::Audio(audio) => {
                 return vec![Box::new(AudioGroupNode {
                     audio,

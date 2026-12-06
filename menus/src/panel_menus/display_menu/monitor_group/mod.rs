@@ -1,5 +1,22 @@
-mod auto_brightness_indicator;
-mod backlight_indicator;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+
+use self::{auto_brightness_row::AutoBrightnessRow, backlight_row::BacklightRow};
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
+mod auto_brightness_row;
+mod backlight_row;
 
 mod output_details;
 
@@ -30,7 +47,6 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
-    indicator_group_content::IndicatorGroupContent,
     slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
     subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::{ToggleControl, ToggleMessage},
@@ -160,7 +176,7 @@ impl MonitorGroup {
                     SliderControl::new(
                         format!("Backlight {}", backlight.serial),
                         PERCENT,
-                        backlight_indicator::face(backlight),
+                        backlight_row::face(backlight),
                     )
                     .scroll_step(STEP)
                     .readout(|value, _| format!("{}%", as_percent(value)))
@@ -217,40 +233,106 @@ impl MonitorGroup {
             }
         }
     }
+}
 
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        outputs: &'view HashMap<String, OutputInfo>,
-    ) -> IndicatorGroupContent<'view> {
-        let monitor_content = IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::Monitor,
-            match self.sliders.values().next() {
-                Some(first_backlight) => first_backlight
-                    .indicator(config.calendar.locale)
+#[derive(Clone, Copy)]
+pub struct MonitorGroupNode<'model> {
+    pub monitor: &'model MonitorGroup,
+    pub outputs: &'model HashMap<String, OutputInfo>,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> MonitorGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::Monitor)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Monitor.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        match self.monitor.sliders.values().next() {
+            Some(first_backlight) => IndicatorGroupHeader::sole(
+                IndicatorGroupFamily::Monitor,
+                first_backlight
+                    .indicator(self.config.calendar.locale)
                     .with_headline_glyph(Phosphor::Lightbulb(Weight::Regular).into()),
-                None => GroupIndicator::glyph_only(
+            )
+            .forwards_scroll(
+                "change every backlight",
+                MonitorInteraction::ScrollAllBacklights,
+            ),
+            None => IndicatorGroupHeader::sole(
+                IndicatorGroupFamily::Monitor,
+                GroupIndicator::glyph_only(
                     IndicatorGroupFamily::Monitor.title(),
                     Phosphor::Lightbulb(Weight::Regular).into(),
                 ),
-            },
-            move || {
-                [
-                    self.backlight_rows(config, outputs),
-                    self.auto_brightness_rows(),
-                ]
-                .into_iter()
-                .flatten()
-                .collect()
-            },
-        );
-        if self.sliders.is_empty() {
-            monitor_content
-        } else {
-            monitor_content.forwards_scroll(
-                "change every backlight",
-                MonitorInteraction::ScrollAllBacklights,
-            )
+            ),
         }
+    }
+}
+
+impl<'model> PanelNode<'model> for MonitorGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let monitor = self.monitor;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        monitor
+            .backlight_rows(group.config, group.outputs)
+            .into_iter()
+            .map(|indicator| Box::new(BacklightRow { group, indicator }) as BoxedNode<'model>)
+            .chain(monitor.auto_brightness_rows().into_iter().map(|indicator| {
+                Box::new(AutoBrightnessRow { group, indicator }) as BoxedNode<'model>
+            }))
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

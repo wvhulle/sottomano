@@ -1,3 +1,21 @@
+mod dark_mode_row;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+
+use self::dark_mode_row::DarkModeRow;
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
 mod auto_switch_indicator;
 mod dark_mode_toggle_indicator;
 mod offset_slider_indicator;
@@ -37,7 +55,6 @@ use self::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::IndicatorGroupContent,
         slider_control::{Action, ControlMessage, SliderControl},
         subscribed_snapshot::CommandOutcome,
         toggle_control::{ToggleControl, ToggleMessage},
@@ -281,36 +298,107 @@ impl DarkModeGroup {
             ColorMode::Dark => &mut self.sunset_offset_slider,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct DarkModeGroupNode<'model> {
+    pub dark_mode: &'model DarkModeGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> DarkModeGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::DarkMode)
+    }
 
     #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> IndicatorGroupContent<'view> {
-        let locale = config.calendar.locale;
-        let indicator_rows = move || {
-            self.mode_toggle.sample.indicator_rows(
-                |held_snapshot| {
-                    self.mode_toggle_rows(held_snapshot)
-                        .into_iter()
-                        .chain([
-                            self.auto_switch_row(clock, locale),
-                            self.offset_slider_row(config, ColorMode::Light),
-                            self.offset_slider_row(config, ColorMode::Dark),
-                        ])
-                        .collect()
-                },
-                DARK_MODE_GLYPH.into(),
-            )
-        };
-        IndicatorGroupContent::expandable(
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::DarkMode.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
             IndicatorGroupFamily::DarkMode,
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::DarkMode.title(),
                 Phosphor::MoonStars(Weight::Regular).into(),
             ),
-            indicator_rows,
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for DarkModeGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let dark_mode = self.dark_mode;
+        let config = self.config;
+        let locale = config.calendar.locale;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        dark_mode
+            .mode_toggle
+            .sample
+            .indicator_rows(
+                |held_snapshot| {
+                    dark_mode
+                        .mode_toggle_rows(held_snapshot)
+                        .into_iter()
+                        .chain([
+                            dark_mode.auto_switch_row(clock, locale),
+                            dark_mode.offset_slider_row(config, ColorMode::Light),
+                            dark_mode.offset_slider_row(config, ColorMode::Dark),
+                        ])
+                        .collect()
+                },
+                DARK_MODE_GLYPH.into(),
+            )
+            .into_iter()
+            .map(|indicator| Box::new(DarkModeRow { group, indicator }) as BoxedNode<'model>)
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
         )
     }
 }

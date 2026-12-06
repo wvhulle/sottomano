@@ -1,3 +1,10 @@
+use self::{
+    color_temperature_group::ColorTemperatureGroupNode, dark_mode_group::DarkModeGroupNode,
+    monitor_group::MonitorGroupNode, wallpaper_group::WallpaperGroupNode,
+};
+use crate::{
+    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
+};
 pub mod color_temperature_group;
 pub mod dark_mode_group;
 pub mod menu_routing;
@@ -14,7 +21,6 @@ use self::{
     color_temperature_group::ColorTemperatureGroup, dark_mode_group::DarkModeGroup,
     monitor_group::MonitorGroup, wallpaper_group::WallpaperGroup,
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
 
 pub struct DisplayMenu {
     pub monitor_group: MonitorGroup,
@@ -35,19 +41,37 @@ impl DisplayMenu {
             wallpaper_group: WallpaperGroup::new(secrets),
         }
     }
+}
 
-    #[must_use]
-    pub fn group_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        outputs: &'view HashMap<String, OutputInfo>,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+impl DisplayMenu {
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
+        outputs: &'model HashMap<String, OutputInfo>,
+    ) -> Vec<BoxedNode<'model>> {
         vec![
-            self.monitor_group.group_content(config, outputs),
-            self.dark_mode_group.group_content(config, clock),
-            self.color_temperature_group.group_content(config),
-            self.wallpaper_group.group_content(),
+            Box::new(MonitorGroupNode {
+                monitor: &self.monitor_group,
+                outputs,
+                config,
+                node_states,
+            }),
+            Box::new(DarkModeGroupNode {
+                dark_mode: &self.dark_mode_group,
+                config,
+                node_states,
+            }),
+            Box::new(ColorTemperatureGroupNode {
+                color_temperature: &self.color_temperature_group,
+                config,
+                node_states,
+            }),
+            Box::new(WallpaperGroupNode {
+                wallpaper: &self.wallpaper_group,
+                config,
+                node_states,
+            }),
         ]
     }
 }
