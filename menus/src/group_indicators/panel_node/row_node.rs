@@ -1,229 +1,95 @@
-use std::rc::Rc;
-
-use corredo::popovers::{
-    MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout, anchor_marker,
-};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
-    hover_cards::{CardHeader, HoverTarget, IndicatorKey},
-    icon_catalog::window_icons::WindowAssets,
-    indicator_group_identity::IndicatorGroupIdentity,
-    shell_theme::{menu_row_metrics::menu_metrics, shell_layer_appearance::LayerAppearance},
+    hover_cards::hover_card_body::hover_card_source_delivery::{HoverCard, SectionSource},
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::Config;
 
 use super::{
-    NodeAlerts, NodeKey, NodeOpening, NodePlacement, NodeSources, PanelNode,
-    card_node::{CardNode, card_view},
+    BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode, source_node::SourceNode,
 };
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, RowScroll},
-        indicator_gestures::menu_row_pressed_by,
+        group_indicator::{GroupIndicator, IndicatorRefresh},
         indicator_group_content::GroupEvent,
-        indicator_group_interaction::IndicatorGroupInteraction,
     },
-    group_menus::{
-        group_menu_state::{
-            GroupMenuMessage, GroupMenuState, GroupMenuTopic, IndicatorPin, PanelPin,
-            PanelPinDuration,
-        },
-        group_menu_view::menu_event,
-        menu_rows::group_menu_entries::{PinState, pin_toggle},
-    },
+    group_menus::group_menu_state::GroupMenuState,
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
 pub struct RowNode<'model> {
     pub(crate) group: IndicatorGroupIdentity,
+    pub(crate) group_title: IndicatorGroupTitle,
     pub(crate) indicator: GroupIndicator<'model>,
-    pub(crate) group_row_sources: NodeSources<'model>,
-    pub(crate) expand: IndicatorGroupInteraction,
-    pub(crate) topic: GroupMenuTopic,
     pub(crate) config: &'model Config,
     pub(crate) group_menus: &'model GroupMenuState,
-    pub(crate) assets: WindowAssets<'model>,
-    pub(crate) card_appearance: LayerAppearance,
-}
-
-impl<'model> RowNode<'model> {
-    #[must_use]
-    pub fn indicator(&self) -> &GroupIndicator<'model> {
-        &self.indicator
-    }
-
-    fn indicator_key(&self) -> IndicatorKey {
-        self.indicator.indicator_key(&self.group)
-    }
-
-    fn indicator_pin(&self) -> IndicatorPin {
-        self.group_menus
-            .indicator_pin(self.topic, &self.group, &self.indicator)
-    }
-
-    pub(crate) fn pinned_view(
-        self,
-        panel_position: Position,
-        clock: Clock,
-    ) -> Option<Element<'model, GroupEvent>> {
-        let IndicatorPin::Pinned(panel_pin) = self.indicator_pin() else {
-            return None;
-        };
-        Some(self.indicator.view(
-            self.config,
-            clock,
-            HoverTarget::PinnedOnPanel(Box::new(panel_pin)),
-            panel_position,
-        ))
-    }
-
-    fn menu_emphasis(&self) -> MenuRowEmphasis {
-        match self.opening(self.group_menus) {
-            NodeOpening::Opened => MenuRowEmphasis::Selected,
-            NodeOpening::Closed => MenuRowEmphasis::Plain,
-        }
-    }
-
-    pub(crate) fn menu_item(
-        self,
-        row_layout: MenuRowLayout,
-        clock: Clock,
-    ) -> MenuItem<'model, GroupEvent> {
-        let emphasis = self.menu_emphasis();
-        let indicator_key = self.indicator_key();
-        let beside_card = match self.opening(self.group_menus) {
-            NodeOpening::Opened => self
-                .children(clock)
-                .into_iter()
-                .next()
-                .map(|card| card.view(NodePlacement::Card, clock)),
-            NodeOpening::Closed => None,
-        };
-        let item = MenuItem::new(
-            self.view(NodePlacement::InMenu(row_layout), clock),
-            emphasis,
-        )
-        .wrapped(move |element| anchor_marker(element, indicator_key));
-        match beside_card {
-            Some(card) => item.beside(card),
-            None => item,
-        }
-    }
-
-    fn menu_row(self, row_layout: MenuRowLayout, clock: Clock) -> Element<'model, GroupEvent> {
-        let emphasis = self.menu_emphasis();
-        let config = self.config;
-        let icon_size_px = config.theme.font.icon_size_px;
-        let alert_bell = (!self.indicator.alert_lines().is_empty()).then(|| {
-            IconGlyph::from(Phosphor::Bell(Weight::Regular))
-                .view(icon_size_px, emphasis.text_color())
-        });
-        let indicator_pins = match self.indicator_pin() {
-            IndicatorPin::Unpinnable => Vec::new(),
-            IndicatorPin::Pinned(PanelPin {
-                entry,
-                duration: PanelPinDuration::Permanent,
-                ..
-            }) => vec![pin_toggle(entry, PinState::Pinned, emphasis, icon_size_px)],
-            IndicatorPin::Pinned(PanelPin {
-                duration: PanelPinDuration::ForcedByConfig { .. },
-                ..
-            }) => vec![
-                IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
-                    .view(icon_size_px, emphasis.text_color()),
-            ],
-            IndicatorPin::Unpinned(entry) => {
-                vec![pin_toggle(
-                    entry,
-                    PinState::Unpinned,
-                    emphasis,
-                    icon_size_px,
-                )]
-            }
-        };
-        let indicator_key = self.indicator_key();
-        let indicator = self.indicator;
-        let content = MenuRowContent::new(indicator.indicator_name().into_owned())
-            .icon(indicator.menu_icon(config))
-            .value(indicator.menu_row_value(config, clock))
-            .trailing(alert_bell.into_iter().chain(indicator_pins));
-        let row = menu_row_pressed_by(
-            MenuRow::new(content).on_enter(menu_event(GroupMenuMessage::InspectRow {
-                menu: self.topic,
-                indicator: indicator_key,
-            })),
-            &indicator.gestures,
-        );
-        let row = match indicator.row_scroll() {
-            RowScroll::AdjustsValue(adjust_by_scroll) => {
-                row.on_scroll(move |delta| GroupEvent::Interaction(adjust_by_scroll(delta)))
-            }
-            RowScroll::Inert => row,
-        };
-        row.view(row_layout, menu_metrics(config))
-    }
 }
 
 impl<'model> PanelNode<'model> for RowNode<'model> {
-    type Child = CardNode<'model>;
-
     fn key(&self) -> NodeKey {
-        NodeKey::Row(self.indicator_key())
+        NodeKey::Row(self.indicator.indicator_key(&self.group))
     }
 
-    fn sources(&self, _clock: Clock) -> Subscription<PanelMenusMessage> {
-        Subscription::batch([
-            (self.indicator.row_sources)(self.config),
-            (self.group_row_sources)(self.config),
-        ])
+    fn liveness(&self) -> Liveness {
+        self.indicator.node_liveness(&self.group, self.group_menus)
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
+        (self.indicator.row_sources)(self.config)
     }
 
     fn alerts(&self, clock: Clock) -> NodeAlerts {
-        NodeAlerts {
-            severity: self.indicator.alert_severity(),
-            toasts: self.indicator.toast_requests(
-                &self.group,
-                self.expand.clone(),
-                self.config.calendar.locale,
-                clock,
-            ),
-            lines: self.indicator.alert_lines(),
-        }
+        self.indicator.node_alerts(&self.group, self.config, clock)
     }
 
-    fn children(&self, _clock: Clock) -> Vec<CardNode<'model>> {
-        vec![CardNode {
-            indicator_key: self.indicator_key(),
-            card: Rc::clone(&self.indicator.card),
-            section_sources: Rc::clone(&self.indicator.section_sources),
-            press_actions: self.indicator.press_actions(),
-            alert_lines: self.indicator.alert_lines(),
-            config: self.config,
-            assets: self.assets,
-            card_appearance: self.card_appearance,
-        }]
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let config = self.config;
+        (self.indicator.card)(clock)
+            .into_iter()
+            .filter_map(|section| match section.source {
+                SectionSource::Snapshot { source_name, .. } => Some(source_name),
+                SectionSource::Local => None,
+            })
+            .map(|source_name| {
+                let section_sources = std::rc::Rc::clone(&self.indicator.section_sources);
+                Box::new(SourceNode {
+                    key: NodeKey::Source {
+                        owner: Box::new(self.key()),
+                        source: source_name,
+                    },
+                    liveness: Liveness::Closed,
+                    subscribe: move || section_sources(source_name, config),
+                }) as BoxedNode<'model>
+            })
+            .collect()
     }
 
-    fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {
-        match placement {
-            NodePlacement::OnPanel(panel_position) => {
-                let hover_target = HoverTarget::Node(NodeKey::Row(self.indicator_key()));
-                self.indicator
-                    .view(self.config, clock, hover_target, panel_position)
-            }
-            NodePlacement::InMenu(row_layout) => self.menu_row(row_layout, clock),
-            NodePlacement::Card => card_view(
-                self.indicator.hover_card(clock, CardHeader::Unheaded),
-                self.config,
-                self.assets,
-                self.card_appearance,
-                clock,
-            ),
-        }
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group,
+            &self.group_title,
+            self.group_menus,
+            &[],
+            clock,
+        )
+    }
+
+    fn refresh(&self) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        self.indicator.node_view(
+            &self.group,
+            self.config,
+            self.group_menus,
+            placement,
+            clock,
+        )
     }
 }

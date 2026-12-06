@@ -37,7 +37,7 @@ mod node_opening;
 pub(crate) mod sqlite_group_menu_presentation;
 pub(crate) mod sqlite_panel_pins;
 
-pub use family_topics::stored_family_topic;
+pub use family_topics::{family_topic, stored_family_topic};
 
 use self::sqlite_panel_pins::{PinChange, StoredGroupInstance, StoredGroupMenuPin};
 

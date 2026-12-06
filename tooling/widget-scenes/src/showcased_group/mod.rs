@@ -1,9 +1,14 @@
+use std::iter::once;
+
 use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::Element;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
-    group_indicators::indicator_group_content::{GroupExpansions, IndicatorGroupContent},
-    group_menus::group_menu_view::MenuHandleBadge,
+    group_indicators::{
+        indicator_group_content::{GroupNode, IndicatorGroupContent},
+        panel_node::{BoxedNode, NodePlacement},
+    },
+    group_menus::{group_menu_state::GroupMenuState, group_menu_view::MenuHandleBadge},
     panel_menus::{
         agenda_menu::{
             caldav_group::CaldavGroup, location_group::LocationGroup,
@@ -42,6 +47,7 @@ use sottomano_menus::{
         window_menu_bar::WindowMenuBar,
     },
 };
+use sottomano_surfaces::hover_cards::CardHeader;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard},
@@ -214,6 +220,20 @@ impl ShowcasedGroup {
         }
     }
 
+    pub fn group_nodes<'view>(
+        &'view self,
+        config: &'view Config,
+        group_menus: &'view GroupMenuState,
+        clock: Clock,
+    ) -> Vec<BoxedNode<'view>> {
+        self.group_contents(config, clock)
+            .into_iter()
+            .map(|content| {
+                Box::new(GroupNode::new(content, config, group_menus)) as BoxedNode<'view>
+            })
+            .collect()
+    }
+
     pub fn group_contents<'view>(
         &'view self,
         config: &'view Config,
@@ -236,7 +256,7 @@ impl ShowcasedGroup {
     pub fn panel_groups<'view>(
         &'view self,
         config: &'view Config,
-        expansions: &GroupExpansions,
+        group_menus: &'view GroupMenuState,
         clock: Clock,
     ) -> Vec<Element<'view, ShowcaseInteraction>> {
         let position = self.position();
@@ -244,12 +264,9 @@ impl ShowcasedGroup {
             ShowcasedGroup::BottomPanel(session) => session.workspaces_and_windows(config, clock),
             ShowcasedGroup::WorkspaceSidebar(session) => session.sidebar_groups(config, clock),
             _ => self
-                .group_contents(config, clock)
+                .group_nodes(config, group_menus, clock)
                 .into_iter()
-                .map(|group| {
-                    let expansion_state = expansions.state_of(group.identity());
-                    group.panel_view(expansion_state, config, position, clock)
-                })
+                .map(|group| group.view(NodePlacement::OnPanel(position), clock))
                 .map(|element| element.map(ShowcaseInteraction::from))
                 .collect(),
         }
@@ -286,14 +303,27 @@ impl ShowcasedGroup {
         &self,
         target: &HoverTarget,
         config: &Config,
-        expansions: &GroupExpansions,
+        group_menus: &GroupMenuState,
         clock: Clock,
     ) -> Option<HoverCard> {
-        let indicator_card = self.group_contents(config, clock).iter().find_map(|group| {
-            group.hover_card(target, expansions.state_of(group.identity()), clock)
+        let indicator_card = target.node_key().and_then(|node_key| {
+            self.group_nodes(config, group_menus, clock)
+                .into_iter()
+                .flat_map(|group| {
+                    let rows = group.children(clock);
+                    once(group).chain(rows)
+                })
+                .find(|node| node.key() == node_key)?
+                .hover_card(clock)
         });
         if let Some(indicator_card) = indicator_card {
-            return Some(indicator_card);
+            return Some(match target {
+                HoverTarget::Node(_) => HoverCard {
+                    header: CardHeader::Unheaded,
+                    ..indicator_card
+                },
+                _ => indicator_card,
+            });
         }
         match self {
             ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session) => {

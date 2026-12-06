@@ -112,7 +112,7 @@ impl ShowcaseState {
     pub(super) fn track_open_menu(&mut self) {
         let open_menu = match self.hover_card.menu.target() {
             Some(HoverTarget::Node(NodeKey::Menu(topic))) => {
-                Some(self.group_menu(*topic).open_group_menu())
+                Some(self.group_menu(*topic).open_group_menu(self.clock))
             }
             _ => None,
         };

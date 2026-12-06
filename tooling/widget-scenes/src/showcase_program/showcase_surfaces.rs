@@ -53,8 +53,7 @@ impl ShowcaseState {
             &self.group_menus,
             &self.config,
             self.window_assets(),
-            self.appearance.tooltips,
-            move || self.group.group_contents(&self.config, self.clock),
+            move |clock| self.group.group_nodes(&self.config, &self.group_menus, clock),
         )
         .with_handle_badge(self.group.menu_handle_badge())
     }
@@ -75,7 +74,7 @@ impl ShowcaseState {
                 .collect(),
             GroupShown::OnPanel => self.window_top_menu_handles().unwrap_or_else(|| {
                 self.group
-                    .panel_groups(&self.config, &self.group_menus.expansions, self.clock)
+                    .panel_groups(&self.config, &self.group_menus, self.clock)
             }),
         }
     }
@@ -265,7 +264,7 @@ impl ShowcaseState {
         self.group.described_hover_card(
             target,
             &self.config,
-            &self.group_menus.expansions,
+            &self.group_menus,
             self.clock,
         )
     }

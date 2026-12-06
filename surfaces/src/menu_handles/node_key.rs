@@ -13,12 +13,13 @@ pub enum AppLauncherSubmenu {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NodeKey {
-    Panel,
     Menu(GroupMenuTopic),
     Group(IndicatorGroupIdentity),
     Row(IndicatorKey),
-    Card(IndicatorKey),
-    Section { card: IndicatorKey, title: String },
+    Source {
+        owner: Box<NodeKey>,
+        source: &'static str,
+    },
     DbusMenuItem(i32),
     LauncherSubmenu(AppLauncherSubmenu),
 }

@@ -223,7 +223,7 @@ impl DesktopShell {
         };
         let open_menu = self
             .open_group_menu()
-            .map(|topic| self.topic_group_menu(topic).open_group_menu());
+            .map(|topic| self.topic_group_menu(topic).open_group_menu(self.clock));
         let widget_toasts = match alert_rescan {
             AlertRescanNeed::Rescans => self.rescan_group_alerts(open_menu),
             AlertRescanNeed::Skips => {

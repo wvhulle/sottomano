@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use iced::{Point, Size, Vector, mouse::Button};
 use iced_test::instruction::{Mouse, Target};
-use sottomano_menus::group_menus::group_menu_state::{GroupMenuPin, PanelPin, PanelPinDuration};
+use sottomano_menus::group_menus::group_menu_state::{
+    GroupMenuPin, PanelPin, PanelPinDuration, family_topic,
+};
 use sottomano_surfaces::{
     hover_cards::HoverTarget, indicator_group_identity::IndicatorGroupIdentity,
     menu_handles::node_key::NodeKey,
@@ -139,6 +141,11 @@ impl<Watcher: FrameWatcher> ScriptedSession<Watcher> {
                 group: pinned_group,
             } if pinned_group == group => HoverTarget::PinnedOnPanel(Box::new(PanelPin {
                 menu: *menu,
+                entry: GroupMenuPin::Group(group.clone()),
+                duration: PanelPinDuration::Permanent,
+            })),
+            GroupShown::OnPanel => HoverTarget::PinnedOnPanel(Box::new(PanelPin {
+                menu: family_topic(group.family),
                 entry: GroupMenuPin::Group(group.clone()),
                 duration: PanelPinDuration::Permanent,
             })),

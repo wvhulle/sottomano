@@ -1,10 +1,10 @@
-use std::rc::Rc;
+use std::{iter::once, rc::Rc};
 
 use corredo::{
     engagement::Engagement,
     orientation::Axis,
     panel_button::panel_button,
-    popovers::NestedMenuOpenTrigger,
+    popovers::{MenuRow, MenuRowEmphasis, NestedMenuOpenTrigger, submenu_header_emphasis},
     transitions::{ExpansionState, expand_transition, reveal},
 };
 use iced::{
@@ -15,50 +15,177 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{HoverTarget, PanelPinOrigin, hoverable},
+    hover_cards::{
+        CardHeader, HoverTarget, PanelPinOrigin, PressAction,
+        hover_card_body::hover_card_source_delivery::HoverCard, hoverable,
+    },
     indicator_group_identity::IndicatorGroupIdentity,
     menu_handles::node_key::NodeKey,
     shell_theme::{
         engaged_looks::glyph_looks,
+        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
-use super::{GroupEvent, HandleScrollForwarding, IndicatorGroupContent};
-use crate::group_indicators::group_indicator::GroupIndicator;
+use super::{GroupEvent, HandleScrollForwarding, IndicatorGroupHeader};
+use crate::{
+    group_indicators::panel_node::{BoxedNode, Liveness, NodeAlerts, NodeOpening, NodePlacement},
+    group_menus::{
+        group_menu_state::{GroupMenuPin, GroupMenuState, family_topic},
+        menu_rows::group_menu_entries::{PinState, group_header},
+    },
+};
 
-impl<'view> IndicatorGroupContent<'view> {
-    #[must_use]
-    pub fn panel_view(
-        self,
-        expansion_state: ExpansionState,
-        config: &'view Config,
-        panel_position: Position,
-        clock: Clock,
-    ) -> Element<'view, GroupEvent> {
-        let group_rows = self.group_rows();
-        self.view_events(group_rows, expansion_state, config, panel_position, clock)
+fn row_nodes<'view>(children: Vec<BoxedNode<'view>>) -> impl Iterator<Item = BoxedNode<'view>> {
+    children
+        .into_iter()
+        .filter(|child| matches!(child.key(), NodeKey::Row(_)))
+}
+
+impl<'view> IndicatorGroupHeader<'view> {
+    fn panel_pin(&self, node_states: &GroupMenuState) -> PanelPinOrigin {
+        node_states.panel_pin(
+            family_topic(self.group_identity.family),
+            GroupMenuPin::Group(self.group_identity.clone()),
+        )
     }
 
     #[must_use]
-    pub fn view_events(
+    pub fn node_alerts(&self) -> NodeAlerts {
+        NodeAlerts {
+            severity: self.headline_indicator.alert_severity(),
+            ..NodeAlerts::default()
+        }
+    }
+
+    #[must_use]
+    pub fn node_hover_card(&self, node_states: &GroupMenuState, clock: Clock) -> Option<HoverCard> {
+        let header = match self.panel_pin(node_states) {
+            PanelPinOrigin::Pinned(pin) => CardHeader::Pinned {
+                group_title: self.group_title.clone(),
+                pin,
+            },
+            PanelPinOrigin::Unpinned => CardHeader::Unheaded,
+        };
+        self.headline_indicator.hover_card_with_gestures(
+            clock,
+            self.handle_actions(node_states.expansions.state_of(&self.group_identity)),
+            header,
+        )
+    }
+
+    pub(crate) fn handle_actions(&self, expansion_state: ExpansionState) -> Vec<PressAction> {
+        let face_actions = self.headline_indicator.press_actions();
+        let expansion_action = PressAction::from(&self.handle_toggle_gesture(expansion_state));
+        let scroll_action = match &self.scroll_forwarding {
+            HandleScrollForwarding::Forwarded(scroll_gesture) => {
+                Some(PressAction::from(scroll_gesture))
+            }
+            HandleScrollForwarding::NotForwarded => None,
+        };
+        let handle_actions: Vec<PressAction> = once(expansion_action)
+            .chain(scroll_action)
+            .filter(|handle_action| {
+                face_actions
+                    .iter()
+                    .all(|face_action| face_action.gesture != handle_action.gesture)
+            })
+            .collect();
+        face_actions.into_iter().chain(handle_actions).collect()
+    }
+
+    pub fn node_view(
         self,
-        group_rows: Vec<GroupIndicator<'view>>,
+        children: impl Fn() -> Vec<BoxedNode<'view>> + 'view,
+        config: &'view Config,
+        node_states: &GroupMenuState,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'view, GroupEvent> {
+        let panel_pin = self.panel_pin(node_states);
+        let expansion_state = node_states.expansions.state_of(&self.group_identity);
+        match placement {
+            NodePlacement::OnPanel(panel_position) => match panel_pin {
+                PanelPinOrigin::Pinned(_) => self.pinned_group_view(
+                    children,
+                    expansion_state,
+                    panel_pin,
+                    config,
+                    panel_position,
+                    clock,
+                ),
+                PanelPinOrigin::Unpinned => {
+                    let topic = family_topic(self.group_identity.family);
+                    Row::with_children(
+                        row_nodes(children())
+                            .filter(|row| match row.key() {
+                                NodeKey::Row(indicator_key) => {
+                                    row.liveness() == Liveness::Pinned
+                                        || node_states
+                                            .panel_pin(topic, GroupMenuPin::Item(indicator_key))
+                                            != PanelPinOrigin::Unpinned
+                                }
+                                NodeKey::Menu(_)
+                                | NodeKey::Group(_)
+                                | NodeKey::Source { .. }
+                                | NodeKey::DbusMenuItem(_)
+                                | NodeKey::LauncherSubmenu(_) => false,
+                            })
+                            .map(|row| row.view(placement, clock)),
+                    )
+                    .spacing(config.theme.spacing.item_gap)
+                    .into()
+                }
+            },
+            NodePlacement::InMenu(row_layout) => {
+                let emphasis =
+                    match node_states.opening(&NodeKey::Group(self.group_identity.clone())) {
+                        NodeOpening::Opened if row_nodes(children()).next().is_none() => {
+                            MenuRowEmphasis::Unavailable
+                        }
+                        NodeOpening::Opened => submenu_header_emphasis(
+                            node_states.presentation.layout,
+                            ExpansionState::Expanded,
+                        ),
+                        NodeOpening::Closed => MenuRowEmphasis::Plain,
+                    };
+                let pin_state = match panel_pin {
+                    PanelPinOrigin::Pinned(_) => PinState::Pinned,
+                    PanelPinOrigin::Unpinned => PinState::Unpinned,
+                };
+                MenuRow::new(group_header(
+                    &self.group_title,
+                    &self.headline_indicator,
+                    &self.group_identity,
+                    config,
+                    clock,
+                    emphasis,
+                    pin_state,
+                ))
+                .view(row_layout, menu_metrics(config))
+            }
+        }
+    }
+
+    pub fn pinned_group_view(
+        self,
+        children: impl Fn() -> Vec<BoxedNode<'view>> + 'view,
         expansion_state: ExpansionState,
+        panel_pin: PanelPinOrigin,
         config: &'view Config,
         panel_position: Position,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
-        if group_rows.is_empty() {
-            return self.nothing_listed_handle(config, panel_position);
+        if row_nodes(children()).next().is_none() {
+            return self.nothing_listed_handle(panel_pin, config, panel_position);
         }
         let toggle = GroupEvent::Interaction(self.handle_toggle_gesture(expansion_state).handler);
-        let IndicatorGroupContent {
+        let IndicatorGroupHeader {
             group_identity,
             headline_indicator,
             scroll_forwarding,
-            panel_pin,
             ..
         } = self;
         let handle_target = handle_hover_target(panel_pin, &group_identity);
@@ -91,27 +218,27 @@ impl<'view> IndicatorGroupContent<'view> {
                     revealed_content(
                         config,
                         reveal,
-                        indicators_row(
-                            config,
-                            &group_identity,
-                            group_rows.iter(),
-                            clock,
-                            panel_position,
-                        ),
+                        Row::with_children(row_nodes(children()).map(|row| {
+                            row.view(NodePlacement::OnPanel(panel_position), clock)
+                        }))
+                        .spacing(config.theme.spacing.item_gap)
+                        .align_y(Alignment::Center)
+                        .into(),
                     )
                 }))
                 .into()
         })
     }
+
     fn nothing_listed_handle(
         self,
+        panel_pin: PanelPinOrigin,
         config: &'view Config,
         panel_position: Position,
     ) -> Element<'view, GroupEvent> {
-        let IndicatorGroupContent {
+        let IndicatorGroupHeader {
             group_identity,
             headline_indicator,
-            panel_pin,
             ..
         } = self;
         let dimmed_headline = headline_indicator.with_status_look(StatusLook {
@@ -155,26 +282,6 @@ fn handle_hover_target(
         PanelPinOrigin::Pinned(panel_pin) => HoverTarget::PinnedOnPanel(panel_pin),
         PanelPinOrigin::Unpinned => HoverTarget::Node(NodeKey::Group(group_identity.clone())),
     }
-}
-
-fn indicators_row<'rows, 'view: 'rows>(
-    config: &Config,
-    group_identity: &IndicatorGroupIdentity,
-    rows: impl IntoIterator<Item = &'rows GroupIndicator<'view>>,
-    clock: Clock,
-    panel_position: Position,
-) -> Element<'view, GroupEvent> {
-    Row::with_children(rows.into_iter().map(|indicator| {
-        indicator.view(
-            config,
-            clock,
-            HoverTarget::Node(NodeKey::Row(indicator.indicator_key(group_identity))),
-            panel_position,
-        )
-    }))
-    .spacing(config.theme.spacing.item_gap)
-    .align_y(Alignment::Center)
-    .into()
 }
 
 fn revealed_content<'view, Message: 'view>(

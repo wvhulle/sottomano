@@ -11,14 +11,14 @@ use corredo::{
 };
 use iced::{
     Alignment, Element, Subscription,
-    widget::{Space, row},
+    widget::row,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
-        Gesture, HoverTarget, MouseGesture, PopupMessage, PressAction,
+        CardHeader, Gesture, HoverTarget, MouseGesture, PopupMessage, PressAction,
         hover_card_body::hover_card_source_delivery::HoverCard,
         hover_card_content::HoverCardContent, hoverable,
     },
@@ -34,10 +34,9 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::{GroupEvent, GroupNode, IndicatorGroupContent},
+        indicator_group_content::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
-        panel_node::{NodeAlerts, NodeKey, NodePlacement, PanelNode, row_node::RowNode},
+        panel_node::{BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
     },
     group_menus::group_menu_state::{
         GroupMenuMessage, GroupMenuState, GroupMenuTopic, OpenGroupMenu, PanelItems,
@@ -49,7 +48,7 @@ const BADGE_SCALE: f32 = 0.6;
 
 mod group_menu_cascade;
 
-type GroupsBuilder<'model> = Box<dyn Fn() -> Vec<IndicatorGroupContent<'model>> + 'model>;
+type GroupsBuilder<'model> = Box<dyn Fn(Clock) -> Vec<BoxedNode<'model>> + 'model>;
 type HandleAlerts<'model> = Box<dyn Fn(Clock) -> NodeAlerts + 'model>;
 type HandleSources<'model> = Box<dyn Fn() -> Subscription<PanelMenusMessage> + 'model>;
 type EntriesBuilder<'model> =
@@ -65,7 +64,6 @@ pub struct TopicMenuNode<'model> {
     group_menus: &'model GroupMenuState,
     config: &'model Config,
     assets: WindowAssets<'model>,
-    card_appearance: LayerAppearance,
     groups: GroupsBuilder<'model>,
     handle_badge: MenuHandleBadge,
     handle_alerts: HandleAlerts<'model>,
@@ -118,15 +116,13 @@ impl<'model> TopicMenuNode<'model> {
         group_menus: &'model GroupMenuState,
         config: &'model Config,
         assets: WindowAssets<'model>,
-        card_appearance: LayerAppearance,
-        groups: impl Fn() -> Vec<IndicatorGroupContent<'model>> + 'model,
+        groups: impl Fn(Clock) -> Vec<BoxedNode<'model>> + 'model,
     ) -> Self {
         Self {
             topic,
             group_menus,
             config,
             assets,
-            card_appearance,
             groups: Box::new(groups),
             handle_badge: MenuHandleBadge::Unbadged,
             handle_alerts: Box::new(|_| NodeAlerts::default()),
@@ -192,58 +188,21 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     #[must_use]
-    pub fn open_group_menu(&self) -> OpenGroupMenu {
+    pub fn open_group_menu(&self, clock: Clock) -> OpenGroupMenu {
         OpenGroupMenu {
             topic: self.topic,
             families: self
-                .group_nodes()
+                .children(clock)
                 .iter()
-                .map(|group| group.identity().family)
-                .collect(),
-        }
-    }
-
-    pub fn with_hovered_indicator<Read>(
-        &self,
-        target: &HoverTarget,
-        read: impl FnOnce(&GroupIndicator<'model>) -> Read,
-    ) -> Option<Read> {
-        self.group_nodes()
-            .into_iter()
-            .find(|group| match target.headline_group() {
-                Some(group_identity) => group.identity() == group_identity,
-                None => target
-                    .indicator_key()
-                    .is_some_and(|indicator_key| indicator_key.group == *group.identity()),
-            })?
-            .with_hovered_indicator(target, read)
-    }
-
-    #[must_use]
-    pub fn hovered_row(&self, target: &HoverTarget) -> Option<RowNode<'model>> {
-        self.group_nodes()
-            .iter()
-            .find_map(|group| group.hovered_row(target))
-    }
-
-    #[must_use]
-    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<HoverCard> {
-        self.group_nodes()
-            .iter()
-            .find_map(|group| group.hover_card(target, clock))
-    }
-
-    #[must_use]
-    pub fn pinned_groups(&self) -> Vec<GroupNode<'model>> {
-        match self.group_menus.panel_items_in(self.topic) {
-            PanelItems::Present => self
-                .group_nodes()
-                .into_iter()
-                .filter(|group| {
-                    self.group_menus.panel_items_of(group.identity()) == PanelItems::Present
+                .filter_map(|group| match group.key() {
+                    NodeKey::Group(group_identity) => Some(group_identity.family),
+                    NodeKey::Menu(_)
+                    | NodeKey::Row(_)
+                    | NodeKey::Source { .. }
+                    | NodeKey::DbusMenuItem(_)
+                    | NodeKey::LauncherSubmenu(_) => None,
                 })
                 .collect(),
-            PanelItems::Absent => Vec::new(),
         }
     }
 
@@ -319,42 +278,40 @@ impl<'model> TopicMenuNode<'model> {
         panel_position: Position,
         clock: Clock,
     ) -> Vec<Element<'model, GroupEvent>> {
-        let pinned_groups = self.pinned_groups();
-        let pinned_views = pinned_groups
-            .into_iter()
-            .map(|group| group.view(NodePlacement::OnPanel(panel_position), clock));
+        let pinned_views: Vec<Element<'model, GroupEvent>> =
+            match self.group_menus.panel_items_in(self.topic) {
+                PanelItems::Present => self
+                    .children(clock)
+                    .into_iter()
+                    .filter(|group| match group.key() {
+                        NodeKey::Group(group_identity) => {
+                            self.group_menus.panel_items_of(&group_identity) == PanelItems::Present
+                        }
+                        NodeKey::Menu(_)
+                        | NodeKey::Row(_)
+                        | NodeKey::Source { .. }
+                        | NodeKey::DbusMenuItem(_)
+                        | NodeKey::LauncherSubmenu(_) => false,
+                    })
+                    .map(|group| group.view(NodePlacement::OnPanel(panel_position), clock))
+                    .collect(),
+                PanelItems::Absent => Vec::new(),
+            };
         let handle = self.handle_view(panel_position, clock);
         once(handle).chain(pinned_views).collect()
     }
 }
 
-impl<'model> TopicMenuNode<'model> {
-    #[must_use]
-    pub fn group_nodes(&self) -> Vec<GroupNode<'model>> {
-        (self.groups)()
-            .into_iter()
-            .map(|content| {
-                GroupNode::new(
-                    content,
-                    self.topic,
-                    self.config,
-                    self.group_menus,
-                    self.assets,
-                    self.card_appearance,
-                )
-            })
-            .collect()
-    }
-}
-
 impl<'model> PanelNode<'model> for TopicMenuNode<'model> {
-    type Child = GroupNode<'model>;
-
     fn key(&self) -> NodeKey {
         NodeKey::Menu(self.topic)
     }
 
-    fn sources(&self, _clock: Clock) -> Subscription<PanelMenusMessage> {
+    fn liveness(&self) -> Liveness {
+        self.group_menus.liveness(&self.key())
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
         (self.handle_sources)()
     }
 
@@ -362,11 +319,24 @@ impl<'model> PanelNode<'model> for TopicMenuNode<'model> {
         (self.handle_alerts)(clock)
     }
 
-    fn children(&self, _clock: Clock) -> Vec<GroupNode<'model>> {
-        self.group_nodes()
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        (self.groups)(clock)
     }
 
-    fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        HoverCard::new(
+            Vec::new(),
+            self.handle_press_actions(),
+            self.alerts(clock).lines,
+            CardHeader::Unheaded,
+        )
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
         match placement {
             NodePlacement::OnPanel(panel_position) => self.handle_view(panel_position, clock),
             NodePlacement::InMenu(row_layout) => {
@@ -377,7 +347,6 @@ impl<'model> PanelNode<'model> for TopicMenuNode<'model> {
                 )))
                 .view(row_layout, menu_metrics(self.config))
             }
-            NodePlacement::Card => Space::new().into(),
         }
     }
 }

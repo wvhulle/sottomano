@@ -1,11 +1,13 @@
 use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
 
+use corredo::transitions::ExpansionState;
+
 use super::{
-    GroupMenuState, GroupMenuTopic, HoveredNode, PanelItems, ShownMenu,
-    family_topics::stored_family_topic,
+    GroupMenuPin, GroupMenuState, GroupMenuTopic, HoveredNode, PanelItems, ShownMenu,
+    family_topics::stored_family_topic, stored_menu_pin,
 };
 use crate::{
-    group_indicators::panel_node::{NodeKey, NodeOpening},
+    group_indicators::panel_node::{Liveness, NodeKey, NodeOpening},
     group_menus::group_menu_state::sqlite_panel_pins::{StoredGroupInstance, StoredGroupMenuPin},
 };
 
@@ -67,18 +69,15 @@ impl GroupMenuState {
         }
         let ShownMenu::Open(shown_topic) = self.shown_menu else {
             return match node {
-                NodeKey::Panel => NodeOpening::Opened,
                 NodeKey::Menu(_)
                 | NodeKey::Group(_)
                 | NodeKey::Row(_)
-                | NodeKey::Card(_)
-                | NodeKey::Section { .. }
+                | NodeKey::Source { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => NodeOpening::Closed,
             };
         };
         match node {
-            NodeKey::Panel => NodeOpening::Opened,
             NodeKey::Menu(topic) if *topic == shown_topic => NodeOpening::Opened,
             NodeKey::Group(_) | NodeKey::DbusMenuItem(_) | NodeKey::LauncherSubmenu(_)
                 if self.inspection.open_nodes(shown_topic).contains(node) =>
@@ -93,10 +92,51 @@ impl GroupMenuState {
             NodeKey::Menu(_)
             | NodeKey::Group(_)
             | NodeKey::Row(_)
-            | NodeKey::Card(_)
-            | NodeKey::Section { .. }
+            | NodeKey::Source { .. }
             | NodeKey::DbusMenuItem(_)
             | NodeKey::LauncherSubmenu(_) => NodeOpening::Closed,
+        }
+    }
+
+    #[must_use]
+    pub fn liveness(&self, node: &NodeKey) -> Liveness {
+        if self.opening(node) == NodeOpening::Opened {
+            return Liveness::Open;
+        }
+        match node {
+            NodeKey::Menu(topic) => match self.panel_items_in(*topic) {
+                PanelItems::Present => Liveness::LeadsToLive,
+                PanelItems::Absent => Liveness::Closed,
+            },
+            NodeKey::Group(group) => {
+                if self.expansions.state_of(group) == ExpansionState::Expanded {
+                    Liveness::Open
+                } else if self
+                    .pinned
+                    .contains(&stored_menu_pin(GroupMenuPin::Group(group.clone())))
+                {
+                    Liveness::Pinned
+                } else if self.panel_items_of(group) == PanelItems::Present
+                    || self.hovered_headline(group) == NodeOpening::Opened
+                {
+                    Liveness::LeadsToLive
+                } else {
+                    Liveness::Closed
+                }
+            }
+            NodeKey::Row(indicator) => {
+                if self
+                    .pinned
+                    .contains(&stored_menu_pin(GroupMenuPin::Item(indicator.clone())))
+                {
+                    Liveness::Pinned
+                } else {
+                    Liveness::Closed
+                }
+            }
+            NodeKey::Source { .. } | NodeKey::DbusMenuItem(_) | NodeKey::LauncherSubmenu(_) => {
+                Liveness::Closed
+            }
         }
     }
 }

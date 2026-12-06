@@ -1,42 +1,36 @@
 use iced::Subscription;
 use sottomano_menus::{
-    group_indicators::indicator_group_content::{GroupEvent, IndicatorGroupContent},
-    group_menus::{
-        group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode,
-        panel_root_node::PanelRootNode,
+    group_indicators::{
+        indicator_group_content::{GroupEvent, GroupNode, IndicatorGroupContent},
+        panel_node::BoxedNode,
     },
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
     panel_menus::{
         agenda_menu::notification_group::pending_notifications_indicator::NotificationStatus,
         menu_routing::PanelMenusMessage,
     },
 };
-use sottomano_surfaces::hover_cards::{
-    CardHeader,
-    hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::{
+        CardHeader,
+        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    },
 };
 
-use crate::{desktop_panels::composed_menu_topics, desktop_shell::DesktopShell};
+use crate::desktop_shell::DesktopShell;
 
 impl DesktopShell {
-    pub(crate) fn panel_root_node(&self) -> PanelRootNode<'_> {
-        PanelRootNode::new(move || {
-            composed_menu_topics()
-                .map(|topic| self.topic_group_menu(topic))
-                .collect()
-        })
-    }
-
     pub(crate) fn topic_group_menu_of<'shell>(
         &'shell self,
         topic: GroupMenuTopic,
-        groups: impl Fn() -> Vec<IndicatorGroupContent<'shell>> + 'shell,
+        groups: impl Fn(Clock) -> Vec<BoxedNode<'shell>> + 'shell,
     ) -> TopicMenuNode<'shell> {
         TopicMenuNode::new(
             topic,
             &self.panel_contents.group_menus,
             &self.config,
             self.window_assets(),
-            self.menu_appearance().side_cards,
             groups,
         )
     }
@@ -44,7 +38,7 @@ impl DesktopShell {
     pub(crate) fn topic_group_menu(&self, topic: GroupMenuTopic) -> TopicMenuNode<'_> {
         let groups = &self.panel_contents;
         let menu_node = self
-            .topic_group_menu_of(topic, move || self.topic_group_contents(topic))
+            .topic_group_menu_of(topic, move |clock| self.topic_group_nodes(topic, clock))
             .with_handle_alerts(move |clock| self.handle_alerts(topic, clock))
             .with_handle_sources(move || self.handle_sources(topic));
         let config = &self.config;
@@ -100,7 +94,20 @@ impl DesktopShell {
         }
     }
 
-    fn topic_group_contents(&self, topic: GroupMenuTopic) -> Vec<IndicatorGroupContent<'_>> {
+    fn topic_group_nodes(&self, topic: GroupMenuTopic, clock: Clock) -> Vec<BoxedNode<'_>> {
+        let config = &self.config;
+        let group_menus = &self.panel_contents.group_menus;
+        self.topic_group_contents(topic, clock)
+            .into_iter()
+            .map(|content| Box::new(GroupNode::new(content, config, group_menus)) as BoxedNode<'_>)
+            .collect()
+    }
+
+    fn topic_group_contents(
+        &self,
+        topic: GroupMenuTopic,
+        clock: Clock,
+    ) -> Vec<IndicatorGroupContent<'_>> {
         let config = &self.config;
         let groups = &self.panel_contents;
         let menus = &groups.panel_menus;
@@ -109,39 +116,39 @@ impl DesktopShell {
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower => Vec::new(),
-            GroupMenuTopic::Hardware => menus.hardware.group_contents(config, self.clock),
+            GroupMenuTopic::Hardware => menus.hardware.group_contents(config, clock),
             GroupMenuTopic::Storage => menus.storage.group_contents(config),
             GroupMenuTopic::Network => menus
                 .network
-                .group_contents(&menus.gaming.gamepad_group, self.clock),
+                .group_contents(&menus.gaming.gamepad_group, clock),
             GroupMenuTopic::Agenda => menus.agenda.group_contents(
                 config,
                 self.notification_status(),
                 self.notifications.settings.alert_sound,
-                self.clock,
+                clock,
             ),
             GroupMenuTopic::Media => {
                 menus
                     .media
-                    .group_contents(config, &self.desktop_entries, self.clock)
+                    .group_contents(config, &self.desktop_entries, clock)
             }
             GroupMenuTopic::Gaming => {
                 menus
                     .gaming
-                    .group_contents(config, &self.icon_catalog, self.clock)
+                    .group_contents(config, &self.icon_catalog, clock)
             }
             GroupMenuTopic::Display => {
                 menus
                     .display
-                    .group_contents(config, &self.outputs, self.clock)
+                    .group_contents(config, &self.outputs, clock)
             }
             GroupMenuTopic::Virtualization => menus.virtualization.group_contents(config),
-            GroupMenuTopic::Services => menus.services.group_contents(config, self.clock),
+            GroupMenuTopic::Services => menus.services.group_contents(config, clock),
             GroupMenuTopic::Session => menus.session.group_contents(
                 config,
                 &self.icon_catalog,
                 move |owner| self.window_placement.window_owned_by(owner).is_some(),
-                self.clock,
+                clock,
             ),
             GroupMenuTopic::Settings => menus
                 .settings

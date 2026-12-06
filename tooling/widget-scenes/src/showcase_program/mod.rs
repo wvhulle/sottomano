@@ -186,6 +186,17 @@ impl ShowcaseState {
                 entry: GroupMenuPin::Group(group.clone()),
             });
         }
+        if scene.shown == GroupShown::OnPanel {
+            group
+                .group_contents(config, clock)
+                .iter()
+                .map(|content| content.identity().clone())
+                .for_each(|group_identity| {
+                    let _unsaved_pin = group_menus.update(GroupMenuMessage::TogglePin {
+                        entry: GroupMenuPin::Group(group_identity),
+                    });
+                });
+        }
         let state = ShowcaseState {
             scene,
             config: config.clone(),

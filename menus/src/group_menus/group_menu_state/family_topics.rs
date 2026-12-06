@@ -1,3 +1,5 @@
+use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
+
 use super::GroupMenuTopic;
 
 #[must_use]
@@ -46,4 +48,10 @@ pub fn stored_family_topic(stored_family: &str) -> Option<GroupMenuTopic> {
         "window_menu_bar_switch" => Some(GroupMenuTopic::WindowMenuBar),
         _ => None,
     }
+}
+
+#[must_use]
+pub fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
+    stored_family_topic(<&'static str>::from(family))
+        .expect("every indicator group family is listed under a menu topic")
 }

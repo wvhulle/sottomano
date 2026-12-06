@@ -65,15 +65,28 @@ impl From<NodeKey> for HoverTarget {
 
 impl HoverTarget {
     #[must_use]
+    pub fn node_key(&self) -> Option<NodeKey> {
+        match self {
+            HoverTarget::Node(node) => Some(node.clone()),
+            HoverTarget::PinnedOnPanel(panel_pin) => Some(match &panel_pin.entry {
+                GroupMenuPin::Item(indicator_key) => NodeKey::Row(indicator_key.clone()),
+                GroupMenuPin::Group(group_identity) => NodeKey::Group(group_identity.clone()),
+            }),
+            HoverTarget::Window(_)
+            | HoverTarget::Workspace(_)
+            | HoverTarget::WorkspaceOrder
+            | HoverTarget::WorkspaceFolding => None,
+        }
+    }
+
+    #[must_use]
     pub fn indicator_key(&self) -> Option<&IndicatorKey> {
         match self {
             HoverTarget::Node(node) => match node {
                 NodeKey::Row(indicator_key) => Some(indicator_key),
-                NodeKey::Panel
-                | NodeKey::Menu(_)
+                NodeKey::Menu(_)
                 | NodeKey::Group(_)
-                | NodeKey::Card(_)
-                | NodeKey::Section { .. }
+                | NodeKey::Source { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             },
@@ -93,11 +106,9 @@ impl HoverTarget {
         match self {
             HoverTarget::Node(node) => match node {
                 NodeKey::Group(group_identity) => Some(group_identity),
-                NodeKey::Panel
-                | NodeKey::Menu(_)
+                NodeKey::Menu(_)
                 | NodeKey::Row(_)
-                | NodeKey::Card(_)
-                | NodeKey::Section { .. }
+                | NodeKey::Source { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             },

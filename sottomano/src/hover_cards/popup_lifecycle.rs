@@ -304,8 +304,9 @@ impl DesktopShell {
     pub fn refresh_hovered_indicator(&mut self) -> Task<Message> {
         match self
             .hovered_indicator_target()
-            .and_then(|target| self.hovered_indicator_refresh(&target))
-            .unwrap_or(IndicatorRefresh::Unrefreshable)
+            .map_or(IndicatorRefresh::Unrefreshable, |target| {
+                self.hovered_indicator_refresh(&target)
+            })
         {
             IndicatorRefresh::Refreshes(refresh) => self.dispatch_message(Message::from(refresh)),
             IndicatorRefresh::Unrefreshable => Task::none(),

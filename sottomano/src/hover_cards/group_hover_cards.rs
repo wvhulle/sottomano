@@ -4,37 +4,36 @@ use sottomano_surfaces::{
         CardHeader, HoverTarget, PressAction,
         hover_card_body::hover_card_source_delivery::HoverCard,
     },
-    menu_handles::node_key::NodeKey,
     window_list::{OutputWindows, WindowTarget},
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
 };
 
-use crate::{
-    desktop_panels::{PanelZoneEntry, all_panel_entries},
-    desktop_shell::DesktopShell,
-};
+use crate::desktop_shell::DesktopShell;
 
 impl DesktopShell {
     fn indicator_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
-        all_panel_entries().find_map(|entry| match entry {
-            PanelZoneEntry::Menu(topic) => {
-                self.topic_group_menu(topic).hover_card(target, self.clock)
-            }
-            PanelZoneEntry::InlineWorkspaces | PanelZoneEntry::OutputWindows => None,
+        let hover_card = self
+            .panel_node_with(&target.node_key()?)?
+            .hover_card(self.clock)?;
+        Some(match target {
+            HoverTarget::Node(_) => HoverCard {
+                header: CardHeader::Unheaded,
+                ..hover_card
+            },
+            HoverTarget::PinnedOnPanel(_)
+            | HoverTarget::Window(_)
+            | HoverTarget::Workspace(_)
+            | HoverTarget::WorkspaceOrder
+            | HoverTarget::WorkspaceFolding => hover_card,
         })
     }
 
     #[must_use]
-    pub(crate) fn hovered_indicator_refresh(
-        &self,
-        target: &HoverTarget,
-    ) -> Option<IndicatorRefresh> {
-        all_panel_entries().find_map(|entry| match entry {
-            PanelZoneEntry::Menu(topic) => self
-                .topic_group_menu(topic)
-                .with_hovered_indicator(target, |indicator| indicator.refresh.clone()),
-            PanelZoneEntry::InlineWorkspaces | PanelZoneEntry::OutputWindows => None,
-        })
+    pub(crate) fn hovered_indicator_refresh(&self, target: &HoverTarget) -> IndicatorRefresh {
+        target
+            .node_key()
+            .and_then(|node_key| self.panel_node_with(&node_key))
+            .map_or(IndicatorRefresh::Unrefreshable, |node| node.refresh())
     }
 
     #[must_use]
@@ -108,12 +107,6 @@ impl DesktopShell {
                     .empty_workspace_folding
                     .press_actions(),
                 Vec::new(),
-                CardHeader::Unheaded,
-            ),
-            HoverTarget::Node(NodeKey::Menu(topic)) => HoverCard::new(
-                Vec::new(),
-                self.topic_group_menu(*topic).handle_press_actions(),
-                self.handle_alerts(*topic, self.clock).lines,
                 CardHeader::Unheaded,
             ),
             HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => None,
