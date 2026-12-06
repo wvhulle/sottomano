@@ -8,15 +8,15 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::weather::open_meteo_pollen::{Allergen, AllergenConcentration};
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, SeverityLimits};
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::{WeatherGroup, WeatherSource, refresh_online};
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
 
@@ -75,22 +75,19 @@ pub fn allergen_indicator(concentration: &AllergenConcentration) -> GroupIndicat
     }
     .into();
     let thresholds = ConcentrationThresholds::recommended_for(concentration.allergen);
-    let state = if concentration.grains_per_cubic_metre >= thresholds.high {
-        StatusLook {
-            severity: Severity::Critical,
-            ..StatusLook::default()
-        }
-    } else if concentration.grains_per_cubic_metre >= thresholds.moderate {
-        StatusLook {
-            severity: Severity::Warning,
-            ..StatusLook::default()
-        }
-    } else {
-        StatusLook::default()
+    let limits = SeverityLimits {
+        warning: thresholds.moderate,
+        critical: thresholds.high,
     };
     let fill = allergen_gauge_fill(concentration);
     GroupIndicator::glyph_only(concentration.allergen.name(), glyph)
-        .with_status_look(state)
+        .with_alert(IndicatorAlert::crossing(
+            concentration.allergen.name(),
+            Crossing::AtOrAbove,
+            &concentration.grains_per_cubic_metre,
+            &limits,
+            |grains| format!("{grains:.0} grains/m³"),
+        ))
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Unlabeled,
             gauge: ReadoutGauge::Gauged { fill, live: fill },
@@ -107,31 +104,17 @@ fn allergen_gauge_fill(concentration: &AllergenConcentration) -> Ratio {
 }
 
 pub fn allergen_hover_card(concentration: &AllergenConcentration) -> Vec<Section> {
-    let thresholds = ConcentrationThresholds::recommended_for(concentration.allergen);
-    vec![
-        Section::new(
-            "Now",
-            dictionary_table([LabeledValue::new(
-                concentration.allergen.name(),
-                Quantity::measured(
-                    concentration.grains_per_cubic_metre,
-                    DisplayUnit::GrainsPerCubicMeter,
-                    1,
-                ),
-            )]),
-        ),
-        Section::new(
-            "Thresholds",
-            dictionary_table([
-                LabeledValue::new("Moderate from", pollen_threshold(thresholds.moderate)),
-                LabeledValue::new("High from", pollen_threshold(thresholds.high)),
-            ]),
-        ),
-    ]
-}
-
-fn pollen_threshold(grains_per_cubic_metre: f64) -> Quantity {
-    Quantity::measured(grains_per_cubic_metre, DisplayUnit::GrainsPerCubicMeter, 0)
+    vec![Section::new(
+        "Now",
+        dictionary_table([LabeledValue::new(
+            concentration.allergen.name(),
+            Quantity::measured(
+                concentration.grains_per_cubic_metre,
+                DisplayUnit::GrainsPerCubicMeter,
+                1,
+            ),
+        )]),
+    )]
 }
 
 pub(crate) const POLLEN_FALLBACK_GLYPH: IconGlyph =

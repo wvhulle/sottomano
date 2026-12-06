@@ -27,14 +27,6 @@ impl BreakLog<'_> {
                     "Idle pause becomes a break after",
                     ValueCell::duration(config.idle_after),
                 ),
-                LabeledValue::new(
-                    "Warning after active for",
-                    ValueCell::duration(config.session_warning),
-                ),
-                LabeledValue::new(
-                    "Critical after active for",
-                    ValueCell::duration(config.session_critical),
-                ),
                 LabeledValue::new("Snooze lasts", ValueCell::duration(config.warning_snooze)),
             ]),
         )

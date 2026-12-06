@@ -6,16 +6,20 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionTitle, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    localized_text::localized_quantities::{DisplayUnit, Quantity},
+    localized_text::localized_quantities::Quantity,
 };
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, LAST_DAY, LAST_HOUR,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, SeverityLimits},
+};
 
 use super::SessionFocusGroup;
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
+    indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
 
@@ -29,20 +33,17 @@ impl ContextSwitchRate<'_> {
             .switches_within(LAST_HOUR.ending_at(now), now)
     }
 
-    fn severity(&self, now: DateTime<Utc>) -> Severity {
+    fn switch_limits(&self) -> SeverityLimits<usize> {
         let config = self.accounting.config;
-        let critical = usize::try_from(config.switches_per_hour_critical)
-            .expect("usize holds a u32 on supported targets");
-        let warning = usize::try_from(config.switches_per_hour_warning)
-            .expect("usize holds a u32 on supported targets");
-        match self.per_hour(now) {
-            rate if rate > critical => Severity::Critical,
-            rate if rate > warning => Severity::Warning,
-            _ => Severity::Normal,
+        SeverityLimits {
+            warning: usize::try_from(config.switches_per_hour_warning)
+                .expect("usize holds a u32 on supported targets"),
+            critical: usize::try_from(config.switches_per_hour_critical)
+                .expect("usize holds a u32 on supported targets"),
         }
     }
 
-    pub fn sections(&self, now: DateTime<Utc>) -> [Section; 2] {
+    pub fn sections(&self, now: DateTime<Utc>) -> [Section; 1] {
         let last_day = LAST_DAY.ending_at(now);
         let switches_last_day = self.accounting.switches_within(last_day, now);
         let active_last_day = self.accounting.screen_spent(last_day, now);
@@ -65,7 +66,9 @@ impl ContextSwitchRate<'_> {
                             "Switches in the last hour",
                             Quantity::count(self.per_hour(now)),
                         )
-                        .level(self.severity(now)),
+                        .level(
+                            Crossing::Above.severity(&self.per_hour(now), &self.switch_limits()),
+                        ),
                     ),
                     Some(LabeledValue::new(
                         "Switches in the last 24 hours",
@@ -85,28 +88,7 @@ impl ContextSwitchRate<'_> {
                 .flatten(),
             ),
         );
-        let thresholds = Section::new(
-            "Switch alerts",
-            dictionary_table([
-                LabeledValue::new(
-                    "Warning above per hour",
-                    Quantity::measured(
-                        f64::from(self.accounting.config.switches_per_hour_warning),
-                        DisplayUnit::PerHour,
-                        0,
-                    ),
-                ),
-                LabeledValue::new(
-                    "Critical above per hour",
-                    Quantity::measured(
-                        f64::from(self.accounting.config.switches_per_hour_critical),
-                        DisplayUnit::PerHour,
-                        0,
-                    ),
-                ),
-            ]),
-        );
-        [samples, thresholds]
+        [samples]
     }
 }
 
@@ -116,7 +98,13 @@ impl<'view> ContextSwitchRate<'view> {
             "Context switches",
             Phosphor::Shuffle(Weight::Regular).into(),
         )
-        .with_severity(self.severity(clock.utc()))
+        .with_alert(IndicatorAlert::crossing(
+            "Context switches",
+            Crossing::Above,
+            &self.per_hour(clock.utc()),
+            &self.switch_limits(),
+            |rate| format!("{rate} switches per hour"),
+        ))
         .with_readout(IndicatorReadout {
             label: ReadoutLabel::Labeled(format!("{}/h", self.per_hour(clock.utc()))),
             gauge: ReadoutGauge::Ungauged,

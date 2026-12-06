@@ -17,7 +17,10 @@ use sottomano_surfaces::{
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, FocusUnit, Interval, ScreenRun, UnitTotal,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, Severity, SeverityLimits},
+};
 
 use super::SessionFocusGroup;
 use crate::{
@@ -50,15 +53,18 @@ impl FocusSession<'_> {
             .map(|ScreenRun { since }| now - since)
     }
 
+    fn session_limits(&self) -> SeverityLimits<TimeDelta> {
+        SeverityLimits {
+            warning: self.accounting.config.session_warning,
+            critical: self.accounting.config.session_critical,
+        }
+    }
+
     pub(super) fn severity(&self, now: DateTime<Utc>) -> Severity {
-        let config = self.accounting.config;
-        let critical = config.session_critical;
-        let warning = config.session_warning;
         match self.run_length(now) {
             _ if self.snoozed_until(now).is_some() => Severity::Normal,
-            Some(run) if run >= critical => Severity::Critical,
-            Some(run) if run >= warning => Severity::Warning,
-            _ => Severity::Normal,
+            Some(run) => Crossing::AtOrAbove.severity(&run, &self.session_limits()),
+            None => Severity::Normal,
         }
     }
 
@@ -117,17 +123,10 @@ impl FocusSession<'_> {
                  silences the alert for the time shown."
                     .to_owned(),
             ),
-            dictionary_table([
-                LabeledValue::new(
-                    "Warning after active for",
-                    ValueCell::duration(config.session_warning),
-                ),
-                LabeledValue::new(
-                    "Critical after active for",
-                    ValueCell::duration(config.session_critical),
-                ),
-                LabeledValue::new("Snooze lasts", ValueCell::duration(config.warning_snooze)),
-            ]),
+            dictionary_table([LabeledValue::new(
+                "Snooze lasts",
+                ValueCell::duration(config.warning_snooze),
+            )]),
         )
     }
 
@@ -202,6 +201,9 @@ impl<'view> FocusSession<'view> {
     pub fn alert(&self, clock: Clock, locale: Locale) -> IndicatorAlert {
         let severity = self.severity(clock.utc());
         IndicatorAlert::of_severity(FOCUS_SESSION_NAME, severity)
+            .limited_by(Crossing::AtOrAbove, &self.session_limits(), |run| {
+                format!("active for {}", duration_text(*run, locale))
+            })
             .with_state_toast(self.long_session_toast(severity, clock.utc(), locale))
             .with_action_buttons(break_action_buttons())
     }
