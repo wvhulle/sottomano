@@ -25,14 +25,14 @@ use sottomano_system_readings::{
 
 use super::{
     WindowListInteraction, capped_window_title,
-    slot_extras::{Extras, TilePress, WindowSound, audible_pid, entry_tile_press},
+    slot_extras::{Extras, WindowSound, audio_gestures, slot_click_gesture},
     workspace_row_view::dragged,
 };
 use crate::{
     desktop_panels::{
         panel_screen_edge::panel_edge,
         panel_slot::PanelSlot,
-        panel_slot_drag::{PanelSlotContext, SlotClick, SlotPress},
+        panel_slot_drag::{PanelSlotContext, SlotPress},
         pointer_drag::DraggedPanelSlot,
     },
     glyph_icons::{
@@ -120,14 +120,6 @@ impl WindowSlot<'_> {
         }
     }
 
-    fn tile_press(&self) -> TilePress {
-        entry_tile_press(self.window_entry)
-    }
-
-    fn audio_pid(&self) -> Option<i32> {
-        audible_pid(self.window_entry, &self.extras)
-    }
-
     pub(super) fn view<'view>(
         &self,
         icons: WindowAssets<'view>,
@@ -135,11 +127,7 @@ impl WindowSlot<'_> {
         let press = SlotPress {
             item: self.item,
             position: self.position_in_panel,
-            click: if self.tile_press() == TilePress::TogglesMaximize {
-                SlotClick::MaximizeColumn
-            } else {
-                SlotClick::FocusWindow(self.window_entry.id)
-            },
+            click: slot_click_gesture(self.window_entry).handler,
         };
         let hover_reorder = if self.window_entry.layout.column().is_some()
             && self.window_entry.layout.tiling == WindowTiling::Tiled
@@ -156,12 +144,12 @@ impl WindowSlot<'_> {
             &self.slot_context.drag,
             dragged,
         );
-        match self.audio_pid() {
-            Some(pid) => pressable
-                .on_middle_press(WindowListInteraction::ToggleAudio(pid))
-                .into(),
-            None => pressable.into(),
-        }
+        audio_gestures(self.window_entry, &self.extras)
+            .into_iter()
+            .fold(pressable, |pressable, gesture| {
+                pressable.on_middle_press(gesture.handler)
+            })
+            .into()
     }
 
     fn panel_slot<'view>(

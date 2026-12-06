@@ -6,9 +6,10 @@ pub(crate) mod group_panel_view;
 
 use std::rc::Rc;
 
+use corredo::transitions::ExpansionState;
 use iced::{Subscription, mouse::ScrollDelta};
 use sottomano_surfaces::{
-    hover_cards::{HoverCardMessage, PanelPinOrigin, PopupMessage},
+    hover_cards::{Gesture, HoverCardMessage, MouseGesture, PanelPinOrigin, PopupMessage},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
 use sottomano_toml_config::Config;
@@ -58,10 +59,7 @@ pub type GroupToastRequests = ToastRequests<IndicatorGroupInteraction>;
 #[derive(Clone)]
 enum HandleScrollForwarding<'view> {
     NotForwarded,
-    Forwarded {
-        scroll_does: &'static str,
-        on_scroll: Rc<dyn Fn(ScrollDelta) -> IndicatorGroupInteraction + 'view>,
-    },
+    Forwarded(Gesture<Rc<dyn Fn(ScrollDelta) -> IndicatorGroupInteraction + 'view>>),
 }
 
 type RowsBuilder<'view> = Box<dyn Fn() -> Vec<GroupIndicator<'view>> + 'view>;
@@ -157,6 +155,21 @@ impl<'view> IndicatorGroupContent<'view> {
         IndicatorGroupInteraction::expand_group(self.group_identity.clone())
     }
 
+    pub(crate) fn handle_toggle_gesture(
+        &self,
+        expansion_state: ExpansionState,
+    ) -> Gesture<IndicatorGroupInteraction> {
+        let does = match expansion_state {
+            ExpansionState::Expanded => "collapse the group",
+            ExpansionState::Collapsed => "expand the group",
+        };
+        Gesture::new(
+            MouseGesture::LeftClick,
+            does,
+            self.expansion_interaction(IndicatorGroupExpansionMessage::Toggle),
+        )
+    }
+
     pub(crate) fn expansion_interaction(
         &self,
         expansion: IndicatorGroupExpansionMessage,
@@ -186,10 +199,11 @@ impl<'view> IndicatorGroupContent<'view> {
         on_scroll: impl Fn(ScrollDelta) -> Interaction + 'view,
     ) -> Self {
         Self {
-            scroll_forwarding: HandleScrollForwarding::Forwarded {
+            scroll_forwarding: HandleScrollForwarding::Forwarded(Gesture::new(
+                MouseGesture::Scroll,
                 scroll_does,
-                on_scroll: Rc::new(move |delta| on_scroll(delta).into()),
-            },
+                Rc::new(move |delta| on_scroll(delta).into()),
+            )),
             ..self
         }
     }

@@ -3,6 +3,7 @@ use std::time::Duration;
 use iced::{Element, mouse::ScrollDelta};
 
 use crate::{
+    press_actions::{Gesture, MouseGesture, PressAction},
     selection_scroll::wheel_step_direction,
     value_controls::{
         inline_slider,
@@ -159,6 +160,28 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
         }
     }
 
+    #[must_use]
+    pub fn jump_gesture() -> Gesture<fn(f32) -> SeekMessage> {
+        Gesture::new(
+            MouseGesture::LeftClick,
+            "jump to this point",
+            SeekMessage::Drag,
+        )
+    }
+
+    #[must_use]
+    pub fn scroll_gesture() -> Gesture<fn(ScrollDelta) -> SeekMessage> {
+        Gesture::new(MouseGesture::Scroll, "seek", SeekMessage::Scroll)
+    }
+
+    #[must_use]
+    pub fn press_actions() -> Vec<PressAction> {
+        vec![
+            PressAction::from(&Self::jump_gesture()),
+            PressAction::from(&Self::scroll_gesture()),
+        ]
+    }
+
     pub fn view<'view>(
         &self,
         icon_size_px: f32,
@@ -173,14 +196,14 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
             inline_slider(
                 0.0..=length.as_secs_f32(),
                 shown.as_secs_f32(),
-                SeekMessage::Drag,
+                Self::jump_gesture().handler,
                 stroke_width_px,
             )
             .icon_size(icon_size_px)
             .lagging_behind(self.lagging_position(played))
             .step(DRAG_STEP_SECONDS)
             .on_release(SeekMessage::Release)
-            .on_scroll(SeekMessage::Scroll)
+            .on_scroll(Self::scroll_gesture().handler)
             .into(),
         )
     }

@@ -2,7 +2,7 @@ mod confirm_button;
 use corredo::press_actions::ConfirmStage;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{MouseGesture, PressAction},
+    hover_cards::{Gesture, MouseGesture, PressAction},
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::media_playback_audio::mpris_players::{
@@ -44,6 +44,9 @@ fn quit_indicator<'view>(
             ConfirmStage::Armed => "confirm quitting the player",
             ConfirmStage::Idle => "quit the player",
         };
+        let quit_gesture =
+            Gesture::new(MouseGesture::LeftClick, quit_does, PlayerInteraction::Quit);
+        let quit_action = PressAction::from(&quit_gesture);
         GroupIndicator::composed(
             "Quit",
             IndicatorIcon::Absent,
@@ -54,14 +57,14 @@ fn quit_indicator<'view>(
                         &session.quit_button,
                         config,
                         Phosphor::Power(Weight::Regular),
-                        PlayerInteraction::Quit,
+                        quit_gesture.handler.clone(),
                         PlayerInteraction::CancelQuit,
                     ),
                 )
             },
             Box::new(|_| Vec::new()),
         )
-        .with_button_actions([PressAction::new(MouseGesture::LeftClick, quit_does)])
+        .with_button_actions([quit_action])
     })
 }
 

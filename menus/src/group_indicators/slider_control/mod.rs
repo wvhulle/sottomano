@@ -12,10 +12,7 @@ use std::{
 };
 
 use chrono::Locale;
-use corredo::{
-    transitions::ExpansionState,
-    value_controls::{ExpandingSlider, ScrollWrites, SecondaryPress},
-};
+use corredo::value_controls::{ExpandingSlider, ScrollWrites, SecondaryPress};
 use iced::mouse::ScrollDelta;
 use sottomano_surfaces::{
     glyph_icons::{
@@ -23,7 +20,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        MouseGesture, PressAction,
+        PressAction,
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, SliderReadout, ValueCell},
     },
@@ -71,7 +68,6 @@ pub struct SliderControl {
     icon: IconGlyph,
     glyph_source: SliderGlyphSource,
     severity_scale: SliderSeverityScale,
-    right_click: SliderRightClick,
     level_announcing: SliderLevelAnnouncing,
     pub caption: SliderCaption,
 }
@@ -103,12 +99,6 @@ enum SliderGlyphSource {
 enum SliderSeverityScale {
     Unrated,
     Thresholded(SeverityThresholds),
-}
-
-#[derive(Clone, Copy)]
-enum SliderRightClick {
-    Unbound,
-    Bound(&'static str),
 }
 
 enum SliderLevelAnnouncing {
@@ -182,7 +172,6 @@ impl SliderControl {
             icon: icon.into(),
             glyph_source: SliderGlyphSource::FixedIcon,
             severity_scale: SliderSeverityScale::Unrated,
-            right_click: SliderRightClick::Unbound,
             level_announcing: SliderLevelAnnouncing::Silent,
             caption: SliderCaption::Uncaptioned,
         }
@@ -253,10 +242,9 @@ impl SliderControl {
     #[must_use]
     pub fn right_click(self, does: &'static str) -> Self {
         Self {
-            right_click: SliderRightClick::Bound(does),
             expanding_slider: self
                 .expanding_slider
-                .secondary_press(SecondaryPress::Reported),
+                .secondary_press(SecondaryPress::Reported { does }),
             ..self
         }
     }
@@ -286,20 +274,7 @@ impl SliderControl {
 
     #[must_use]
     pub fn press_actions(&self) -> Vec<PressAction> {
-        let open_or_close = match self.expanding_slider.expansion_state {
-            ExpansionState::Collapsed => "open the slider",
-            ExpansionState::Expanded => "close the slider",
-        };
-        [
-            PressAction::new(MouseGesture::LeftClick, open_or_close),
-            PressAction::new(MouseGesture::Scroll, "adjust"),
-        ]
-        .into_iter()
-        .chain(match self.right_click {
-            SliderRightClick::Bound(does) => Some(PressAction::new(MouseGesture::RightClick, does)),
-            SliderRightClick::Unbound => None,
-        })
-        .collect()
+        self.expanding_slider.press_actions()
     }
 
     pub fn set_icon(&mut self, icon: impl Into<IconGlyph>) {

@@ -34,7 +34,7 @@ use crate::{
         pointer_drag::DraggedPanelSlot,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{HoverCardMessage, HoverTarget, MouseGesture, PressAction, hoverable},
+    hover_cards::{Gesture, HoverCardMessage, HoverTarget, MouseGesture, PressAction, hoverable},
     shell_theme::status_look::StatusLook,
 };
 
@@ -92,7 +92,7 @@ fn empty_workspaces_toggle<'view>(
             EmptyWorkspaceReveal::TemporarilyRevealed => caret_looks(engagement),
             EmptyWorkspaceReveal::Hidden => count_looks(engagement),
         },
-        WorkspacesMessage::ToggleEmptyWorkspaces,
+        folding.toggle_gesture().handler,
         HoverTarget::WorkspaceFolding,
         edge,
     ))
@@ -141,12 +141,21 @@ fn dragged(event: SlotDragEvent) -> WorkspacesMessage {
     WorkspacesMessage::Drag(DragMessage::Pointer(event))
 }
 
-#[must_use]
-pub fn workspace_order_press_actions() -> Vec<PressAction> {
-    vec![PressAction::new(
+fn restore_order_on(output: String) -> WorkspacesMessage {
+    WorkspacesMessage::RestoreOrder { output }
+}
+
+fn workspace_order_gesture() -> Gesture<fn(String) -> WorkspacesMessage> {
+    Gesture::new(
         MouseGesture::LeftClick,
         "restore the order from the compositor's config",
-    )]
+        restore_order_on,
+    )
+}
+
+#[must_use]
+pub fn workspace_order_press_actions() -> Vec<PressAction> {
+    vec![PressAction::from(&workspace_order_gesture())]
 }
 
 fn order_restore<'view>(
@@ -168,9 +177,7 @@ fn order_restore<'view>(
             },
             config.theme.font.icon_size_px,
         ),
-        WorkspacesMessage::RestoreOrder {
-            output: output.to_owned(),
-        },
+        (workspace_order_gesture().handler)(output.to_owned()),
         HoverTarget::WorkspaceOrder,
         edge,
     ))

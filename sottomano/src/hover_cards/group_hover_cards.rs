@@ -1,7 +1,7 @@
 use sottomano_menus::group_indicators::group_indicator::IndicatorRefresh;
 use sottomano_surfaces::{
     hover_cards::{
-        CardHeader, HoverTarget, MouseGesture, PressAction,
+        CardHeader, HoverTarget, PressAction,
         hover_card_body::hover_card_source_delivery::HoverCard,
     },
     menu_handles::node_key::NodeKey,
@@ -107,10 +107,7 @@ impl DesktopShell {
             ),
             HoverTarget::Node(NodeKey::Menu(topic)) => HoverCard::new(
                 Vec::new(),
-                vec![PressAction::new(
-                    MouseGesture::LeftClick,
-                    format!("open the {} menu", topic.title().to_lowercase()),
-                )],
+                self.topic_group_menu(*topic).handle_press_actions(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => None,

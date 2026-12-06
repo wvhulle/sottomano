@@ -1,16 +1,12 @@
 use std::{borrow::Cow, rc::Rc};
 
 use corredo::{
-    engagement::Engagement,
-    panel_button::panel_button,
-    popovers::NestedMenuOpenTrigger,
-    press_actions::flat_button,
-    theming::{secondary_text_color, text_color},
-    value_controls::SwitchResponse,
+    engagement::Engagement, panel_button::panel_button, popovers::NestedMenuOpenTrigger,
+    theming::secondary_text_color, value_controls::SwitchResponse,
 };
 use iced::{
     Alignment, Element,
-    widget::{Row, Space, button, mouse_area, row},
+    widget::{Row, Space, row},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -31,7 +27,7 @@ use super::{
 use crate::{
     group_indicators::{
         indicator_drawing::{IndicatorFace, face_icon, indicator_drawing, readout_view},
-        indicator_gestures::IndicatorGesture,
+        indicator_gestures::panel_element_pressed_by,
         indicator_group_content::GroupEvent,
         indicator_toggle_switch::indicator_toggle_switch,
     },
@@ -158,24 +154,6 @@ impl<'view> GroupIndicator<'view> {
                 self.with_switch_indicator(config, composed_row)
             }
         };
-        let mut element = content;
-        if let IndicatorGesture::Performs { message, .. } = self.gestures.left.clone() {
-            element = button(element)
-                .padding(0)
-                .style(flat_button(text_color))
-                .on_press(GroupEvent::Interaction(*message))
-                .into();
-        }
-        if let IndicatorGesture::Performs { message, .. } = self.gestures.right.clone() {
-            element = mouse_area(element)
-                .on_right_press(GroupEvent::Interaction(*message))
-                .into();
-        }
-        if let IndicatorGesture::Performs { message, .. } = self.gestures.middle.clone() {
-            element = mouse_area(element)
-                .on_middle_press(GroupEvent::Interaction(*message))
-                .into();
-        }
-        element
+        panel_element_pressed_by(content, &self.gestures)
     }
 }

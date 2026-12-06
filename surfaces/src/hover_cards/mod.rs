@@ -14,7 +14,6 @@ pub mod value_cells;
 pub mod vendor_logo;
 use std::borrow::Cow;
 
-use corredo::transitions::ExpansionState;
 use iced::{Rectangle, window::Id};
 use sottomano_toml_config::screen_edges::Position;
 
@@ -24,7 +23,10 @@ pub use crate::hover_cards::{
     laid_out_anchors::{AnchorVisibility, WidgetAnchor},
 };
 use crate::{
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
     menu_handles::{
         menu_pins::{GroupMenuPin, PanelPin},
@@ -111,49 +113,16 @@ impl HoverTarget {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum MouseGesture {
-    LeftClick,
-    MiddleClick,
-    RightClick,
-    Scroll,
-}
+pub use corredo::press_actions::{Gesture, MouseGesture, PressAction};
 
-impl MouseGesture {
-    #[must_use]
-    pub fn glyph(self) -> Phosphor {
-        match self {
+impl From<MouseGesture> for IconGlyph {
+    fn from(gesture: MouseGesture) -> Self {
+        IconGlyph::Phosphor(match gesture {
             MouseGesture::LeftClick => Phosphor::MouseLeftClick(Weight::Regular),
             MouseGesture::MiddleClick => Phosphor::MouseMiddleClick(Weight::Regular),
             MouseGesture::RightClick => Phosphor::MouseRightClick(Weight::Regular),
             MouseGesture::Scroll => Phosphor::MouseScroll(Weight::Regular),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PressAction {
-    pub gesture: MouseGesture,
-    pub does: Cow<'static, str>,
-}
-
-impl PressAction {
-    pub fn new(gesture: MouseGesture, does: impl Into<Cow<'static, str>>) -> Self {
-        Self {
-            gesture,
-            does: does.into(),
-        }
-    }
-
-    #[must_use]
-    pub fn group_handle(expansion_state: ExpansionState) -> Self {
-        PressAction::new(
-            MouseGesture::LeftClick,
-            match expansion_state {
-                ExpansionState::Expanded => "collapse the group",
-                ExpansionState::Collapsed => "expand the group",
-            },
-        )
+        })
     }
 }
 

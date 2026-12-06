@@ -4,7 +4,7 @@ use corredo::transitions::ExpansionState;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        CardHeader, HoverTarget, MouseGesture, PressAction,
+        CardHeader, HoverTarget, PressAction,
         hover_card_body::hover_card_source_delivery::HoverCard,
     },
 };
@@ -66,10 +66,10 @@ impl<'view> IndicatorGroupContent<'view> {
 
     pub(crate) fn handle_actions(&self, expansion_state: ExpansionState) -> Vec<PressAction> {
         let face_actions = self.headline_indicator.press_actions();
-        let expansion_action = PressAction::group_handle(expansion_state);
+        let expansion_action = PressAction::from(&self.handle_toggle_gesture(expansion_state));
         let scroll_action = match &self.scroll_forwarding {
-            HandleScrollForwarding::Forwarded { scroll_does, .. } => {
-                Some(PressAction::new(MouseGesture::Scroll, *scroll_does))
+            HandleScrollForwarding::Forwarded(scroll_gesture) => {
+                Some(PressAction::from(scroll_gesture))
             }
             HandleScrollForwarding::NotForwarded => None,
         };

@@ -5,7 +5,7 @@ use iced::{
     widget::{Row, button, container, mouse_area},
 };
 
-use super::{ExpandingSlider, ExpandingSliderParts, SecondaryPress, SliderGesture, SliderLook};
+use super::{ExpandingSlider, ExpandingSliderParts, SliderGesture, SliderLook};
 use crate::{
     orientation::Axis,
     press_actions::flat_button,
@@ -63,8 +63,9 @@ impl ExpandingSlider {
         ])
         .spacing(gap_px)
         .align_y(Alignment::Center);
+        let scroll = Self::scroll_gesture().handler;
         mouse_area(row)
-            .on_scroll(move |delta| scrolled(SliderGesture::Scroll(delta)))
+            .on_scroll(move |delta| scrolled(scroll(delta)))
             .into()
     }
 
@@ -76,7 +77,9 @@ impl ExpandingSlider {
         let on_message: Rc<dyn Fn(SliderGesture) -> Message + 'view> = Rc::new(on_message);
         let range = self.range.clone();
         let position = self.position();
-        let secondary_press = self.secondary_press;
+        let toggle_gesture = self.toggle_gesture();
+        let secondary_gestures = self.secondary_gestures();
+        let scroll = Self::scroll_gesture().handler;
         let ExpandingSliderParts {
             collapsed,
             face,
@@ -87,7 +90,7 @@ impl ExpandingSlider {
             expansion_duration,
         } = parts;
         expand_transition(self.expansion_state, expansion_duration, move |expand| {
-            let toggle = on_message(SliderGesture::Toggle);
+            let toggle = on_message(toggle_gesture.handler);
             let (content, stage) = if expand > 0.0 {
                 let closing_button = |content| -> Element<'view, Message> {
                     button(content)
@@ -118,17 +121,17 @@ impl ExpandingSlider {
             };
             let scrolled = Rc::clone(&on_message);
             let area = mouse_area(decorate(content, stage))
-                .on_scroll(move |delta| scrolled(SliderGesture::Scroll(delta)));
+                .on_scroll(move |delta| scrolled(scroll(delta)));
             let area = match stage {
                 ExpansionState::Collapsed => area.on_press(toggle),
                 ExpansionState::Expanded => area,
             };
-            match secondary_press {
-                SecondaryPress::Reported => area
-                    .on_right_press(on_message(SliderGesture::SecondaryPress))
-                    .into(),
-                SecondaryPress::Ignored => area.into(),
-            }
+            secondary_gestures
+                .iter()
+                .fold(area, |area, gesture| {
+                    area.on_right_press(on_message(gesture.handler))
+                })
+                .into()
         })
     }
 }
@@ -152,6 +155,6 @@ fn slider_element<'view, Message: Clone + 'view>(
     .step(position.step)
     .accents(look.accents)
     .on_release(released)
-    .on_scroll(move |delta| on_message(SliderGesture::Scroll(delta)))
+    .on_scroll(move |delta| on_message((ExpandingSlider::scroll_gesture().handler)(delta)))
     .into()
 }

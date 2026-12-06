@@ -3,9 +3,10 @@ use std::collections::HashMap;
 use sottomano_compositor_model::compositor_window_facts::WorkspaceActivity;
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 
+use super::WorkspacesMessage;
 use crate::{
     background_runtime::sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
-    hover_cards::{MouseGesture, PressAction},
+    hover_cards::{Gesture, MouseGesture, PressAction},
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -56,14 +57,23 @@ pub struct EmptyWorkspaceFolding {
 
 impl EmptyWorkspaceFolding {
     #[must_use]
-    pub fn press_actions(&self) -> Vec<PressAction> {
+    pub fn toggle_gesture(&self) -> Gesture<WorkspacesMessage> {
         let does = match self.reveal {
             EmptyWorkspaceReveal::TemporarilyRevealed => "hide the empty workspaces",
             EmptyWorkspaceReveal::Hidden => {
                 "show the empty workspaces until the next workspace switch"
             }
         };
-        vec![PressAction::new(MouseGesture::LeftClick, does)]
+        Gesture::new(
+            MouseGesture::LeftClick,
+            does,
+            WorkspacesMessage::ToggleEmptyWorkspaces,
+        )
+    }
+
+    #[must_use]
+    pub fn press_actions(&self) -> Vec<PressAction> {
+        vec![PressAction::from(&self.toggle_gesture())]
     }
 
     #[must_use]

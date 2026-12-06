@@ -2,7 +2,7 @@ use std::{borrow::Cow, rc::Rc};
 
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    hover_cards::{MouseGesture, PressAction},
+    hover_cards::{Gesture, MouseGesture, PressAction},
     notification_toasts::ongoing_toast::IndicatorAlerts,
     shell_theme::status_look::StatusLook,
 };
@@ -15,7 +15,6 @@ use super::{
 use crate::{
     group_indicators::{
         indicator_drawing::{IdentityOrdinal, IndicatorFace, IndicatorIcon},
-        indicator_gestures::IndicatorGesture,
         indicator_group_content::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
         slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
@@ -149,10 +148,13 @@ impl<'view> GroupIndicator<'view> {
         description: &'static str,
         message: impl Into<IndicatorGroupInteraction>,
     ) -> Self {
-        self.gestures.left = IndicatorGesture::Performs {
+        self.gestures
+            .retain(|gesture| gesture.gesture != MouseGesture::LeftClick);
+        self.gestures.push(Gesture::new(
+            MouseGesture::LeftClick,
             description,
-            message: Box::new(message.into()),
-        };
+            message.into(),
+        ));
         self
     }
 
@@ -162,10 +164,13 @@ impl<'view> GroupIndicator<'view> {
         description: &'static str,
         message: impl Into<IndicatorGroupInteraction>,
     ) -> Self {
-        self.gestures.right = IndicatorGesture::Performs {
+        self.gestures
+            .retain(|gesture| gesture.gesture != MouseGesture::RightClick);
+        self.gestures.push(Gesture::new(
+            MouseGesture::RightClick,
             description,
-            message: Box::new(message.into()),
-        };
+            message.into(),
+        ));
         self
     }
 
@@ -175,10 +180,13 @@ impl<'view> GroupIndicator<'view> {
         description: &'static str,
         message: impl Into<IndicatorGroupInteraction>,
     ) -> Self {
-        self.gestures.middle = IndicatorGesture::Performs {
+        self.gestures
+            .retain(|gesture| gesture.gesture != MouseGesture::MiddleClick);
+        self.gestures.push(Gesture::new(
+            MouseGesture::MiddleClick,
             description,
-            message: Box::new(message.into()),
-        };
+            message.into(),
+        ));
         self
     }
 
@@ -214,21 +222,9 @@ impl<'view> GroupIndicator<'view> {
 
     #[must_use]
     pub fn press_actions(&self) -> Vec<PressAction> {
-        let gesture_action = |gesture, indicator_gesture: &IndicatorGesture| {
-            indicator_gesture
-                .description()
-                .map(|description| PressAction::new(gesture, description))
-        };
-        gesture_action(MouseGesture::LeftClick, &self.gestures.left)
-            .into_iter()
-            .chain(gesture_action(
-                MouseGesture::MiddleClick,
-                &self.gestures.middle,
-            ))
-            .chain(gesture_action(
-                MouseGesture::RightClick,
-                &self.gestures.right,
-            ))
+        self.gestures
+            .iter()
+            .map(PressAction::from)
             .chain(self.control_actions.iter().cloned())
             .chain(self.button_actions.iter().cloned())
             .collect()

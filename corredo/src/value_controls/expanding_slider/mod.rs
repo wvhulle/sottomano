@@ -5,6 +5,7 @@ use std::{ops::RangeInclusive, time::Duration};
 use iced::{Element, mouse::ScrollDelta};
 
 use crate::{
+    press_actions::{Gesture, MouseGesture, PressAction},
     selection_scroll::wheel_step_direction,
     transitions::ExpansionState,
     value_controls::{
@@ -22,7 +23,7 @@ pub enum ScrollWrites {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecondaryPress {
     Ignored,
-    Reported,
+    Reported { does: &'static str },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -142,6 +143,43 @@ impl ExpandingSlider {
         ((self.synced_value.shown_value() - self.range.start()) / span).clamp(0.0, 1.0)
     }
 
+    #[must_use]
+    pub fn toggle_gesture(&self) -> Gesture<SliderGesture> {
+        let does = match self.expansion_state {
+            ExpansionState::Collapsed => "open the slider",
+            ExpansionState::Expanded => "close the slider",
+        };
+        Gesture::new(MouseGesture::LeftClick, does, SliderGesture::Toggle)
+    }
+
+    #[must_use]
+    pub fn scroll_gesture() -> Gesture<fn(ScrollDelta) -> SliderGesture> {
+        Gesture::new(MouseGesture::Scroll, "adjust", SliderGesture::Scroll)
+    }
+
+    #[must_use]
+    pub fn secondary_gestures(&self) -> Vec<Gesture<SliderGesture>> {
+        match self.secondary_press {
+            SecondaryPress::Reported { does } => vec![Gesture::new(
+                MouseGesture::RightClick,
+                does,
+                SliderGesture::SecondaryPress,
+            )],
+            SecondaryPress::Ignored => Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn press_actions(&self) -> Vec<PressAction> {
+        [
+            PressAction::from(&self.toggle_gesture()),
+            PressAction::from(&Self::scroll_gesture()),
+        ]
+        .into_iter()
+        .chain(self.secondary_gestures().iter().map(PressAction::from))
+        .collect()
+    }
+
     pub fn close(&mut self) {
         self.expansion_state = ExpansionState::Collapsed;
     }
@@ -186,7 +224,7 @@ impl ExpandingSlider {
             SliderGesture::Drag(value) => written(self.synced_value.drag_moved_to(value)),
             SliderGesture::Release => written(self.synced_value.drag_ended(self.slider_step)),
             SliderGesture::SecondaryPress => match self.secondary_press {
-                SecondaryPress::Reported => SliderEffect::SecondaryPressed,
+                SecondaryPress::Reported { .. } => SliderEffect::SecondaryPressed,
                 SecondaryPress::Ignored => SliderEffect::Unchanged,
             },
         }

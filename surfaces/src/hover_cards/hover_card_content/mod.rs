@@ -232,7 +232,7 @@ impl<'card> HoverCardContent<'card> {
         Column::with_children(actions.iter().map(|action| {
             row([
                 container(
-                    IconGlyph::from(action.gesture.glyph())
+                    IconGlyph::from(action.gesture)
                         .view(font.small_text_size_px, secondary_text_color),
                 )
                 .width(font.icon_size_px)

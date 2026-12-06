@@ -3,7 +3,10 @@ use std::iter::once;
 use corredo::{
     engagement::Engagement,
     panel_button::panel_button,
-    popovers::{CascadeDirection, MenuEntry, MenuRow, MenuRowContent, NestedMenuAction},
+    popovers::{
+        CascadeDirection, MenuEntry, MenuRow, MenuRowContent, NestedMenuAction,
+        NestedMenuOpenTrigger,
+    },
     transitions::ExpansionState,
 };
 use iced::{
@@ -15,7 +18,8 @@ use sottomano_surfaces::{
     desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
-        HoverTarget, PopupMessage, hover_card_body::hover_card_source_delivery::HoverCard,
+        Gesture, HoverTarget, MouseGesture, PopupMessage, PressAction,
+        hover_card_body::hover_card_source_delivery::HoverCard,
         hover_card_content::HoverCardContent, hoverable,
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
@@ -241,6 +245,30 @@ impl<'model> TopicMenuNode<'model> {
                 .collect(),
             PanelItems::Absent => Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub fn handle_gestures(&self) -> Vec<Gesture<NestedMenuOpenTrigger>> {
+        let open_trigger = self.group_menus.presentation.open_trigger;
+        let topic_name = self.topic.title().to_lowercase();
+        match open_trigger {
+            NestedMenuOpenTrigger::Press => {
+                let does = match self.handle_expansion {
+                    ExpansionState::Collapsed => format!("open the {topic_name} menu"),
+                    ExpansionState::Expanded => format!("close the {topic_name} menu"),
+                };
+                vec![Gesture::new(MouseGesture::LeftClick, does, open_trigger)]
+            }
+            NestedMenuOpenTrigger::Hover => Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn handle_press_actions(&self) -> Vec<PressAction> {
+        self.handle_gestures()
+            .iter()
+            .map(PressAction::from)
+            .collect()
     }
 
     fn handle_view(self, panel_position: Position, clock: Clock) -> Element<'model, GroupEvent> {

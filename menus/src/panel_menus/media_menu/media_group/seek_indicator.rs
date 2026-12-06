@@ -7,7 +7,6 @@ use iced::{Element, Task, widget::Row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{MouseGesture, PressAction},
 };
 use sottomano_system_commands::media_playback_audio::mpris_player_commands;
 use sottomano_system_readings::media_playback_audio::mpris_players::{
@@ -126,10 +125,7 @@ pub(super) fn seek_position_indicator<'view>(
         },
         Box::new(|_| Vec::new()),
     )
-    .with_button_actions([
-        PressAction::new(MouseGesture::LeftClick, "jump to this point"),
-        PressAction::new(MouseGesture::Scroll, "seek"),
-    ])
+    .with_button_actions(PlaybackSeekBar::<SeekMode>::press_actions())
 }
 
 pub(super) fn seek_by(

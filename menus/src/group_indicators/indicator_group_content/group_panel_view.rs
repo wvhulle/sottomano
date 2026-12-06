@@ -25,9 +25,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
 
-use super::{
-    GroupEvent, HandleScrollForwarding, IndicatorGroupContent, IndicatorGroupExpansionMessage,
-};
+use super::{GroupEvent, HandleScrollForwarding, IndicatorGroupContent};
 use crate::group_indicators::group_indicator::GroupIndicator;
 
 impl<'view> IndicatorGroupContent<'view> {
@@ -55,9 +53,7 @@ impl<'view> IndicatorGroupContent<'view> {
         if group_rows.is_empty() {
             return self.nothing_listed_handle(config, panel_position);
         }
-        let toggle = GroupEvent::Interaction(
-            self.expansion_interaction(IndicatorGroupExpansionMessage::Toggle),
-        );
+        let toggle = GroupEvent::Interaction(self.handle_toggle_gesture(expansion_state).handler);
         let IndicatorGroupContent {
             group_identity,
             headline_indicator,
@@ -81,8 +77,8 @@ impl<'view> IndicatorGroupContent<'view> {
                 GroupEvent::from,
             );
             let handle = match &scroll_forwarding {
-                HandleScrollForwarding::Forwarded { on_scroll, .. } => {
-                    let on_scroll = Rc::clone(on_scroll);
+                HandleScrollForwarding::Forwarded(scroll_gesture) => {
+                    let on_scroll = Rc::clone(&scroll_gesture.handler);
                     mouse_area(handle)
                         .on_scroll(move |delta| GroupEvent::Interaction(on_scroll(delta)))
                         .into()

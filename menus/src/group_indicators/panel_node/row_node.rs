@@ -24,7 +24,7 @@ use super::{
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, RowScroll},
-        indicator_gestures::IndicatorGesture,
+        indicator_gestures::menu_row_pressed_by,
         indicator_group_content::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
     },
@@ -148,29 +148,13 @@ impl<'model> RowNode<'model> {
             .icon(indicator.menu_icon(config))
             .value(indicator.menu_row_value(config, clock))
             .trailing(indicator_pins);
-        let gestures = indicator.gestures.clone();
-        let row = MenuRow::new(content).on_enter(menu_event(GroupMenuMessage::InspectRow {
-            menu: self.topic,
-            indicator: indicator_key,
-        }));
-        let row = match gestures.left {
-            IndicatorGesture::Performs { message, .. } => {
-                row.on_press(GroupEvent::Interaction(*message))
-            }
-            IndicatorGesture::Inert => row,
-        };
-        let row = match gestures.right {
-            IndicatorGesture::Performs { message, .. } => {
-                row.on_right_press(GroupEvent::Interaction(*message))
-            }
-            IndicatorGesture::Inert => row,
-        };
-        let row = match gestures.middle {
-            IndicatorGesture::Performs { message, .. } => {
-                row.on_middle_press(GroupEvent::Interaction(*message))
-            }
-            IndicatorGesture::Inert => row,
-        };
+        let row = menu_row_pressed_by(
+            MenuRow::new(content).on_enter(menu_event(GroupMenuMessage::InspectRow {
+                menu: self.topic,
+                indicator: indicator_key,
+            })),
+            &indicator.gestures,
+        );
         let row = match indicator.row_scroll() {
             RowScroll::AdjustsValue(adjust_by_scroll) => {
                 row.on_scroll(move |delta| GroupEvent::Interaction(adjust_by_scroll(delta)))
