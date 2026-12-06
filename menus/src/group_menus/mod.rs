@@ -7,5 +7,3 @@ pub mod group_menu_view;
 pub mod menu_node_entries;
 pub mod menu_rows;
 pub mod panel_root_node;
-pub mod sqlite_group_menu_presentation;
-pub mod sqlite_panel_pins;

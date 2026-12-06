@@ -25,10 +25,7 @@ use crate::{
         panel_node::NodeKey,
     },
     group_menus::{
-        group_menu_inspection::GroupMenuInspection,
-        group_menu_presentation::EmptyGroupListing,
-        sqlite_group_menu_presentation, sqlite_panel_pins,
-        sqlite_panel_pins::{PinChange, StoredGroupInstance, StoredGroupMenuPin},
+        group_menu_inspection::GroupMenuInspection, group_menu_presentation::EmptyGroupListing,
     },
     panel_menus::settings_menu::layer_appearance_controls::{
         AppearanceMessage, LayerAppearanceControls,
@@ -37,8 +34,12 @@ use crate::{
 
 mod family_topics;
 mod node_opening;
+pub(crate) mod sqlite_group_menu_presentation;
+pub(crate) mod sqlite_panel_pins;
 
 pub use family_topics::stored_family_topic;
+
+use self::sqlite_panel_pins::{PinChange, StoredGroupInstance, StoredGroupMenuPin};
 
 const MENU_SOURCE_LINGER: Duration = Duration::from_secs(30);
 

@@ -22,14 +22,13 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{
     GroupIndicator, IndicatorPinning, IndicatorPlacement, IndicatorPowerControl, RowScroll,
-    RowValueControl,
+    RowValueControl, indicator_toggle_switch::indicator_toggle_switch,
 };
 use crate::{
     group_indicators::{
         indicator_drawing::{IndicatorFace, face_icon, indicator_drawing, readout_view},
         indicator_gestures::panel_element_pressed_by,
         indicator_group_content::GroupEvent,
-        indicator_toggle_switch::indicator_toggle_switch,
     },
     group_menus::group_menu_state::GroupMenuPin,
 };

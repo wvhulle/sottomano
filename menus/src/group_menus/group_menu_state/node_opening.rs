@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     group_indicators::panel_node::{NodeKey, NodeOpening},
-    group_menus::sqlite_panel_pins::{StoredGroupInstance, StoredGroupMenuPin},
+    group_menus::group_menu_state::sqlite_panel_pins::{StoredGroupInstance, StoredGroupMenuPin},
 };
 
 impl GroupMenuState {
