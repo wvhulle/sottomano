@@ -6,9 +6,22 @@ use notulist_client::{
 };
 use sottomano_menus::{
     group_indicators::unit_switch::UnitSwitchMessage,
-    panel_menus::media_menu::voice_dictation_group::{VoiceDictationGroup, VoiceDictationMessage},
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_end_zone::{
+        TopEndMessage,
+        media_menu::{
+            menu_routing::MediaMenuMessage,
+            voice_dictation_group::{
+                VoiceDictationMessage, output_problems::OutputProblemsMessage,
+                pipeline_stage::PipelineStageMessage, runtime_switch::SpeechRuntimeMessage,
+            },
+        },
+    },
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     systemd_units_journal::unit_active_state::{UnitActiveState, UnitActivity},
@@ -20,26 +33,39 @@ use sottomano_system_readings::{
         notulist_dbus_pipeline_activity::NotulistPipeline,
     },
 };
-use sottomano_toml_config::event_sounds::DictationSounds;
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::VoiceDictation(Box::new(dictation_indicators().into_iter().fold(
-        VoiceDictationGroup::default(),
-        |mut group, fixture_message| {
-            let _ = group.update(fixture_message, clock, &DictationSounds::default());
-            group
-        },
+fn media_message(message: VoiceDictationMessage) -> PanelMenusMessage {
+    PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::VoiceDictation(
+        message,
     )))
+}
+
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Media,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::VoiceDictation],
+        messages: dictation_indicators()
+            .into_iter()
+            .map(media_message)
+            .collect(),
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn dictation_indicators() -> [VoiceDictationMessage; 5] {
     [
-        VoiceDictationMessage::Runtime(UnitSwitchMessage::ActiveState(
-            SnapshotDelivery::live_push(Ok(UnitActiveState {
+        VoiceDictationMessage::SpeechRuntime(SpeechRuntimeMessage::Unit(
+            UnitSwitchMessage::ActiveState(SnapshotDelivery::live_push(Ok(UnitActiveState {
                 activity: UnitActivity::Running,
-            })),
+            }))),
         )),
         VoiceDictationMessage::Dictation(SnapshotDelivery::live_push(Ok(NotulistDictation {
             phase: DictationPhase::Listening,
@@ -47,17 +73,19 @@ fn dictation_indicators() -> [VoiceDictationMessage; 5] {
         VoiceDictationMessage::Engine(SnapshotDelivery::live_push(Ok(NotulistEngine {
             engine: EngineState::SpeechModelReady(loaded_whisper_engine()),
         }))),
-        VoiceDictationMessage::Pipeline(SnapshotDelivery::live_push(Ok(NotulistPipeline {
-            activity: PipelineActivity {
-                stage: PipelineStage::Decoding,
-                last_tick: Some(latest_decoded_pass()),
-            },
-        }))),
-        VoiceDictationMessage::OutputProblems(SnapshotDelivery::live_push(Ok(
-            NotulistOutputProblems {
+        VoiceDictationMessage::PipelineStage(PipelineStageMessage::Pipeline(
+            SnapshotDelivery::live_push(Ok(NotulistPipeline {
+                activity: PipelineActivity {
+                    stage: PipelineStage::Decoding,
+                    last_tick: Some(latest_decoded_pass()),
+                },
+            })),
+        )),
+        VoiceDictationMessage::OutputProblems(OutputProblemsMessage::Problems(
+            SnapshotDelivery::live_push(Ok(NotulistOutputProblems {
                 problems: vec![OutputProblem::TranscriptDiscardedWithoutTarget],
-            },
-        ))),
+            })),
+        )),
     ]
 }
 
@@ -123,10 +151,10 @@ fn loaded_whisper_engine() -> DictationEngine {
     }
 }
 
-pub fn on_hover() -> Vec<VoiceDictationMessage> {
-    vec![VoiceDictationMessage::ModelCardFetched(
+pub fn on_hover() -> Vec<PanelMenusMessage> {
+    vec![media_message(VoiceDictationMessage::ModelCard(
         SnapshotDelivery::single_read(Ok(whisper_model_card())),
-    )]
+    ))]
 }
 
 fn whisper_model_card() -> HuggingFaceModelCard {

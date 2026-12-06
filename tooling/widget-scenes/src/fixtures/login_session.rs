@@ -1,31 +1,57 @@
 use std::num::NonZeroU32;
 
-use sottomano_menus::panel_menus::session_menu::login_session_group::{
-    LoginSessionGroup, LoginSessionMessage,
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        session_menu::{
+            login_session_group::{
+                LoginSessionMessage, compositor::CompositorMessage, kernel::KernelMessage,
+            },
+            menu_routing::SessionMenuMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     host_machine_identity::hostname1_os_identity::{Chassis, OperatingSystemIdentity},
     login_session_presence::logind_session_facts::{SessionIdentity, VirtualTerminal},
     systemd_units_journal::graphical_session_target::{DesktopName, GraphicalSession, Xwayland},
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::LoginSession(Box::new(session_indicators().into_iter().fold(
-        LoginSessionGroup::default(),
-        |mut group, fixture_message| {
-            let _ = group.update(fixture_message, clock);
-            group
-        },
+fn session_message(message: LoginSessionMessage) -> PanelMenusMessage {
+    PanelMenusMessage::BottomEnd(BottomEndMessage::Session(SessionMenuMessage::LoginSession(
+        message,
     )))
+}
+
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Session,
+        position: Position::Bottom,
+        families: vec![IndicatorGroupFamily::LoginSession],
+        messages: session_indicators()
+            .into_iter()
+            .map(session_message)
+            .collect(),
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn session_indicators() -> [LoginSessionMessage; 2] {
     [
-        LoginSessionMessage::SystemFetched(SnapshotDelivery::live_push(Ok(
+        LoginSessionMessage::Kernel(KernelMessage::System(SnapshotDelivery::live_push(Ok(
             OperatingSystemIdentity {
                 hostname: "workstation".to_owned(),
                 kernel: "6.18.2".to_owned(),
@@ -33,8 +59,8 @@ fn session_indicators() -> [LoginSessionMessage; 2] {
                 distribution_ids: vec!["nixos".to_owned()],
                 chassis: Chassis::Desktop,
             },
-        ))),
-        LoginSessionMessage::IdentityFetched(SnapshotDelivery::live_push(Ok(SessionIdentity {
+        )))),
+        LoginSessionMessage::Identity(SnapshotDelivery::live_push(Ok(SessionIdentity {
             user: "demo".to_owned(),
             uid: 1000,
             seat: "seat0".to_owned(),
@@ -48,10 +74,10 @@ fn session_indicators() -> [LoginSessionMessage; 2] {
     ]
 }
 
-pub fn on_hover() -> Vec<LoginSessionMessage> {
-    vec![LoginSessionMessage::GraphicalFetched(
-        SnapshotDelivery::single_read(Ok(niri_graphical_session())),
-    )]
+pub fn on_hover() -> Vec<PanelMenusMessage> {
+    vec![session_message(LoginSessionMessage::Compositor(
+        CompositorMessage::Graphical(SnapshotDelivery::single_read(Ok(niri_graphical_session()))),
+    ))]
 }
 
 fn niri_graphical_session() -> GraphicalSession {

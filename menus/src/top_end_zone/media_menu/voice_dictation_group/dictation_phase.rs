@@ -1,0 +1,300 @@
+use std::borrow::Cow;
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::Element;
+use notulist_client::{
+    DictationCommand, DictationError, DictationPhase, MicrophoneOpenError, MicrophoneSilence,
+};
+use sottomano_surfaces::{
+    background_runtime::{background_work::logged_failure_task, clock::Clock},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        MouseGesture,
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+    },
+};
+use sottomano_system_commands::voice_dictation_input::notulist_dictation_commands::send_dictation_command;
+use sottomano_system_readings::{
+    SnapshotSource, voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{DICTATION_GLYPH, VoiceReadings, VoiceRowInput, speech_model::model_load_error_rows};
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    },
+    toggle_control::SwitchPosition,
+};
+
+const fn phase_text(phase: &DictationPhase) -> &'static str {
+    match phase {
+        DictationPhase::LoadingModel => "loading the speech model",
+        DictationPhase::Idle => "ready",
+        DictationPhase::Listening => "listening and typing as you speak",
+        DictationPhase::Finishing => "finishing the transcript",
+        DictationPhase::StoppedByError(_) => "stopped by an error",
+    }
+}
+
+#[must_use]
+pub fn press_does(dictation: &NotulistDictation) -> &'static str {
+    match dictation.phase {
+        DictationPhase::Listening => "stop listening and finish the transcript",
+        DictationPhase::LoadingModel => "wait for the speech model to load",
+        DictationPhase::Idle | DictationPhase::Finishing | DictationPhase::StoppedByError(_) => {
+            "start dictating at the cursor"
+        }
+    }
+}
+
+impl From<&NotulistDictation> for SwitchPosition {
+    fn from(dictation: &NotulistDictation) -> Self {
+        match dictation.phase {
+            DictationPhase::Listening | DictationPhase::LoadingModel => SwitchPosition::On,
+            DictationPhase::Idle
+            | DictationPhase::Finishing
+            | DictationPhase::StoppedByError(_) => SwitchPosition::Off,
+        }
+    }
+}
+
+pub fn notulist_dictation_hover_card(dictation: &NotulistDictation) -> Vec<Section> {
+    let phase_indicator = LabeledValue::new("Dictation", phase_text(&dictation.phase));
+    let error_rows = match &dictation.phase {
+        DictationPhase::StoppedByError(dictation_error) => dictation_error_rows(dictation_error),
+        DictationPhase::LoadingModel
+        | DictationPhase::Idle
+        | DictationPhase::Listening
+        | DictationPhase::Finishing => Vec::new(),
+    };
+    vec![Section::new(
+        "Status",
+        dictionary_table([phase_indicator].into_iter().chain(error_rows)),
+    )]
+}
+
+fn dictation_error_rows(dictation_error: &DictationError) -> Vec<LabeledValue> {
+    let problem_indicator = LabeledValue::new("Problem", dictation_error.kind().short_label());
+    let field_rows = match dictation_error {
+        DictationError::MicrophoneCouldNotOpen(open_error) => {
+            microphone_open_error_rows(open_error)
+        }
+        DictationError::MicrophoneDisconnectedMidSession { device } => {
+            vec![LabeledValue::new("Device", device.clone())]
+        }
+        DictationError::MicrophoneDeliveredSilence(
+            MicrophoneSilence::OnlyZeroSamplesDelivered { samples },
+        ) => vec![LabeledValue::new("Zero samples", Quantity::count(*samples))],
+        DictationError::MicrophoneDeliveredSilence(MicrophoneSilence::NoSamplesDelivered)
+        | DictationError::TranscriptionPassInterrupted(_) => Vec::new(),
+        DictationError::SpeechModelUnavailable(load_error) => {
+            return [problem_indicator]
+                .into_iter()
+                .chain(model_load_error_rows(load_error))
+                .collect();
+        }
+    };
+    [problem_indicator]
+        .into_iter()
+        .chain(field_rows)
+        .chain([LabeledValue::new("Details", dictation_error.to_string())])
+        .collect()
+}
+
+fn microphone_open_error_rows(open_error: &MicrophoneOpenError) -> Vec<LabeledValue> {
+    match open_error {
+        MicrophoneOpenError::ConfiguredMicrophoneNotFound {
+            requested,
+            available,
+        } => vec![
+            LabeledValue::new("Requested", requested.clone()),
+            LabeledValue::new("Available", available.join(", ")),
+        ],
+        MicrophoneOpenError::NoUsableInputFormat { device }
+        | MicrophoneOpenError::InputStreamNotOpened { device }
+        | MicrophoneOpenError::InputStreamNotStarted { device } => {
+            vec![LabeledValue::new("Device", device.clone())]
+        }
+        MicrophoneOpenError::SampleFormatUnsupported {
+            device,
+            sample_format,
+        } => vec![
+            LabeledValue::new("Device", device.clone()),
+            LabeledValue::new("Sample format", sample_format.clone()),
+        ],
+        MicrophoneOpenError::NoDefaultMicrophoneAvailable
+        | MicrophoneOpenError::InputDeviceListUnavailable
+        | MicrophoneOpenError::CaptureThreadStoppedEarly
+        | MicrophoneOpenError::ReplayWavFileUnreadable
+        | MicrophoneOpenError::ReplayPlaybackSpeedInvalid => Vec::new(),
+    }
+}
+
+pub struct DictationPhaseSwitch {
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum DictationPhaseMessage {
+    ToggleRecording,
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for DictationPhaseMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        DictationPhaseMessage::State(message)
+    }
+}
+
+const fn phase_look(phase: &DictationPhase) -> StatusLook {
+    match phase {
+        DictationPhase::Idle => StatusLook {
+            activity: Activity::On,
+            severity: Severity::Normal,
+        },
+        DictationPhase::Listening => StatusLook {
+            activity: Activity::On,
+            severity: Severity::Good,
+        },
+        DictationPhase::LoadingModel | DictationPhase::Finishing => StatusLook {
+            activity: Activity::Pending,
+            severity: Severity::Normal,
+        },
+        DictationPhase::StoppedByError(_) => StatusLook {
+            activity: Activity::Off,
+            severity: Severity::Critical,
+        },
+    }
+}
+
+const fn phase_glyph(phase: &DictationPhase) -> Phosphor {
+    match phase {
+        DictationPhase::LoadingModel => Phosphor::HourglassMedium(Weight::Regular),
+        DictationPhase::Idle => Phosphor::Microphone(Weight::Regular),
+        DictationPhase::Listening => Phosphor::Record(Weight::Regular),
+        DictationPhase::Finishing => Phosphor::CursorText(Weight::Regular),
+        DictationPhase::StoppedByError(_) => Phosphor::MicrophoneSlash(Weight::Regular),
+    }
+}
+
+impl DictationPhaseSwitch {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(NotulistDictation::NAME)
+    }
+
+    pub fn sections(&self, readings: &VoiceReadings) -> Vec<Section> {
+        readings
+            .dictation
+            .sections_described_by(notulist_dictation_hover_card)
+    }
+
+    pub fn alert(dictation: &NotulistDictation) -> NodeAlert<DictationPhaseMessage> {
+        NodeAlert::from(phase_look(&dictation.phase))
+    }
+
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        readings: &VoiceReadings,
+    ) -> Element<'node, DictationPhaseMessage> {
+        let size = config.theme.font.icon_size_px;
+        match readings.dictation.get() {
+            Some(dictation) => status_glyph(
+                IconGlyph::from(phase_glyph(&dictation.phase)),
+                phase_look(&dictation.phase),
+                size,
+            ),
+            None => IconGlyph::from(DICTATION_GLYPH).view(size, text_color),
+        }
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+        input: VoiceRowInput<'node>,
+    ) -> Element<'node, DictationPhaseMessage> {
+        NodeValue::from(&input.readings.dictation).view(config, |_| {
+            self.gestures(config, input).power_glyph().view(config)
+        })
+    }
+}
+
+impl PanelNode for DictationPhaseSwitch {
+    type Message = DictationPhaseMessage;
+    type Input<'input> = VoiceRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: VoiceRowInput<'node>,
+    ) -> Element<'node, DictationPhaseMessage> {
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, input)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config, input.readings))
+                        .value(self.value_view(config, input))
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
+                .value(self.value_view(config, input))
+                .pressed_by(self.gestures(config, input))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        input: VoiceRowInput<'node>,
+    ) -> NodeGestures<'node, DictationPhaseMessage> {
+        let Some(dictation) = input.readings.dictation.get() else {
+            return NodeGestures::default();
+        };
+        NodeGestures(vec![NodeGesture {
+            gesture: MouseGesture::LeftClick,
+            does: Cow::Borrowed(press_does(dictation)),
+            response: GestureResponse::Switches {
+                position: SwitchPosition::from(dictation),
+                message: DictationPhaseMessage::ToggleRecording,
+            },
+        }])
+    }
+
+    fn update(
+        &mut self,
+        message: DictationPhaseMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<DictationPhaseMessage> {
+        match message {
+            DictationPhaseMessage::ToggleRecording => logged_failure_task(
+                "notulist toggle recording".to_owned(),
+                send_dictation_command(DictationCommand::Toggle),
+            )
+            .into(),
+            DictationPhaseMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

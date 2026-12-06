@@ -1,14 +1,22 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
-use sottomano_menus::panel_menus::virtualization_menu::{
-    engine_containers::{ContainerSwitchRequest, EngineContainerInteraction},
-    podman_engines_group::{PodmanEnginesGroup, PodmanEnginesInteraction, PodmanEnginesMessage},
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        virtualization_menu::{
+            engine_container_row::EngineContainerMessage, menu_routing::VirtualizationMenuMessage,
+            podman_engines_group::PodmanEnginesMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
-    container_run_state::RunChange,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     podman_container_engine::libpod_running_containers::{
         ContainerCiIdentity, EngineContainers, EngineListing, EngineReadError, RunningContainer,
@@ -17,11 +25,12 @@ use sottomano_system_readings::{
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceAccount},
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{
     fixtures::systemd_service_units::{ShownService, services_delivered},
-    showcased_group::ShowcasedGroup,
+    showcased_group::{MenuSeed, ShowcasedGroup},
 };
 
 const ROOTLESS_SOCKET: &str = "/run/user/1000/podman/podman.sock";
@@ -115,8 +124,8 @@ fn delivered(
     )
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = PodmanEnginesGroup::default();
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
     let readouts = [
         rootless_engine(ToolboxRun::Stopped, clock),
         delivered(
@@ -133,13 +142,26 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
         ),
         delivered(FORGEJO_SOCKET, Err(EngineReadError::SocketDenied)),
     ];
-    discovered_engines()
-        .into_iter()
-        .chain(readouts)
-        .for_each(|message| {
-            let _ = group.update(message, clock);
-        });
-    ShowcasedGroup::PodmanEngines(Box::new(group))
+    MenuSeed {
+        topic: GroupMenuTopic::Virtualization,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::PodmanEngines],
+        messages: discovered_engines()
+            .into_iter()
+            .chain(readouts)
+            .map(virtualization_message)
+            .collect(),
+    }
+}
+
+fn virtualization_message(message: PodmanEnginesMessage) -> PanelMenusMessage {
+    PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+        VirtualizationMenuMessage::PodmanEngines(message),
+    ))
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 #[derive(Clone, Copy)]
@@ -185,18 +207,14 @@ fn rootless_engine(toolbox_run: ToolboxRun, clock: Clock) -> PodmanEnginesMessag
 }
 
 pub fn on_press(
-    pressed_switch: &PodmanEnginesInteraction,
+    pressed_container: &str,
+    pressed: &EngineContainerMessage,
     clock: Clock,
-) -> Vec<PodmanEnginesMessage> {
-    let toolbox_run = match pressed_switch {
-        EngineContainerInteraction::SwitchContainer(ContainerSwitchRequest {
-            change: RunChange::Start,
-            ..
-        }) => ToolboxRun::Started,
-        EngineContainerInteraction::SwitchContainer(ContainerSwitchRequest {
-            change: RunChange::Stop,
-            ..
-        }) => ToolboxRun::Stopped,
-    };
-    vec![rootless_engine(toolbox_run, clock)]
+) -> Vec<PanelMenusMessage> {
+    match (pressed_container, pressed) {
+        (TOOLBOX_NAME, EngineContainerMessage::Pressed) => vec![virtualization_message(
+            rootless_engine(ToolboxRun::Started, clock),
+        )],
+        _ => Vec::new(),
+    }
 }

@@ -6,12 +6,22 @@ use std::{
 
 use bytesize::ByteSize;
 use sottomano_menus::{
-    group_indicators::unit_switch::UnitSwitchMessage,
-    panel_menus::virtualization_menu::nspawn_containers_group::{
-        NspawnContainersGroup, NspawnContainersMessage,
+    bottom_end_zone::{
+        BottomEndMessage,
+        virtualization_menu::{
+            menu_routing::VirtualizationMenuMessage,
+            nspawn_containers_group::{
+                NspawnContainersMessage, nspawn_container_row::NspawnContainerMessage,
+            },
+        },
     },
+    group_indicators::unit_switch::UnitSwitchMessage,
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
@@ -21,8 +31,9 @@ use sottomano_system_readings::{
     },
     systemd_units_journal::unit_active_state::{UnitActiveState, UnitActivity},
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const HOVERED_CONTAINER_NAME: &str = "arr-proton";
 
@@ -69,16 +80,16 @@ fn stopped_backup_container() -> NspawnContainer {
 }
 
 fn switch_activity(machine_name: &str, activity: UnitActivity) -> NspawnContainersMessage {
-    NspawnContainersMessage::Switch(
+    NspawnContainersMessage::Container(
         machine_name.to_owned(),
-        UnitSwitchMessage::ActiveState(SnapshotDelivery::live_push(Ok(UnitActiveState {
-            activity,
-        }))),
+        NspawnContainerMessage::Switch(UnitSwitchMessage::ActiveState(
+            SnapshotDelivery::live_push(Ok(UnitActiveState { activity })),
+        )),
     )
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = NspawnContainersGroup::default();
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
     let containers = vec![
         running_media_container(clock),
         stopped_backup_container(),
@@ -88,15 +99,26 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
         .iter()
         .map(|container| switch_activity(&container.machine_name, container.activity))
         .collect();
-    let _ = group.update(
-        NspawnContainersMessage::Containers(SnapshotDelivery::fixture_delivered(
-            Ok(NspawnContainersReadout { containers }),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-        )),
-        clock,
-    );
-    for switch_message in switch_messages {
-        let _ = group.update(switch_message, clock);
+    MenuSeed {
+        topic: GroupMenuTopic::Virtualization,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::NspawnContainers],
+        messages: std::iter::once(NspawnContainersMessage::Containers(
+            SnapshotDelivery::fixture_delivered(
+                Ok(NspawnContainersReadout { containers }),
+                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
+            ),
+        ))
+        .chain(switch_messages)
+        .map(|message| {
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+                VirtualizationMenuMessage::NspawnContainers(message),
+            ))
+        })
+        .collect(),
     }
-    ShowcasedGroup::NspawnContainers(Box::new(group))
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

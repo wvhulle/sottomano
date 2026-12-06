@@ -1,0 +1,335 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    mem::take,
+};
+
+use corredo::popovers::MenuRowLayout;
+use iced::{
+    Element, Subscription,
+    widget::{Column, Row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    notification_toasts::membership_changes::MemberBaseline,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter},
+    systemd_units_journal::journal_device_kernel_errors::{
+        DeviceKernelError, device_kernel_error_windows,
+    },
+};
+use sottomano_toml_config::Config;
+
+use self::{
+    adapter_radio::AdapterNaming,
+    bluetooth_adapter::{
+        BluetoothAdapterGroup, BluetoothAdapterInput, BluetoothAdapterMessage,
+        BluetoothAdapterReadings,
+    },
+    peripheral_notices::{connected_peripherals, peripheral_notices},
+    reconnect_churn_counting::ReconnectHistory,
+};
+use super::discovery_freshness::DiscoveryFreshness;
+use crate::{
+    group_indicators::{
+        node_tree::{
+            CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage, PanelNode,
+            RestoredStates,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
+};
+
+mod adapter_power;
+mod adapter_radio;
+pub mod bluetooth_adapter;
+mod connected_device;
+mod peripheral_notices;
+mod reconnect_churn_counting;
+
+#[derive(Clone, Copy)]
+pub struct BluetoothAdaptersInput<'input> {
+    pub gamepad: &'input GamepadGroup,
+    pub place: NodePlace,
+}
+
+pub struct BluetoothAdapters {
+    pub discovery: SubscribedSnapshot<Bluetooth>,
+    pub reconnects: ReconnectHistory,
+    pub kernel_errors: Vec<DeviceKernelError>,
+    pub adapters: BTreeMap<String, BluetoothAdapterGroup>,
+    pub restored: RestoredStates,
+}
+
+#[derive(Debug, Clone)]
+pub enum BluetoothAdaptersMessage {
+    Discovered(Box<SnapshotDelivery<Bluetooth>>),
+    KernelErrors(Vec<DeviceKernelError>),
+    Instance(String, BluetoothAdapterMessage),
+    Shared(NodeStateMessage),
+}
+
+impl Default for BluetoothAdapters {
+    fn default() -> Self {
+        Self {
+            discovery: SubscribedSnapshot::default(),
+            reconnects: ReconnectHistory::default(),
+            kernel_errors: Vec::new(),
+            adapters: BTreeMap::new(),
+            restored: RestoredStates::Unrestored,
+        }
+    }
+}
+
+fn adapter_naming(bluetooth: &Bluetooth, adapter: &BluetoothAdapter) -> AdapterNaming {
+    if bluetooth.adapters.len() < 2 {
+        return AdapterNaming::SoleAdapter;
+    }
+    let placement_label = adapter.placement.label().filter(|label| {
+        bluetooth
+            .adapters
+            .iter()
+            .filter(|sibling| sibling.placement.label() == Some(*label))
+            .count()
+            == 1
+    });
+    AdapterNaming::OneOfSeveral {
+        label: placement_label.map_or_else(|| adapter.controller_name.clone(), str::to_owned),
+    }
+}
+
+fn instance_action(
+    controller_name: &str,
+    action: NodeAction<BluetoothAdapterMessage>,
+) -> NodeAction<BluetoothAdaptersMessage> {
+    let controller_name = controller_name.to_owned();
+    action.map(move |message| BluetoothAdaptersMessage::Instance(controller_name.clone(), message))
+}
+
+impl BluetoothAdapters {
+    fn restored_instances(
+        &mut self,
+        restoring: impl Fn(&str) -> bool,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<BluetoothAdaptersMessage> {
+        let RestoredStates::Restored(stored) = &self.restored else {
+            return NodeAction::None;
+        };
+        NodeAction::Batch(
+            self.adapters
+                .iter_mut()
+                .filter(|(controller_name, _)| restoring(controller_name))
+                .map(|(controller_name, adapter)| {
+                    instance_action(
+                        controller_name,
+                        adapter.update(
+                            BluetoothAdapterMessage::State(NodeStateMessage::Restore(
+                                stored.clone(),
+                            )),
+                            config,
+                            clock,
+                        ),
+                    )
+                })
+                .collect(),
+        )
+    }
+
+    fn reconcile(&mut self) {
+        let Some(bluetooth) = self.discovery.get() else {
+            self.adapters.clear();
+            return;
+        };
+        let freshness = DiscoveryFreshness::from(&self.discovery);
+        let kernel_errors = &self.kernel_errors;
+        let readings_of = |adapter: &BluetoothAdapter| BluetoothAdapterReadings {
+            adapter: adapter.clone(),
+            naming: adapter_naming(bluetooth, adapter),
+            kernel_errors: kernel_errors.clone(),
+            freshness,
+        };
+        let mut previous = take(&mut self.adapters);
+        self.adapters = bluetooth
+            .adapters
+            .iter()
+            .map(|adapter| {
+                let mut group = previous
+                    .remove(&adapter.controller_name)
+                    .unwrap_or_else(|| BluetoothAdapterGroup::new(readings_of(adapter)));
+                group.renew(readings_of(adapter));
+                (adapter.controller_name.clone(), group)
+            })
+            .collect();
+    }
+
+    pub fn cascade_groups<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+        gamepad: &'node GamepadGroup,
+    ) -> Vec<CascadeGroup<'node, BluetoothAdaptersMessage>> {
+        self.adapters
+            .iter()
+            .map(|(controller_name, instance)| {
+                let instance_key = controller_name.clone();
+                CascadeGroup {
+                    identity: instance.state.identity.clone(),
+                    header: instance.view(
+                        config,
+                        clock,
+                        BluetoothAdapterInput {
+                            gamepad,
+                            reconnects: &self.reconnects,
+                            place: NodePlace::MenuHeader(layout),
+                        },
+                    ),
+                    rows: instance.rows_view(config, clock, layout, gamepad, &self.reconnects),
+                }
+                .map(move |message| {
+                    BluetoothAdaptersMessage::Instance(instance_key.clone(), message)
+                })
+            })
+            .collect()
+    }
+
+    pub fn card(
+        &self,
+        config: &Config,
+        clock: Clock,
+        identity: &IndicatorGroupIdentity,
+        row: &NodeName,
+        gamepad: &GamepadGroup,
+    ) -> NodeCard {
+        self.adapters
+            .values()
+            .find(|adapter| adapter.state.identity == *identity)
+            .map(|adapter| adapter.card(config, clock, row, gamepad, &self.reconnects))
+            .unwrap_or_else(|| NodeCard {
+                sections: Vec::new(),
+                press_actions: Vec::new(),
+            })
+    }
+}
+
+impl PanelNode for BluetoothAdapters {
+    type Message = BluetoothAdaptersMessage;
+    type Input<'input> = BluetoothAdaptersInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: BluetoothAdaptersInput<'node>,
+    ) -> Element<'node, BluetoothAdaptersMessage> {
+        let adapter_input = BluetoothAdapterInput {
+            gamepad: input.gamepad,
+            reconnects: &self.reconnects,
+            place: match input.place {
+                NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
+                NodePlace::MenuHeader(_) | NodePlace::PanelItem | NodePlace::Handle(_) => {
+                    input.place
+                }
+            },
+        };
+        let instance_views = self.adapters.iter().map(|(controller_name, adapter)| {
+            adapter
+                .view(config, clock, adapter_input)
+                .map(move |message| {
+                    BluetoothAdaptersMessage::Instance(controller_name.clone(), message)
+                })
+        });
+        match input.place {
+            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+                Column::with_children(instance_views).into()
+            }
+            NodePlace::PanelItem | NodePlace::Handle(_) => {
+                Row::with_children(instance_views).into()
+            }
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: BluetoothAdaptersMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<BluetoothAdaptersMessage> {
+        match message {
+            BluetoothAdaptersMessage::Discovered(delivery) => {
+                let baseline = match self.discovery.get() {
+                    Some(bluetooth) => MemberBaseline::Delivered(connected_peripherals(bluetooth)),
+                    None => MemberBaseline::Awaiting,
+                };
+                self.discovery.receive(*delivery, clock);
+                let notices = match self.discovery.get() {
+                    Some(bluetooth) => {
+                        self.reconnects.observe(bluetooth, clock.utc());
+                        peripheral_notices(
+                            &baseline,
+                            &connected_peripherals(bluetooth),
+                            &config.panel_menus.network.bluetooth.sounds,
+                        )
+                    }
+                    None => Vec::new(),
+                };
+                let kept_adapters: BTreeSet<String> = self.adapters.keys().cloned().collect();
+                self.reconcile();
+                let restored = self.restored_instances(
+                    |controller_name| !kept_adapters.contains(controller_name),
+                    config,
+                    clock,
+                );
+                NodeAction::Batch(
+                    notices
+                        .into_iter()
+                        .map(NodeAction::Notify)
+                        .chain([restored])
+                        .collect(),
+                )
+            }
+            BluetoothAdaptersMessage::KernelErrors(kernel_errors) => {
+                self.kernel_errors = kernel_errors;
+                self.reconcile();
+                NodeAction::None
+            }
+            BluetoothAdaptersMessage::Instance(controller_name, message) => {
+                let Some(adapter) = self.adapters.get_mut(&controller_name) else {
+                    return NodeAction::None;
+                };
+                instance_action(&controller_name, adapter.update(message, config, clock))
+            }
+            BluetoothAdaptersMessage::Shared(shared) => {
+                self.restored.update(&shared);
+                self.restored_instances(|_| true, config, clock)
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<BluetoothAdaptersMessage> {
+        Subscription::batch(
+            [
+                NodeFeed::own_bus::<Bluetooth>(
+                    |buses, ()| buses,
+                    |delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery)),
+                )
+                .subscription(),
+                Subscription::run(device_kernel_error_windows)
+                    .map(BluetoothAdaptersMessage::KernelErrors),
+            ]
+            .into_iter()
+            .chain(self.adapters.iter().map(|(controller_name, adapter)| {
+                adapter
+                    .subscription(config)
+                    .with(controller_name.clone())
+                    .map(|(controller_name, message)| {
+                        BluetoothAdaptersMessage::Instance(controller_name, message)
+                    })
+            })),
+        )
+    }
+}

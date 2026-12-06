@@ -1,0 +1,184 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, Subscription, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    network_connectivity::{
+        network_manager_proxies::Connectivity, nm_uplink_connectivity::UplinkConnectivity,
+    },
+};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, Severity, SeverityLimits},
+};
+
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const CONNECTIVITY_LIMITS: SeverityLimits<Connectivity> = SeverityLimits {
+    warning: Connectivity::Portal,
+    critical: Connectivity::Offline,
+};
+
+fn severity(connectivity: Connectivity) -> Severity {
+    Crossing::AtOrAbove.severity(&connectivity, &CONNECTIVITY_LIMITS)
+}
+
+pub struct UplinkState {
+    pub connectivity: SubscribedSnapshot<UplinkConnectivity>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum UplinkStateMessage {
+    Connectivity(SnapshotDelivery<UplinkConnectivity>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for UplinkStateMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        UplinkStateMessage::State(message)
+    }
+}
+
+impl UplinkState {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(UplinkConnectivity::NAME)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.connectivity.sections_described_by(|uplink| {
+            vec![Section::new(
+                SectionTitle::captioned(
+                    "Status",
+                    "NetworkManager's own check whether the internet answers or a login portal is \
+                     in the way.",
+                ),
+                dictionary_table([
+                    LabeledValue::new("Internet", uplink.connectivity.to_string())
+                        .level(severity(uplink.connectivity)),
+                ]),
+            )]
+        })
+    }
+
+    pub(super) fn icon_view<'node>(&self, config: &Config) -> Element<'node, UplinkStateMessage> {
+        let connectivity = self.connectivity.get().map(|uplink| uplink.connectivity);
+        let glyph = match connectivity {
+            Some(Connectivity::Full) | None => Phosphor::CloudCheck(Weight::Regular),
+            Some(Connectivity::Portal | Connectivity::Limited) => Phosphor::Cloud(Weight::Regular),
+            Some(Connectivity::Offline) => Phosphor::CloudSlash(Weight::Regular),
+        };
+        let look = match connectivity {
+            Some(connectivity) => StatusLook {
+                severity: severity(connectivity),
+                ..StatusLook::default()
+            },
+            None => StatusLook::default(),
+        };
+        status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
+    }
+
+    pub(super) fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, UplinkStateMessage> {
+        NodeValue::from(&self.connectivity).view(config, |_| Space::new().into())
+    }
+}
+
+impl PanelNode for UplinkState {
+    type Message = UplinkStateMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, UplinkStateMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: UplinkStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<UplinkStateMessage> {
+        match message {
+            UplinkStateMessage::Connectivity(delivery) => {
+                self.connectivity.receive(delivery, clock);
+                let Some(uplink) = self.connectivity.get() else {
+                    return NodeAction::None;
+                };
+                let alert = NodeAlert::crossing(
+                    Crossing::AtOrAbove,
+                    &uplink.connectivity,
+                    &CONNECTIVITY_LIMITS,
+                    |connectivity| format!("connectivity {connectivity}"),
+                );
+                self.state.raised(alert, &self.name(), config, clock)
+            }
+            UplinkStateMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<UplinkStateMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::own_bus::<UplinkConnectivity>(
+                    |buses, ()| buses,
+                    UplinkStateMessage::Connectivity,
+                )
+                .subscription()
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod connectivity_severity_tests {
+    use sottomano_system_readings::network_connectivity::network_manager_proxies::Connectivity;
+    use sottomano_toml_config::severity::Severity;
+
+    use super::severity;
+
+    #[test]
+    fn connectivity_keeps_its_severities() {
+        assert_eq!(severity(Connectivity::Full), Severity::Normal);
+        assert_eq!(severity(Connectivity::Portal), Severity::Warning);
+        assert_eq!(severity(Connectivity::Limited), Severity::Warning);
+        assert_eq!(severity(Connectivity::Offline), Severity::Critical);
+    }
+}

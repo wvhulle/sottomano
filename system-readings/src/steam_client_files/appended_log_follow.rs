@@ -83,9 +83,7 @@ pub fn appended_log_lines(
         MINIMUM_REREAD_GAP,
         follow,
         |mut follow| {
-            let snapshot_fetch = follow
-                .appended_lines()
-                .map_err(ChangeWatchFailure::FileWatch);
+            let snapshot_fetch = follow.appended_lines().map_err(ChangeWatchFailure::from);
             ready(CarriedRead {
                 carried_state: follow,
                 snapshot_fetch,

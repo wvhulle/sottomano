@@ -1,10 +1,20 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_menus::panel_menus::network_menu::vpn_tunnels_group::{
-    VpnTunnelsGroup, VpnTunnelsInteraction, VpnTunnelsMessage,
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_start_zone::{
+        TopStartMessage,
+        network_menu::{
+            menu_routing::NetworkMenuMessage,
+            vpn_tunnels_group::{VpnTunnelsMessage, wireguard_tunnel::WireguardTunnelMessage},
+        },
+    },
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -16,17 +26,34 @@ use sottomano_system_readings::{
         },
     },
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 use zbus::zvariant::OwnedObjectPath;
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const HOME_SERVER_TUNNEL_NAME: &str = "wg-home";
 const LAB_TUNNEL_NAME: &str = "wg-lab";
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut tunnels_group = VpnTunnelsGroup::default();
-    let _ = tunnels_group.update(tunnels_delivered(LabTunnelLink::Disconnected), clock);
-    ShowcasedGroup::VpnTunnels(Box::new(tunnels_group))
+fn network_message(message: VpnTunnelsMessage) -> PanelMenusMessage {
+    PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::VpnTunnels(
+        message,
+    )))
+}
+
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Network,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::VpnTunnels],
+        messages: vec![network_message(tunnels_delivered(
+            LabTunnelLink::Disconnected,
+        ))],
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 #[derive(Clone, Copy)]
@@ -44,17 +71,12 @@ fn tunnels_delivered(lab_link: LabTunnelLink) -> VpnTunnelsMessage {
     ))
 }
 
-pub fn on_press(pressed_switch: &VpnTunnelsInteraction) -> Vec<VpnTunnelsMessage> {
+pub fn on_press(pressed_switch: &NmConnectionSwitch) -> Vec<PanelMenusMessage> {
     let lab_link = match pressed_switch {
-        VpnTunnelsInteraction::SwitchConnection(NmConnectionSwitch::Connect(_)) => {
-            LabTunnelLink::Connected
-        }
-        VpnTunnelsInteraction::SwitchConnection(NmConnectionSwitch::Disconnect(_)) => {
-            LabTunnelLink::Disconnected
-        }
-        _ => return Vec::new(),
+        NmConnectionSwitch::Connect(_) => LabTunnelLink::Connected,
+        NmConnectionSwitch::Disconnect(_) => LabTunnelLink::Disconnected,
     };
-    vec![tunnels_delivered(lab_link)]
+    vec![network_message(tunnels_delivered(lab_link))]
 }
 
 fn object_path(path: &str) -> OwnedObjectPath {
@@ -130,17 +152,19 @@ fn home_wireguard_server() -> Tunnel {
     }
 }
 
-pub fn on_hover() -> Vec<VpnTunnelsMessage> {
+pub fn on_hover() -> Vec<PanelMenusMessage> {
     [
         (HOME_SERVER_TUNNEL_NAME, "10.8.0.1/24"),
         (LAB_TUNNEL_NAME, "10.42.0.7/24"),
     ]
     .into_iter()
     .map(|(interface, tunnel_ip)| {
-        VpnTunnelsMessage::TunnelAddressFetched(
+        network_message(VpnTunnelsMessage::Tunnel(
             interface.to_owned(),
-            SnapshotDelivery::single_read(Ok(TunnelAddress::Assigned(tunnel_ip.to_owned()))),
-        )
+            WireguardTunnelMessage::Address(SnapshotDelivery::single_read(Ok(
+                TunnelAddress::Assigned(tunnel_ip.to_owned()),
+            ))),
+        ))
     })
     .collect()
 }

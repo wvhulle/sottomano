@@ -1,8 +1,23 @@
 use std::time::Duration;
 
 use chrono::{DurationRound, TimeDelta};
-use sottomano_menus::panel_menus::agenda_menu::weather_group::{WeatherGroup, WeatherMessage};
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_center_zone::{
+        TopCenterMessage,
+        agenda_menu::{
+            menu_routing::AgendaMenuMessage,
+            weather_group::{
+                WeatherMessage, rain::rain_outlook::RainOutlookMessage,
+                temperature::OutsideTemperatureMessage, wind::WindForceMessage,
+            },
+        },
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -43,16 +58,32 @@ const POLLEN_GRAINS_PER_CUBIC_METRE: [(Allergen, f64); 6] = [
     (Allergen::Ragweed, 0.0),
 ];
 
-use crate::{fixtures::location::porto_location, showcased_group::ShowcasedGroup};
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::Weather(Box::new(fixture_messages(clock).into_iter().fold(
-        WeatherGroup::default(),
-        |mut group, fixture_message| {
-            let _ = group.update(fixture_message, clock);
-            group
-        },
-    )))
+use crate::{
+    fixtures::location::porto_location,
+    showcased_group::{MenuSeed, ShowcasedGroup},
+};
+
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Agenda,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::Weather],
+        messages: fixture_messages(clock)
+            .into_iter()
+            .map(|message| {
+                PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(AgendaMenuMessage::Weather(
+                    message,
+                )))
+            })
+            .collect(),
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn celsius(degrees: f64) -> ThermodynamicTemperature {
@@ -121,56 +152,60 @@ fn pollen_counts() -> Pollen {
 fn fixture_messages(clock: Clock) -> [WeatherMessage; 5] {
     [
         WeatherMessage::Location(SnapshotDelivery::from(porto_location(clock))),
-        WeatherMessage::Wind(SnapshotDelivery::fixture_delivered(
+        WeatherMessage::WindForce(WindForceMessage::Wind(SnapshotDelivery::fixture_delivered(
             Ok(Wind {
                 speed: Velocity::new::<kilometer_per_hour>(18.0),
                 gusts: Velocity::new::<kilometer_per_hour>(31.0),
                 direction: Angle::new::<degree>(320.0),
             }),
             DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(300))),
-        )),
-        WeatherMessage::PrecipitationModel(SnapshotDelivery::fixture_delivered(
-            Ok(precipitation_model(clock)),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_mins(15))),
+        ))),
+        WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(
+            SnapshotDelivery::fixture_delivered(
+                Ok(precipitation_model(clock)),
+                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_mins(15))),
+            ),
         )),
         WeatherMessage::Pollen(SnapshotDelivery::fixture_delivered(
             Ok(pollen_counts()),
             DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_mins(30))),
         )),
-        WeatherMessage::Temperature(SnapshotDelivery::fixture_delivered(
-            Ok(Temperature {
-                condition: SkyCondition::Recognized(WeatherCondition::PartlyCloudy),
-                daylight: Daylight::Day,
-                temp: celsius(18.0),
-                feels: celsius(17.0),
-                temp_min: celsius(12.0),
-                temp_max: celsius(21.0),
-                humidity: Ratio::new::<percent>(64.0),
-                hourly: HourlyForecast {
-                    earlier: vec![
-                        hourly(-2, 15.0, WeatherCondition::Overcast, Daylight::Day, clock),
-                        hourly(
-                            -1,
-                            17.0,
-                            WeatherCondition::PartlyCloudy,
-                            Daylight::Day,
-                            clock,
-                        ),
-                    ],
-                    later: vec![
-                        hourly(1, 19.0, WeatherCondition::MainlyClear, Daylight::Day, clock),
-                        hourly(
-                            2,
-                            16.0,
-                            WeatherCondition::PartlyCloudy,
-                            Daylight::Day,
-                            clock,
-                        ),
-                        hourly(3, 14.0, WeatherCondition::Clear, Daylight::Day, clock),
-                    ],
-                },
-            }),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(300))),
+        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(
+            SnapshotDelivery::fixture_delivered(
+                Ok(Temperature {
+                    condition: SkyCondition::Recognized(WeatherCondition::PartlyCloudy),
+                    daylight: Daylight::Day,
+                    temp: celsius(18.0),
+                    feels: celsius(17.0),
+                    temp_min: celsius(12.0),
+                    temp_max: celsius(21.0),
+                    humidity: Ratio::new::<percent>(64.0),
+                    hourly: HourlyForecast {
+                        earlier: vec![
+                            hourly(-2, 15.0, WeatherCondition::Overcast, Daylight::Day, clock),
+                            hourly(
+                                -1,
+                                17.0,
+                                WeatherCondition::PartlyCloudy,
+                                Daylight::Day,
+                                clock,
+                            ),
+                        ],
+                        later: vec![
+                            hourly(1, 19.0, WeatherCondition::MainlyClear, Daylight::Day, clock),
+                            hourly(
+                                2,
+                                16.0,
+                                WeatherCondition::PartlyCloudy,
+                                Daylight::Day,
+                                clock,
+                            ),
+                            hourly(3, 14.0, WeatherCondition::Clear, Daylight::Day, clock),
+                        ],
+                    },
+                }),
+                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(300))),
+            ),
         )),
     ]
 }

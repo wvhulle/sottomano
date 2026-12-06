@@ -1,9 +1,19 @@
 use std::time::Duration;
 
-use sottomano_menus::panel_menus::session_menu::idle_pause_groups::{
-    IdlePauseGroups, IdlePauseMessage, Timeouts,
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        session_menu::{
+            idle_pause_groups::{IdlePauseMessage, Timeouts},
+            menu_routing::SessionMenuMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     login_session_presence::{
@@ -15,26 +25,38 @@ use sottomano_system_readings::{
         },
     },
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = IdlePauseGroups::default();
-    let _ = group.update(
-        IdlePauseMessage::Loaded(Timeouts::from_iter([
-            (IdleAction::Lock, Duration::from_mins(15)),
-            (IdleAction::ScreenOff, Duration::from_mins(5)),
-            (IdleAction::Sleep, Duration::from_mins(40)),
-        ])),
-        clock,
-    );
-    let _ = group.update(
-        IdlePauseMessage::SleepObstaclesFetched(Box::new(SnapshotDelivery::live_push(Ok(
-            hibernation_held_by_secret_memory(),
-        )))),
-        clock,
-    );
-    ShowcasedGroup::IdleTimeouts(Box::new(group))
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Session,
+        position: Position::Bottom,
+        families: vec![IndicatorGroupFamily::IdleTimeouts],
+        messages: [
+            IdlePauseMessage::Loaded(Timeouts::from_iter([
+                (IdleAction::Lock, Duration::from_mins(15)),
+                (IdleAction::ScreenOff, Duration::from_mins(5)),
+                (IdleAction::Sleep, Duration::from_mins(40)),
+            ])),
+            IdlePauseMessage::SleepObstacles(Box::new(SnapshotDelivery::live_push(Ok(
+                hibernation_held_by_secret_memory(),
+            )))),
+        ]
+        .into_iter()
+        .map(|message| {
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Session(SessionMenuMessage::IdlePause(
+                message,
+            )))
+        })
+        .collect(),
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn hibernation_held_by_secret_memory() -> SleepObstacles {

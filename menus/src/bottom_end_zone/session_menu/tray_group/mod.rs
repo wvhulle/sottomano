@@ -1,0 +1,390 @@
+mod tray_host_commands;
+mod tray_item;
+
+use std::collections::BTreeMap;
+
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{Alignment, Element, Subscription, widget::Row};
+use sottomano_surfaces::{
+    background_runtime::{clock::Clock, layer_surfaces::ActivationTokenOutcome},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    icon_catalog::{
+        drawable_icon_catalog::{DrawableIconSources, IconCatalog},
+        pixmap_handles::PixmapHandles,
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    desktop_windows_apps::{
+        status_notifier_tray::{self, TrayHost, TrayItem, TrayUpdate},
+        window_edge_placement::Placement,
+    },
+};
+use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
+
+use self::tray_item::{TrayItemMessage, TrayItemRow, TrayRowInput, tray_item_sections};
+use super::RowSelection;
+use crate::{
+    group_indicators::{
+        app_window_focus::AppWindowFocus,
+        indicator_controls::IndicatorPinning,
+        node_tree::{
+            GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+            PanelItem, PanelNode, PinState, RestoredStates,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    group_menus::menu_node_entries::{PressDismissal, press_dismissal},
+    panel_menus::menu_update::ShellRequest,
+};
+
+pub enum TrayHostConnection {
+    Disconnected,
+    Connected(TrayHost),
+}
+
+#[derive(Clone, Copy)]
+pub struct TrayInput<'input> {
+    pub icon_catalog: &'input IconCatalog,
+    pub window_placement: &'input Placement,
+    pub place: NodePlace,
+}
+
+pub struct TrayGroup {
+    pub items: SubscribedSnapshot<Vec<TrayItem>>,
+    pub pixmap_handles: PixmapHandles,
+    pub host: TrayHostConnection,
+    pub rows: BTreeMap<String, TrayItemRow>,
+    pub stored: RestoredStates,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum TrayMessage {
+    Update(TrayUpdate),
+    Item(String, TrayItemMessage),
+    Send {
+        command: TrayCommand,
+        token: ActivationTokenOutcome,
+    },
+    MenuItemClicked {
+        address: String,
+        menu_path: String,
+        id: i32,
+    },
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for TrayMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        TrayMessage::State(message)
+    }
+}
+
+impl Default for TrayGroup {
+    fn default() -> Self {
+        Self {
+            items: SubscribedSnapshot::default(),
+            pixmap_handles: PixmapHandles::default(),
+            host: TrayHostConnection::Disconnected,
+            rows: BTreeMap::new(),
+            stored: RestoredStates::Unrestored,
+            state: GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tray)),
+        }
+    }
+}
+
+impl TrayGroup {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Tray.title())
+    }
+
+    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, TrayMessage> {
+        IconGlyph::from(Phosphor::DotsThreeVertical(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    #[must_use]
+    pub fn visible<'group>(&'group self, config: &Config) -> Vec<&'group TrayItem> {
+        self.items
+            .get()
+            .into_iter()
+            .flatten()
+            .filter(|item| {
+                config.panel_menus.session.tray.rule(&item.id).icon == ElementVisibility::Shown
+            })
+            .collect()
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: TrayInput<'node>,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, TrayMessage>> {
+        self.placed_rows(
+            config,
+            clock,
+            TrayInput {
+                place: NodePlace::MenuRow(layout),
+                ..input
+            },
+            RowSelection::Listed,
+            IndicatorState::menu_item,
+        )
+    }
+
+    fn placed_rows<'node, Placed>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: TrayInput<'node>,
+        selection: RowSelection,
+        placed: impl Fn(&IndicatorState, Element<'node, TrayMessage>) -> Placed,
+    ) -> Vec<Placed> {
+        let icon_sources = DrawableIconSources {
+            icon_catalog: input.icon_catalog,
+            pixmap_handles: &self.pixmap_handles,
+        };
+        self.visible(config)
+            .into_iter()
+            .filter_map(|item| {
+                let row = self.rows.get(&item.address)?;
+                let address = item.address.clone();
+                selection.admits(row.state.effective_pin()).then(|| {
+                    placed(
+                        &row.state,
+                        row.view(
+                            config,
+                            clock,
+                            TrayRowInput {
+                                item,
+                                icon_sources,
+                                window_placement: input.window_placement,
+                                place: input.place,
+                            },
+                        )
+                        .map(move |message| TrayMessage::Item(address.clone(), message)),
+                    )
+                })
+            })
+            .collect()
+    }
+
+    pub fn card(&self, config: &Config, input: TrayInput<'_>, row: &NodeName) -> NodeCard {
+        let Some(item) = self
+            .items
+            .get()
+            .into_iter()
+            .flatten()
+            .find(|item| TrayItemRow::name(item) == *row)
+        else {
+            return NodeCard::default();
+        };
+        let Some(item_row) = self.rows.get(&item.address) else {
+            return NodeCard::default();
+        };
+        NodeCard::described(
+            self.items.hover_card_with(tray_item_sections(item)),
+            &item_row.gestures(
+                config,
+                TrayRowInput {
+                    item,
+                    icon_sources: DrawableIconSources {
+                        icon_catalog: input.icon_catalog,
+                        pixmap_handles: &self.pixmap_handles,
+                    },
+                    window_placement: input.window_placement,
+                    place: NodePlace::PanelItem,
+                },
+            ),
+        )
+    }
+
+    fn reconcile_rows(&mut self, items: &[TrayItem]) {
+        self.rows
+            .retain(|address, _| items.iter().any(|item| item.address == *address));
+        let added_items: Vec<&TrayItem> = items
+            .iter()
+            .filter(|item| !self.rows.contains_key(&item.address))
+            .collect();
+        added_items.into_iter().for_each(|item| {
+            let mut state = IndicatorState {
+                pinning: IndicatorPinning::Unpinnable,
+                ..IndicatorState::from(self.state.row_key(TrayItemRow::name(item)))
+            };
+            self.stored.prepare(&mut state, &self.state.setting());
+            self.rows
+                .insert(item.address.clone(), TrayItemRow { state });
+        });
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<TrayMessage> {
+        NodeAction::Batch(
+            self.rows
+                .iter_mut()
+                .map(|(address, row)| {
+                    let address = address.clone();
+                    row.update(TrayItemMessage::State(message.clone()), config, clock)
+                        .map(move |message| TrayMessage::Item(address.clone(), message))
+                })
+                .collect(),
+        )
+    }
+
+    fn item_request(&self, address: &str, message: &TrayItemMessage) -> NodeAction<TrayMessage> {
+        match message {
+            TrayItemMessage::Activate => NodeAction::Shell(ShellRequest::SendTrayCommand(
+                TrayCommand::Activate(address.to_owned()),
+            )),
+            TrayItemMessage::Secondary => NodeAction::Shell(ShellRequest::SendTrayCommand(
+                TrayCommand::Secondary(address.to_owned()),
+            )),
+            TrayItemMessage::FocusWindow(owner) => {
+                NodeAction::Shell(ShellRequest::FocusAppWindow(AppWindowFocus {
+                    owner: owner.clone(),
+                    unmatched: TrayMessage::Item(address.to_owned(), TrayItemMessage::Activate),
+                }))
+            }
+            TrayItemMessage::State(_) => NodeAction::None,
+        }
+    }
+
+    fn menu_item_clicked(
+        &self,
+        address: String,
+        menu_path: String,
+        id: i32,
+    ) -> NodeAction<TrayMessage> {
+        let dismissal = self
+            .items
+            .get()
+            .into_iter()
+            .flatten()
+            .find(|item| item.address == address)
+            .map_or(PressDismissal::ClosesMenu, |item| {
+                press_dismissal(&item.menu, id)
+            });
+        let command = NodeAction::Shell(ShellRequest::SendTrayCommand(TrayCommand::MenuClick {
+            address,
+            menu_path,
+            id,
+        }));
+        match dismissal {
+            PressDismissal::ClosesMenu => {
+                NodeAction::Batch(vec![command, NodeAction::Shell(ShellRequest::DismissMenu)])
+            }
+            PressDismissal::KeepsMenuOpen => command,
+        }
+    }
+}
+
+impl PanelNode for TrayGroup {
+    type Message = TrayMessage;
+    type Input<'input> = TrayInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: TrayInput<'node>,
+    ) -> Element<'node, TrayMessage> {
+        match input.place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => {
+                let headline = (self.state.pin == PinState::Pinned).then(|| {
+                    PanelItem::new(self.icon_view(config)).group_view(&self.state, config)
+                });
+                Row::with_children(headline.into_iter().chain(self.placed_rows(
+                    config,
+                    clock,
+                    input,
+                    RowSelection::Pinned,
+                    |_row_state, element| element,
+                )))
+                .align_y(Alignment::Center)
+                .into()
+            }
+            NodePlace::Handle(_) => self.icon_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: TrayMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<TrayMessage> {
+        match message {
+            TrayMessage::Update(TrayUpdate::Connected(host)) => {
+                self.host = TrayHostConnection::Connected(host);
+                NodeAction::None
+            }
+            TrayMessage::Update(TrayUpdate::Items(items)) => {
+                self.pixmap_handles = self
+                    .pixmap_handles
+                    .refreshed(items.iter().flat_map(TrayItem::pixmaps));
+                self.reconcile_rows(&items);
+                self.items
+                    .receive(SnapshotDelivery::live_push(Ok(items)), clock);
+                NodeAction::None
+            }
+            TrayMessage::Update(TrayUpdate::HostFailed(failure)) => {
+                self.host = TrayHostConnection::Disconnected;
+                self.items
+                    .receive(SnapshotDelivery::live_push(Err(failure)), clock);
+                NodeAction::None
+            }
+            TrayMessage::Item(address, message) => {
+                let request = self.item_request(&address, &message);
+                let Some(row) = self.rows.get_mut(&address) else {
+                    return request;
+                };
+                let updated = row
+                    .update(message, config, clock)
+                    .map(move |message| TrayMessage::Item(address.clone(), message));
+                NodeAction::Batch(vec![request, updated])
+            }
+            TrayMessage::Send { command, token } => self.command(command, token).into(),
+            TrayMessage::MenuItemClicked {
+                address,
+                menu_path,
+                id,
+            } => self.menu_item_clicked(address, menu_path, id),
+            TrayMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                self.stored.update(&message);
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            TrayMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<TrayMessage> {
+        Subscription::run(status_notifier_tray::updates).map(TrayMessage::Update)
+    }
+}

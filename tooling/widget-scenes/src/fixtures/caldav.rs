@@ -1,8 +1,22 @@
 use std::time::Duration;
 
 use chrono::{NaiveDateTime, TimeDelta, Timelike};
-use sottomano_menus::panel_menus::agenda_menu::caldav_group::{CaldavGroup, CaldavMessage};
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_center_zone::{
+        TopCenterMessage,
+        agenda_menu::{
+            caldav_group::{
+                CaldavMessage, open_tasks::OpenTasksMessage, upcoming_events::UpcomingEventsMessage,
+            },
+            menu_routing::AgendaMenuMessage,
+        },
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     caldav_tasks_events::{
@@ -15,32 +29,41 @@ use sottomano_system_readings::{
     },
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
-use sottomano_toml_config::SecretPaths;
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 const NEXTCLOUD_SERVER: &str = "https://cloud.example.org";
 const PERSONAL_CALENDAR: &str = "/remote.php/dav/calendars/demo/personal/";
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = CaldavGroup::new(&SecretPaths::default());
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
     let push_cadence =
         DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(Duration::from_mins(15)));
-    let _ = group.update(
-        CaldavMessage::UpcomingEvents(Box::new(SnapshotDelivery::fixture_delivered(
-            Ok(nextcloud_events(clock)),
-            push_cadence,
-        ))),
-        clock,
-    );
-    let _ = group.update(
-        CaldavMessage::OpenTasks(Box::new(SnapshotDelivery::fixture_delivered(
-            Ok(nextcloud_tasks(clock)),
-            push_cadence,
-        ))),
-        clock,
-    );
-    ShowcasedGroup::Caldav(Box::new(group))
+    MenuSeed {
+        topic: GroupMenuTopic::Agenda,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::Caldav],
+        messages: [
+            CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(
+                SnapshotDelivery::fixture_delivered(Ok(nextcloud_events(clock)), push_cadence),
+            ))),
+            CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(
+                SnapshotDelivery::fixture_delivered(Ok(nextcloud_tasks(clock)), push_cadence),
+            ))),
+        ]
+        .into_iter()
+        .map(|message| {
+            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(AgendaMenuMessage::Caldav(
+                message,
+            )))
+        })
+        .collect(),
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn whole_hour(clock: Clock) -> NaiveDateTime {

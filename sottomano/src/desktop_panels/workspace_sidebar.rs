@@ -23,6 +23,7 @@ impl DesktopShell {
         let sidebar = self
             .panel_contents
             .panel_menus
+            .bottom_start
             .settings
             .sidebar_settings_group
             .layer
@@ -31,6 +32,7 @@ impl DesktopShell {
         let outlined_sides = inward_outlined_sides(Position::Left).all_when_floating(
             self.panel_contents
                 .panel_menus
+                .bottom_start
                 .settings
                 .panel_settings_group
                 .float_offset_px(),

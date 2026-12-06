@@ -1,0 +1,180 @@
+use std::{borrow::Cow, rc::Rc};
+
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::{
+        MouseGesture,
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    notification_toasts::announced_change::ControlKind,
+    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+};
+use sottomano_system_readings::media_playback_audio::pipewire_audio::{
+    AudioState, DeviceDescription,
+};
+use sottomano_toml_config::Config;
+
+use super::resolved_levels;
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, Presence,
+    },
+    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub struct ChannelVolume {
+    pub kind: ControlKind,
+    pub slider: SliderControl,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum ChannelVolumeMessage {
+    Control(ControlMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for ChannelVolumeMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        ChannelVolumeMessage::State(message)
+    }
+}
+
+impl ChannelVolume {
+    pub fn name(&self) -> NodeName {
+        NodeName::Named(self.slider.name.clone())
+    }
+
+    pub fn presence(&self, audio: &SubscribedSnapshot<AudioState>) -> Presence {
+        let Some(audio_state) = audio.get() else {
+            return Presence::Unlisted;
+        };
+        let channel = match self.kind {
+            ControlKind::Sink => &audio_state.sink,
+            ControlKind::Source => &audio_state.source,
+        };
+        match resolved_levels(channel) {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    pub fn sections(&self, audio: &SubscribedSnapshot<AudioState>) -> Vec<Section> {
+        let Some(levels) = audio.get().and_then(|audio_state| match self.kind {
+            ControlKind::Sink => resolved_levels(&audio_state.sink),
+            ControlKind::Source => resolved_levels(&audio_state.source),
+        }) else {
+            return Vec::new();
+        };
+        let device_entry = match &levels.device {
+            DeviceDescription::Described(device) => {
+                vec![LabeledValue::new("Device", device.as_str())]
+            }
+            DeviceDescription::Undescribed => Vec::new(),
+        };
+        audio.hover_card_with(vec![Section::new(
+            "Level",
+            dictionary_table(
+                [
+                    LabeledValue::new(self.kind.label(), self.slider.readout_cell()),
+                    LabeledValue::new("State", levels.mute_state.label()),
+                ]
+                .into_iter()
+                .chain(device_entry),
+            ),
+        )])
+    }
+
+    pub fn alert(&self, config: &Config) -> NodeAlert<ChannelVolumeMessage> {
+        NodeAlert::from(self.slider.shown_status_look())
+            .with_change_notice(self.slider.change_notice(config.calendar.locale))
+    }
+
+    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, ChannelVolumeMessage> {
+        status_glyph(
+            self.slider.effective_icon(),
+            self.slider.shown_status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+}
+
+impl PanelNode for ChannelVolume {
+    type Message = ChannelVolumeMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, ChannelVolumeMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config))
+                        .value(
+                            self.slider
+                                .menu_view(config)
+                                .map(ChannelVolumeMessage::Control),
+                        )
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(
+                self.slider
+                    .view(
+                        config,
+                        SliderShownIndicator {
+                            face: self.slider.indicator_face(),
+                            readout: self.slider.indicator_readout(config.calendar.locale),
+                        },
+                    )
+                    .map(ChannelVolumeMessage::Control),
+            )
+            .view(&self.state, config),
+            NodePlace::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _place: NodePlace,
+    ) -> NodeGestures<'node, ChannelVolumeMessage> {
+        NodeGestures(vec![NodeGesture {
+            gesture: MouseGesture::Scroll,
+            does: Cow::Borrowed(match self.kind {
+                ControlKind::Sink => "change the output volume",
+                ControlKind::Source => "change the input volume",
+            }),
+            response: GestureResponse::Scrolls(Rc::new(|delta| {
+                ChannelVolumeMessage::Control(ControlMessage::Scroll(delta))
+            })),
+        }])
+    }
+
+    fn update(
+        &mut self,
+        message: ChannelVolumeMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<ChannelVolumeMessage> {
+        match message {
+            ChannelVolumeMessage::Control(control_message) => {
+                self.slider.update(control_message);
+                NodeAction::None
+            }
+            ChannelVolumeMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

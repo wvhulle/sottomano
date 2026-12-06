@@ -28,7 +28,7 @@ pub static GROUP_MENU_ACCORDION_SEVERAL: Scene = Scene {
 
 pub static GROUP_MENU_SETTINGS: Scene = Scene {
     name: "group_menu_settings",
-    group: |_| shell_settings::surface_settings(),
+    group: shell_settings::surface_settings,
     live: |_| unchanging(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenu(GroupMenuTopic::Settings),

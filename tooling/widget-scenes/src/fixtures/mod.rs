@@ -1,10 +1,27 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        virtualization_menu::{
+            menu_routing::VirtualizationMenuMessage, podman_engines_group::PodmanEnginesMessage,
+        },
+    },
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::{
-        menu_routing::PanelMenusInteraction, network_menu::menu_routing::NetworkMenuInteraction,
-        virtualization_menu::menu_routing::VirtualizationMenuInteraction,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_start_zone::{
+        TopStartMessage,
+        network_menu::{
+            menu_routing::NetworkMenuMessage,
+            tailnet_group::{
+                TailnetMessage, exit_node_rows::ExitNodeRowsMessage,
+                tailnet_presses::TailnetRowMessage,
+            },
+            vpn_tunnels_group::{
+                VpnTunnelsMessage, vpn_connection::VpnConnectionMessage,
+                wireguard_tunnel::WireguardTunnelMessage,
+            },
+        },
     },
 };
 use sottomano_surfaces::{
@@ -90,67 +107,56 @@ pub fn press_replies(
     pressed_control: &IndicatorGroupInteraction,
     clock: Clock,
 ) -> Vec<ShowcaseMessage> {
-    match pressed_control {
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
-            NetworkMenuInteraction::Tailnet(interaction),
-        )) => tailnet::on_press(interaction, clock)
-            .into_iter()
-            .map(ShowcaseMessage::Tailnet)
-            .collect(),
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Network(
-            NetworkMenuInteraction::VpnTunnels(interaction),
-        )) => vpn_tunnels::on_press(interaction)
-            .into_iter()
-            .map(ShowcaseMessage::VpnTunnels)
-            .collect(),
-        IndicatorGroupInteraction::PanelMenus(PanelMenusInteraction::Virtualization(
-            VirtualizationMenuInteraction::PodmanEngines(interaction),
-        )) => podman_engines::on_press(interaction, clock)
-            .into_iter()
-            .map(ShowcaseMessage::PodmanEngines)
-            .collect(),
+    let IndicatorGroupInteraction::PanelMenus(pressed) = pressed_control else {
+        return Vec::new();
+    };
+    let replies = match pressed {
+        PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::Tailnet(
+            TailnetMessage::ExitNodeRows(ExitNodeRowsMessage::Choice(
+                _,
+                TailnetRowMessage::Press(press),
+            ))
+            | TailnetMessage::ExitOffer(TailnetRowMessage::Press(press)),
+        ))) => tailnet::on_press(press, clock),
+        PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::VpnTunnels(
+            VpnTunnelsMessage::Tunnel(_, WireguardTunnelMessage::Switch(switch))
+            | VpnTunnelsMessage::Connection(_, VpnConnectionMessage::Switch(switch)),
+        ))) => vpn_tunnels::on_press(switch),
+        PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+            VirtualizationMenuMessage::PodmanEngines(PodmanEnginesMessage::Container(
+                container_name,
+                message,
+            )),
+        )) => podman_engines::on_press(container_name, message, clock),
         _ => Vec::new(),
-    }
+    };
+    replies
+        .into_iter()
+        .map(ShowcaseMessage::PanelMenus)
+        .collect()
 }
 
 #[must_use]
 pub fn hover_fetch_replies(hovered_group: &IndicatorGroupIdentity) -> Vec<ShowcaseMessage> {
-    match hovered_group.family {
-        IndicatorGroupFamily::Compute => compute::on_hover()
-            .into_iter()
-            .map(ShowcaseMessage::Compute)
-            .collect(),
-        IndicatorGroupFamily::MemoryBoard => memory_board::on_hover()
-            .into_iter()
-            .map(ShowcaseMessage::MemoryBoard)
-            .collect(),
-        IndicatorGroupFamily::VoiceDictation => voice_dictation::on_hover()
-            .into_iter()
-            .map(ShowcaseMessage::VoiceDictation)
-            .collect(),
-        IndicatorGroupFamily::Tailnet => tailnet::on_hover()
-            .into_iter()
-            .map(ShowcaseMessage::Tailnet)
-            .collect(),
-        IndicatorGroupFamily::VpnTunnels => vpn_tunnels::on_hover()
-            .into_iter()
-            .map(ShowcaseMessage::VpnTunnels)
-            .collect(),
+    let replies = match hovered_group.family {
+        IndicatorGroupFamily::Compute => compute::on_hover(),
+        IndicatorGroupFamily::MemoryBoard => memory_board::on_hover(),
+        IndicatorGroupFamily::VoiceDictation => voice_dictation::on_hover(),
+        IndicatorGroupFamily::Tailnet => tailnet::on_hover(),
+        IndicatorGroupFamily::VpnTunnels => vpn_tunnels::on_hover(),
         IndicatorGroupFamily::SteamGame => match &hovered_group.instance {
             IndicatorGroupInstance::Durable(app_number) => steam_client::on_hover(SteamAppId {
                 number: app_number
                     .parse()
                     .expect("Steam game groups are keyed by their app number"),
-            })
-            .into_iter()
-            .map(ShowcaseMessage::SteamGames)
-            .collect(),
+            }),
             IndicatorGroupInstance::Sole | IndicatorGroupInstance::Session { .. } => Vec::new(),
         },
-        IndicatorGroupFamily::LoginSession => login_session::on_hover()
-            .into_iter()
-            .map(ShowcaseMessage::LoginSession)
-            .collect(),
+        IndicatorGroupFamily::LoginSession => login_session::on_hover(),
         _ => Vec::new(),
-    }
+    };
+    replies
+        .into_iter()
+        .map(ShowcaseMessage::PanelMenus)
+        .collect()
 }

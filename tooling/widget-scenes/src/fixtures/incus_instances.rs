@@ -1,10 +1,19 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_menus::panel_menus::virtualization_menu::incus_instances_group::{
-    IncusInstancesGroup, IncusInstancesMessage,
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        virtualization_menu::{
+            incus_instances_group::IncusInstancesMessage, menu_routing::VirtualizationMenuMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
@@ -17,7 +26,7 @@ use sottomano_system_readings::{
     },
 };
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const HOVERED_INSTANCE_NAME: &str = "build-box";
 
@@ -50,10 +59,13 @@ fn daemon_instance(
     }
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = IncusInstancesGroup::default();
-    let _ = group.update(
-        IncusInstancesMessage::Instances(
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Virtualization,
+        position: sottomano_toml_config::screen_edges::Position::Top,
+        families: vec![IndicatorGroupFamily::IncusInstances],
+        messages: [IncusInstancesMessage::Details(
             InstanceDaemon::Incus,
             SnapshotDelivery::fixture_delivered(
                 Ok(FamilyDetails {
@@ -78,8 +90,17 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
                 }),
                 DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
             ),
-        ),
-        clock,
-    );
-    ShowcasedGroup::IncusInstances(Box::new(group))
+        )]
+        .into_iter()
+        .map(|message| {
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+                VirtualizationMenuMessage::IncusInstances(message),
+            ))
+        })
+        .collect(),
+    }
+}
+
+pub fn group(config: &sottomano_toml_config::Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

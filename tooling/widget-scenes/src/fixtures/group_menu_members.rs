@@ -1,4 +1,5 @@
 use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_toml_config::Config;
 
 use crate::{
     fixtures::{
@@ -8,19 +9,27 @@ use crate::{
         weather,
     },
     showcase_message::ShowcaseMessage,
-    showcased_group::ShowcasedGroup,
+    showcased_group::{MenuSeed, ShowcasedGroup},
 };
 
-pub fn media_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![
-        media::group(clock),
-        audio::group(clock),
-        voice_dictation::group(clock),
-    ])
+pub fn media_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed::merged([
+            media::seed(clock),
+            audio::seed(clock),
+            voice_dictation::seed(clock),
+        ]),
+        config,
+        clock,
+    )
 }
 
-pub fn hardware_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![compute::group(clock), memory_board::group(clock)])
+pub fn hardware_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed::merged([compute::seed(clock), memory_board::seed(clock)]),
+        config,
+        clock,
+    )
 }
 
 pub fn hardware_menu_runaway_memory_live(clock: Clock) -> Vec<ShowcaseMessage> {
@@ -37,39 +46,56 @@ pub fn hardware_menu_live(clock: Clock) -> Vec<ShowcaseMessage> {
         .collect()
 }
 
-pub fn network_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![tailnet::group(clock), vpn_tunnels::group(clock)])
+pub fn network_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed::merged([tailnet::seed(clock), vpn_tunnels::seed(clock)]),
+        config,
+        clock,
+    )
 }
 
-pub fn virtualization_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![
-        virtual_machines::group(clock),
-        incus_instances::group(clock),
-        nspawn_containers::group(clock),
-        podman_engines::group(clock),
-        docker_engines::group(clock),
-    ])
+pub fn virtualization_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed::merged([
+            virtual_machines::seed(clock),
+            incus_instances::seed(clock),
+            nspawn_containers::seed(clock),
+            podman_engines::seed(clock),
+            docker_engines::seed(clock),
+        ]),
+        config,
+        clock,
+    )
 }
 
-pub fn agenda_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![
-        caldav::group(clock),
-        weather::group(clock),
-        location::group(clock),
-    ])
+pub fn agenda_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed::merged([
+            caldav::seed(clock),
+            weather::seed(clock),
+            location::seed(clock),
+        ]),
+        config,
+        clock,
+    )
 }
 
-pub fn display_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![dark_mode::group(clock)])
+pub fn display_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(MenuSeed::merged([dark_mode::seed(clock)]), config, clock)
 }
 
-pub fn services_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![
-        ci_runner_tasks::group(clock),
-        claude_usage::group(clock),
-    ])
+pub fn services_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed::merged([ci_runner_tasks::seed(clock), claude_usage::seed(clock)]),
+        config,
+        clock,
+    )
 }
 
-pub fn session_group_menu(clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::MenuMembers(vec![idle_lock::group(clock), login_session::group(clock)])
+pub fn session_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed::merged([idle_lock::seed(clock), login_session::seed(clock)]),
+        config,
+        clock,
+    )
 }

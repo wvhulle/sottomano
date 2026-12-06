@@ -1,0 +1,392 @@
+use std::{collections::BTreeMap, iter::once};
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{
+    Element, Subscription,
+    widget::{Column, Row, Space},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    notification_toasts::membership_changes::MemberBaseline,
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    disk_storage::{
+        block_filesystem_mounts::{BlockFilesystemDiscovery, KernelDevice},
+        disk_io_activity::DiskActivity,
+        drive_temperature_health::{DriveHealth, DriveHealthInputs},
+        whole_disk_space_occupancy::{DiskOccupancyInputs, DiskSpaceOccupancy},
+    },
+};
+use sottomano_toml_config::Config;
+
+use self::{
+    disk_drive_card::{DiskDriveCard, DiskDriveMessage, DiskOrdinal},
+    drive_health::DriveHealthMessage,
+};
+use crate::group_indicators::{
+    node_tree::{
+        CascadeGroup, GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+        NodeStateMessage, NodeValue, PanelNode, RestoredStates,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+mod bcachefs_member;
+mod disk_drive_card;
+mod disk_space;
+mod disk_transfer;
+mod drive_health;
+mod drive_notices;
+
+const HARD_DRIVES_GLYPH: Phosphor = Phosphor::HardDrives(Weight::Regular);
+
+fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupIdentity {
+    IndicatorGroupIdentity::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone())
+}
+
+fn disk_group_title(discovery: &BlockFilesystemDiscovery, disk: &KernelDevice) -> NodeName {
+    match discovery.drive_models.get(disk) {
+        Some(model) => NodeName::Named(model.clone().into()),
+        None => NodeName::Named(
+            format!(
+                "{} {}",
+                IndicatorGroupFamily::PhysicalDrive.title(),
+                disk.name
+            )
+            .into(),
+        ),
+    }
+}
+
+fn occupancy_inputs(
+    discovery: &BlockFilesystemDiscovery,
+    disk: &KernelDevice,
+) -> DiskOccupancyInputs {
+    DiskOccupancyInputs {
+        disk: disk.clone(),
+        filesystems: discovery.filesystems.clone(),
+    }
+}
+
+fn instance_action(
+    disk: &KernelDevice,
+    action: NodeAction<DiskDriveMessage>,
+) -> NodeAction<PhysicalDriveMessage> {
+    let disk = disk.clone();
+    action.map(move |message| PhysicalDriveMessage::Instance(disk.clone(), message))
+}
+
+fn live(liveness: Liveness) -> bool {
+    liveness != Liveness::Closed
+}
+
+pub struct PhysicalDriveGroup {
+    pub discovery: SubscribedSnapshot<BlockFilesystemDiscovery>,
+    pub cards: BTreeMap<KernelDevice, DiskDriveCard>,
+    pub stored: RestoredStates,
+    pub discovery_state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum PhysicalDriveMessage {
+    Discovered(SnapshotDelivery<BlockFilesystemDiscovery>),
+    Instance(KernelDevice, DiskDriveMessage),
+    DiscoveryState(NodeStateMessage),
+    Shared(NodeStateMessage),
+}
+
+impl PhysicalDriveGroup {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            discovery: SubscribedSnapshot::default(),
+            cards: BTreeMap::new(),
+            stored: RestoredStates::Unrestored,
+            discovery_state: GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::PhysicalDrive,
+            )),
+        }
+    }
+
+    fn receive_discovery(
+        &mut self,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<PhysicalDriveMessage> {
+        let Some(discovery) = self.discovery.get() else {
+            return NodeAction::None;
+        };
+        let whole_disks = discovery.whole_disks();
+        self.cards.retain(|disk, _card| whole_disks.contains(disk));
+        self.cards.values_mut().for_each(|card| {
+            card.name = disk_group_title(discovery, &card.disk);
+            card.occupancy_inputs = occupancy_inputs(discovery, &card.disk);
+        });
+        let fresh_disks: Vec<KernelDevice> = whole_disks
+            .iter()
+            .filter(|disk| !self.cards.contains_key(*disk))
+            .cloned()
+            .collect();
+        self.cards.extend(fresh_disks.iter().map(|disk| {
+            let card = DiskDriveCard::new(
+                disk.clone(),
+                disk_group_identity(disk),
+                disk_group_title(discovery, disk),
+                occupancy_inputs(discovery, disk),
+            );
+            (disk.clone(), card)
+        }));
+        let numbered = self.cards.len() > 1;
+        self.cards
+            .values_mut()
+            .zip(1..)
+            .for_each(|(card, ordinal)| {
+                card.ordinal = if numbered {
+                    DiskOrdinal::Numbered(ordinal)
+                } else {
+                    DiskOrdinal::OnlyDisk
+                };
+            });
+        match &self.stored {
+            RestoredStates::Unrestored => NodeAction::None,
+            RestoredStates::Restored(stored) => {
+                let restore = DiskDriveMessage::State(NodeStateMessage::Restore(stored.clone()));
+                NodeAction::Batch(
+                    fresh_disks
+                        .iter()
+                        .filter_map(|disk| {
+                            let card = self.cards.get_mut(disk)?;
+                            Some(instance_action(
+                                disk,
+                                card.update(restore.clone(), config, clock),
+                            ))
+                        })
+                        .collect(),
+                )
+            }
+        }
+    }
+
+    pub fn cascade_groups<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<CascadeGroup<'node, PhysicalDriveMessage>> {
+        if self.cards.is_empty() {
+            return vec![CascadeGroup {
+                identity: self.discovery_state.identity.clone(),
+                header: self.view(config, clock, NodePlace::MenuHeader(layout)),
+                rows: Vec::new(),
+            }];
+        }
+        self.cards
+            .values()
+            .map(|card| {
+                let instance_key = card.disk.clone();
+                CascadeGroup {
+                    identity: card.state.identity.clone(),
+                    header: card.view(config, clock, NodePlace::MenuHeader(layout)),
+                    rows: card.rows_view(config, clock, layout),
+                }
+                .map(move |message| PhysicalDriveMessage::Instance(instance_key.clone(), message))
+            })
+            .collect()
+    }
+
+    pub fn card(
+        &self,
+        identity: &IndicatorGroupIdentity,
+        row: &NodeName,
+        config: &Config,
+    ) -> NodeCard {
+        match self
+            .cards
+            .values()
+            .find(|card| card.state.identity == *identity)
+        {
+            Some(card) => card.card(row, config),
+            None => NodeCard::default(),
+        }
+    }
+}
+
+impl PanelNode for PhysicalDriveGroup {
+    type Message = PhysicalDriveMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, PhysicalDriveMessage> {
+        let layout = match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => layout,
+            NodePlace::PanelItem => {
+                return Row::with_children(self.cards.values().map(|card| {
+                    let instance_key = card.disk.clone();
+                    card.view(config, clock, NodePlace::PanelItem)
+                        .map(move |message| {
+                            PhysicalDriveMessage::Instance(instance_key.clone(), message)
+                        })
+                }))
+                .into();
+            }
+            NodePlace::Handle(_) => return Space::new().into(),
+        };
+        if self.cards.is_empty() {
+            return Column::with_children([MenuRow::new(
+                MenuRowContent::new(IndicatorGroupFamily::PhysicalDrive.title())
+                    .icon(move |_engagement| {
+                        IconGlyph::from(Phosphor::Cylinder(Weight::Regular))
+                            .view(config.theme.font.icon_size_px, text_color)
+                    })
+                    .value(
+                        NodeValue::from(&self.discovery)
+                            .view(config, |_discovery| Space::new().into()),
+                    )
+                    .toggles(self.discovery_state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config))
+            .map(PhysicalDriveMessage::DiscoveryState)])
+            .into();
+        }
+        Column::with_children(self.cards.values().map(|card| {
+            let disk = card.disk.clone();
+            card.view(config, clock, NodePlace::MenuHeader(layout))
+                .map(move |message| PhysicalDriveMessage::Instance(disk.clone(), message))
+        }))
+        .into()
+    }
+
+    fn update(
+        &mut self,
+        message: PhysicalDriveMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<PhysicalDriveMessage> {
+        match message {
+            PhysicalDriveMessage::Discovered(delivery) => {
+                let baseline = match self.discovery.get() {
+                    Some(_) => MemberBaseline::Delivered(self.cards.keys().cloned().collect()),
+                    None => MemberBaseline::Awaiting,
+                };
+                self.discovery.receive(delivery, clock);
+                let reconciled = self.receive_discovery(config, clock);
+                let notices = self.membership_notices(&baseline, config);
+                NodeAction::Batch(
+                    once(reconciled)
+                        .chain(notices.into_iter().map(NodeAction::Notify))
+                        .collect(),
+                )
+            }
+            PhysicalDriveMessage::Instance(disk, message) => match self.cards.get_mut(&disk) {
+                Some(card) => instance_action(&disk, card.update(message, config, clock)),
+                None => NodeAction::None,
+            },
+            PhysicalDriveMessage::DiscoveryState(message) => self
+                .discovery_state
+                .update::<PhysicalDriveMessage>(message)
+                .into(),
+            PhysicalDriveMessage::Shared(shared) => {
+                self.stored.update(&shared);
+                let discovery_restored = self
+                    .discovery_state
+                    .update::<PhysicalDriveMessage>(shared.clone())
+                    .into();
+                let restore = DiskDriveMessage::State(shared);
+                NodeAction::Batch(
+                    once(discovery_restored)
+                        .chain(self.cards.values_mut().map(|card| {
+                            let disk = card.disk.clone();
+                            instance_action(&disk, card.update(restore.clone(), config, clock))
+                        }))
+                        .collect(),
+                )
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<PhysicalDriveMessage> {
+        let sensor = &config
+            .panel_menus
+            .storage
+            .physical_drive
+            .temperature_sensors;
+        let card_feeds = self.cards.values().map(|card| {
+            let space_live = once(card.disk_space.state.liveness())
+                .chain(
+                    card.bcachefs_members
+                        .values()
+                        .map(|member| member.state.liveness()),
+                )
+                .any(live);
+            let space = if space_live {
+                NodeFeed::keyed::<DiskSpaceOccupancy, KernelDevice>(
+                    card.occupancy_inputs.clone(),
+                    card.disk.clone(),
+                    |disk, delivery| {
+                        PhysicalDriveMessage::Instance(
+                            disk,
+                            DiskDriveMessage::Space(Box::new(delivery)),
+                        )
+                    },
+                )
+                .subscription()
+            } else {
+                Subscription::none()
+            };
+            let activity = if live(card.disk_reads.state.liveness())
+                || live(card.disk_writes.state.liveness())
+            {
+                NodeFeed::keyed::<DiskActivity, KernelDevice>(
+                    card.disk.clone(),
+                    card.disk.clone(),
+                    |disk, delivery| {
+                        PhysicalDriveMessage::Instance(disk, DiskDriveMessage::Activity(delivery))
+                    },
+                )
+                .subscription()
+            } else {
+                Subscription::none()
+            };
+            let health = if live(card.drive_health.state.liveness()) {
+                NodeFeed::keyed::<DriveHealth, KernelDevice>(
+                    DriveHealthInputs {
+                        disk: card.disk.clone(),
+                        sensor: sensor.clone(),
+                    },
+                    card.disk.clone(),
+                    |disk, delivery| {
+                        PhysicalDriveMessage::Instance(
+                            disk,
+                            DiskDriveMessage::DriveHealth(DriveHealthMessage::Health(delivery)),
+                        )
+                    },
+                )
+                .subscription()
+            } else {
+                Subscription::none()
+            };
+            Subscription::batch([space, activity, health])
+        });
+        Subscription::batch(
+            once(
+                NodeFeed::of::<BlockFilesystemDiscovery>((), PhysicalDriveMessage::Discovered)
+                    .subscription(),
+            )
+            .chain(card_feeds),
+        )
+    }
+}

@@ -9,12 +9,18 @@ use iced::{
     widget::{Row, column, container, mouse_area, row},
 };
 use sottomano_menus::{
-    group_indicators::group_events::GroupEvent,
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::{
-        session_power_menu::session_power_group::PowerMenuPresence,
-        settings_menu::panel_settings_group::PanelGroupFraming,
+    bottom_end_zone::BottomEndInput,
+    bottom_start_zone::{BottomStartInput, settings_menu::panel_settings_group::PanelGroupFraming},
+    group_indicators::{
+        group_events::GroupEvent,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        node_tree::{NodePlace, PanelNode},
     },
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
+    panel_menus::{menu_routing::PanelMenusMessage, panel_zones::ZoneHandles},
+    top_center_zone::TopCenterInput,
+    top_end_zone::TopEndInput,
+    top_start_zone::TopStartInput,
 };
 use sottomano_surfaces::{
     desktop_panels::{
@@ -35,6 +41,15 @@ use crate::{
     shell_message::ShellInteraction,
 };
 
+fn zone_owns(entry: PanelZoneEntry) -> bool {
+    match entry {
+        PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar | GroupMenuTopic::Applications)
+        | PanelZoneEntry::InlineWorkspaces
+        | PanelZoneEntry::OutputWindows => false,
+        PanelZoneEntry::Menu(_) => true,
+    }
+}
+
 impl DesktopShell {
     pub(crate) fn panel_bar_view<'view>(
         &'view self,
@@ -43,12 +58,22 @@ impl DesktopShell {
     ) -> Element<'view, ShellInteraction> {
         let position = composition.position;
         let zone_indicator = |zone| {
+            let entries = composition.entries_in(zone);
+            let first_zone_menu = entries.iter().position(|entry| zone_owns(*entry));
             self.panel_zone_row(
                 position,
-                composition
-                    .entries_in(zone)
+                entries
                     .iter()
-                    .map(|entry| self.panel_entry_groups(*entry, position, output))
+                    .enumerate()
+                    .map(|(entry_position, entry)| {
+                        if !zone_owns(*entry) {
+                            self.panel_entry_groups(*entry, position, output)
+                        } else if first_zone_menu == Some(entry_position) {
+                            self.zone_menus(position, zone, output)
+                        } else {
+                            PanelGroupViews::from(Vec::new())
+                        }
+                    })
                     .collect(),
             )
         };
@@ -62,6 +87,102 @@ impl DesktopShell {
         .align_y(Alignment::Center)
         .padding([0.0, self.config.theme.spacing.item_gap]);
         self.panel_band(position, panel_zone_rows)
+    }
+
+    fn zone_handles<'view>(
+        &'view self,
+        position: Position,
+        output: &'view str,
+    ) -> ZoneHandles<'view> {
+        ZoneHandles {
+            group_menus: &self.panel_contents.group_menus,
+            assets: self.window_assets(),
+            alerts: &self.panel_alerts,
+            hover_card: &self.hover_card,
+            output,
+            position,
+            frames: self.panel_group_frames(position),
+        }
+    }
+
+    fn zone_menus<'view>(
+        &'view self,
+        position: Position,
+        zone: PanelZone,
+        output: &'view str,
+    ) -> PanelGroupViews<'view, ShellInteraction> {
+        let menus = &self.panel_contents.panel_menus;
+        let config = &self.config;
+        let clock = self.clock;
+        let handles = self.zone_handles(position, output);
+        let zone_strip: Element<'view, PanelMenusMessage> = match (position, zone) {
+            (Position::Top, PanelZone::Start) => menus
+                .top_start
+                .view(
+                    config,
+                    clock,
+                    TopStartInput {
+                        handles,
+                        gamepad: &menus.top_end.gaming.gamepad_group,
+                    },
+                )
+                .map(PanelMenusMessage::TopStart),
+            (Position::Top, PanelZone::Center) => menus
+                .top_center
+                .view(
+                    config,
+                    clock,
+                    TopCenterInput {
+                        handles,
+                        status: self.notification_status(),
+                        alert_sound: self.notifications.settings.alert_sound,
+                    },
+                )
+                .map(PanelMenusMessage::TopCenter),
+            (Position::Top, PanelZone::End) => menus
+                .top_end
+                .view(
+                    config,
+                    clock,
+                    TopEndInput {
+                        handles,
+                        outputs: &self.outputs,
+                        desktop_entries: &self.desktop_entries,
+                    },
+                )
+                .map(PanelMenusMessage::TopEnd),
+            (Position::Bottom, PanelZone::Start) => menus
+                .bottom_start
+                .view(
+                    config,
+                    clock,
+                    BottomStartInput {
+                        handles,
+                        settings: self.settings_input(NodePlace::PanelItem),
+                    },
+                )
+                .map(PanelMenusMessage::BottomStart),
+            (Position::Bottom, PanelZone::End) => menus
+                .bottom_end
+                .view(
+                    config,
+                    clock,
+                    BottomEndInput {
+                        handles,
+                        window_placement: &self.window_placement,
+                    },
+                )
+                .map(PanelMenusMessage::BottomEnd),
+            (Position::Bottom, PanelZone::Center) | (Position::Left, _) => {
+                return PanelGroupViews::from(Vec::new());
+            }
+        };
+        PanelGroupViews {
+            groups: vec![PanelZoneItem::FramedZone(zone_strip.map(|message| {
+                ShellInteraction::from(IndicatorGroupInteraction::PanelMenus(message))
+            }))],
+            focused_group: FocusedGroup::Absent,
+        }
     }
 
     fn panel_entry_groups<'view>(
@@ -108,27 +229,19 @@ impl DesktopShell {
                     .map(|element| element.map(ShellInteraction::from))
                     .collect()
             }
-            PanelZoneEntry::Menu(GroupMenuTopic::SessionPower)
-                if self
-                    .panel_contents
-                    .panel_menus
-                    .session_power
-                    .session_power_group
-                    .menu_presence()
-                    == PowerMenuPresence::Hidden =>
-            {
-                Vec::new()
-            }
-            PanelZoneEntry::Menu(topic) => self
-                .topic_group_menu(topic)
-                .with_handle_expansion(
-                    self.hover_card
+            PanelZoneEntry::Menu(topic) => {
+                let topic_menu = TopicMenuNode {
+                    handle_expansion: self
+                        .hover_card
                         .menu_expansion(&HoverTarget::Node(NodeKey::Menu(topic)), output),
-                )
-                .panel_views(position, self.clock)
-                .into_iter()
-                .map(|element| element.map(ShellInteraction::from))
-                .collect(),
+                    ..self.topic_menu(topic)
+                };
+                vec![
+                    topic_menu
+                        .panel_view(position, Row::new().into(), GroupEvent::from)
+                        .map(ShellInteraction::from),
+                ]
+            }
             PanelZoneEntry::InlineWorkspaces => self
                 .inline_workspaces(position, output)
                 .into_iter()
@@ -148,6 +261,7 @@ impl DesktopShell {
         let panels = self
             .panel_contents
             .panel_menus
+            .bottom_start
             .settings
             .panel_settings_group
             .layer
@@ -162,6 +276,7 @@ impl DesktopShell {
         let group_framing = self
             .panel_contents
             .panel_menus
+            .bottom_start
             .settings
             .panel_settings_group
             .group_framing;
@@ -180,6 +295,7 @@ impl DesktopShell {
         .all_when_floating(
             self.panel_contents
                 .panel_menus
+                .bottom_start
                 .settings
                 .panel_settings_group
                 .float_offset_px(),
@@ -202,6 +318,7 @@ impl DesktopShell {
         let panel_settings = &self
             .panel_contents
             .panel_menus
+            .bottom_start
             .settings
             .panel_settings_group;
         match panel_settings.group_framing {
@@ -289,6 +406,7 @@ impl DesktopShell {
                 self.window_assets(),
                 self.panel_contents
                     .panel_menus
+                    .top_end
                     .media
                     .audio_group
                     .window_sounds(),
@@ -310,6 +428,7 @@ impl DesktopShell {
                 self.window_assets(),
                 self.panel_contents
                     .panel_menus
+                    .top_end
                     .media
                     .audio_group
                     .window_sounds(),

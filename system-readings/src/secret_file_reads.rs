@@ -1,7 +1,6 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    sync::Arc,
 };
 
 use crate::{non_empty_text::non_empty, system_protocol_clients::http_json_client};
@@ -15,7 +14,7 @@ pub enum SecretUnreadable {
     #[error("cannot read secret file {}: {reason}", path.display())]
     Unreadable {
         path: PathBuf,
-        reason: Arc<io::Error>,
+        reason: io::ErrorKind,
     },
 }
 
@@ -37,7 +36,7 @@ pub fn read_secret(path: &Path) -> Result<String, SecretUnreadable> {
         Err(read_failure) => {
             return Err(SecretUnreadable::Unreadable {
                 path: path.to_owned(),
-                reason: Arc::new(read_failure),
+                reason: read_failure.kind(),
             });
         }
         Ok(secret_text) => secret_text,

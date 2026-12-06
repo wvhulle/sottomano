@@ -4,7 +4,10 @@ use std::{
     sync::Arc,
 };
 
-use corredo::theming::text_color;
+use corredo::{
+    popovers::{IconColumn, MenuRowLayout},
+    theming::text_color,
+};
 use iced::{Color, Element, Length, Task, task::Handle, theme::Style, widget::Space, window::Id};
 use iced_controller_diagram::ControllerArtwork;
 use sottomano_compositor_model::{
@@ -13,9 +16,12 @@ use sottomano_compositor_model::{
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_menus::{
-    group_indicators::panel_node::NodeAlerts,
+    group_indicators::node_tree::NodeStateMessage,
     group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
-    panel_menus::app_launcher_menu::AppLauncherMenu,
+    panel_menus::{
+        app_launcher_menu::AppLauncherMenu, menu_routing::PanelMenusMessage,
+        panel_zones::PanelAlerts,
+    },
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -110,6 +116,7 @@ pub struct DesktopShell {
     pub spring_load: SpringLoad,
     pub config_home: PathBuf,
     pub workspace_switcher: WorkspaceSwitcher,
+    pub(crate) panel_alerts: PanelAlerts,
 }
 
 impl DesktopShell {
@@ -131,6 +138,7 @@ impl DesktopShell {
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
             window_placement: Placement::derive(&CompositorWindowState::default()),
             window_processes: WindowProcesses::default(),
+            panel_alerts: PanelAlerts::default(),
             outputs: HashMap::new(),
             surfaces: BTreeMap::new(),
             backdrops: BTreeMap::new(),
@@ -198,11 +206,6 @@ impl DesktopShell {
         } else {
             self.resize_backdrops()
         };
-        self.panel_contents
-            .panel_menus
-            .agenda
-            .session_focus_group
-            .refresh_daily_totals(&self.config.panel_menus.agenda.session_focus, self.clock);
         let reheated = if heat_effect == SwitchHeatEffect::Reheats {
             self.panel_contents
                 .reheat_switch_heat(&self.config, &self.compositor, self.clock)
@@ -210,10 +213,11 @@ impl DesktopShell {
             Task::none()
         };
         if self.hover_card.menu.target() != menu_target_before.as_ref() {
-            let _closed = self
-                .panel_contents
-                .group_menus
-                .update(GroupMenuMessage::Closed);
+            let _closed = self.panel_contents.group_menus.update(
+                GroupMenuMessage::Closed,
+                &self.config,
+                self.clock,
+            );
             self.panel_contents.app_launcher_menu.forget_inspected_app();
         }
         let hover_indicators = if self.hovered_indicator_target() == hovered_before {
@@ -221,9 +225,15 @@ impl DesktopShell {
         } else {
             self.retarget_hover_indicators()
         };
-        let open_menu = self
-            .open_group_menu()
-            .map(|topic| self.topic_group_menu(topic).open_group_menu(self.clock));
+        let open_menu = self.open_group_menu().map(|topic| OpenGroupMenu {
+            topic,
+            families: self
+                .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved))
+                .iter()
+                .map(|group| group.identity.family)
+                .collect(),
+        });
+        let focus_before = self.panel_contents.group_menus.focus();
         let widget_toasts = match alert_rescan {
             AlertRescanNeed::Rescans => self.rescan_group_alerts(open_menu),
             AlertRescanNeed::Skips => {
@@ -234,7 +244,14 @@ impl DesktopShell {
             }
         };
         let overlay_surfaces = self.reconcile_overlay_surfaces();
+        let focus = self.panel_contents.group_menus.focus();
+        let refocused = if focus == focus_before {
+            Task::none()
+        } else {
+            self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Focus(focus)))
+        };
         Task::batch([
+            refocused,
             dispatched,
             reheated,
             backdrops_resized,
@@ -245,10 +262,7 @@ impl DesktopShell {
     }
 
     fn rescan_group_alerts(&mut self, open_menu: Option<OpenGroupMenu>) -> Task<Message> {
-        let NodeAlerts {
-            toasts: toast_requests,
-            ..
-        } = self.scan_group_alerts();
+        let toast_requests = self.panel_alerts.toasts();
         self.panel_contents
             .group_menus
             .track_open_menu(open_menu, self.clock.instant);
@@ -309,6 +323,7 @@ impl DesktopShell {
                         notification_appearance: self
                             .panel_contents
                             .panel_menus
+                            .bottom_start
                             .settings
                             .notification_settings_group
                             .layer
@@ -316,6 +331,7 @@ impl DesktopShell {
                         panel_appearance: self
                             .panel_contents
                             .panel_menus
+                            .bottom_start
                             .settings
                             .panel_settings_group
                             .layer

@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
+use corredo::popovers::{IconColumn, MenuRowLayout};
 use iced::{Task, window::Id};
 use sottomano_menus::{
     group_indicators::{
         group_notices::ShellNotice, indicator_group_interaction::IndicatorGroupInteraction,
-        panel_node::NodeAlerts,
     },
     group_menus::group_menu_state::GroupMenuMessage,
 };
@@ -51,17 +51,13 @@ fn menu_rescan_need(menu_message: &GroupMenuMessage) -> AlertRescanNeed {
 }
 
 impl DesktopShell {
-    pub(crate) fn scan_group_alerts(&self) -> NodeAlerts {
-        self.live_panel_alerts()
-    }
-
     pub(crate) fn show_shell_notices(&mut self, notices: Vec<ShellNotice>) -> Task<Message> {
         let watched_families = match self.open_group_menu() {
-            Some(topic) => {
-                self.topic_group_menu(topic)
-                    .open_group_menu(self.clock)
-                    .families
-            }
+            Some(topic) => self
+                .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved))
+                .iter()
+                .map(|group| group.identity.family)
+                .collect(),
             None => Vec::new(),
         };
         let unwatched_notices = notices

@@ -1,7 +1,7 @@
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation, NestedMenuState};
-use sottomano_surfaces::hover_cards::IndicatorKey;
+use sottomano_surfaces::{hover_cards::IndicatorKey, menu_handles::node_key::NodeKey};
 
-use crate::{group_indicators::panel_node::NodeKey, group_menus::group_menu_state::GroupMenuTopic};
+use crate::group_menus::group_menu_state::GroupMenuTopic;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum ShownTopic {

@@ -7,12 +7,12 @@ use corredo::transitions::ExpansionState;
 use iced::Task;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
+    bottom_start_zone::settings_menu::{
+        menu_routing::SettingsMenuMessage, panel_settings_group::GroupCollapsing,
+    },
     group_menus::group_menu_state::NodeStates,
     panel_menus::{
-        PanelMenus,
-        app_launcher_menu::AppLauncherMenu,
-        menu_routing::PanelMenusMessage,
-        settings_menu::{menu_routing::SettingsMenuMessage, panel_settings_group::GroupCollapsing},
+        PanelMenus, app_launcher_menu::AppLauncherMenu, menu_routing::PanelMenusMessage,
         window_menu_bar::WindowMenuBar,
     },
 };
@@ -66,26 +66,29 @@ impl PanelContents {
         compositor: &CompositorWindowState,
         clock: Clock,
     ) -> Task<Message> {
-        let session_focus_group = &self.panel_menus.agenda.session_focus_group;
+        let session_focus_group = &self.panel_menus.top_center.agenda.session_focus_group;
         self.panel_menus
+            .bottom_start
             .settings
             .compositor_styling_group
             .reheat(
                 config,
                 self.panel_menus
+                    .bottom_start
                     .settings
                     .screen_edge_group
                     .edge_shadow_look(&config.theme.palette),
                 || session_focus_group.heated_windows(compositor, config, clock),
             )
             .map(SettingsMenuMessage::CompositorStyling)
-            .map(PanelMenusMessage::Settings)
+            .map(PanelMenusMessage::from)
             .map(Message::PanelMenus)
     }
 
     pub fn collapse_when_auto_collapsing(&mut self) {
         if self
             .panel_menus
+            .bottom_start
             .settings
             .panel_settings_group
             .group_collapsing
@@ -103,13 +106,10 @@ impl PanelContents {
         expanded_before: &HashSet<IndicatorGroupIdentity>,
     ) {
         let group_menus = &mut self.group_menus;
-        let panel_menus = &mut self.panel_menus;
         expanded_before
             .iter()
             .filter(|group| group_menus.expansions.state_of(group) == ExpansionState::Collapsed)
-            .for_each(|group| match group.family {
-                IndicatorGroupFamily::GroupMenuSettings => group_menus.layer.close(),
-                _ => panel_menus.group_collapsed(group),
-            });
+            .filter(|group| group.family == IndicatorGroupFamily::GroupMenuSettings)
+            .for_each(|_group| group_menus.layer.close());
     }
 }

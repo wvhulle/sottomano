@@ -1,0 +1,211 @@
+use corredo::{
+    gauges::DurationTimeline,
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::Element;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::hover_card_body::{Section, hover_card_figure_payloads::timeline_widget},
+    indicator_group_identity::NodeName,
+    shell_theme::{
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+        themed_text::{panel_text, resolved_text_face},
+    },
+};
+use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{
+    IdleReadings, IdleRowInput,
+    idle_notify_ladder::timer::IdleTimer,
+    idle_timeline::{first_stage_text, idle_timeline},
+    pause_blocker_indicators::{
+        PauseBlocker, blocker_sections, sleep_state_answers::sleep_state_sections,
+    },
+    stage_schedule_cards::{ScreenOffOverride, schedule_section},
+};
+use crate::group_indicators::{
+    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    slider_control::SliderActivity,
+};
+
+pub(super) const IDLE_CHAIN_INSTANCE: &str = "chain";
+pub(super) const IDLE_CHAIN_TITLE: &str = "Idle";
+pub(super) const TIMELINE_NAME: &str = "Timeline";
+const STAGE_SCHEDULE_TITLE: &str = "Schedule";
+const TIMELINE_SECTION_TITLE: &str = "From last input";
+
+pub(super) fn pause_glyph(pause: IdleAction) -> Phosphor {
+    match pause {
+        IdleAction::Lock => Phosphor::Lock(Weight::Regular),
+        IdleAction::ScreenOff => Phosphor::Monitor(Weight::Regular),
+        IdleAction::Sleep => Phosphor::Bed(Weight::Regular),
+        IdleAction::Hibernate => Phosphor::Snowflake(Weight::Regular),
+        IdleAction::PowerOff => Phosphor::Power(Weight::Regular),
+    }
+}
+
+pub(super) fn stage_slider_glyph(stage: IdleAction) -> fn(f32, SliderActivity) -> Phosphor {
+    match stage {
+        IdleAction::Lock => |_, activity| Phosphor::Lock(activity.into()),
+        IdleAction::ScreenOff => |_, activity| Phosphor::Monitor(activity.into()),
+        IdleAction::Sleep => |_, activity| Phosphor::Bed(activity.into()),
+        IdleAction::Hibernate => |_, activity| Phosphor::Snowflake(activity.into()),
+        IdleAction::PowerOff => |_, activity| Phosphor::Power(activity.into()),
+    }
+}
+
+fn headline_rank(state: StatusLook) -> u8 {
+    match state.severity {
+        Severity::Critical => 2,
+        Severity::Warning => 1,
+        Severity::Quiet | Severity::Normal | Severity::Good => match state.activity {
+            Activity::Pending => 1,
+            Activity::Off | Activity::On | Activity::Engaged => 0,
+        },
+    }
+}
+
+impl IdleReadings {
+    fn screen_off_override(&self, kind: IdleAction) -> ScreenOffOverride {
+        match kind {
+            IdleAction::ScreenOff => self.screen_off_override,
+            IdleAction::Lock | IdleAction::Sleep | IdleAction::Hibernate | IdleAction::PowerOff => {
+                ScreenOffOverride::FollowsSlider
+            }
+        }
+    }
+
+    fn stage_schedule_section(
+        &self,
+        section_title: &'static str,
+        kind: IdleAction,
+        clock: Clock,
+    ) -> Section {
+        schedule_section(
+            section_title,
+            self.resolved_chain_with(IdleTimer::shown_setting)
+                .stage(kind),
+            self.screen_off_override(kind),
+            self.hibernate_delay.get().copied(),
+            clock,
+        )
+    }
+
+    pub fn pause_sections(&self, kind: IdleAction, clock: Clock) -> Vec<Section> {
+        [self.stage_schedule_section(STAGE_SCHEDULE_TITLE, kind, clock)]
+            .into_iter()
+            .chain(self.sleep_obstacles.sections_described_by(|obstacles| {
+                let sleep_states = if kind == IdleAction::Sleep {
+                    sleep_state_sections(obstacles)
+                } else {
+                    Vec::new()
+                };
+                sleep_states
+                    .into_iter()
+                    .chain(blocker_sections(self.pause_blockers_for(kind)))
+                    .collect()
+            }))
+            .collect()
+    }
+
+    fn shown_idle_timeline(&self, config: &Config, clock: Clock) -> DurationTimeline {
+        idle_timeline(
+            &self.resolved_chain_with(IdleTimer::shown_setting),
+            clock,
+            config.calendar.locale,
+            resolved_text_face(&config.theme.font),
+        )
+    }
+
+    pub fn timeline_sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
+        vec![Section::new(
+            TIMELINE_SECTION_TITLE,
+            timeline_widget(self.shown_idle_timeline(config, clock)),
+        )]
+    }
+
+    pub fn blocker_group_sections(&self, pause: IdleAction) -> Vec<Section> {
+        self.sleep_obstacles
+            .hover_card_with(blocker_sections(self.pause_blockers_for(pause)))
+    }
+
+    pub fn headline_state(&self) -> StatusLook {
+        self.pause_blockers
+            .iter()
+            .map(PauseBlocker::status_look)
+            .max_by_key(|state| headline_rank(*state))
+            .unwrap_or(StatusLook::default())
+    }
+}
+
+pub struct IdleTimelineRow {
+    pub state: IndicatorState,
+}
+
+impl IdleTimelineRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(TIMELINE_NAME)
+    }
+
+    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
+        IconGlyph::from(Phosphor::ClockCountdown(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+        readings: &IdleReadings,
+    ) -> Element<'node, NodeStateMessage> {
+        panel_text(
+            &config.theme.font,
+            first_stage_text(
+                &readings.resolved_chain_with(IdleTimer::shown_setting),
+                config.calendar.locale,
+            ),
+        )
+        .into()
+    }
+}
+
+impl PanelNode for IdleTimelineRow {
+    type Message = NodeStateMessage;
+    type Input<'input> = IdleRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: IdleRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config, input.readings))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config, input.readings))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.readings),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}

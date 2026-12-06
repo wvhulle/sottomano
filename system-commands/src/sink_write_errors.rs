@@ -7,7 +7,7 @@ use tokio::task::JoinError;
 #[cfg(feature = "libvirt-domains")]
 use virt::error::Error as VirtError;
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum BusWriteError {
     #[error("{0} is not reachable")]
     ServiceUnreachable(&'static str),
@@ -17,7 +17,7 @@ pub enum BusWriteError {
     Refused,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum GuestPowerError {
     #[error(transparent)]
     Command(#[from] shell_command_output::Error),
@@ -32,10 +32,10 @@ pub enum GuestPowerError {
     Signal { runtime_pid: i32, errno: Errno },
     #[error("{0} has no power button this shell can press")]
     NoPowerButton(&'static str),
-    #[error("QMP monitor {}: {source}", socket_path.display())]
+    #[error("QMP monitor {}: {failure_kind}", socket_path.display())]
     Monitor {
         socket_path: PathBuf,
-        source: io::Error,
+        failure_kind: io::ErrorKind,
     },
     #[cfg(feature = "libvirt-domains")]
     #[error("libvirt: {0}")]
@@ -47,13 +47,37 @@ pub enum GuestPowerError {
     },
     #[error("sottomano was built without the libvirt-domains feature")]
     LibvirtNotBuilt,
-    #[error("the power change task did not finish: {0}")]
-    WorkerStopped(#[from] JoinError),
+    #[error("the power change task {0}")]
+    WorkerStopped(WorkerEnding),
     #[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))]
     SeveralRefused(Vec<GuestPowerError>),
 }
 
-#[derive(Debug, thiserror::Error)]
+impl From<JoinError> for GuestPowerError {
+    fn from(join_error: JoinError) -> Self {
+        GuestPowerError::WorkerStopped(WorkerEnding::from(join_error))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum WorkerEnding {
+    #[error("panicked")]
+    Panicked,
+    #[error("was cancelled")]
+    Cancelled,
+}
+
+impl From<JoinError> for WorkerEnding {
+    fn from(join_error: JoinError) -> Self {
+        if join_error.is_panic() {
+            WorkerEnding::Panicked
+        } else {
+            WorkerEnding::Cancelled
+        }
+    }
+}
+
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum SessionActionError {
     #[error(transparent)]
     Compositor(#[from] CompositorRequestFailure),

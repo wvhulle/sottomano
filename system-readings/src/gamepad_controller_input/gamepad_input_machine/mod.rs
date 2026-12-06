@@ -55,7 +55,7 @@ pub struct GamepadStreamSettings {
     pub gate: PointerGate,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum GamepadInput {
     DiscoveryFailed(ChangeWatchFailure),
     Roster(Vec<ConnectedGamepad>),

@@ -1,10 +1,20 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_menus::panel_menus::virtualization_menu::flatpak_sandboxes_group::{
-    FlatpakSandboxesGroup, FlatpakSandboxesMessage,
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        virtualization_menu::{
+            flatpak_sandboxes_group::FlatpakSandboxesMessage,
+            menu_routing::VirtualizationMenuMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
@@ -13,7 +23,7 @@ use sottomano_system_readings::{
     flatpak_sandboxes::{FlatpakBranch, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing},
 };
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const HOVERED_INSTANCE_ID: &str = "1849302754";
 
@@ -40,33 +50,47 @@ fn flatpak_sandbox(
     }
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = FlatpakSandboxesGroup::default();
-    let _ = group.update(
-        FlatpakSandboxesMessage::Detail(SnapshotDelivery::fixture_delivered(
-            Ok(FamilyDetails {
-                details: vec![
-                    flatpak_sandbox(
-                        HOVERED_INSTANCE_ID,
-                        "com.spotify.Client",
-                        72_310,
-                        ByteSize::mib(712),
-                        Duration::from_hours(3),
-                        clock,
-                    ),
-                    flatpak_sandbox(
-                        "2210043981",
-                        "org.gnome.Calculator",
-                        80_455,
-                        ByteSize::mib(96),
-                        Duration::from_mins(12),
-                        clock,
-                    ),
-                ],
-            }),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-        )),
-        clock,
-    );
-    ShowcasedGroup::FlatpakSandboxes(Box::new(group))
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Virtualization,
+        position: sottomano_toml_config::screen_edges::Position::Top,
+        families: vec![IndicatorGroupFamily::FlatpakSandboxes],
+        messages: [FlatpakSandboxesMessage::Detail(
+            SnapshotDelivery::fixture_delivered(
+                Ok(FamilyDetails {
+                    details: vec![
+                        flatpak_sandbox(
+                            HOVERED_INSTANCE_ID,
+                            "com.spotify.Client",
+                            72_310,
+                            ByteSize::mib(712),
+                            Duration::from_hours(3),
+                            clock,
+                        ),
+                        flatpak_sandbox(
+                            "2210043981",
+                            "org.gnome.Calculator",
+                            80_455,
+                            ByteSize::mib(96),
+                            Duration::from_mins(12),
+                            clock,
+                        ),
+                    ],
+                }),
+                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
+            ),
+        )]
+        .into_iter()
+        .map(|message| {
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+                VirtualizationMenuMessage::FlatpakSandboxes(message),
+            ))
+        })
+        .collect(),
+    }
+}
+
+pub fn group(config: &sottomano_toml_config::Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

@@ -7,16 +7,11 @@ use sottomano_compositors::compositor_connection::{
     CompositorKind, configured_workspace_names, missing_compositor_reason,
 };
 use sottomano_menus::{
+    bottom_start_zone::{BottomStartMessage, settings_menu::menu_routing::SettingsMenuMessage},
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
     group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::{
-        agenda_menu::menu_routing::{AgendaMenuInteraction, AgendaMenuMessage},
-        menu_routing::{PanelMenusInteraction, PanelMenusMessage},
-        settings_menu::{
-            appearance_presets_group::AppearancePresetsMessage,
-            menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
-        },
-    },
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_center_zone::{TopCenterMessage, agenda_menu::menu_routing::AgendaMenuMessage},
 };
 use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcherMessage;
 use sottomano_system_readings::{
@@ -140,6 +135,7 @@ impl DesktopShell {
             .chain(
                 self.panel_contents
                     .panel_menus
+                    .bottom_end
                     .session
                     .tray_group
                     .icon_requests(&self.config),
@@ -158,6 +154,7 @@ impl DesktopShell {
             .chain(
                 self.panel_contents
                     .panel_menus
+                    .top_end
                     .gaming
                     .steam_games_group
                     .icon_requests(),
@@ -184,25 +181,35 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
     match message {
         Message::Compositor(_)
         | Message::PanelMenus(
-            PanelMenusMessage::Agenda(
+            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
                 AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
-            )
-            | PanelMenusMessage::Settings(
+            ))
+            | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
                 SettingsMenuMessage::CompositorStyling(_) | SettingsMenuMessage::ScreenEdge(_),
-            ),
+            )),
         )
-        | Message::Interaction(ShellInteraction::Group(
-            IndicatorGroupInteraction::PanelMenus(
-                PanelMenusInteraction::Agenda(
-                    AgendaMenuInteraction::SessionFocus(_) | AgendaMenuInteraction::Clock(_),
-                )
-                | PanelMenusInteraction::Settings(
-                    SettingsMenuInteraction::CompositorStyling(_)
-                    | SettingsMenuInteraction::ScreenEdge(_),
-                ),
-            )
-            | IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Apply(_)),
-        )) => SwitchHeatEffect::Reheats,
+        | Message::Interaction(ShellInteraction::Group(IndicatorGroupInteraction::PanelMenus(
+            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+                AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
+            ))
+            | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
+                SettingsMenuMessage::CompositorStyling(_)
+                | SettingsMenuMessage::ScreenEdge(_)
+                | SettingsMenuMessage::AppearancePresets(_),
+            )),
+        )))
+        | Message::Interaction(ShellInteraction::PanelMenusOnSurface {
+            message:
+                PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+                    AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
+                ))
+                | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
+                    SettingsMenuMessage::CompositorStyling(_)
+                    | SettingsMenuMessage::ScreenEdge(_)
+                    | SettingsMenuMessage::AppearancePresets(_),
+                )),
+            ..
+        }) => SwitchHeatEffect::Reheats,
         _ => SwitchHeatEffect::Unaffected,
     }
 }

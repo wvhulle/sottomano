@@ -1,0 +1,227 @@
+use std::collections::HashMap;
+
+use corredo::popovers::MenuRowLayout;
+use iced::{
+    Alignment, Element, Subscription, Task,
+    widget::{Column, Space, row},
+};
+use sottomano_compositor_model::compositor_output_facts::OutputInfo;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::IndicatorKey,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+};
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+use sottomano_toml_config::Config;
+
+use super::{
+    DisplayMenu,
+    color_temperature_group::ColorTemperatureMessage,
+    dark_mode_group::{DarkModeGroup, DarkModeMessage},
+    monitor_group::MonitorMessage,
+    wallpaper_group::WallpaperMessage,
+};
+use crate::group_indicators::node_tree::{
+    CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+};
+
+#[derive(Clone, Copy)]
+pub struct DisplayMenuInput<'input> {
+    pub place: NodePlace,
+    pub outputs: &'input HashMap<String, OutputInfo>,
+}
+
+#[derive(Debug, Clone)]
+pub enum DisplayMenuMessage {
+    Monitor(MonitorMessage),
+    DarkMode(DarkModeMessage),
+    ColorTemperature(ColorTemperatureMessage),
+    Wallpaper(WallpaperMessage),
+    Shared(NodeStateMessage),
+}
+
+impl DisplayMenu {
+    pub fn load(&self) -> Task<DisplayMenuMessage> {
+        DarkModeGroup::load().map(DisplayMenuMessage::DarkMode)
+    }
+
+    pub fn bus_subscription(&self, buses: &DesktopBuses) -> Subscription<DisplayMenuMessage> {
+        DarkModeGroup::resume_subscription(buses).map(DisplayMenuMessage::DarkMode)
+    }
+
+    pub fn card(
+        &self,
+        key: &IndicatorKey,
+        config: &Config,
+        clock: Clock,
+        outputs: &HashMap<String, OutputInfo>,
+    ) -> NodeCard {
+        let row = NodeName::Named(key.name.clone());
+        match key.group.family {
+            IndicatorGroupFamily::Monitor => self.monitor_group.card(&row, config, outputs),
+            IndicatorGroupFamily::DarkMode => self.dark_mode_group.card(&row, config, clock),
+            IndicatorGroupFamily::ColorTemperature => {
+                self.color_temperature_group.card(&row, config)
+            }
+            IndicatorGroupFamily::Wallpaper => self.wallpaper_group.card(&row, config),
+            _ => NodeCard::default(),
+        }
+    }
+}
+
+impl PanelNode for DisplayMenu {
+    type Message = DisplayMenuMessage;
+    type Input<'input> = DisplayMenuInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: DisplayMenuInput<'node>,
+    ) -> Element<'node, DisplayMenuMessage> {
+        let groups_at = |place| {
+            [
+                self.monitor_group
+                    .view(config, clock, place)
+                    .map(DisplayMenuMessage::Monitor),
+                self.dark_mode_group
+                    .view(config, clock, place)
+                    .map(DisplayMenuMessage::DarkMode),
+                self.color_temperature_group
+                    .view(config, clock, place)
+                    .map(DisplayMenuMessage::ColorTemperature),
+                self.wallpaper_group
+                    .view(config, clock, place)
+                    .map(DisplayMenuMessage::Wallpaper),
+            ]
+        };
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+                Column::with_children(groups_at(NodePlace::MenuHeader(layout))).into()
+            }
+            NodePlace::PanelItem => row(groups_at(NodePlace::PanelItem))
+                .align_y(Alignment::Center)
+                .into(),
+            NodePlace::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: DisplayMenuMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<DisplayMenuMessage> {
+        match message {
+            DisplayMenuMessage::Monitor(message) => self
+                .monitor_group
+                .update(message, config, clock)
+                .map(DisplayMenuMessage::Monitor),
+            DisplayMenuMessage::DarkMode(message) => self
+                .dark_mode_group
+                .update(message, config, clock)
+                .map(DisplayMenuMessage::DarkMode),
+            DisplayMenuMessage::ColorTemperature(message) => self
+                .color_temperature_group
+                .update(message, config, clock)
+                .map(DisplayMenuMessage::ColorTemperature),
+            DisplayMenuMessage::Wallpaper(message) => self
+                .wallpaper_group
+                .update(message, config, clock)
+                .map(DisplayMenuMessage::Wallpaper),
+            DisplayMenuMessage::Shared(shared) => {
+                let restore = shared;
+                NodeAction::Batch(vec![
+                    self.monitor_group
+                        .update(MonitorMessage::State(restore.clone()), config, clock)
+                        .map(DisplayMenuMessage::Monitor),
+                    self.dark_mode_group
+                        .update(DarkModeMessage::State(restore.clone()), config, clock)
+                        .map(DisplayMenuMessage::DarkMode),
+                    self.color_temperature_group
+                        .update(
+                            ColorTemperatureMessage::State(restore.clone()),
+                            config,
+                            clock,
+                        )
+                        .map(DisplayMenuMessage::ColorTemperature),
+                    self.wallpaper_group
+                        .update(WallpaperMessage::State(restore), config, clock)
+                        .map(DisplayMenuMessage::Wallpaper),
+                ])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<DisplayMenuMessage> {
+        Subscription::batch([
+            self.monitor_group
+                .subscription(config)
+                .map(DisplayMenuMessage::Monitor),
+            self.dark_mode_group
+                .subscription(config)
+                .map(DisplayMenuMessage::DarkMode),
+            self.color_temperature_group
+                .subscription(config)
+                .map(DisplayMenuMessage::ColorTemperature),
+            self.wallpaper_group
+                .subscription(config)
+                .map(DisplayMenuMessage::Wallpaper),
+        ])
+    }
+}
+
+impl DisplayMenu {
+    pub fn cascade_groups<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<CascadeGroup<'node, DisplayMenuMessage>> {
+        std::iter::once(
+            CascadeGroup {
+                identity: self.monitor_group.state.identity.clone(),
+                header: self
+                    .monitor_group
+                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                rows: self.monitor_group.rows_view(config, clock, layout),
+            }
+            .map(DisplayMenuMessage::Monitor),
+        )
+        .chain(std::iter::once(
+            CascadeGroup {
+                identity: self.dark_mode_group.state.identity.clone(),
+                header: self
+                    .dark_mode_group
+                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                rows: self.dark_mode_group.rows_view(config, clock, layout),
+            }
+            .map(DisplayMenuMessage::DarkMode),
+        ))
+        .chain(std::iter::once(
+            CascadeGroup {
+                identity: self.color_temperature_group.state.identity.clone(),
+                header: self.color_temperature_group.view(
+                    config,
+                    clock,
+                    NodePlace::MenuHeader(layout),
+                ),
+                rows: self
+                    .color_temperature_group
+                    .rows_view(config, clock, layout),
+            }
+            .map(DisplayMenuMessage::ColorTemperature),
+        ))
+        .chain(std::iter::once(
+            CascadeGroup {
+                identity: self.wallpaper_group.state.identity.clone(),
+                header: self
+                    .wallpaper_group
+                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                rows: self.wallpaper_group.rows_view(config, clock, layout),
+            }
+            .map(DisplayMenuMessage::Wallpaper),
+        ))
+        .collect()
+    }
+}

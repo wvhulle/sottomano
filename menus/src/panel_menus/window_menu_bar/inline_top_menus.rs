@@ -8,6 +8,7 @@ use sottomano_surfaces::{
     desktop_panels::panel_screen_edge::panel_edge,
     hover_cards::{HoverTarget, hoverable},
     icon_catalog::drawable_icon_catalog::{DrawableIconSources, IconCatalog},
+    menu_handles::node_key::NodeKey,
     shell_theme::{engaged_looks::label_looks, status_look::StatusLook},
 };
 use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::{
@@ -17,14 +18,14 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{WindowMenuBar, WindowMenuBarInteraction, menu_bar_switch::WindowMenuBarLayout};
 use crate::{
-    group_indicators::{group_events::GroupEvent, panel_node::NodeKey},
-    group_menus::menu_node_entries::menu_node_entries,
+    group_indicators::group_events::GroupEvent, group_menus::menu_node_entries::menu_node_entries,
 };
 
 impl WindowMenuBar {
     #[must_use]
     pub fn shows_inline_top_menus(&self) -> bool {
-        self.shows_top_menus() && self.window_menu_bar_layout == WindowMenuBarLayout::InlineTopMenus
+        self.shows_top_menus()
+            && self.switch.menu_bar_layout.menu_bar_layout == WindowMenuBarLayout::InlineTopMenus
     }
 
     pub(super) fn top_menu_children(

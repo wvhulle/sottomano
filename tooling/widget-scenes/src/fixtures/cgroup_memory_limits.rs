@@ -1,10 +1,20 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_menus::panel_menus::virtualization_menu::cgroup_memory_limits_group::{
-    CgroupMemoryLimitsGroup, CgroupMemoryLimitsMessage,
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        virtualization_menu::{
+            cgroup_memory_limits_group::CgroupMemoryLimitsMessage,
+            menu_routing::VirtualizationMenuMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
@@ -14,7 +24,7 @@ use sottomano_system_readings::{
     },
 };
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const HOVERED_CGROUP_PATH: &str = "/ci.slice/ci-runners.slice";
 
@@ -70,20 +80,34 @@ fn guest_machines() -> LimitedCgroup {
     }
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = CgroupMemoryLimitsGroup::default();
-    let _ = group.update(
-        CgroupMemoryLimitsMessage::Cgroups(SnapshotDelivery::fixture_delivered(
-            Ok(LimitedCgroups {
-                cgroups: vec![
-                    ci_runners_near_their_throttle_mark(),
-                    nix_daemon_building(),
-                    guest_machines(),
-                ],
-            }),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-        )),
-        clock,
-    );
-    ShowcasedGroup::CgroupMemoryLimits(Box::new(group))
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Virtualization,
+        position: sottomano_toml_config::screen_edges::Position::Top,
+        families: vec![IndicatorGroupFamily::CgroupMemoryLimits],
+        messages: [CgroupMemoryLimitsMessage::Cgroups(
+            SnapshotDelivery::fixture_delivered(
+                Ok(LimitedCgroups {
+                    cgroups: vec![
+                        ci_runners_near_their_throttle_mark(),
+                        nix_daemon_building(),
+                        guest_machines(),
+                    ],
+                }),
+                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
+            ),
+        )]
+        .into_iter()
+        .map(|message| {
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+                VirtualizationMenuMessage::CgroupMemoryLimits(message),
+            ))
+        })
+        .collect(),
+    }
+}
+
+pub fn group(config: &sottomano_toml_config::Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

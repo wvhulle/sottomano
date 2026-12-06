@@ -22,6 +22,7 @@ use pipewire::{
 use tokio::sync::{oneshot, watch};
 use tokio_stream::{self as stream, StreamExt as _, wrappers::WatchStream};
 
+pub use self::audio_connect_failures::{AudioConnectError, PipewireRefusal};
 use self::{
     graph_proxy_listeners::track_global,
     level_command_writes::apply_level_command,
@@ -36,6 +37,7 @@ use crate::{
     },
 };
 
+mod audio_connect_failures;
 mod audio_graph_state;
 mod graph_proxy_listeners;
 mod level_command_writes;
@@ -175,34 +177,6 @@ impl Commands {
                 );
             })
             .ok()?
-    }
-}
-
-#[derive(Debug, Clone, thiserror::Error)]
-pub enum AudioConnectError {
-    #[error("cannot start the pipewire thread: {0}")]
-    ThreadNotStarted(io::ErrorKind),
-    #[error("pipewire thread ended before connecting")]
-    ThreadEndedBeforeConnecting,
-    #[error("pipewire refused the connection: {0}")]
-    PipewireRefused(Arc<pipewire::Error>),
-}
-
-impl From<io::Error> for AudioConnectError {
-    fn from(error: io::Error) -> Self {
-        Self::ThreadNotStarted(error.kind())
-    }
-}
-
-impl From<oneshot::error::RecvError> for AudioConnectError {
-    fn from(_: oneshot::error::RecvError) -> Self {
-        Self::ThreadEndedBeforeConnecting
-    }
-}
-
-impl From<pipewire::Error> for AudioConnectError {
-    fn from(error: pipewire::Error) -> Self {
-        Self::PipewireRefused(Arc::new(error))
     }
 }
 

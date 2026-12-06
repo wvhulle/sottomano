@@ -1,35 +1,26 @@
-use std::path::Path;
-
-use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_menus::{
-    group_menus::group_menu_state::NodeStates,
-    panel_menus::settings_menu::{
-        compositor_styling_group::CompositorStylingGroup,
-        notification_settings_group::NotificationSettingsGroup,
-        panel_settings_group::PanelSettingsGroup, sidebar_settings_group::SidebarSettingsGroup,
-    },
-};
+use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    window_list::workspace_window_rows::WindowList,
-    workspace_switcher::switcher_state::WorkspaceSwitcher,
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::{ShowcasedGroup, showcased_shell_settings::ShowcasedShellSettings};
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-const UNREAD_CONFIG_HOME: &str = "showcase-never-reads-this";
-
-pub fn surface_settings() -> ShowcasedGroup {
-    ShowcasedGroup::ShellSettings(Box::new(ShowcasedShellSettings {
-        panels: PanelSettingsGroup::default(),
-        sidebar: SidebarSettingsGroup::default(),
-        notifications: NotificationSettingsGroup::default(),
-        menus: NodeStates::default(),
-        compositor_styling: CompositorStylingGroup::new(CompositorRulesFile::in_config_home(
-            Path::new(UNREAD_CONFIG_HOME),
-            CompositorKind::COMPILED_IN.first().copied(),
-        )),
-        window_list: WindowList::default(),
-        workspace_switcher: WorkspaceSwitcher::default(),
-    }))
+pub fn surface_settings(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed {
+            topic: GroupMenuTopic::Settings,
+            position: Position::Bottom,
+            families: vec![
+                IndicatorGroupFamily::PanelSettings,
+                IndicatorGroupFamily::SidebarSettings,
+                IndicatorGroupFamily::NotificationSettings,
+                IndicatorGroupFamily::CompositorStyling,
+                IndicatorGroupFamily::GroupMenuSettings,
+            ],
+            messages: Vec::new(),
+        },
+        config,
+        clock,
+    )
 }

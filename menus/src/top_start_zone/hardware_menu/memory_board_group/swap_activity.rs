@@ -1,0 +1,266 @@
+use std::num::NonZeroUsize;
+
+use bytesize::ByteSize;
+use chrono::Locale;
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Space, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, SectionTable, SectionTitle, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    shell_theme::{
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    cpu_memory_compute::swap_paging_activity::{Swap, SwapActivity, SwappedProcesses},
+};
+use sottomano_toml_config::{Config, severity::Severity};
+use uom::si::{
+    f64::{InformationRate, Ratio},
+    information_rate::byte_per_second,
+    ratio::ratio,
+};
+
+use crate::group_indicators::{
+    gauge::Gauge,
+    indicator_alert::NodeAlert,
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const SWAP_WARNING_SHARE: f64 = 0.9;
+const NOTICEABLE_PAGING: ByteSize = ByteSize::mib(1);
+const LISTED_PROCESSES: NonZeroUsize = NonZeroUsize::new(10).unwrap();
+
+fn paging_rate(bytes_per_second: ByteSize) -> Quantity {
+    Quantity::transfer_rate(InformationRate::new::<byte_per_second>(
+        bytes_per_second.as_u64() as f64,
+    ))
+}
+
+fn swap_share(activity: &SwapActivity) -> Option<Ratio> {
+    match activity.swap {
+        Swap::Configured { used, total } if total.as_u64() > 0 => Some(Ratio::new::<ratio>(
+            used.as_u64() as f64 / total.as_u64() as f64,
+        )),
+        Swap::Configured { .. } | Swap::NotConfigured => None,
+    }
+}
+
+fn swapped_process_table(swapped: &SwappedProcesses) -> SectionTable {
+    dictionary_table(
+        swapped.processes.iter().map(|process| {
+            LabeledValue::new(process.name.clone(), Quantity::size(process.swapped))
+        }),
+    )
+    .truncated_to(LISTED_PROCESSES)
+}
+
+fn swapped_processes_section(swapped_processes: &SwappedProcesses) -> Section {
+    Section::new(
+        SectionTitle::captioned(
+            "Swap use",
+            "Private memory of each process that sits in swap; swapped shared memory is not \
+             counted.",
+        ),
+        swapped_process_table(swapped_processes),
+    )
+}
+
+fn paging_label(activity: &SwapActivity, locale: Locale) -> Option<String> {
+    let (direction, busiest) = if activity.paged_in_per_second >= activity.paged_out_per_second {
+        ("in", activity.paged_in_per_second)
+    } else {
+        ("out", activity.paged_out_per_second)
+    };
+    (busiest >= NOTICEABLE_PAGING).then(|| {
+        format!(
+            "{direction} {}",
+            paging_rate(busiest).localized_text(locale)
+        )
+    })
+}
+
+fn swap_activity_hover_card(activity: &SwapActivity) -> Vec<Section> {
+    let occupancy_rows = match activity.swap {
+        Swap::NotConfigured => vec![LabeledValue::new("Swap", "none")],
+        Swap::Configured { used, total } => vec![
+            LabeledValue::new("Used", Quantity::size(used)),
+            LabeledValue::new("Total", Quantity::size(total)),
+        ],
+    };
+    vec![Section::new(
+        "Usage",
+        dictionary_table(occupancy_rows.into_iter().chain([
+            LabeledValue::new("Swapped in", paging_rate(activity.paged_in_per_second)),
+            LabeledValue::new("Swapped out", paging_rate(activity.paged_out_per_second)),
+        ])),
+    )]
+}
+
+pub struct SwapPaging {
+    pub activity: SubscribedSnapshot<SwapActivity>,
+    pub swapped_processes: SubscribedSnapshot<SwappedProcesses>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum SwapPagingMessage {
+    Activity(SnapshotDelivery<SwapActivity>),
+    SwappedProcesses(SnapshotDelivery<SwappedProcesses>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for SwapPagingMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        SwapPagingMessage::State(message)
+    }
+}
+
+impl SwapPaging {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(SwapActivity::NAME)
+    }
+
+    pub fn presence(&self) -> Presence {
+        match self.activity.get().map(|activity| &activity.swap) {
+            Some(Swap::Configured { .. }) => Presence::Listed,
+            Some(Swap::NotConfigured) | None => Presence::Unlisted,
+        }
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.activity
+            .sections_described_by(swap_activity_hover_card)
+            .into_iter()
+            .chain([self
+                .swapped_processes
+                .section_described_by(swapped_processes_section)])
+            .collect()
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, SwapPagingMessage> {
+        let look = match self.activity.get().and_then(swap_share) {
+            Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => StatusLook {
+                severity: Severity::Warning,
+                ..StatusLook::default()
+            },
+            Some(_) | None => StatusLook::default(),
+        };
+
+        IconGlyph::from(Phosphor::ArrowsClockwise(Weight::Regular))
+            .view(config.theme.font.icon_size_px, look.glyph_color())
+    }
+
+    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, SwapPagingMessage> {
+        NodeValue::from(&self.activity).view(config, |activity| {
+            let label: Element<'node, SwapPagingMessage> =
+                match paging_label(activity, config.calendar.locale) {
+                    Some(label) => panel_text(&config.theme.font, label).into(),
+                    None => Space::new().into(),
+                };
+            let gauge: Element<'node, SwapPagingMessage> = match swap_share(activity) {
+                Some(fill) => Gauge::new(
+                    fill,
+                    StatusLook::default(),
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths.fill_gauges,
+                )
+                .into(),
+                None => Space::new().into(),
+            };
+            row![gauge, label]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into()
+        })
+    }
+}
+
+impl PanelNode for SwapPaging {
+    type Message = SwapPagingMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, SwapPagingMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: SwapPagingMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SwapPagingMessage> {
+        match message {
+            SwapPagingMessage::Activity(delivery) => {
+                self.activity.receive(delivery, clock);
+                let Some(activity) = self.activity.get() else {
+                    return NodeAction::None;
+                };
+                self.state.raised(
+                    NodeAlert::of_severity(match swap_share(activity) {
+                        Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => {
+                            Severity::Warning
+                        }
+                        Some(_) | None => Severity::Normal,
+                    }),
+                    &self.name(),
+                    config,
+                    clock,
+                )
+            }
+            SwapPagingMessage::SwappedProcesses(delivery) => {
+                self.swapped_processes.receive(delivery, clock);
+                NodeAction::None
+            }
+            SwapPagingMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<SwapPagingMessage> {
+        let activity =
+            || NodeFeed::of::<SwapActivity>((), SwapPagingMessage::Activity).subscription();
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Pinned | Liveness::Watched => activity(),
+            Liveness::Open => Subscription::batch([
+                activity(),
+                NodeFeed::of::<SwappedProcesses>((), SwapPagingMessage::SwappedProcesses)
+                    .subscription(),
+            ]),
+        }
+    }
+}

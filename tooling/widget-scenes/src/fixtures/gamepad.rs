@@ -1,6 +1,16 @@
 use std::time::Duration;
 
-use sottomano_menus::panel_menus::gaming_menu::gamepad_group::{GamepadGroup, GamepadMessage};
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_end_zone::{
+        TopEndMessage,
+        gaming_menu::{gamepad_group::GamepadMessage, menu_routing::GamingMenuMessage},
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     gamepad_controller_input::{
         accelerometer_report_timing::{DeviceClock, ReportTiming, SentReports},
@@ -16,14 +26,14 @@ use sottomano_system_readings::{
     },
     steam_client_files::steam_log_lines::controller_log_lines::RadioSignalSample,
 };
-use sottomano_toml_config::panel_menus::gaming_menu::gamepad_bindings::GamepadBindingsConfig;
+use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{
     f64::{Frequency, Ratio},
     frequency::hertz,
     ratio::percent,
 };
 
-use crate::showcased_group::{ShowcasedGamepad, ShowcasedGroup};
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const DUALSENSE_SLOT: usize = 31;
 const SECOND_DUALSENSE_SLOT: usize = 258;
@@ -94,9 +104,8 @@ fn steam_controller_through_steam_input() -> ConnectedGamepad {
     }
 }
 
-pub fn group() -> ShowcasedGroup {
-    let bindings = GamepadBindingsConfig::default();
-    let mut group = GamepadGroup::default();
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
     let messages = [
         GamepadMessage::Input(GamepadInput::Roster(vec![
             dualsense(
@@ -150,8 +159,21 @@ pub fn group() -> ShowcasedGroup {
             },
         }),
     ];
-    for message in messages {
-        let _ = group.update(message, &bindings);
+    MenuSeed {
+        topic: GroupMenuTopic::Gaming,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::Gamepad],
+        messages: messages
+            .into_iter()
+            .map(|message| {
+                PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::Gamepad(
+                    message,
+                )))
+            })
+            .collect(),
     }
-    ShowcasedGroup::Gamepad(Box::new(ShowcasedGamepad { group, bindings }))
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

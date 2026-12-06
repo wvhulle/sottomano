@@ -1,10 +1,12 @@
 mod direct_usb_devices;
 mod kmtpd_daemon_devices;
+mod mtp_device_failures;
 
 use bytesize::ByteSize;
 use futures::{Stream, StreamExt, stream};
 use futures_rx::RxExt;
 
+pub use self::mtp_device_failures::MtpDeviceFailure;
 use crate::{
     SnapshotDelivery, SnapshotSource,
     backing_service_availability::Availability,
@@ -73,12 +75,18 @@ impl DeviceStorage {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum PortableDeviceReadError {
     #[error(transparent)]
     Bus(#[from] BusReadError),
     #[error(transparent)]
-    Usb(#[from] mtp_rs::Error),
+    Usb(#[from] MtpDeviceFailure),
+}
+
+impl From<mtp_rs::Error> for PortableDeviceReadError {
+    fn from(device_error: mtp_rs::Error) -> Self {
+        PortableDeviceReadError::Usb(MtpDeviceFailure::from(device_error))
+    }
 }
 
 impl From<zbus::Error> for PortableDeviceReadError {

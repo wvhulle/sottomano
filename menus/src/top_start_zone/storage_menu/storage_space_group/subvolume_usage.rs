@@ -1,0 +1,288 @@
+use std::path::PathBuf;
+
+use bytesize::ByteSize;
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+};
+use sottomano_system_readings::{
+    SnapshotSource,
+    disk_storage::{
+        bcachefs_subvolume_usage::{BcachefsSubvolume, BcachefsSubvolumeUsage, SubvolumeMount},
+        mounted_filesystem_usage::MountAccess,
+    },
+};
+use sottomano_toml_config::Config;
+use uom::si::f64::Ratio;
+
+use super::{
+    SUBVOLUME_USAGE_GLYPH,
+    mounted_filesystem_group::{FilesystemReadings, FilesystemRowInput},
+};
+use crate::group_indicators::{
+    gauge::percent_fill,
+    node_tree::{
+        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        Presence,
+    },
+};
+
+struct SubvolumeUsageIndicator<'view> {
+    pub subvolume: &'view BcachefsSubvolume,
+    pub pool_total: ByteSize,
+}
+
+impl SubvolumeUsageIndicator<'_> {
+    fn pool_share(&self) -> Ratio {
+        if self.pool_total == ByteSize::default() {
+            return percent_fill(0);
+        }
+        let whole_percent =
+            self.subvolume.used.as_u64() as f64 * 100.0 / self.pool_total.as_u64() as f64;
+        percent_fill(whole_percent.round().min(100.0) as i64)
+    }
+}
+
+impl SubvolumeUsageIndicator<'_> {
+    fn hover_card(&self) -> Vec<Section> {
+        let mounted_at = self
+            .subvolume
+            .mounts
+            .iter()
+            .map(mount_description)
+            .collect::<Vec<_>>()
+            .join("  ");
+        let snapshot_entries = (self.subvolume.snapshot_count > 0)
+            .then(|| {
+                [
+                    LabeledValue::new("Snapshots", self.subvolume.snapshot_count.to_string()),
+                    LabeledValue::new(
+                        "Only in snapshots",
+                        Quantity::size(self.subvolume.only_in_snapshots),
+                    ),
+                ]
+            })
+            .into_iter()
+            .flatten();
+        vec![Section::new(
+            "Usage",
+            dictionary_table(
+                [
+                    LabeledValue::new("Subvolume", self.subvolume.path.display().to_string()),
+                    LabeledValue::new("Mounted at", mounted_at),
+                    LabeledValue::new("Used", Quantity::size(self.subvolume.used)),
+                    LabeledValue::new("Share of filesystem", Quantity::share(self.pool_share())),
+                ]
+                .into_iter()
+                .chain(snapshot_entries),
+            ),
+        )]
+    }
+}
+
+fn mount_description(mount: &SubvolumeMount) -> String {
+    match mount.access {
+        MountAccess::ReadWrite => mount.mount_point.display().to_string(),
+        MountAccess::ReadOnly => format!("{} (read-only)", mount.mount_point.display()),
+    }
+}
+
+pub(crate) fn subvolume_usage_hover_card(usage: &BcachefsSubvolumeUsage) -> Vec<Section> {
+    vec![Section::new(
+        "Usage",
+        dictionary_table(usage.subvolumes.iter().map(|subvolume| {
+            LabeledValue::new(
+                subvolume.path.display().to_string(),
+                Quantity::size(subvolume.used),
+            )
+        })),
+    )]
+}
+
+pub fn subvolume_row_name(path: &std::path::Path) -> NodeName {
+    NodeName::Named(path.display().to_string().into())
+}
+
+pub struct SubvolumeSpace {
+    pub path: PathBuf,
+    pub state: IndicatorState,
+}
+
+impl SubvolumeSpace {
+    pub fn name(&self) -> NodeName {
+        subvolume_row_name(&self.path)
+    }
+
+    fn subvolume<'node>(
+        &self,
+        readings: &'node FilesystemReadings,
+    ) -> Option<&'node BcachefsSubvolume> {
+        readings
+            .subvolume_usage
+            .get()?
+            .subvolumes
+            .iter()
+            .find(|subvolume| subvolume.path == self.path)
+    }
+
+    pub fn sections(&self, readings: &FilesystemReadings) -> Vec<Section> {
+        let Some(usage) = readings.usage.get() else {
+            return Vec::new();
+        };
+        let Some(subvolume) = self.subvolume(readings) else {
+            return Vec::new();
+        };
+        readings.subvolume_usage.hover_card_with(
+            SubvolumeUsageIndicator {
+                subvolume,
+                pool_total: usage.total,
+            }
+            .hover_card(),
+        )
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
+        IconGlyph::from(Phosphor::FolderSimple(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+        readings: &'node FilesystemReadings,
+    ) -> Element<'node, NodeStateMessage> {
+        NodeValue::from(&readings.subvolume_usage).view(config, |_usage| {
+            match self.subvolume(readings) {
+                Some(subvolume) => panel_text(
+                    &config.theme.font,
+                    Quantity::size(subvolume.used).localized_text(config.calendar.locale),
+                )
+                .into(),
+                None => Space::new().into(),
+            }
+        })
+    }
+}
+
+impl PanelNode for SubvolumeSpace {
+    type Message = NodeStateMessage;
+    type Input<'input> = FilesystemRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: FilesystemRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config, input.readings))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config, input.readings))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.readings),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}
+
+pub struct SubvolumeUsageFailure {
+    pub state: IndicatorState,
+}
+
+impl SubvolumeUsageFailure {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(BcachefsSubvolumeUsage::NAME)
+    }
+
+    pub fn presence(&self, readings: &FilesystemReadings) -> Presence {
+        match readings.subvolume_usage.failure() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    pub fn sections(&self, readings: &FilesystemReadings) -> Vec<Section> {
+        readings
+            .subvolume_usage
+            .sections_described_by(subvolume_usage_hover_card)
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
+        IconGlyph::from(SUBVOLUME_USAGE_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(
+        &self,
+        config: &'node Config,
+        readings: &'node FilesystemReadings,
+    ) -> Element<'node, NodeStateMessage> {
+        match readings.subvolume_usage.failure() {
+            Some(failure) => NodeValue::from(failure).view(config, |_usage| Space::new().into()),
+            None => Space::new().into(),
+        }
+    }
+}
+
+impl PanelNode for SubvolumeUsageFailure {
+    type Message = NodeStateMessage;
+    type Input<'input> = FilesystemRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: FilesystemRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config, input.readings))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config, input.readings))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.readings),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}

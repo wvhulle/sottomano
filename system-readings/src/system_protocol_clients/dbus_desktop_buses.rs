@@ -44,7 +44,7 @@ pub fn text_prop(properties: &Properties, key: &str) -> Option<String> {
     non_empty(prop(properties, key)?)
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum BusReadError {
     #[error("service not running")]
     Absent,

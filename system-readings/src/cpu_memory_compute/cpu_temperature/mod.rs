@@ -181,7 +181,7 @@ impl Temperature {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum CpuTemperatureError {
     #[error("no matching temperature sensor in /sys/class/hwmon")]
     NoTemperatureSensor,

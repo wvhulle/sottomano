@@ -34,7 +34,7 @@ pub const USER_ENDPOINT: &str = "/copilot_internal/user";
 const USER_AGENT: &str = "sottomano";
 const USER_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(15));
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("transcript watch: {0}")]
     ChangeWatch(#[from] ChangeWatchFailure),

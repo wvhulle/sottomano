@@ -1,0 +1,285 @@
+pub mod nspawn_container_row;
+
+use std::{collections::BTreeMap, mem::take};
+
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Row, Space, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    nspawn_containers::machined_nspawn_containers::{NspawnContainer, NspawnContainersReadout},
+};
+use sottomano_toml_config::Config;
+
+pub use self::nspawn_container_row::{NspawnContainerMessage, NspawnContainerRow, ServiceSwitch};
+use super::reconciled_rows::reconciled_rows;
+use crate::group_indicators::{
+    node_tree::{
+        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PinState, RestoredStates,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub struct NspawnContainersGroup {
+    pub readout: SubscribedSnapshot<NspawnContainersReadout>,
+    pub containers: BTreeMap<String, NspawnContainerRow>,
+    pub restored: RestoredStates,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum NspawnContainersMessage {
+    Containers(SnapshotDelivery<NspawnContainersReadout>),
+    Container(String, NspawnContainerMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for NspawnContainersMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        NspawnContainersMessage::State(message)
+    }
+}
+
+fn nspawn_glyph() -> IconGlyph {
+    Phosphor::Hexagon(Weight::Regular).into()
+}
+
+impl Default for NspawnContainersGroup {
+    fn default() -> Self {
+        Self {
+            readout: SubscribedSnapshot::default(),
+            containers: BTreeMap::new(),
+            restored: RestoredStates::default(),
+            state: GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::NspawnContainers,
+            )),
+        }
+    }
+}
+
+impl NspawnContainersGroup {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::NspawnContainers.title())
+    }
+
+    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, NspawnContainersMessage> {
+        nspawn_glyph().view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn headline_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, NspawnContainersMessage> {
+        NodeValue::from(&self.readout).view(config, |_readout| Space::new().into())
+    }
+
+    fn reconcile_containers(&mut self) -> NodeAction<NspawnContainersMessage> {
+        let Some(readout) = self.readout.get() else {
+            return NodeAction::None;
+        };
+        let records = readout.containers.clone();
+        self.containers = reconciled_rows(
+            take(&mut self.containers),
+            records,
+            &self.state,
+            &self.restored,
+            |container: &NspawnContainer| container.machine_name.clone(),
+            NspawnContainerRow::adopt,
+            |container: NspawnContainer, state| NspawnContainerRow {
+                service_switch: ServiceSwitch::from(&container),
+                container,
+                state,
+            },
+        );
+        NodeAction::None
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, NspawnContainersMessage>> {
+        self.containers
+            .iter()
+            .map(|(name, container)| {
+                container.state.menu_item(
+                    container
+                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .map(move |message| {
+                            NspawnContainersMessage::Container(name.clone(), message)
+                        }),
+                )
+            })
+            .collect()
+    }
+
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+        match self.containers.get(&row.to_string()) {
+            Some(container) => NodeCard::described(
+                container.sections(clock),
+                &container.gestures(config, NodePlace::PanelItem),
+            ),
+            None => NodeCard::default(),
+        }
+    }
+
+    fn to_containers(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<NspawnContainersMessage> {
+        NodeAction::Batch(
+            self.containers
+                .iter_mut()
+                .map(|(name, container)| {
+                    let name = name.clone();
+                    container
+                        .update(
+                            NspawnContainerMessage::State(message.clone()),
+                            config,
+                            clock,
+                        )
+                        .map(move |message| {
+                            NspawnContainersMessage::Container(name.clone(), message)
+                        })
+                })
+                .collect(),
+        )
+    }
+}
+
+impl PanelNode for NspawnContainersGroup {
+    type Message = NspawnContainersMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, NspawnContainersMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.headline_view(config))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => {
+                let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
+                    PinState::Pinned => vec![
+                        PanelItem::new(
+                            row![self.icon_view(config), self.headline_view(config)]
+                                .spacing(config.theme.spacing.item_gap)
+                                .align_y(Alignment::Center)
+                                .into(),
+                        )
+                        .group_view(&self.state, config),
+                    ],
+                    PinState::Unpinned => Vec::new(),
+                };
+                Row::with_children(
+                    pinned_group.into_iter().chain(
+                        self.containers
+                            .iter()
+                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .map(|(name, row)| {
+                                row.view(config, clock, NodePlace::PanelItem)
+                                    .map(move |message| {
+                                        NspawnContainersMessage::Container(name.clone(), message)
+                                    })
+                            }),
+                    ),
+                )
+                .align_y(Alignment::Center)
+                .into()
+            }
+            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NspawnContainersMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<NspawnContainersMessage> {
+        match message {
+            NspawnContainersMessage::Containers(delivery) => {
+                self.readout.receive(delivery, clock);
+                self.reconcile_containers()
+            }
+            NspawnContainersMessage::Container(name, message) => {
+                let Some(container) = self.containers.get_mut(&name) else {
+                    return NodeAction::None;
+                };
+                container
+                    .update(message, config, clock)
+                    .map(move |message| NspawnContainersMessage::Container(name.clone(), message))
+            }
+            NspawnContainersMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                self.restored.update(&message);
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![
+                    restored.into(),
+                    self.to_containers(&message, config, clock),
+                ])
+            }
+            NspawnContainersMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![
+                    changed.into(),
+                    self.to_containers(&inherit, config, clock),
+                ])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<NspawnContainersMessage> {
+        let listed = self.state.liveness() != Liveness::Closed
+            || self
+                .containers
+                .values()
+                .any(|container| container.state.liveness() != Liveness::Closed);
+        Subscription::batch(
+            [if listed {
+                NodeFeed::own_bus::<NspawnContainersReadout>(
+                    |buses, ()| buses,
+                    NspawnContainersMessage::Containers,
+                )
+                .subscription()
+            } else {
+                Subscription::none()
+            }]
+            .into_iter()
+            .chain(self.containers.iter().map(|(name, container)| {
+                container
+                    .subscription(config)
+                    .with(name.clone())
+                    .map(|(name, message)| NspawnContainersMessage::Container(name, message))
+            })),
+        )
+    }
+}

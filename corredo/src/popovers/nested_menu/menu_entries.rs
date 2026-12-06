@@ -73,6 +73,25 @@ impl<'view, Message> MenuItem<'view, Message> {
     }
 
     #[must_use]
+    pub fn map<Lifted: 'view>(
+        self,
+        lift: impl Fn(Message) -> Lifted + Clone + 'view,
+    ) -> MenuItem<'view, Lifted>
+    where
+        Message: 'view,
+    {
+        MenuItem {
+            body: self.wrapping.applied(self.body).map(lift.clone()),
+            emphasis: self.emphasis,
+            beside: match self.beside {
+                BesideRow::Nothing => BesideRow::Nothing,
+                BesideRow::Card(card) => BesideRow::Card(card.map(lift)),
+            },
+            wrapping: RowWrapping::Bare,
+        }
+    }
+
+    #[must_use]
     pub fn wrapped(
         self,
         wrapper: impl for<'row> FnOnce(Element<'row, Message>) -> Element<'row, Message> + 'view,
@@ -113,6 +132,27 @@ impl<'view, SubmenuKey, Message> MenuSubmenu<'view, SubmenuKey, Message> {
     }
 
     #[must_use]
+    pub fn beside_selected(self, card: impl Into<Element<'view, Message>>) -> Self {
+        let mut card = BesideRow::Card(card.into());
+        Self {
+            entries: self
+                .entries
+                .into_iter()
+                .map(|entry| match entry {
+                    MenuEntry::Item(item) if item.emphasis == MenuRowEmphasis::Selected => {
+                        MenuEntry::Item(MenuItem {
+                            beside: std::mem::replace(&mut card, BesideRow::Nothing),
+                            ..item
+                        })
+                    }
+                    MenuEntry::Item(_) | MenuEntry::Divider | MenuEntry::Submenu(_) => entry,
+                })
+                .collect(),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn unopened(key: SubmenuKey, header: impl Into<Element<'view, Message>>) -> Self {
         Self {
             key,
@@ -143,4 +183,27 @@ pub(super) fn without_redundant_dividers<SubmenuKey, Message>(
         kept.pop();
     }
     kept
+}
+
+impl<'view, SubmenuKey, Message: 'view> MenuEntry<'view, SubmenuKey, Message> {
+    #[must_use]
+    pub fn map<Lifted: 'view>(
+        self,
+        lift: impl Fn(Message) -> Lifted + Clone + 'view,
+    ) -> MenuEntry<'view, SubmenuKey, Lifted> {
+        match self {
+            MenuEntry::Item(item) => MenuEntry::Item(item.map(lift)),
+            MenuEntry::Divider => MenuEntry::Divider,
+            MenuEntry::Submenu(submenu) => MenuEntry::Submenu(MenuSubmenu {
+                key: submenu.key,
+                header: submenu.header.map(lift.clone()),
+                entries: submenu
+                    .entries
+                    .into_iter()
+                    .map(|entry| entry.map(lift.clone()))
+                    .collect(),
+                entries_built: submenu.entries_built,
+            }),
+        }
+    }
 }

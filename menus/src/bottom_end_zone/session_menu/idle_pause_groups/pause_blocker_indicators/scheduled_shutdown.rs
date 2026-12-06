@@ -1,0 +1,134 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::NodeName,
+    notification_toasts::ongoing_toast::moment_text,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::login_session_presence::kernel_sleep_obstacles::{
+    ScheduledShutdown, ShutdownMoment, ShutdownSchedule,
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::super::{IdleReadings, IdleRowInput};
+use crate::group_indicators::node_tree::{
+    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+};
+
+pub(in super::super) const SCHEDULED_SHUTDOWN_NAME: &str = "Shutdown scheduled";
+
+const SCHEDULED_SHUTDOWN_LOOK: StatusLook = StatusLook {
+    activity: Activity::On,
+    severity: Severity::Warning,
+};
+
+impl IdleReadings {
+    pub fn scheduled_shutdown(&self) -> Option<&ScheduledShutdown> {
+        match &self.sleep_obstacles.get()?.shutdown_schedule {
+            ShutdownSchedule::Scheduled(shutdown) => Some(shutdown),
+            ShutdownSchedule::NotScheduled => None,
+        }
+    }
+}
+
+pub struct ScheduledShutdownRow {
+    pub state: IndicatorState,
+}
+
+impl ScheduledShutdownRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(SCHEDULED_SHUTDOWN_NAME)
+    }
+
+    fn shown_title(shutdown: &ScheduledShutdown) -> &'static str {
+        match shutdown.kind.as_str() {
+            "poweroff" | "dry-poweroff" => "Power off scheduled",
+            "reboot" | "dry-reboot" => "Reboot scheduled",
+            "halt" | "dry-halt" => "Halt scheduled",
+            _ => SCHEDULED_SHUTDOWN_NAME,
+        }
+    }
+
+    pub fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, NodeStateMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::Clock(Weight::Regular)),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+        readings: &IdleReadings,
+        clock: Clock,
+    ) -> Element<'node, NodeStateMessage> {
+        match readings
+            .scheduled_shutdown()
+            .map(|shutdown| shutdown.moment)
+        {
+            Some(ShutdownMoment::At(at)) => panel_text(
+                &config.theme.font,
+                moment_text(at, clock.utc(), config.calendar.locale),
+            )
+            .style(SCHEDULED_SHUTDOWN_LOOK.text_style())
+            .into(),
+            Some(ShutdownMoment::Unreported) | None => Space::new().into(),
+        }
+    }
+}
+
+impl PanelNode for ScheduledShutdownRow {
+    type Message = NodeStateMessage;
+    type Input<'input> = IdleRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: IdleRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        let title = match input.readings.scheduled_shutdown() {
+            Some(shutdown) => Self::shown_title(shutdown),
+            None => SCHEDULED_SHUTDOWN_NAME,
+        };
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(title)
+                    .icon(move |engagement| {
+                        self.icon_view(config, SCHEDULED_SHUTDOWN_LOOK.engaged_as(engagement))
+                    })
+                    .value(self.value_view(config, input.readings, clock))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, SCHEDULED_SHUTDOWN_LOOK))
+                .value(self.value_view(config, input.readings, clock))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.readings, clock),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}

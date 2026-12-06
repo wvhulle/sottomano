@@ -1,0 +1,390 @@
+mod ci_runner_watches;
+mod ci_task;
+pub mod discovered_systemd_services;
+mod runner_failure;
+
+use std::{borrow::Cow, collections::BTreeMap, mem::take};
+
+pub use ci_runner_watches::{CiRunnerSnapshot, CiRunnerWatches};
+pub use ci_task::CiRunnerKind;
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Row, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    ci_runner_tasks::{
+        RunnerAccess, forgejo_runner_tasks::ForgejoRunnerTasks,
+        woodpecker_agent_tasks::WoodpeckerAgentTasks,
+    },
+};
+use sottomano_toml_config::Config;
+
+use self::{
+    ci_task::{CiTaskInput, CiTaskMessage, CiTaskRow, WatchedCiRunner, task_indicator_name},
+    discovered_systemd_services::{DiscoveredSystemdServices, ScopedServiceCommands},
+    runner_failure::{CiRunnerFailureRow, CiRunnerInput},
+};
+use crate::{
+    bottom_end_zone::services_menu::row_shown,
+    group_indicators::node_tree::{
+        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence, RestoredStates,
+    },
+};
+
+pub struct CiRunsGroup {
+    pub services: DiscoveredSystemdServices,
+    pub woodpecker_watches: CiRunnerWatches<WoodpeckerAgentTasks>,
+    pub forgejo_watches: CiRunnerWatches<ForgejoRunnerTasks>,
+    pub task_rows: BTreeMap<String, CiTaskRow>,
+    pub failure_rows: BTreeMap<String, CiRunnerFailureRow>,
+    pub restored: RestoredStates,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum CiRunsMessage {
+    Services(ScopedServiceCommands),
+    WoodpeckerRunner(String, SnapshotDelivery<WoodpeckerAgentTasks>),
+    ForgejoRunner(String, SnapshotDelivery<ForgejoRunnerTasks>),
+    Task(String, CiTaskMessage),
+    RunnerFailure(String, NodeStateMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for CiRunsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        CiRunsMessage::State(message)
+    }
+}
+
+impl Default for CiRunsGroup {
+    fn default() -> Self {
+        Self {
+            services: DiscoveredSystemdServices::default(),
+            woodpecker_watches: CiRunnerWatches::default(),
+            forgejo_watches: CiRunnerWatches::default(),
+            task_rows: BTreeMap::new(),
+            failure_rows: BTreeMap::new(),
+            restored: RestoredStates::Unrestored,
+            state: GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::CiRuns)),
+        }
+    }
+}
+
+impl CiRunsGroup {
+    fn watched_runners(&self) -> impl Iterator<Item = WatchedCiRunner<'_>> {
+        self.woodpecker_watches
+            .delivered_runners()
+            .chain(self.forgejo_watches.delivered_runners())
+    }
+
+    pub fn name(&self) -> NodeName {
+        let total_runs: usize = self
+            .watched_runners()
+            .map(|watched| watched.runner.tasks.len())
+            .sum();
+        NodeName::Named(Cow::Owned(match total_runs {
+            1 => "1 CI run".to_owned(),
+            _ => format!("{total_runs} CI runs"),
+        }))
+    }
+
+    fn reconcile_rows(&mut self) {
+        let mut previous_tasks = take(&mut self.task_rows);
+        let mut previous_failures = take(&mut self.failure_rows);
+        let setting = self.state.setting();
+        let fresh_state = |title: &str| {
+            let mut state = IndicatorState::from(
+                self.state
+                    .row_key(NodeName::Named(Cow::Owned(title.to_owned()))),
+            );
+            self.restored.prepare(&mut state, &setting);
+            state
+        };
+        let mut task_rows = BTreeMap::new();
+        let mut failure_rows = BTreeMap::new();
+        self.watched_runners().for_each(|watched| {
+            watched.runner.tasks.iter().for_each(|task| {
+                let task_row = previous_tasks.remove(&task.run_label).unwrap_or_else(|| {
+                    let title = task_indicator_name(task);
+                    CiTaskRow {
+                        kind: watched.kind,
+                        state: fresh_state(&title),
+                        title,
+                        run_label: task.run_label.clone(),
+                    }
+                });
+                task_rows.insert(task.run_label.clone(), task_row);
+            });
+            if matches!(watched.runner.access, RunnerAccess::Complete) {
+                return;
+            }
+            let runner_label = watched.runner_label.to_owned();
+            let failure_row =
+                previous_failures
+                    .remove(&runner_label)
+                    .unwrap_or_else(|| CiRunnerFailureRow {
+                        kind: watched.kind,
+                        runner_label: runner_label.clone(),
+                        state: fresh_state(&runner_label),
+                    });
+            failure_rows.insert(runner_label, failure_row);
+        });
+        self.task_rows = task_rows;
+        self.failure_rows = failure_rows;
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CiRunsMessage> {
+        IconGlyph::from(Phosphor::FlowArrow(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, CiRunsMessage>> {
+        self.placed_rows(
+            config,
+            clock,
+            NodePlace::MenuRow(layout),
+            IndicatorState::menu_item,
+        )
+    }
+
+    fn placed_rows<'node, Placed>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+        placed: impl Fn(&IndicatorState, Element<'node, CiRunsMessage>) -> Placed,
+    ) -> Vec<Placed> {
+        let placed = &placed;
+        self.watched_runners()
+            .flat_map(|watched| {
+                let failure = self
+                    .failure_rows
+                    .get(watched.runner_label)
+                    .filter(|failure_row| {
+                        row_shown(place, Presence::Listed, failure_row.state.effective_pin())
+                    })
+                    .map(|failure_row| {
+                        let runner_label = watched.runner_label.to_owned();
+                        placed(
+                            &failure_row.state,
+                            failure_row
+                                .view(config, clock, CiRunnerInput { watched, place })
+                                .map(move |message| {
+                                    CiRunsMessage::RunnerFailure(runner_label.clone(), message)
+                                }),
+                        )
+                    });
+                let tasks = watched.runner.tasks.iter().filter_map(move |task| {
+                    let task_row = self.task_rows.get(&task.run_label).filter(|task_row| {
+                        row_shown(place, Presence::Listed, task_row.state.effective_pin())
+                    })?;
+                    let run_label = task.run_label.clone();
+                    Some(placed(
+                        &task_row.state,
+                        task_row
+                            .view(config, clock, CiTaskInput { task, place })
+                            .map(move |message| CiRunsMessage::Task(run_label.clone(), message)),
+                    ))
+                });
+                failure.into_iter().chain(tasks)
+            })
+            .collect()
+    }
+
+    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let place = NodePlace::PanelItem;
+        let failure_card = self.watched_runners().find_map(|watched| {
+            let failure_row = self
+                .failure_rows
+                .get(watched.runner_label)
+                .filter(|failure_row| failure_row.name() == *row)?;
+            Some(NodeCard::described(
+                failure_row.sections(watched),
+                &failure_row.gestures(config, CiRunnerInput { watched, place }),
+            ))
+        });
+        let task_card = || {
+            self.watched_runners()
+                .flat_map(|watched| watched.runner.tasks.iter())
+                .find_map(|task| {
+                    let task_row = self
+                        .task_rows
+                        .get(&task.run_label)
+                        .filter(|task_row| task_row.name() == *row)?;
+                    Some(NodeCard::described(
+                        task_row.sections(task),
+                        &task_row.gestures(config, CiTaskInput { task, place }),
+                    ))
+                })
+        };
+        failure_card.or_else(task_card).unwrap_or_default()
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<CiRunsMessage> {
+        let task_actions = self.task_rows.iter_mut().map(|(run_label, task_row)| {
+            let run_label = run_label.clone();
+            task_row
+                .update(CiTaskMessage::State(message.clone()), config, clock)
+                .map(move |message| CiRunsMessage::Task(run_label.clone(), message))
+        });
+        let failure_actions = self
+            .failure_rows
+            .iter_mut()
+            .map(|(runner_label, failure_row)| {
+                let runner_label = runner_label.clone();
+                failure_row
+                    .update(message.clone(), config, clock)
+                    .map(move |message| CiRunsMessage::RunnerFailure(runner_label.clone(), message))
+            });
+        NodeAction::Batch(task_actions.chain(failure_actions).collect())
+    }
+}
+
+impl PanelNode for CiRunsGroup {
+    type Message = CiRunsMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, CiRunsMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(Row::new())
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => Row::with_children(
+                (self.state.pin == PinState::Pinned)
+                    .then(|| {
+                        PanelItem::new(self.view(
+                            config,
+                            clock,
+                            NodePlace::Handle(Default::default()),
+                        ))
+                        .group_view(&self.state, config)
+                    })
+                    .into_iter()
+                    .chain(self.placed_rows(
+                        config,
+                        clock,
+                        NodePlace::PanelItem,
+                        |_row_state, element| element,
+                    )),
+            )
+            .align_y(Alignment::Center)
+            .into(),
+            NodePlace::Handle(_) => row![self.icon_view(config)]
+                .align_y(Alignment::Center)
+                .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: CiRunsMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<CiRunsMessage> {
+        match message {
+            CiRunsMessage::Services(scoped_commands) => {
+                self.services.receive(scoped_commands, clock);
+                self.woodpecker_watches.adopt_discovered(&self.services);
+                self.forgejo_watches.adopt_discovered(&self.services);
+                self.reconcile_rows();
+                NodeAction::None
+            }
+            CiRunsMessage::WoodpeckerRunner(runner_label, delivery) => {
+                self.woodpecker_watches
+                    .receive(runner_label, delivery, clock);
+                self.reconcile_rows();
+                NodeAction::None
+            }
+            CiRunsMessage::ForgejoRunner(runner_label, delivery) => {
+                self.forgejo_watches.receive(runner_label, delivery, clock);
+                self.reconcile_rows();
+                NodeAction::None
+            }
+            CiRunsMessage::Task(run_label, message) => {
+                let Some(task_row) = self.task_rows.get_mut(&run_label) else {
+                    return NodeAction::None;
+                };
+                task_row
+                    .update(message, config, clock)
+                    .map(move |message| CiRunsMessage::Task(run_label.clone(), message))
+            }
+            CiRunsMessage::RunnerFailure(runner_label, message) => {
+                let Some(failure_row) = self.failure_rows.get_mut(&runner_label) else {
+                    return NodeAction::None;
+                };
+                failure_row
+                    .update(message, config, clock)
+                    .map(move |message| CiRunsMessage::RunnerFailure(runner_label.clone(), message))
+            }
+            CiRunsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                self.restored.update(&message);
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            CiRunsMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<CiRunsMessage> {
+        let rows_live = self
+            .task_rows
+            .values()
+            .map(|task_row| task_row.state.liveness())
+            .chain(
+                self.failure_rows
+                    .values()
+                    .map(|failure_row| failure_row.state.liveness()),
+            )
+            .chain([self.state.liveness()])
+            .any(|liveness| liveness != Liveness::Closed);
+        if !rows_live {
+            return Subscription::none();
+        }
+        Subscription::batch([
+            DiscoveredSystemdServices::subscription().map(CiRunsMessage::Services),
+            self.woodpecker_watches
+                .subscription(CiRunsMessage::WoodpeckerRunner),
+            self.forgejo_watches
+                .subscription(CiRunsMessage::ForgejoRunner),
+        ])
+    }
+}

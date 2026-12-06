@@ -1,0 +1,353 @@
+mod context_switches;
+mod daily_totals;
+mod focus_alerts;
+mod focus_session;
+mod focus_timeline;
+mod focus_tracker;
+mod focus_tracking;
+mod sqlite_focus_spans;
+mod window_usage;
+
+use chrono::{DateTime, Utc};
+use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
+use iced::{Alignment, Element, Subscription, Task, widget::row};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+pub use sottomano_system_readings::login_session_presence::focus_time_ledger::FocusSignal;
+use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
+use sottomano_toml_config::{Config, panel_menus::agenda_menu::session_focus::SessionFocusConfig};
+
+pub use self::focus_tracker::TrackerMessage;
+use self::{
+    context_switches::{CONTEXT_SWITCHES_NAME, ContextSwitches},
+    daily_totals::{DAILY_BUDGET_NAME, DailyTotals, DailyTotalsGauge},
+    focus_session::{FOCUS_SESSION_NAME, FocusSessionRun},
+    focus_timeline::FocusTimelineChart,
+    focus_tracker::FocusTracker,
+};
+use crate::group_indicators::node_tree::{
+    AlertDeclaration, GroupState, IndicatorState, NodeAction, NodeCard, NodePlace,
+    NodeStateMessage, PanelItem, PanelNode, PinState,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WarningSnooze {
+    NotSnoozed,
+    SnoozedUntil(DateTime<Utc>),
+}
+
+pub struct SessionFocusReadings {
+    pub tracker: FocusTracker,
+    pub snooze: WarningSnooze,
+    pub daily_totals: DailyTotalsGauge,
+}
+
+#[derive(Clone, Copy)]
+pub struct SessionFocusRowInput<'input> {
+    pub readings: &'input SessionFocusReadings,
+    pub place: NodePlace,
+}
+
+#[derive(Debug, Clone)]
+pub enum FocusAlertMessage {
+    BreakStarted(SessionAction),
+    WarningSnoozed,
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for FocusAlertMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        FocusAlertMessage::State(message)
+    }
+}
+
+pub struct SessionFocusGroup {
+    pub readings: SessionFocusReadings,
+    pub focus_session_run: FocusSessionRun,
+    pub focus_timeline: FocusTimelineChart,
+    pub daily_totals: DailyTotals,
+    pub context_switches: ContextSwitches,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum SessionFocusMessage {
+    Tracker(TrackerMessage),
+    FocusSessionRun(FocusAlertMessage),
+    FocusTimeline(FocusAlertMessage),
+    DailyTotals(NodeStateMessage),
+    ContextSwitches(NodeStateMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for SessionFocusMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        SessionFocusMessage::State(message)
+    }
+}
+
+impl SessionFocusGroup {
+    #[must_use]
+    pub fn started_at(config: &SessionFocusConfig, clock: Clock) -> Self {
+        let tracker = FocusTracker::started_at(clock.utc());
+        let daily_totals = DailyTotalsGauge::new(&tracker.ledger.accounted(config), clock.utc());
+        let state = GroupState {
+            alerting: AlertDeclaration::Declared,
+            ..GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::SessionFocus,
+            ))
+        };
+        let row_state = |name| IndicatorState {
+            alerting: AlertDeclaration::Declared,
+            ..IndicatorState::from(state.row_key(NodeName::fixed(name)))
+        };
+        Self {
+            readings: SessionFocusReadings {
+                tracker,
+                snooze: WarningSnooze::NotSnoozed,
+                daily_totals,
+            },
+            focus_session_run: FocusSessionRun {
+                state: row_state(FOCUS_SESSION_NAME),
+            },
+            focus_timeline: FocusTimelineChart {
+                state: row_state(focus_timeline::FOCUS_TIMELINE_NAME),
+            },
+            daily_totals: DailyTotals {
+                state: row_state(DAILY_BUDGET_NAME),
+            },
+            context_switches: ContextSwitches {
+                state: row_state(CONTEXT_SWITCHES_NAME),
+            },
+            state,
+        }
+    }
+
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::SessionFocus.title())
+    }
+
+    fn row_input(&self, place: NodePlace) -> SessionFocusRowInput<'_> {
+        SessionFocusRowInput {
+            readings: &self.readings,
+            place,
+        }
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, SessionFocusMessage>> {
+        let input = self.row_input(NodePlace::MenuRow(layout));
+        vec![
+            self.focus_timeline.state.menu_item(
+                self.focus_timeline
+                    .view(config, clock, input)
+                    .map(SessionFocusMessage::FocusTimeline),
+            ),
+            self.daily_totals.state.menu_item(
+                self.daily_totals
+                    .view(config, clock, input)
+                    .map(SessionFocusMessage::DailyTotals),
+            ),
+            self.context_switches.state.menu_item(
+                self.context_switches
+                    .view(config, clock, input)
+                    .map(SessionFocusMessage::ContextSwitches),
+            ),
+        ]
+    }
+
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+        let readings = &self.readings;
+        match row {
+            name if *name == self.focus_session_run.name() => NodeCard::described(
+                self.focus_session_run.sections(readings, config, clock),
+                &self
+                    .focus_session_run
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            name if *name == self.focus_timeline.name() => NodeCard::described(
+                self.focus_timeline.sections(readings, config, clock),
+                &self
+                    .focus_timeline
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            name if *name == self.daily_totals.name() => NodeCard::described(
+                self.daily_totals.sections(&readings.daily_totals),
+                &self
+                    .daily_totals
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            name if *name == self.context_switches.name() => NodeCard::described(
+                self.context_switches.sections(readings, config, clock),
+                &self
+                    .context_switches
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            _ => NodeCard::default(),
+        }
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SessionFocusMessage> {
+        NodeAction::Batch(vec![
+            self.focus_session_run
+                .update(FocusAlertMessage::State(message.clone()), config, clock)
+                .map(SessionFocusMessage::FocusSessionRun),
+            self.focus_timeline
+                .update(FocusAlertMessage::State(message.clone()), config, clock)
+                .map(SessionFocusMessage::FocusTimeline),
+            self.daily_totals
+                .update(message.clone(), config, clock)
+                .map(SessionFocusMessage::DailyTotals),
+            self.context_switches
+                .update(message.clone(), config, clock)
+                .map(SessionFocusMessage::ContextSwitches),
+        ])
+    }
+}
+
+impl PanelNode for SessionFocusGroup {
+    type Message = SessionFocusMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, SessionFocusMessage> {
+        let readings = &self.readings;
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| {
+                        self.focus_session_run.icon_view(config, readings, clock)
+                    })
+                    .value(self.focus_session_run.value_view(config, readings, clock))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::Handle(_) => row![
+                self.focus_session_run.icon_view(config, readings, clock),
+                self.focus_session_run.value_view(config, readings, clock)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+                .then(|| {
+                    PanelItem::new(self.focus_session_run.icon_view(config, readings, clock))
+                        .value(self.focus_session_run.value_view(config, readings, clock))
+                        .group_view(&self.state, config)
+                })
+                .into_iter()
+                .chain(
+                    [
+                        (self.focus_session_run.state.effective_pin() == PinState::Pinned).then(
+                            || {
+                                self.focus_session_run
+                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .map(SessionFocusMessage::FocusSessionRun)
+                            },
+                        ),
+                        (self.focus_timeline.state.effective_pin() == PinState::Pinned).then(
+                            || {
+                                self.focus_timeline
+                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .map(SessionFocusMessage::FocusTimeline)
+                            },
+                        ),
+                        (self.daily_totals.state.effective_pin() == PinState::Pinned).then(|| {
+                            self.daily_totals
+                                .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                .map(SessionFocusMessage::DailyTotals)
+                        }),
+                        (self.context_switches.state.effective_pin() == PinState::Pinned).then(
+                            || {
+                                self.context_switches
+                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .map(SessionFocusMessage::ContextSwitches)
+                            },
+                        ),
+                    ]
+                    .into_iter()
+                    .flatten(),
+                ))
+            .align_y(Alignment::Center)
+            .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: SessionFocusMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SessionFocusMessage> {
+        let focus_config = &config.panel_menus.agenda.session_focus;
+        match message {
+            SessionFocusMessage::Tracker(message) => {
+                let span_writes = self
+                    .readings
+                    .tracker
+                    .update(message, focus_config, clock.utc());
+                self.readings.daily_totals = DailyTotalsGauge::new(
+                    &self.readings.tracker.ledger.accounted(focus_config),
+                    clock.utc(),
+                );
+                NodeAction::Batch(vec![
+                    Task::future(span_writes).discard().into(),
+                    self.raised_alerts(config, clock),
+                ])
+            }
+            SessionFocusMessage::FocusSessionRun(FocusAlertMessage::State(message)) => self
+                .focus_session_run
+                .update(FocusAlertMessage::State(message), config, clock)
+                .map(SessionFocusMessage::FocusSessionRun),
+            SessionFocusMessage::FocusTimeline(FocusAlertMessage::State(message)) => self
+                .focus_timeline
+                .update(FocusAlertMessage::State(message), config, clock)
+                .map(SessionFocusMessage::FocusTimeline),
+            SessionFocusMessage::FocusSessionRun(pressed)
+            | SessionFocusMessage::FocusTimeline(pressed) => {
+                self.alert_pressed(pressed, config, clock)
+            }
+            SessionFocusMessage::DailyTotals(message) => self
+                .daily_totals
+                .update(message, config, clock)
+                .map(SessionFocusMessage::DailyTotals),
+            SessionFocusMessage::ContextSwitches(message) => self
+                .context_switches
+                .update(message, config, clock)
+                .map(SessionFocusMessage::ContextSwitches),
+            SessionFocusMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            SessionFocusMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<SessionFocusMessage> {
+        Subscription::run_with(
+            config.panel_menus.agenda.session_focus.idle_detection_delay,
+            FocusTracker::idle_messages,
+        )
+        .map(SessionFocusMessage::Tracker)
+    }
+}

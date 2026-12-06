@@ -1,7 +1,8 @@
 use iced::Task;
-use sottomano_menus::panel_menus::{
-    agenda_menu::menu_routing::AgendaMenuMessage, media_menu::menu_routing::MediaMenuMessage,
-    menu_routing::PanelMenusMessage,
+use sottomano_menus::{
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage,
+    top_end_zone::media_menu::menu_routing::MediaMenuMessage,
 };
 use sottomano_surfaces::{
     window_list,
@@ -51,11 +52,12 @@ impl DesktopShell {
             window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(pid)) => {
                 self.panel_contents
                     .panel_menus
+                    .top_end
                     .media
                     .audio_group
                     .toggle_window_mute(pid)
                     .map(MediaMenuMessage::Audio)
-                    .map(PanelMenusMessage::Media)
+                    .map(PanelMenusMessage::from)
                     .map(Message::PanelMenus)
             }
             window_list::Action::WindowList(workspace_window_rows::Action::None) => Task::none(),
@@ -69,11 +71,12 @@ impl DesktopShell {
     pub(crate) fn refocus_session(&mut self) -> Task<Message> {
         self.panel_contents
             .panel_menus
+            .top_center
             .agenda
             .session_focus_group
             .refocus(&self.compositor, &self.window_processes)
             .map(AgendaMenuMessage::SessionFocus)
-            .map(PanelMenusMessage::Agenda)
+            .map(PanelMenusMessage::from)
             .map(Message::PanelMenus)
     }
 }

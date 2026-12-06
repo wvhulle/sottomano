@@ -1,0 +1,178 @@
+use std::rc::Rc;
+
+use chrono::{NaiveTime, TimeDelta, Timelike};
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::weather_icons::WeatherIcon,
+    hover_cards::hover_card_body::Section,
+    indicator_group_identity::NodeName,
+    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+};
+use sottomano_toml_config::Config;
+
+use super::{CLOCK_MINUTES, CLOCK_STEP_MINUTES, sqlite_quiet_hours::ScreenOffWhileQuiet};
+use crate::{
+    bottom_end_zone::session_menu::idle_pause_groups::idle_notify_ladder::{
+        IdleTimeout, position, timeout_at,
+    },
+    group_indicators::{
+        node_tree::{
+            GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode,
+        },
+        slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+    },
+};
+
+pub(super) fn new_clock_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {
+    SliderControl::new(name, CLOCK_MINUTES, icon)
+        .scroll_step(CLOCK_STEP_MINUTES)
+        .slider_step(CLOCK_STEP_MINUTES)
+        .readout(|minutes, _| clock_text(clock_at(minutes)))
+        .label(|minutes, _| Some(clock_text(clock_at(minutes))))
+}
+
+#[allow(clippy::cast_precision_loss)]
+pub(super) fn clock_minutes(time: NaiveTime) -> f32 {
+    (time.hour() * 60 + time.minute()) as f32
+}
+
+#[allow(clippy::cast_possible_truncation)]
+pub(super) fn clock_at(minutes: f32) -> NaiveTime {
+    NaiveTime::MIN + TimeDelta::minutes(minutes.round().max(0.0) as i64)
+}
+
+pub(super) fn clock_text(time: NaiveTime) -> String {
+    time.format("%H:%M").to_string()
+}
+
+pub(super) fn screen_off_at(slider_position: f32) -> ScreenOffWhileQuiet {
+    match timeout_at(slider_position) {
+        IdleTimeout::After(timeout) => ScreenOffWhileQuiet::After(timeout),
+        IdleTimeout::Never => ScreenOffWhileQuiet::FollowsIdleTimer,
+    }
+}
+
+pub(super) fn screen_off_position(screen_off: ScreenOffWhileQuiet) -> f32 {
+    match screen_off {
+        ScreenOffWhileQuiet::After(timeout) => position(IdleTimeout::After(timeout)),
+        ScreenOffWhileQuiet::FollowsIdleTimer => position(IdleTimeout::Never),
+    }
+}
+
+pub struct ScheduleSlider {
+    pub slider: SliderControl,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum ScheduleSliderMessage {
+    Control(ControlMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for ScheduleSliderMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        ScheduleSliderMessage::State(message)
+    }
+}
+
+impl ScheduleSlider {
+    pub fn name(&self) -> NodeName {
+        NodeName::Named(self.slider.name.clone())
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.slider.readout_hover_card()
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ScheduleSliderMessage> {
+        status_glyph(
+            self.slider.effective_icon(),
+            self.slider.shown_status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+}
+
+impl PanelNode for ScheduleSlider {
+    type Message = ScheduleSliderMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, ScheduleSliderMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config))
+                        .value(
+                            self.slider
+                                .menu_view(config)
+                                .map(ScheduleSliderMessage::Control),
+                        )
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(
+                self.slider
+                    .view(
+                        config,
+                        SliderShownIndicator {
+                            face: self.slider.indicator_face(),
+                            readout: self.slider.indicator_readout(config.calendar.locale),
+                        },
+                    )
+                    .map(ScheduleSliderMessage::Control),
+            )
+            .view(&self.state, config),
+            NodePlace::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _input: Self::Input<'node>,
+    ) -> NodeGestures<'node, ScheduleSliderMessage> {
+        NodeGestures(
+            self.slider
+                .press_actions()
+                .into_iter()
+                .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
+                .map(|press_action| NodeGesture {
+                    gesture: press_action.gesture,
+                    does: press_action.does,
+                    response: GestureResponse::Scrolls(Rc::new(|delta| {
+                        ScheduleSliderMessage::Control(ControlMessage::Scroll(delta))
+                    })),
+                })
+                .collect(),
+        )
+    }
+
+    fn update(
+        &mut self,
+        message: ScheduleSliderMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<ScheduleSliderMessage> {
+        match message {
+            ScheduleSliderMessage::Control(control) => {
+                self.slider.update(control);
+                NodeAction::None
+            }
+            ScheduleSliderMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

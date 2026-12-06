@@ -1,11 +1,22 @@
 use std::time::Duration;
 
 use reqwest::Url;
-use sottomano_menus::panel_menus::media_menu::media_group::{MediaGroup, MediaMessage};
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_end_zone::{
+        TopEndMessage,
+        media_menu::{
+            media_group::{MediaPlayersMessage, PlayerMessage},
+            menu_routing::MediaMenuMessage,
+        },
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
-    desktop_windows_apps::desktop_entries::DesktopEntries,
     media_playback_audio::{
         lrclib_synced_lyrics::TrackLyrics,
         mpris_players::{
@@ -16,13 +27,20 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::{ShowcasedGroup, ShowcasedMedia};
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const SPOTIFY_BUS: &str = "org.mpris.MediaPlayer2.spotify";
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = MediaGroup::default();
+fn media_message(message: MediaPlayersMessage) -> PanelMenusMessage {
+    PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::MediaPlayers(
+        message,
+    )))
+}
+
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
     let showcased_players = [now_playing(clock), paused_video(clock)];
     let player_owners = showcased_players
         .iter()
@@ -32,34 +50,36 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
             owner: format!(":1.{position}"),
         })
         .collect();
-    let _ = group.update(
-        MediaMessage::PlayerOwners(SnapshotDelivery::live_push(Ok(PlayerBusOwners {
+    let discovered =
+        MediaPlayersMessage::Discovered(SnapshotDelivery::live_push(Ok(PlayerBusOwners {
             listed_players: player_owners,
-        }))),
-        clock,
-    );
-    for media in showcased_players {
-        let _ = group.update(
-            MediaMessage::PlayerSample {
-                bus: media.bus.clone(),
-                delivery: Box::new(SnapshotDelivery::live_push(Ok(media))),
-            },
-            clock,
-        );
+        })));
+    let samples = showcased_players.into_iter().map(|media| {
+        MediaPlayersMessage::Instance(
+            media.bus.clone(),
+            PlayerMessage::Sampled(SnapshotDelivery::live_push(Ok(media))),
+        )
+    });
+    let lyrics = now_playing(clock).lyrics_query().map(|query| {
+        MediaPlayersMessage::Instance(
+            SPOTIFY_BUS.to_owned(),
+            PlayerMessage::Lyrics(query, SnapshotDelivery::single_read(Ok(low_tide_lyrics()))),
+        )
+    });
+    MenuSeed {
+        topic: GroupMenuTopic::Media,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::Media],
+        messages: std::iter::once(discovered)
+            .chain(samples)
+            .chain(lyrics)
+            .map(media_message)
+            .collect(),
     }
-    if let Some(query) = now_playing(clock).lyrics_query() {
-        let _ = group.update(
-            MediaMessage::LyricsIndicator {
-                query,
-                delivery: SnapshotDelivery::single_read(Ok(low_tide_lyrics())),
-            },
-            clock,
-        );
-    }
-    ShowcasedGroup::Media(Box::new(ShowcasedMedia {
-        group,
-        desktop_entries: DesktopEntries::default(),
-    }))
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn low_tide_lyrics() -> TrackLyrics {

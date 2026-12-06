@@ -1,8 +1,17 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_menus::panel_menus::services_menu::ci_runs_group::{CiRunsGroup, CiRunsMessage};
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        services_menu::{ci_runs_group::CiRunsMessage, menu_routing::ServicesMenuMessage},
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     ci_runner_tasks::{
@@ -14,11 +23,12 @@ use sottomano_system_readings::{
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceAccount},
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{
     fixtures::systemd_service_units::{ShownService, services_delivered},
-    showcased_group::ShowcasedGroup,
+    showcased_group::{MenuSeed, ShowcasedGroup},
 };
 
 pub const SHOWN_RUNNER: &str = "codeberg";
@@ -137,41 +147,50 @@ fn forgejo_delivery(clock: Clock) -> SnapshotDelivery<ForgejoRunnerTasks> {
     )
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = CiRunsGroup::default();
-    let _ = group.update(
-        CiRunsMessage::Services(services_delivered(
-            SystemdUnitScope::SystemWide,
-            [
-                runner_service(
-                    "woodpecker-agent-codeberg.service",
-                    "woodpecker-agent",
-                    &[],
-                    &[(
-                        "DOCKER_HOST",
-                        "unix:///run/woodpecker-agent-codeberg/podman.sock",
-                    )],
-                ),
-                runner_service(
-                    "forgejo-runner-codeberg.service",
-                    "forgejo-runner",
-                    &["daemon", "--config", "/etc/forgejo-runner/codeberg.yaml"],
-                    &[(
-                        "DOCKER_HOST",
-                        "unix:///run/forgejo-runner-codeberg/podman.sock",
-                    )],
-                ),
-            ],
-        )),
-        clock,
-    );
-    let _ = group.update(
-        CiRunsMessage::WoodpeckerRunner(SHOWN_RUNNER.to_owned(), woodpecker_delivery(clock)),
-        clock,
-    );
-    let _ = group.update(
-        CiRunsMessage::ForgejoRunner(SHOWN_RUNNER.to_owned(), forgejo_delivery(clock)),
-        clock,
-    );
-    ShowcasedGroup::CiRuns(Box::new(group))
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
+    let services = CiRunsMessage::Services(services_delivered(
+        SystemdUnitScope::SystemWide,
+        [
+            runner_service(
+                "woodpecker-agent-codeberg.service",
+                "woodpecker-agent",
+                &[],
+                &[(
+                    "DOCKER_HOST",
+                    "unix:///run/woodpecker-agent-codeberg/podman.sock",
+                )],
+            ),
+            runner_service(
+                "forgejo-runner-codeberg.service",
+                "forgejo-runner",
+                &["daemon", "--config", "/etc/forgejo-runner/codeberg.yaml"],
+                &[(
+                    "DOCKER_HOST",
+                    "unix:///run/forgejo-runner-codeberg/podman.sock",
+                )],
+            ),
+        ],
+    ));
+    MenuSeed {
+        topic: GroupMenuTopic::Services,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::CiRuns],
+        messages: [
+            services,
+            CiRunsMessage::WoodpeckerRunner(SHOWN_RUNNER.to_owned(), woodpecker_delivery(clock)),
+            CiRunsMessage::ForgejoRunner(SHOWN_RUNNER.to_owned(), forgejo_delivery(clock)),
+        ]
+        .into_iter()
+        .map(|message| {
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Services(ServicesMenuMessage::CiRuns(
+                message,
+            )))
+        })
+        .collect(),
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

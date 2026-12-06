@@ -1,0 +1,243 @@
+use std::borrow::Cow;
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::{Element, Subscription, alignment::Horizontal};
+use sottomano_surfaces::{
+    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_durations::duration_text,
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    systemd_units_journal::journal_previous_shutdown::{
+        JobResult, LastShutdown, StopOutcome, UnitStop,
+    },
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use crate::{
+    bottom_end_zone::services_menu::snapshot_presence,
+    group_indicators::{
+        indicator_alert::NodeAlert,
+        node_tree::{
+            GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+};
+
+const LAST_SHUTDOWN_GLYPH: Phosphor = Phosphor::Power(Weight::Regular);
+
+fn unit_stop_table_row(unit_stop: &UnitStop) -> TableRecord<2> {
+    let cells = match &unit_stop.outcome {
+        StopOutcome::Unfinished => ["did not finish".into(), ValueCell::Blank],
+        StopOutcome::Finished {
+            duration,
+            job_result,
+            ..
+        } => [
+            ValueCell::duration(*duration),
+            if *job_result == JobResult::Done {
+                ValueCell::Blank
+            } else {
+                job_result.to_string().into()
+            },
+        ],
+    };
+    TableRecord::with_cells(unit_stop.unit.name(), cells).level(unit_stop.outcome.severity())
+}
+
+pub(super) fn last_shutdown_hover_card(shutdown: &LastShutdown) -> Vec<Section> {
+    vec![Section::new(
+        SectionTitle::captioned(
+            "Slowest stops at last shutdown",
+            "From the previous boot's journal: shutdown start to its last entry. Amber stops \
+             crossed slow_shutdown_stop_secs or never finished.",
+        ),
+        headed_table(
+            [
+                ColumnHeading::titled("Took"),
+                ColumnHeading::titled("Result").align_x(Horizontal::Left),
+            ],
+            shutdown.slowest_stops.iter().map(unit_stop_table_row),
+        ),
+    )]
+}
+
+fn shutdown_severity(shutdown: &LastShutdown) -> Severity {
+    shutdown
+        .slowest_stops
+        .iter()
+        .map(|stop| stop.outcome.severity())
+        .max()
+        .unwrap_or_default()
+}
+
+pub struct LastShutdownRow {
+    pub shutdown: SubscribedSnapshot<LastShutdown>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum LastShutdownMessage {
+    Shutdown(SnapshotDelivery<LastShutdown>),
+    OpenLog(TerminalCommand),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for LastShutdownMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        LastShutdownMessage::State(message)
+    }
+}
+
+impl LastShutdownRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(LastShutdown::NAME)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.shutdown
+            .sections_described_by(last_shutdown_hover_card)
+    }
+
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, LastShutdownMessage> {
+        status_glyph(
+            LAST_SHUTDOWN_GLYPH.into(),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn status_look(&self) -> StatusLook {
+        StatusLook {
+            severity: self
+                .shutdown
+                .get()
+                .map_or(Severity::Normal, shutdown_severity),
+            ..StatusLook::default()
+        }
+    }
+
+    pub fn presence(&self) -> Presence {
+        snapshot_presence(&self.shutdown, |_shutdown| Presence::Listed)
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+        look: StatusLook,
+    ) -> Element<'node, LastShutdownMessage> {
+        NodeValue::from(&self.shutdown).view(config, |shutdown| {
+            panel_text(
+                &config.theme.font,
+                duration_text(shutdown.duration, config.calendar.locale),
+            )
+            .style(look.text_style())
+            .into()
+        })
+    }
+}
+
+impl PanelNode for LastShutdownRow {
+    type Message = LastShutdownMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, LastShutdownMessage> {
+        let look = self.status_look();
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config, look))
+                        .value(self.value_view(config, look))
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+                .value(self.value_view(config, look))
+                .pressed_by(self.gestures(config, place))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, look),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        config: &'node Config,
+        _place: NodePlace,
+    ) -> NodeGestures<'node, LastShutdownMessage> {
+        NodeGestures(
+            self.shutdown
+                .get()
+                .into_iter()
+                .map(|shutdown| NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: Cow::Borrowed(TerminalCommand::JOURNAL_PRESS_HINT),
+                    response: GestureResponse::Sends(LastShutdownMessage::OpenLog(
+                        TerminalCommand::journal(config, shutdown.follow_log_args()),
+                    )),
+                })
+                .collect(),
+        )
+    }
+
+    fn update(
+        &mut self,
+        message: LastShutdownMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<LastShutdownMessage> {
+        match message {
+            LastShutdownMessage::Shutdown(delivery) => {
+                self.shutdown.receive(delivery, clock);
+                let Some(shutdown) = self.shutdown.get() else {
+                    return NodeAction::None;
+                };
+                let alert = NodeAlert::of_severity(shutdown_severity(shutdown));
+                self.state.raised(alert, &self.name(), config, clock)
+            }
+            LastShutdownMessage::OpenLog(command) => command.open().into(),
+            LastShutdownMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<LastShutdownMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => NodeFeed::of::<LastShutdown>(
+                config
+                    .panel_menus
+                    .services
+                    .systemd_manager
+                    .slow_shutdown_stop,
+                LastShutdownMessage::Shutdown,
+            )
+            .subscription(),
+        }
+    }
+}

@@ -19,18 +19,18 @@ pub struct KeyValuesBlock {
     pub entries: Vec<(String, KeyValuesValue)>,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 #[error("Valve KeyValues text malformed at byte {offset}: {reason}")]
 pub struct KeyValuesSyntaxError {
     pub offset: usize,
-    pub reason: String,
+    pub reason: ContextError,
 }
 
 impl From<ParseError<&str, ContextError>> for KeyValuesSyntaxError {
     fn from(parse_failure: ParseError<&str, ContextError>) -> Self {
         KeyValuesSyntaxError {
             offset: parse_failure.offset(),
-            reason: parse_failure.inner().to_string(),
+            reason: parse_failure.into_inner(),
         }
     }
 }

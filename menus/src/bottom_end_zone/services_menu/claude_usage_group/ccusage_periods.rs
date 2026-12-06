@@ -1,0 +1,244 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, Subscription};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::{amount_text::spend_text, localized_quantities::Quantity},
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    ai_usage_spend::{
+        ccusage_cli_reports::Period, claude_usage::ClaudeCcusagePeriods, usage_quota::Quota,
+    },
+};
+use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
+
+use super::ccusage_block::claude_local_logs;
+use crate::{
+    bottom_end_zone::services_menu::{
+        snapshot_presence,
+        spend_forecast_basis::{
+            MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry,
+            spend_forecast_basis_section,
+        },
+        spend_to_level::level_from_cost,
+    },
+    group_indicators::{
+        indicator_alert::NodeAlert,
+        node_tree::{
+            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode, Presence,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+};
+
+fn periods_severity(periods: &ClaudeCcusagePeriods, clock: Clock) -> Severity {
+    Quota::worst_severity(&periods.quotas(clock.utc()))
+        .unwrap_or_else(|| level_from_cost(&periods.recent.today.usage.cost))
+}
+
+pub fn claude_ccusage_periods_hover_card(
+    periods: &ClaudeCcusagePeriods,
+    clock: Clock,
+) -> Vec<Section> {
+    let recent = &periods.recent;
+    let now = clock.local();
+    let period_section = |title: String, period: &Period, threshold: Option<LabeledValue>| {
+        let projected = period
+            .projected_cost(now)
+            .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
+        Section::new(
+            title,
+            dictionary_table(
+                [
+                    Some(LabeledValue::new(
+                        "Cost",
+                        Quantity::spend(period.usage.cost),
+                    )),
+                    projected,
+                    threshold,
+                    Some(LabeledValue::new(
+                        "Tokens",
+                        Quantity::compact_count(period.usage.tokens),
+                    )),
+                    Some(LabeledValue::new("Models", period.usage.models.to_string())),
+                ]
+                .into_iter()
+                .flatten(),
+            ),
+        )
+    };
+    vec![
+        spend_forecast_basis_section([
+            LabeledValue::new("Source", "ccusage, local Claude Code logs"),
+            LabeledValue::new("Cost Basis", "API list prices"),
+        ]),
+        period_section("Today".to_owned(), &recent.today, None),
+        period_section(
+            recent
+                .week
+                .span
+                .since
+                .format(WEEK_HEADING_FORMAT)
+                .to_string(),
+            &recent.week,
+            None,
+        ),
+        period_section(
+            recent
+                .month
+                .span
+                .since
+                .format(MONTH_HEADING_FORMAT)
+                .to_string(),
+            &recent.month,
+            Some(monthly_budget_entry(
+                &periods.budget,
+                &recent.month.usage.cost,
+                recent.month.projected_cost(now),
+            )),
+        ),
+    ]
+}
+
+pub struct CcusagePeriodsRow {
+    pub periods: SubscribedSnapshot<ClaudeCcusagePeriods>,
+    pub credentials: StoredSecret,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum CcusagePeriodsMessage {
+    Delivered(SnapshotDelivery<ClaudeCcusagePeriods>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for CcusagePeriodsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        CcusagePeriodsMessage::State(message)
+    }
+}
+
+impl CcusagePeriodsRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(ClaudeCcusagePeriods::NAME)
+    }
+
+    pub fn sections(&self, clock: Clock) -> Vec<Section> {
+        self.periods
+            .sections_described_by(|periods| claude_ccusage_periods_hover_card(periods, clock))
+    }
+
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, CcusagePeriodsMessage> {
+        status_glyph(
+            Phosphor::CalendarDots(Weight::Regular).into(),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn status_look(&self, clock: Clock) -> StatusLook {
+        StatusLook {
+            severity: self
+                .periods
+                .get()
+                .map_or(Severity::Normal, |reading| periods_severity(reading, clock)),
+            ..StatusLook::default()
+        }
+    }
+
+    pub fn presence(&self) -> Presence {
+        snapshot_presence(&self.periods, |_periods| Presence::Listed)
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+        look: StatusLook,
+    ) -> Element<'node, CcusagePeriodsMessage> {
+        NodeValue::from(&self.periods).view(config, |reading| {
+            panel_text(
+                &config.theme.font,
+                format!("{} today", spend_text(&reading.recent.today.usage.cost)),
+            )
+            .style(look.text_style())
+            .into()
+        })
+    }
+}
+
+impl PanelNode for CcusagePeriodsRow {
+    type Message = CcusagePeriodsMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, CcusagePeriodsMessage> {
+        let look = self.status_look(clock);
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config, look))
+                    .value(self.value_view(config, look))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+                .value(self.value_view(config, look))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, look),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: CcusagePeriodsMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<CcusagePeriodsMessage> {
+        match message {
+            CcusagePeriodsMessage::Delivered(delivery) => {
+                self.periods.receive(delivery, clock);
+                let Some(reading) = self.periods.get() else {
+                    return NodeAction::None;
+                };
+                let alert = {
+                    NodeAlert::of_severity(periods_severity(reading, clock))
+                        .with_quota_windows(reading.quotas(clock.utc()))
+                };
+                self.state.raised(alert, &self.name(), config, clock)
+            }
+            CcusagePeriodsMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<CcusagePeriodsMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::of::<ClaudeCcusagePeriods>(
+                    claude_local_logs(config, &self.credentials),
+                    CcusagePeriodsMessage::Delivered,
+                )
+                .subscription()
+            }
+        }
+    }
+}

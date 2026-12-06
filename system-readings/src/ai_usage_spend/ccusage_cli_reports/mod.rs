@@ -1,7 +1,6 @@
 use std::{
     env,
     path::PathBuf,
-    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -21,6 +20,7 @@ use crate::{
     delivery_cadence_drivers::{ChangeWatchFailure, RereadSchedule},
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
+        json_decode_failures::JsonDecodeFailure,
         shell_command_output::{self, program_availability},
     },
 };
@@ -72,12 +72,12 @@ pub enum Error {
     #[error("{0}")]
     Command(#[from] shell_command_output::Error),
     #[error("unexpected output: {0}")]
-    Decode(Arc<serde_json::Error>),
+    Decode(JsonDecodeFailure),
 }
 
 impl From<serde_json::Error> for Error {
-    fn from(error: serde_json::Error) -> Self {
-        Error::Decode(Arc::new(error))
+    fn from(decode_error: serde_json::Error) -> Self {
+        Error::Decode(JsonDecodeFailure::from(decode_error))
     }
 }
 

@@ -3,12 +3,20 @@ use sottomano_system_readings::media_playback_audio::pipewire_audio::{
 };
 use tokio::task::JoinError;
 
-#[derive(Debug, thiserror::Error)]
+use crate::sink_write_errors::WorkerEnding;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum VolumeChangeFailure {
     #[error("the pipewire loop did not answer the volume change")]
     Unanswered,
-    #[error("the volume change task did not finish: {0}")]
-    WorkerStopped(#[from] JoinError),
+    #[error("the volume change task {0}")]
+    WorkerStopped(WorkerEnding),
+}
+
+impl From<JoinError> for VolumeChangeFailure {
+    fn from(join_error: JoinError) -> Self {
+        VolumeChangeFailure::WorkerStopped(WorkerEnding::from(join_error))
+    }
 }
 
 pub fn set_volume(

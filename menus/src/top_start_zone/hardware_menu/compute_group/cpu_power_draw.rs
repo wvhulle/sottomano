@@ -1,0 +1,162 @@
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, Subscription, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+};
+use sottomano_system_readings::{SnapshotDelivery, cpu_memory_compute::cpu_power_draw::CpuPower};
+use sottomano_toml_config::Config;
+use uom::{
+    fmt::DisplayStyle::Abbreviation,
+    si::{f64::Power, power::watt},
+};
+
+use crate::group_indicators::{
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub(super) const CPU_POWER_DRAW_NAME: &str = "CPU power draw";
+
+fn package_draw(power: &CpuPower) -> Option<Power> {
+    power
+        .zones
+        .iter()
+        .filter(|zone| zone.name.starts_with("package"))
+        .map(|zone| zone.draw)
+        .reduce(|total, draw| total + draw)
+}
+
+pub struct CpuPowerDraw {
+    pub power: SubscribedSnapshot<CpuPower>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum CpuPowerDrawMessage {
+    Power(SnapshotDelivery<CpuPower>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for CpuPowerDrawMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        CpuPowerDrawMessage::State(message)
+    }
+}
+
+impl CpuPowerDraw {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(CPU_POWER_DRAW_NAME)
+    }
+
+    pub fn presence(&self) -> Presence {
+        match self.power.get().map(package_draw) {
+            Some(Some(_)) => Presence::Listed,
+            Some(None) | None => Presence::Unlisted,
+        }
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.power.sections_described_by(|power| {
+            vec![Section::new(
+                SectionTitle::captioned(
+                    "CPU power draw per RAPL zone".to_owned(),
+                    "package covers the whole CPU die, core and uncore are parts of it, dram is \
+                     the memory controller and psys the whole platform where the firmware reports \
+                     it."
+                    .to_owned(),
+                ),
+                dictionary_table(
+                    power.zones.iter().map(|zone| {
+                        LabeledValue::new(zone.name.clone(), Quantity::power(zone.draw))
+                    }),
+                ),
+            )]
+        })
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CpuPowerDrawMessage> {
+        IconGlyph::from(Phosphor::Lightning(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, CpuPowerDrawMessage> {
+        NodeValue::from(&self.power).view(config, |power| match package_draw(power) {
+            Some(draw) => panel_text(
+                &config.theme.font,
+                format!("{:.1}", draw.into_format_args(watt, Abbreviation)),
+            )
+            .into(),
+            None => Space::new().into(),
+        })
+    }
+}
+
+impl PanelNode for CpuPowerDraw {
+    type Message = CpuPowerDrawMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, CpuPowerDrawMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: CpuPowerDrawMessage,
+        _config: &Config,
+        clock: Clock,
+    ) -> NodeAction<CpuPowerDrawMessage> {
+        match message {
+            CpuPowerDrawMessage::Power(delivery) => {
+                self.power.receive(delivery, clock);
+                NodeAction::None
+            }
+            CpuPowerDrawMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<CpuPowerDrawMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::of::<CpuPower>((), CpuPowerDrawMessage::Power).subscription()
+            }
+        }
+    }
+}

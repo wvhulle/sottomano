@@ -1,0 +1,265 @@
+use std::{borrow::Cow, time::SystemTime};
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    alignment::Horizontal,
+    widget::{Space, row},
+};
+use sottomano_surfaces::{
+    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_time::LocalizedTimeFormat,
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    system_protocol_clients::journal_follow::unexpired_events,
+    systemd_units_journal::{
+        SystemdUnitScope,
+        journal_oom_kills::{OomKillEntry, OomKiller},
+    },
+};
+use sottomano_toml_config::Config;
+
+use crate::{
+    bottom_end_zone::services_menu::{
+        journal_events_group::{oom_kills_in_scope, scoped_delivery, shown_while_alerting},
+        snapshot_presence,
+    },
+    group_indicators::{
+        indicator_alert::NodeAlert,
+        indicator_drawing::{ReadoutBadge, badged},
+        node_tree::{
+            GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+};
+
+fn oom_kill_entry_table_row(oom_kill_entry: &OomKillEntry) -> TableRecord<2> {
+    let killer = match oom_kill_entry.killer {
+        OomKiller::Kernel => "kernel",
+        OomKiller::Oomd => "systemd-oomd",
+    };
+    TableRecord::with_cells(
+        ValueCell::Time {
+            at: oom_kill_entry.at.into(),
+            format: LocalizedTimeFormat::TimeOfDay,
+        },
+        [oom_kill_entry.unit.name().into(), killer.into()],
+    )
+    .level(oom_kill_entry.severity)
+}
+
+pub(super) const OOM_KILL_LOG_GLYPH: Phosphor = Phosphor::Memory(Weight::Regular);
+
+pub(super) fn live_oom_kills(entries: &[OomKillEntry], now: SystemTime) -> Vec<OomKillEntry> {
+    unexpired_events(entries, now).cloned().collect()
+}
+
+pub(super) fn oom_kill_log_state(entries: &[OomKillEntry]) -> StatusLook {
+    StatusLook {
+        severity: entries
+            .iter()
+            .map(|entry| entry.severity)
+            .max()
+            .unwrap_or_default(),
+        ..StatusLook::default()
+    }
+}
+
+pub(super) fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> Presence {
+    shown_while_alerting(entries.iter().map(|entry| entry.severity))
+}
+
+pub(super) fn oom_kill_log_hover_card(entries: &[OomKillEntry]) -> Vec<Section> {
+    vec![Section::new(
+        SectionTitle::captioned(
+            "OOM kills",
+            "Units whose processes were killed for lack of memory in the last hour.",
+        ),
+        headed_table(
+            [
+                ColumnHeading::titled("Unit").align_x(Horizontal::Left),
+                ColumnHeading::titled("Killed by").align_x(Horizontal::Left),
+            ],
+            entries.iter().map(oom_kill_entry_table_row),
+        ),
+    )]
+}
+
+pub struct OomKillLog {
+    pub unit_scope: SystemdUnitScope,
+    pub entries: SubscribedSnapshot<Vec<OomKillEntry>>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum OomKillLogMessage {
+    Entries(SnapshotDelivery<Vec<OomKillEntry>>),
+    OpenLog(TerminalCommand),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for OomKillLogMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        OomKillLogMessage::State(message)
+    }
+}
+
+impl OomKillLog {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed("OOM kills")
+    }
+
+    pub fn presence(&self, now: SystemTime) -> Presence {
+        snapshot_presence(&self.entries, |entries| {
+            oom_kill_log_panel_visibility(&live_oom_kills(entries, now))
+        })
+    }
+
+    pub fn sections(&self, now: SystemTime) -> Vec<Section> {
+        self.entries
+            .sections_described_by(|entries| oom_kill_log_hover_card(&live_oom_kills(entries, now)))
+    }
+
+    fn status_look(&self, now: SystemTime) -> StatusLook {
+        self.entries
+            .get()
+            .map_or_else(StatusLook::default, |entries| {
+                oom_kill_log_state(&live_oom_kills(entries, now))
+            })
+    }
+
+    fn badge(&self, now: SystemTime) -> ReadoutBadge {
+        let Some(entries) = self.entries.get() else {
+            return ReadoutBadge::Unbadged;
+        };
+        let live = live_oom_kills(entries, now);
+        match live.len() {
+            0 => ReadoutBadge::Unbadged,
+            count => ReadoutBadge::Counted(count),
+        }
+    }
+
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, OomKillLogMessage> {
+        status_glyph(
+            OOM_KILL_LOG_GLYPH.into(),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, OomKillLogMessage> {
+        NodeValue::from(&self.entries).view(config, |_entries| Space::new().into())
+    }
+}
+
+impl PanelNode for OomKillLog {
+    type Message = OomKillLogMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, OomKillLogMessage> {
+        let look = self.status_look(clock.wall);
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config, look))
+                        .value(self.value_view(config))
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(badged(
+                config,
+                row![self.icon_view(config, look), self.value_view(config)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into(),
+                self.badge(clock.wall),
+                look,
+            ))
+            .pressed_by(self.gestures(config, place))
+            .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        config: &'node Config,
+        _place: NodePlace,
+    ) -> NodeGestures<'node, OomKillLogMessage> {
+        let journal_args = Some(OomKillEntry::follow_log_args());
+        NodeGestures(
+            journal_args
+                .into_iter()
+                .map(|journalctl_args| NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: Cow::Borrowed(TerminalCommand::JOURNAL_PRESS_HINT),
+                    response: GestureResponse::Sends(OomKillLogMessage::OpenLog(
+                        TerminalCommand::journal(config, journalctl_args),
+                    )),
+                })
+                .collect(),
+        )
+    }
+
+    fn update(
+        &mut self,
+        message: OomKillLogMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<OomKillLogMessage> {
+        match message {
+            OomKillLogMessage::Entries(delivery) => {
+                self.entries.receive(
+                    scoped_delivery(&delivery, self.unit_scope, |entries, unit_scope| {
+                        oom_kills_in_scope(entries, unit_scope)
+                    }),
+                    clock,
+                );
+                let Some(entries) = self.entries.get() else {
+                    return NodeAction::None;
+                };
+                let now = clock.wall;
+                let alert = NodeAlert::from(oom_kill_log_state(&live_oom_kills(entries, now)));
+                self.state.raised(alert, &self.name(), config, clock)
+            }
+            OomKillLogMessage::OpenLog(terminal) => terminal.open().into(),
+            OomKillLogMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<OomKillLogMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::of::<Vec<OomKillEntry>>((), OomKillLogMessage::Entries).subscription()
+            }
+        }
+    }
+}

@@ -1,26 +1,32 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
-use sottomano_menus::panel_menus::virtualization_menu::docker_engines_group::{
-    DockerEnginesGroup, DockerEnginesMessage,
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        virtualization_menu::{
+            docker_engines_group::DockerEnginesMessage, menu_routing::VirtualizationMenuMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-    docker_container_engine::{DockerEngineReadout, DockerEngineSocket},
-    podman_container_engine::{
-        libpod_running_containers::{
-            ContainerCiIdentity, EngineContainers, EngineListing, RunningContainer,
-            StoppedContainer,
-        },
-        systemd_service_engine_discovery::EngineOwner,
+    docker_container_engine::DockerEngineReadout,
+    podman_container_engine::libpod_running_containers::{
+        ContainerCiIdentity, EngineContainers, EngineListing, RunningContainer, StoppedContainer,
     },
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{f64::Ratio, ratio::percent};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const ROOTFUL_DOCKER_SOCKET: &str = "/run/docker.sock";
 pub const HOVERED_CONTAINER_ID: &str = "postgres";
@@ -46,7 +52,7 @@ fn service_container(
 }
 
 fn delivered(socket_path: &str, listing: EngineListing) -> DockerEnginesMessage {
-    DockerEnginesMessage::Engine(
+    DockerEnginesMessage::Readout(
         PathBuf::from(socket_path),
         SnapshotDelivery::fixture_delivered(
             Ok(DockerEngineReadout {
@@ -57,17 +63,8 @@ fn delivered(socket_path: &str, listing: EngineListing) -> DockerEnginesMessage 
     )
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = DockerEnginesGroup::watching(vec![
-        DockerEngineSocket {
-            owner: EngineOwner::Root,
-            socket_path: PathBuf::from(ROOTFUL_DOCKER_SOCKET),
-        },
-        DockerEngineSocket {
-            owner: EngineOwner::YourUser,
-            socket_path: PathBuf::from(ROOTLESS_DOCKER_SOCKET),
-        },
-    ]);
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
     let readouts = [
         delivered(
             ROOTFUL_DOCKER_SOCKET,
@@ -109,8 +106,21 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
             },
         ),
     ];
-    for message in readouts {
-        let _ = group.update(message, clock);
+    MenuSeed {
+        topic: GroupMenuTopic::Virtualization,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::DockerEngines],
+        messages: readouts
+            .into_iter()
+            .map(|message| {
+                PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+                    VirtualizationMenuMessage::DockerEngines(message),
+                ))
+            })
+            .collect(),
     }
-    ShowcasedGroup::DockerEngines(Box::new(group))
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

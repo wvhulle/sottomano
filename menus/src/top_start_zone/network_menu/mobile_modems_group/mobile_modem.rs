@@ -1,0 +1,405 @@
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element,
+    widget::{Row, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::network_connectivity::{
+    modem_manager_mobile::Mobile, network_manager_proxies::RadioPower,
+};
+use sottomano_toml_config::Config;
+
+use super::{
+    all_radios::{ALL_MOBILE_RADIOS_NAME, AllMobileRadios, AllMobileRadiosMessage},
+    modem_address::ModemAddress,
+    modem_connection::{ModemConnection, ModemConnectionMessage},
+    modem_data::{MOBILE_DATA_NAME, ModemData},
+    modem_signal::{MODEM_SIGNAL_NAME, ModemSignal},
+};
+use crate::{
+    group_indicators::node_tree::{
+        GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, Presence,
+    },
+    top_start_zone::network_menu::{
+        discovery_freshness::DiscoveryFreshness, interface_address_sections::AddressFamily,
+    },
+};
+
+pub struct MobileModemReadings {
+    pub modem: Mobile,
+    pub any_radio_power: RadioPower,
+    pub freshness: DiscoveryFreshness,
+}
+
+#[derive(Clone, Copy)]
+pub struct ModemRowInput<'input> {
+    pub readings: &'input MobileModemReadings,
+    pub place: NodePlace,
+}
+
+pub struct MobileModemGroup {
+    pub name: NodeName,
+    pub readings: MobileModemReadings,
+    pub signal: ModemSignal,
+    pub connection: ModemConnection,
+    pub ipv4_address: ModemAddress,
+    pub ipv6_address: ModemAddress,
+    pub data: ModemData,
+    pub all_radios: AllMobileRadios,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum MobileModemMessage {
+    Signal(NodeStateMessage),
+    Connection(ModemConnectionMessage),
+    Ipv4Address(NodeStateMessage),
+    Ipv6Address(NodeStateMessage),
+    Data(NodeStateMessage),
+    AllRadios(AllMobileRadiosMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for MobileModemMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        MobileModemMessage::State(message)
+    }
+}
+
+impl MobileModemGroup {
+    #[must_use]
+    pub fn new(
+        name: NodeName,
+        modem: Mobile,
+        any_radio_power: RadioPower,
+        freshness: DiscoveryFreshness,
+    ) -> Self {
+        let state = GroupState::from(IndicatorGroupIdentity::durable(
+            IndicatorGroupFamily::MobileModems,
+            modem.modem_path.clone(),
+        ));
+        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        Self {
+            name,
+            readings: MobileModemReadings {
+                modem,
+                any_radio_power,
+                freshness,
+            },
+            signal: ModemSignal {
+                state: row_state(MODEM_SIGNAL_NAME),
+            },
+            connection: ModemConnection {
+                state: row_state(ModemConnection::NAME),
+            },
+            ipv4_address: ModemAddress {
+                family: AddressFamily::Ipv4,
+                state: row_state(AddressFamily::Ipv4.title()),
+            },
+            ipv6_address: ModemAddress {
+                family: AddressFamily::Ipv6,
+                state: row_state(AddressFamily::Ipv6.title()),
+            },
+            data: ModemData {
+                state: row_state(MOBILE_DATA_NAME),
+            },
+            all_radios: AllMobileRadios {
+                state: row_state(ALL_MOBILE_RADIOS_NAME),
+            },
+            state,
+        }
+    }
+
+    fn row_input(&self, place: NodePlace) -> ModemRowInput<'_> {
+        ModemRowInput {
+            readings: &self.readings,
+            place,
+        }
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, MobileModemMessage> {
+        IconGlyph::from(Phosphor::SimCard(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn headline_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, MobileModemMessage> {
+        self.signal
+            .view(config, clock, self.row_input(place))
+            .map(MobileModemMessage::Signal)
+    }
+
+    fn placed_rows<'node, Placed>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+        shown: impl Fn(&IndicatorState) -> bool,
+        placed: impl Fn(&IndicatorState, Element<'node, MobileModemMessage>) -> Placed,
+    ) -> Vec<Placed> {
+        let readings = &self.readings;
+        let input = self.row_input(place);
+        let signal_row = (shown(&self.signal.state)).then(|| {
+            placed(
+                &self.signal.state,
+                self.signal
+                    .view(config, clock, input)
+                    .map(MobileModemMessage::Signal),
+            )
+        });
+        let connection_row = (self.connection.presence(readings) == Presence::Listed
+            && shown(&self.connection.state))
+        .then(|| {
+            placed(
+                &self.connection.state,
+                self.connection
+                    .view(config, clock, input)
+                    .map(MobileModemMessage::Connection),
+            )
+        });
+        let address_rows = [&self.ipv4_address, &self.ipv6_address]
+            .into_iter()
+            .filter(|address| {
+                address.presence(readings) == Presence::Listed && shown(&address.state)
+            })
+            .map(|address| match address.family {
+                AddressFamily::Ipv4 => placed(
+                    &address.state,
+                    address
+                        .view(config, clock, input)
+                        .map(MobileModemMessage::Ipv4Address),
+                ),
+                AddressFamily::Ipv6 => placed(
+                    &address.state,
+                    address
+                        .view(config, clock, input)
+                        .map(MobileModemMessage::Ipv6Address),
+                ),
+            });
+        let data_row = (self.data.presence(readings) == Presence::Listed
+            && shown(&self.data.state))
+        .then(|| {
+            placed(
+                &self.data.state,
+                self.data
+                    .view(config, clock, input)
+                    .map(MobileModemMessage::Data),
+            )
+        });
+        let all_radios_row = (shown(&self.all_radios.state)).then(|| {
+            placed(
+                &self.all_radios.state,
+                self.all_radios
+                    .view(config, clock, input)
+                    .map(MobileModemMessage::AllRadios),
+            )
+        });
+        signal_row
+            .into_iter()
+            .chain(connection_row)
+            .chain(address_rows)
+            .chain(data_row)
+            .chain(all_radios_row)
+            .collect()
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, MobileModemMessage>> {
+        self.placed_rows(
+            config,
+            clock,
+            NodePlace::MenuRow(layout),
+            |_| true,
+            IndicatorState::menu_item,
+        )
+    }
+
+    pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
+        let readings = &self.readings;
+        let input = self.row_input(NodePlace::PanelItem);
+        match row {
+            name if *name == self.signal.name() => NodeCard::described(
+                self.signal.sections(readings),
+                &self.signal.gestures(config, input),
+            ),
+            name if *name == self.connection.name() => NodeCard::described(
+                self.connection.sections(readings),
+                &self.connection.gestures(config, input),
+            ),
+            name if *name == self.ipv4_address.name() => NodeCard::described(
+                self.ipv4_address.sections(readings),
+                &self.ipv4_address.gestures(config, input),
+            ),
+            name if *name == self.ipv6_address.name() => NodeCard::described(
+                self.ipv6_address.sections(readings),
+                &self.ipv6_address.gestures(config, input),
+            ),
+            name if *name == self.data.name() => NodeCard::described(
+                self.data.sections(readings),
+                &self.data.gestures(config, input),
+            ),
+            name if *name == self.all_radios.name() => NodeCard::described(
+                self.all_radios.sections(readings),
+                &self.all_radios.gestures(config, input),
+            ),
+            _ => NodeCard {
+                sections: Vec::new(),
+                press_actions: Vec::new(),
+            },
+        }
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<MobileModemMessage> {
+        NodeAction::Batch(vec![
+            self.signal
+                .update(message.clone(), config, clock)
+                .map(MobileModemMessage::Signal),
+            self.connection
+                .update(
+                    ModemConnectionMessage::State(message.clone()),
+                    config,
+                    clock,
+                )
+                .map(MobileModemMessage::Connection),
+            self.ipv4_address
+                .update(message.clone(), config, clock)
+                .map(MobileModemMessage::Ipv4Address),
+            self.ipv6_address
+                .update(message.clone(), config, clock)
+                .map(MobileModemMessage::Ipv6Address),
+            self.data
+                .update(message.clone(), config, clock)
+                .map(MobileModemMessage::Data),
+            self.all_radios
+                .update(
+                    AllMobileRadiosMessage::State(message.clone()),
+                    config,
+                    clock,
+                )
+                .map(MobileModemMessage::AllRadios),
+        ])
+    }
+}
+
+impl PanelNode for MobileModemGroup {
+    type Message = MobileModemMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, MobileModemMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name.to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => Row::with_children(
+                (self.state.pin == PinState::Pinned)
+                    .then(|| {
+                        PanelItem::new(
+                            self.signal
+                                .icon_view(config, &self.readings)
+                                .map(MobileModemMessage::Signal),
+                        )
+                        .value(
+                            self.signal
+                                .value_view(config, &self.readings)
+                                .map(MobileModemMessage::Signal),
+                        )
+                        .group_view(&self.state, config)
+                    })
+                    .into_iter()
+                    .chain(self.placed_rows(
+                        config,
+                        clock,
+                        NodePlace::PanelItem,
+                        |state| state.effective_pin() == PinState::Pinned,
+                        |_row_state, element| element,
+                    )),
+            )
+            .align_y(Alignment::Center)
+            .into(),
+            NodePlace::Handle(_) => row![
+                self.icon_view(config),
+                self.headline_view(config, clock, place)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: MobileModemMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<MobileModemMessage> {
+        match message {
+            MobileModemMessage::Signal(message) => self
+                .signal
+                .update(message, config, clock)
+                .map(MobileModemMessage::Signal),
+            MobileModemMessage::Connection(message) => self
+                .connection
+                .update(message, config, clock)
+                .map(MobileModemMessage::Connection),
+            MobileModemMessage::Ipv4Address(message) => self
+                .ipv4_address
+                .update(message, config, clock)
+                .map(MobileModemMessage::Ipv4Address),
+            MobileModemMessage::Ipv6Address(message) => self
+                .ipv6_address
+                .update(message, config, clock)
+                .map(MobileModemMessage::Ipv6Address),
+            MobileModemMessage::Data(message) => self
+                .data
+                .update(message, config, clock)
+                .map(MobileModemMessage::Data),
+            MobileModemMessage::AllRadios(message) => self
+                .all_radios
+                .update(message, config, clock)
+                .map(MobileModemMessage::AllRadios),
+            MobileModemMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            MobileModemMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+}

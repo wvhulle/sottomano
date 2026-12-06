@@ -26,12 +26,12 @@ pub struct SteamLibraryFolder {
     pub installed_apps: Vec<InstalledSteamApp>,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum SteamManifestFailure {
     #[error("Steam manifest {path} unreadable: {read_failure}")]
     Read {
         path: PathBuf,
-        read_failure: io::Error,
+        read_failure: io::ErrorKind,
     },
     #[error("Steam manifest {path}: {syntax_failure}")]
     Syntax {
@@ -48,7 +48,7 @@ pub enum SteamManifestFailure {
 fn keyvalues_file(path: &Path) -> Result<KeyValuesBlock, SteamManifestFailure> {
     let text = fs::read_to_string(path).map_err(|read_failure| SteamManifestFailure::Read {
         path: path.to_owned(),
-        read_failure,
+        read_failure: read_failure.kind(),
     })?;
     parse_keyvalues_document(&text).map_err(|syntax_failure| SteamManifestFailure::Syntax {
         path: path.to_owned(),

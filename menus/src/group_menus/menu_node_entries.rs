@@ -12,6 +12,7 @@ use sottomano_surfaces::{
         crisp_icon_size::crisp_icon_side_px,
         drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
     },
+    menu_handles::node_key::NodeKey,
     shell_theme::{engaged_looks::drawable_looks, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::{
@@ -21,8 +22,6 @@ use sottomano_system_readings::{
     theme_icons::icon_requests::{IconRequest, menu_row_icon_request},
 };
 use sottomano_toml_config::Config;
-
-use crate::group_indicators::panel_node::NodeKey;
 
 fn menu_row_icon<Message: 'static>(
     icon_sources: DrawableIconSources<'_>,

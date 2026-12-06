@@ -56,7 +56,7 @@ fn panel_band_rows(demo: &Demo, start: Clock, config: &Config, canvas: FrameSize
     let band_height =
         ((config.desktop_panels.height + PANEL_SHADOW_REACH_PX) * SCALE_FACTOR).round() as u32;
     let canvas_height = u32::from(canvas.height);
-    let rows = match (demo.scene.group)(start).position() {
+    let rows = match (demo.scene.group)(config, start).position() {
         Position::Top => 0..band_height,
         Position::Bottom => {
             canvas_height

@@ -1,0 +1,184 @@
+pub mod display_menu;
+pub mod gaming_menu;
+pub mod media_menu;
+pub mod session_power_menu;
+use std::collections::HashMap;
+
+use iced::{Element, Subscription, widget::Space};
+use sottomano_compositor_model::compositor_output_facts::OutputInfo;
+use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
+use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
+use sottomano_toml_config::Config;
+use strum::IntoStaticStr;
+
+use crate::{
+    group_indicators::node_tree::{NodeAction, NodePlace, NodeStateMessage, PanelNode},
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
+    panel_menus::{menu_update::ShellRequest, panel_zones::ZoneHandles},
+    top_end_zone::{
+        display_menu::{
+            DisplayMenu,
+            menu_routing::{DisplayMenuInput, DisplayMenuMessage},
+        },
+        gaming_menu::{
+            GamingMenu,
+            menu_routing::{GamingMenuInput, GamingMenuMessage},
+        },
+        media_menu::{MediaMenu, MediaMenuInput, menu_routing::MediaMenuMessage},
+        session_power_menu::{
+            SessionPowerMenu, menu_routing::SessionPowerMenuMessage,
+            session_power_group::PowerMenuPresence,
+        },
+    },
+};
+
+pub struct TopEndZone {
+    pub display: DisplayMenu,
+    pub media: MediaMenu,
+    pub gaming: GamingMenu,
+    pub session_power: SessionPowerMenu,
+}
+
+#[derive(Debug, Clone, IntoStaticStr)]
+pub enum TopEndMessage {
+    Display(DisplayMenuMessage),
+    Media(MediaMenuMessage),
+    Gaming(GamingMenuMessage),
+    SessionPower(SessionPowerMenuMessage),
+    Handle(HoverCardMessage),
+    Shared(NodeStateMessage),
+}
+
+#[derive(Clone, Copy)]
+pub struct TopEndInput<'input> {
+    pub handles: ZoneHandles<'input>,
+    pub outputs: &'input HashMap<String, OutputInfo>,
+    pub desktop_entries: &'input DesktopEntries,
+}
+
+impl PanelNode for TopEndZone {
+    type Message = TopEndMessage;
+    type Input<'input> = TopEndInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: TopEndInput<'node>,
+    ) -> Element<'node, TopEndMessage> {
+        let handles = input.handles;
+        let session_power_pill = match self.session_power.session_power_group.menu_presence() {
+            PowerMenuPresence::Shown => vec![handles.menu_pill(
+                config,
+                GroupMenuTopic::SessionPower,
+                MenuHandleBadge::Unbadged,
+                TopEndMessage::Handle,
+                Space::new().into(),
+            )],
+            PowerMenuPresence::Hidden => Vec::new(),
+        };
+        handles.strip(
+            config,
+            [
+                handles.menu_pill(
+                    config,
+                    GroupMenuTopic::Display,
+                    MenuHandleBadge::Unbadged,
+                    TopEndMessage::Handle,
+                    self.display
+                        .view(
+                            config,
+                            clock,
+                            DisplayMenuInput {
+                                place: NodePlace::PanelItem,
+                                outputs: input.outputs,
+                            },
+                        )
+                        .map(TopEndMessage::Display),
+                ),
+                handles.menu_pill(
+                    config,
+                    GroupMenuTopic::Media,
+                    MenuHandleBadge::Unbadged,
+                    TopEndMessage::Handle,
+                    self.media
+                        .view(
+                            config,
+                            clock,
+                            MediaMenuInput {
+                                place: NodePlace::PanelItem,
+                                desktop_entries: input.desktop_entries,
+                            },
+                        )
+                        .map(TopEndMessage::Media),
+                ),
+                handles.menu_pill(
+                    config,
+                    GroupMenuTopic::Gaming,
+                    self.gaming.handle_badge(handles.assets.icon_catalog),
+                    TopEndMessage::Handle,
+                    self.gaming
+                        .view(
+                            config,
+                            clock,
+                            GamingMenuInput {
+                                icon_catalog: handles.assets.icon_catalog,
+                                place: NodePlace::PanelItem,
+                            },
+                        )
+                        .map(TopEndMessage::Gaming),
+                ),
+            ]
+            .into_iter()
+            .chain(session_power_pill),
+        )
+    }
+
+    fn update(
+        &mut self,
+        message: TopEndMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<TopEndMessage> {
+        match message {
+            TopEndMessage::Display(message) => self
+                .display
+                .update(message, config, clock)
+                .map(TopEndMessage::Display),
+            TopEndMessage::Media(message) => self
+                .media
+                .update(message, config, clock)
+                .map(TopEndMessage::Media),
+            TopEndMessage::Gaming(message) => self
+                .gaming
+                .update(message, config, clock)
+                .map(TopEndMessage::Gaming),
+            TopEndMessage::SessionPower(message) => self
+                .session_power
+                .update(message)
+                .map(TopEndMessage::SessionPower),
+            TopEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
+            TopEndMessage::Shared(shared) => NodeAction::Batch(vec![
+                self.display
+                    .update(DisplayMenuMessage::Shared(shared.clone()), config, clock)
+                    .map(TopEndMessage::Display),
+                self.media
+                    .update(MediaMenuMessage::Shared(shared.clone()), config, clock)
+                    .map(TopEndMessage::Media),
+                self.gaming
+                    .update(GamingMenuMessage::Shared(shared.clone()), config, clock)
+                    .map(TopEndMessage::Gaming),
+            ]),
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<TopEndMessage> {
+        Subscription::batch([
+            self.display
+                .subscription(config)
+                .map(TopEndMessage::Display),
+            self.media.subscription(config).map(TopEndMessage::Media),
+            self.gaming.subscription(config).map(TopEndMessage::Gaming),
+        ])
+    }
+}

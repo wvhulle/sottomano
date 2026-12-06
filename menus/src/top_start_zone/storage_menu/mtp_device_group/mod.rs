@@ -1,0 +1,279 @@
+use std::{collections::BTreeMap, iter::once};
+
+use corredo::popovers::MenuRowLayout;
+use iced::{
+    Element, Subscription,
+    widget::{Column, Row, Space},
+};
+use maud::html;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::phosphor::{Phosphor, Weight},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    notification_toasts::membership_changes::{MemberBaseline, membership_changes},
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    desktop_notifications::spec_categories::NotificationCategory,
+    portable_media_devices::{PortableMediaDevice, PortableMediaDevices},
+};
+use sottomano_toml_config::Config;
+
+use self::portable_device_card::{PortableDeviceCard, PortableDeviceMessage};
+use crate::group_indicators::{
+    group_notices::ShellNotice,
+    indicator_group_interaction::IndicatorGroupInteraction,
+    node_tree::{
+        CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage, PanelNode,
+        RestoredStates,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+mod device_storage;
+mod portable_device_card;
+
+fn device_group_identity(device: &PortableMediaDevice) -> IndicatorGroupIdentity {
+    IndicatorGroupIdentity::durable(
+        IndicatorGroupFamily::PortableDevice,
+        device.instance_key.clone(),
+    )
+}
+
+fn device_notice(
+    device: &PortableMediaDevice,
+    summary_text: &'static str,
+    category: NotificationCategory,
+) -> ShellNotice {
+    ShellNotice::new(
+        IndicatorGroupFamily::PortableDevice,
+        Phosphor::DeviceTablet(Weight::Regular).into(),
+        summary_text,
+        category,
+        IndicatorGroupInteraction::expand_group(device_group_identity(device)),
+    )
+    .with_body(html! { (device.name) })
+}
+
+fn instance_action(
+    instance_key: &str,
+    action: NodeAction<PortableDeviceMessage>,
+) -> NodeAction<MtpDeviceMessage> {
+    let instance_key = instance_key.to_owned();
+    action.map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
+}
+
+pub struct MtpDeviceGroup {
+    pub portable_devices: SubscribedSnapshot<PortableMediaDevices>,
+    pub cards: BTreeMap<String, PortableDeviceCard>,
+    pub stored: RestoredStates,
+}
+
+#[derive(Debug, Clone)]
+pub enum MtpDeviceMessage {
+    Discovered(SnapshotDelivery<PortableMediaDevices>),
+    Instance(String, PortableDeviceMessage),
+    Shared(NodeStateMessage),
+}
+
+impl MtpDeviceGroup {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            portable_devices: SubscribedSnapshot::default(),
+            cards: BTreeMap::new(),
+            stored: RestoredStates::Unrestored,
+        }
+    }
+
+    fn reconcile_cards(&mut self, config: &Config, clock: Clock) -> NodeAction<MtpDeviceMessage> {
+        let Some(portable_devices) = self.portable_devices.get() else {
+            return NodeAction::None;
+        };
+        self.cards.retain(|instance_key, _card| {
+            portable_devices
+                .devices
+                .iter()
+                .any(|device| device.instance_key == *instance_key)
+        });
+        let fresh_keys: Vec<String> = portable_devices
+            .devices
+            .iter()
+            .filter(|device| !self.cards.contains_key(&device.instance_key))
+            .map(|device| device.instance_key.clone())
+            .collect();
+        let stored = &self.stored;
+        let cards = &mut self.cards;
+        let reconciled = portable_devices.devices.iter().map(|device| {
+            let card = cards.entry(device.instance_key.clone()).or_insert_with(|| {
+                PortableDeviceCard::new(device.clone(), device_group_identity(device))
+            });
+            let restored = match (stored, fresh_keys.contains(&device.instance_key)) {
+                (RestoredStates::Restored(stored), true) => card.update(
+                    PortableDeviceMessage::State(NodeStateMessage::Restore(stored.clone())),
+                    config,
+                    clock,
+                ),
+                (RestoredStates::Restored(_) | RestoredStates::Unrestored, _) => NodeAction::None,
+            };
+            card.reconcile_rows(device.clone());
+            instance_action(&device.instance_key, restored)
+        });
+        NodeAction::Batch(reconciled.collect())
+    }
+
+    fn membership_notices(
+        &self,
+        baseline: &MemberBaseline<PortableMediaDevice>,
+        config: &Config,
+    ) -> Vec<ShellNotice> {
+        let Some(portable_devices) = self.portable_devices.get() else {
+            return Vec::new();
+        };
+        let sounds = &config.panel_menus.storage.mtp_device.sounds;
+        let changes = membership_changes(baseline, &portable_devices.devices, |device| {
+            device.instance_key.clone()
+        });
+        let appeared = changes.appeared.iter().map(|device| {
+            device_notice(
+                device,
+                "Device connected",
+                NotificationCategory::DeviceAdded,
+            )
+            .with_sound(&sounds.appeared)
+        });
+        let disappeared = changes.disappeared.iter().map(|device| {
+            device_notice(
+                device,
+                "Device disconnected",
+                NotificationCategory::DeviceRemoved,
+            )
+            .with_sound(&sounds.disappeared)
+        });
+        appeared.chain(disappeared).collect()
+    }
+
+    pub fn cascade_groups<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<CascadeGroup<'node, MtpDeviceMessage>> {
+        self.cards
+            .values()
+            .map(|card| {
+                let instance_key = card.device.instance_key.clone();
+                CascadeGroup {
+                    identity: card.state.identity.clone(),
+                    header: card.view(config, clock, NodePlace::MenuHeader(layout)),
+                    rows: card.rows_view(config, clock, layout),
+                }
+                .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
+            })
+            .collect()
+    }
+
+    pub fn card(
+        &self,
+        identity: &IndicatorGroupIdentity,
+        row: &NodeName,
+        config: &Config,
+    ) -> NodeCard {
+        match self
+            .cards
+            .values()
+            .find(|card| card.state.identity == *identity)
+        {
+            Some(card) => card.card(row, config),
+            None => NodeCard::default(),
+        }
+    }
+}
+
+impl PanelNode for MtpDeviceGroup {
+    type Message = MtpDeviceMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, MtpDeviceMessage> {
+        let layout = match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => layout,
+            NodePlace::PanelItem => {
+                return Row::with_children(self.cards.values().map(|card| {
+                    let instance_key = card.device.instance_key.clone();
+                    card.view(config, clock, NodePlace::PanelItem)
+                        .map(move |message| {
+                            MtpDeviceMessage::Instance(instance_key.clone(), message)
+                        })
+                }))
+                .into();
+            }
+            NodePlace::Handle(_) => return Space::new().into(),
+        };
+        Column::with_children(self.cards.values().map(|card| {
+            let instance_key = card.device.instance_key.clone();
+            card.view(config, clock, NodePlace::MenuHeader(layout))
+                .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
+        }))
+        .into()
+    }
+
+    fn update(
+        &mut self,
+        message: MtpDeviceMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<MtpDeviceMessage> {
+        match message {
+            MtpDeviceMessage::Discovered(delivery) => {
+                let baseline = match self.portable_devices.get() {
+                    Some(portable_devices) => {
+                        MemberBaseline::Delivered(portable_devices.devices.clone())
+                    }
+                    None => MemberBaseline::Awaiting,
+                };
+                self.portable_devices.receive(delivery, clock);
+                let reconciled = self.reconcile_cards(config, clock);
+                let notices = self.membership_notices(&baseline, config);
+                NodeAction::Batch(
+                    once(reconciled)
+                        .chain(notices.into_iter().map(NodeAction::Notify))
+                        .collect(),
+                )
+            }
+            MtpDeviceMessage::Instance(instance_key, message) => {
+                match self.cards.get_mut(&instance_key) {
+                    Some(card) => {
+                        instance_action(&instance_key, card.update(message, config, clock))
+                    }
+                    None => NodeAction::None,
+                }
+            }
+            MtpDeviceMessage::Shared(shared) => {
+                self.stored.update(&shared);
+                let restore = PortableDeviceMessage::State(shared);
+                NodeAction::Batch(
+                    self.cards
+                        .values_mut()
+                        .map(|card| {
+                            let instance_key = card.device.instance_key.clone();
+                            instance_action(
+                                &instance_key,
+                                card.update(restore.clone(), config, clock),
+                            )
+                        })
+                        .collect(),
+                )
+            }
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<MtpDeviceMessage> {
+        NodeFeed::own_bus::<PortableMediaDevices>(|buses, ()| buses, MtpDeviceMessage::Discovered)
+            .subscription()
+    }
+}

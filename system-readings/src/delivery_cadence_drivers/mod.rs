@@ -19,27 +19,17 @@ use tokio::time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until};
 
 use crate::{SnapshotDelivery, SnapshotSource};
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ChangeWatchFailure {
     #[error("file watch stopped: {0}")]
-    FileWatch(#[from] io::Error),
+    FileWatch(io::ErrorKind),
     #[error("signal subscription stopped: {0}")]
     SignalSubscription(#[from] zbus::Error),
 }
 
-impl PartialEq for ChangeWatchFailure {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::FileWatch(watch_failure), Self::FileWatch(other_failure)) => {
-                watch_failure.kind() == other_failure.kind()
-            }
-            (
-                Self::SignalSubscription(subscription_failure),
-                Self::SignalSubscription(other_failure),
-            ) => subscription_failure == other_failure,
-            (Self::FileWatch(_), Self::SignalSubscription(_))
-            | (Self::SignalSubscription(_), Self::FileWatch(_)) => false,
-        }
+impl From<io::Error> for ChangeWatchFailure {
+    fn from(watch_failure: io::Error) -> Self {
+        Self::FileWatch(watch_failure.kind())
     }
 }
 

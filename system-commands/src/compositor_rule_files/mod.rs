@@ -53,7 +53,7 @@ pub enum SaveStep {
     StartWrite(RulesWrite),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RulesSaveError {
     StylingNotLoaded,
     Rendering(String),

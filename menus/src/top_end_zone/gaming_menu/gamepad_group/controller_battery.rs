@@ -1,0 +1,208 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::{
+    ConnectedGamepad, GamepadPower, GamepadTransport, PhysicalGamepadLink,
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::ControllerRowInput;
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+};
+
+const LOW_BATTERY_PERCENT: u8 = 15;
+
+pub struct ControllerBattery {
+    pub power: GamepadPower,
+}
+
+impl ControllerBattery {
+    pub(super) fn battery_level(&self) -> BatteryLevel {
+        if matches!(self.power, GamepadPower::Discharging(percent) if percent <= LOW_BATTERY_PERCENT)
+        {
+            BatteryLevel::Low
+        } else {
+            BatteryLevel::Comfortable
+        }
+    }
+
+    fn charge_description(&self) -> String {
+        match self.power {
+            GamepadPower::NoBattery => "no battery reported".to_owned(),
+            GamepadPower::Discharging(percent) => format!("{percent}%"),
+            GamepadPower::Charging(percent) => format!("{percent}%, charging"),
+            GamepadPower::Full => "full".to_owned(),
+        }
+    }
+}
+
+impl ControllerBattery {
+    #[must_use]
+    pub fn alert<Message>(&self) -> NodeAlert<Message> {
+        NodeAlert::of_severity(match self.battery_level() {
+            BatteryLevel::Low => Severity::Warning,
+            BatteryLevel::Comfortable => Severity::Normal,
+        })
+    }
+
+    fn glyph(&self) -> Phosphor {
+        match self.power {
+            GamepadPower::Charging(_) => Phosphor::BatteryCharging(Weight::Regular),
+            GamepadPower::Full => Phosphor::BatteryFull(Weight::Regular),
+            GamepadPower::Discharging(percent) if percent <= LOW_BATTERY_PERCENT => {
+                Phosphor::BatteryWarning(Weight::Regular)
+            }
+            GamepadPower::Discharging(percent) if percent <= 50 => {
+                Phosphor::BatteryMedium(Weight::Regular)
+            }
+            GamepadPower::Discharging(_) | GamepadPower::NoBattery => {
+                Phosphor::BatteryHigh(Weight::Regular)
+            }
+        }
+    }
+
+    fn status_look(&self) -> StatusLook {
+        StatusLook::default()
+    }
+
+    fn label(&self) -> Option<String> {
+        match self.power {
+            GamepadPower::Discharging(percent) | GamepadPower::Charging(percent) => {
+                Some(format!("{percent}%"))
+            }
+            GamepadPower::Full => Some("full".to_owned()),
+            GamepadPower::NoBattery => None,
+        }
+    }
+
+    pub fn hover_card(&self) -> Vec<Section> {
+        vec![Section::new(
+            "Charge",
+            dictionary_table([
+                LabeledValue::new("Battery", self.charge_description()).level(
+                    if self.battery_level() == BatteryLevel::Low {
+                        Severity::Warning
+                    } else {
+                        Severity::Normal
+                    },
+                ),
+            ]),
+        )]
+    }
+}
+
+pub(super) const CONTROLLER_BATTERY_NAME: &str = "Controller battery";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BatteryLevel {
+    Low,
+    Comfortable,
+}
+
+impl ControllerBattery {
+    pub(super) fn shown_battery(
+        gamepad: &ConnectedGamepad,
+        link: &PhysicalGamepadLink,
+    ) -> Option<ControllerBattery> {
+        if matches!(link.transport, GamepadTransport::Bluetooth { .. })
+            || gamepad.power == GamepadPower::NoBattery
+        {
+            return None;
+        }
+        Some(ControllerBattery {
+            power: gamepad.power,
+        })
+    }
+}
+
+pub struct ControllerBatteryRow {
+    pub state: IndicatorState,
+}
+
+impl ControllerBatteryRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(CONTROLLER_BATTERY_NAME)
+    }
+
+    pub fn sections(&self, input: ControllerRowInput<'_>) -> Vec<Section> {
+        ControllerBattery::shown_battery(input.gamepad, input.link)
+            .map_or_else(Vec::new, |battery| battery.hover_card())
+    }
+}
+
+impl PanelNode for ControllerBatteryRow {
+    type Message = NodeStateMessage;
+    type Input<'input> = ControllerRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: ControllerRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        let Some(shown) = ControllerBattery::shown_battery(input.gamepad, input.link) else {
+            return Space::new().into();
+        };
+        let glyph = shown.glyph();
+        let look = shown.status_look();
+        let label = shown.label();
+        let icon_size_px = config.theme.font.icon_size_px;
+        let value = move || -> Element<'node, NodeStateMessage> {
+            match label.clone() {
+                Some(label) => panel_text(&config.theme.font, label)
+                    .style(look.text_style())
+                    .into(),
+                None => Space::new().into(),
+            }
+        };
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+                let menu_row = MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |engagement| {
+                            status_glyph(
+                                IconGlyph::from(glyph),
+                                look.engaged_as(engagement),
+                                icon_size_px,
+                            )
+                        })
+                        .value(value())
+                        .toggles(self.state.toggles(config)),
+                );
+                menu_row.view(layout, menu_metrics(config))
+            }
+            NodePlace::PanelItem => {
+                PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
+                    .value(value())
+                    .view(&self.state, config)
+            }
+            NodePlace::Handle(_) => value(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}

@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use corredo::changing_text::{LabelShape, steady_width_text};
 use iced::{
     Alignment, Element,
-    widget::{Row, Space, row, text},
+    widget::{Row, row, text},
 };
 use sottomano_surfaces::{
     glyph_icons::{
@@ -20,7 +20,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::f64::Ratio;
 
-use crate::group_indicators::{gauge::Gauge, panel_node::IconPlace};
+use crate::group_indicators::gauge::Gauge;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum NodeIcon {
@@ -30,28 +30,7 @@ pub enum NodeIcon {
 }
 
 impl NodeIcon {
-    pub fn placed_view<'view, Message: 'view>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-        place: IconPlace,
-    ) -> Element<'view, Message> {
-        let placed_look = match place {
-            IconPlace::PanelItem => look,
-            IconPlace::MenuRow(engagement) | IconPlace::Handle(engagement) => {
-                look.engaged_as(engagement)
-            }
-        };
-        let Some(icon) = self.view(config, placed_look) else {
-            return match place {
-                IconPlace::MenuRow(_) => Space::new().into(),
-                IconPlace::PanelItem | IconPlace::Handle(_) => Row::new().into(),
-            };
-        };
-        icon
-    }
-
-    pub(crate) fn view<'view, Message: 'view>(
+    pub fn view<'view, Message: 'view>(
         &self,
         config: &Config,
         look: StatusLook,
@@ -224,7 +203,7 @@ fn preferred_value<'view, Message: 'view>(
     }
 }
 
-fn label_text<'view, Message: 'view>(
+pub(crate) fn label_text<'view, Message: 'view>(
     config: &Config,
     face: &IndicatorFace,
     label: &ReadoutLabel,
@@ -245,7 +224,7 @@ fn label_text<'view, Message: 'view>(
     )
 }
 
-fn failure_marker<'view, Message: 'view>(
+pub fn failure_marker<'view, Message: 'view>(
     config: &Config,
     look: StatusLook,
 ) -> Element<'view, Message> {
@@ -265,7 +244,7 @@ pub(crate) fn badged<'view, Message: 'view>(
     }
 }
 
-fn superscripted<'view, Message: 'view>(
+pub(crate) fn superscripted<'view, Message: 'view>(
     config: &Config,
     marked: Element<'view, Message>,
     digits: String,

@@ -7,8 +7,11 @@ use sottomano_surfaces::{
         IndicatorKey,
         hover_card_body::hover_card_source_delivery::{AlertLine, AlertWatch, LimitLine},
     },
-    notification_toasts::ongoing_toast::{
-        ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
+    notification_toasts::{
+        ongoing_toast::{
+            ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
+        },
+        toast_requests::ToastRequests,
     },
     shell_theme::status_look::StatusLook,
 };
@@ -17,44 +20,31 @@ use sottomano_system_readings::ai_usage_spend::usage_quota::{
 };
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
-use crate::{
-    group_indicators::{
-        group_events::GroupToastRequests, indicator_group_interaction::IndicatorGroupInteraction,
-    },
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin},
-};
-
-#[derive(Default)]
-pub(crate) struct DeclaredToasts {
-    pub(crate) limit_lines: Vec<LimitLine>,
-    pub(crate) alerts: IndicatorAlerts,
-    pub(crate) action_buttons: Vec<OngoingToastActionButton<IndicatorGroupInteraction>>,
-    pub(crate) ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
+pub struct DeclaredToasts<Message> {
+    pub limit_lines: Vec<LimitLine>,
+    pub alerts: IndicatorAlerts,
+    pub action_buttons: Vec<OngoingToastActionButton<Message>>,
+    pub ongoing_toasts: Vec<OngoingToast<Message>>,
 }
 
-impl DeclaredToasts {
-    pub(crate) fn watch_quota_pace(&mut self, quota_windows: Vec<Quota>) {
-        self.alerts.quota_windows = quota_windows;
-        self.limit_lines.extend([
-            LimitLine {
-                severity: Severity::Warning,
-                condition: format!("{} {FULL_PERCENT:.0} % projected at reset", Crossing::Above),
-            },
-            LimitLine {
-                severity: Severity::Critical,
-                condition: format!(
-                    "{} {CRITICAL_USED_PERCENT:.0} % used while running out",
-                    Crossing::Above
-                ),
-            },
-            LimitLine {
-                severity: Severity::Critical,
-                condition: format!("{} {FULL_PERCENT:.0} % used", Crossing::AtOrAbove),
-            },
-        ]);
+impl<Message> Default for DeclaredToasts<Message> {
+    fn default() -> Self {
+        Self {
+            limit_lines: Vec::new(),
+            alerts: IndicatorAlerts::default(),
+            action_buttons: Vec::new(),
+            ongoing_toasts: Vec::new(),
+        }
     }
+}
 
-    pub(crate) fn alert_lines(
+pub struct ToastMessages<Message> {
+    pub on_body_clicked: Message,
+    pub on_muted: Message,
+}
+
+impl<Message: Clone> DeclaredToasts<Message> {
+    pub fn alert_lines(
         &self,
         name: &str,
         indicator: IndicatorKey,
@@ -75,27 +65,27 @@ impl DeclaredToasts {
         }]
     }
 
-    pub(crate) fn severity(&self, status_look: StatusLook) -> Severity {
+    pub fn severity(&self, status_look: StatusLook) -> Severity {
         once(status_look.severity)
             .chain(self.ongoing_toasts.iter().map(|toast| toast.severity))
             .fold(Severity::Normal, Ord::max)
     }
 
-    pub(crate) fn toast_requests(
+    pub fn toast_requests(
         &self,
         name: Cow<'static, str>,
         status_look: StatusLook,
         indicator: IndicatorKey,
-        on_body_clicked: IndicatorGroupInteraction,
+        messages: ToastMessages<Message>,
         locale: Locale,
         clock: Clock,
-    ) -> GroupToastRequests {
+    ) -> ToastRequests<Message> {
         let state_toast = OngoingToast::indicator_state_alert(
             name.clone(),
             indicator.clone(),
             status_look,
             &self.alerts.state_toast,
-            on_body_clicked.clone(),
+            messages.on_body_clicked.clone(),
             clock,
         )
         .map(|alert| {
@@ -104,61 +94,68 @@ impl DeclaredToasts {
                 .cloned()
                 .fold(alert, OngoingToast::with_action_button)
         });
-        let mute_message = IndicatorGroupInteraction::GroupMenus(GroupMenuMessage::SetWatch {
-            entry: GroupMenuPin::Item(indicator.clone()),
-            watch: AlertWatch::Unwatched,
-        });
         let quota_toast = OngoingToast::quota_pace_alert(
             name,
             indicator.clone(),
             &self.alerts.quota_windows,
-            on_body_clicked.clone(),
+            messages.on_body_clicked.clone(),
             locale,
             clock,
         );
-        GroupToastRequests {
+        ToastRequests {
             ongoing_toasts: state_toast
                 .into_iter()
                 .chain(quota_toast)
                 .chain(self.ongoing_toasts.iter().cloned())
-                .map(|toast| toast.with_muting(mute_message.clone()))
+                .map(|toast| toast.with_muting(messages.on_muted.clone()))
                 .collect(),
             changes: self
                 .alerts
                 .change
-                .toast_request(indicator, on_body_clicked)
+                .toast_request(indicator, messages.on_body_clicked)
                 .into_iter()
                 .collect(),
         }
     }
 }
 
-pub struct IndicatorAlert {
-    pub(crate) name: Cow<'static, str>,
-    pub(crate) status_look: StatusLook,
-    pub(crate) declared: DeclaredToasts,
+pub struct NodeAlert<Message> {
+    pub status_look: StatusLook,
+    pub declared: DeclaredToasts<Message>,
 }
 
-impl IndicatorAlert {
-    #[must_use]
-    pub fn new(name: impl Into<Cow<'static, str>>, status_look: StatusLook) -> Self {
+impl<Message> Default for NodeAlert<Message> {
+    fn default() -> Self {
+        Self::from(StatusLook::default())
+    }
+}
+
+impl<Message> From<StatusLook> for NodeAlert<Message> {
+    fn from(status_look: StatusLook) -> Self {
         Self {
-            name: name.into(),
             status_look,
             declared: DeclaredToasts::default(),
         }
     }
+}
+
+impl<Message> NodeAlert<Message> {
+    #[must_use]
+    pub fn of_severity(severity: Severity) -> Self {
+        Self::from(StatusLook {
+            severity,
+            ..StatusLook::default()
+        })
+    }
 
     #[must_use]
     pub fn crossing<Measure: PartialOrd>(
-        name: impl Into<Cow<'static, str>>,
         crossing: Crossing,
         measured: &Measure,
         limits: &SeverityLimits<Measure>,
         show: impl Fn(&Measure) -> String,
     ) -> Self {
-        Self::of_severity(name, crossing.severity(measured, limits))
-            .limited_by(crossing, limits, show)
+        Self::of_severity(crossing.severity(measured, limits)).limited_by(crossing, limits, show)
     }
 
     #[must_use]
@@ -222,17 +219,6 @@ impl IndicatorAlert {
     }
 
     #[must_use]
-    pub fn of_severity(name: impl Into<Cow<'static, str>>, severity: Severity) -> Self {
-        Self::new(
-            name,
-            StatusLook {
-                severity,
-                ..StatusLook::default()
-            },
-        )
-    }
-
-    #[must_use]
     pub fn with_change_notice(mut self, change: ChangeNotice) -> Self {
         self.declared.alerts.change = change;
         self
@@ -246,36 +232,42 @@ impl IndicatorAlert {
 
     #[must_use]
     pub fn with_quota_windows(mut self, quota_windows: Vec<Quota>) -> Self {
-        self.declared.watch_quota_pace(quota_windows);
+        self.declared.alerts.quota_windows = quota_windows;
+        self.declared.limit_lines.extend([
+            LimitLine {
+                severity: Severity::Warning,
+                condition: format!("{} {FULL_PERCENT:.0} % projected at reset", Crossing::Above),
+            },
+            LimitLine {
+                severity: Severity::Critical,
+                condition: format!(
+                    "{} {CRITICAL_USED_PERCENT:.0} % used while running out",
+                    Crossing::Above
+                ),
+            },
+            LimitLine {
+                severity: Severity::Critical,
+                condition: format!("{} {FULL_PERCENT:.0} % used", Crossing::AtOrAbove),
+            },
+        ]);
         self
     }
 
     #[must_use]
-    pub fn with_action_buttons<Interaction: Into<IndicatorGroupInteraction>>(
+    pub fn with_action_buttons(
         mut self,
-        buttons: impl IntoIterator<Item = OngoingToastActionButton<Interaction>>,
+        buttons: impl IntoIterator<Item = OngoingToastActionButton<Message>>,
     ) -> Self {
-        self.declared.action_buttons = buttons
-            .into_iter()
-            .map(|button| button.map_message(Into::into))
-            .collect();
+        self.declared.action_buttons = buttons.into_iter().collect();
         self
     }
 
     #[must_use]
-    pub fn with_ongoing_toasts<Interaction: Into<IndicatorGroupInteraction>>(
+    pub fn with_ongoing_toasts(
         mut self,
-        ongoing_toasts: impl IntoIterator<Item = OngoingToast<Interaction>>,
+        ongoing_toasts: impl IntoIterator<Item = OngoingToast<Message>>,
     ) -> Self {
-        self.declared.ongoing_toasts = ongoing_toasts
-            .into_iter()
-            .map(|ongoing_toast| ongoing_toast.map_messages(Into::into))
-            .collect();
+        self.declared.ongoing_toasts = ongoing_toasts.into_iter().collect();
         self
-    }
-
-    #[must_use]
-    pub fn severity(&self) -> Severity {
-        self.declared.severity(self.status_look)
     }
 }

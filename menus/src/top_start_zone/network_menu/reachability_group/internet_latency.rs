@@ -1,0 +1,166 @@
+use std::time::Duration;
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, Subscription, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::hover_card_body::{Section, SectionTitle},
+    indicator_group_identity::NodeName,
+    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource, network_connectivity::icmp_internet_latency::InternetLatency,
+};
+use sottomano_toml_config::Config;
+use uom::si::{f64::Ratio, ratio::ratio};
+
+use crate::{
+    group_indicators::{
+        gauge::Gauge,
+        indicator_alert::NodeAlert,
+        node_tree::{
+            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    top_start_zone::network_menu::echo_probe_window_rows::{
+        probe_window_section, probe_window_severity,
+    },
+};
+
+const SCALE_START: Duration = Duration::from_millis(5);
+const SCALE_END: Duration = Duration::from_millis(500);
+
+fn fraction_of_scale(round_trip: Duration) -> f64 {
+    let log_width_of_scale = (SCALE_END.as_secs_f64() / SCALE_START.as_secs_f64()).ln();
+    let log_position = (round_trip.max(SCALE_START).as_secs_f64() / SCALE_START.as_secs_f64()).ln();
+    (log_position / log_width_of_scale).clamp(0.0, 1.0)
+}
+
+pub struct InternetRoundTrip {
+    pub latency: SubscribedSnapshot<InternetLatency>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum InternetRoundTripMessage {
+    Latency(SnapshotDelivery<InternetLatency>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for InternetRoundTripMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        InternetRoundTripMessage::State(message)
+    }
+}
+
+impl InternetRoundTrip {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(InternetLatency::NAME)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.latency.sections_described_by(|latency| {
+            vec![probe_window_section(
+                SectionTitle::captioned(
+                    "Ping",
+                    "Echo round trips every five seconds to a host on the internet, through \
+                     whichever connection carries the traffic.",
+                ),
+                &latency.window,
+            )]
+        })
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, InternetRoundTripMessage> {
+        IconGlyph::from(Phosphor::Timer(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, InternetRoundTripMessage> {
+        NodeValue::from(&self.latency).view(config, |latency| {
+            match latency.window.median_round_trip() {
+                Some(round_trip) => Gauge::new(
+                    Ratio::new::<ratio>(fraction_of_scale(round_trip)),
+                    StatusLook {
+                        severity: probe_window_severity(&latency.window),
+                        ..StatusLook::default()
+                    },
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths.fill_gauges,
+                )
+                .into(),
+                None => Space::new().into(),
+            }
+        })
+    }
+}
+
+impl PanelNode for InternetRoundTrip {
+    type Message = InternetRoundTripMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, InternetRoundTripMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: InternetRoundTripMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<InternetRoundTripMessage> {
+        match message {
+            InternetRoundTripMessage::Latency(delivery) => {
+                self.latency.receive(delivery, clock);
+                let Some(latency) = self.latency.get() else {
+                    return NodeAction::None;
+                };
+                let alert = NodeAlert::of_severity(probe_window_severity(&latency.window));
+                self.state.raised(alert, &self.name(), config, clock)
+            }
+            InternetRoundTripMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<InternetRoundTripMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::of::<InternetLatency>(
+                    config.panel_menus.network.reachability.latency_target,
+                    InternetRoundTripMessage::Latency,
+                )
+                .subscription()
+            }
+        }
+    }
+}

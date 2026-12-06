@@ -1,0 +1,210 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, widget::Space};
+use maud::html;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    notification_toasts::ongoing_toast::{SeverityToast, ToastBody},
+    shell_theme::{
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    cpu_memory_compute::temperature_thresholds::celsius_text,
+    disk_storage::{
+        drive_temperature_health::{DriveHealth, DriveTemperature, MissingSensor},
+        filesystem_device_errors::DeviceErrors,
+    },
+};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, Severity, SeverityLimits},
+};
+
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{
+        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const TOLERATED_IO_ERRORS: u64 = 0;
+
+fn drive_health_alert<Message>(health: &DriveHealth) -> NodeAlert<Message> {
+    let io_errors: u64 = health.errors.iter().map(DeviceErrors::total).sum();
+    let error_level = if Crossing::Above.past(&io_errors, &TOLERATED_IO_ERRORS) {
+        Severity::Critical
+    } else {
+        Severity::Normal
+    };
+    let body = match health.temperature.current() {
+        Some(temperature) => ToastBody::from(html! { (celsius_text(temperature)) }),
+        None => ToastBody::Bodiless,
+    };
+    let thresholds = health.temperature_thresholds();
+    let temperature_rule = |alert: NodeAlert<Message>| match health.temperature {
+        DriveTemperature::Reported { .. } => alert
+            .limited_by(
+                Crossing::Above,
+                &SeverityLimits::from(thresholds),
+                |limit| celsius_text(*limit),
+            )
+            .noting_critical(&format!("({})", thresholds.basis.text(thresholds.critical))),
+        DriveTemperature::Unreported(_) => alert,
+    };
+    temperature_rule(NodeAlert::of_severity(
+        health.temperature_level().max(error_level),
+    ))
+    .critical_past(Crossing::Above, &TOLERATED_IO_ERRORS, |errors| {
+        format!("{errors} I/O errors")
+    })
+    .with_state_toast(
+        SeverityToast::new(Severity::Critical, "Drive needs attention").with_body(body),
+    )
+}
+
+fn drive_health_hover_card(health: &DriveHealth) -> Vec<Section> {
+    let temperature_cell = match health.temperature {
+        DriveTemperature::Reported { current, .. } => Quantity::temperature(current).into(),
+        DriveTemperature::Unreported(MissingSensor::DrivetempNotLoaded) => {
+            ValueCell::from("load the drivetemp kernel module")
+        }
+        DriveTemperature::Unreported(MissingSensor::NotExposed) => {
+            ValueCell::from("not reported by the drive")
+        }
+    };
+    let summary = Section::new(
+        "Temperature",
+        dictionary_table([
+            LabeledValue::new("Drive", health.device_name.as_str()),
+            LabeledValue::new("Temperature", temperature_cell),
+        ]),
+    );
+    [summary, Section::from(health)]
+        .into_iter()
+        .chain(health.errors.iter().map(|errors| {
+            Section::new(
+                format!("I/O errors on {}", errors.counted_on),
+                dictionary_table(error_entries(errors)),
+            )
+        }))
+        .collect()
+}
+
+fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
+    if errors.total() == 0 {
+        return vec![LabeledValue::new("Since reset", "none")];
+    }
+    errors
+        .nonzero_counts()
+        .map(|error| LabeledValue::new(error.kind, Quantity::count(error.count)))
+        .chain([LabeledValue::new(
+            "Reset with",
+            errors.reset_command.clone(),
+        )])
+        .collect()
+}
+
+const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
+
+pub struct DriveHealthState {
+    pub health: SubscribedSnapshot<DriveHealth>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum DriveHealthMessage {
+    Health(SnapshotDelivery<DriveHealth>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for DriveHealthMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        DriveHealthMessage::State(message)
+    }
+}
+
+impl DriveHealthState {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(DriveHealth::NAME)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.health.sections_described_by(drive_health_hover_card)
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, DriveHealthMessage> {
+        let look = match self.health.get() {
+            Some(health) => StatusLook {
+                severity: health.temperature_level(),
+                ..StatusLook::default()
+            },
+            None => StatusLook::default(),
+        };
+
+        IconGlyph::from(DRIVE_HEALTH_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
+    }
+
+    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, DriveHealthMessage> {
+        NodeValue::from(&self.health).view(config, |health| match health.temperature.current() {
+            Some(temperature) => panel_text(&config.theme.font, celsius_text(temperature)).into(),
+            None => Space::new().into(),
+        })
+    }
+}
+
+impl PanelNode for DriveHealthState {
+    type Message = DriveHealthMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, DriveHealthMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: DriveHealthMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<DriveHealthMessage> {
+        match message {
+            DriveHealthMessage::Health(delivery) => {
+                self.health.receive(delivery, clock);
+                let Some(health) = self.health.get() else {
+                    return NodeAction::None;
+                };
+                self.state
+                    .raised(drive_health_alert(health), &self.name(), config, clock)
+            }
+            DriveHealthMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

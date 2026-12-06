@@ -1,24 +1,33 @@
-use corredo::popovers::{NestedMenuLayout, NestedMenuPresentation};
+use std::borrow::Cow;
+
+use corredo::{
+    popovers::{
+        MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout, NestedMenuLayout,
+        NestedMenuPresentation,
+    },
+    theming::text_color,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
-    shell_theme::status_look::StatusLook,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::MouseGesture,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        glyph_headline::GlyphHeadline,
-        indicator_drawing::NodeIcon,
-        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
-        toggle_control::{IconToggle, SwitchPresses, ToggleIndicator},
+        node_tree::{CascadeGroup, GestureResponse, NodeGesture, NodeGestures},
+        toggle_control::{IconToggle, SwitchPresses},
     },
     group_menus::{
         group_menu_presentation::EmptyGroupListing,
         group_menu_state::{GroupMenuMessage, NodeStates},
     },
-    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 fn accordion_layout_toggle(presentation: NestedMenuPresentation) -> IconToggle {
@@ -81,90 +90,113 @@ fn empty_groups_toggle(empty_group_listing: EmptyGroupListing) -> IconToggle {
     )
 }
 
-#[derive(Clone, Copy)]
+struct PresentationSwitch {
+    toggle: IconToggle,
+    message: GroupMenuMessage,
+}
+
 pub struct GroupMenuSettingsPanel<'model> {
     pub node_states: &'model NodeStates,
 }
 
-impl<'model> PanelNode<'model> for GroupMenuSettingsPanel<'model> {
-    type Message = PanelMenusMessage;
-    type Interaction = GroupMenuMessage;
-    type Child = ErasedNode<'model>;
-
-    fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::GroupMenuSettings.title())
-    }
-
-    fn icon(&self, _config: &Config) -> NodeIcon {
-        NodeIcon::Glyph(Phosphor::ListDashes(Weight::Regular).into())
-    }
-
-    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
-        let presentation = self.node_states.presentation;
-        let accordion_only_indicator = move || {
-            (presentation.layout == NestedMenuLayout::Accordion).then(|| {
-                ErasedIndicator(ToggleIndicator {
-                    toggle: keep_one_group_open_toggle(presentation),
-                    interaction: GroupMenuMessage::SwitchPresentation(
-                        presentation.with_open_limit_toggled(),
-                    ),
-                    card: Vec::new(),
-                })
-                .into()
+fn toggle_item<'model>(
+    config: &'model Config,
+    layout: MenuRowLayout,
+    switch: PresentationSwitch,
+) -> MenuItem<'model, GroupMenuMessage> {
+    let PresentationSwitch { toggle, message } = switch;
+    let gestures = NodeGestures(vec![NodeGesture {
+        gesture: MouseGesture::LeftClick,
+        does: Cow::Borrowed(toggle.press_does()),
+        response: GestureResponse::Switches {
+            position: toggle.switch_position,
+            message,
+        },
+    }]);
+    let icon = toggle.icon.with_weight(Weight::Regular);
+    let row = MenuRow::new(
+        MenuRowContent::new(toggle.name.to_string())
+            .icon(move |_engagement| {
+                IconGlyph::from(icon).view(config.theme.font.icon_size_px, text_color)
             })
-        };
-        self.node_states
-            .layer
-            .nodes(GroupMenuMessage::Appearance)
-            .into_iter()
-            .chain([
-                ErasedIndicator(ToggleIndicator {
-                    toggle: accordion_layout_toggle(presentation),
-                    interaction: GroupMenuMessage::SwitchPresentation(
-                        presentation.with_layout_toggled(),
-                    ),
-                    card: Vec::new(),
-                })
-                .into(),
-                ErasedIndicator(ToggleIndicator {
-                    toggle: click_to_open_menus_toggle(presentation),
-                    interaction: GroupMenuMessage::SwitchPresentation(
-                        presentation.with_open_trigger_toggled(),
-                    ),
-                    card: Vec::new(),
-                })
-                .into(),
-                ErasedIndicator(ToggleIndicator {
-                    toggle: submenu_connector_toggle(presentation),
-                    interaction: GroupMenuMessage::SwitchPresentation(
-                        presentation.with_submenu_connector_toggled(),
-                    ),
-                    card: Vec::new(),
-                })
-                .into(),
-                ErasedIndicator(ToggleIndicator {
-                    toggle: empty_groups_toggle(self.node_states.empty_group_listing),
-                    interaction: GroupMenuMessage::ToggleEmptyGroupListing,
-                    card: Vec::new(),
-                })
-                .into(),
-            ])
-            .chain(accordion_only_indicator())
-            .collect()
-    }
+            .value(gestures.power_glyph().view(config)),
+    );
+    MenuItem::new(
+        gestures.menu_row(row).view(layout, menu_metrics(config)),
+        MenuRowEmphasis::Plain,
+    )
 }
 
-impl<'model> IndicatorGroup<'model> for GroupMenuSettingsPanel<'model> {
-    type Headline = ErasedIndicator<GlyphHeadline>;
-
-    fn identity(&self) -> IndicatorGroupIdentity {
-        IndicatorGroupIdentity::sole(IndicatorGroupFamily::GroupMenuSettings)
-    }
-
-    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
-        ErasedIndicator(GlyphHeadline {
-            name: NodeName::fixed(IndicatorGroupFamily::GroupMenuSettings.title()),
-            status: StatusLook::default(),
-        })
+impl<'model> GroupMenuSettingsPanel<'model> {
+    #[must_use]
+    pub fn cascade_group(
+        &self,
+        config: &'model Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> CascadeGroup<'model, GroupMenuMessage> {
+        let node_states = self.node_states;
+        let presentation = node_states.presentation;
+        let accordion_only =
+            (presentation.layout == NestedMenuLayout::Accordion).then(|| PresentationSwitch {
+                toggle: keep_one_group_open_toggle(presentation),
+                message: GroupMenuMessage::SwitchPresentation(
+                    presentation.with_open_limit_toggled(),
+                ),
+            });
+        let title = IndicatorGroupFamily::GroupMenuSettings.title();
+        let header = MenuRow::new(
+            MenuRowContent::new(title.to_string())
+                .icon(move |_engagement| {
+                    IconGlyph::from(Phosphor::ListDashes(Weight::Regular))
+                        .view(config.theme.font.icon_size_px, text_color)
+                })
+                .toggles(
+                    node_states
+                        .settings_state
+                        .toggles(config, MenuRowEmphasis::Plain),
+                ),
+        )
+        .view(layout, menu_metrics(config))
+        .map(GroupMenuMessage::SettingsState);
+        CascadeGroup {
+            identity: IndicatorGroupIdentity::sole(IndicatorGroupFamily::GroupMenuSettings),
+            header,
+            rows: node_states
+                .layer
+                .rows_view(config, clock, layout)
+                .into_iter()
+                .map(|row| row.map(GroupMenuMessage::Appearance))
+                .chain(
+                    [
+                        PresentationSwitch {
+                            toggle: accordion_layout_toggle(presentation),
+                            message: GroupMenuMessage::SwitchPresentation(
+                                presentation.with_layout_toggled(),
+                            ),
+                        },
+                        PresentationSwitch {
+                            toggle: click_to_open_menus_toggle(presentation),
+                            message: GroupMenuMessage::SwitchPresentation(
+                                presentation.with_open_trigger_toggled(),
+                            ),
+                        },
+                        PresentationSwitch {
+                            toggle: submenu_connector_toggle(presentation),
+                            message: GroupMenuMessage::SwitchPresentation(
+                                presentation.with_submenu_connector_toggled(),
+                            ),
+                        },
+                        PresentationSwitch {
+                            toggle: empty_groups_toggle(node_states.empty_group_listing),
+                            message: GroupMenuMessage::ToggleEmptyGroupListing,
+                        },
+                    ]
+                    .into_iter()
+                    .chain(accordion_only)
+                    .map(|switch| toggle_item(config, layout, switch)),
+                )
+                .collect(),
+        }
     }
 }

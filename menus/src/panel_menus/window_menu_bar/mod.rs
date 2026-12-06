@@ -3,6 +3,7 @@ use sottomano_surfaces::shell_theme::{
 };
 pub mod inline_top_menus;
 pub mod menu_bar_switch;
+pub mod menu_bar_switch_group;
 pub mod top_menu_glyphs;
 
 use corredo::popovers::{
@@ -13,8 +14,9 @@ use iced::{
     futures::{Stream, stream},
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
+    background_runtime::{clock::Clock, sqlite_singleton_flag},
     icon_catalog::{drawable_icon_catalog::IconCatalog, pixmap_handles::PixmapHandles},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_commands::{
     desktop_windows_apps::{
@@ -33,7 +35,6 @@ use sottomano_system_readings::{
             focused_menu_bar_updates,
         },
         gtk_menus_menu_bar::{GtkActionGroups, GtkMenuActivation},
-        x11_window_menu_properties::X11MenuLookupError,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     theme_icons::icon_requests::IconRequest,
@@ -41,11 +42,17 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    menu_bar_switch::{WindowMenuBarLayout, WindowMenuBarUse},
+    menu_bar_switch::{
+        MenuBarLayoutMessage, MenuBarUseMessage, WindowMenuBarLayout, WindowMenuBarUse,
+    },
+    menu_bar_switch_group::{MenuBarSwitchInput, WindowMenuBarSwitch, WindowMenuBarSwitchMessage},
     top_menu_glyphs::top_menu_glyph,
 };
 use crate::{
-    group_indicators::{group_events::GroupEvent, panel_node::NodeKey},
+    group_indicators::{
+        group_events::GroupEvent,
+        node_tree::{CascadeGroup, NodeAction, NodePlace, PanelNode},
+    },
     group_menus::{
         group_menu_state::MenuTopicPresence,
         menu_node_entries::{
@@ -55,8 +62,7 @@ use crate::{
 };
 
 pub struct WindowMenuBar {
-    pub window_menu_bar_use: WindowMenuBarUse,
-    pub window_menu_bar_layout: WindowMenuBarLayout,
+    pub switch: WindowMenuBarSwitch,
     registered_menu_bars: Vec<RegisteredMenuBar>,
     focused_window: FocusedWindowIdentity,
     focused_menu_bar: FocusedMenuBar,
@@ -66,8 +72,7 @@ pub struct WindowMenuBar {
 impl Default for WindowMenuBar {
     fn default() -> Self {
         Self {
-            window_menu_bar_use: WindowMenuBarUse::default(),
-            window_menu_bar_layout: WindowMenuBarLayout::default(),
+            switch: WindowMenuBarSwitch::default(),
             registered_menu_bars: Vec::new(),
             focused_window: FocusedWindowIdentity::NoFocusedWindow,
             focused_menu_bar: FocusedMenuBar::NoFocusedWindow,
@@ -78,18 +83,16 @@ impl Default for WindowMenuBar {
 
 #[derive(Debug)]
 pub enum WindowMenuBarMessage {
-    UseLoaded(WindowMenuBarUse),
-    LayoutLoaded(WindowMenuBarLayout),
+    Switch(WindowMenuBarSwitchMessage),
     RegistrationsChanged(Vec<RegisteredMenuBar>),
     MenuBarChanged(FocusedMenuBar),
     SubmenusPrepared,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum WindowMenuBarInteraction {
-    ToggleUse,
-    ToggleLayout,
     ItemPressed(i32),
+    Switch(WindowMenuBarSwitchMessage),
 }
 
 #[derive(Debug, Clone)]
@@ -121,6 +124,7 @@ impl WindowMenuBarRequest {
 pub enum Action {
     None,
     Run(Task<WindowMenuBarMessage>),
+    Switch(NodeAction<WindowMenuBarSwitchMessage>),
     Activate {
         request: WindowMenuBarRequest,
         dismissal: PressDismissal,
@@ -154,18 +158,26 @@ impl WindowMenuBar {
         Task::batch([
             Task::perform(
                 sqlite_singleton_flag::load(WindowMenuBarUse::default()),
-                WindowMenuBarMessage::UseLoaded,
+                |menu_bar_use| {
+                    WindowMenuBarMessage::Switch(WindowMenuBarSwitchMessage::MenuBarUse(
+                        MenuBarUseMessage::Loaded(menu_bar_use),
+                    ))
+                },
             ),
             Task::perform(
                 sqlite_singleton_flag::load(WindowMenuBarLayout::default()),
-                WindowMenuBarMessage::LayoutLoaded,
+                |menu_bar_layout| {
+                    WindowMenuBarMessage::Switch(WindowMenuBarSwitchMessage::MenuBarLayout(
+                        MenuBarLayoutMessage::Loaded(menu_bar_layout),
+                    ))
+                },
             ),
         ])
     }
 
     #[must_use]
     pub fn shows_top_menus(&self) -> bool {
-        self.window_menu_bar_use == WindowMenuBarUse::Enabled
+        self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Enabled
             && matches!(self.focused_menu_bar, FocusedMenuBar::Shown(_))
     }
 
@@ -188,21 +200,12 @@ impl WindowMenuBar {
         }
     }
 
-    fn lookup_failure(&self) -> Option<&X11MenuLookupError> {
-        match (&self.window_menu_bar_use, &self.focused_menu_bar) {
-            (WindowMenuBarUse::Enabled, FocusedMenuBar::LookupFailed(lookup_failure)) => {
-                Some(lookup_failure)
-            }
-            (WindowMenuBarUse::Enabled | WindowMenuBarUse::Disabled, _) => None,
-        }
-    }
-
     pub fn subscription(
         &self,
         buses: &DesktopBuses,
         window_menu_bar_presence: MenuTopicPresence,
     ) -> Subscription<WindowMenuBarMessage> {
-        if self.window_menu_bar_use == WindowMenuBarUse::Disabled {
+        if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
             return Subscription::none();
         }
         let registrar = Subscription::run(appmenu_registrar_server::registrations)
@@ -243,15 +246,20 @@ impl WindowMenuBar {
         ])
     }
 
-    pub fn update(&mut self, message: WindowMenuBarMessage) -> Action {
+    pub fn update(
+        &mut self,
+        message: WindowMenuBarMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> Action {
         match message {
-            WindowMenuBarMessage::UseLoaded(window_menu_bar_use) => {
-                self.window_menu_bar_use = window_menu_bar_use;
-                Action::None
-            }
-            WindowMenuBarMessage::LayoutLoaded(window_menu_bar_layout) => {
-                self.window_menu_bar_layout = window_menu_bar_layout;
-                Action::None
+            WindowMenuBarMessage::Switch(message) => {
+                let switched = self.switch.update(message, config, clock);
+                if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
+                    self.registered_menu_bars.clear();
+                    self.focused_menu_bar = FocusedMenuBar::NotExported;
+                }
+                Action::Switch(switched)
             }
             WindowMenuBarMessage::RegistrationsChanged(registered_menu_bars) => {
                 self.registered_menu_bars = registered_menu_bars;
@@ -265,31 +273,45 @@ impl WindowMenuBar {
         }
     }
 
-    pub fn interact(&mut self, interaction: WindowMenuBarInteraction) -> Action {
+    pub fn interact(
+        &mut self,
+        interaction: WindowMenuBarInteraction,
+        config: &Config,
+        clock: Clock,
+    ) -> Action {
         match interaction {
-            WindowMenuBarInteraction::ToggleUse => {
-                self.window_menu_bar_use = self.window_menu_bar_use.toggled();
-                if self.window_menu_bar_use == WindowMenuBarUse::Disabled {
-                    self.registered_menu_bars.clear();
-                    self.focused_menu_bar = FocusedMenuBar::NotExported;
-                }
-                Action::Run(logged_failure_task(
-                    "singleton flag: save".to_owned(),
-                    sqlite_singleton_flag::save(self.window_menu_bar_use),
-                ))
-            }
-            WindowMenuBarInteraction::ToggleLayout => {
-                self.window_menu_bar_layout = self.window_menu_bar_layout.toggled();
-                Action::Run(logged_failure_task(
-                    "singleton flag: save".to_owned(),
-                    sqlite_singleton_flag::save(self.window_menu_bar_layout),
-                ))
-            }
             WindowMenuBarInteraction::ItemPressed(item_id) => {
                 let dismissal = press_dismissal(self.top_menus(), item_id);
                 self.item_activation(item_id, dismissal)
             }
+            WindowMenuBarInteraction::Switch(message) => {
+                self.update(WindowMenuBarMessage::Switch(message), config, clock)
+            }
         }
+    }
+
+    #[must_use]
+    pub fn switch_cascade_group<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> CascadeGroup<'node, WindowMenuBarInteraction> {
+        CascadeGroup {
+            identity: self.switch.state.identity.clone(),
+            header: self.switch.view(
+                config,
+                clock,
+                MenuBarSwitchInput {
+                    focused_menu_bar: &self.focused_menu_bar,
+                    place: NodePlace::MenuHeader(layout),
+                },
+            ),
+            rows: self
+                .switch
+                .rows_view(config, clock, layout, &self.focused_menu_bar),
+        }
+        .map(WindowMenuBarInteraction::Switch)
     }
 
     fn adopt_menu_bar(&mut self, focused_menu_bar: FocusedMenuBar) {
@@ -343,7 +365,7 @@ impl WindowMenuBar {
         config: &Config,
         icon_catalog: &IconCatalog,
     ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
-        if self.window_menu_bar_use == WindowMenuBarUse::Disabled {
+        if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
             return Vec::new();
         }
         let icon_size_px = config.theme.font.icon_size_px;

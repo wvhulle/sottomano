@@ -1,8 +1,11 @@
 use iced::Task;
 use sottomano_menus::{
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_menu_state::{GroupMenuMessage, PanelPin, PanelPinDuration},
-    panel_menus::settings_menu::appearance_presets_group::AppearancePresetsMessage,
+    group_indicators::{
+        indicator_group_interaction::IndicatorGroupInteraction,
+        node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
+    },
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, PanelPin, PanelPinDuration},
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_surfaces::{
     hover_cards::{HoverTarget, PopupMessage},
@@ -15,7 +18,6 @@ use super::{
 use crate::{
     fixtures::press_replies,
     showcase_message::{ShowcaseInteraction, ShowcaseMessage},
-    showcase_program::GroupMenuPin,
 };
 
 impl ShowcaseState {
@@ -25,21 +27,13 @@ impl ShowcaseState {
                 self.update_group_menus(message)
             }
             ShowcaseInteraction::Group(group_interaction) => {
-                if let IndicatorGroupInteraction::AppearancePresets(
-                    AppearancePresetsMessage::Apply(preset),
-                ) = &group_interaction
-                {
-                    self.appearance = preset.applied_to(self.appearance);
-                    self.theme =
-                        configured_theme(&scheme_palette(&self.config, self.appearance.scheme));
-                }
                 let due = self.clock.instant + PRESS_REPLY_LATENCY;
                 self.pending_press_replies.extend(
                     press_replies(&group_interaction, self.clock)
                         .into_iter()
                         .map(|reply| PendingFixtureReply { due, reply }),
                 );
-                let _interaction_for_another_group =
+                let interaction_task =
                     self.group
                         .interact(group_interaction, &self.config, self.clock);
                 if let Some(scheme) = self.group.color_scheme()
@@ -48,7 +42,7 @@ impl ShowcaseState {
                     self.appearance.scheme = scheme;
                     self.theme = configured_theme(&scheme_palette(&self.config, scheme));
                 }
-                Task::none()
+                interaction_task
             }
             ShowcaseInteraction::Popup(popup_message) => self.update_popup(popup_message),
             ShowcaseInteraction::Notification(message) => self.update_notification(message),
@@ -59,21 +53,22 @@ impl ShowcaseState {
     pub(super) fn update_popup(&mut self, popup_message: PopupMessage) -> Task<ShowcaseMessage> {
         match popup_message {
             PopupMessage::HoverCard(hover_card) => self.update_hover_card(hover_card),
-            PopupMessage::OutputWindows(window_interaction) => {
-                let _interaction_for_another_group = self.group.interact(
-                    IndicatorGroupInteraction::OutputWindows(window_interaction),
-                    &self.config,
-                    self.clock,
-                );
-                Task::none()
-            }
+            PopupMessage::OutputWindows(window_interaction) => self.group.interact(
+                IndicatorGroupInteraction::OutputWindows(window_interaction),
+                &self.config,
+                self.clock,
+            ),
             PopupMessage::ReleaseFromPanel(panel_pin) => self.release_from_panel(panel_pin),
-            PopupMessage::ToggleAlertWatch { indicator, current } => {
-                self.update_group_menus(GroupMenuMessage::SetWatch {
-                    entry: GroupMenuPin::Item(indicator),
-                    watch: current.toggled(),
-                })
-            }
+            PopupMessage::ToggleAlertWatch { indicator, current } => self.group.update(
+                ShowcaseMessage::PanelMenus(PanelMenusMessage::Shared(
+                    NodeStateMessage::Addressed(
+                        NodeTarget::Row(indicator),
+                        NodeStateChange::SetWatch(current.toggled()),
+                    ),
+                )),
+                &self.config,
+                self.clock,
+            ),
             PopupMessage::CopyText(_)
             | PopupMessage::OpenUrl(_)
             | PopupMessage::FocusWindow(_)
@@ -85,13 +80,23 @@ impl ShowcaseState {
         let PanelPin {
             entry, duration, ..
         } = panel_pin;
-        let release = match duration {
-            PanelPinDuration::Permanent => GroupMenuMessage::TogglePin { entry },
-            PanelPinDuration::ForcedByConfig { .. } => return Task::none(),
+        let PanelPinDuration::Permanent = duration else {
+            return Task::none();
+        };
+        let target = match entry {
+            GroupMenuPin::Item(indicator) => NodeTarget::Row(indicator),
+            GroupMenuPin::Group(identity) => NodeTarget::Group(identity),
         };
         self.dismiss_tooltip();
         self.dismiss_menu();
-        self.update_group_menus(release)
+        self.group.update(
+            ShowcaseMessage::PanelMenus(PanelMenusMessage::Shared(NodeStateMessage::Addressed(
+                target,
+                NodeStateChange::TogglePin,
+            ))),
+            &self.config,
+            self.clock,
+        )
     }
 
     pub(super) fn update_group_menus(
@@ -101,7 +106,24 @@ impl ShowcaseState {
         if let GroupMenuMessage::InspectRow { indicator, .. } = &message {
             self.schedule_hover_replies(&HoverTarget::Node(NodeKey::Row(indicator.clone())));
         }
-        let _menu_task = self.group_menus.update(message);
+        let _menu_action = self.group_menus.update(message, &self.config, self.clock);
+        self.group.interact(
+            IndicatorGroupInteraction::PanelMenus(PanelMenusMessage::Shared(
+                NodeStateMessage::Focus(self.group_menus.focus()),
+            )),
+            &self.config,
+            self.clock,
+        )
+    }
+}
+
+impl ShowcaseState {
+    pub(super) fn apply_appearance_preset(
+        &mut self,
+        preset: sottomano_menus::bottom_start_zone::settings_menu::appearance_presets::AppearancePreset,
+    ) -> Task<ShowcaseMessage> {
+        self.appearance = preset.applied_to(self.appearance);
+        self.theme = configured_theme(&scheme_palette(&self.config, self.appearance.scheme));
         Task::none()
     }
 }

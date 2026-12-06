@@ -6,13 +6,11 @@ use sottomano_surfaces::{
         background_work::{own_bus_snapshot_subscription, snapshot_subscription},
         clock::Clock,
     },
-    glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
+    glyph_icons::phosphor::Phosphor,
     hover_cards::{
-        MouseGesture,
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
@@ -24,17 +22,10 @@ use sottomano_system_readings::{
         unit_active_state::{UnitActiveState, UnitActivity, UnitChangeFailure, UnitControl},
     },
 };
-use sottomano_toml_config::Config;
 
-use crate::{
-    group_indicators::{
-        indicator_drawing::NodeIcon,
-        indicator_group_interaction::IndicatorGroupInteraction,
-        panel_node::{Held, Indicator, PanelNode, Press},
-        subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
-        toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
-    },
-    panel_menus::menu_routing::PanelMenusMessage,
+use crate::group_indicators::{
+    subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
+    toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
 
 #[must_use]
@@ -82,7 +73,7 @@ pub struct UnitSwitchIndicator {
 }
 
 impl UnitSwitchIndicator {
-    fn shown_status_look(&self) -> StatusLook {
+    pub(crate) fn shown_status_look(&self) -> StatusLook {
         match self.activity {
             UnitActivity::Running => StatusLook::default(),
             UnitActivity::Starting | UnitActivity::Stopping => StatusLook {
@@ -116,7 +107,7 @@ pub enum RecordedActivity {
     Recorded(UnitActivity),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum UnitSwitchMessage {
     ActiveState(SnapshotDelivery<UnitActiveState>),
     Requested {
@@ -253,93 +244,5 @@ impl UnitSwitch {
         };
         self.active_state
             .hover_card_with(UnitSwitchIndicator::status_sections(sample.activity))
-    }
-}
-
-impl UnitSwitch {
-    #[must_use]
-    pub fn switch_press<'model, Interaction>(
-        &self,
-        pressed: Interaction,
-    ) -> Press<'model, Interaction> {
-        match self.switch_indicator(ServiceReadiness::Serving) {
-            Some(sample) => Press::Switches {
-                position: sample.toggle.switch_position,
-                does: sample.toggle.press_does(),
-                interaction: pressed,
-            },
-            None => Press::Inert,
-        }
-    }
-}
-
-pub struct UnitSwitchNode<'model, Interaction, Describe> {
-    pub switch: &'model UnitSwitch,
-    pub readiness: ServiceReadiness,
-    pub glyph: IconGlyph,
-    pub pressed: Interaction,
-    pub describe: Describe,
-}
-
-impl<'model, Interaction, Describe> PanelNode<'model>
-    for UnitSwitchNode<'model, Interaction, Describe>
-where
-    Interaction: Into<IndicatorGroupInteraction> + Clone + 'model,
-    Describe: Fn() -> Vec<Section> + 'model,
-{
-    type Message = PanelMenusMessage;
-    type Interaction = Interaction;
-    type Child = Section;
-
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.switch.face.name.clone())
-    }
-
-    fn icon(&self, _config: &Config) -> NodeIcon {
-        NodeIcon::Glyph(self.glyph)
-    }
-
-    fn status(&self) -> StatusLook {
-        self.switch
-            .switch_indicator(self.readiness)
-            .map_or_else(StatusLook::default, |sample| sample.shown_status_look())
-    }
-
-    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
-        (self.describe)()
-    }
-}
-
-impl<'model, Interaction, Describe> Indicator<'model>
-    for UnitSwitchNode<'model, Interaction, Describe>
-where
-    Interaction: Into<IndicatorGroupInteraction> + Clone + 'model,
-    Describe: Fn() -> Vec<Section> + 'model,
-{
-    type Reading = UnitActiveState;
-
-    fn reading(&self) -> Held<'model, UnitActiveState> {
-        Held::from(&self.switch.active_state).unlisted_while_absent()
-    }
-
-    fn pressed(
-        &self,
-        _state: &'model UnitActiveState,
-        _config: &'model Config,
-        gesture: MouseGesture,
-    ) -> Press<'model, Interaction> {
-        let Some(sample) = self.switch.switch_indicator(self.readiness) else {
-            return Press::Inert;
-        };
-        match gesture {
-            MouseGesture::LeftClick => Press::Switches {
-                position: sample.toggle.switch_position,
-                does: sample.toggle.press_does(),
-                interaction: self.pressed.clone(),
-            },
-            MouseGesture::MiddleClick | MouseGesture::RightClick | MouseGesture::Scroll => {
-                Press::Inert
-            }
-        }
     }
 }

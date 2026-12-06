@@ -1,0 +1,269 @@
+use std::borrow::Cow;
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::{
+    Alignment, Element,
+    alignment::Horizontal,
+    widget::{Space, row},
+};
+use sottomano_surfaces::{
+    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        hover_card_body::{Section, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_time::LocalizedTimeFormat,
+    notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+    },
+};
+use sottomano_system_readings::host_machine_identity::{
+    fwupd_firmware_upgrades::{FirmwareReleaseDate, FirmwareUpgrade, ReleaseSummary, Urgency},
+    udev_hardware_identity::HardwareText,
+};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, Severity},
+};
+
+use super::UpgradesInput;
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    indicator_drawing::{ReadoutBadge, badged},
+    node_tree::{
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub const LABEL: &str = "Firmware upgrades";
+
+pub(super) fn firmware_upgrades_state(upgrades: &[FirmwareUpgrade]) -> StatusLook {
+    StatusLook {
+        severity: upgrades
+            .iter()
+            .map(FirmwareUpgrade::severity)
+            .max()
+            .unwrap_or_default(),
+        ..StatusLook::default()
+    }
+}
+
+pub(super) fn firmware_upgrades_badge(upgrades: &[FirmwareUpgrade]) -> usize {
+    upgrades.len()
+}
+
+pub(super) fn firmware_upgrades_hover_card(upgrades: &[FirmwareUpgrade]) -> Vec<Section> {
+    vec![Section::new(
+        LABEL,
+        headed_table(
+            [
+                ColumnHeading::titled("Vendor").align_x(Horizontal::Left),
+                ColumnHeading::titled("Installed"),
+                ColumnHeading::titled("Offered"),
+                ColumnHeading::titled("Released"),
+                ColumnHeading::titled("Urgency").align_x(Horizontal::Left),
+                ColumnHeading::titled("Summary").align_x(Horizontal::Left),
+            ],
+            upgrades.iter().map(firmware_upgrade_table_row),
+        ),
+    )]
+}
+
+fn firmware_upgrade_table_row(firmware_upgrade: &FirmwareUpgrade) -> TableRecord<6> {
+    TableRecord::with_cells(
+        firmware_upgrade.device.clone(),
+        [
+            match &firmware_upgrade.vendor {
+                HardwareText::Reported(vendor) => ValueCell::from(vendor.clone()),
+                HardwareText::Unreported => ValueCell::Blank,
+            },
+            firmware_upgrade.current_version.clone().into(),
+            firmware_upgrade.offered_version.clone().into(),
+            match firmware_upgrade.offered_released {
+                FirmwareReleaseDate::Dated(at) => ValueCell::Time {
+                    at,
+                    format: LocalizedTimeFormat::Date,
+                },
+                FirmwareReleaseDate::Undated => ValueCell::Blank,
+            },
+            match firmware_upgrade.urgency {
+                Urgency::Unspecified => ValueCell::Blank,
+                stated_urgency => stated_urgency.title().into(),
+            },
+            match &firmware_upgrade.summary {
+                ReleaseSummary::Summarized(summary) => ValueCell::from(summary.clone()),
+                ReleaseSummary::Unsummarized => ValueCell::Blank,
+            },
+        ],
+    )
+    .level(firmware_upgrade.severity())
+}
+
+pub fn install_command(config: &Config) -> TerminalCommand {
+    TerminalCommand::running(config, ["fwupdmgr", "update"].map(String::from))
+}
+
+pub fn firmware_upgrades_alert(
+    upgrades: &[FirmwareUpgrade],
+    config: &Config,
+) -> NodeAlert<FirmwareUpgradesMessage> {
+    NodeAlert::from(firmware_upgrades_state(upgrades))
+        .limited_by(Crossing::AtOrAbove, &Urgency::LIMITS, |urgency| {
+            format!("{urgency} urgency")
+        })
+        .with_state_toast(SeverityToast::new(
+            Severity::Warning,
+            "Firmware upgrade available",
+        ))
+        .with_action_buttons([OngoingToastActionButton {
+            button_label: "Install".to_owned(),
+            severity: Severity::Good,
+            on_button_pressed: FirmwareUpgradesMessage::Install(install_command(config)),
+        }])
+}
+
+pub struct FirmwareUpgrades {
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum FirmwareUpgradesMessage {
+    Install(TerminalCommand),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for FirmwareUpgradesMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        FirmwareUpgradesMessage::State(message)
+    }
+}
+
+impl FirmwareUpgrades {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(LABEL)
+    }
+
+    pub fn presence(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> Presence {
+        match NodeValue::from(firmware) {
+            NodeValue::Fresh(upgrades) | NodeValue::Stale(upgrades) if upgrades.is_empty() => {
+                Presence::Unlisted
+            }
+            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
+            NodeValue::Missing(cause) => cause.presence,
+        }
+    }
+
+    pub fn sections(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> Vec<Section> {
+        firmware.sections_described_by(|upgrades| firmware_upgrades_hover_card(upgrades))
+    }
+
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, FirmwareUpgradesMessage> {
+        status_glyph(
+            Phosphor::Circuitry(Weight::Regular).into(),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value_view<'node>(
+        &self,
+        config: &'node Config,
+        firmware: &'node SubscribedSnapshot<Vec<FirmwareUpgrade>>,
+    ) -> Element<'node, FirmwareUpgradesMessage> {
+        NodeValue::from(firmware).view(config, |_upgrades| Space::new().into())
+    }
+
+    fn badge(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
+        match firmware
+            .get()
+            .map_or(0, |upgrades| firmware_upgrades_badge(upgrades))
+        {
+            0 => ReadoutBadge::Unbadged,
+            count => ReadoutBadge::Counted(count),
+        }
+    }
+}
+
+impl PanelNode for FirmwareUpgrades {
+    type Message = FirmwareUpgradesMessage;
+    type Input<'input> = UpgradesInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: UpgradesInput<'node>,
+    ) -> Element<'node, FirmwareUpgradesMessage> {
+        let look = input
+            .firmware
+            .get()
+            .map_or_else(StatusLook::default, |upgrades| {
+                firmware_upgrades_state(upgrades)
+            });
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, input)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config, look))
+                        .value(self.value_view(config, input.firmware))
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(badged(
+                config,
+                row![
+                    self.icon_view(config, look),
+                    self.value_view(config, input.firmware)
+                ]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
+                self.badge(input.firmware),
+                look,
+            ))
+            .pressed_by(self.gestures(config, input))
+            .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.firmware),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        config: &'node Config,
+        _input: UpgradesInput<'node>,
+    ) -> NodeGestures<'node, FirmwareUpgradesMessage> {
+        NodeGestures(vec![NodeGesture {
+            gesture: MouseGesture::LeftClick,
+            does: Cow::Borrowed("run fwupdmgr update in a terminal"),
+            response: GestureResponse::Sends(FirmwareUpgradesMessage::Install(install_command(
+                config,
+            ))),
+        }])
+    }
+
+    fn update(
+        &mut self,
+        message: FirmwareUpgradesMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<FirmwareUpgradesMessage> {
+        match message {
+            FirmwareUpgradesMessage::Install(terminal) => terminal.open().into(),
+            FirmwareUpgradesMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

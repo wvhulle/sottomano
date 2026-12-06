@@ -1,0 +1,11 @@
+id: interior-mutability-in-panel-nodes
+language: rust
+severity: error
+message: "`$CELL` lets a shared reference change state behind the model's back."
+note: Panel nodes change state only in update. A view, gestures or input gets shared references and passes changes back as messages, so nothing reachable through them may be mutable.
+files:
+  - menus/src/**/*.rs
+rule:
+  pattern: $CELL
+  kind: type_identifier
+  regex: ^(Cell|RefCell|OnceCell|UnsafeCell|Mutex|RwLock|Atomic[A-Za-z0-9]+)$

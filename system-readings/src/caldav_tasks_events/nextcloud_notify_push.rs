@@ -18,6 +18,7 @@ use tokio_tungstenite::{
 };
 
 use crate::{
+    caldav_tasks_events::nextcloud_socket_failures::WebSocketFailure,
     secret_file_reads::{SecretUnreadable, read_secret},
     system_protocol_clients::{
         http_json_client::{self, HttpJsonClient},
@@ -43,7 +44,7 @@ struct PushSubscription {
     push_live: Arc<AtomicBool>,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum NotifyPushFailure {
     #[error("server offers no notify_push")]
     Unsupported,
@@ -52,7 +53,7 @@ pub enum NotifyPushFailure {
     #[error("capabilities request: {0}")]
     Capabilities(http_json_client::Error),
     #[error("websocket: {0}")]
-    WebSocket(WebSocketError),
+    WebSocket(WebSocketFailure),
     #[error("credentials refused")]
     AuthenticationRefused,
     #[error("no authentication reply")]
@@ -60,8 +61,8 @@ pub enum NotifyPushFailure {
 }
 
 impl From<WebSocketError> for NotifyPushFailure {
-    fn from(error: WebSocketError) -> Self {
-        NotifyPushFailure::WebSocket(error)
+    fn from(socket_error: WebSocketError) -> Self {
+        NotifyPushFailure::WebSocket(WebSocketFailure::from(socket_error))
     }
 }
 

@@ -1,4 +1,4 @@
-use std::{pin::pin, sync::Arc};
+use std::pin::pin;
 
 use futures::{Stream, StreamExt, stream};
 use tokio::select;
@@ -153,15 +153,12 @@ pub enum UnitChangeFailure {
     #[error("the job ended {job_result}")]
     JobEnded { job_result: String },
     #[error("the systemd call failed: {0}")]
-    Bus(Arc<zbus::Error>),
+    Bus(#[from] zbus::Error),
 }
 
 impl UnitControl {
     pub async fn apply(self, change: RunChange) -> Result<(), UnitChangeFailure> {
-        let job_result = self
-            .job_result(change)
-            .await
-            .map_err(|bus_error| UnitChangeFailure::Bus(Arc::new(bus_error)))?;
+        let job_result = self.job_result(change).await?;
         if job_result == JOB_DONE {
             Ok(())
         } else {

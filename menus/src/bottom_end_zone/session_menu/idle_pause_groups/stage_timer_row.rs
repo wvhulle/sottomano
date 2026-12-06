@@ -1,0 +1,125 @@
+use std::{borrow::Cow, rc::Rc};
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::NodeName,
+    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+};
+use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
+use sottomano_toml_config::Config;
+
+use super::{IdleRowInput, pause_blocker_indicators::pause_title};
+use crate::group_indicators::{
+    node_tree::{
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode,
+    },
+    slider_control::{ControlMessage, SliderShownIndicator},
+};
+
+pub struct StageTimerRow {
+    pub stage: IdleAction,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum StageTimerMessage {
+    Control(ControlMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for StageTimerMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        StageTimerMessage::State(message)
+    }
+}
+
+impl StageTimerRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(pause_title(self.stage))
+    }
+}
+
+impl PanelNode for StageTimerRow {
+    type Message = StageTimerMessage;
+    type Input<'input> = IdleRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: IdleRowInput<'node>,
+    ) -> Element<'node, StageTimerMessage> {
+        let control = &input.readings.pause(self.stage).timer.control;
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, input)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |engagement| {
+                            status_glyph(
+                                control.effective_icon(),
+                                control.shown_status_look().engaged_as(engagement),
+                                config.theme.font.icon_size_px,
+                            )
+                        })
+                        .value(control.menu_view(config).map(StageTimerMessage::Control))
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(
+                control
+                    .view(
+                        config,
+                        SliderShownIndicator {
+                            face: control.indicator_face(),
+                            readout: control.indicator_readout(config.calendar.locale),
+                        },
+                    )
+                    .map(StageTimerMessage::Control),
+            )
+            .view(&self.state, config),
+            NodePlace::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        input: IdleRowInput<'node>,
+    ) -> NodeGestures<'node, StageTimerMessage> {
+        let does = input
+            .readings
+            .pause(self.stage)
+            .timer
+            .control
+            .press_actions()
+            .into_iter()
+            .find(|press_action| press_action.gesture == MouseGesture::Scroll)
+            .map_or_else(Cow::default, |press_action| press_action.does);
+        NodeGestures(vec![NodeGesture {
+            gesture: MouseGesture::Scroll,
+            does,
+            response: GestureResponse::Scrolls(Rc::new(|delta| {
+                StageTimerMessage::Control(ControlMessage::Scroll(delta))
+            })),
+        }])
+    }
+
+    fn update(
+        &mut self,
+        message: StageTimerMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<StageTimerMessage> {
+        match message {
+            StageTimerMessage::State(message) => self.state.update(message).into(),
+            StageTimerMessage::Control(_) => NodeAction::None,
+        }
+    }
+}

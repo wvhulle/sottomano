@@ -13,6 +13,7 @@ use sottomano_surfaces::{
     },
     hover_cards::hover_card_body::Section,
     icon_catalog::drawable_icon_catalog::IconCatalog,
+    menu_handles::node_key::NodeKey,
     shell_theme::{
         engaged_looks::{drawable_looks, glyph_looks},
         menu_row_metrics::menu_metrics,
@@ -26,7 +27,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{AppLauncherMenu, AppLauncherMessage, AppLauncherSubmenu, InspectedApp};
-use crate::group_indicators::{group_events::GroupEvent, panel_node::NodeKey};
+use crate::group_indicators::group_events::GroupEvent;
 
 const fn category_glyph(category: AppCategory) -> Phosphor {
     match category {

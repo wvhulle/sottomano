@@ -1,0 +1,252 @@
+use std::{collections::BTreeMap, mem::take};
+
+use iced::{
+    Element,
+    widget::{Column, Row},
+};
+use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_system_readings::{
+    SnapshotSource, network_connectivity::tailscale_exit_nodes::TailscaleExitNodes,
+};
+use sottomano_toml_config::Config;
+
+use super::{
+    TailnetReadings, TailnetRowInput,
+    exit_lan_access::{ExitLanAccess, running_exit_node_choices},
+    exit_node_choice::ExitNodeChoice,
+    exit_nodes_problem::ExitNodesProblem,
+    tailnet_presses::TailnetRowMessage,
+};
+use crate::group_indicators::node_tree::{
+    GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+    PanelNode, PinState, Presence, RestoredStates,
+};
+
+pub struct ExitNodeRows {
+    pub choices: BTreeMap<String, ExitNodeChoice>,
+    pub lan_access: ExitLanAccess,
+    pub problem: ExitNodesProblem,
+    pub restored: RestoredStates,
+}
+
+#[derive(Debug, Clone)]
+pub enum ExitNodeRowsMessage {
+    Choice(String, TailnetRowMessage),
+    LanAccess(TailnetRowMessage),
+    Problem(NodeStateMessage),
+    EveryRow(NodeStateMessage),
+}
+
+fn choice_action(
+    option_name: &str,
+    action: NodeAction<TailnetRowMessage>,
+) -> NodeAction<ExitNodeRowsMessage> {
+    let option_name = option_name.to_owned();
+    action.map(move |message| ExitNodeRowsMessage::Choice(option_name.clone(), message))
+}
+
+impl ExitNodeRows {
+    #[must_use]
+    pub fn new(group_state: &GroupState) -> Self {
+        Self {
+            choices: BTreeMap::new(),
+            lan_access: ExitLanAccess {
+                state: IndicatorState::from(
+                    group_state.row_key(NodeName::fixed(ExitLanAccess::NAME)),
+                ),
+            },
+            problem: ExitNodesProblem {
+                state: IndicatorState::from(
+                    group_state.row_key(NodeName::fixed(TailscaleExitNodes::NAME)),
+                ),
+            },
+            restored: RestoredStates::Unrestored,
+        }
+    }
+
+    pub fn liveness(&self) -> impl Iterator<Item = Liveness> {
+        self.choices
+            .values()
+            .map(|choice| choice.state.liveness())
+            .chain([
+                self.lan_access.state.liveness(),
+                self.problem.state.liveness(),
+            ])
+    }
+
+    pub fn reconcile(&mut self, readings: &TailnetReadings, group_state: &GroupState) {
+        let options = running_exit_node_choices(readings)
+            .map(|exit_node_choices| exit_node_choices.options.as_slice())
+            .unwrap_or_default();
+        let mut previous = take(&mut self.choices);
+        self.choices = options
+            .iter()
+            .map(|option| {
+                let choice = match previous.remove(&option.name) {
+                    Some(mut kept) => {
+                        kept.option = option.clone();
+                        kept
+                    }
+                    None => {
+                        let mut state = IndicatorState::from(
+                            group_state.row_key(ExitNodeChoice::row_name(option)),
+                        );
+                        self.restored.prepare(&mut state, &group_state.setting());
+                        ExitNodeChoice {
+                            state,
+                            option: option.clone(),
+                        }
+                    }
+                };
+                (option.name.clone(), choice)
+            })
+            .collect();
+    }
+
+    pub fn card(&self, config: &Config, row: &NodeName, readings: &TailnetReadings) -> NodeCard {
+        let input = TailnetRowInput {
+            readings,
+            place: NodePlace::PanelItem,
+        };
+        match row {
+            name if *name == self.lan_access.name() => NodeCard::described(
+                self.lan_access.sections(readings),
+                &self.lan_access.gestures(config, input),
+            ),
+            name if *name == self.problem.name() => NodeCard::described(
+                self.problem.sections(readings),
+                &self.problem.gestures(config, input),
+            ),
+            name => self
+                .choices
+                .values()
+                .find(|choice| choice.name() == *name)
+                .map(|choice| {
+                    NodeCard::described(choice.sections(readings), &choice.gestures(config, input))
+                })
+                .unwrap_or_else(|| NodeCard {
+                    sections: Vec::new(),
+                    press_actions: Vec::new(),
+                }),
+        }
+    }
+}
+
+impl ExitNodeRows {
+    pub fn placed_rows<'node, Placed>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: TailnetRowInput<'node>,
+        placed: impl Fn(&IndicatorState, Element<'node, ExitNodeRowsMessage>) -> Placed,
+    ) -> Vec<Placed> {
+        let shown = |state: &IndicatorState| match input.place {
+            NodePlace::PanelItem => state.effective_pin() == PinState::Pinned,
+            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_) => true,
+        };
+        let lan_access_row = (self.lan_access.presence(input.readings) == Presence::Listed
+            && shown(&self.lan_access.state))
+        .then(|| {
+            placed(
+                &self.lan_access.state,
+                self.lan_access
+                    .view(config, clock, input)
+                    .map(ExitNodeRowsMessage::LanAccess),
+            )
+        });
+        let problem_row = (self.problem.presence(input.readings) == Presence::Listed
+            && shown(&self.problem.state))
+        .then(|| {
+            placed(
+                &self.problem.state,
+                self.problem
+                    .view(config, clock, input)
+                    .map(ExitNodeRowsMessage::Problem),
+            )
+        });
+        self.choices
+            .iter()
+            .filter(|(_, choice)| shown(&choice.state))
+            .map(|(option_name, choice)| {
+                placed(
+                    &choice.state,
+                    choice.view(config, clock, input).map(move |message| {
+                        ExitNodeRowsMessage::Choice(option_name.clone(), message)
+                    }),
+                )
+            })
+            .chain(lan_access_row)
+            .chain(problem_row)
+            .collect()
+    }
+}
+
+impl PanelNode for ExitNodeRows {
+    type Message = ExitNodeRowsMessage;
+    type Input<'input> = TailnetRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: TailnetRowInput<'node>,
+    ) -> Element<'node, ExitNodeRowsMessage> {
+        let rows = self.placed_rows(config, clock, input, |_row_state, element| element);
+        match input.place {
+            NodePlace::PanelItem => Row::with_children(rows).into(),
+            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_) => {
+                Column::with_children(rows).into()
+            }
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: ExitNodeRowsMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ExitNodeRowsMessage> {
+        match message {
+            ExitNodeRowsMessage::Choice(option_name, message) => {
+                let Some(choice) = self.choices.get_mut(&option_name) else {
+                    return NodeAction::None;
+                };
+                choice_action(&option_name, choice.update(message, config, clock))
+            }
+            ExitNodeRowsMessage::LanAccess(message) => self
+                .lan_access
+                .update(message, config, clock)
+                .map(ExitNodeRowsMessage::LanAccess),
+            ExitNodeRowsMessage::Problem(message) => self
+                .problem
+                .update(message, config, clock)
+                .map(ExitNodeRowsMessage::Problem),
+            ExitNodeRowsMessage::EveryRow(message) => {
+                self.restored.update(&message);
+                NodeAction::Batch(
+                    self.choices
+                        .iter_mut()
+                        .map(|(option_name, choice)| {
+                            choice_action(
+                                option_name,
+                                choice.update(
+                                    TailnetRowMessage::State(message.clone()),
+                                    config,
+                                    clock,
+                                ),
+                            )
+                        })
+                        .chain([
+                            self.lan_access
+                                .update(TailnetRowMessage::State(message.clone()), config, clock)
+                                .map(ExitNodeRowsMessage::LanAccess),
+                            self.problem
+                                .update(message.clone(), config, clock)
+                                .map(ExitNodeRowsMessage::Problem),
+                        ])
+                        .collect(),
+                )
+            }
+        }
+    }
+}

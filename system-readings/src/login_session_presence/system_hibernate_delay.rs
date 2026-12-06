@@ -30,12 +30,18 @@ pub enum HibernateDelay {
     BatteryEstimated,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum HibernateDelayReadError {
     #[error("{0}")]
     Watch(#[from] ChangeWatchFailure),
     #[error("reading sleep configuration: {0}")]
-    Read(#[from] io::Error),
+    Read(io::ErrorKind),
+}
+
+impl From<io::Error> for HibernateDelayReadError {
+    fn from(read_failure: io::Error) -> Self {
+        Self::Read(read_failure.kind())
+    }
 }
 
 impl SnapshotSource for HibernateDelay {

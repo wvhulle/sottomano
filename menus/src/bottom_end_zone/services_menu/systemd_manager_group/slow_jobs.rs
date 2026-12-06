@@ -1,0 +1,317 @@
+use std::{borrow::Cow, time::Duration};
+
+use chrono::{DateTime, Utc};
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    alignment::Horizontal,
+    widget::{Space, row},
+};
+use sottomano_surfaces::{
+    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::ValueCell,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
+    notification_toasts::{
+        ongoing_toast::{OngoingToast, moment_text},
+        toast_body::definition_list,
+    },
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    system_protocol_clients::dbus_desktop_buses::OnBus,
+    systemd_units_journal::{
+        SystemdUnitScope,
+        slow_running_jobs::{SlowJob, SlowJobs, SlowJobsWatch},
+    },
+};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, Severity},
+};
+
+use super::unit_toast_key;
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    indicator_drawing::{ReadoutBadge, badged},
+    node_tree::{
+        GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct SlowJobsSettings {
+    scope: SystemdUnitScope,
+    slow_after: Duration,
+}
+
+const SLOW_JOBS_GLYPH: Phosphor = Phosphor::HourglassMedium(Weight::Regular);
+
+fn slow_job_table_row(slow_job: &SlowJob) -> TableRecord<2> {
+    TableRecord::with_cells(
+        slow_job.unit.clone(),
+        [
+            slow_job.job_type.clone().into(),
+            ValueCell::Time {
+                at: slow_job.started_at.into(),
+                format: LocalizedTimeFormat::TimeOfDay,
+            },
+        ],
+    )
+    .level(Severity::Warning)
+}
+
+pub(super) fn slow_jobs_alert(
+    jobs: &SlowJobs,
+    config: &Config,
+    clock: Clock,
+) -> NodeAlert<SlowJobsMessage> {
+    let open_log = |args| SlowJobsMessage::OpenLog(TerminalCommand::journal(config, args));
+    let locale = config.calendar.locale;
+    let slow_job_toasts = jobs.jobs.iter().map(|job| {
+        let activity = match job.job_type.as_str() {
+            "start" => Cow::Borrowed("starting"),
+            "stop" => Cow::Borrowed("stopping"),
+            "restart" => Cow::Borrowed("restarting"),
+            "reload" => Cow::Borrowed("reloading"),
+            other => Cow::Owned(format!("running its {other} job")),
+        };
+        let scope_name = match jobs.scope {
+            SystemdUnitScope::UserSession => "user",
+            SystemdUnitScope::SystemWide => "system",
+        };
+        OngoingToast::new(
+            slow_jobs_name(jobs),
+            unit_toast_key(slow_jobs_name(jobs), job.unit.clone()),
+            Severity::Warning,
+            Cow::Owned(format!("{} {activity} slowly", job.unit)),
+            job.started_at,
+            open_log(jobs.scope.follow_units_log_args([job.unit.as_str()])),
+        )
+        .with_body(definition_list([
+            (
+                "Since",
+                moment_text(DateTime::<Utc>::from(job.started_at), clock.utc(), locale),
+            ),
+            ("Scope", scope_name.to_owned()),
+        ]))
+    });
+    NodeAlert::of_severity(Severity::Warning)
+        .warning_past(
+            Crossing::Above,
+            &config.panel_menus.services.systemd_manager.slow_job,
+            |slow_after| format!("{} of running", duration_text(*slow_after, locale)),
+        )
+        .with_ongoing_toasts(slow_job_toasts)
+}
+
+pub(super) fn slow_jobs_name(jobs: &SlowJobs) -> Cow<'static, str> {
+    Cow::Borrowed(match jobs.scope {
+        SystemdUnitScope::UserSession => "Slow user jobs",
+        SystemdUnitScope::SystemWide => "Slow system jobs",
+    })
+}
+
+pub(super) fn slow_jobs_hover_card(jobs: &SlowJobs) -> Vec<Section> {
+    vec![Section::new(
+        SectionTitle::captioned(
+            slow_jobs_name(jobs),
+            "Start or stop jobs still running after slow_job_secs; each also raises a toast.",
+        ),
+        headed_table(
+            [
+                ColumnHeading::titled("Job").align_x(Horizontal::Left),
+                ColumnHeading::titled("Since"),
+            ],
+            jobs.jobs.iter().map(slow_job_table_row),
+        ),
+    )]
+}
+
+pub struct SlowJobsRow {
+    pub scope: SystemdUnitScope,
+    pub jobs: SubscribedSnapshot<SlowJobs>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum SlowJobsMessage {
+    Jobs(SnapshotDelivery<SlowJobs>),
+    OpenLog(TerminalCommand),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for SlowJobsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        SlowJobsMessage::State(message)
+    }
+}
+
+impl SlowJobsRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(match self.scope {
+            SystemdUnitScope::UserSession => "Slow user jobs",
+            SystemdUnitScope::SystemWide => "Slow system jobs",
+        })
+    }
+
+    pub fn presence(&self) -> Presence {
+        match NodeValue::from(&self.jobs) {
+            NodeValue::Fresh(jobs) | NodeValue::Stale(jobs) if jobs.jobs.is_empty() => {
+                Presence::Unlisted
+            }
+            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
+            NodeValue::Missing(cause) => cause.presence,
+        }
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.jobs.sections_described_by(slow_jobs_hover_card)
+    }
+
+    fn badge(&self) -> ReadoutBadge {
+        match self.jobs.get().map_or(0, |jobs| jobs.jobs.len()) {
+            0 => ReadoutBadge::Unbadged,
+            count => ReadoutBadge::Counted(count),
+        }
+    }
+
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, SlowJobsMessage> {
+        status_glyph(SLOW_JOBS_GLYPH.into(), look, config.theme.font.icon_size_px)
+    }
+
+    fn status_look(&self) -> StatusLook {
+        match self.jobs.get() {
+            Some(jobs) if !jobs.jobs.is_empty() => StatusLook {
+                severity: Severity::Warning,
+                ..StatusLook::default()
+            },
+            Some(_) | None => StatusLook::default(),
+        }
+    }
+
+    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, SlowJobsMessage> {
+        NodeValue::from(&self.jobs).view(config, |_jobs| Space::new().into())
+    }
+}
+
+impl PanelNode for SlowJobsRow {
+    type Message = SlowJobsMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, SlowJobsMessage> {
+        let look = self.status_look();
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config, look))
+                        .value(self.value_view(config))
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(badged(
+                config,
+                row![self.icon_view(config, look), self.value_view(config)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into(),
+                self.badge(),
+                look,
+            ))
+            .pressed_by(self.gestures(config, place))
+            .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        config: &'node Config,
+        _place: NodePlace,
+    ) -> NodeGestures<'node, SlowJobsMessage> {
+        NodeGestures(
+            self.jobs
+                .get()
+                .into_iter()
+                .map(|jobs| NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: Cow::Borrowed(TerminalCommand::JOURNAL_PRESS_HINT),
+                    response: GestureResponse::Sends(SlowJobsMessage::OpenLog(
+                        TerminalCommand::journal(config, jobs.follow_log_args()),
+                    )),
+                })
+                .collect(),
+        )
+    }
+
+    fn update(
+        &mut self,
+        message: SlowJobsMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SlowJobsMessage> {
+        match message {
+            SlowJobsMessage::Jobs(delivery) => {
+                self.jobs.receive(delivery, clock);
+                let Some(jobs) = self.jobs.get() else {
+                    return NodeAction::None;
+                };
+                self.state.raised(
+                    slow_jobs_alert(jobs, config, clock),
+                    &self.name(),
+                    config,
+                    clock,
+                )
+            }
+            SlowJobsMessage::OpenLog(command) => command.open().into(),
+            SlowJobsMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<SlowJobsMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::keyed_own_bus::<SlowJobs, SlowJobsSettings>(
+                    SlowJobsSettings {
+                        scope: self.scope,
+                        slow_after: config.panel_menus.services.systemd_manager.slow_job,
+                    },
+                    |buses, settings| SlowJobsWatch {
+                        systemd: OnBus {
+                            buses,
+                            inputs: settings.scope,
+                        },
+                        slow_after: settings.slow_after,
+                    },
+                    |_settings, delivery| SlowJobsMessage::Jobs(delivery),
+                )
+                .subscription()
+            }
+        }
+    }
+}

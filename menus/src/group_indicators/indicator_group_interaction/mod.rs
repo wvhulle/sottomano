@@ -7,16 +7,14 @@ use crate::{
     group_indicators::group_events::IndicatorGroupExpansionMessage,
     group_menus::group_menu_state::GroupMenuMessage,
     panel_menus::{
-        app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusInteraction,
-        settings_menu::appearance_presets_group::AppearancePresetsMessage,
+        app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusMessage,
         window_menu_bar::WindowMenuBarInteraction,
     },
 };
 
 #[derive(Debug, Clone, IntoStaticStr)]
 pub enum IndicatorGroupInteraction {
-    PanelMenus(PanelMenusInteraction),
-    AppearancePresets(AppearancePresetsMessage),
+    PanelMenus(PanelMenusMessage),
     WindowMenuBar(WindowMenuBarInteraction),
     OutputWindows(OutputWindowsInteraction),
     AppLauncher(AppLauncherMessage),
@@ -54,11 +52,5 @@ impl From<AppLauncherMessage> for IndicatorGroupInteraction {
 impl From<GroupMenuMessage> for IndicatorGroupInteraction {
     fn from(interaction: GroupMenuMessage) -> Self {
         IndicatorGroupInteraction::GroupMenus(interaction)
-    }
-}
-
-impl From<AppearancePresetsMessage> for IndicatorGroupInteraction {
-    fn from(interaction: AppearancePresetsMessage) -> Self {
-        IndicatorGroupInteraction::AppearancePresets(interaction)
     }
 }

@@ -3,10 +3,23 @@ use std::time::Duration;
 use chrono::TimeDelta;
 use rust_decimal::Decimal;
 use rusty_money::iso;
-use sottomano_menus::panel_menus::services_menu::claude_usage_group::{
-    ClaudeUsageGroup, ClaudeUsageMessage,
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        services_menu::{
+            claude_usage_group::{
+                ClaudeUsageMessage, ccusage_block::CcusageBlockMessage,
+                ccusage_periods::CcusagePeriodsMessage, usage_windows::UsageWindowsMessage,
+            },
+            menu_routing::ServicesMenuMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     ai_usage_spend::{
@@ -23,43 +36,62 @@ use sottomano_system_readings::{
     },
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
-use sottomano_toml_config::secrets::StoredSecret;
+use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{f64::Ratio, ratio::percent};
 
-use crate::{fixtures::sample, showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};
+use crate::{
+    fixtures::sample,
+    showcase_message::ShowcaseMessage,
+    showcased_group::{MenuSeed, ShowcasedGroup},
+};
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = ClaudeUsageGroup::new(StoredSecret::Absent);
-    [
-        usage_windows_delivered(0, clock),
-        ClaudeUsageMessage::CcusagePeriods(SnapshotDelivery::live_push(Ok(local_log_periods(
-            clock,
-        )))),
-        ClaudeUsageMessage::CcusageBlock(SnapshotDelivery::live_push(Ok(active_billing_block(
-            clock,
-        )))),
-        ClaudeUsageMessage::CcusageModels(SnapshotDelivery::live_push(Ok(
-            subscription_model_ranking(),
-        ))),
-    ]
-    .into_iter()
-    .for_each(|fixture_message| {
-        let _ = group.update(fixture_message, clock);
-    });
-    ShowcasedGroup::ClaudeUsage(Box::new(group))
+fn services_message(message: ClaudeUsageMessage) -> PanelMenusMessage {
+    PanelMenusMessage::BottomEnd(BottomEndMessage::Services(
+        ServicesMenuMessage::ClaudeUsage(message),
+    ))
+}
+
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Services,
+        position: Position::Bottom,
+        families: vec![IndicatorGroupFamily::ClaudeUsage],
+        messages: [
+            usage_windows_delivered(0, clock),
+            ClaudeUsageMessage::CcusagePeriods(CcusagePeriodsMessage::Delivered(
+                SnapshotDelivery::live_push(Ok(local_log_periods(clock))),
+            )),
+            ClaudeUsageMessage::CcusageBlock(CcusageBlockMessage::Delivered(
+                SnapshotDelivery::live_push(Ok(active_billing_block(clock))),
+            )),
+            ClaudeUsageMessage::Models(SnapshotDelivery::live_push(Ok(
+                subscription_model_ranking(),
+            ))),
+        ]
+        .into_iter()
+        .map(services_message)
+        .collect(),
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
     let tick = sample(clock);
-    vec![ShowcaseMessage::ClaudeUsage(usage_windows_delivered(
-        tick, clock,
+    vec![ShowcaseMessage::PanelMenus(services_message(
+        usage_windows_delivered(tick, clock),
     ))]
 }
 
 fn usage_windows_delivered(tick: u32, clock: Clock) -> ClaudeUsageMessage {
-    ClaudeUsageMessage::UsageWindows(Box::new(SnapshotDelivery::fixture_delivered(
-        Ok(usage_windows(tick, clock)),
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_mins(1))),
+    ClaudeUsageMessage::UsageWindows(UsageWindowsMessage::Windows(Box::new(
+        SnapshotDelivery::fixture_delivered(
+            Ok(usage_windows(tick, clock)),
+            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_mins(1))),
+        ),
     )))
 }
 

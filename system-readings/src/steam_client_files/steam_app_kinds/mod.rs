@@ -68,12 +68,12 @@ impl SteamAppKinds {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum AppInfoReadFailure {
     #[error("Steam app info {path} unreadable: {read_failure}")]
     Read {
         path: PathBuf,
-        read_failure: io::Error,
+        read_failure: io::ErrorKind,
     },
     #[error("Steam app info has unsupported format {magic:#010x}")]
     UnsupportedFormat { magic: u32 },
@@ -196,7 +196,7 @@ pub fn read_app_kinds(
         }
         read => read.map_err(|read_failure| AppInfoReadFailure::Read {
             path: appinfo_path.to_owned(),
-            read_failure,
+            read_failure: read_failure.kind(),
         })?,
     };
     app_kinds_in(&file_bytes, installed_apps)

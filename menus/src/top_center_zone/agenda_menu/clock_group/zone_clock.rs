@@ -1,0 +1,194 @@
+use std::{cmp::Ordering, convert::Infallible};
+
+use chrono::{DateTime, Local, Offset, TimeDelta, Utc};
+use chrono_tz::Tz;
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, futures::Stream};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_time::LocalizedTimeFormat,
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
+};
+use sottomano_toml_config::Config;
+
+use super::TICK;
+use crate::group_indicators::{
+    node_tree::{
+        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const ZONE_TIME_GLYPH: Phosphor = Phosphor::GlobeHemisphereWest(Weight::Regular);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZoneTime {
+    pub time_zone: Tz,
+    pub at: DateTime<Utc>,
+}
+
+impl SnapshotSource for ZoneTime {
+    type Error = Infallible;
+    type StreamInputs = Tz;
+
+    const NAME: &'static str = "Zone time";
+
+    fn delivery_stream(zone: Tz) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        PeriodicPolling::every(TICK).boundary_aligned_deliveries(move || ZoneTime {
+            time_zone: zone,
+            at: Clock::real().utc(),
+        })
+    }
+}
+
+impl ZoneTime {
+    fn there(self) -> DateTime<Tz> {
+        self.at.with_timezone(&self.time_zone)
+    }
+
+    fn here(self) -> DateTime<Local> {
+        self.at.with_timezone(&Local)
+    }
+
+    fn seconds_ahead_of_local(self) -> i32 {
+        self.there().offset().fix().local_minus_utc() - self.here().offset().local_minus_utc()
+    }
+
+    fn day_relative_to_local(self) -> &'static str {
+        match self.there().date_naive().cmp(&self.here().date_naive()) {
+            Ordering::Less => "Previous day",
+            Ordering::Equal => "Same day",
+            Ordering::Greater => "Next day",
+        }
+    }
+
+    fn hover_card(&self) -> Vec<Section> {
+        let there = self.there();
+        vec![Section::new(
+            "Time zone",
+            dictionary_table([
+                LabeledValue::new("Zone", self.time_zone.name().to_owned()),
+                LabeledValue::new("Abbreviation", there.format("%Z").to_string()),
+                LabeledValue::new("UTC offset", there.format("%:z").to_string()),
+                LabeledValue::new("Day", self.day_relative_to_local().to_owned()),
+                LabeledValue::new(
+                    "Offset from local",
+                    ValueCell::SignedDuration(TimeDelta::seconds(i64::from(
+                        self.seconds_ahead_of_local(),
+                    ))),
+                ),
+            ]),
+        )]
+    }
+}
+
+fn city_name(zone: Tz) -> String {
+    zone.name()
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .replace('_', " ")
+}
+
+pub(super) fn zone_clock_name(zone: Tz) -> NodeName {
+    NodeName::Named(city_name(zone).into())
+}
+
+pub struct ZoneClock {
+    pub zone: Tz,
+    pub time: SubscribedSnapshot<ZoneTime>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum ZoneClockMessage {
+    Time(SnapshotDelivery<ZoneTime>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for ZoneClockMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        ZoneClockMessage::State(message)
+    }
+}
+
+impl ZoneClock {
+    pub fn name(&self) -> NodeName {
+        zone_clock_name(self.zone)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.time.sections_described_by(ZoneTime::hover_card)
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ZoneClockMessage> {
+        IconGlyph::from(ZONE_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, ZoneClockMessage> {
+        NodeValue::from(&self.time).view(config, |zone_time| {
+            panel_text(
+                &config.theme.font,
+                LocalizedTimeFormat::TimeOfDay
+                    .format_in_own_zone(&zone_time.there(), config.calendar.locale),
+            )
+            .into()
+        })
+    }
+}
+
+impl PanelNode for ZoneClock {
+    type Message = ZoneClockMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, ZoneClockMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: ZoneClockMessage,
+        _config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ZoneClockMessage> {
+        match message {
+            ZoneClockMessage::Time(delivery) => {
+                self.time.receive(delivery, clock);
+                NodeAction::None
+            }
+            ZoneClockMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

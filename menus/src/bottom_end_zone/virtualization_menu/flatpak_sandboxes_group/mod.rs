@@ -1,0 +1,171 @@
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    indicator_group_identity::IndicatorGroupFamily,
+};
+use sottomano_system_commands::{
+    flatpak_sandboxes::stop_flatpak_instance, sink_write_errors::GuestPowerError,
+};
+use sottomano_system_readings::{
+    container_family_snapshots::{FamilyDetails, FamilyListings},
+    container_run_state::ContainerRunState,
+    container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
+    flatpak_sandboxes::{
+        FlatpakBranch, FlatpakProbe, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing,
+    },
+};
+
+use crate::{
+    bottom_end_zone::virtualization_menu::{
+        container_family_group::{
+            ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel,
+        },
+        row_power::{PowerHints, RowPower},
+    },
+    group_indicators::{
+        process_usage_cells::approximate_memory_text, subscribed_snapshot::SubscribedSnapshot,
+    },
+};
+
+#[derive(Debug, Clone)]
+pub struct FlatpakFamily;
+
+pub type FlatpakSandboxesGroup = ContainerFamilyGroup<FlatpakFamily>;
+pub type FlatpakSandboxesMessage = ContainerFamilyMessage<FlatpakFamily>;
+
+#[derive(Debug, Clone)]
+pub enum FlatpakMember {
+    Listed(FlatpakSandboxListing),
+    Detailed(FlatpakSandbox),
+}
+
+impl FlatpakMember {
+    fn listing(&self) -> &FlatpakSandboxListing {
+        match self {
+            FlatpakMember::Listed(listing) => listing,
+            FlatpakMember::Detailed(sandbox) => &sandbox.listing,
+        }
+    }
+}
+
+fn detailed_sections(sandbox: &FlatpakSandbox, clock: Clock) -> Vec<Section> {
+    let mut detail_entries = vec![LabeledValue::new(
+        "App",
+        sandbox.listing.application_id.clone(),
+    )];
+    if let ContainerMemoryUse::Measured(memory_in_use) = sandbox.memory_in_use {
+        detail_entries.push(LabeledValue::new(
+            "Memory use",
+            approximate_memory_text(memory_in_use),
+        ));
+    }
+    if let ContainerStartTime::StartedAt(started_at) = sandbox.started_at {
+        match clock.wall.duration_since(started_at) {
+            Ok(uptime) => {
+                detail_entries.push(LabeledValue::new("Uptime", ValueCell::duration(uptime)));
+            }
+            Err(clock_skew) => tracing::debug!(
+                application = %sandbox.listing.application_id,
+                error = %clock_skew,
+                "flatpak sandbox start time lies ahead"
+            ),
+        }
+    }
+    if let FlatpakRuntime::Reference(runtime_reference) = &sandbox.runtime_reference {
+        detail_entries.push(LabeledValue::new("Runtime", runtime_reference.clone()));
+    }
+    if let FlatpakBranch::Named(branch) = &sandbox.branch {
+        detail_entries.push(LabeledValue::new("Branch", branch.clone()));
+    }
+    detail_entries.extend([
+        LabeledValue::new("Instance", sandbox.listing.instance_id.clone()),
+        LabeledValue::new("Sandbox PID", sandbox.sandbox_pid.to_string()),
+    ]);
+    vec![Section::new("Sandbox", dictionary_table(detail_entries))]
+}
+
+impl ContainerFamily for FlatpakFamily {
+    type Probe = FlatpakProbe;
+    type Listings = FamilyListings<FlatpakSandboxListing>;
+    type Detail = FamilyDetails<FlatpakSandbox>;
+    type Member = FlatpakMember;
+    type PowerRequest = String;
+
+    const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::FlatpakSandboxes;
+    const GROUP_NAME: &'static str = "Flatpak apps";
+    const POWER_HINTS: PowerHints = PowerHints {
+        stopping: "quit the app",
+        starting: "start",
+    };
+
+    fn group_glyph() -> IconGlyph {
+        IconGlyph::SimpleIcon(SimpleIcon::Flatpak)
+    }
+
+    fn running_count(probe: &FlatpakProbe) -> usize {
+        probe.running_count
+    }
+
+    fn members(
+        listings: &FamilyListings<FlatpakSandboxListing>,
+        detail: &SubscribedSnapshot<FamilyDetails<FlatpakSandbox>>,
+    ) -> Vec<FlatpakMember> {
+        match detail.get() {
+            Some(detail) if !detail.details.is_empty() => detail
+                .details
+                .iter()
+                .cloned()
+                .map(FlatpakMember::Detailed)
+                .collect(),
+            Some(_) | None => listings
+                .listings
+                .iter()
+                .cloned()
+                .map(FlatpakMember::Listed)
+                .collect(),
+        }
+    }
+
+    fn member_name(member: &FlatpakMember) -> String {
+        let listing = member.listing();
+        format!("{} {}", listing.application_id, listing.instance_id)
+    }
+
+    fn member_label(member: &FlatpakMember) -> MemberLabel {
+        match member {
+            FlatpakMember::Listed(_) => {
+                MemberLabel::Labeled(ContainerRunState::Running.label().to_owned())
+            }
+            FlatpakMember::Detailed(FlatpakSandbox {
+                memory_in_use: ContainerMemoryUse::Measured(memory_in_use),
+                ..
+            }) => MemberLabel::Labeled(approximate_memory_text(*memory_in_use)),
+            FlatpakMember::Detailed(_) => MemberLabel::Unlabeled,
+        }
+    }
+
+    fn member_sections(member: &FlatpakMember, clock: Clock) -> Vec<Section> {
+        match member {
+            FlatpakMember::Listed(listing) => vec![Section::new(
+                "Status",
+                dictionary_table([
+                    LabeledValue::new("App", listing.application_id.clone()),
+                    LabeledValue::new("State", ContainerRunState::Running.label()),
+                ]),
+            )],
+            FlatpakMember::Detailed(sandbox) => detailed_sections(sandbox, clock),
+        }
+    }
+
+    fn member_power(member: &FlatpakMember) -> RowPower<String> {
+        RowPower::Stoppable(member.listing().instance_id.clone())
+    }
+
+    async fn stop(instance_id: String) -> Result<(), GuestPowerError> {
+        stop_flatpak_instance(&instance_id).await
+    }
+}

@@ -73,6 +73,7 @@ impl WindowList {
                 PanelZoneItem::Ungrouped(window_content) => container(window_content)
                     .padding([config.theme.line_widths.sliders_progress_and_markers, 0.0])
                     .into(),
+                PanelZoneItem::FramedZone(zone_content) => zone_content,
             }
         }))
         .spacing(config.theme.spacing.item_gap)

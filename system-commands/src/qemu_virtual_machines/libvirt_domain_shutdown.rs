@@ -45,8 +45,8 @@ pub async fn request_libvirt_shutdown(_domain_name: String) -> Result<(), GuestP
 pub async fn request_qmp_powerdown(socket_path: &Path) -> Result<(), GuestPowerError> {
     send_qmp_powerdown(socket_path)
         .await
-        .map_err(|source| GuestPowerError::Monitor {
+        .map_err(|monitor_failure| GuestPowerError::Monitor {
             socket_path: PathBuf::from(socket_path),
-            source,
+            failure_kind: monitor_failure.kind(),
         })
 }

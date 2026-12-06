@@ -1,0 +1,171 @@
+use std::convert::Infallible;
+
+use chrono::{DateTime, Local};
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, Subscription, futures::Stream};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_time::LocalizedTimeFormat,
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
+};
+use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
+
+use super::TICK;
+use crate::group_indicators::{
+    indicator_controls::IndicatorPinning,
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const LOCAL_TIME_PIN_SETTING: &str = "panel_menus.agenda.clock.local_time.pin";
+
+pub(super) const LOCAL_TIME_GLYPH: Phosphor = Phosphor::Clock(Weight::Regular);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LocalTime {
+    pub at: DateTime<Local>,
+}
+
+impl SnapshotSource for LocalTime {
+    type Error = Infallible;
+    type StreamInputs = ();
+
+    const NAME: &'static str = "Local time";
+
+    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        PeriodicPolling::every(TICK).boundary_aligned_deliveries(|| LocalTime {
+            at: Clock::real().local(),
+        })
+    }
+}
+
+impl LocalTime {
+    fn hover_card(&self) -> Vec<Section> {
+        vec![Section::new(
+            "Relative to UTC",
+            dictionary_table([
+                LabeledValue::new("UTC offset", self.at.format("%:z").to_string()),
+                LabeledValue::new("Unix time", self.at.timestamp().to_string()),
+            ]),
+        )]
+    }
+}
+
+pub(super) fn local_time_pinning(config: &Config) -> IndicatorPinning {
+    match config.panel_menus.agenda.clock.local_time.pin {
+        PanelPinSetting::Forced => IndicatorPinning::ForcedByConfig {
+            setting_path: LOCAL_TIME_PIN_SETTING,
+        },
+        PanelPinSetting::Free => IndicatorPinning::Pinnable,
+    }
+}
+
+pub struct TimeOfDay {
+    pub time: SubscribedSnapshot<LocalTime>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum TimeOfDayMessage {
+    Time(SnapshotDelivery<LocalTime>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for TimeOfDayMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        TimeOfDayMessage::State(message)
+    }
+}
+
+impl TimeOfDay {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(LocalTime::NAME)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.time.sections_described_by(LocalTime::hover_card)
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, TimeOfDayMessage> {
+        IconGlyph::from(LOCAL_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, TimeOfDayMessage> {
+        NodeValue::from(&self.time).view(config, |time| {
+            panel_text(
+                &config.theme.font,
+                LocalizedTimeFormat::TimeOfDay.format(&time.at, config.calendar.locale),
+            )
+            .into()
+        })
+    }
+}
+
+impl PanelNode for TimeOfDay {
+    type Message = TimeOfDayMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, TimeOfDayMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: TimeOfDayMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<TimeOfDayMessage> {
+        self.state.pinning = local_time_pinning(config);
+        match message {
+            TimeOfDayMessage::Time(delivery) => {
+                self.time.receive(delivery, clock);
+                NodeAction::None
+            }
+            TimeOfDayMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<TimeOfDayMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::of::<LocalTime>((), TimeOfDayMessage::Time).subscription()
+            }
+        }
+    }
+}

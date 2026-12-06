@@ -61,7 +61,7 @@ pub enum StateChange {
 }
 
 pub trait SnapshotSource: Clone + Debug + Sized + Send + 'static {
-    type Error: Debug + Display + Send + 'static;
+    type Error: Clone + Debug + Display + Send + 'static;
     type StreamInputs: Clone + Hash + Send + Sync + 'static;
 
     const NAME: &'static str;
@@ -71,7 +71,7 @@ pub trait SnapshotSource: Clone + Debug + Sized + Send + 'static {
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send;
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum SnapshotDelivery<S: SnapshotSource> {
     SourceUnavailable,
     SnapshotDelivered {

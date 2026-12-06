@@ -2,9 +2,23 @@ use std::time::Duration;
 
 use sottomano_menus::{
     group_indicators::toggle_control::ToggleMessage,
-    panel_menus::hardware_menu::compute_group::{ComputeGroup, ComputeMessage},
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_start_zone::{
+        TopStartMessage,
+        hardware_menu::{
+            compute_group::{
+                ComputeMessage, cpu_identity::CpuIdentityMessage, cpu_load::CpuLoadMessage,
+                cpu_power_draw::CpuPowerDrawMessage, cpu_temperature::CpuTemperatureMessage,
+                x3d_cache_mode::X3dCacheModeMessage,
+            },
+            menu_routing::HardwareMenuMessage,
+        },
+    },
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     cpu_memory_compute::{
@@ -25,7 +39,10 @@ use sottomano_system_readings::{
     },
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
-use sottomano_toml_config::panel_menus::hardware_menu::temperature_sensors::ThresholdOverrides;
+use sottomano_toml_config::{
+    Config, panel_menus::hardware_menu::temperature_sensors::ThresholdOverrides,
+    screen_edges::Position,
+};
 use uom::si::{
     f64::{Frequency, Power, Ratio, ThermodynamicTemperature},
     frequency::megahertz,
@@ -44,7 +61,7 @@ use crate::{
         sample,
     },
     showcase_message::ShowcaseMessage,
-    showcased_group::ShowcasedGroup,
+    showcased_group::{MenuSeed, ShowcasedGroup},
 };
 
 const CPU_BUSY_PERCENT: &[f64] = &[37.0, 52.0, 44.0, 61.0, 48.0];
@@ -57,21 +74,34 @@ const CHIPLET_LOOKUPS_PER_SECOND: [f64; 2] = [182.0e6, 94.0e6];
 const CHIPLET_HIT_PERCENT: [f64; 2] = [71.0, 46.0];
 const TEMPERATURE_LIMIT_CELSIUS: f64 = 95.0;
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let hardware_identity =
-        ComputeMessage::HostHardware(host_hardware::ryzen_workstation_delivery());
-    let cache_preference = ComputeMessage::X3dCachePreference(ToggleMessage::Sample(
-        SnapshotDelivery::live_push(Ok(X3dCachePreference::Cache)),
+fn hardware_message(message: ComputeMessage) -> PanelMenusMessage {
+    PanelMenusMessage::TopStart(TopStartMessage::Hardware(HardwareMenuMessage::Compute(
+        message,
+    )))
+}
+
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
+    let hardware_identity = ComputeMessage::CpuIdentity(CpuIdentityMessage::Hardware(
+        host_hardware::ryzen_workstation_delivery(),
     ));
-    ShowcasedGroup::Compute(Box::new(
-        latest_snapshot_messages(0)
+    let cache_preference = ComputeMessage::X3dCacheMode(X3dCacheModeMessage::Toggle(
+        ToggleMessage::Sample(SnapshotDelivery::live_push(Ok(X3dCachePreference::Cache))),
+    ));
+    MenuSeed {
+        topic: GroupMenuTopic::Hardware,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::Compute],
+        messages: latest_snapshot_messages(0)
             .into_iter()
             .chain([hardware_identity, cache_preference])
-            .fold(ComputeGroup::default(), |mut group, fixture_message| {
-                let _ = group.update(fixture_message, clock);
-                group
-            }),
-    ))
+            .map(hardware_message)
+            .collect(),
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
@@ -79,12 +109,15 @@ pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
     latest_snapshot_messages(tick)
         .into_iter()
         .chain(hover_fetched_snapshot_messages(tick))
-        .map(ShowcaseMessage::Compute)
+        .map(|message| ShowcaseMessage::PanelMenus(hardware_message(message)))
         .collect()
 }
 
-pub fn on_hover() -> Vec<ComputeMessage> {
+pub fn on_hover() -> Vec<PanelMenusMessage> {
     hover_fetched_snapshot_messages(0)
+        .into_iter()
+        .map(hardware_message)
+        .collect()
 }
 
 fn celsius(degrees: f64) -> ThermodynamicTemperature {
@@ -98,12 +131,12 @@ fn latest_snapshot_messages(tick: u32) -> [ComputeMessage; 4] {
             Ok(cpu_clock(tick)),
             DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(2))),
         )),
-        ComputeMessage::CpuLoad(SnapshotDelivery::fixture_delivered(
+        ComputeMessage::CpuLoad(CpuLoadMessage::Usage(SnapshotDelivery::fixture_delivered(
             Ok(CpuUsage {
                 busy: Ratio::new::<percent>(cycled(CPU_BUSY_PERCENT, tick)),
             }),
             DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(3))),
-        )),
+        ))),
         ComputeMessage::CpuTemperature(SnapshotDelivery::fixture_delivered(
             Ok(Temperature {
                 samples: ["Tctl", "Tccd1", "Tccd2"]
@@ -122,20 +155,22 @@ fn latest_snapshot_messages(tick: u32) -> [ComputeMessage; 4] {
             }),
             DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
         )),
-        ComputeMessage::CpuPowerDraw(SnapshotDelivery::fixture_delivered(
-            Ok(CpuPower {
-                zones: vec![
-                    PowerZone {
-                        name: "package".to_owned(),
-                        draw: Power::new::<watt>(package),
-                    },
-                    PowerZone {
-                        name: "core".to_owned(),
-                        draw: Power::new::<watt>(package * 0.65),
-                    },
-                ],
-            }),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(3))),
+        ComputeMessage::CpuPowerDraw(CpuPowerDrawMessage::Power(
+            SnapshotDelivery::fixture_delivered(
+                Ok(CpuPower {
+                    zones: vec![
+                        PowerZone {
+                            name: "package".to_owned(),
+                            draw: Power::new::<watt>(package),
+                        },
+                        PowerZone {
+                            name: "core".to_owned(),
+                            draw: Power::new::<watt>(package * 0.65),
+                        },
+                    ],
+                }),
+                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(3))),
+            ),
         )),
     ]
 }
@@ -143,28 +178,29 @@ fn latest_snapshot_messages(tick: u32) -> [ComputeMessage; 4] {
 fn hover_fetched_snapshot_messages(tick: u32) -> Vec<ComputeMessage> {
     let busy = cycled(CPU_BUSY_PERCENT, tick);
     vec![
-        ComputeMessage::CpuBusyProcessesFetched(SnapshotDelivery::fixture_delivered(
-            Ok(CpuBusyProcesses {
-                processes: [("cargo", 0.5), ("rust-analyzer", 0.3), ("firefox", 0.15)]
-                    .into_iter()
-                    .zip(1000..)
-                    .map(|((name, share), pid)| CpuBusyProcess {
-                        pid,
-                        name: name.to_owned(),
-                        busy: Ratio::new::<percent>(busy * share),
-                    })
-                    .collect(),
-            }),
-            every_seconds(3),
+        ComputeMessage::CpuLoad(CpuLoadMessage::BusyProcesses(
+            SnapshotDelivery::fixture_delivered(
+                Ok(CpuBusyProcesses {
+                    processes: [("cargo", 0.5), ("rust-analyzer", 0.3), ("firefox", 0.15)]
+                        .into_iter()
+                        .zip(1000..)
+                        .map(|((name, share), pid)| CpuBusyProcess {
+                            pid,
+                            name: name.to_owned(),
+                            busy: Ratio::new::<percent>(busy * share),
+                        })
+                        .collect(),
+                }),
+                every_seconds(3),
+            ),
         )),
         core_loads_fetched(tick),
-        ComputeMessage::CacheTrafficFetched(SnapshotDelivery::fixture_delivered(
+        ComputeMessage::CacheTraffic(SnapshotDelivery::fixture_delivered(
             Ok(cache_traffic(tick)),
             every_seconds(1),
         )),
-        ComputeMessage::CoreTemperaturesFetched(SnapshotDelivery::fixture_delivered(
-            Ok(core_temperatures(tick)),
-            every_seconds(2),
+        ComputeMessage::CpuTemperatureRow(CpuTemperatureMessage::CoreTemperatures(
+            SnapshotDelivery::fixture_delivered(Ok(core_temperatures(tick)), every_seconds(2)),
         )),
     ]
 }
@@ -193,7 +229,7 @@ fn thread_busy_percent(logical_cpu: u32, tick: u32) -> f64 {
 }
 
 fn core_loads_fetched(tick: u32) -> ComputeMessage {
-    ComputeMessage::CoreLoadsFetched(SnapshotDelivery::fixture_delivered(
+    ComputeMessage::CoreLoads(SnapshotDelivery::fixture_delivered(
         Ok(core_loads(tick)),
         every_seconds(1),
     ))

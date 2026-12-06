@@ -1,0 +1,293 @@
+use std::time::Duration;
+
+use chrono::Locale;
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_durations::duration_text,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::login_session_presence::{
+    idle_session_actions::IdleAction, system_hibernate_delay::HibernateDelay,
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{IdleReadings, IdleRowInput, StageSchedule};
+use crate::group_indicators::{
+    indicator_drawing::failure_marker,
+    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+};
+
+pub(super) const SYSTEM_HIBERNATE_DELAY_NAME: &str = "System hibernate delay";
+pub(super) const HIBERNATE_DELAY_FAILURE_NAME: &str = "Hibernate delay not changed";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HibernateDelayApply {
+    Settled,
+    Applying,
+    Failed(String),
+}
+
+struct HibernateDelayFace {
+    readout_text: String,
+    status_look: StatusLook,
+}
+
+fn hibernate_delay_face(
+    wanted_delay: Duration,
+    system_delay: HibernateDelay,
+    apply_progress: &HibernateDelayApply,
+    locale: Locale,
+) -> HibernateDelayFace {
+    match (system_delay, apply_progress) {
+        (_, HibernateDelayApply::Applying) => HibernateDelayFace {
+            readout_text: "applying…".to_owned(),
+            status_look: StatusLook {
+                activity: Activity::Pending,
+                ..StatusLook::default()
+            },
+        },
+        (HibernateDelay::Configured(delay), _) if delay == wanted_delay => HibernateDelayFace {
+            readout_text: duration_text(delay, locale),
+            status_look: StatusLook::default(),
+        },
+        (HibernateDelay::Configured(delay), _) => HibernateDelayFace {
+            readout_text: duration_text(delay, locale),
+            status_look: StatusLook {
+                severity: Severity::Warning,
+                ..StatusLook::default()
+            },
+        },
+        (HibernateDelay::BatteryEstimated, _) => HibernateDelayFace {
+            readout_text: "battery estimate".to_owned(),
+            status_look: StatusLook {
+                severity: Severity::Warning,
+                ..StatusLook::default()
+            },
+        },
+    }
+}
+
+pub enum SystemDelayShown {
+    Shown {
+        wanted_delay: Duration,
+        system_delay: HibernateDelay,
+    },
+    Hidden,
+}
+
+pub enum DelayFailureShown<'readings> {
+    Shown(&'readings str),
+    Hidden,
+}
+
+impl IdleReadings {
+    pub fn system_delay_shown(&self) -> SystemDelayShown {
+        let StageSchedule::AsleepAfterStandby { asleep_for } =
+            self.idle_chain().stage(IdleAction::Hibernate).schedule
+        else {
+            return SystemDelayShown::Hidden;
+        };
+        let Some(system_delay) = self.hibernate_delay.get() else {
+            return SystemDelayShown::Hidden;
+        };
+        if !asleep_for.is_zero()
+            && (*system_delay != HibernateDelay::Configured(asleep_for)
+                || self.hibernate_delay_apply == HibernateDelayApply::Applying)
+        {
+            SystemDelayShown::Shown {
+                wanted_delay: asleep_for,
+                system_delay: *system_delay,
+            }
+        } else {
+            SystemDelayShown::Hidden
+        }
+    }
+
+    pub fn delay_failure_shown(&self) -> DelayFailureShown<'_> {
+        let StageSchedule::AsleepAfterStandby { .. } =
+            self.idle_chain().stage(IdleAction::Hibernate).schedule
+        else {
+            return DelayFailureShown::Hidden;
+        };
+        match &self.hibernate_delay_apply {
+            HibernateDelayApply::Failed(failure_text) => DelayFailureShown::Shown(failure_text),
+            HibernateDelayApply::Settled | HibernateDelayApply::Applying => {
+                DelayFailureShown::Hidden
+            }
+        }
+    }
+}
+
+pub struct SystemHibernateDelayRow {
+    pub state: IndicatorState,
+}
+
+impl SystemHibernateDelayRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(SYSTEM_HIBERNATE_DELAY_NAME)
+    }
+
+    fn shown_face(readings: &IdleReadings, locale: Locale) -> HibernateDelayFace {
+        match readings.system_delay_shown() {
+            SystemDelayShown::Shown {
+                wanted_delay,
+                system_delay,
+            } => hibernate_delay_face(
+                wanted_delay,
+                system_delay,
+                &readings.hibernate_delay_apply,
+                locale,
+            ),
+            SystemDelayShown::Hidden => HibernateDelayFace {
+                readout_text: String::new(),
+                status_look: StatusLook::default(),
+            },
+        }
+    }
+
+    pub fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, NodeStateMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::Snowflake(Weight::Regular)),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+        readings: &IdleReadings,
+    ) -> Element<'node, NodeStateMessage> {
+        let face = Self::shown_face(readings, config.calendar.locale);
+        panel_text(&config.theme.font, face.readout_text)
+            .style(face.status_look.text_style())
+            .into()
+    }
+}
+
+impl PanelNode for SystemHibernateDelayRow {
+    type Message = NodeStateMessage;
+    type Input<'input> = IdleRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: IdleRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        let look = Self::shown_face(input.readings, config.calendar.locale).status_look;
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |engagement| self.icon_view(config, look.engaged_as(engagement)))
+                    .value(self.value_view(config, input.readings))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+                .value(self.value_view(config, input.readings))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.readings),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}
+
+pub struct HibernateDelayFailureRow {
+    pub state: IndicatorState,
+}
+
+const FAILED_LOOK: StatusLook = StatusLook {
+    activity: Activity::Off,
+    severity: Severity::Critical,
+};
+
+impl HibernateDelayFailureRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(HIBERNATE_DELAY_FAILURE_NAME)
+    }
+
+    pub fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, NodeStateMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::Warning(Weight::Regular)),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+        readings: &IdleReadings,
+    ) -> Element<'node, NodeStateMessage> {
+        match readings.delay_failure_shown() {
+            DelayFailureShown::Shown(_) => failure_marker(config, FAILED_LOOK),
+            DelayFailureShown::Hidden => Space::new().into(),
+        }
+    }
+}
+
+impl PanelNode for HibernateDelayFailureRow {
+    type Message = NodeStateMessage;
+    type Input<'input> = IdleRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: IdleRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |engagement| {
+                        self.icon_view(config, FAILED_LOOK.engaged_as(engagement))
+                    })
+                    .value(self.value_view(config, input.readings))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, FAILED_LOOK))
+                .value(self.value_view(config, input.readings))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.readings),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}

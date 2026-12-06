@@ -1,0 +1,52 @@
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::IndicatorKey,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+};
+use sottomano_toml_config::Config;
+
+use self::{
+    mtp_device_group::MtpDeviceGroup, physical_drive_group::PhysicalDriveGroup,
+    storage_space_group::StorageSpaceGroup,
+};
+use crate::group_indicators::node_tree::NodeCard;
+
+pub mod menu_routing;
+mod mount_discovery;
+pub mod mtp_device_group;
+pub mod physical_drive_group;
+pub mod storage_space_group;
+
+pub struct StorageMenu {
+    pub storage_space_group: StorageSpaceGroup,
+    pub physical_drive_group: PhysicalDriveGroup,
+    pub mtp_device_group: MtpDeviceGroup,
+}
+
+impl StorageMenu {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            storage_space_group: StorageSpaceGroup::new(),
+            physical_drive_group: PhysicalDriveGroup::new(),
+            mtp_device_group: MtpDeviceGroup::new(),
+        }
+    }
+
+    pub fn card(&self, key: &IndicatorKey, config: &Config, _clock: Clock) -> NodeCard {
+        let identity = &key.group;
+        let row = &NodeName::Named(key.name.clone());
+        match identity.family {
+            IndicatorGroupFamily::StorageSpace => {
+                self.storage_space_group.card(identity, row, config)
+            }
+            IndicatorGroupFamily::PhysicalDrive => {
+                self.physical_drive_group.card(identity, row, config)
+            }
+            IndicatorGroupFamily::PortableDevice => {
+                self.mtp_device_group.card(identity, row, config)
+            }
+            _ => NodeCard::default(),
+        }
+    }
+}

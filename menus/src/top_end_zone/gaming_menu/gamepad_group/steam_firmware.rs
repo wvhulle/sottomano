@@ -1,0 +1,166 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, SectionWidget, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::gamepad_controller_input::{
+    evdev_gamepad_devices::{InputRoute, PhysicalGamepadLink},
+    steam_input_facts::{FirmwareStatus, SteamInputFacts},
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::ControllerRowInput;
+use crate::group_indicators::node_tree::{
+    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+};
+
+pub(super) const STEAM_FIRMWARE_NAME: &str = "Firmware update";
+
+pub struct SteamFirmware {
+    pub facts: SteamInputFacts,
+}
+
+impl SteamFirmware {
+    #[must_use]
+    pub fn has_pending_update(facts: &SteamInputFacts) -> bool {
+        facts.controller_firmware == FirmwareStatus::UpdatePending
+            || facts.dongle_firmware == FirmwareStatus::UpdatePending
+    }
+
+    fn glyph(&self) -> Phosphor {
+        Phosphor::ArrowCircleUp(Weight::Regular)
+    }
+
+    fn status_look(&self) -> StatusLook {
+        StatusLook {
+            activity: Activity::On,
+            severity: Severity::Warning,
+        }
+    }
+
+    fn label(&self) -> Option<String> {
+        Some("firmware update".to_owned())
+    }
+
+    fn hover_card(&self) -> Vec<Section> {
+        vec![
+            Section::new("Firmware", dictionary_table(self.pending_hardware())),
+            Section::new(
+                "Reported by Steam",
+                SectionWidget::paragraph(
+                    "Steam's hardware updater found newer firmware during its last check."
+                        .to_owned(),
+                ),
+            ),
+        ]
+    }
+
+    fn pending_hardware(&self) -> Vec<LabeledValue> {
+        [
+            (self.facts.controller_firmware, "Controller"),
+            (self.facts.dongle_firmware, "Puck dongle"),
+        ]
+        .into_iter()
+        .filter(|(status, _)| *status == FirmwareStatus::UpdatePending)
+        .map(|(_, hardware)| LabeledValue::new(hardware, "update available"))
+        .collect()
+    }
+}
+
+impl SteamFirmware {
+    pub(super) fn pending(link: &PhysicalGamepadLink) -> Option<Self> {
+        let InputRoute::SteamInput(facts) = link.input_route else {
+            return None;
+        };
+        SteamFirmware::has_pending_update(&facts).then_some(SteamFirmware { facts })
+    }
+}
+
+pub struct SteamFirmwareRow {
+    pub state: IndicatorState,
+}
+
+impl SteamFirmwareRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(STEAM_FIRMWARE_NAME)
+    }
+
+    pub fn sections(&self, input: ControllerRowInput<'_>) -> Vec<Section> {
+        SteamFirmware::pending(input.link).map_or_else(Vec::new, |firmware| firmware.hover_card())
+    }
+}
+
+impl PanelNode for SteamFirmwareRow {
+    type Message = NodeStateMessage;
+    type Input<'input> = ControllerRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: ControllerRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        let Some(shown) = SteamFirmware::pending(input.link) else {
+            return Space::new().into();
+        };
+        let glyph = shown.glyph();
+        let look = shown.status_look();
+        let label = shown.label();
+        let icon_size_px = config.theme.font.icon_size_px;
+        let value = move || -> Element<'node, NodeStateMessage> {
+            match label.clone() {
+                Some(label) => panel_text(&config.theme.font, label)
+                    .style(look.text_style())
+                    .into(),
+                None => Space::new().into(),
+            }
+        };
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+                let menu_row = MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |engagement| {
+                            status_glyph(
+                                IconGlyph::from(glyph),
+                                look.engaged_as(engagement),
+                                icon_size_px,
+                            )
+                        })
+                        .value(value())
+                        .toggles(self.state.toggles(config)),
+                );
+                menu_row.view(layout, menu_metrics(config))
+            }
+            NodePlace::PanelItem => {
+                PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
+                    .value(value())
+                    .view(&self.state, config)
+            }
+            NodePlace::Handle(_) => value(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}

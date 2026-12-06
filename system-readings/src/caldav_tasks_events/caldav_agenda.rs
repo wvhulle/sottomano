@@ -10,10 +10,7 @@ use calcard::icalendar::ICalendar;
 use chrono::Local;
 use futures::{Stream, future::try_join_all};
 use http::uri::InvalidUri;
-use libdav::{
-    ServiceForUrlError,
-    dav::{FindCurrentUserPrincipalError, ResolveContextPathError},
-};
+use libdav::ServiceForUrlError;
 
 use crate::{
     SnapshotDelivery, SnapshotSource, StateChange,
@@ -23,8 +20,9 @@ use crate::{
         },
         caldav_event_query::EventWindow,
         caldav_home_listing::{CalendarHomeListing, CalendarVisibility},
+        caldav_request_failures::CaldavRequestFailure,
         caldav_server_provider::CaldavProvider,
-        caldav_webdav_requests::{CaldavClientFailure, CaldavRequestError, CalendarObjectData},
+        caldav_webdav_requests::{CaldavRequestError, CalendarObjectData},
         nextcloud_notify_push::{NotifyPushFailure, PushLogin, activity_pings},
     },
     delivery_cadence_drivers::{
@@ -36,7 +34,7 @@ use crate::{
     system_protocol_clients::dbus_desktop_buses::OnBus,
 };
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("password: {0}")]
     Secret(#[from] SecretUnreadable),
@@ -49,17 +47,19 @@ pub enum Error {
     #[error("upcoming_days reaches past the calendar")]
     WindowBeyondCalendar,
     #[error("caldav request: {0}")]
-    Dav(CaldavRequestError),
-    #[error("server url unparseable: {0}")]
-    ServerUrlUnparseable(#[from] InvalidUri),
-    #[error("server url scheme: {0}")]
-    ServerUrlScheme(#[from] ServiceForUrlError),
+    Dav(CaldavRequestFailure),
+    #[error("server url unparseable")]
+    ServerUrlUnparseable,
+    #[error("server url scheme: missing scheme in URL")]
+    ServerUrlSchemeMissing,
+    #[error("server url scheme: unknown scheme in URL")]
+    ServerUrlSchemeUnknown,
     #[error("server url names no host")]
     ServerUrlWithoutHost,
     #[error("caldav context path: {0}")]
-    ContextPathUnresolved(ResolveContextPathError<CaldavClientFailure>),
+    ContextPathUnresolved(CaldavRequestFailure),
     #[error("current-user-principal lookup: {0}")]
-    PrincipalLookup(FindCurrentUserPrincipalError<CaldavClientFailure>),
+    PrincipalLookup(CaldavRequestFailure),
     #[error("caldav request timed out")]
     TimedOut,
     #[error("nextcloud push: {0}")]
@@ -70,7 +70,22 @@ impl From<CaldavRequestError> for Error {
     fn from(request_failure: CaldavRequestError) -> Self {
         match request_failure {
             CaldavRequestError::BadStatusCode(status) if status.as_u16() == 401 => Error::Rejected,
-            other => Error::Dav(other),
+            other => Error::Dav(CaldavRequestFailure::from(other)),
+        }
+    }
+}
+
+impl From<InvalidUri> for Error {
+    fn from(_: InvalidUri) -> Self {
+        Error::ServerUrlUnparseable
+    }
+}
+
+impl From<ServiceForUrlError> for Error {
+    fn from(scheme_error: ServiceForUrlError) -> Self {
+        match scheme_error {
+            ServiceForUrlError::MissingScheme => Error::ServerUrlSchemeMissing,
+            ServiceForUrlError::UnknownScheme => Error::ServerUrlSchemeUnknown,
         }
     }
 }

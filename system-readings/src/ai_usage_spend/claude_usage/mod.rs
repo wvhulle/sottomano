@@ -42,7 +42,7 @@ use crate::{
 const SUBSCRIPTION_SCOPE: &str = "user:inference";
 const ENTERPRISE_SUBSCRIPTION: &str = "enterprise";
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Error {
     ChangeWatch(ChangeWatchFailure),
     Credentials,

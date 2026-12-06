@@ -1,0 +1,380 @@
+use std::{borrow::Cow, rc::Rc, time::Instant};
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    press_actions::ConfirmPress,
+    value_controls::SeekMessage,
+};
+use iced::{
+    Alignment, Element, Subscription, Task,
+    widget::{Row, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::MouseGesture,
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    desktop_windows_apps::window_edge_placement::WindowOwner,
+    media_playback_audio::{
+        lrclib_synced_lyrics::{LyricsQuery, TrackLyrics},
+        mpris_players::{Command, CoverArtUrl, Status},
+    },
+    system_protocol_clients::dbus_desktop_buses::{OnBus, OwnerProcess},
+};
+use sottomano_toml_config::{Config, panel_menus::media_menu::media_lyrics::LrclibLookup};
+
+use super::{
+    lyrics::TrackLyricsLookup,
+    player_commands::{raise_by_mpris, send},
+    player_group::{CoverArt, PlayerGroup, PlayerHeaderInput, PlayerMessage, SessionCoverArt},
+    seek_position::{SeekAvailability, SeekPositionMessage, seek_by},
+    session_buttons::{QuitMessage, StopMessage},
+    track::{PlayingTrackMessage, cover_art_load},
+    transport::TransportMessage,
+};
+use crate::{
+    group_indicators::{
+        app_window_focus::AppWindowFocus,
+        node_tree::{
+            GestureResponse, Liveness, NodeAction, NodeFeed, NodeGesture, NodeGestures, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        },
+        subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
+    },
+    panel_menus::menu_update::ShellRequest,
+};
+
+impl PlayerGroup {
+    fn follow_media(&mut self, now: Instant) -> Task<PlayerMessage> {
+        let Some(media) = self.readings.media.get() else {
+            return Task::none();
+        };
+        self.readings.seek_bar.player_reported(media, now);
+        if let SessionCoverArt::Loaded(art) = &self.readings.cover_art
+            && !matches!(&media.art_url, CoverArtUrl::Advertised(shown) if *shown == art.url)
+        {
+            self.readings.cover_art = SessionCoverArt::NotLoaded;
+        }
+        let wanted_query = media.lyrics_query();
+        let query_held = match &self.readings.lyrics {
+            TrackLyricsLookup::Queried { query, .. } => wanted_query.as_ref() == Some(query),
+            TrackLyricsLookup::Unqueried => wanted_query.is_none(),
+        };
+        if !query_held {
+            self.readings.lyrics = match wanted_query {
+                Some(query) => TrackLyricsLookup::Queried {
+                    query,
+                    lyrics: SubscribedSnapshot::default(),
+                },
+                None => TrackLyricsLookup::Unqueried,
+            };
+        }
+        match cover_art_load(media, &self.readings.cover_art) {
+            Some(art_load) => art_load,
+            None => Task::none(),
+        }
+    }
+
+    fn raised_window(&self) -> NodeAction<PlayerMessage> {
+        let Some(media) = self.readings.media.get() else {
+            return NodeAction::None;
+        };
+        match media.owner {
+            OwnerProcess::Identified(pid) => {
+                NodeAction::Shell(ShellRequest::FocusAppWindow(AppWindowFocus {
+                    owner: WindowOwner::Process(pid),
+                    unmatched: PlayerMessage::RaiseByMpris,
+                }))
+            }
+            OwnerProcess::Unidentified => raise_by_mpris(media).into(),
+        }
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<PlayerMessage> {
+        let transport_actions: Vec<NodeAction<PlayerMessage>> = self
+            .transport_controls
+            .iter_mut()
+            .map(|control| {
+                let kind = control.kind;
+                control
+                    .update(TransportMessage::State(message.clone()), config, clock)
+                    .map(move |message| PlayerMessage::Transport(kind, message))
+            })
+            .collect();
+        NodeAction::Batch(
+            [
+                self.track
+                    .update(PlayingTrackMessage::State(message.clone()), config, clock)
+                    .map(PlayerMessage::Track),
+                self.lyrics_line
+                    .update(message.clone(), config, clock)
+                    .map(PlayerMessage::LyricsLine),
+                self.seek_position
+                    .update(SeekPositionMessage::State(message.clone()), config, clock)
+                    .map(PlayerMessage::SeekPosition),
+                self.stop
+                    .update(StopMessage::State(message.clone()), config, clock)
+                    .map(PlayerMessage::Stop),
+                self.quit
+                    .update(QuitMessage::State(message.clone()), config, clock)
+                    .map(PlayerMessage::Quit),
+            ]
+            .into_iter()
+            .chain(transport_actions)
+            .collect(),
+        )
+    }
+}
+
+impl PanelNode for PlayerGroup {
+    type Message = PlayerMessage;
+    type Input<'input> = PlayerHeaderInput;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: PlayerHeaderInput,
+    ) -> Element<'node, PlayerMessage> {
+        match input.place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
+                .gestures(config, input)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name.to_string())
+                        .icon(move |_engagement| self.icon_view(config))
+                        .value(self.headline_view(config, clock))
+                        .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => {
+                let lent = self.row_input(input.place);
+                let pinned = |pin: PinState| pin == PinState::Pinned;
+                let headline = (self.state.pin == PinState::Pinned).then(|| {
+                    PanelItem::new(self.icon_view(config))
+                        .value(self.headline_view(config, clock))
+                        .pressed_by(self.gestures(config, input))
+                        .group_view(&self.state, config)
+                });
+                let track = pinned(self.track.state.effective_pin()).then(|| {
+                    self.track
+                        .view(config, clock, lent)
+                        .map(PlayerMessage::Track)
+                });
+                let media_rows: Vec<Element<'node, PlayerMessage>> = match self.readings.media.get()
+                {
+                    Some(media) => {
+                        let listed = |pin: PinState, presence: Presence| {
+                            pinned(pin) && presence == Presence::Listed
+                        };
+                        let lyrics = listed(
+                            self.lyrics_line.state.effective_pin(),
+                            self.lyrics_line.presence(&self.readings),
+                        )
+                        .then(|| {
+                            self.lyrics_line
+                                .view(config, clock, lent)
+                                .map(PlayerMessage::LyricsLine)
+                        });
+                        let seek = listed(
+                            self.seek_position.state.effective_pin(),
+                            self.seek_position.presence(media, clock.instant),
+                        )
+                        .then(|| {
+                            self.seek_position
+                                .view(config, clock, lent)
+                                .map(PlayerMessage::SeekPosition)
+                        });
+                        let transports = self
+                            .transport_controls
+                            .iter()
+                            .filter(|control| {
+                                listed(control.state.effective_pin(), control.presence(media))
+                            })
+                            .map(|control| {
+                                let kind = control.kind;
+                                control
+                                    .view(config, clock, lent)
+                                    .map(move |message| PlayerMessage::Transport(kind, message))
+                            });
+                        let stop =
+                            listed(self.stop.state.effective_pin(), self.stop.presence(media))
+                                .then(|| {
+                                    self.stop.view(config, clock, lent).map(PlayerMessage::Stop)
+                                });
+                        let quit =
+                            listed(self.quit.state.effective_pin(), self.quit.presence(media))
+                                .then(|| {
+                                    self.quit.view(config, clock, lent).map(PlayerMessage::Quit)
+                                });
+                        lyrics
+                            .into_iter()
+                            .chain(seek)
+                            .chain(transports)
+                            .chain(stop)
+                            .chain(quit)
+                            .collect()
+                    }
+                    None => Vec::new(),
+                };
+                Row::with_children(headline.into_iter().chain(track).chain(media_rows))
+                    .align_y(Alignment::Center)
+                    .into()
+            }
+            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config, clock)]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        input: PlayerHeaderInput,
+    ) -> NodeGestures<'node, PlayerMessage> {
+        match input.seek {
+            SeekAvailability::Seekable => NodeGestures(vec![NodeGesture {
+                gesture: MouseGesture::Scroll,
+                does: Cow::Borrowed("seek in the track"),
+                response: GestureResponse::Scrolls(Rc::new(|delta| {
+                    PlayerMessage::SeekPosition(SeekPositionMessage::Seek(SeekMessage::Scroll(
+                        delta,
+                    )))
+                })),
+            }]),
+            SeekAvailability::Fixed => NodeGestures::default(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: PlayerMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<PlayerMessage> {
+        match message {
+            PlayerMessage::Sampled(delivery) => {
+                self.readings.media.receive(delivery, clock);
+                self.follow_media(clock.instant).into()
+            }
+            PlayerMessage::Lyrics(delivered_query, delivery) => {
+                if let TrackLyricsLookup::Queried { query, lyrics } = &mut self.readings.lyrics
+                    && *query == delivered_query
+                {
+                    lyrics.receive(delivery, clock);
+                }
+                NodeAction::None
+            }
+            PlayerMessage::CommandRefused(refusal) => {
+                self.readings
+                    .media
+                    .apply_command(CommandOutcome::Refused { refusal });
+                NodeAction::None
+            }
+            PlayerMessage::ArtLoaded { url, handle } => {
+                let still_shown = self.readings.media.get().is_some_and(|media| {
+                    matches!(&media.art_url, CoverArtUrl::Advertised(shown) if *shown == url)
+                });
+                if still_shown {
+                    self.readings.cover_art = SessionCoverArt::Loaded(CoverArt { url, handle });
+                }
+                NodeAction::None
+            }
+            PlayerMessage::RaiseByMpris => match self.readings.media.get() {
+                Some(media) => raise_by_mpris(media).into(),
+                None => NodeAction::None,
+            },
+            PlayerMessage::Track(PlayingTrackMessage::Raise) => self.raised_window(),
+            PlayerMessage::Track(message) => self
+                .track
+                .update(message, config, clock)
+                .map(PlayerMessage::Track),
+            PlayerMessage::LyricsLine(message) => self
+                .lyrics_line
+                .update(message, config, clock)
+                .map(PlayerMessage::LyricsLine),
+            PlayerMessage::SeekPosition(SeekPositionMessage::Seek(seek)) => {
+                let Some(media) = self.readings.media.get() else {
+                    return NodeAction::None;
+                };
+                seek_by(&mut self.readings.seek_bar, media, seek, clock.instant).into()
+            }
+            PlayerMessage::SeekPosition(message) => self
+                .seek_position
+                .update(message, config, clock)
+                .map(PlayerMessage::SeekPosition),
+            PlayerMessage::Transport(_, TransportMessage::Pressed(command)) => {
+                send(&self.bus, command).into()
+            }
+            PlayerMessage::Transport(kind, message) => {
+                let Some(control) = self
+                    .transport_controls
+                    .iter_mut()
+                    .find(|control| control.kind == kind)
+                else {
+                    return NodeAction::None;
+                };
+                control
+                    .update(message, config, clock)
+                    .map(move |message| PlayerMessage::Transport(kind, message))
+            }
+            PlayerMessage::Stop(StopMessage::Pressed) => send(&self.bus, Command::Stop).into(),
+            PlayerMessage::Stop(message) => self
+                .stop
+                .update(message, config, clock)
+                .map(PlayerMessage::Stop),
+            PlayerMessage::Quit(QuitMessage::Quit) => match self.quit.quit_button.press() {
+                ConfirmPress::Armed => NodeAction::None,
+                ConfirmPress::Fire => send(&self.bus, Command::Quit).into(),
+            },
+            PlayerMessage::Quit(message) => self
+                .quit
+                .update(message, config, clock)
+                .map(PlayerMessage::Quit),
+            PlayerMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            PlayerMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<PlayerMessage> {
+        let Some(media) = self.readings.media.get() else {
+            return Subscription::none();
+        };
+        let lyrics_live = self.lyrics_line.state.liveness() != Liveness::Closed;
+        let lookup_enabled =
+            config.panel_menus.media.media.lyrics.lrclib_lookup == LrclibLookup::Enabled;
+        match &self.readings.lyrics {
+            TrackLyricsLookup::Queried { query, lyrics }
+                if lyrics.get().is_none()
+                    && lyrics_live
+                    && lookup_enabled
+                    && media.status == Status::Playing =>
+            {
+                NodeFeed::keyed_own_bus::<TrackLyrics, LyricsQuery>(
+                    query.clone(),
+                    |buses, query| OnBus {
+                        buses,
+                        inputs: query,
+                    },
+                    PlayerMessage::Lyrics,
+                )
+                .subscription()
+            }
+            TrackLyricsLookup::Queried { .. } | TrackLyricsLookup::Unqueried => {
+                Subscription::none()
+            }
+        }
+    }
+}

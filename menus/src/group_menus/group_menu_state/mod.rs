@@ -1,8 +1,4 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation};
 use iced::Task;
@@ -11,44 +7,43 @@ pub use sottomano_surfaces::menu_handles::{
     menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
-    hover_cards::{
-        IndicatorKey, PanelPinOrigin, hover_card_body::hover_card_source_delivery::AlertWatch,
+    background_runtime::{
+        background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
     },
+    hover_cards::IndicatorKey,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    menu_handles::node_key::NodeKey,
     shell_theme::shell_layer_appearance::ShellLayer,
 };
-use sottomano_system_readings::sqlite_state_store::StoreError;
 use sottomano_toml_config::Config;
 
-use self::sqlite_alert_watches::WatchChange;
 use crate::{
+    bottom_start_zone::settings_menu::layer_appearance_controls::{
+        AppearanceMessage, LayerAppearanceControls,
+    },
     group_indicators::{
         group_events::{GroupExpansions, IndicatorGroupExpansionMessage},
-        indicator_controls::IndicatorPinning,
-        panel_node::{DynIndicator, NodeKey},
+        node_tree::{GroupState, MenuFocus, NodeAction, NodeOpening, NodeStateMessage},
     },
     group_menus::{
         group_menu_inspection::GroupMenuInspection, group_menu_presentation::EmptyGroupListing,
     },
-    panel_menus::settings_menu::layer_appearance_controls::{
-        AppearanceMessage, LayerAppearanceControls,
-    },
 };
 
 mod family_topics;
-mod node_opening;
 pub(crate) mod sqlite_alert_watches;
+pub(crate) mod sqlite_node_states;
+pub use self::sqlite_node_states::StoredNodeStates;
 pub(crate) mod sqlite_group_menu_presentation;
 pub(crate) mod sqlite_panel_pins;
 
 pub use family_topics::{family_topic, stored_family_topic};
 
-use self::sqlite_panel_pins::{PinChange, StoredGroupInstance, StoredGroupMenuPin};
+use self::sqlite_panel_pins::{StoredGroupInstance, StoredGroupMenuPin};
 
 const MENU_SOURCE_LINGER: Duration = Duration::from_secs(30);
 
-fn stored_menu_pin(pin: GroupMenuPin) -> StoredGroupMenuPin {
+pub(crate) fn stored_menu_pin(pin: GroupMenuPin) -> StoredGroupMenuPin {
     match pin {
         GroupMenuPin::Group(group) => StoredGroupMenuPin::Group {
             group_family: <&'static str>::from(group.family).to_owned(),
@@ -62,25 +57,8 @@ fn stored_menu_pin(pin: GroupMenuPin) -> StoredGroupMenuPin {
     }
 }
 
-pub(crate) enum IndicatorPin {
-    Unpinnable,
-    Unpinned(GroupMenuPin),
-    Pinned(PanelPin),
-}
-
 #[derive(Debug, Clone)]
 pub enum GroupMenuMessage {
-    PinsLoaded(BTreeSet<StoredGroupMenuPin>),
-    TogglePin {
-        entry: GroupMenuPin,
-    },
-    PinSaved(Result<(), Arc<StoreError>>),
-    WatchesLoaded(BTreeMap<StoredGroupMenuPin, AlertWatch>),
-    SetWatch {
-        entry: GroupMenuPin,
-        watch: AlertWatch,
-    },
-    WatchSaved(Result<(), Arc<StoreError>>),
     Menu {
         menu: GroupMenuTopic,
         action: NestedMenuAction<NodeKey>,
@@ -94,6 +72,7 @@ pub enum GroupMenuMessage {
         expansion: IndicatorGroupExpansionMessage,
     },
     Appearance(AppearanceMessage),
+    SettingsState(NodeStateMessage),
     PresentationLoaded(NestedMenuPresentation),
     SwitchPresentation(NestedMenuPresentation),
     EmptyGroupListingLoaded(EmptyGroupListing),
@@ -138,12 +117,11 @@ struct RecentlyOpenMenu {
 }
 
 pub struct NodeStates {
+    pub settings_state: GroupState,
     pub layer: LayerAppearanceControls,
     pub expansions: GroupExpansions,
     pub presentation: NestedMenuPresentation,
     pub empty_group_listing: EmptyGroupListing,
-    pinned: BTreeSet<StoredGroupMenuPin>,
-    watches: BTreeMap<StoredGroupMenuPin, AlertWatch>,
     pub inspection: GroupMenuInspection,
     recently_open_menus: Vec<RecentlyOpenMenu>,
     shown_menu: ShownMenu,
@@ -152,13 +130,15 @@ pub struct NodeStates {
 
 impl Default for NodeStates {
     fn default() -> Self {
+        let settings_state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::GroupMenuSettings,
+        ));
         Self {
-            layer: LayerAppearanceControls::new(ShellLayer::Menus),
+            layer: LayerAppearanceControls::new(ShellLayer::Menus, &settings_state),
+            settings_state,
             expansions: GroupExpansions::default(),
             presentation: NestedMenuPresentation::default(),
             empty_group_listing: EmptyGroupListing::default(),
-            pinned: BTreeSet::new(),
-            watches: BTreeMap::new(),
             inspection: GroupMenuInspection::default(),
             recently_open_menus: Vec::new(),
             shown_menu: ShownMenu::Closed,
@@ -171,11 +151,6 @@ impl NodeStates {
     pub fn load() -> Task<GroupMenuMessage> {
         Task::batch([
             LayerAppearanceControls::load(ShellLayer::Menus).map(GroupMenuMessage::Appearance),
-            Task::perform(sqlite_panel_pins::load(), GroupMenuMessage::PinsLoaded),
-            Task::perform(
-                sqlite_alert_watches::load(),
-                GroupMenuMessage::WatchesLoaded,
-            ),
             Task::perform(
                 sqlite_group_menu_presentation::load(),
                 GroupMenuMessage::PresentationLoaded,
@@ -185,39 +160,6 @@ impl NodeStates {
                 GroupMenuMessage::EmptyGroupListingLoaded,
             ),
         ])
-    }
-
-    #[must_use]
-    pub fn panel_pin(&self, menu: GroupMenuTopic, entry: GroupMenuPin) -> PanelPinOrigin {
-        if !self.pinned.contains(&stored_menu_pin(entry.clone())) {
-            return PanelPinOrigin::Unpinned;
-        }
-        PanelPinOrigin::Pinned(Box::new(PanelPin {
-            menu,
-            entry,
-            duration: PanelPinDuration::Permanent,
-        }))
-    }
-
-    pub(crate) fn row_pin(
-        &self,
-        menu: GroupMenuTopic,
-        indicator: IndicatorKey,
-        pinning: IndicatorPinning,
-    ) -> IndicatorPin {
-        let entry = GroupMenuPin::Item(indicator);
-        match pinning {
-            IndicatorPinning::Unpinnable => IndicatorPin::Unpinnable,
-            IndicatorPinning::ForcedByConfig { setting_path } => IndicatorPin::Pinned(PanelPin {
-                menu,
-                entry,
-                duration: PanelPinDuration::ForcedByConfig { setting_path },
-            }),
-            IndicatorPinning::Pinnable => match self.panel_pin(menu, entry.clone()) {
-                PanelPinOrigin::Pinned(pin) => IndicatorPin::Pinned(*pin),
-                PanelPinOrigin::Unpinned => IndicatorPin::Unpinned(entry),
-            },
-        }
     }
 
     pub fn track_open_menu(&mut self, open_menu: Option<OpenGroupMenu>, now: Instant) {
@@ -271,82 +213,58 @@ impl NodeStates {
         self.inspection.adopt(presentation);
     }
 
-    pub fn update(&mut self, message: GroupMenuMessage) -> Task<GroupMenuMessage> {
+    pub fn update(
+        &mut self,
+        message: GroupMenuMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<GroupMenuMessage> {
         match message {
-            GroupMenuMessage::PinsLoaded(pinned) => {
-                self.pinned = pinned;
-                Task::none()
-            }
-            GroupMenuMessage::TogglePin { entry } => {
-                let pin = stored_menu_pin(entry);
-                let pin_change = if self.pinned.remove(&pin) {
-                    PinChange::Unpin
-                } else {
-                    self.pinned.insert(pin.clone());
-                    PinChange::Pin
-                };
-                Task::perform(sqlite_panel_pins::save(pin, pin_change), |store_outcome| {
-                    GroupMenuMessage::PinSaved(store_outcome.map_err(Arc::new))
-                })
-            }
-            GroupMenuMessage::WatchesLoaded(watches) => {
-                self.watches = watches;
-                Task::none()
-            }
-            GroupMenuMessage::SetWatch { entry, watch } => self.set_watch(entry, watch),
-            GroupMenuMessage::WatchSaved(store_outcome) => {
-                if let Err(store_error) = store_outcome {
-                    tracing::warn!(error = %store_error, "alert watch change was not saved");
-                }
-                Task::none()
-            }
-            GroupMenuMessage::PinSaved(store_outcome) => {
-                if let Err(store_error) = store_outcome {
-                    tracing::warn!("group menu pins: the pin change was not saved: {store_error}");
-                }
-                Task::none()
-            }
             GroupMenuMessage::Menu { menu, action } => {
                 self.inspection.perform(menu, action);
-                Task::none()
+                NodeAction::None
             }
             GroupMenuMessage::Expansion { group, expansion } => {
                 self.expansions.update(group, expansion);
-                Task::none()
+                NodeAction::None
             }
+            GroupMenuMessage::SettingsState(state_message) => self
+                .settings_state
+                .update(state_message)
+                .map(GroupMenuMessage::SettingsState),
             GroupMenuMessage::Appearance(appearance) => self
                 .layer
-                .update(appearance)
+                .update(appearance, config, clock)
                 .map(GroupMenuMessage::Appearance),
             GroupMenuMessage::PresentationLoaded(presentation) => {
                 self.adopt_presentation(presentation);
-                Task::none()
+                NodeAction::None
             }
             GroupMenuMessage::SwitchPresentation(presentation) => {
                 self.adopt_presentation(presentation);
-                logged_failure_task(
+                NodeAction::Run(logged_failure_task(
                     "group menu presentation: save".to_owned(),
                     sqlite_group_menu_presentation::save(presentation),
-                )
+                ))
             }
             GroupMenuMessage::EmptyGroupListingLoaded(empty_group_listing) => {
                 self.empty_group_listing = empty_group_listing;
-                Task::none()
+                NodeAction::None
             }
             GroupMenuMessage::ToggleEmptyGroupListing => {
                 self.empty_group_listing = self.empty_group_listing.toggled();
-                logged_failure_task(
+                NodeAction::Run(logged_failure_task(
                     "group menu empty groups: save".to_owned(),
                     sqlite_singleton_flag::save(self.empty_group_listing),
-                )
+                ))
             }
             GroupMenuMessage::InspectRow { menu, indicator } => {
                 self.inspection.inspect_row(menu, indicator);
-                Task::none()
+                NodeAction::None
             }
             GroupMenuMessage::Closed => {
                 self.inspection.close();
-                Task::none()
+                NodeAction::None
             }
         }
     }
@@ -354,57 +272,47 @@ impl NodeStates {
 
 impl NodeStates {
     #[must_use]
-    pub fn watch_of<'model>(
-        &self,
-        indicator_key: &IndicatorKey,
-        indicator: &(dyn DynIndicator<'model> + 'model),
-        config: &Config,
-    ) -> AlertWatch {
-        let row = stored_menu_pin(GroupMenuPin::Item(indicator_key.clone()));
-        let group = stored_menu_pin(GroupMenuPin::Group(indicator_key.group.clone()));
-        if let Some(overridden) = self.watches.get(&row).or_else(|| self.watches.get(&group)) {
-            return *overridden;
-        }
-        match indicator.pinning(config) {
-            IndicatorPinning::ForcedByConfig { .. } => AlertWatch::Watched,
-            IndicatorPinning::Pinnable | IndicatorPinning::Unpinnable
-                if self.pinned.contains(&row) || self.pinned.contains(&group) =>
-            {
-                AlertWatch::Watched
-            }
-            IndicatorPinning::Pinnable | IndicatorPinning::Unpinnable => indicator.default_watch(),
-        }
-    }
-
-    fn set_watch(&mut self, entry: GroupMenuPin, watch: AlertWatch) -> Task<GroupMenuMessage> {
-        let cleared_rows: Vec<StoredGroupMenuPin> = match &entry {
-            GroupMenuPin::Group(group) => {
-                let group_target = stored_menu_pin(GroupMenuPin::Group(group.clone()));
-                self.watches
-                    .keys()
-                    .filter(|target| target.belongs_to(&group_target))
-                    .cloned()
-                    .collect()
-            }
-            GroupMenuPin::Item(_) => Vec::new(),
+    pub fn focus(&self) -> MenuFocus {
+        let ShownMenu::Open(topic) = self.shown_menu else {
+            return MenuFocus::Closed;
         };
-        cleared_rows.iter().for_each(|target| {
-            self.watches.remove(target);
-        });
-        let target = stored_menu_pin(entry);
-        self.watches.insert(target.clone(), watch);
-        Task::batch(
-            cleared_rows
-                .into_iter()
-                .map(|cleared| saved_watch(cleared, WatchChange::Cleared))
-                .chain([saved_watch(target, WatchChange::Set(watch))]),
-        )
+        if let Some(indicator) = self.inspection.inspected_indicator(topic) {
+            return MenuFocus::Row(indicator.clone());
+        }
+        self.inspection
+            .open_nodes(topic)
+            .iter()
+            .rev()
+            .find_map(|node| match node {
+                NodeKey::Group(identity) => Some(MenuFocus::Group(identity.clone())),
+                NodeKey::Menu(_)
+                | NodeKey::Row(_)
+                | NodeKey::Section { .. }
+                | NodeKey::DbusMenuItem(_)
+                | NodeKey::LauncherSubmenu(_) => None,
+            })
+            .unwrap_or(MenuFocus::Closed)
     }
-}
 
-fn saved_watch(target: StoredGroupMenuPin, change: WatchChange) -> Task<GroupMenuMessage> {
-    Task::perform(
-        sqlite_alert_watches::save(target, change),
-        |store_outcome| GroupMenuMessage::WatchSaved(store_outcome.map_err(Arc::new)),
-    )
+    #[must_use]
+    pub fn opening(&self, node: &NodeKey) -> NodeOpening {
+        let ShownMenu::Open(topic) = self.shown_menu else {
+            return NodeOpening::Closed;
+        };
+        let opened = match node {
+            NodeKey::Menu(shown) => *shown == topic,
+            NodeKey::Row(indicator) => {
+                self.inspection.inspected_indicator(topic) == Some(indicator)
+            }
+            NodeKey::Group(_)
+            | NodeKey::DbusMenuItem(_)
+            | NodeKey::LauncherSubmenu(_)
+            | NodeKey::Section { .. } => self.inspection.open_nodes(topic).contains(node),
+        };
+        if opened {
+            NodeOpening::Opened
+        } else {
+            NodeOpening::Closed
+        }
+    }
 }

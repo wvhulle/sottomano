@@ -154,8 +154,11 @@ impl<Watcher: FrameWatcher> ScriptedSession<Watcher> {
     }
 
     fn hover_hold_for(&self, target: &HoverTarget) -> Duration {
-        let fetch_replies =
-            (self.scene.group)(self.clock).start_hovered_fetch(target, &self.config, self.clock);
+        let fetch_replies = (self.scene.group)(&self.config, self.clock).start_hovered_fetch(
+            target,
+            &self.config,
+            self.clock,
+        );
         if fetch_replies.is_empty() {
             HOVER_HOLD
         } else {

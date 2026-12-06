@@ -1,0 +1,147 @@
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, Subscription, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{hover_card_body::Section, vendor_logo::VendorLogo},
+    indicator_group_identity::NodeName,
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    host_machine_identity::udev_hardware_identity::{HardwareText, HostHardware},
+};
+use sottomano_toml_config::Config;
+
+use crate::group_indicators::{
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub const CPU_IDENTITY_NAME: &str = "CPU model";
+
+pub struct CpuIdentity {
+    pub hardware: SubscribedSnapshot<HostHardware>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum CpuIdentityMessage {
+    Hardware(Box<SnapshotDelivery<HostHardware>>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for CpuIdentityMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        CpuIdentityMessage::State(message)
+    }
+}
+
+impl CpuIdentity {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(CPU_IDENTITY_NAME)
+    }
+
+    pub fn presence(&self) -> Presence {
+        match self
+            .hardware
+            .get()
+            .map(|hardware| &hardware.cpu.identity.name)
+        {
+            Some(HardwareText::Reported(_)) => Presence::Listed,
+            Some(HardwareText::Unreported) | None => Presence::Unlisted,
+        }
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.hardware
+            .sections_described_by(|hardware| vec![Section::from(&hardware.cpu)])
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CpuIdentityMessage> {
+        let vendor_logo = self
+            .hardware
+            .get()
+            .and_then(|hardware| hardware.cpu.identity.vendor.vendor_logo());
+        vendor_logo
+            .map_or_else(
+                || IconGlyph::from(Phosphor::IdentificationCard(Weight::Regular)),
+                IconGlyph::from,
+            )
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, CpuIdentityMessage> {
+        NodeValue::from(&self.hardware).view(config, |hardware| {
+            match &hardware.cpu.architecture.microarchitecture {
+                HardwareText::Reported(microarchitecture) => {
+                    panel_text(&config.theme.font, microarchitecture.clone()).into()
+                }
+                HardwareText::Unreported => Space::new().into(),
+            }
+        })
+    }
+}
+
+impl PanelNode for CpuIdentity {
+    type Message = CpuIdentityMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, CpuIdentityMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: CpuIdentityMessage,
+        _config: &Config,
+        clock: Clock,
+    ) -> NodeAction<CpuIdentityMessage> {
+        match message {
+            CpuIdentityMessage::Hardware(delivery) => {
+                self.hardware.receive(*delivery, clock);
+                NodeAction::None
+            }
+            CpuIdentityMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<CpuIdentityMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::own_bus::<HostHardware>(
+                    |buses, ()| buses,
+                    |delivery| CpuIdentityMessage::Hardware(Box::new(delivery)),
+                )
+                .subscription()
+            }
+        }
+    }
+}

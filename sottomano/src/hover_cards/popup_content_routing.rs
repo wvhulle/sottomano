@@ -1,26 +1,33 @@
 use corredo::popovers::{
-    CascadeDirection, CascadeOrientation, MenuEntry, NestedMenuSurfaces, PopupGrowth,
+    CascadeDirection, CascadeOrientation, IconColumn, MenuEntry, MenuRowLayout, NestedMenuSurfaces,
+    PopupGrowth,
 };
 use iced::Element;
 use sottomano_menus::{
+    bottom_end_zone::{BottomEndMessage, session_menu::menu_routing::SessionMenuMessage},
     group_indicators::{
-        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-        panel_node::NodeKey,
+        group_events::GroupEvent,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        node_tree::{MenuFocus, NodeCard},
     },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic, MenuTopicPresence},
-        group_menu_view::InspectionCard,
+        group_menu_view::{InspectionCard, MenuContents, SideCard},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_end_zone::{TopEndMessage, session_power_menu::menu_routing::SessionPowerMenuMessage},
 };
 use sottomano_surfaces::{
     hover_cards::{
-        HoverTarget, PopupKind, hover_card_body::hover_card_source_delivery::HoverCard,
+        CardHeader, HoverTarget, PopupKind,
+        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
         hover_card_surfaces::CascadingMenu,
     },
     icon_catalog::window_icons::WindowAssets,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    menu_handles::node_key::NodeKey,
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
@@ -114,11 +121,23 @@ impl DesktopShell {
                     == IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tray) =>
             {
                 self.cascading_menu(
-                    groups.panel_menus.session.tray_group.menu_entries_named(
-                        &indicator_key.name,
-                        &self.config,
-                        &self.icon_catalog,
-                    ),
+                    groups
+                        .panel_menus
+                        .bottom_end
+                        .session
+                        .tray_group
+                        .menu_entries_named(&indicator_key.name, &self.config, &self.icon_catalog)
+                        .into_iter()
+                        .map(|entry| {
+                            entry.map(|message| {
+                                GroupEvent::from(IndicatorGroupInteraction::PanelMenus(
+                                    PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
+                                        SessionMenuMessage::Tray(message),
+                                    )),
+                                ))
+                            })
+                        })
+                        .collect(),
                     GroupMenuTopic::Session,
                 )
             }
@@ -152,6 +171,7 @@ impl DesktopShell {
             side_cards: self
                 .panel_contents
                 .panel_menus
+                .bottom_start
                 .settings
                 .tooltip_settings_group
                 .layer
@@ -173,17 +193,111 @@ impl DesktopShell {
         }
     }
 
+    fn topic_menu_contents(&self, topic: GroupMenuTopic) -> MenuContents<'_> {
+        let contents = &self.panel_contents;
+        let config = &self.config;
+        let icon_catalog = &self.icon_catalog;
+        match topic {
+            GroupMenuTopic::WindowMenuBar => {
+                MenuContents::Entries(contents.window_menu_bar.menu_entries(config, icon_catalog))
+            }
+            GroupMenuTopic::Applications => {
+                let app_card_view = |sections: Vec<Section>| {
+                    let hover_card =
+                        HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded)?;
+                    Some(
+                        self.inspection_card(&hover_card)
+                            .view(config)
+                            .map(GroupEvent::Popup),
+                    )
+                };
+                MenuContents::Entries(contents.app_launcher_menu.menu_entries(
+                    icon_catalog,
+                    config,
+                    self.menu_output(),
+                    &app_card_view,
+                ))
+            }
+            GroupMenuTopic::SessionPower => MenuContents::Entries(
+                contents
+                    .panel_menus
+                    .top_end
+                    .session_power
+                    .session_power_group
+                    .menu_entries(
+                        config,
+                        contents
+                            .panel_menus
+                            .bottom_end
+                            .session
+                            .idle_pause_groups
+                            .readings
+                            .idle_chain(),
+                    )
+                    .into_iter()
+                    .map(|entry| {
+                        entry.map(|message| {
+                            GroupEvent::from(IndicatorGroupInteraction::PanelMenus(
+                                PanelMenusMessage::TopEnd(TopEndMessage::SessionPower(
+                                    SessionPowerMenuMessage::SessionPower(message),
+                                )),
+                            ))
+                        })
+                    })
+                    .collect(),
+            ),
+            GroupMenuTopic::Hardware
+            | GroupMenuTopic::Storage
+            | GroupMenuTopic::Network
+            | GroupMenuTopic::Agenda
+            | GroupMenuTopic::Media
+            | GroupMenuTopic::Display
+            | GroupMenuTopic::Virtualization
+            | GroupMenuTopic::Services
+            | GroupMenuTopic::Session
+            | GroupMenuTopic::Settings
+            | GroupMenuTopic::Gaming => MenuContents::Groups {
+                groups: self
+                    .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved)),
+                side_card: self.inspected_side_card(),
+            },
+        }
+    }
+
+    fn inspected_side_card(&self) -> SideCard<'_> {
+        let MenuFocus::Row(key) = self.panel_contents.group_menus.focus() else {
+            return SideCard::Absent;
+        };
+        let NodeCard {
+            sections,
+            press_actions,
+        } = self.row_card(&key);
+        let Some(hover_card) = HoverCard::new(
+            sections,
+            press_actions,
+            self.panel_alerts.row_lines(&key),
+            CardHeader::Unheaded,
+        ) else {
+            return SideCard::Absent;
+        };
+        SideCard::Shown(
+            self.inspection_card(&hover_card)
+                .view(&self.config)
+                .map(GroupEvent::Popup),
+        )
+    }
+
     fn group_menu_surfaces(
         &self,
         topic: GroupMenuTopic,
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
         let appearance = self.menu_appearance();
-        self.topic_group_menu(topic)
+        self.topic_menu(topic)
             .surfaces(
+                self.topic_menu_contents(topic),
                 &appearance.submenus,
                 appearance.side_cards,
                 appearance.orientation,
-                self.clock,
             )
             .map(|surfaces| surfaces.map(ShellInteraction::from))
     }

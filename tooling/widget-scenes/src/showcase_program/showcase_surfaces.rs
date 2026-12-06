@@ -1,4 +1,4 @@
-use corredo::popovers::{CascadeOrientation, PopupEdgeClearance};
+use corredo::popovers::{CascadeOrientation, IconColumn, MenuRowLayout, PopupEdgeClearance};
 use iced::{
     Element, Length, Padding, Task,
     alignment::Vertical,
@@ -8,11 +8,12 @@ use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
     group_indicators::{
         group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+        node_tree::MenuFocus,
     },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic},
-        group_menu_view::{InspectionCard, TopicMenuNode},
+        group_menu_view::{InspectionCard, MenuContents, SideCard, TopicAlerts, TopicMenuNode},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
 };
@@ -36,7 +37,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::desktop_windows_apps::{
     terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
 };
-use sottomano_toml_config::screen_edges::Position;
+use sottomano_toml_config::{screen_edges::Position, severity::Severity};
 
 use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};
 use crate::{
@@ -48,30 +49,43 @@ use crate::{
 
 impl ShowcaseState {
     pub(super) fn group_menu(&self, kind: GroupMenuTopic) -> TopicMenuNode<'_> {
-        TopicMenuNode::new(
-            kind,
-            &self.group_menus,
-            &self.config,
-            self.window_assets(),
-            move |clock| self.group.group_nodes(&self.config, clock),
-        )
-        .with_handle_badge(self.group.menu_handle_badge())
+        TopicMenuNode {
+            topic: kind,
+            group_menus: &self.group_menus,
+            config: &self.config,
+            assets: self.window_assets(),
+            handle_badge: self.group.menu_handle_badge(),
+            alerts: TopicAlerts {
+                severity: Severity::Normal,
+                lines: Vec::new(),
+            },
+            handle_expansion: self
+                .hover_card
+                .menu_expansion(&HoverTarget::Node(NodeKey::Menu(kind)), SHOWCASE_OUTPUT),
+        }
     }
 
     pub(super) fn strip_groups(&self) -> Vec<Element<'_, ShowcaseInteraction>> {
         match self.scene.shown {
             GroupShown::InMenu(kind)
             | GroupShown::InMenuPresented { menu: kind, .. }
-            | GroupShown::PinnedFrom { menu: kind, .. } => self
-                .group_menu(kind)
-                .with_handle_expansion(
-                    self.hover_card
-                        .menu_expansion(&HoverTarget::Node(NodeKey::Menu(kind)), SHOWCASE_OUTPUT),
-                )
-                .panel_views(self.group.position(), self.clock)
-                .into_iter()
-                .map(|element| element.map(ShowcaseInteraction::from))
-                .collect(),
+            | GroupShown::PinnedFrom { menu: kind, .. } => {
+                let pinned_items = match &self.group {
+                    ShowcasedGroup::Menus(menus) => {
+                        menus.panel_items(&self.config, &self.group_menus, self.clock)
+                    }
+                    ShowcasedGroup::AppLauncher(_)
+                    | ShowcasedGroup::WindowMenuBar(_)
+                    | ShowcasedGroup::BottomPanel(_)
+                    | ShowcasedGroup::WorkspaceSidebar(_)
+                    | ShowcasedGroup::Toasts(_) => Row::new().into(),
+                };
+                vec![
+                    self.group_menu(kind)
+                        .panel_view(self.group.position(), pinned_items, GroupEvent::from)
+                        .map(ShowcaseInteraction::from),
+                ]
+            }
             GroupShown::OnPanel => self.window_top_menu_handles().unwrap_or_else(|| {
                 self.group
                     .panel_groups(&self.config, &self.group_menus, self.clock)
@@ -123,11 +137,27 @@ impl ShowcaseState {
                 },
             )
         } else {
+            let groups = match &self.group {
+                ShowcasedGroup::Menus(menus) => menus.cascade_groups(
+                    &self.config,
+                    &self.group_menus,
+                    self.clock,
+                    MenuRowLayout::in_panel(IconColumn::Reserved),
+                ),
+                ShowcasedGroup::AppLauncher(_)
+                | ShowcasedGroup::WindowMenuBar(_)
+                | ShowcasedGroup::BottomPanel(_)
+                | ShowcasedGroup::WorkspaceSidebar(_)
+                | ShowcasedGroup::Toasts(_) => Vec::new(),
+            };
             self.group_menu(kind).surfaces(
+                MenuContents::Groups {
+                    groups,
+                    side_card: self.inspected_side_card(),
+                },
                 &self.appearance.menus,
                 self.appearance.tooltips,
                 orientation,
-                self.clock,
             )
         }?
         .map(ShowcaseInteraction::from);
@@ -136,6 +166,29 @@ impl ShowcaseState {
             satellites: surfaces.satellites,
             orientation,
         })
+    }
+
+    fn inspected_side_card(&self) -> SideCard<'_> {
+        let MenuFocus::Row(key) = self.group_menus.focus() else {
+            return SideCard::Absent;
+        };
+        let ShowcasedGroup::Menus(menus) = &self.group else {
+            return SideCard::Absent;
+        };
+        let card = menus.card(&key, &self.config, &self.group_menus, self.clock);
+        let Some(hover_card) = HoverCard::new(
+            card.sections,
+            card.press_actions,
+            Vec::new(),
+            CardHeader::Unheaded,
+        ) else {
+            return SideCard::Absent;
+        };
+        SideCard::Shown(
+            self.inspection_card(&hover_card)
+                .view(&self.config)
+                .map(GroupEvent::Popup),
+        )
     }
 
     fn inspection_card<'card>(&self, hover_card: &'card HoverCard) -> InspectionCard<'card, '_> {

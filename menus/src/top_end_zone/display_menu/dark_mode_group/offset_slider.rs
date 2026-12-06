@@ -1,0 +1,153 @@
+use std::rc::Rc;
+
+use chrono::TimeDelta;
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::weather_icons::WeatherIcon,
+    hover_cards::hover_card_body::Section,
+    indicator_group_identity::NodeName,
+    localized_text::localized_durations::signed_duration_text,
+    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+};
+use sottomano_toml_config::Config;
+
+use super::{OFFSET_MINUTES, OFFSET_STEP_MINUTES};
+use crate::group_indicators::{
+    node_tree::{
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode,
+    },
+    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+};
+
+pub(super) fn new_offset_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {
+    SliderControl::new(name, OFFSET_MINUTES, icon)
+        .scroll_step(OFFSET_STEP_MINUTES)
+        .slider_step(OFFSET_STEP_MINUTES)
+        .readout(|minutes, locale| signed_duration_text(minutes_to_time_delta(minutes), locale))
+}
+
+pub(super) fn minutes_to_time_delta(minutes: f32) -> TimeDelta {
+    TimeDelta::minutes(minutes.round() as i64)
+}
+
+pub(super) fn time_delta_to_minutes(offset: TimeDelta) -> f32 {
+    offset.num_minutes() as f32
+}
+
+pub struct OffsetSlider {
+    pub slider: SliderControl,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum OffsetSliderMessage {
+    Control(ControlMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for OffsetSliderMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        OffsetSliderMessage::State(message)
+    }
+}
+
+impl OffsetSlider {
+    pub fn name(&self) -> NodeName {
+        NodeName::Named(self.slider.name.clone())
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.slider.readout_hover_card()
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, OffsetSliderMessage> {
+        status_glyph(
+            self.slider.effective_icon(),
+            self.slider.shown_status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+}
+
+impl PanelNode for OffsetSlider {
+    type Message = OffsetSliderMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, OffsetSliderMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config))
+                        .value(
+                            self.slider
+                                .menu_view(config)
+                                .map(OffsetSliderMessage::Control),
+                        )
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(
+                self.slider
+                    .view(
+                        config,
+                        SliderShownIndicator {
+                            face: self.slider.indicator_face(),
+                            readout: self.slider.indicator_readout(config.calendar.locale),
+                        },
+                    )
+                    .map(OffsetSliderMessage::Control),
+            )
+            .view(&self.state, config),
+            NodePlace::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _input: Self::Input<'node>,
+    ) -> NodeGestures<'node, OffsetSliderMessage> {
+        NodeGestures(
+            self.slider
+                .press_actions()
+                .into_iter()
+                .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
+                .map(|press_action| NodeGesture {
+                    gesture: press_action.gesture,
+                    does: press_action.does,
+                    response: GestureResponse::Scrolls(Rc::new(|delta| {
+                        OffsetSliderMessage::Control(ControlMessage::Scroll(delta))
+                    })),
+                })
+                .collect(),
+        )
+    }
+
+    fn update(
+        &mut self,
+        message: OffsetSliderMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<OffsetSliderMessage> {
+        match message {
+            OffsetSliderMessage::Control(control) => {
+                self.slider.update(control);
+                NodeAction::None
+            }
+            OffsetSliderMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

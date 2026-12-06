@@ -19,12 +19,8 @@ use iced_controller_diagram::ControllerArtwork;
 use iced_exwlshell::SurfaceRegionsCollector;
 use iced_test::program::{Preset, Program};
 use sottomano_menus::{
-    group_indicators::panel_node::ErasedNode,
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, NodeStates},
-    panel_menus::{
-        agenda_menu::notification_group::alert_sound::AlertSound,
-        settings_menu::appearance_presets::ShellAppearance,
-    },
+    bottom_start_zone::settings_menu::appearance_presets::ShellAppearance,
+    group_menus::group_menu_state::{GroupMenuMessage, NodeStates},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -34,6 +30,7 @@ use sottomano_surfaces::{
     notification_toasts::{
         NotificationLayer,
         toast_messages::{NotificationMessage, ToastPreferenceMessage},
+        toast_preferences::AlertSound,
     },
     shell_theme::{
         configured_theme::configured_theme,
@@ -165,7 +162,22 @@ impl ShowcaseState {
         let appearance = recorded_look();
         point_generic_font_families_at(&config.theme);
         let hover_card = HoverCardHost::default();
-        let group = (scene.group)(clock);
+        let mut group = (scene.group)(config, clock);
+        let pinned_groups = match &scene.shown {
+            GroupShown::OnPanel => group
+                .shown_families()
+                .into_iter()
+                .map(IndicatorGroupIdentity::sole)
+                .collect(),
+            GroupShown::PinnedFrom {
+                group: pinned_group,
+                ..
+            } => vec![pinned_group.clone()],
+            GroupShown::InMenu(_) | GroupShown::InMenuPresented { .. } => Vec::new(),
+        };
+        if let ShowcasedGroup::Menus(menus) = &mut group {
+            menus.pin_groups(pinned_groups, config, clock);
+        }
         let silenced_alerts = Task::done(ShowcaseMessage::Notification(
             NotificationMessage::Preference(ToastPreferenceMessage::AlertSoundLoaded(
                 AlertSound::Silent,
@@ -180,30 +192,11 @@ impl ShowcaseState {
         ));
         let mut group_menus = NodeStates::default();
         if let GroupShown::InMenuPresented { presentation, .. } = &scene.shown {
-            let _unsaved_presentation =
-                group_menus.update(GroupMenuMessage::PresentationLoaded(*presentation));
-        }
-        if let GroupShown::PinnedFrom { group, .. } = &scene.shown {
-            let _unsaved_pin = group_menus.update(GroupMenuMessage::TogglePin {
-                entry: GroupMenuPin::Group(group.clone()),
-            });
-        }
-        if scene.shown == GroupShown::OnPanel {
-            let shown_groups: Vec<IndicatorGroupIdentity> = group
-                .group_nodes(config, clock)
-                .iter()
-                .filter_map(|group_node| match group_node {
-                    ErasedNode::Group(group) => Some(group.identity()),
-                    ErasedNode::Indicator(_) | ErasedNode::Section(_) | ErasedNode::Source(_) => {
-                        None
-                    }
-                })
-                .collect();
-            shown_groups.into_iter().for_each(|group_identity| {
-                let _unsaved_pin = group_menus.update(GroupMenuMessage::TogglePin {
-                    entry: GroupMenuPin::Group(group_identity),
-                });
-            });
+            let _unsaved_presentation = group_menus.update(
+                GroupMenuMessage::PresentationLoaded(*presentation),
+                config,
+                clock,
+            );
         }
         let state = ShowcaseState {
             scene,
@@ -238,10 +231,10 @@ impl ShowcaseState {
                 Task::none()
             }
             ShowcaseMessage::Notification(message) => self.update_notification(message),
-            delivery => {
-                let _delivery_for_another_group = self.group.update(delivery, self.clock);
-                Task::none()
+            ShowcaseMessage::AppearancePresetApplied(preset) => {
+                self.apply_appearance_preset(preset)
             }
+            delivery => self.group.update(delivery, &self.config, self.clock),
         }
     }
 }

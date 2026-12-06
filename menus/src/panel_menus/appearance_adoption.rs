@@ -3,12 +3,9 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    PanelMenus,
-    display_menu::{dark_mode_group::DarkModeInteraction, menu_routing::DisplayMenuInteraction},
-    menu_routing::{PanelMenusInteraction, PanelMenusMessage},
-    menu_update::MenuUpdate,
-    settings_menu::{
+use super::{PanelMenus, menu_routing::PanelMenusMessage};
+use crate::{
+    bottom_start_zone::settings_menu::{
         appearance_presets::{AppearancePreset, ShellAppearance},
         layer_appearance_controls::AppearanceMessage,
         menu_routing::SettingsMenuMessage,
@@ -18,10 +15,15 @@ use super::{
         sidebar_settings_group::SidebarSettingsMessage,
         tooltip_settings_group::TooltipSettingsMessage,
     },
+    group_indicators::node_tree::NodeAction,
+    top_end_zone::{
+        TopEndMessage,
+        display_menu::{dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage},
+    },
 };
 
 pub struct PresetAdoption {
-    pub panel_menus_update: MenuUpdate<PanelMenusMessage>,
+    pub panel_menus_action: NodeAction<PanelMenusMessage>,
     pub menu_appearance: LayerAppearance,
 }
 
@@ -29,14 +31,38 @@ impl PanelMenus {
     #[must_use]
     pub fn shell_appearance(&self, menu_appearance: LayerAppearance) -> ShellAppearance {
         ShellAppearance {
-            scheme: self.display.dark_mode_group.scheme(),
-            panels: self.settings.panel_settings_group.layer.appearance(),
-            sidebar: self.settings.sidebar_settings_group.layer.appearance(),
-            notifications: self.settings.notification_settings_group.layer.appearance(),
-            tooltips: self.settings.tooltip_settings_group.layer.appearance(),
+            scheme: self.top_end.display.dark_mode_group.scheme(),
+            panels: self
+                .bottom_start
+                .settings
+                .panel_settings_group
+                .layer
+                .appearance(),
+            sidebar: self
+                .bottom_start
+                .settings
+                .sidebar_settings_group
+                .layer
+                .appearance(),
+            notifications: self
+                .bottom_start
+                .settings
+                .notification_settings_group
+                .layer
+                .appearance(),
+            tooltips: self
+                .bottom_start
+                .settings
+                .tooltip_settings_group
+                .layer
+                .appearance(),
             menus: menu_appearance,
-            panel_layout: self.settings.panel_settings_group.panel_layout(),
-            screen_edge_shadow: self.settings.screen_edge_group.stored_shadow(),
+            panel_layout: self
+                .bottom_start
+                .settings
+                .panel_settings_group
+                .panel_layout(),
+            screen_edge_shadow: self.bottom_start.settings.screen_edge_group.stored_shadow(),
         }
     }
 
@@ -49,7 +75,12 @@ impl PanelMenus {
     ) -> PresetAdoption {
         let current = self.shell_appearance(menu_appearance);
         let next = preset.applied_to(current);
-        let settings_updates: Vec<MenuUpdate<PanelMenusMessage>> = [
+        let scheme_message = (next.scheme != current.scheme).then_some(PanelMenusMessage::TopEnd(
+            TopEndMessage::Display(DisplayMenuMessage::DarkMode(DarkModeMessage::SwitchScheme(
+                next.scheme,
+            ))),
+        ));
+        let panel_menus_action = [
             SettingsMenuMessage::PanelSettings(PanelSettingsMessage::Appearance(
                 AppearanceMessage::Adopted(next.panels),
             )),
@@ -68,21 +99,12 @@ impl PanelMenus {
             )),
         ]
         .into_iter()
-        .map(|settings_message| {
-            self.update(PanelMenusMessage::Settings(settings_message), config, clock)
-        })
+        .map(PanelMenusMessage::from)
+        .chain(scheme_message)
+        .map(|message| self.update(message, config, clock))
         .collect();
-        let scheme_update = (next.scheme != current.scheme).then(|| {
-            self.interact(
-                PanelMenusInteraction::Display(DisplayMenuInteraction::DarkMode(
-                    DarkModeInteraction::SwitchScheme(next.scheme),
-                )),
-                config,
-                clock,
-            )
-        });
         PresetAdoption {
-            panel_menus_update: settings_updates.into_iter().chain(scheme_update).collect(),
+            panel_menus_action: NodeAction::Batch(panel_menus_action),
             menu_appearance: next.menus,
         }
     }

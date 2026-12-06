@@ -20,6 +20,9 @@ impl PanelContents {
                 .subscription(buses, window_menu_bar_presence)
                 .map(Message::WindowMenuBar),
             OutputWindows::launcher_entry_subscription(buses).map(Message::OutputWindows),
+            self.panel_menus
+                .bus_subscription(buses)
+                .map(Message::PanelMenus),
         ])
     }
 }

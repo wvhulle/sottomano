@@ -1,0 +1,106 @@
+use corredo::popovers::MenuEntry;
+use iced::Task;
+use sottomano_surfaces::{
+    background_runtime::{
+        background_work::logged_failure_task, layer_surfaces::ActivationTokenOutcome,
+    },
+    icon_catalog::drawable_icon_catalog::{DrawableIconSources, IconCatalog},
+    menu_handles::node_key::NodeKey,
+};
+use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::{
+    TrayCommand, activate_tray_item, activate_tray_item_with_token,
+};
+use sottomano_system_readings::{
+    desktop_windows_apps::status_notifier_tray::{TrayItemIcon, TrayMenuPath},
+    theme_icons::icon_requests::{IconRequest, tray_item_icon_request},
+};
+use sottomano_toml_config::Config;
+
+use super::{
+    TrayGroup, TrayHostConnection, TrayMessage, tray_item::unidentified_tray_icon_request,
+};
+use crate::group_menus::menu_node_entries::{
+    menu_icon_side_px, menu_node_entries, menu_node_icon_requests,
+};
+
+impl TrayGroup {
+    #[must_use]
+    pub fn icon_requests(&self, config: &Config) -> Vec<IconRequest> {
+        let menu_icon_side_px = menu_icon_side_px(config);
+        self.items
+            .get()
+            .into_iter()
+            .flatten()
+            .flat_map(|item| {
+                let item_request = match &item.icon {
+                    TrayItemIcon::Named {
+                        icon_name,
+                        item_theme_path,
+                    } => Some(tray_item_icon_request(icon_name, item_theme_path)),
+                    TrayItemIcon::NoIcon | TrayItemIcon::Pixmap(_) => None,
+                };
+                item_request
+                    .into_iter()
+                    .chain(menu_node_icon_requests(&item.menu, menu_icon_side_px))
+            })
+            .chain([unidentified_tray_icon_request()])
+            .collect()
+    }
+
+    #[must_use]
+    pub fn menu_entries_named(
+        &self,
+        item_name: &str,
+        config: &Config,
+        icon_catalog: &IconCatalog,
+    ) -> Vec<MenuEntry<'static, NodeKey, TrayMessage>> {
+        let Some(item) = self
+            .items
+            .get()
+            .into_iter()
+            .flatten()
+            .find(|item| item.name == item_name)
+        else {
+            return Vec::new();
+        };
+        let TrayMenuPath::Exported(menu_path) = item.menu_path.clone() else {
+            return Vec::new();
+        };
+        let item_address = item.address.clone();
+        let on_activate = move |id| TrayMessage::MenuItemClicked {
+            address: item_address.clone(),
+            menu_path: menu_path.clone(),
+            id,
+        };
+        menu_node_entries(
+            &item.menu,
+            config,
+            DrawableIconSources {
+                icon_catalog,
+                pixmap_handles: &self.pixmap_handles,
+            },
+            &on_activate,
+        )
+    }
+
+    pub(super) fn command(
+        &self,
+        command: TrayCommand,
+        token: ActivationTokenOutcome,
+    ) -> Task<TrayMessage> {
+        let TrayHostConnection::Connected(host) = &self.host else {
+            return Task::none();
+        };
+        let host = host.clone();
+        match token {
+            ActivationTokenOutcome::Issued(activation_token) => logged_failure_task(
+                "tray: activate".to_owned(),
+                activate_tray_item_with_token(host, command, activation_token),
+            ),
+            ActivationTokenOutcome::Unavailable => logged_failure_task(
+                "tray: activate".to_owned(),
+                activate_tray_item(host, command),
+            ),
+        }
+    }
+}

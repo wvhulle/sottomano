@@ -1,0 +1,199 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, Subscription};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    shell_theme::{
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    cpu_memory_compute::memory_stall_pressure::{MemoryStallPressure, StallAverages},
+};
+use sottomano_toml_config::{Config, severity::Severity};
+use uom::si::ratio::percent;
+
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const STALL_WARNING_PERCENT: f64 = 20.0;
+const STALL_CRITICAL_PERCENT: f64 = 40.0;
+
+const STALL_WINDOW_HEADINGS: [ColumnHeading; 3] = [
+    ColumnHeading::titled("10 s"),
+    ColumnHeading::titled("1 min"),
+    ColumnHeading::titled("5 min"),
+];
+
+struct StalledTasksRow {
+    stalled_tasks: &'static str,
+    averages: StallAverages,
+}
+
+impl From<StalledTasksRow> for TableRecord<3> {
+    fn from(stalled_tasks_row: StalledTasksRow) -> Self {
+        TableRecord::with_cells(
+            stalled_tasks_row.stalled_tasks,
+            [
+                Quantity::share(stalled_tasks_row.averages.last_10_seconds).into(),
+                Quantity::share(stalled_tasks_row.averages.last_minute).into(),
+                Quantity::share(stalled_tasks_row.averages.last_5_minutes).into(),
+            ],
+        )
+    }
+}
+
+fn memory_stall_hover_card(pressure: &MemoryStallPressure) -> Vec<Section> {
+    vec![Section::new(
+        "Averages",
+        headed_table(
+            STALL_WINDOW_HEADINGS,
+            [
+                StalledTasksRow {
+                    stalled_tasks: "Some tasks stalled",
+                    averages: pressure.some,
+                },
+                StalledTasksRow {
+                    stalled_tasks: "All tasks stalled",
+                    averages: pressure.full,
+                },
+            ],
+        ),
+    )]
+}
+
+fn stall_level(pressure: &MemoryStallPressure) -> Severity {
+    match pressure.some.last_minute.get::<percent>() {
+        stalled if stalled >= STALL_CRITICAL_PERCENT => Severity::Critical,
+        stalled if stalled >= STALL_WARNING_PERCENT => Severity::Warning,
+        _ => Severity::Normal,
+    }
+}
+
+pub struct StallPressure {
+    pub pressure: SubscribedSnapshot<MemoryStallPressure>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum StallPressureMessage {
+    Pressure(SnapshotDelivery<MemoryStallPressure>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for StallPressureMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        StallPressureMessage::State(message)
+    }
+}
+
+impl StallPressure {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(MemoryStallPressure::NAME)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.pressure.sections_described_by(memory_stall_hover_card)
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, StallPressureMessage> {
+        let look = match self.pressure.get() {
+            Some(pressure) => StatusLook {
+                severity: stall_level(pressure),
+                ..StatusLook::default()
+            },
+            None => StatusLook::default(),
+        };
+
+        IconGlyph::from(Phosphor::Gauge(Weight::Regular))
+            .view(config.theme.font.icon_size_px, look.glyph_color())
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, StallPressureMessage> {
+        NodeValue::from(&self.pressure).view(config, |pressure| {
+            panel_text(
+                &config.theme.font,
+                Quantity::share(pressure.some.last_minute).localized_text(config.calendar.locale),
+            )
+            .into()
+        })
+    }
+}
+
+impl PanelNode for StallPressure {
+    type Message = StallPressureMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, StallPressureMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: StallPressureMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<StallPressureMessage> {
+        match message {
+            StallPressureMessage::Pressure(delivery) => {
+                self.pressure.receive(delivery, clock);
+                let Some(pressure) = self.pressure.get() else {
+                    return NodeAction::None;
+                };
+                self.state.raised(
+                    NodeAlert::of_severity(stall_level(pressure)),
+                    &self.name(),
+                    config,
+                    clock,
+                )
+            }
+            StallPressureMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<StallPressureMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::of::<MemoryStallPressure>((), StallPressureMessage::Pressure)
+                    .subscription()
+            }
+        }
+    }
+}

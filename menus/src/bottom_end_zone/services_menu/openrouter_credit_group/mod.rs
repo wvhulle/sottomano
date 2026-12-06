@@ -1,0 +1,313 @@
+mod best_models;
+mod credit_spend;
+mod group_rows_view;
+mod most_used_model;
+mod strict_budget;
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Row, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    ai_usage_spend::{
+        calendar_spend_forecast::SpendBudget,
+        openrouter_credits::{OpenRouterAccount, OpenRouterSpend, OpenRouterStrictBudget},
+        openrouter_model_rankings::OpenRouterModelRankings,
+    },
+    system_protocol_clients::dbus_desktop_buses::OnBus,
+};
+use sottomano_toml_config::{Config, secrets::StoredSecret};
+
+use self::{
+    best_models::{BestModels, BestModelsMessage},
+    credit_spend::{CreditSpend, spend_alert},
+    strict_budget::{StrictBudget, StrictBudgetMessage},
+};
+use crate::{
+    bottom_end_zone::services_menu::most_used_model::{
+        MOST_USED_MODEL_NAME, MOST_USED_SPEND_NAME, MostUsedModel, MostUsedSpend,
+    },
+    group_indicators::{
+        node_tree::{
+            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+};
+
+#[derive(Clone, Copy)]
+pub struct OpenRouterSpendInput<'input> {
+    pub spend: &'input SubscribedSnapshot<OpenRouterSpend>,
+    pub place: NodePlace,
+}
+
+pub struct OpenRouterCreditGroup {
+    pub spend: SubscribedSnapshot<OpenRouterSpend>,
+    pub management_key: StoredSecret,
+    pub credit_spend: CreditSpend,
+    pub strict_budget: StrictBudget,
+    pub best_models: BestModels,
+    pub most_used_model: MostUsedModel<3>,
+    pub most_used_spend: MostUsedSpend<3>,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum OpenRouterCreditMessage {
+    Spend(SnapshotDelivery<OpenRouterSpend>),
+    CreditSpend(NodeStateMessage),
+    StrictBudget(StrictBudgetMessage),
+    BestModels(BestModelsMessage),
+    MostUsedModel(NodeStateMessage),
+    MostUsedSpend(NodeStateMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for OpenRouterCreditMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        OpenRouterCreditMessage::State(message)
+    }
+}
+
+impl OpenRouterCreditGroup {
+    #[must_use]
+    pub fn new(management_key: StoredSecret) -> Self {
+        let state = GroupState {
+            alerting: AlertDeclaration::Declared,
+            ..GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::OpenRouterCredit,
+            ))
+        };
+        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        Self {
+            spend: SubscribedSnapshot::default(),
+            credit_spend: CreditSpend {
+                state: IndicatorState {
+                    alerting: AlertDeclaration::Declared,
+                    ..row_state(OpenRouterSpend::NAME)
+                },
+            },
+            strict_budget: StrictBudget {
+                budget: SubscribedSnapshot::default(),
+                management_key: management_key.clone(),
+                state: row_state(OpenRouterStrictBudget::NAME),
+            },
+            best_models: BestModels {
+                rankings: SubscribedSnapshot::default(),
+                management_key: management_key.clone(),
+                state: row_state(OpenRouterModelRankings::NAME),
+            },
+            most_used_model: MostUsedModel {
+                state: row_state(MOST_USED_MODEL_NAME),
+            },
+            most_used_spend: MostUsedSpend {
+                state: row_state(MOST_USED_SPEND_NAME),
+            },
+            management_key,
+            state,
+        }
+    }
+
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::OpenRouterCredit.title())
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, OpenRouterCreditMessage> {
+        IconGlyph::from(SimpleIcon::OpenRouter).view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn headline_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, OpenRouterCreditMessage> {
+        self.credit_spend
+            .view(
+                config,
+                clock,
+                OpenRouterSpendInput {
+                    spend: &self.spend,
+                    place,
+                },
+            )
+            .map(OpenRouterCreditMessage::CreditSpend)
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<OpenRouterCreditMessage> {
+        NodeAction::Batch(vec![
+            self.credit_spend
+                .update(message.clone(), config, clock)
+                .map(OpenRouterCreditMessage::CreditSpend),
+            self.strict_budget
+                .update(StrictBudgetMessage::State(message.clone()), config, clock)
+                .map(OpenRouterCreditMessage::StrictBudget),
+            self.best_models
+                .update(BestModelsMessage::State(message.clone()), config, clock)
+                .map(OpenRouterCreditMessage::BestModels),
+            self.most_used_model
+                .update(message.clone(), config, clock)
+                .map(OpenRouterCreditMessage::MostUsedModel),
+            self.most_used_spend
+                .update(message.clone(), config, clock)
+                .map(OpenRouterCreditMessage::MostUsedSpend),
+        ])
+    }
+}
+
+impl PanelNode for OpenRouterCreditGroup {
+    type Message = OpenRouterCreditMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, OpenRouterCreditMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => Row::with_children(
+                (self.state.pin == PinState::Pinned)
+                    .then(|| {
+                        PanelItem::new(self.view(
+                            config,
+                            clock,
+                            NodePlace::Handle(Default::default()),
+                        ))
+                        .group_view(&self.state, config)
+                    })
+                    .into_iter()
+                    .chain(self.placed_rows(
+                        config,
+                        clock,
+                        NodePlace::PanelItem,
+                        |_row_state, element| element,
+                    )),
+            )
+            .align_y(Alignment::Center)
+            .into(),
+            NodePlace::Handle(_) => row![
+                self.icon_view(config),
+                self.headline_view(config, clock, place)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: OpenRouterCreditMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<OpenRouterCreditMessage> {
+        match message {
+            OpenRouterCreditMessage::Spend(delivery) => {
+                self.spend.receive(delivery, clock);
+                let Some(spend) = self.spend.get() else {
+                    return NodeAction::None;
+                };
+                self.credit_spend
+                    .state
+                    .raised(
+                        spend_alert(spend, clock),
+                        &self.credit_spend.name(),
+                        config,
+                        clock,
+                    )
+                    .map(OpenRouterCreditMessage::CreditSpend)
+            }
+            OpenRouterCreditMessage::CreditSpend(message) => self
+                .credit_spend
+                .update(message, config, clock)
+                .map(OpenRouterCreditMessage::CreditSpend),
+            OpenRouterCreditMessage::StrictBudget(message) => self
+                .strict_budget
+                .update(message, config, clock)
+                .map(OpenRouterCreditMessage::StrictBudget),
+            OpenRouterCreditMessage::BestModels(message) => self
+                .best_models
+                .update(message, config, clock)
+                .map(OpenRouterCreditMessage::BestModels),
+            OpenRouterCreditMessage::MostUsedModel(message) => self
+                .most_used_model
+                .update(message, config, clock)
+                .map(OpenRouterCreditMessage::MostUsedModel),
+            OpenRouterCreditMessage::MostUsedSpend(message) => self
+                .most_used_spend
+                .update(message, config, clock)
+                .map(OpenRouterCreditMessage::MostUsedSpend),
+            OpenRouterCreditMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            OpenRouterCreditMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<OpenRouterCreditMessage> {
+        let readers_live = [
+            self.credit_spend.state.liveness(),
+            self.most_used_model.state.liveness(),
+            self.most_used_spend.state.liveness(),
+        ]
+        .iter()
+        .any(|liveness| *liveness != Liveness::Closed);
+        let shared_readings = match (readers_live, &self.management_key) {
+            (true, StoredSecret::Present(management_key)) => {
+                let budget = &config.panel_menus.services.openrouter_credit;
+                NodeFeed::keyed_own_bus::<OpenRouterSpend, OpenRouterAccount>(
+                    OpenRouterAccount {
+                        management_key: management_key.clone(),
+                        budget: SpendBudget {
+                            monthly_limit_usd: budget.monthly_budget_usd,
+                        },
+                        daily_warning_usd: budget.daily_warning_usd,
+                    },
+                    |buses, inputs| OnBus { buses, inputs },
+                    |_account, delivery| OpenRouterCreditMessage::Spend(delivery),
+                )
+                .subscription()
+            }
+            (false, _) | (true, StoredSecret::Absent) => Subscription::none(),
+        };
+        Subscription::batch([
+            shared_readings,
+            self.strict_budget
+                .subscription(config)
+                .map(OpenRouterCreditMessage::StrictBudget),
+            self.best_models
+                .subscription(config)
+                .map(OpenRouterCreditMessage::BestModels),
+        ])
+    }
+}

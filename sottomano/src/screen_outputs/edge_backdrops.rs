@@ -141,6 +141,7 @@ impl DesktopShell {
     pub(crate) fn edge_shadow_look(&self) -> EdgeShadowLook {
         self.panel_contents
             .panel_menus
+            .bottom_start
             .settings
             .screen_edge_group
             .edge_shadow_look(&self.config.theme.palette)

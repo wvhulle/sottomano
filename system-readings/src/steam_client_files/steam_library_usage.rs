@@ -39,7 +39,7 @@ pub struct SteamLibraryUsage {
     pub app_kinds: SteamAppKinds,
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum SteamLibraryReadFailure {
     #[error(transparent)]
     Watch(#[from] ChangeWatchFailure),
@@ -48,9 +48,15 @@ pub enum SteamLibraryReadFailure {
     #[error(transparent)]
     AppInfo(#[from] AppInfoReadFailure),
     #[error("free space of Steam library unreadable: {0}")]
-    FreeSpace(#[from] io::Error),
+    FreeSpace(io::ErrorKind),
     #[error("free space of Steam library exceeds 64 bits")]
     FreeSpaceOverflow,
+}
+
+impl From<io::Error> for SteamLibraryReadFailure {
+    fn from(space_failure: io::Error) -> Self {
+        Self::FreeSpace(space_failure.kind())
+    }
 }
 
 fn read_library_usage(

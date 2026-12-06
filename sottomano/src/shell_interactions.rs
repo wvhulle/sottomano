@@ -1,9 +1,12 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_menus::{
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+    group_indicators::{
+        indicator_group_interaction::IndicatorGroupInteraction,
+        node_tree::{NodeAction, NodeStateChange, NodeStateMessage, NodeTarget},
+    },
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, PanelPin, PanelPinDuration},
-    panel_menus::settings_menu::appearance_presets_group::AppearancePresetsMessage,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_surfaces::{
     background_runtime::background_work::{compositor_request, copy_to_clipboard},
@@ -20,6 +23,13 @@ impl DesktopShell {
     pub(crate) fn interact(&mut self, interaction: ShellInteraction) -> Task<Message> {
         match interaction {
             ShellInteraction::Group(group_interaction) => self.interact_group(group_interaction),
+            ShellInteraction::PanelMenusOnSurface { origin, message } => {
+                let action =
+                    self.panel_contents
+                        .panel_menus
+                        .update(message, &self.config, self.clock);
+                self.apply_node_action(origin.anchored_action(action))
+            }
             ShellInteraction::Popup(popup_message) => self.update_popup(popup_message),
             ShellInteraction::Notification(notification) => self.update_notification(notification),
             ShellInteraction::DismissPressed => {
@@ -56,10 +66,10 @@ impl DesktopShell {
             }
             PopupMessage::ReleaseFromPanel(panel_pin) => self.release_from_panel(panel_pin),
             PopupMessage::ToggleAlertWatch { indicator, current } => {
-                self.update_group_menus(GroupMenuMessage::SetWatch {
-                    entry: GroupMenuPin::Item(indicator),
-                    watch: current.toggled(),
-                })
+                self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Addressed(
+                    NodeTarget::Row(indicator),
+                    NodeStateChange::SetWatch(current.toggled()),
+                )))
             }
         }
     }
@@ -68,11 +78,20 @@ impl DesktopShell {
         let PanelPin {
             entry, duration, ..
         } = panel_pin;
-        let release = match duration {
-            PanelPinDuration::Permanent => GroupMenuMessage::TogglePin { entry },
-            PanelPinDuration::ForcedByConfig { .. } => return Task::none(),
+        let PanelPinDuration::Permanent = duration else {
+            return Task::none();
         };
-        Task::batch([self.dismiss_popups(), self.update_group_menus(release)])
+        let target = match entry {
+            GroupMenuPin::Item(indicator) => NodeTarget::Row(indicator),
+            GroupMenuPin::Group(identity) => NodeTarget::Group(identity),
+        };
+        Task::batch([
+            self.dismiss_popups(),
+            self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Addressed(
+                target,
+                NodeStateChange::TogglePin,
+            ))),
+        ])
     }
 
     fn update_workspaces(&mut self, workspaces_message: WorkspacesMessage) -> Task<Message> {
@@ -104,15 +123,10 @@ impl DesktopShell {
                 self.interact_output_windows(interaction)
             }
             IndicatorGroupInteraction::AppLauncher(message) => self.update_app_launcher(message),
-            IndicatorGroupInteraction::AppearancePresets(AppearancePresetsMessage::Apply(
-                preset,
-            )) => self.adopt_appearance_preset(preset),
             IndicatorGroupInteraction::WindowMenuBar(interaction) => {
                 self.interact_window_menu_bar(interaction)
             }
-            IndicatorGroupInteraction::PanelMenus(interaction) => {
-                self.interact_panel_menus(interaction)
-            }
+            IndicatorGroupInteraction::PanelMenus(message) => self.update_panel_menus(message),
             IndicatorGroupInteraction::GroupMenus(message) => self.update_group_menus(message),
         }
     }
@@ -121,11 +135,11 @@ impl DesktopShell {
         let group_menus = &self.panel_contents.group_menus;
         let expanded_before = group_menus.expansions.expanded().clone();
         let cascade_before = group_menus.inspection.cascade.open_submenus.clone();
-        let task = self
+        let action = self
             .panel_contents
             .group_menus
-            .update(message)
-            .map(Message::NodeStates);
+            .update(message, &self.config, self.clock);
+        let task = group_menu_task(action);
         self.panel_contents.close_collapsed_groups(&expanded_before);
         if self
             .panel_contents
@@ -138,5 +152,15 @@ impl DesktopShell {
             self.panel_contents.app_launcher_menu.forget_inspected_app();
         }
         task
+    }
+}
+
+fn group_menu_task(action: NodeAction<GroupMenuMessage>) -> Task<Message> {
+    match action {
+        NodeAction::Run(task) => task.map(Message::NodeStates),
+        NodeAction::Batch(actions) => Task::batch(actions.into_iter().map(group_menu_task)),
+        NodeAction::None | NodeAction::Alerts(_) | NodeAction::Notify(_) | NodeAction::Shell(_) => {
+            Task::none()
+        }
     }
 }

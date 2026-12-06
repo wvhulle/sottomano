@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
-use sottomano_menus::panel_menus::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
+use sottomano_menus::bottom_end_zone::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::DeliveryCadence,

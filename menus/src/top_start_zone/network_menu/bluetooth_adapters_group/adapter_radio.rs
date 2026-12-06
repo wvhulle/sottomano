@@ -1,0 +1,200 @@
+use std::iter::once;
+
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        input_report_sections::KernelErrorListing,
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::{
+    network_connectivity::bluez_bluetooth::AdapterPower,
+    system_protocol_clients::journal_follow::unexpired_events,
+    systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::bluetooth_adapter::{BluetoothAdapterReadings, BluetoothRowInput};
+use crate::group_indicators::{
+    indicator_drawing::{ReadoutBadge, badged},
+    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+};
+
+pub(super) const BLUETOOTH_ADAPTER_NAME: &str = "Bluetooth adapter";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdapterNaming {
+    SoleAdapter,
+    OneOfSeveral { label: String },
+}
+
+pub(super) fn power_description(power: &AdapterPower) -> &'static str {
+    match power {
+        AdapterPower::Off => "off",
+        AdapterPower::SwitchingOn => "turning on",
+        AdapterPower::SwitchingOff => "turning off",
+        AdapterPower::On(_) => "on",
+    }
+}
+
+fn adapter_kernel_errors(
+    readings: &BluetoothAdapterReadings,
+    clock: Clock,
+) -> Vec<&DeviceKernelError> {
+    let kernel_device = format!("+bluetooth:{}", readings.adapter.controller_name);
+    unexpired_events(&readings.kernel_errors, clock.wall)
+        .filter(|error| error.kernel_device == kernel_device)
+        .collect()
+}
+
+fn radio_status_look(readings: &BluetoothAdapterReadings, clock: Clock) -> StatusLook {
+    match readings.adapter.power {
+        AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => StatusLook {
+            activity: Activity::Pending,
+            ..StatusLook::default()
+        },
+        AdapterPower::Off => StatusLook {
+            activity: Activity::Off,
+            ..StatusLook::default()
+        },
+        AdapterPower::On(_) if !adapter_kernel_errors(readings, clock).is_empty() => StatusLook {
+            severity: Severity::Warning,
+            ..StatusLook::default()
+        },
+        AdapterPower::On(_) => StatusLook::default(),
+    }
+}
+
+pub struct AdapterRadio {
+    pub state: IndicatorState,
+}
+
+impl AdapterRadio {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(BLUETOOTH_ADAPTER_NAME)
+    }
+
+    pub fn sections(&self, readings: &BluetoothAdapterReadings, clock: Clock) -> Vec<Section> {
+        let adapter = &readings.adapter;
+        let connected_count = match &adapter.power {
+            AdapterPower::On(powered) => vec![LabeledValue::new(
+                "Connected",
+                Quantity::count(powered.connected.len()),
+            )],
+            AdapterPower::Off | AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => {
+                Vec::new()
+            }
+        };
+        let overview = Section::new(
+            format!("Bluetooth {}", adapter.controller_name),
+            dictionary_table(
+                once(LabeledValue::new(
+                    "Power",
+                    power_description(&adapter.power),
+                ))
+                .chain(connected_count),
+            ),
+        );
+        let kernel_errors = adapter_kernel_errors(readings, clock);
+        once(overview)
+            .chain(
+                KernelErrorListing {
+                    kernel_errors: &kernel_errors,
+                }
+                .section(),
+            )
+            .collect()
+    }
+
+    pub(super) fn icon_view<'node>(
+        &self,
+        config: &Config,
+        readings: &BluetoothAdapterReadings,
+        clock: Clock,
+    ) -> Element<'node, NodeStateMessage> {
+        let glyph = match readings.adapter.power {
+            AdapterPower::On(_) | AdapterPower::SwitchingOn => Phosphor::Bluetooth(Weight::Regular),
+            AdapterPower::Off | AdapterPower::SwitchingOff => {
+                Phosphor::BluetoothSlash(Weight::Regular)
+            }
+        };
+        status_glyph(
+            glyph.into(),
+            radio_status_look(readings, clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    pub(super) fn value_view<'node>(
+        &self,
+        config: &'node Config,
+        readings: &'node BluetoothAdapterReadings,
+        clock: Clock,
+    ) -> Element<'node, NodeStateMessage> {
+        readings
+            .freshness
+            .value(&readings.adapter)
+            .view(config, |adapter| {
+                let label: Element<'node, NodeStateMessage> = match &readings.naming {
+                    AdapterNaming::OneOfSeveral { label } if !label.is_empty() => {
+                        panel_text(&config.theme.font, label.clone()).into()
+                    }
+                    AdapterNaming::SoleAdapter | AdapterNaming::OneOfSeveral { .. } => {
+                        Space::new().into()
+                    }
+                };
+                let badge = match adapter.power.connected_devices().len() {
+                    0 => ReadoutBadge::Unbadged,
+                    connected_count => ReadoutBadge::Counted(connected_count),
+                };
+                badged(config, label, badge, radio_status_look(readings, clock))
+            })
+    }
+}
+
+impl PanelNode for AdapterRadio {
+    type Message = NodeStateMessage;
+    type Input<'input> = BluetoothRowInput<'input>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: BluetoothRowInput<'node>,
+    ) -> Element<'node, NodeStateMessage> {
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config, input.readings, clock))
+                    .value(self.value_view(config, input.readings, clock))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings, clock))
+                .value(self.value_view(config, input.readings, clock))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.readings, clock),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}

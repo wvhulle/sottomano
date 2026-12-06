@@ -1,63 +1,121 @@
+use std::sync::Arc;
+
 use iced::{Subscription, Task};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
 use strum::IntoStaticStr;
 
-use super::{
-    PanelMenus,
-    agenda_menu::menu_routing::{AgendaMenuInteraction, AgendaMenuMessage},
-    display_menu::menu_routing::{DisplayMenuInteraction, DisplayMenuMessage},
-    gaming_menu::menu_routing::{GamingMenuInteraction, GamingMenuMessage},
-    hardware_menu::menu_routing::{HardwareMenuInteraction, HardwareMenuMessage},
-    media_menu::menu_routing::{MediaMenuInteraction, MediaMenuMessage},
-    network_menu::menu_routing::{NetworkMenuInteraction, NetworkMenuMessage},
-    services_menu::menu_routing::{ServicesMenuInteraction, ServicesMenuMessage},
-    session_menu::{
-        idle_pause_groups::IdlePauseMessage,
-        menu_routing::{SessionMenuInteraction, SessionMenuMessage},
-    },
-    session_power_menu::menu_routing::{SessionPowerMenuInteraction, SessionPowerMenuMessage},
-    settings_menu::menu_routing::{SettingsMenuInteraction, SettingsMenuMessage},
-    storage_menu::menu_routing::{StorageMenuInteraction, StorageMenuMessage},
-    virtualization_menu::menu_routing::{VirtualizationMenuInteraction, VirtualizationMenuMessage},
-};
-pub use crate::panel_menus::panel_bus_requests::PanelMenusBusRequest;
+use super::PanelMenus;
 use crate::{
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_menu_state::GroupMenuTopic, panel_menus::menu_update::MenuUpdate,
+    bottom_end_zone::{
+        BottomEndMessage,
+        services_menu::menu_routing::ServicesMenuMessage,
+        session_menu::{idle_pause_groups::IdlePauseMessage, menu_routing::SessionMenuMessage},
+        virtualization_menu::menu_routing::VirtualizationMenuMessage,
+    },
+    bottom_start_zone::{BottomStartMessage, settings_menu::menu_routing::SettingsMenuMessage},
+    group_indicators::node_tree::{NodeAction, NodeStateMessage, PanelNode},
+    group_menus::group_menu_state::StoredNodeStates,
+    top_center_zone::{
+        TopCenterMessage,
+        agenda_menu::{
+            menu_routing::AgendaMenuMessage,
+            session_focus_group::{FocusSignal, SessionFocusMessage, TrackerMessage},
+        },
+    },
+    top_end_zone::{
+        TopEndMessage, display_menu::menu_routing::DisplayMenuMessage,
+        gaming_menu::menu_routing::GamingMenuMessage, media_menu::menu_routing::MediaMenuMessage,
+        session_power_menu::menu_routing::SessionPowerMenuMessage,
+    },
+    top_start_zone::{
+        TopStartMessage, hardware_menu::menu_routing::HardwareMenuMessage,
+        network_menu::menu_routing::NetworkMenuMessage,
+        storage_menu::menu_routing::StorageMenuMessage,
+    },
 };
-
-#[derive(Debug, IntoStaticStr)]
-pub enum PanelMenusMessage {
-    Virtualization(VirtualizationMenuMessage),
-    Storage(StorageMenuMessage),
-    Gaming(GamingMenuMessage),
-    Hardware(HardwareMenuMessage),
-    Display(DisplayMenuMessage),
-    Network(NetworkMenuMessage),
-    Services(ServicesMenuMessage),
-    Media(MediaMenuMessage),
-    Settings(SettingsMenuMessage),
-    Agenda(AgendaMenuMessage),
-    Session(SessionMenuMessage),
-    SessionPower(SessionPowerMenuMessage),
-}
 
 #[derive(Debug, Clone, IntoStaticStr)]
-pub enum PanelMenusInteraction {
-    Virtualization(VirtualizationMenuInteraction),
-    Storage(StorageMenuInteraction),
-    Gaming(GamingMenuInteraction),
-    Hardware(HardwareMenuInteraction),
-    Display(DisplayMenuInteraction),
-    Network(NetworkMenuInteraction),
-    Services(ServicesMenuInteraction),
-    Media(MediaMenuInteraction),
-    Settings(SettingsMenuInteraction),
-    Agenda(AgendaMenuInteraction),
-    Session(SessionMenuInteraction),
-    SessionPower(SessionPowerMenuInteraction),
+pub enum PanelMenusMessage {
+    TopStart(TopStartMessage),
+    TopCenter(TopCenterMessage),
+    TopEnd(TopEndMessage),
+    BottomStart(BottomStartMessage),
+    BottomEnd(BottomEndMessage),
+    Shared(NodeStateMessage),
+}
+
+impl From<HardwareMenuMessage> for PanelMenusMessage {
+    fn from(message: HardwareMenuMessage) -> Self {
+        PanelMenusMessage::TopStart(TopStartMessage::Hardware(message))
+    }
+}
+
+impl From<StorageMenuMessage> for PanelMenusMessage {
+    fn from(message: StorageMenuMessage) -> Self {
+        PanelMenusMessage::TopStart(TopStartMessage::Storage(message))
+    }
+}
+
+impl From<NetworkMenuMessage> for PanelMenusMessage {
+    fn from(message: NetworkMenuMessage) -> Self {
+        PanelMenusMessage::TopStart(TopStartMessage::Network(message))
+    }
+}
+
+impl From<AgendaMenuMessage> for PanelMenusMessage {
+    fn from(message: AgendaMenuMessage) -> Self {
+        PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(message))
+    }
+}
+
+impl From<DisplayMenuMessage> for PanelMenusMessage {
+    fn from(message: DisplayMenuMessage) -> Self {
+        PanelMenusMessage::TopEnd(TopEndMessage::Display(message))
+    }
+}
+
+impl From<MediaMenuMessage> for PanelMenusMessage {
+    fn from(message: MediaMenuMessage) -> Self {
+        PanelMenusMessage::TopEnd(TopEndMessage::Media(message))
+    }
+}
+
+impl From<GamingMenuMessage> for PanelMenusMessage {
+    fn from(message: GamingMenuMessage) -> Self {
+        PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message))
+    }
+}
+
+impl From<SessionPowerMenuMessage> for PanelMenusMessage {
+    fn from(message: SessionPowerMenuMessage) -> Self {
+        PanelMenusMessage::TopEnd(TopEndMessage::SessionPower(message))
+    }
+}
+
+impl From<SettingsMenuMessage> for PanelMenusMessage {
+    fn from(message: SettingsMenuMessage) -> Self {
+        PanelMenusMessage::BottomStart(BottomStartMessage::Settings(message))
+    }
+}
+
+impl From<VirtualizationMenuMessage> for PanelMenusMessage {
+    fn from(message: VirtualizationMenuMessage) -> Self {
+        PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(message))
+    }
+}
+
+impl From<ServicesMenuMessage> for PanelMenusMessage {
+    fn from(message: ServicesMenuMessage) -> Self {
+        PanelMenusMessage::BottomEnd(BottomEndMessage::Services(message))
+    }
+}
+
+impl From<SessionMenuMessage> for PanelMenusMessage {
+    fn from(message: SessionMenuMessage) -> Self {
+        PanelMenusMessage::BottomEnd(BottomEndMessage::Session(message))
+    }
 }
 
 impl PanelMenus {
@@ -66,293 +124,117 @@ impl PanelMenus {
         message: PanelMenusMessage,
         config: &Config,
         clock: Clock,
-    ) -> MenuUpdate<PanelMenusMessage> {
+    ) -> NodeAction<PanelMenusMessage> {
         match message {
-            PanelMenusMessage::Agenda(AgendaMenuMessage::QuietChanged(change)) => {
-                self.apply_quiet_change(change)
-            }
-            PanelMenusMessage::Session(SessionMenuMessage::IdlePause(
-                IdlePauseMessage::ScreenPowerChangedByIdleAction(edge),
-            )) => self.screen_power_changed(edge, config, clock),
-            PanelMenusMessage::Virtualization(message) => self
-                .virtualization
-                .update(message, clock)
-                .map(PanelMenusMessage::Virtualization),
-            PanelMenusMessage::Storage(message) => self
-                .storage
-                .update(message, clock, &config.panel_menus.storage)
-                .map(PanelMenusMessage::Storage),
-            PanelMenusMessage::Gaming(message) => self
-                .gaming
-                .update(message, clock, &config.panel_menus.gaming.gamepad)
-                .map(PanelMenusMessage::Gaming),
-            PanelMenusMessage::Hardware(message) => self
-                .hardware
-                .update(message, clock, config)
-                .map(PanelMenusMessage::Hardware),
-            PanelMenusMessage::Display(message) => self
-                .display
-                .update(message, clock)
-                .map(PanelMenusMessage::Display),
-            PanelMenusMessage::Network(message) => self
-                .network
-                .update(message, clock, config)
-                .map(PanelMenusMessage::Network),
-            PanelMenusMessage::Services(message) => self
-                .services
-                .update(message, clock, config)
-                .map(PanelMenusMessage::Services),
-            PanelMenusMessage::Media(message) => self
-                .media
-                .update(message, clock, config)
-                .map(PanelMenusMessage::Media),
-            PanelMenusMessage::Settings(message) => self
-                .settings
-                .update(message)
-                .map(PanelMenusMessage::Settings),
-            PanelMenusMessage::Agenda(message) => self
-                .agenda
-                .update(message, clock, config)
-                .map(PanelMenusMessage::Agenda),
-            PanelMenusMessage::Session(message) => self
-                .session
-                .update(message, clock)
-                .map(PanelMenusMessage::Session),
-            PanelMenusMessage::SessionPower(message) => self
-                .session_power
-                .update(message)
-                .map(PanelMenusMessage::SessionPower),
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
+                SessionMenuMessage::IdlePause(IdlePauseMessage::ScreenPowerChangedByIdleAction(
+                    edge,
+                )),
+            )) => self
+                .top_center
+                .update(
+                    TopCenterMessage::Agenda(AgendaMenuMessage::SessionFocus(
+                        SessionFocusMessage::Tracker(TrackerMessage::Signal(
+                            FocusSignal::ScreenPower(edge),
+                        )),
+                    )),
+                    config,
+                    clock,
+                )
+                .map(PanelMenusMessage::TopCenter),
+            PanelMenusMessage::TopStart(message) => self
+                .top_start
+                .update(message, config, clock)
+                .map(PanelMenusMessage::TopStart),
+            PanelMenusMessage::TopCenter(message) => self
+                .top_center
+                .update(message, config, clock)
+                .map(PanelMenusMessage::TopCenter),
+            PanelMenusMessage::TopEnd(message) => self
+                .top_end
+                .update(message, config, clock)
+                .map(PanelMenusMessage::TopEnd),
+            PanelMenusMessage::BottomStart(message) => self
+                .bottom_start
+                .update(message, config, clock)
+                .map(PanelMenusMessage::BottomStart),
+            PanelMenusMessage::BottomEnd(message) => self
+                .bottom_end
+                .update(message, config, clock)
+                .map(PanelMenusMessage::BottomEnd),
+            PanelMenusMessage::Shared(shared) => NodeAction::Batch(vec![
+                self.top_start
+                    .update(TopStartMessage::Shared(shared.clone()), config, clock)
+                    .map(PanelMenusMessage::TopStart),
+                self.top_center
+                    .update(TopCenterMessage::Shared(shared.clone()), config, clock)
+                    .map(PanelMenusMessage::TopCenter),
+                self.top_end
+                    .update(TopEndMessage::Shared(shared.clone()), config, clock)
+                    .map(PanelMenusMessage::TopEnd),
+                self.bottom_start
+                    .update(BottomStartMessage::Shared(shared.clone()), config, clock)
+                    .map(PanelMenusMessage::BottomStart),
+                self.bottom_end
+                    .update(BottomEndMessage::Shared(shared.clone()), config, clock)
+                    .map(PanelMenusMessage::BottomEnd),
+            ]),
         }
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: PanelMenusInteraction,
-        config: &Config,
-        clock: Clock,
-    ) -> MenuUpdate<PanelMenusMessage> {
-        match interaction {
-            PanelMenusInteraction::Virtualization(interaction) => self
-                .virtualization
-                .interact(interaction)
-                .map(PanelMenusMessage::Virtualization),
-            PanelMenusInteraction::Storage(interaction) => self
-                .storage
-                .interact(interaction, &config.panel_menus.storage)
-                .map(PanelMenusMessage::Storage),
-            PanelMenusInteraction::Gaming(interaction) => self
-                .gaming
-                .interact(interaction, config, clock)
-                .map(PanelMenusMessage::Gaming),
-            PanelMenusInteraction::Hardware(interaction) => self
-                .hardware
-                .interact(interaction, config, clock)
-                .map(PanelMenusMessage::Hardware),
-            PanelMenusInteraction::Display(interaction) => self
-                .display
-                .interact(interaction, clock)
-                .map(PanelMenusMessage::Display),
-            PanelMenusInteraction::Network(interaction) => self
-                .network
-                .interact(interaction, config, clock)
-                .map(PanelMenusMessage::Network),
-            PanelMenusInteraction::Services(interaction) => self
-                .services
-                .interact(interaction, config, clock)
-                .map(PanelMenusMessage::Services),
-            PanelMenusInteraction::Media(interaction) => self
-                .media
-                .interact(interaction, config, clock)
-                .map(PanelMenusMessage::Media),
-            PanelMenusInteraction::Settings(interaction) => self
-                .settings
-                .interact(interaction)
-                .map(PanelMenusMessage::Settings),
-            PanelMenusInteraction::Agenda(interaction) => self
-                .agenda
-                .interact(interaction, config, clock)
-                .map(PanelMenusMessage::Agenda),
-            PanelMenusInteraction::Session(interaction) => self
-                .session
-                .interact(interaction, config, clock)
-                .map(PanelMenusMessage::Session),
-            PanelMenusInteraction::SessionPower(interaction) => self
-                .session_power
-                .interact(interaction)
-                .map(PanelMenusMessage::SessionPower),
-        }
-    }
-
-    pub fn topic_subscription(
-        &self,
-        topic: GroupMenuTopic,
-        buses: Option<&DesktopBuses>,
-        config: &Config,
-    ) -> Subscription<PanelMenusMessage> {
-        let bus_subscription = match buses {
-            Some(buses) => self.topic_bus_subscription(topic, buses, config),
-            None => Subscription::none(),
-        };
+    pub fn subscription(&self, config: &Config) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            self.topic_local_subscription(topic, buses, config),
-            bus_subscription,
+            self.top_start
+                .subscription(config)
+                .map(PanelMenusMessage::TopStart),
+            self.top_center
+                .subscription(config)
+                .map(PanelMenusMessage::TopCenter),
+            self.top_end
+                .subscription(config)
+                .map(PanelMenusMessage::TopEnd),
+            self.bottom_start
+                .subscription(config)
+                .map(PanelMenusMessage::BottomStart),
+            self.bottom_end
+                .subscription(config)
+                .map(PanelMenusMessage::BottomEnd),
         ])
     }
 
-    fn topic_local_subscription(
-        &self,
-        topic: GroupMenuTopic,
-        buses: Option<&DesktopBuses>,
-        config: &Config,
-    ) -> Subscription<PanelMenusMessage> {
-        match topic {
-            GroupMenuTopic::Virtualization => self
-                .virtualization
-                .subscription()
-                .map(PanelMenusMessage::Virtualization),
-            GroupMenuTopic::Storage => self
-                .storage
-                .subscription(&config.panel_menus.storage)
-                .map(PanelMenusMessage::Storage),
-            GroupMenuTopic::Gaming => self
-                .gaming
-                .subscription(&config.panel_menus.gaming.gamepad)
-                .map(PanelMenusMessage::Gaming),
-            GroupMenuTopic::Hardware => self
-                .hardware
-                .subscription(config)
-                .map(PanelMenusMessage::Hardware),
-            GroupMenuTopic::Display => self
-                .display
-                .subscription(buses)
-                .map(PanelMenusMessage::Display),
-            GroupMenuTopic::Services => self
-                .services
-                .subscription(buses, config)
-                .map(PanelMenusMessage::Services),
-            GroupMenuTopic::Media => self
-                .media
-                .subscription(config)
-                .map(PanelMenusMessage::Media),
-            GroupMenuTopic::Agenda => self
-                .agenda
-                .subscription(buses, config)
-                .map(PanelMenusMessage::Agenda),
-            GroupMenuTopic::Session => self.session.subscription().map(PanelMenusMessage::Session),
-            GroupMenuTopic::Network
-            | GroupMenuTopic::Settings
-            | GroupMenuTopic::Applications
-            | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => Subscription::none(),
-        }
-    }
-
-    fn topic_bus_subscription(
-        &self,
-        topic: GroupMenuTopic,
-        buses: &DesktopBuses,
-        config: &Config,
-    ) -> Subscription<PanelMenusMessage> {
-        match topic {
-            GroupMenuTopic::Virtualization => self
-                .virtualization
-                .bus_subscription(buses)
-                .map(PanelMenusMessage::Virtualization),
-            GroupMenuTopic::Storage => self
-                .storage
-                .bus_subscription(buses)
-                .map(PanelMenusMessage::Storage),
-            GroupMenuTopic::Hardware => self
-                .hardware
-                .bus_subscription(buses)
-                .map(PanelMenusMessage::Hardware),
-            GroupMenuTopic::Display => self
+    pub fn bus_subscription(&self, buses: &DesktopBuses) -> Subscription<PanelMenusMessage> {
+        Subscription::batch([
+            self.top_end
                 .display
                 .bus_subscription(buses)
-                .map(PanelMenusMessage::Display),
-            GroupMenuTopic::Network => self
-                .network
-                .bus_subscription(buses)
-                .map(PanelMenusMessage::Network),
-            GroupMenuTopic::Services => self
-                .services
-                .bus_subscription(buses, config)
-                .map(PanelMenusMessage::Services),
-            GroupMenuTopic::Media => self
-                .media
-                .bus_subscription(buses, config)
-                .map(PanelMenusMessage::Media),
-            GroupMenuTopic::Agenda => self
+                .map(PanelMenusMessage::from),
+            self.top_center
                 .agenda
                 .bus_subscription(buses)
-                .map(PanelMenusMessage::Agenda),
-            GroupMenuTopic::Session => self
-                .session
-                .bus_subscription(buses, config)
-                .map(PanelMenusMessage::Session),
-            GroupMenuTopic::Gaming
-            | GroupMenuTopic::Settings
-            | GroupMenuTopic::Applications
-            | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => Subscription::none(),
-        }
+                .map(PanelMenusMessage::from),
+        ])
     }
 
     pub fn load(&self, clock: Clock) -> Task<PanelMenusMessage> {
         Task::batch([
-            self.gaming.load().map(PanelMenusMessage::Gaming),
-            self.display.load().map(PanelMenusMessage::Display),
-            self.settings.load().map(PanelMenusMessage::Settings),
-            self.agenda.load(clock).map(PanelMenusMessage::Agenda),
-            self.session.load().map(PanelMenusMessage::Session),
-            self.session_power
+            Task::perform(StoredNodeStates::load(), |stored| {
+                PanelMenusMessage::Shared(NodeStateMessage::Restore(Arc::new(stored)))
+            }),
+            self.top_end.gaming.load().map(PanelMenusMessage::from),
+            self.top_end.display.load().map(PanelMenusMessage::from),
+            self.bottom_start
+                .settings
                 .load()
-                .map(PanelMenusMessage::SessionPower),
-        ])
-    }
-
-    pub fn on_buses(
-        &mut self,
-        request: PanelMenusBusRequest,
-        buses: &DesktopBuses,
-        config: &Config,
-        clock: Clock,
-    ) -> MenuUpdate<PanelMenusMessage> {
-        match request {
-            PanelMenusBusRequest::Hardware(request) => self
-                .hardware
-                .on_buses(request, buses, config, clock)
-                .map(PanelMenusMessage::Hardware),
-            PanelMenusBusRequest::Display(request) => self
-                .display
-                .on_buses(request, buses)
-                .map(PanelMenusMessage::Display),
-            PanelMenusBusRequest::Network(request) => self
-                .network
-                .on_buses(request, buses, config, clock)
-                .map(PanelMenusMessage::Network),
-            PanelMenusBusRequest::Services(request) => self
-                .services
-                .on_buses(request, buses, config, clock)
-                .map(PanelMenusMessage::Services),
-            PanelMenusBusRequest::Media(request) => self
-                .media
-                .on_buses(request, buses)
-                .map(PanelMenusMessage::Media),
-            PanelMenusBusRequest::Agenda(request) => self
+                .map(PanelMenusMessage::from),
+            self.top_center
                 .agenda
-                .on_buses(request, buses)
-                .map(PanelMenusMessage::Agenda),
-            PanelMenusBusRequest::Session(request) => self
-                .session
-                .on_buses(request, buses, config, clock)
-                .map(PanelMenusMessage::Session),
-        }
-    }
-}
-
-impl From<PanelMenusInteraction> for IndicatorGroupInteraction {
-    fn from(interaction: PanelMenusInteraction) -> Self {
-        IndicatorGroupInteraction::PanelMenus(interaction)
+                .load(clock)
+                .map(PanelMenusMessage::from),
+            self.bottom_end.session.load().map(PanelMenusMessage::from),
+            self.top_end
+                .session_power
+                .load()
+                .map(PanelMenusMessage::from),
+        ])
     }
 }

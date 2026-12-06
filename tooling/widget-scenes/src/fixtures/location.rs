@@ -4,24 +4,43 @@ use situo_client::{
     LocationFix, NearestPlace, ObservationCounts, PositionEstimate, RadioSource, ServingCell,
     SourceLookup, SourceLookupOutcome, UpdateSchedule, UpdateStatus, UpdateTrigger,
 };
-use sottomano_menus::panel_menus::agenda_menu::location_group::{LocationGroup, LocationMessage};
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_center_zone::{
+        TopCenterMessage,
+        agenda_menu::{location_group::LocationMessage, menu_routing::AgendaMenuMessage},
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{SnapshotDelivery, weather::situo_location_fix::Location};
+use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{
     angle::degree,
     f64::{Angle, Length},
     length::{kilometer, meter},
 };
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut location_group = LocationGroup::default();
-    let _ = location_group.update(
-        LocationMessage::Location(SnapshotDelivery::from(porto_location(clock))),
-        clock,
-    );
-    ShowcasedGroup::Location(Box::new(location_group))
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Agenda,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::Location],
+        messages: vec![PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+            AgendaMenuMessage::Location(LocationMessage::Location(SnapshotDelivery::from(
+                porto_location(clock),
+            ))),
+        ))],
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 pub(crate) fn porto_location(clock: Clock) -> Location {

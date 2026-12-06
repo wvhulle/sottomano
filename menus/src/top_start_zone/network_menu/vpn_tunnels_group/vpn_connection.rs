@@ -1,0 +1,246 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Alignment, Element, widget::row};
+use sottomano_surfaces::{
+    background_runtime::{background_work::logged_failure_task, clock::Clock},
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        MouseGesture,
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+    },
+};
+use sottomano_system_commands::network_connectivity::network_manager_activations::switch_nm_connection;
+use sottomano_system_readings::network_connectivity::{
+    network_manager_proxies::{AddressAssignment, NmConnectionSwitch},
+    network_manager_vpn_connections::{
+        ServerBanner, VpnActivity, VpnConnection, VpnRemoteGateway, VpnState,
+    },
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{VpnReadings, VpnRowInput};
+use crate::group_indicators::{
+    node_tree::{
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    },
+    toggle_control::SwitchPosition,
+};
+
+fn vpn_connection_state(connection: &VpnConnection) -> StatusLook {
+    match &connection.activity {
+        VpnActivity::Inactive => StatusLook {
+            activity: Activity::Off,
+            ..StatusLook::default()
+        },
+        VpnActivity::Active(tunnel) => match tunnel.vpn_state {
+            VpnState::Activated => StatusLook::default(),
+            VpnState::Failed => StatusLook {
+                severity: Severity::Warning,
+                ..StatusLook::default()
+            },
+            VpnState::Disconnected => StatusLook {
+                activity: Activity::Off,
+                ..StatusLook::default()
+            },
+            VpnState::Preparing
+            | VpnState::NeedsAuthentication
+            | VpnState::Connecting
+            | VpnState::AwaitingAddress => StatusLook {
+                activity: Activity::Pending,
+                ..StatusLook::default()
+            },
+        },
+    }
+}
+
+fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
+    let gateway = match &connection.remote_gateway {
+        VpnRemoteGateway::Configured(gateway) => {
+            vec![LabeledValue::new("Gateway", gateway.as_str())]
+        }
+        VpnRemoteGateway::Unconfigured => Vec::new(),
+    };
+    let protocol = LabeledValue::new(connection.name.as_str(), connection.protocol_label());
+    let VpnActivity::Active(tunnel) = &connection.activity else {
+        return vec![Section::new(
+            "Connection",
+            dictionary_table(
+                [protocol]
+                    .into_iter()
+                    .chain(gateway)
+                    .chain([LabeledValue::new("State", "not connected")]),
+            ),
+        )];
+    };
+    let state_entry = LabeledValue::new("State", tunnel.vpn_state.label());
+    let state_entry = match tunnel.vpn_state {
+        VpnState::Failed => state_entry.level(Severity::Warning),
+        _ => state_entry,
+    };
+    let assigned_address = |label: &'static str, assignment: &AddressAssignment| match assignment {
+        AddressAssignment::Assigned(block) => {
+            vec![LabeledValue::new(label, block.address.as_str())]
+        }
+        AddressAssignment::Unassigned => Vec::new(),
+    };
+    let banner_entries = match &tunnel.banner {
+        ServerBanner::Message(banner) => vec![LabeledValue::new("Banner", banner.as_str())],
+        ServerBanner::Silent => Vec::new(),
+    };
+    vec![
+        Section::new(
+            "Connection",
+            dictionary_table(
+                [protocol]
+                    .into_iter()
+                    .chain(gateway)
+                    .chain([state_entry])
+                    .chain(assigned_address("IPv4", &tunnel.ipv4))
+                    .chain(assigned_address("IPv6", &tunnel.ipv6))
+                    .chain(
+                        tunnel
+                            .dns
+                            .iter()
+                            .map(|nameserver| LabeledValue::new("DNS", nameserver.as_str())),
+                    ),
+            ),
+        ),
+        Section::new("Banner", dictionary_table(banner_entries)),
+    ]
+}
+
+pub struct VpnConnectionRow {
+    pub connection: VpnConnection,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum VpnConnectionMessage {
+    Switch(NmConnectionSwitch),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for VpnConnectionMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        VpnConnectionMessage::State(message)
+    }
+}
+
+impl VpnConnectionRow {
+    pub fn row_name(connection: &VpnConnection) -> NodeName {
+        NodeName::Named(connection.name.clone().into())
+    }
+
+    pub fn name(&self) -> NodeName {
+        Self::row_name(&self.connection)
+    }
+
+    pub fn sections(&self, readings: &VpnReadings) -> Vec<Section> {
+        readings
+            .network_manager_vpns
+            .hover_card_with(vpn_connection_hover_card(&self.connection))
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, VpnConnectionMessage> {
+        status_glyph(
+            Phosphor::LockKey(Weight::Regular).into(),
+            vpn_connection_state(&self.connection),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+        readings: &'node VpnReadings,
+        gestures: &NodeGestures<'node, VpnConnectionMessage>,
+    ) -> Element<'node, VpnConnectionMessage> {
+        NodeValue::from(&readings.network_manager_vpns)
+            .view(config, |_| gestures.power_glyph().view(config))
+    }
+}
+
+impl PanelNode for VpnConnectionRow {
+    type Message = VpnConnectionMessage;
+    type Input<'input> = VpnRowInput<'input>;
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _input: VpnRowInput<'node>,
+    ) -> NodeGestures<'node, VpnConnectionMessage> {
+        let vpn_switch = self.connection.switch();
+        NodeGestures(vec![match vpn_switch {
+            NmConnectionSwitch::Connect(_) => NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: "connect the VPN".into(),
+                response: GestureResponse::Switches {
+                    position: SwitchPosition::Off,
+                    message: VpnConnectionMessage::Switch(vpn_switch),
+                },
+            },
+            NmConnectionSwitch::Disconnect(_) => NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: "disconnect the VPN".into(),
+                response: GestureResponse::Switches {
+                    position: SwitchPosition::On,
+                    message: VpnConnectionMessage::Switch(vpn_switch),
+                },
+            },
+        }])
+    }
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: VpnRowInput<'node>,
+    ) -> Element<'node, VpnConnectionMessage> {
+        let gestures = self.gestures(config, input);
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config))
+                        .value(self.value_view(config, input.readings, &gestures))
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(
+                row![
+                    self.icon_view(config),
+                    self.value_view(config, input.readings, &gestures)
+                ]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
+            )
+            .pressed_by(gestures)
+            .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: VpnConnectionMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<VpnConnectionMessage> {
+        match message {
+            VpnConnectionMessage::Switch(connection_switch) => logged_failure_task(
+                format!("NetworkManager VPN {connection_switch:?}"),
+                switch_nm_connection(connection_switch),
+            )
+            .into(),
+            VpnConnectionMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

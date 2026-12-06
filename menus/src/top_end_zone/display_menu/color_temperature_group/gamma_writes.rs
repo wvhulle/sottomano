@@ -1,0 +1,64 @@
+use sottomano_system_commands::screen_brightness_color::gammarelay_color_writes;
+use sottomano_system_readings::container_run_state::RunChange;
+
+use super::{
+    ColorTemperatureGroup, ColorTemperatureMessage, as_kelvin, gamma_slider::GammaSliderMessage,
+    sun_follow::SunFollowMessage,
+};
+use crate::group_indicators::{
+    node_tree::NodeAction,
+    slider_control::{Action, ControlMessage, as_percent},
+};
+
+impl ColorTemperatureGroup {
+    pub(super) fn control_dimming(
+        &mut self,
+        control_message: ControlMessage,
+    ) -> NodeAction<ColorTemperatureMessage> {
+        match self.dimming.slider.update(control_message) {
+            Action::Opened => {
+                self.warmth.slider.close();
+                NodeAction::None
+            }
+            Action::Commit(value) => ControlMessage::commit(
+                "gamma dim",
+                value,
+                gammarelay_color_writes::set_brightness(as_percent(value)),
+            )
+            .map(|control| ColorTemperatureMessage::Dimming(GammaSliderMessage::Control(control)))
+            .into(),
+            Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,
+        }
+    }
+
+    pub(super) fn control_warmth(
+        &mut self,
+        control_message: ControlMessage,
+    ) -> NodeAction<ColorTemperatureMessage> {
+        match self.warmth.slider.update(control_message) {
+            Action::Opened => {
+                self.dimming.slider.close();
+                NodeAction::None
+            }
+            Action::Commit(value) => self
+                .sun_follow
+                .switch
+                .request(RunChange::Stop)
+                .map(|switch_message| {
+                    ColorTemperatureMessage::SunFollow(SunFollowMessage::Switch(switch_message))
+                })
+                .chain(
+                    ControlMessage::commit(
+                        "gamma temperature",
+                        value,
+                        gammarelay_color_writes::set_temperature(as_kelvin(value)),
+                    )
+                    .map(|control| {
+                        ColorTemperatureMessage::Warmth(GammaSliderMessage::Control(control))
+                    }),
+                )
+                .into(),
+            Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,
+        }
+    }
+}

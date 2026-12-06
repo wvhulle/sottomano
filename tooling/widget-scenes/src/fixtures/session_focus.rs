@@ -1,15 +1,27 @@
 use std::time::Duration;
 
-use sottomano_menus::panel_menus::agenda_menu::session_focus_group::SessionFocusGroup;
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_center_zone::{
+        TopCenterMessage,
+        agenda_menu::{
+            menu_routing::AgendaMenuMessage,
+            session_focus_group::{SessionFocusMessage, TrackerMessage},
+        },
+    },
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::login_session_presence::{
     focus_time_ledger::{FocusProject, FocusSignal, Focused, ScreenEdge},
     logind_manager::SleepEdge,
     wayland_idle_notify::IdleEdge,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup, ShowcasedMenus};
 
 fn focused(window: u64, app_id: &str) -> FocusSignal {
     FocusSignal::WindowFocused(Focused {
@@ -33,10 +45,18 @@ fn minutes_before(clock: Clock, minutes: u64) -> Clock {
     }
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let focus_config = Config::default().panel_menus.agenda.session_focus;
-    let mut group = SessionFocusGroup::started_at(&focus_config, minutes_before(clock, 230).utc());
-    for (signal, minutes_ago) in [
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    let mut menus = ShowcasedMenus::seeded(
+        MenuSeed {
+            topic: GroupMenuTopic::Agenda,
+            position: Position::Top,
+            families: vec![IndicatorGroupFamily::SessionFocus],
+            messages: Vec::new(),
+        },
+        config,
+        minutes_before(clock, 230),
+    );
+    [
         (focused(1, "kitty"), 230),
         (FocusSignal::ScreenPower(ScreenEdge::Off), 200),
         (FocusSignal::ScreenPower(ScreenEdge::On), 186),
@@ -47,8 +67,18 @@ pub fn group(clock: Clock) -> ShowcasedGroup {
         (FocusSignal::Idle(IdleEdge::Idled), 50),
         (FocusSignal::Idle(IdleEdge::Resumed), 38),
         (focused(1, "kitty"), 38),
-    ] {
-        let _ = group.record_signal(signal, &focus_config, minutes_before(clock, minutes_ago));
-    }
-    ShowcasedGroup::SessionFocus(Box::new(group))
+    ]
+    .into_iter()
+    .for_each(|(signal, minutes_ago)| {
+        let _fixture_task = menus.update(
+            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+                AgendaMenuMessage::SessionFocus(SessionFocusMessage::Tracker(
+                    TrackerMessage::Signal(signal),
+                )),
+            )),
+            config,
+            minutes_before(clock, minutes_ago),
+        );
+    });
+    ShowcasedGroup::Menus(Box::new(menus))
 }

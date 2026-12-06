@@ -1,10 +1,13 @@
-use sottomano_menus::group_indicators::panel_node::{ErasedNode, NodeKey, NodeRefresh};
+use std::borrow::Cow;
+
+use sottomano_menus::group_indicators::node_tree::NodeCard;
 use sottomano_surfaces::{
     hover_cards::{
-        CardHeader, HoverTarget, PressAction,
+        CardHeader, HoverTarget, IndicatorKey, PressAction,
         hover_card_body::hover_card_source_delivery::HoverCard,
     },
     indicator_group_identity::NodeName,
+    menu_handles::node_key::NodeKey,
     window_list::{OutputWindows, WindowTarget},
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
 };
@@ -14,12 +17,20 @@ use crate::desktop_shell::DesktopShell;
 impl DesktopShell {
     fn indicator_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
         let key = target.node_key()?;
-        if let NodeKey::Menu(topic) = key {
-            return self.topic_group_menu(topic).handle_card(self.clock);
-        }
+        let row_key = match key {
+            NodeKey::Menu(topic) => return self.topic_menu(topic).handle_card(),
+            NodeKey::Row(indicator) => indicator,
+            NodeKey::Group(identity) => IndicatorKey {
+                name: Cow::Borrowed(identity.family.title()),
+                group: identity,
+            },
+            NodeKey::Section { .. } | NodeKey::DbusMenuItem(_) | NodeKey::LauncherSubmenu(_) => {
+                return None;
+            }
+        };
         let header = match target {
             HoverTarget::PinnedOnPanel(panel_pin) => CardHeader::Pinned {
-                group_title: self.group_title_of(&key)?,
+                group_title: NodeName::fixed(row_key.group.family.title()),
                 pin: panel_pin.clone(),
             },
             HoverTarget::Node(_)
@@ -28,56 +39,16 @@ impl DesktopShell {
             | HoverTarget::WorkspaceOrder
             | HoverTarget::WorkspaceFolding => CardHeader::Unheaded,
         };
-        match self.panel_node_with(&key)? {
-            ErasedNode::Group(group) => group.handle_card(
-                header,
-                &self.config,
-                &self.panel_contents.group_menus,
-                self.clock,
-            ),
-            ErasedNode::Indicator(indicator) => {
-                let NodeKey::Row(indicator_key) = key else {
-                    return None;
-                };
-                let watch = self.panel_contents.group_menus.watch_of(
-                    &indicator_key,
-                    indicator.as_ref(),
-                    &self.config,
-                );
-                indicator.card(
-                    indicator.press_actions(&self.config),
-                    header,
-                    indicator_key,
-                    watch,
-                    &self.config,
-                    self.clock,
-                )
-            }
-            ErasedNode::Section(_) | ErasedNode::Source(_) => None,
-        }
-    }
-
-    fn group_title_of(&self, key: &NodeKey) -> Option<NodeName> {
-        let group_key = match key {
-            NodeKey::Row(indicator) => NodeKey::Group(indicator.group.clone()),
-            other_key => other_key.clone(),
-        };
-        Some(self.panel_node_with(&group_key)?.name())
-    }
-
-    #[must_use]
-    pub(crate) fn hovered_indicator_refresh(&self, target: &HoverTarget) -> NodeRefresh {
-        let Some(node) = target
-            .node_key()
-            .and_then(|node_key| self.panel_node_with(&node_key))
-        else {
-            return NodeRefresh::Unrefreshable;
-        };
-        match node {
-            ErasedNode::Group(group) => group.headline().refresh(&self.config),
-            ErasedNode::Indicator(indicator) => indicator.refresh(&self.config),
-            ErasedNode::Section(_) | ErasedNode::Source(_) => NodeRefresh::Unrefreshable,
-        }
+        let NodeCard {
+            sections,
+            press_actions,
+        } = self.row_card(&row_key);
+        HoverCard::new(
+            sections,
+            press_actions,
+            self.panel_alerts.row_lines(&row_key),
+            header,
+        )
     }
 
     #[must_use]
@@ -91,6 +62,7 @@ impl DesktopShell {
             &self.window_snapshot,
             self.panel_contents
                 .panel_menus
+                .top_end
                 .media
                 .audio_group
                 .window_sounds(),
@@ -116,6 +88,7 @@ impl DesktopShell {
                     .chain(
                         self.panel_contents
                             .panel_menus
+                            .top_center
                             .agenda
                             .session_focus_group
                             .window_usage_hover_card(*window, &self.config, self.clock),
@@ -130,6 +103,7 @@ impl DesktopShell {
                     &self.icon_catalog,
                     self.panel_contents
                         .panel_menus
+                        .bottom_start
                         .settings
                         .compositor_styling_group
                         .app_window_layout(),

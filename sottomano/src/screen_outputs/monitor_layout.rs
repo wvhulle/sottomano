@@ -4,7 +4,12 @@ use iced::{
     widget::{column, container, stack},
     window::Id,
 };
-use sottomano_menus::group_indicators::indicator_group_interaction::IndicatorGroupInteraction;
+use sottomano_menus::{
+    group_indicators::{
+        indicator_group_interaction::IndicatorGroupInteraction, node_tree::NodeAction,
+    },
+    panel_menus::{menu_routing::PanelMenusMessage, menu_update::ShellRequest},
+};
 use sottomano_surfaces::{
     desktop_panels::pointer_drag::{DragActivity, DraggedPanelSlot},
     hover_cards::{AnchorEvent, HoverCardMessage, PopupMessage, WidgetAnchor},
@@ -16,28 +21,56 @@ use sottomano_toml_config::screen_edges::Position;
 use crate::{
     desktop_panels::{bottom_panel::BOTTOM_PANEL, top_panel::TOP_PANEL},
     desktop_shell::DesktopShell,
-    shell_message::ShellInteraction,
+    shell_message::{PanelSurfaceOrigin, ShellInteraction},
 };
 
+impl PanelSurfaceOrigin {
+    fn anchored(&self, event: AnchorEvent) -> HoverCardMessage {
+        HoverCardMessage::OnSurface {
+            surface: self.surface,
+            position: self.position,
+            event: Box::new(match event {
+                AnchorEvent::LaidOut(widget_anchor) => AnchorEvent::LaidOut(WidgetAnchor {
+                    anchor: widget_anchor.anchor + self.origin_in_overlay,
+                    ..widget_anchor
+                }),
+                pointer_event => pointer_event,
+            }),
+        }
+    }
+
+    pub(crate) fn anchored_action(
+        &self,
+        action: NodeAction<PanelMenusMessage>,
+    ) -> NodeAction<PanelMenusMessage> {
+        match action {
+            NodeAction::Shell(ShellRequest::HoverCard(HoverCardMessage::Anchor(event))) => {
+                NodeAction::Shell(ShellRequest::HoverCard(self.anchored(event)))
+            }
+            NodeAction::Batch(actions) => NodeAction::Batch(
+                actions
+                    .into_iter()
+                    .map(|action| self.anchored_action(action))
+                    .collect(),
+            ),
+            unanchored => unanchored,
+        }
+    }
+}
+
 fn anchor_hover_cards_on_surface(
-    surface: Id,
-    position: Position,
-    origin_in_overlay: Vector,
+    origin: PanelSurfaceOrigin,
     content: Element<'_, ShellInteraction>,
 ) -> Element<'_, ShellInteraction> {
     content.map(move |message| match message {
         ShellInteraction::Popup(PopupMessage::HoverCard(HoverCardMessage::Anchor(event))) => {
-            ShellInteraction::from(HoverCardMessage::OnSurface {
-                surface,
-                position,
-                event: Box::new(match event {
-                    AnchorEvent::LaidOut(widget_anchor) => AnchorEvent::LaidOut(WidgetAnchor {
-                        anchor: widget_anchor.anchor + origin_in_overlay,
-                        ..widget_anchor
-                    }),
-                    pointer_event => pointer_event,
-                }),
-            })
+            ShellInteraction::from(origin.anchored(event))
+        }
+        ShellInteraction::Group(IndicatorGroupInteraction::PanelMenus(message)) => {
+            ShellInteraction::PanelMenusOnSurface {
+                origin: origin.clone(),
+                message,
+            }
         }
         unanchored => unanchored,
     })
@@ -52,12 +85,21 @@ impl DesktopShell {
         let float = self
             .panel_contents
             .panel_menus
+            .bottom_start
             .settings
             .panel_settings_group
             .float_offset_px();
         let origin = Vector::new(-float, -float);
-        let on_edge =
-            |position, content| anchor_hover_cards_on_surface(window, position, origin, content);
+        let on_edge = |position, content| {
+            anchor_hover_cards_on_surface(
+                PanelSurfaceOrigin {
+                    surface: window,
+                    position,
+                    origin_in_overlay: origin,
+                },
+                content,
+            )
+        };
         let workspace_sidebar = container(on_edge(
             Position::Left,
             self.workspace_sidebar(window, output),
@@ -105,6 +147,7 @@ impl DesktopShell {
                     self.window_assets(),
                     self.panel_contents
                         .panel_menus
+                        .top_end
                         .media
                         .audio_group
                         .window_sounds(),

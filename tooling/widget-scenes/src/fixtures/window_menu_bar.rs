@@ -7,9 +7,13 @@ use sottomano_system_readings::desktop_windows_apps::{
     dbusmenu_menu_bar_layout::DbusMenuLocation,
     focused_window_menu_bar::{FocusedMenuBar, MenuActivationRoute, MenuBarMatch, ShownMenuBar},
 };
+use sottomano_toml_config::Config;
 use zbus::{names::OwnedBusName, zvariant::OwnedObjectPath};
 
-use crate::showcased_group::{ShowcasedGroup, ShowcasedWindowMenuBar};
+use crate::{
+    showcase_program::booting_clock,
+    showcased_group::{ShowcasedGroup, ShowcasedWindowMenuBar},
+};
 
 pub const FILE_MENU_ID: i32 = 1;
 pub const FORMAT_MENU_ID: i32 = 5;
@@ -158,13 +162,16 @@ fn office_menu_location() -> DbusMenuLocation {
 
 pub fn group() -> ShowcasedGroup {
     let mut window_menu_bar = WindowMenuBar::default();
-    let _ = window_menu_bar.update(WindowMenuBarMessage::MenuBarChanged(FocusedMenuBar::Shown(
-        ShownMenuBar {
+    let fixture_config = Config::default();
+    let _fixture_action = window_menu_bar.update(
+        WindowMenuBarMessage::MenuBarChanged(FocusedMenuBar::Shown(ShownMenuBar {
             top_menus: office_top_menus(),
             activation_route: MenuActivationRoute::DbusMenu(office_menu_location()),
             menu_bar_match: MenuBarMatch::ExactWindow,
-        },
-    )));
+        })),
+        &fixture_config,
+        booting_clock(),
+    );
     ShowcasedGroup::WindowMenuBar(Box::new(ShowcasedWindowMenuBar {
         group: window_menu_bar,
         icon_catalog: IconCatalog::default(),

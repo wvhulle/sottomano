@@ -1,0 +1,164 @@
+use corredo::{
+    popovers::{MenuItem, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{Element, Task};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::shell_layer_appearance::ShellLayer,
+};
+use sottomano_toml_config::Config;
+
+use crate::{
+    bottom_start_zone::settings_menu::{
+        layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
+        settings_group_header::{settings_group_header, settings_panel_strip},
+    },
+    group_indicators::node_tree::{
+        GroupState, NodeAction, NodeCard, NodeOpening, NodePlace, NodeStateMessage, PanelNode,
+    },
+};
+
+#[derive(Debug, Clone)]
+pub enum TooltipSettingsMessage {
+    Appearance(AppearanceMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for TooltipSettingsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        TooltipSettingsMessage::State(message)
+    }
+}
+
+pub struct TooltipSettingsGroup {
+    pub layer: LayerAppearanceControls,
+    pub state: GroupState,
+}
+
+impl Default for TooltipSettingsGroup {
+    fn default() -> Self {
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::TooltipSettings,
+        ));
+        Self {
+            layer: LayerAppearanceControls::new(ShellLayer::Tooltips, &state),
+            state,
+        }
+    }
+}
+
+impl TooltipSettingsGroup {
+    pub fn load() -> Task<TooltipSettingsMessage> {
+        LayerAppearanceControls::load(ShellLayer::Tooltips).map(TooltipSettingsMessage::Appearance)
+    }
+
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, TooltipSettingsMessage>> {
+        self.layer
+            .rows_view(config, clock, layout)
+            .into_iter()
+            .map(|row| row.map(TooltipSettingsMessage::Appearance))
+            .collect()
+    }
+
+    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        match self.layer.card(row, config) {
+            Some(card) => card,
+            None => NodeCard::default(),
+        }
+    }
+}
+
+impl TooltipSettingsGroup {
+    fn pinned_rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Vec<Element<'node, TooltipSettingsMessage>> {
+        self.layer
+            .pinned_views(config, clock)
+            .into_iter()
+            .map(|row| row.map(TooltipSettingsMessage::Appearance))
+            .collect()
+    }
+}
+
+impl PanelNode for TooltipSettingsGroup {
+    type Message = TooltipSettingsMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, TooltipSettingsMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
+                config,
+                layout,
+                &self.name(),
+                Phosphor::ChatCenteredText(Weight::Regular).into(),
+                self.state.toggles(config, MenuRowEmphasis::Plain),
+            ),
+            NodePlace::PanelItem => settings_panel_strip(
+                config,
+                Phosphor::ChatCenteredText(Weight::Regular).into(),
+                &self.state,
+                self.pinned_rows_view(config, clock),
+            ),
+            NodePlace::Handle(_) => IconGlyph::from(Phosphor::ChatCenteredText(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: TooltipSettingsMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<TooltipSettingsMessage> {
+        match message {
+            TooltipSettingsMessage::Appearance(appearance) => self
+                .layer
+                .update(appearance, config, clock)
+                .map(TooltipSettingsMessage::Appearance),
+            TooltipSettingsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![
+                    restored.into(),
+                    self.layer
+                        .to_rows(&message, config, clock)
+                        .map(TooltipSettingsMessage::Appearance),
+                ])
+            }
+            TooltipSettingsMessage::State(message) => {
+                let changed = self.state.update(message);
+                if self.state.opening() == NodeOpening::Closed {
+                    self.layer.close();
+                }
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![
+                    changed.into(),
+                    self.layer
+                        .to_rows(&inherit, config, clock)
+                        .map(TooltipSettingsMessage::Appearance),
+                ])
+            }
+        }
+    }
+}

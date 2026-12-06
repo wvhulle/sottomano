@@ -1,0 +1,197 @@
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, Subscription, widget::Space};
+use notulist_client::OutputProblem;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    voice_dictation_input::notulist_dbus_output_problems::NotulistOutputProblems,
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    indicator_drawing::{ReadoutBadge, badged},
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const OUTPUT_PROBLEMS_GLYPH: Phosphor = Phosphor::Keyboard(Weight::Regular);
+
+fn problems_look(output: &NotulistOutputProblems) -> StatusLook {
+    if output.problems.is_empty() {
+        StatusLook::default()
+    } else if output.problems.iter().any(OutputProblem::blocks_typing) {
+        StatusLook {
+            activity: Activity::Off,
+            severity: Severity::Critical,
+        }
+    } else {
+        StatusLook {
+            severity: Severity::Warning,
+            ..StatusLook::default()
+        }
+    }
+}
+
+pub fn notulist_output_problems_hover_card(output: &NotulistOutputProblems) -> Vec<Section> {
+    output.problems.iter().map(output_problem_section).collect()
+}
+
+const fn output_problem_label(problem: &OutputProblem) -> &'static str {
+    match problem {
+        OutputProblem::TextFieldTypingUnavailable(_) => "No input method",
+        OutputProblem::AnotherInputMethodOwnsSeat => "Seat taken",
+        OutputProblem::VirtualKeyboardTypingUnavailable(_) => "Virtual keyboard failed",
+        OutputProblem::TranscriptDiscardedWithoutTarget => "Transcript discarded",
+    }
+}
+
+fn output_problem_section(problem: &OutputProblem) -> Section {
+    Section::new(
+        output_problem_label(problem),
+        dictionary_table([LabeledValue::new("Details", problem.to_string())]),
+    )
+}
+
+pub struct OutputProblems {
+    pub problems: SubscribedSnapshot<NotulistOutputProblems>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum OutputProblemsMessage {
+    Problems(SnapshotDelivery<NotulistOutputProblems>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for OutputProblemsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        OutputProblemsMessage::State(message)
+    }
+}
+
+impl OutputProblems {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(NotulistOutputProblems::NAME)
+    }
+
+    pub fn presence(&self) -> Presence {
+        match NodeValue::from(&self.problems) {
+            NodeValue::Fresh(output) | NodeValue::Stale(output) if output.problems.is_empty() => {
+                Presence::Unlisted
+            }
+            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
+            NodeValue::Missing(cause) => cause.presence,
+        }
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.problems
+            .sections_described_by(notulist_output_problems_hover_card)
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, OutputProblemsMessage> {
+        let size = config.theme.font.icon_size_px;
+        let glyph = IconGlyph::from(OUTPUT_PROBLEMS_GLYPH);
+        let Some(output) = self.problems.get() else {
+            return glyph.view(size, text_color);
+        };
+        let look = problems_look(output);
+        let badge = match output.problems.len() {
+            0 | 1 => ReadoutBadge::Unbadged,
+            count => ReadoutBadge::Counted(count),
+        };
+        badged(config, status_glyph(glyph, look, size), badge, look)
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, OutputProblemsMessage> {
+        NodeValue::from(&self.problems).view(config, |_| Space::new().into())
+    }
+}
+
+impl PanelNode for OutputProblems {
+    type Message = OutputProblemsMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, OutputProblemsMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: OutputProblemsMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<OutputProblemsMessage> {
+        match message {
+            OutputProblemsMessage::Problems(delivery) => {
+                self.problems.receive(delivery, clock);
+                let Some(output) = self.problems.get() else {
+                    return NodeAction::None;
+                };
+                self.state.raised(
+                    NodeAlert::from(problems_look(output)),
+                    &self.name(),
+                    config,
+                    clock,
+                )
+            }
+            OutputProblemsMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<OutputProblemsMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::own_bus::<NotulistOutputProblems>(
+                    |buses, ()| buses,
+                    OutputProblemsMessage::Problems,
+                )
+                .subscription()
+            }
+        }
+    }
+}

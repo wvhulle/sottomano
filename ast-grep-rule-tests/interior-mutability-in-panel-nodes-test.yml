@@ -1,0 +1,9 @@
+id: interior-mutability-in-panel-nodes
+valid:
+  - "struct ComputeRowInput<'node> { readings: &'node ComputeReadings }"
+  - "fn heading() -> &'static str { match source { RadioSource::Cell => \"Cell\" } }"
+invalid:
+  - "struct ComputeRowInput<'node> { readings: &'node RefCell<ComputeReadings> }"
+  - "struct Shared { hits: std::cell::Cell<u32> }"
+  - "struct Shared { latest: Arc<Mutex<Snapshot>> }"
+  - "struct Counter { count: AtomicUsize }"

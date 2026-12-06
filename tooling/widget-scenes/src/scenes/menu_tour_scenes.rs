@@ -107,7 +107,7 @@ pub static TOUR_GAMING: Scene = Scene {
 
 pub static OFFICE_MENU_BAR: Scene = Scene {
     name: "office_menu_bar",
-    group: |_| window_menu_bar::group(),
+    group: |_, _| window_menu_bar::group(),
     live: |_| unchanging(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::OnPanel,

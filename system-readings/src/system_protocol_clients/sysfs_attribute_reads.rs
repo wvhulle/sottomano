@@ -11,7 +11,7 @@ use crate::{
     system_protocol_clients::shell_command_output,
 };
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum FileReadError {
     #[error("change watch: {0}")]
     ChangeWatch(#[from] ChangeWatchFailure),

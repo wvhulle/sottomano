@@ -1,9 +1,13 @@
 use iced::Task;
 use sottomano_menus::{
+    group_indicators::node_tree::NodeAction,
     group_menus::menu_node_entries::PressDismissal,
     panel_menus::{
         window_menu_bar,
-        window_menu_bar::{WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest},
+        window_menu_bar::{
+            WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest,
+            menu_bar_switch_group::WindowMenuBarSwitchMessage,
+        },
     },
 };
 use sottomano_surfaces::background_runtime::background_work::logged_failure_task;
@@ -15,7 +19,10 @@ use crate::{
 
 impl DesktopShell {
     pub(crate) fn update_window_menu_bar(&mut self, msg: WindowMenuBarMessage) -> Task<Message> {
-        let action = self.panel_contents.window_menu_bar.update(msg);
+        let action = self
+            .panel_contents
+            .window_menu_bar
+            .update(msg, &self.config, self.clock);
         self.run_window_menu_bar_action(action)
     }
 
@@ -23,7 +30,10 @@ impl DesktopShell {
         &mut self,
         interaction: WindowMenuBarInteraction,
     ) -> Task<Message> {
-        let action = self.panel_contents.window_menu_bar.interact(interaction);
+        let action =
+            self.panel_contents
+                .window_menu_bar
+                .interact(interaction, &self.config, self.clock);
         self.run_window_menu_bar_action(action)
     }
 
@@ -31,6 +41,7 @@ impl DesktopShell {
         match action {
             window_menu_bar::Action::None => Task::none(),
             window_menu_bar::Action::Run(task) => task.map(Message::WindowMenuBar),
+            window_menu_bar::Action::Switch(action) => switch_task(action),
             window_menu_bar::Action::Activate { request, dismissal } => {
                 let activation = self.send_window_menu_bar_request(request);
                 match dismissal {
@@ -49,5 +60,16 @@ impl DesktopShell {
             format!("window menu bar: {request:?}"),
             request.send(buses.session.clone()),
         )
+    }
+}
+
+fn switch_task(action: NodeAction<WindowMenuBarSwitchMessage>) -> Task<Message> {
+    match action {
+        NodeAction::Run(task) => {
+            task.map(|message| Message::WindowMenuBar(WindowMenuBarMessage::Switch(message)))
+        }
+        NodeAction::Notify(notice) => Task::done(Message::ShellNotices(vec![notice])),
+        NodeAction::Batch(actions) => Task::batch(actions.into_iter().map(switch_task)),
+        NodeAction::None | NodeAction::Alerts(_) | NodeAction::Shell(_) => Task::none(),
     }
 }

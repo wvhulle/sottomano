@@ -1,0 +1,380 @@
+mod incus_instance_row;
+
+use std::{collections::BTreeMap, mem::take};
+
+use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Row, Space},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::{
+        engaged_looks::{glyph_looks, status_glyph},
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    backing_service_availability::Availability,
+    container_family_snapshots::{FamilyDetails, FamilyListings},
+    incus_instances::{DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceDaemonProbe},
+};
+use sottomano_toml_config::Config;
+
+pub use self::incus_instance_row::{IncusInstanceMessage, IncusInstanceRow, IncusRecord};
+use super::{engine_containers::engine_failure_label, reconciled_rows::reconciled_rows};
+use crate::group_indicators::{
+    node_tree::{
+        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState, RestoredStates,
+    },
+    snapshot_absence::AbsenceCause,
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const WATCHED_DAEMONS: [InstanceDaemon; 2] = [InstanceDaemon::Incus, InstanceDaemon::Lxd];
+
+pub struct IncusInstancesGroup {
+    pub probes: BTreeMap<InstanceDaemon, SubscribedSnapshot<InstanceDaemonProbe>>,
+    pub listings:
+        BTreeMap<InstanceDaemon, SubscribedSnapshot<FamilyListings<DaemonInstanceListing>>>,
+    pub details: BTreeMap<InstanceDaemon, SubscribedSnapshot<FamilyDetails<DaemonInstance>>>,
+    pub instances: BTreeMap<String, IncusInstanceRow>,
+    pub restored: RestoredStates,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum IncusInstancesMessage {
+    Probe(InstanceDaemon, SnapshotDelivery<InstanceDaemonProbe>),
+    Listings(
+        InstanceDaemon,
+        SnapshotDelivery<FamilyListings<DaemonInstanceListing>>,
+    ),
+    Details(
+        InstanceDaemon,
+        SnapshotDelivery<FamilyDetails<DaemonInstance>>,
+    ),
+    Instance(String, IncusInstanceMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for IncusInstancesMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        IncusInstancesMessage::State(message)
+    }
+}
+
+fn incus_glyph() -> IconGlyph {
+    Phosphor::CubeFocus(Weight::Regular).into()
+}
+
+impl Default for IncusInstancesGroup {
+    fn default() -> Self {
+        Self {
+            probes: BTreeMap::new(),
+            listings: BTreeMap::new(),
+            details: BTreeMap::new(),
+            instances: BTreeMap::new(),
+            restored: RestoredStates::default(),
+            state: GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::IncusInstances,
+            )),
+        }
+    }
+}
+
+impl IncusInstancesGroup {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::IncusInstances.title())
+    }
+
+    fn probe_availability(&self, instance_daemon: InstanceDaemon) -> Option<Availability> {
+        self.probes
+            .get(&instance_daemon)?
+            .get()
+            .map(|probe| probe.daemon_availability)
+    }
+
+    fn status_look(&self) -> StatusLook {
+        if WATCHED_DAEMONS.into_iter().any(|instance_daemon| {
+            self.probe_availability(instance_daemon) == Some(Availability::Available)
+        }) {
+            StatusLook::default()
+        } else {
+            StatusLook {
+                activity: Activity::Off,
+                ..StatusLook::default()
+            }
+        }
+    }
+
+    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, IncusInstancesMessage> {
+        status_glyph(
+            incus_glyph(),
+            self.status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn daemon_records(&self, instance_daemon: InstanceDaemon) -> Vec<IncusRecord> {
+        if let Some(instances) = self
+            .details
+            .get(&instance_daemon)
+            .and_then(SubscribedSnapshot::get)
+        {
+            return instances
+                .details
+                .iter()
+                .cloned()
+                .map(|instance| IncusRecord::Detailed {
+                    instance_daemon,
+                    instance,
+                })
+                .collect();
+        }
+        if self.probe_availability(instance_daemon) == Some(Availability::Unavailable) {
+            return Vec::new();
+        }
+        match self.listings.get(&instance_daemon) {
+            Some(SubscribedSnapshot::Unavailable {
+                cause: AbsenceCause::FetchFailed(read_failure),
+            }) => vec![IncusRecord::Unreadable {
+                instance_daemon,
+                failure_label: engine_failure_label(read_failure),
+                failure_text: read_failure.to_string(),
+            }],
+            Some(SubscribedSnapshot::Available { snapshot, .. }) => snapshot
+                .listings
+                .iter()
+                .cloned()
+                .map(|listing| IncusRecord::Listed {
+                    instance_daemon,
+                    listing,
+                })
+                .collect(),
+            Some(SubscribedSnapshot::Unavailable {
+                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent,
+            })
+            | None => Vec::new(),
+        }
+    }
+
+    fn reconcile_instances(&mut self) -> NodeAction<IncusInstancesMessage> {
+        let records: Vec<IncusRecord> = WATCHED_DAEMONS
+            .into_iter()
+            .flat_map(|instance_daemon| self.daemon_records(instance_daemon))
+            .collect();
+        self.instances = reconciled_rows(
+            take(&mut self.instances),
+            records,
+            &self.state,
+            &self.restored,
+            IncusRecord::name,
+            |kept: IncusInstanceRow, record| IncusInstanceRow { record, ..kept },
+            |record, state| IncusInstanceRow { record, state },
+        );
+        NodeAction::None
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, IncusInstancesMessage>> {
+        self.instances
+            .iter()
+            .map(|(name, instance)| {
+                instance.state.menu_item(
+                    instance
+                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .map(move |message| IncusInstancesMessage::Instance(name.clone(), message)),
+                )
+            })
+            .collect()
+    }
+
+    pub fn card(&self, row: &NodeName, config: &Config, _clock: Clock) -> NodeCard {
+        match self.instances.get(&row.to_string()) {
+            Some(instance) => NodeCard::described(
+                instance.sections(),
+                &instance.gestures(config, NodePlace::PanelItem),
+            ),
+            None => NodeCard::default(),
+        }
+    }
+
+    fn to_instances(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<IncusInstancesMessage> {
+        NodeAction::Batch(
+            self.instances
+                .iter_mut()
+                .map(|(name, instance)| {
+                    let name = name.clone();
+                    instance
+                        .update(IncusInstanceMessage::State(message.clone()), config, clock)
+                        .map(move |message| IncusInstancesMessage::Instance(name.clone(), message))
+                })
+                .collect(),
+        )
+    }
+}
+
+impl PanelNode for IncusInstancesGroup {
+    type Message = IncusInstancesMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, IncusInstancesMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(glyph_looks(
+                        incus_glyph(),
+                        self.status_look(),
+                        config.theme.font.icon_size_px,
+                    ))
+                    .value(Space::new())
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => {
+                let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
+                    PinState::Pinned => {
+                        vec![PanelItem::new(self.icon_view(config)).group_view(&self.state, config)]
+                    }
+                    PinState::Unpinned => Vec::new(),
+                };
+                Row::with_children(
+                    pinned_group.into_iter().chain(
+                        self.instances
+                            .iter()
+                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .map(|(name, row)| {
+                                row.view(config, clock, NodePlace::PanelItem)
+                                    .map(move |message| {
+                                        IncusInstancesMessage::Instance(name.clone(), message)
+                                    })
+                            }),
+                    ),
+                )
+                .align_y(Alignment::Center)
+                .into()
+            }
+            NodePlace::Handle(_) => self.icon_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: IncusInstancesMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<IncusInstancesMessage> {
+        match message {
+            IncusInstancesMessage::Probe(instance_daemon, delivery) => {
+                self.probes
+                    .entry(instance_daemon)
+                    .or_default()
+                    .receive(delivery, clock);
+                self.reconcile_instances()
+            }
+            IncusInstancesMessage::Listings(instance_daemon, delivery) => {
+                self.listings
+                    .entry(instance_daemon)
+                    .or_default()
+                    .receive(delivery, clock);
+                self.reconcile_instances()
+            }
+            IncusInstancesMessage::Details(instance_daemon, delivery) => {
+                self.details
+                    .entry(instance_daemon)
+                    .or_default()
+                    .receive(delivery, clock);
+                self.reconcile_instances()
+            }
+            IncusInstancesMessage::Instance(name, message) => {
+                let Some(instance) = self.instances.get_mut(&name) else {
+                    return NodeAction::None;
+                };
+                instance
+                    .update(message, config, clock)
+                    .map(move |message| IncusInstancesMessage::Instance(name.clone(), message))
+            }
+            IncusInstancesMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                self.restored.update(&message);
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![
+                    restored.into(),
+                    self.to_instances(&message, config, clock),
+                ])
+            }
+            IncusInstancesMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![
+                    changed.into(),
+                    self.to_instances(&inherit, config, clock),
+                ])
+            }
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<IncusInstancesMessage> {
+        let rows_liveness = || {
+            self.instances
+                .values()
+                .map(|instance| instance.state.liveness())
+        };
+        let listed = self.state.liveness() != Liveness::Closed
+            || rows_liveness().any(|liveness| liveness != Liveness::Closed);
+        let detailed = self.state.liveness() == Liveness::Open
+            || rows_liveness().any(|liveness| liveness == Liveness::Open);
+        Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
+            [
+                NodeFeed::keyed::<InstanceDaemonProbe, InstanceDaemon>(
+                    instance_daemon,
+                    instance_daemon,
+                    IncusInstancesMessage::Probe,
+                )
+                .subscription(),
+                if listed {
+                    NodeFeed::keyed::<FamilyListings<DaemonInstanceListing>, InstanceDaemon>(
+                        instance_daemon,
+                        instance_daemon,
+                        IncusInstancesMessage::Listings,
+                    )
+                    .subscription()
+                } else {
+                    Subscription::none()
+                },
+                if detailed {
+                    NodeFeed::keyed::<FamilyDetails<DaemonInstance>, InstanceDaemon>(
+                        instance_daemon,
+                        instance_daemon,
+                        IncusInstancesMessage::Details,
+                    )
+                    .subscription()
+                } else {
+                    Subscription::none()
+                },
+            ]
+        }))
+    }
+}

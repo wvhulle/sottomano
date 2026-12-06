@@ -1,0 +1,264 @@
+use corredo::popovers::MenuRowLayout;
+use sottomano_menus::{
+    bottom_start_zone::settings_menu::SettingsMenuInput,
+    group_indicators::{
+        group_events::GroupEvent,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        node_tree::{CascadeGroup, NodeCard, NodePlace},
+    },
+    group_menus::{
+        group_menu_settings::GroupMenuSettingsPanel,
+        group_menu_state::{GroupMenuTopic, family_topic},
+        group_menu_view::{MenuHandleBadge, TopicMenuNode},
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus,
+};
+use sottomano_surfaces::hover_cards::IndicatorKey;
+
+use crate::desktop_shell::DesktopShell;
+
+fn lifted_groups<'view, Message: Clone + 'static>(
+    groups: Vec<CascadeGroup<'view, Message>>,
+    lift: impl Fn(Message) -> PanelMenusMessage + Clone + 'view,
+) -> Vec<CascadeGroup<'view, GroupEvent>> {
+    groups
+        .into_iter()
+        .map(|group| {
+            let lift = lift.clone();
+            group.map(move |message| {
+                GroupEvent::from(IndicatorGroupInteraction::PanelMenus(lift(message)))
+            })
+        })
+        .collect()
+}
+
+impl DesktopShell {
+    pub(crate) fn notification_status(&self) -> NotificationStatus {
+        NotificationStatus {
+            quiet_phase: self
+                .panel_contents
+                .panel_menus
+                .top_center
+                .agenda
+                .quiet_schedule_group
+                .phase,
+            live: self.notifications.live.len(),
+            held: self.notifications.held_count(),
+        }
+    }
+
+    pub(crate) fn topic_menu(&self, topic: GroupMenuTopic) -> TopicMenuNode<'_> {
+        let handle_badge = match topic {
+            GroupMenuTopic::Gaming => self
+                .panel_contents
+                .panel_menus
+                .top_end
+                .gaming
+                .handle_badge(&self.icon_catalog),
+            GroupMenuTopic::Hardware
+            | GroupMenuTopic::Storage
+            | GroupMenuTopic::Network
+            | GroupMenuTopic::Agenda
+            | GroupMenuTopic::Media
+            | GroupMenuTopic::Display
+            | GroupMenuTopic::Virtualization
+            | GroupMenuTopic::Services
+            | GroupMenuTopic::Session
+            | GroupMenuTopic::Settings
+            | GroupMenuTopic::Applications
+            | GroupMenuTopic::WindowMenuBar
+            | GroupMenuTopic::SessionPower => MenuHandleBadge::Unbadged,
+        };
+        TopicMenuNode {
+            topic,
+            group_menus: &self.panel_contents.group_menus,
+            config: &self.config,
+            assets: self.window_assets(),
+            handle_badge,
+            alerts: self.panel_alerts.topic(topic),
+            handle_expansion: corredo::transitions::ExpansionState::Collapsed,
+        }
+    }
+
+    pub(crate) fn settings_input(&self, place: NodePlace) -> SettingsMenuInput<'_> {
+        let contents = &self.panel_contents;
+        SettingsMenuInput {
+            place,
+            shell_appearance: contents
+                .panel_menus
+                .shell_appearance(contents.group_menus.layer.appearance()),
+            workspace_switcher: &self.workspace_switcher,
+            window_list: &contents.output_windows.window_list,
+            toast_arrangement: self.notifications.settings.toast_arrangement,
+            app_launcher_menu: &contents.app_launcher_menu,
+        }
+    }
+
+    pub(crate) fn topic_cascade_groups(
+        &self,
+        topic: GroupMenuTopic,
+        layout: MenuRowLayout,
+    ) -> Vec<CascadeGroup<'_, GroupEvent>> {
+        let contents = &self.panel_contents;
+        let menus = &contents.panel_menus;
+        let config = &self.config;
+        let clock = self.clock;
+        match topic {
+            GroupMenuTopic::Hardware => lifted_groups(
+                menus
+                    .top_start
+                    .hardware
+                    .cascade_groups(config, clock, layout),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Storage => lifted_groups(
+                menus
+                    .top_start
+                    .storage
+                    .cascade_groups(config, clock, layout),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Network => lifted_groups(
+                menus.top_start.network.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    &menus.top_end.gaming.gamepad_group,
+                ),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Agenda => lifted_groups(
+                menus.top_center.agenda.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    self.notification_status(),
+                    self.notifications.settings.alert_sound,
+                ),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Media => lifted_groups(
+                menus.top_end.media.cascade_groups(config, clock, layout),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Gaming => lifted_groups(
+                menus
+                    .top_end
+                    .gaming
+                    .cascade_groups(config, clock, layout, &self.icon_catalog),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Display => lifted_groups(
+                menus.top_end.display.cascade_groups(config, clock, layout),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Virtualization => lifted_groups(
+                menus
+                    .bottom_end
+                    .virtualization
+                    .cascade_groups(config, clock, layout),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Services => lifted_groups(
+                menus
+                    .bottom_end
+                    .services
+                    .cascade_groups(config, clock, layout),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Session => lifted_groups(
+                menus.bottom_end.session.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    &self.icon_catalog,
+                    &self.window_placement,
+                ),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Settings => lifted_groups(
+                menus.bottom_start.settings.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    self.settings_input(NodePlace::MenuRow(layout)),
+                ),
+                PanelMenusMessage::from,
+            )
+            .into_iter()
+            .chain([GroupMenuSettingsPanel {
+                node_states: &contents.group_menus,
+            }
+            .cascade_group(config, clock, layout)
+            .map(|message| GroupEvent::from(IndicatorGroupInteraction::GroupMenus(message)))])
+            .chain([contents
+                .window_menu_bar
+                .switch_cascade_group(config, clock, layout)
+                .map(|interaction| {
+                    GroupEvent::from(IndicatorGroupInteraction::WindowMenuBar(interaction))
+                })])
+            .collect(),
+            GroupMenuTopic::Applications
+            | GroupMenuTopic::WindowMenuBar
+            | GroupMenuTopic::SessionPower => Vec::new(),
+        }
+    }
+
+    pub(crate) fn row_card(&self, key: &IndicatorKey) -> NodeCard {
+        let contents = &self.panel_contents;
+        let menus = &contents.panel_menus;
+        let config = &self.config;
+        let clock = self.clock;
+        match family_topic(key.group.family) {
+            GroupMenuTopic::Hardware => menus.top_start.hardware.card(key, config, clock),
+            GroupMenuTopic::Storage => menus.top_start.storage.card(key, config, clock),
+            GroupMenuTopic::Network => menus.top_start.network.card(
+                key,
+                config,
+                clock,
+                &menus.top_end.gaming.gamepad_group,
+            ),
+            GroupMenuTopic::Agenda => menus.top_center.agenda.card(
+                key,
+                config,
+                clock,
+                self.notification_status(),
+                self.notifications.settings.alert_sound,
+            ),
+            GroupMenuTopic::Media => {
+                menus
+                    .top_end
+                    .media
+                    .card(key, config, clock, &self.desktop_entries)
+            }
+            GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
+            GroupMenuTopic::Display => {
+                menus
+                    .top_end
+                    .display
+                    .card(key, config, clock, &self.outputs)
+            }
+            GroupMenuTopic::Virtualization => {
+                menus.bottom_end.virtualization.card(key, config, clock)
+            }
+            GroupMenuTopic::Services => menus.bottom_end.services.card(key, config, clock),
+            GroupMenuTopic::Session => menus.bottom_end.session.card(
+                key,
+                config,
+                clock,
+                &self.icon_catalog,
+                &self.window_placement,
+            ),
+            GroupMenuTopic::Settings => menus.bottom_start.settings.card(
+                key,
+                config,
+                clock,
+                self.settings_input(NodePlace::PanelItem),
+            ),
+            GroupMenuTopic::Applications
+            | GroupMenuTopic::WindowMenuBar
+            | GroupMenuTopic::SessionPower => NodeCard::default(),
+        }
+    }
+}

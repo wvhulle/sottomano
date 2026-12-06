@@ -1,7 +1,8 @@
 use iced::{Task, window::Id};
 use sottomano_menus::{
-    group_indicators::panel_node::NodeRefresh,
+    group_indicators::node_tree::NodeStateMessage,
     group_menus::group_menu_state::{GroupMenuPin, HoveredNode},
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::PanelEdge,
@@ -302,15 +303,9 @@ impl DesktopShell {
     }
 
     pub fn refresh_hovered_indicator(&mut self) -> Task<Message> {
-        match self
-            .hovered_indicator_target()
-            .map_or(NodeRefresh::Unrefreshable, |target| {
-                self.hovered_indicator_refresh(&target)
-            }) {
-            NodeRefresh::Interaction(refresh) => self.dispatch_message(Message::from(refresh)),
-            NodeRefresh::Fetch(fetch) => fetch.map(Message::PanelMenus),
-            NodeRefresh::Unrefreshable => Task::none(),
-        }
+        self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Focus(
+            self.panel_contents.group_menus.focus(),
+        )))
     }
 
     pub fn retarget_hover_indicators(&mut self) -> Task<Message> {

@@ -1,0 +1,307 @@
+pub mod ccusage_block;
+pub mod ccusage_periods;
+mod enterprise_spend;
+mod group_rows_view;
+mod most_used_model;
+pub mod usage_windows;
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Row, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    ai_usage_spend::claude_usage::{
+        ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeEnterpriseSpend,
+        ClaudeUsageWindows,
+    },
+};
+use sottomano_toml_config::{Config, secrets::StoredSecret};
+
+use self::{
+    ccusage_block::{CcusageBlockMessage, CcusageBlockRow},
+    ccusage_periods::{CcusagePeriodsMessage, CcusagePeriodsRow},
+    enterprise_spend::{EnterpriseSpendMessage, EnterpriseSpendRow},
+    usage_windows::{UsageWindowsMessage, UsageWindowsRow},
+};
+use crate::{
+    bottom_end_zone::services_menu::most_used_model::{
+        MOST_USED_MODEL_NAME, MOST_USED_SPEND_NAME, MostUsedModel, MostUsedSpend,
+    },
+    group_indicators::{
+        node_tree::{
+            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+};
+
+pub struct ClaudeUsageGroup {
+    pub models: SubscribedSnapshot<ClaudeCcusageModels>,
+    pub credentials: StoredSecret,
+    pub usage_windows: UsageWindowsRow,
+    pub enterprise_spend: EnterpriseSpendRow,
+    pub ccusage_periods: CcusagePeriodsRow,
+    pub ccusage_block: CcusageBlockRow,
+    pub most_used_model: MostUsedModel<3>,
+    pub most_used_spend: MostUsedSpend<3>,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum ClaudeUsageMessage {
+    Models(SnapshotDelivery<ClaudeCcusageModels>),
+    UsageWindows(UsageWindowsMessage),
+    EnterpriseSpend(EnterpriseSpendMessage),
+    CcusagePeriods(CcusagePeriodsMessage),
+    CcusageBlock(CcusageBlockMessage),
+    MostUsedModel(NodeStateMessage),
+    MostUsedSpend(NodeStateMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for ClaudeUsageMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        ClaudeUsageMessage::State(message)
+    }
+}
+
+impl ClaudeUsageGroup {
+    #[must_use]
+    pub fn new(credentials: StoredSecret) -> Self {
+        let state = GroupState {
+            alerting: AlertDeclaration::Declared,
+            ..GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::ClaudeUsage,
+            ))
+        };
+        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let alerting_state = |name| IndicatorState {
+            alerting: AlertDeclaration::Declared,
+            ..row_state(name)
+        };
+        Self {
+            models: SubscribedSnapshot::default(),
+            usage_windows: UsageWindowsRow {
+                windows: SubscribedSnapshot::default(),
+                credentials: credentials.clone(),
+                state: alerting_state(ClaudeUsageWindows::NAME),
+            },
+            enterprise_spend: EnterpriseSpendRow {
+                spend: SubscribedSnapshot::default(),
+                organization: SubscribedSnapshot::default(),
+                credentials: credentials.clone(),
+                state: alerting_state(ClaudeEnterpriseSpend::NAME),
+            },
+            ccusage_periods: CcusagePeriodsRow {
+                periods: SubscribedSnapshot::default(),
+                credentials: credentials.clone(),
+                state: alerting_state(ClaudeCcusagePeriods::NAME),
+            },
+            ccusage_block: CcusageBlockRow {
+                block: SubscribedSnapshot::default(),
+                credentials: credentials.clone(),
+                state: row_state(ClaudeCcusageBlock::NAME),
+            },
+            most_used_model: MostUsedModel {
+                state: row_state(MOST_USED_MODEL_NAME),
+            },
+            most_used_spend: MostUsedSpend {
+                state: row_state(MOST_USED_SPEND_NAME),
+            },
+            credentials,
+            state,
+        }
+    }
+
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::ClaudeUsage.title())
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ClaudeUsageMessage> {
+        IconGlyph::from(SimpleIcon::Claude).view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn headline_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, ClaudeUsageMessage> {
+        self.usage_windows
+            .view(config, clock, place)
+            .map(ClaudeUsageMessage::UsageWindows)
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ClaudeUsageMessage> {
+        NodeAction::Batch(vec![
+            self.usage_windows
+                .update(UsageWindowsMessage::State(message.clone()), config, clock)
+                .map(ClaudeUsageMessage::UsageWindows),
+            self.enterprise_spend
+                .update(
+                    EnterpriseSpendMessage::State(message.clone()),
+                    config,
+                    clock,
+                )
+                .map(ClaudeUsageMessage::EnterpriseSpend),
+            self.ccusage_periods
+                .update(CcusagePeriodsMessage::State(message.clone()), config, clock)
+                .map(ClaudeUsageMessage::CcusagePeriods),
+            self.ccusage_block
+                .update(CcusageBlockMessage::State(message.clone()), config, clock)
+                .map(ClaudeUsageMessage::CcusageBlock),
+            self.most_used_model
+                .update(message.clone(), config, clock)
+                .map(ClaudeUsageMessage::MostUsedModel),
+            self.most_used_spend
+                .update(message.clone(), config, clock)
+                .map(ClaudeUsageMessage::MostUsedSpend),
+        ])
+    }
+}
+
+impl PanelNode for ClaudeUsageGroup {
+    type Message = ClaudeUsageMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, ClaudeUsageMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => Row::with_children(
+                (self.state.pin == PinState::Pinned)
+                    .then(|| {
+                        PanelItem::new(self.view(
+                            config,
+                            clock,
+                            NodePlace::Handle(Default::default()),
+                        ))
+                        .group_view(&self.state, config)
+                    })
+                    .into_iter()
+                    .chain(self.placed_rows(
+                        config,
+                        clock,
+                        NodePlace::PanelItem,
+                        |_row_state, element| element,
+                    )),
+            )
+            .align_y(Alignment::Center)
+            .into(),
+            NodePlace::Handle(_) => row![
+                self.icon_view(config),
+                self.headline_view(config, clock, place)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: ClaudeUsageMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ClaudeUsageMessage> {
+        match message {
+            ClaudeUsageMessage::Models(delivery) => {
+                self.models.receive(delivery, clock);
+                NodeAction::None
+            }
+            ClaudeUsageMessage::UsageWindows(message) => self
+                .usage_windows
+                .update(message, config, clock)
+                .map(ClaudeUsageMessage::UsageWindows),
+            ClaudeUsageMessage::EnterpriseSpend(message) => self
+                .enterprise_spend
+                .update(message, config, clock)
+                .map(ClaudeUsageMessage::EnterpriseSpend),
+            ClaudeUsageMessage::CcusagePeriods(message) => self
+                .ccusage_periods
+                .update(message, config, clock)
+                .map(ClaudeUsageMessage::CcusagePeriods),
+            ClaudeUsageMessage::CcusageBlock(message) => self
+                .ccusage_block
+                .update(message, config, clock)
+                .map(ClaudeUsageMessage::CcusageBlock),
+            ClaudeUsageMessage::MostUsedModel(message) => self
+                .most_used_model
+                .update(message, config, clock)
+                .map(ClaudeUsageMessage::MostUsedModel),
+            ClaudeUsageMessage::MostUsedSpend(message) => self
+                .most_used_spend
+                .update(message, config, clock)
+                .map(ClaudeUsageMessage::MostUsedSpend),
+            ClaudeUsageMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            ClaudeUsageMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<ClaudeUsageMessage> {
+        let readers_live = [
+            self.most_used_model.state.liveness(),
+            self.most_used_spend.state.liveness(),
+        ]
+        .iter()
+        .any(|liveness| *liveness != Liveness::Closed);
+        let shared_readings = if readers_live {
+            NodeFeed::of::<ClaudeCcusageModels>(
+                self.credentials.clone(),
+                ClaudeUsageMessage::Models,
+            )
+            .subscription()
+        } else {
+            Subscription::none()
+        };
+        Subscription::batch([
+            shared_readings,
+            self.usage_windows
+                .subscription(config)
+                .map(ClaudeUsageMessage::UsageWindows),
+            self.enterprise_spend
+                .subscription(config)
+                .map(ClaudeUsageMessage::EnterpriseSpend),
+            self.ccusage_periods
+                .subscription(config)
+                .map(ClaudeUsageMessage::CcusagePeriods),
+            self.ccusage_block
+                .subscription(config)
+                .map(ClaudeUsageMessage::CcusageBlock),
+        ])
+    }
+}

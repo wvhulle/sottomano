@@ -1,16 +1,21 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_menus::{
-    group_indicators::app_window_focus::AppWindowFocus,
-    group_menus::group_menu_state::GroupMenuMessage,
-    panel_menus::{
-        appearance_adoption::PresetAdoption,
-        menu_routing::{PanelMenusBusRequest, PanelMenusInteraction, PanelMenusMessage},
-        menu_update::{MenuUpdate, ShellRequest},
-        session_menu::{menu_routing::SessionMenuMessage, tray_group::TrayMessage},
-        settings_menu::{
-            appearance_presets::AppearancePreset, layer_appearance_controls::AppearanceMessage,
+    bottom_end_zone::{
+        BottomEndMessage,
+        session_menu::{
+            idle_pause_groups::IdlePauseMessage, menu_routing::SessionMenuMessage,
+            tray_group::TrayMessage,
         },
+    },
+    bottom_start_zone::settings_menu::{
+        appearance_presets::AppearancePreset, layer_appearance_controls::AppearanceMessage,
+    },
+    group_indicators::{app_window_focus::AppWindowFocus, node_tree::NodeAction},
+    group_menus::group_menu_state::{GroupMenuMessage, family_topic},
+    panel_menus::{
+        appearance_adoption::PresetAdoption, menu_routing::PanelMenusMessage,
+        menu_update::ShellRequest,
     },
 };
 use sottomano_surfaces::background_runtime::{
@@ -23,49 +28,21 @@ use sottomano_system_readings::{
     system_protocol_clients::shell_command_output::blocking::run,
 };
 
-use crate::{
-    desktop_shell::{DesktopBusLink, DesktopShell},
-    shell_message::Message,
-};
+use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 impl DesktopShell {
     pub(crate) fn update_panel_menus(&mut self, message: PanelMenusMessage) -> Task<Message> {
-        let menu_update = self
+        let action = self
             .panel_contents
             .panel_menus
             .update(message, &self.config, self.clock);
-        self.apply_menu_update(menu_update)
-    }
-
-    pub(crate) fn interact_panel_menus(
-        &mut self,
-        interaction: PanelMenusInteraction,
-    ) -> Task<Message> {
-        let menu_update = match PanelMenusBusRequest::try_from(interaction) {
-            Ok(bus_request) => {
-                let DesktopBusLink::Connected(buses) = &self.desktop_buses else {
-                    return Task::none();
-                };
-                self.panel_contents.panel_menus.on_buses(
-                    bus_request,
-                    buses,
-                    &self.config,
-                    self.clock,
-                )
-            }
-            Err(local_interaction) => self.panel_contents.panel_menus.interact(
-                local_interaction,
-                &self.config,
-                self.clock,
-            ),
-        };
-        self.apply_menu_update(menu_update)
+        self.apply_node_action(action)
     }
 
     pub(crate) fn adopt_appearance_preset(&mut self, preset: AppearancePreset) -> Task<Message> {
         let menu_appearance = self.panel_contents.group_menus.layer.appearance();
         let PresetAdoption {
-            panel_menus_update,
+            panel_menus_action,
             menu_appearance: adopted_menu_appearance,
         } = self.panel_contents.panel_menus.adopt_appearance_preset(
             preset,
@@ -74,33 +51,33 @@ impl DesktopShell {
             self.clock,
         );
         Task::batch([
-            self.apply_menu_update(panel_menus_update),
+            self.apply_node_action(panel_menus_action),
             self.update_group_menus(GroupMenuMessage::Appearance(AppearanceMessage::Adopted(
                 adopted_menu_appearance,
             ))),
         ])
     }
 
-    fn apply_menu_update(&mut self, menu_update: MenuUpdate<PanelMenusMessage>) -> Task<Message> {
-        let MenuUpdate {
-            task,
-            notices,
-            requests,
-        } = menu_update;
-        let notice_task = if notices.is_empty() {
-            Task::none()
-        } else {
-            Task::done(Message::ShellNotices(notices))
-        };
-        let request_tasks: Vec<Task<Message>> = requests
-            .into_iter()
-            .map(|request| self.run_shell_request(request))
-            .collect();
-        Task::batch(
-            [task.map(Message::PanelMenus), notice_task]
-                .into_iter()
-                .chain(request_tasks),
-        )
+    pub(crate) fn apply_node_action(
+        &mut self,
+        action: NodeAction<PanelMenusMessage>,
+    ) -> Task<Message> {
+        match action {
+            NodeAction::None => Task::none(),
+            NodeAction::Run(task) => task.map(Message::PanelMenus),
+            NodeAction::Alerts(alerts) => {
+                self.panel_alerts.record(alerts);
+                Task::none()
+            }
+            NodeAction::Notify(notice) => Task::done(Message::ShellNotices(vec![notice])),
+            NodeAction::Shell(request) => self.run_shell_request(request),
+            NodeAction::Batch(actions) => Task::batch(
+                actions
+                    .into_iter()
+                    .map(|action| self.apply_node_action(action))
+                    .collect::<Vec<_>>(),
+            ),
+        }
     }
 
     fn run_shell_request(&mut self, request: ShellRequest<PanelMenusMessage>) -> Task<Message> {
@@ -120,6 +97,24 @@ impl DesktopShell {
                 self.update_workspace_switcher(switcher_message)
             }
             ShellRequest::WindowPreference(preference) => self.update_window_preference(preference),
+            ShellRequest::AppLauncher(launcher_message) => {
+                self.update_app_launcher(launcher_message)
+            }
+            ShellRequest::ApplyAppearancePreset(preset) => self.adopt_appearance_preset(preset),
+            ShellRequest::ScreenOffOverride(screen_off_override) => {
+                self.update_panel_menus(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
+                    SessionMenuMessage::IdlePause(IdlePauseMessage::ScreenOffOverridden(
+                        screen_off_override,
+                    )),
+                )))
+            }
+            ShellRequest::HoverCard(hover) => self.update_hover_card(hover),
+            ShellRequest::InspectRow(indicator) => {
+                self.update_group_menus(GroupMenuMessage::InspectRow {
+                    menu: family_topic(indicator.group.family),
+                    indicator,
+                })
+            }
         }
     }
 
@@ -171,7 +166,7 @@ impl DesktopShell {
 }
 
 fn tray_send_message(command: TrayCommand, token: ActivationTokenOutcome) -> Message {
-    Message::PanelMenus(PanelMenusMessage::Session(SessionMenuMessage::Tray(
-        TrayMessage::Send { command, token },
+    Message::PanelMenus(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
+        SessionMenuMessage::Tray(TrayMessage::Send { command, token }),
     )))
 }

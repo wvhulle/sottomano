@@ -224,6 +224,7 @@ impl DesktopShell {
         (self
             .panel_contents
             .panel_menus
+            .bottom_start
             .settings
             .panel_settings_group
             .float_offset_px()

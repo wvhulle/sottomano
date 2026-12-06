@@ -12,6 +12,7 @@ use crate::{
     StateChange,
     caldav_tasks_events::{
         caldav_agenda::{CalendarHolding, Error},
+        caldav_request_failures::CaldavRequestFailure,
         caldav_webdav_requests::{
             CALDAV_NAMESPACE, CaldavHttpClient, DAV_NAMESPACE, DavMethod, MultistatusRequest,
             authorized_http_client, dav_responses, found_property, found_property_text,
@@ -153,7 +154,7 @@ pub async fn connect_calendar_home(login: CaldavLogin<'_>) -> Result<CalendarHom
                 {
                     Error::Rejected
                 }
-                other => Error::ContextPathUnresolved(other),
+                other => Error::ContextPathUnresolved(CaldavRequestFailure::from(other)),
             })
     })
     .await?;
@@ -170,7 +171,7 @@ pub async fn connect_calendar_home(login: CaldavLogin<'_>) -> Result<CalendarHom
                     Error::from(request_failure)
                 }
                 invalid_input @ FindCurrentUserPrincipalError::InvalidInput(_) => {
-                    Error::PrincipalLookup(invalid_input)
+                    Error::PrincipalLookup(CaldavRequestFailure::from(invalid_input))
                 }
             })
     })

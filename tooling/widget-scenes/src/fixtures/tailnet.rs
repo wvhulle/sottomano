@@ -2,10 +2,22 @@ use std::{collections::BTreeMap, time::Duration};
 
 use bytesize::ByteSize;
 use chrono::TimeDelta;
-use sottomano_menus::panel_menus::network_menu::tailnet_group::{
-    TailnetGroup, TailnetInteraction, TailnetMessage,
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_start_zone::{
+        TopStartMessage,
+        network_menu::{
+            menu_routing::NetworkMenuMessage,
+            tailnet_group::{
+                TailnetMessage, inbound_access::InboundAccessMessage, tailnet_presses::TailnetPress,
+            },
+        },
+    },
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -23,19 +35,35 @@ use sottomano_system_readings::{
         },
     },
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 const KEY_EXPIRY_DAYS: i64 = 9;
 const OFFLINE_EXIT_NODE_DAYS: i64 = 14;
 pub const HOME_EXIT_NODE_IP: &str = "100.88.40.2";
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut tailnet_group = TailnetGroup::without_policy_file();
-    for routed_message in routed_through_home_server(ExitNodeUse::InUse, clock) {
-        let _ = tailnet_group.update(routed_message, clock);
+pub fn network_message(message: TailnetMessage) -> PanelMenusMessage {
+    PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::Tailnet(
+        message,
+    )))
+}
+
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Network,
+        position: Position::Top,
+        families: vec![IndicatorGroupFamily::Tailnet],
+        messages: routed_through_home_server(ExitNodeUse::InUse, clock)
+            .into_iter()
+            .map(network_message)
+            .collect(),
     }
-    ShowcasedGroup::Tailnet(Box::new(tailnet_group))
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn routed_through_home_server(home_server_use: ExitNodeUse, clock: Clock) -> [TailnetMessage; 2] {
@@ -47,7 +75,7 @@ fn routed_through_home_server(home_server_use: ExitNodeUse, clock: Clock) -> [Ta
             )))),
             DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(10))),
         )),
-        TailnetMessage::ExitNodesDelivered(SnapshotDelivery::fixture_delivered(
+        TailnetMessage::ExitNodes(SnapshotDelivery::fixture_delivered(
             Ok(TailscaleExitNodes::Running(home_exit_nodes(
                 home_server_use,
                 clock,
@@ -57,19 +85,22 @@ fn routed_through_home_server(home_server_use: ExitNodeUse, clock: Clock) -> [Ta
     ]
 }
 
-pub fn on_press(pressed_switch: &TailnetInteraction, clock: Clock) -> Vec<TailnetMessage> {
+pub fn on_press(pressed_switch: &TailnetPress, clock: Clock) -> Vec<PanelMenusMessage> {
     let home_server_use = match pressed_switch {
-        TailnetInteraction::SwitchExitRouting(ExitRoutingSwitch::StopUsingExitNode) => {
+        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::StopUsingExitNode) => {
             ExitNodeUse::Unused
         }
-        TailnetInteraction::SwitchExitRouting(ExitRoutingSwitch::UseExitNode { ip })
+        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::UseExitNode { ip })
             if ip == HOME_EXIT_NODE_IP =>
         {
             ExitNodeUse::InUse
         }
         _ => return Vec::new(),
     };
-    routed_through_home_server(home_server_use, clock).into()
+    routed_through_home_server(home_server_use, clock)
+        .into_iter()
+        .map(network_message)
+        .collect()
 }
 
 fn tailnet_peer(
@@ -178,9 +209,9 @@ fn home_exit_nodes(home_server_use: ExitNodeUse, clock: Clock) -> ExitNodeChoice
     }
 }
 
-pub fn on_hover() -> Vec<TailnetMessage> {
-    vec![TailnetMessage::InboundAccessFetched(
-        SnapshotDelivery::single_read(Ok(TailscaleInboundAccess {
+pub fn on_hover() -> Vec<PanelMenusMessage> {
+    vec![network_message(TailnetMessage::InboundAccess(
+        InboundAccessMessage::Fetched(SnapshotDelivery::single_read(Ok(TailscaleInboundAccess {
             rules: vec![
                 InboundAccessRule {
                     source_name: "home-server".to_owned(),
@@ -205,6 +236,6 @@ pub fn on_hover() -> Vec<TailnetMessage> {
                     ports: InboundPorts::All,
                 },
             ],
-        })),
-    )]
+        }))),
+    ))]
 }

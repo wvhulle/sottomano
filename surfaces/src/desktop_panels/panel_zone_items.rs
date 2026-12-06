@@ -12,6 +12,7 @@ pub enum PanelZoneItem<'view, Message> {
     Group(Element<'view, Message>),
     TiledGroup(Element<'view, Message>),
     Ungrouped(Element<'view, Message>),
+    FramedZone(Element<'view, Message>),
 }
 
 impl<'view, Message: 'view> PanelZoneItem<'view, Message> {
@@ -24,6 +25,7 @@ impl<'view, Message: 'view> PanelZoneItem<'view, Message> {
             PanelZoneItem::Group(content) => PanelZoneItem::Group(content.map(mapping)),
             PanelZoneItem::TiledGroup(content) => PanelZoneItem::TiledGroup(content.map(mapping)),
             PanelZoneItem::Ungrouped(content) => PanelZoneItem::Ungrouped(content.map(mapping)),
+            PanelZoneItem::FramedZone(content) => PanelZoneItem::FramedZone(content.map(mapping)),
         }
     }
 
@@ -32,7 +34,8 @@ impl<'view, Message: 'view> PanelZoneItem<'view, Message> {
         match self {
             PanelZoneItem::Group(content)
             | PanelZoneItem::TiledGroup(content)
-            | PanelZoneItem::Ungrouped(content) => content,
+            | PanelZoneItem::Ungrouped(content)
+            | PanelZoneItem::FramedZone(content) => content,
         }
     }
 
@@ -65,6 +68,7 @@ impl<'view, Message: 'view> PanelZoneItem<'view, Message> {
                 .height(panel_height)
                 .align_y(Vertical::Center)
                 .into(),
+            PanelZoneItem::FramedZone(content) => content,
         }
     }
 }

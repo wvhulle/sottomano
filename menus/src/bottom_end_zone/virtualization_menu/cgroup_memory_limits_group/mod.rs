@@ -1,0 +1,268 @@
+mod limited_cgroup_row;
+
+use std::{collections::BTreeMap, mem::take};
+
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Row, Space, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
+};
+use sottomano_toml_config::Config;
+
+pub use self::limited_cgroup_row::{LimitedCgroupMessage, LimitedCgroupRow};
+use super::reconciled_rows::reconciled_rows;
+use crate::group_indicators::{
+    node_tree::{
+        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PinState, RestoredStates,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub struct CgroupMemoryLimitsGroup {
+    pub readout: SubscribedSnapshot<LimitedCgroups>,
+    pub cgroups: BTreeMap<String, LimitedCgroupRow>,
+    pub restored: RestoredStates,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum CgroupMemoryLimitsMessage {
+    Cgroups(SnapshotDelivery<LimitedCgroups>),
+    Cgroup(String, LimitedCgroupMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for CgroupMemoryLimitsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        CgroupMemoryLimitsMessage::State(message)
+    }
+}
+
+fn cgroups_glyph() -> IconGlyph {
+    Phosphor::ChartPieSlice(Weight::Regular).into()
+}
+
+impl Default for CgroupMemoryLimitsGroup {
+    fn default() -> Self {
+        Self {
+            readout: SubscribedSnapshot::default(),
+            cgroups: BTreeMap::new(),
+            restored: RestoredStates::default(),
+            state: GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::CgroupMemoryLimits,
+            )),
+        }
+    }
+}
+
+impl CgroupMemoryLimitsGroup {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::CgroupMemoryLimits.title())
+    }
+
+    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, CgroupMemoryLimitsMessage> {
+        cgroups_glyph().view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn headline_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, CgroupMemoryLimitsMessage> {
+        NodeValue::from(&self.readout).view(config, |_readout| Space::new().into())
+    }
+
+    fn reconcile_cgroups(&mut self) -> NodeAction<CgroupMemoryLimitsMessage> {
+        let Some(readout) = self.readout.get() else {
+            return NodeAction::None;
+        };
+        let records = readout.cgroups.clone();
+        self.cgroups = reconciled_rows(
+            take(&mut self.cgroups),
+            records,
+            &self.state,
+            &self.restored,
+            |cgroup: &LimitedCgroup| cgroup.unit_name.clone(),
+            |kept: LimitedCgroupRow, cgroup| LimitedCgroupRow { cgroup, ..kept },
+            |cgroup: LimitedCgroup, state| LimitedCgroupRow {
+                first_seen_oom_kills: cgroup.memory.event_counts.oom_kills,
+                cgroup,
+                state,
+            },
+        );
+        NodeAction::None
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, CgroupMemoryLimitsMessage>> {
+        self.cgroups
+            .iter()
+            .map(|(name, cgroup)| {
+                cgroup.state.menu_item(
+                    cgroup
+                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .map(move |message| {
+                            CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
+                        }),
+                )
+            })
+            .collect()
+    }
+
+    pub fn card(&self, row: &NodeName, config: &Config, _clock: Clock) -> NodeCard {
+        match self.cgroups.get(&row.to_string()) {
+            Some(cgroup) => NodeCard::described(
+                cgroup.sections(),
+                &cgroup.gestures(config, NodePlace::PanelItem),
+            ),
+            None => NodeCard::default(),
+        }
+    }
+
+    fn to_cgroups(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<CgroupMemoryLimitsMessage> {
+        NodeAction::Batch(
+            self.cgroups
+                .iter_mut()
+                .map(|(name, cgroup)| {
+                    let name = name.clone();
+                    cgroup
+                        .update(LimitedCgroupMessage::State(message.clone()), config, clock)
+                        .map(move |message| {
+                            CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
+                        })
+                })
+                .collect(),
+        )
+    }
+}
+
+impl PanelNode for CgroupMemoryLimitsGroup {
+    type Message = CgroupMemoryLimitsMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, CgroupMemoryLimitsMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.headline_view(config))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => {
+                let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
+                    PinState::Pinned => vec![
+                        PanelItem::new(
+                            row![self.icon_view(config), self.headline_view(config)]
+                                .spacing(config.theme.spacing.item_gap)
+                                .align_y(Alignment::Center)
+                                .into(),
+                        )
+                        .group_view(&self.state, config),
+                    ],
+                    PinState::Unpinned => Vec::new(),
+                };
+                Row::with_children(
+                    pinned_group.into_iter().chain(
+                        self.cgroups
+                            .iter()
+                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .map(|(name, row)| {
+                                row.view(config, clock, NodePlace::PanelItem)
+                                    .map(move |message| {
+                                        CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
+                                    })
+                            }),
+                    ),
+                )
+                .align_y(Alignment::Center)
+                .into()
+            }
+            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: CgroupMemoryLimitsMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<CgroupMemoryLimitsMessage> {
+        match message {
+            CgroupMemoryLimitsMessage::Cgroups(delivery) => {
+                self.readout.receive(delivery, clock);
+                self.reconcile_cgroups()
+            }
+            CgroupMemoryLimitsMessage::Cgroup(name, message) => {
+                let Some(cgroup) = self.cgroups.get_mut(&name) else {
+                    return NodeAction::None;
+                };
+                cgroup
+                    .update(message, config, clock)
+                    .map(move |message| CgroupMemoryLimitsMessage::Cgroup(name.clone(), message))
+            }
+            CgroupMemoryLimitsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                self.restored.update(&message);
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![
+                    restored.into(),
+                    self.to_cgroups(&message, config, clock),
+                ])
+            }
+            CgroupMemoryLimitsMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![
+                    changed.into(),
+                    self.to_cgroups(&inherit, config, clock),
+                ])
+            }
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<CgroupMemoryLimitsMessage> {
+        let listed = self.state.liveness() != Liveness::Closed
+            || self
+                .cgroups
+                .values()
+                .any(|cgroup| cgroup.state.liveness() != Liveness::Closed);
+        if listed {
+            NodeFeed::of::<LimitedCgroups>((), CgroupMemoryLimitsMessage::Cgroups).subscription()
+        } else {
+            Subscription::none()
+        }
+    }
+}

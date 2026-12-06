@@ -38,7 +38,7 @@ pub enum Error {
     },
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum WatchedCommandError {
     #[error("{0}")]
     Command(#[from] Error),

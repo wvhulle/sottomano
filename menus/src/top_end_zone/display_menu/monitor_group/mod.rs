@@ -1,0 +1,334 @@
+mod auto_brightness;
+mod backlight;
+mod backlight_sliders;
+mod output_details;
+
+use std::{borrow::Cow, collections::HashMap, rc::Rc};
+
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    press_actions::MouseGesture,
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Space, row},
+};
+use sottomano_compositor_model::compositor_output_facts::OutputInfo;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    screen_brightness_color::{
+        clight_auto_brightness::AutoBrightness, clightd_backlight::Backlight,
+    },
+};
+use sottomano_toml_config::Config;
+
+use self::{
+    auto_brightness::{AutoBrightnessMessage, AutoBrightnessSwitch},
+    backlight_sliders::{BacklightSliders, BacklightSlidersMessage},
+};
+use crate::group_indicators::{
+    node_tree::{
+        AlertDeclaration, GestureResponse, GroupState, IndicatorState, NodeAction, NodeCard,
+        NodeFeed, NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState,
+    },
+    subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
+    toggle_control::ToggleControl,
+};
+
+pub struct MonitorGroup {
+    pub backlights: SubscribedSnapshot<Vec<Backlight>>,
+    pub backlight_sliders: BacklightSliders,
+    pub auto_brightness: AutoBrightnessSwitch,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum MonitorMessage {
+    Backlights(SnapshotDelivery<Vec<Backlight>>),
+    BacklightSliders(BacklightSlidersMessage),
+    AutoBrightness(AutoBrightnessMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for MonitorMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        MonitorMessage::State(message)
+    }
+}
+
+impl Default for MonitorGroup {
+    fn default() -> Self {
+        let state = GroupState {
+            alerting: AlertDeclaration::Declared,
+            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Monitor))
+        };
+        Self {
+            backlights: SubscribedSnapshot::default(),
+            backlight_sliders: BacklightSliders::new(state.identity.clone()),
+            auto_brightness: AutoBrightnessSwitch {
+                toggle: ToggleControl::default(),
+                state: IndicatorState::from(state.row_key(NodeName::fixed(AutoBrightness::NAME))),
+            },
+            state,
+        }
+    }
+}
+
+impl MonitorGroup {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Monitor.title())
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, MonitorMessage> {
+        IconGlyph::from(Phosphor::Lightbulb(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn headline_view<'node>(&self, config: &Config) -> Element<'node, MonitorMessage> {
+        match self.backlight_sliders.sliders.values().next() {
+            Some(first_backlight) => first_backlight.readout_view(config),
+            None => Space::new().into(),
+        }
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, MonitorMessage>> {
+        self.backlight_sliders
+            .rows_view(config, clock, layout)
+            .into_iter()
+            .map(|row| row.map(MonitorMessage::BacklightSliders))
+            .chain([self.auto_brightness.state.menu_item(
+                self.auto_brightness
+                    .view(config, clock, NodePlace::MenuRow(layout))
+                    .map(MonitorMessage::AutoBrightness),
+            )])
+            .collect()
+    }
+
+    pub fn card(
+        &self,
+        row: &NodeName,
+        config: &Config,
+        outputs: &HashMap<String, OutputInfo>,
+    ) -> NodeCard {
+        match self
+            .backlight_sliders
+            .sliders
+            .values()
+            .find(|backlight| backlight.name() == *row)
+        {
+            Some(backlight) => NodeCard::described(
+                backlight.sections(&self.backlights, outputs),
+                &backlight.gestures(config, NodePlace::PanelItem),
+            ),
+            None if *row == self.auto_brightness.name() => NodeCard::described(
+                self.auto_brightness.sections(),
+                &self.auto_brightness.gestures(config, NodePlace::PanelItem),
+            ),
+            None => NodeCard::described(
+                self.backlight_sliders
+                    .sliders
+                    .values()
+                    .flat_map(|backlight| backlight.sections(&self.backlights, outputs))
+                    .collect(),
+                &self.gestures(config, NodePlace::PanelItem),
+            ),
+        }
+    }
+
+    fn synced(&mut self, config: &Config, clock: Clock) -> NodeAction<MonitorMessage> {
+        let known_backlights: Vec<Backlight> = self
+            .backlights
+            .get()
+            .into_iter()
+            .flatten()
+            .cloned()
+            .collect();
+        self.backlight_sliders
+            .update(
+                BacklightSlidersMessage::Synced(known_backlights),
+                config,
+                clock,
+            )
+            .map(MonitorMessage::BacklightSliders)
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<MonitorMessage> {
+        NodeAction::Batch(vec![
+            self.backlight_sliders
+                .update(
+                    BacklightSlidersMessage::State(message.clone()),
+                    config,
+                    clock,
+                )
+                .map(MonitorMessage::BacklightSliders),
+            self.auto_brightness
+                .update(AutoBrightnessMessage::State(message.clone()), config, clock)
+                .map(MonitorMessage::AutoBrightness),
+        ])
+    }
+}
+
+impl PanelNode for MonitorGroup {
+    type Message = MonitorMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, MonitorMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config))
+                        .value(self.headline_view(config))
+                        .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::Handle(_) => self.gestures(config, place).panel_item(
+                row![self.icon_view(config), self.headline_view(config)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into(),
+            ),
+            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+                .then(|| match self.backlight_sliders.sliders.iter().next() {
+                    Some((serial, first_backlight)) => {
+                        let serial = serial.clone();
+                        PanelItem::new(first_backlight.slider_view(config).map(move |message| {
+                            MonitorMessage::BacklightSliders(BacklightSlidersMessage::Instance(
+                                serial.clone(),
+                                message,
+                            ))
+                        }))
+                        .pressed_by(self.gestures(config, place))
+                        .group_view(&self.state, config)
+                    }
+                    None => PanelItem::new(self.icon_view(config)).group_view(&self.state, config),
+                })
+                .into_iter()
+                .chain(
+                    [
+                        Some(
+                            self.backlight_sliders
+                                .view(config, clock, NodePlace::PanelItem)
+                                .map(MonitorMessage::BacklightSliders),
+                        ),
+                        (self.auto_brightness.state.effective_pin() == PinState::Pinned).then(
+                            || {
+                                self.auto_brightness
+                                    .view(config, clock, NodePlace::PanelItem)
+                                    .map(MonitorMessage::AutoBrightness)
+                            },
+                        ),
+                    ]
+                    .into_iter()
+                    .flatten(),
+                ))
+            .align_y(Alignment::Center)
+            .into(),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _input: Self::Input<'node>,
+    ) -> NodeGestures<'node, MonitorMessage> {
+        match self.backlight_sliders.sliders.is_empty() {
+            true => NodeGestures::default(),
+            false => NodeGestures(vec![NodeGesture {
+                gesture: MouseGesture::Scroll,
+                does: Cow::Borrowed("change every backlight"),
+                response: GestureResponse::Scrolls(Rc::new(|delta| {
+                    MonitorMessage::BacklightSliders(BacklightSlidersMessage::ScrollAll(delta))
+                })),
+            }]),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: MonitorMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<MonitorMessage> {
+        match message {
+            MonitorMessage::Backlights(delivery) => {
+                self.backlights.receive(delivery, clock);
+                self.synced(config, clock)
+            }
+            MonitorMessage::BacklightSliders(BacklightSlidersMessage::Reread(
+                reread_backlights,
+            )) => {
+                self.backlights.apply_command(CommandOutcome::Reread {
+                    reread_fetch: Ok(reread_backlights),
+                });
+                self.synced(config, clock)
+            }
+            MonitorMessage::BacklightSliders(message) => self
+                .backlight_sliders
+                .update(message, config, clock)
+                .map(MonitorMessage::BacklightSliders),
+            MonitorMessage::AutoBrightness(message) => self
+                .auto_brightness
+                .update(message, config, clock)
+                .map(MonitorMessage::AutoBrightness),
+            MonitorMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            MonitorMessage::State(message) => {
+                let opening_before = self.state.opening();
+                let changed = self.state.update(message);
+                if opening_before == NodeOpening::Opened
+                    && self.state.opening() == NodeOpening::Closed
+                {
+                    self.backlight_sliders
+                        .sliders
+                        .values_mut()
+                        .for_each(|backlight| backlight.slider.close());
+                }
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<MonitorMessage> {
+        Subscription::batch([
+            NodeFeed::own_bus::<Vec<Backlight>>(|buses, ()| buses, MonitorMessage::Backlights)
+                .subscription(),
+            self.backlight_sliders
+                .subscription(config)
+                .map(MonitorMessage::BacklightSliders),
+            self.auto_brightness
+                .subscription(config)
+                .map(MonitorMessage::AutoBrightness),
+        ])
+    }
+}

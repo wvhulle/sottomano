@@ -1,7 +1,17 @@
-use sottomano_menus::panel_menus::display_menu::wallpaper_group::{
-    WallpaperGroup, WallpaperMessage, wallpaper_lookup::Lookup,
+use sottomano_menus::{
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
+    top_end_zone::{
+        TopEndMessage,
+        display_menu::{
+            menu_routing::DisplayMenuMessage,
+            wallpaper_group::{WallpaperMessage, wallpaper_lookup::Lookup},
+        },
+    },
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     wallpaper_place_article::unsplash_photo_article::{
@@ -9,20 +19,27 @@ use sottomano_system_readings::{
         Position, Wallpaper, WikipediaArticle,
     },
 };
-use sottomano_toml_config::SecretPaths;
+use sottomano_toml_config::{Config, screen_edges};
 use uom::si::{angle::degree, f64::Angle};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = WallpaperGroup::new(&SecretPaths::default());
-    let _ = group.update(
-        WallpaperMessage::Lookup(Box::new(SnapshotDelivery::live_push(Ok(Lookup::from(
-            &milos(),
-        ))))),
-        clock,
-    );
-    ShowcasedGroup::Wallpaper(Box::new(group))
+#[must_use]
+pub fn seed(_clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Display,
+        position: screen_edges::Position::Top,
+        families: vec![IndicatorGroupFamily::Wallpaper],
+        messages: vec![PanelMenusMessage::TopEnd(TopEndMessage::Display(
+            DisplayMenuMessage::Wallpaper(WallpaperMessage::Lookup(Box::new(
+                SnapshotDelivery::live_push(Ok(Lookup::from(&milos()))),
+            ))),
+        ))],
+    }
+}
+
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn milos() -> Wallpaper {

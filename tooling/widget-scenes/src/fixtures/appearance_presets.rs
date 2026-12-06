@@ -1,10 +1,20 @@
-use sottomano_menus::panel_menus::settings_menu::appearance_presets_group::AppearancePresetsGroup;
+use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
+use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::showcased_group::{ShowcasedAppearancePresets, ShowcasedGroup, recorded_look};
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub fn group() -> ShowcasedGroup {
-    ShowcasedGroup::AppearancePresets(Box::new(ShowcasedAppearancePresets {
-        group: AppearancePresetsGroup::default(),
-        appearance: recorded_look(),
-    }))
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(
+        MenuSeed {
+            topic: GroupMenuTopic::Settings,
+            position: Position::Bottom,
+            families: vec![IndicatorGroupFamily::AppearancePresets],
+            messages: Vec::new(),
+        },
+        config,
+        clock,
+    )
 }

@@ -1,0 +1,211 @@
+use std::path::PathBuf;
+
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, Subscription};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    indicator_group_identity::NodeName,
+    localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    ai_usage_spend::{
+        copilot_usage::{CopilotFree, QuotaReset, USER_ENDPOINT},
+        subscription_plan::SubscriptionPlan,
+    },
+    system_protocol_clients::dbus_desktop_buses::OnBus,
+};
+use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
+
+use crate::{
+    bottom_end_zone::services_menu::snapshot_presence,
+    group_indicators::{
+        indicator_alert::NodeAlert,
+        node_tree::{
+            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode, Presence,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+};
+
+pub fn copilot_free_hover_card(free: &CopilotFree) -> Vec<Section> {
+    let mut subscription_rows = Vec::new();
+    if let SubscriptionPlan::Named(plan) = &free.plan {
+        subscription_rows.push(LabeledValue::new("Plan", plan.as_str()));
+    }
+    subscription_rows.push(LabeledValue::new("Source", USER_ENDPOINT));
+    let mut reset_rows = Vec::new();
+    if let QuotaReset::At(at) = free.reset {
+        reset_rows.push(LabeledValue::new(
+            "Resets",
+            ValueCell::Time {
+                at,
+                format: LocalizedTimeFormat::Date,
+            },
+        ));
+    }
+    vec![
+        Section::new("Subscription", dictionary_table(subscription_rows)),
+        Section::new(
+            "Remaining",
+            dictionary_table(
+                [
+                    LabeledValue::new("Chat", Quantity::count(free.chat)),
+                    LabeledValue::new("Completions", Quantity::count(free.completions)),
+                ]
+                .into_iter()
+                .chain(reset_rows),
+            ),
+        ),
+    ]
+}
+
+fn free_severity(free: &CopilotFree) -> Severity {
+    if free.chat <= 5 {
+        Severity::Critical
+    } else if free.chat <= 20 {
+        Severity::Warning
+    } else {
+        Severity::Normal
+    }
+}
+
+pub struct CopilotFreeQuota {
+    pub free: SubscribedSnapshot<CopilotFree>,
+    pub gh_auth_token: StoredSecret,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum CopilotFreeMessage {
+    Free(SnapshotDelivery<CopilotFree>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for CopilotFreeMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        CopilotFreeMessage::State(message)
+    }
+}
+
+impl CopilotFreeQuota {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(CopilotFree::NAME)
+    }
+
+    pub fn presence(&self) -> Presence {
+        snapshot_presence(&self.free, |_free| Presence::Listed)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.free.sections_described_by(copilot_free_hover_card)
+    }
+
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+    ) -> Element<'node, CopilotFreeMessage> {
+        status_glyph(
+            Phosphor::ChatCircleDots(Weight::Regular).into(),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn status_look(&self) -> StatusLook {
+        StatusLook {
+            severity: self.free.get().map_or(Severity::Normal, free_severity),
+            ..StatusLook::default()
+        }
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+        look: StatusLook,
+    ) -> Element<'node, CopilotFreeMessage> {
+        NodeValue::from(&self.free).view(config, |free| {
+            panel_text(&config.theme.font, format!("{} chats", free.chat))
+                .style(look.text_style())
+                .into()
+        })
+    }
+}
+
+impl PanelNode for CopilotFreeQuota {
+    type Message = CopilotFreeMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, CopilotFreeMessage> {
+        let look = self.status_look();
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config, look))
+                    .value(self.value_view(config, look))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+                .value(self.value_view(config, look))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, look),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: CopilotFreeMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<CopilotFreeMessage> {
+        match message {
+            CopilotFreeMessage::Free(delivery) => {
+                self.free.receive(delivery, clock);
+                let Some(free) = self.free.get() else {
+                    return NodeAction::None;
+                };
+                self.state.raised(
+                    NodeAlert::of_severity(free_severity(free)),
+                    &self.name(),
+                    config,
+                    clock,
+                )
+            }
+            CopilotFreeMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<CopilotFreeMessage> {
+        let StoredSecret::Present(gh_auth_token) = &self.gh_auth_token else {
+            return Subscription::none();
+        };
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::keyed_own_bus::<CopilotFree, PathBuf>(
+                    gh_auth_token.clone(),
+                    |buses, inputs| OnBus { buses, inputs },
+                    |_gh_auth_token, delivery| CopilotFreeMessage::Free(delivery),
+                )
+                .subscription()
+            }
+        }
+    }
+}

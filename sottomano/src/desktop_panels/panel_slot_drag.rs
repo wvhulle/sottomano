@@ -35,7 +35,7 @@ pub type ShellDrag = PointerDrag<SlotClick>;
 impl DesktopShell {
     #[must_use]
     pub fn drag_view(&self) -> DragView {
-        let settings = &self.panel_contents.panel_menus.settings;
+        let settings = &self.panel_contents.panel_menus.bottom_start.settings;
         let ghost_layer = match self.pointer_drag {
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Window { .. },
@@ -60,6 +60,7 @@ impl DesktopShell {
         let panel_appearance = self
             .panel_contents
             .panel_menus
+            .bottom_start
             .settings
             .panel_settings_group
             .layer
@@ -73,12 +74,14 @@ impl DesktopShell {
             panel_float_offset_px: self
                 .panel_contents
                 .panel_menus
+                .bottom_start
                 .settings
                 .panel_settings_group
                 .float_offset_px(),
             compositor_window_gaps_px: self
                 .panel_contents
                 .panel_menus
+                .bottom_start
                 .settings
                 .compositor_styling_group
                 .app_window_layout()

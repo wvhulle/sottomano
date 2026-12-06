@@ -1,0 +1,175 @@
+use corredo::popovers::{MenuRow, MenuRowContent};
+use iced::{Element, Subscription, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        menu_row_metrics::menu_metrics,
+        status_look::{Activity, StatusLook},
+    },
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, SnapshotSource,
+    voice_dictation_input::notulist_dbus_interface_mismatch::NotulistInterfaceMismatch,
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+const MISMATCH_LOOK: StatusLook = StatusLook {
+    activity: Activity::Off,
+    severity: Severity::Critical,
+};
+
+const MISMATCH_REMEDY: &str =
+    "build sottomano and notulist against the same notulist-client revision";
+
+pub fn notulist_interface_mismatch_hover_card(
+    mismatch: &NotulistInterfaceMismatch,
+) -> Vec<Section> {
+    vec![Section::new(
+        "Versions",
+        dictionary_table(interface_mismatch_rows(mismatch)),
+    )]
+}
+
+fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValue; 3] {
+    let offered_description = if mismatch.offered_versions.is_empty() {
+        "no version of this interface".to_owned()
+    } else {
+        mismatch.offered_versions.join(", ")
+    };
+    [
+        LabeledValue::new("Expected", mismatch.expected_interface.clone()),
+        LabeledValue::new("Offered", offered_description),
+        LabeledValue::new("Fix", MISMATCH_REMEDY),
+    ]
+}
+
+pub struct InterfaceMismatch {
+    pub mismatch: SubscribedSnapshot<NotulistInterfaceMismatch>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum InterfaceMismatchMessage {
+    Mismatch(SnapshotDelivery<NotulistInterfaceMismatch>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for InterfaceMismatchMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        InterfaceMismatchMessage::State(message)
+    }
+}
+
+impl InterfaceMismatch {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(NotulistInterfaceMismatch::NAME)
+    }
+
+    pub fn presence(&self) -> Presence {
+        match NodeValue::from(&self.mismatch) {
+            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
+        }
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.mismatch
+            .sections_described_by(notulist_interface_mismatch_hover_card)
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, InterfaceMismatchMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::LinkBreak(Weight::Regular)),
+            MISMATCH_LOOK,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, InterfaceMismatchMessage> {
+        NodeValue::from(&self.mismatch).view(config, |_| Space::new().into())
+    }
+}
+
+impl PanelNode for InterfaceMismatch {
+    type Message = InterfaceMismatchMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, InterfaceMismatchMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: InterfaceMismatchMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<InterfaceMismatchMessage> {
+        match message {
+            InterfaceMismatchMessage::Mismatch(delivery) => {
+                self.mismatch.receive(delivery, clock);
+                match self.mismatch.get() {
+                    Some(_) => self.state.raised(
+                        NodeAlert::from(MISMATCH_LOOK),
+                        &self.name(),
+                        config,
+                        clock,
+                    ),
+                    None => NodeAction::None,
+                }
+            }
+            InterfaceMismatchMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<InterfaceMismatchMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::own_bus::<NotulistInterfaceMismatch>(
+                    |buses, ()| buses,
+                    InterfaceMismatchMessage::Mismatch,
+                )
+                .subscription()
+            }
+        }
+    }
+}

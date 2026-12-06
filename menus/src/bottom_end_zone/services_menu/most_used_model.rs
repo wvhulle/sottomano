@@ -1,0 +1,303 @@
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, widget::Space};
+use rust_decimal::{Decimal, prelude::ToPrimitive};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    indicator_group_identity::NodeName,
+    localized_text::{
+        amount_text::{percent_text, spend_text},
+        localized_quantities::Quantity,
+    },
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+};
+use sottomano_system_readings::{
+    SnapshotSource,
+    ai_usage_spend::{
+        model_spend_ranking::{ModelRanking, ModelSpend},
+        spend_money::{Money, usd},
+    },
+};
+use sottomano_toml_config::Config;
+use uom::si::{f64::Ratio, ratio::ratio};
+
+use crate::group_indicators::{
+    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub const MOST_USED_MODEL_NAME: &str = "Most used model";
+
+pub const MOST_USED_SPEND_NAME: &str = "Most used model spend";
+
+const LISTED_MODELS: usize = 6;
+
+#[derive(Debug, Clone, Copy)]
+pub struct RankedSpan<'ranking> {
+    pub heading: &'static str,
+    pub models: &'ranking ModelRanking,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ModelSpendRanking<'ranking, const SPANS: usize> {
+    source: &'static str,
+    narrowest_to_widest: [RankedSpan<'ranking>; SPANS],
+}
+
+impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
+    #[must_use]
+    pub fn new(
+        source: &'static str,
+        narrowest_to_widest: [RankedSpan<'ranking>; SPANS],
+    ) -> Option<Self> {
+        let ranking = Self {
+            source,
+            narrowest_to_widest,
+        };
+        ranking.top()?;
+        Some(ranking)
+    }
+
+    fn top(&self) -> Option<&ModelSpend> {
+        self.narrowest_to_widest.last()?.models.model_spends.first()
+    }
+
+    fn ranked_models(&self) -> Vec<&str> {
+        self.narrowest_to_widest
+            .iter()
+            .rev()
+            .flat_map(|span| {
+                span.models
+                    .model_spends
+                    .iter()
+                    .map(|spend| spend.model.as_str())
+            })
+            .fold(Vec::new(), |mut ranked, model| {
+                if !ranked.contains(&model) {
+                    ranked.push(model);
+                }
+                ranked
+            })
+    }
+
+    #[must_use]
+    pub fn hover_card(&self) -> Vec<Section> {
+        let ranked = self.ranked_models();
+        let listed = &ranked[..ranked.len().min(LISTED_MODELS)];
+        let other = TableRecord::with_cells(
+            "other",
+            self.narrowest_to_widest.map(|span| {
+                let unlisted = usd(span
+                    .models
+                    .model_spends
+                    .iter()
+                    .filter(|spend| !listed.contains(&spend.model.as_str()))
+                    .map(|spend| *spend.cost.amount())
+                    .sum());
+                ValueCell::from(Quantity::spend(unlisted))
+            }),
+        );
+        vec![Section::new(
+            SectionTitle::captioned("Spend by Model", self.source),
+            headed_table(
+                self.narrowest_to_widest
+                    .map(|span| ColumnHeading::titled(span.heading)),
+                listed
+                    .iter()
+                    .map(|model| {
+                        TableRecord::with_cells(
+                            *model,
+                            self.narrowest_to_widest.map(|span| {
+                                Quantity::spend(
+                                    span.models
+                                        .model_cost(model)
+                                        .unwrap_or_else(|| usd(Decimal::ZERO)),
+                                )
+                                .into()
+                            }),
+                        )
+                    })
+                    .chain((ranked.len() > LISTED_MODELS).then_some(other)),
+            ),
+        )]
+    }
+
+    #[must_use]
+    pub fn top_model_share(&self) -> Vec<Section> {
+        let top = self
+            .top()
+            .map(|spend| spend.model.clone())
+            .unwrap_or_default();
+        let span_shares = self.narrowest_to_widest.iter().filter_map(|span| {
+            let cost = span.models.model_cost(&top).filter(Money::is_positive)?;
+            let total = span.models.total();
+            let share = (cost.amount() / total.amount()).to_f64()?;
+            Some(LabeledValue::new(
+                span.heading,
+                format!(
+                    "{cost} of {total}, {}",
+                    percent_text(Ratio::new::<ratio>(share))
+                ),
+            ))
+        });
+        vec![Section::new(
+            SectionTitle::captioned(top.clone(), self.source),
+            dictionary_table(span_shares),
+        )]
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct RankingRowInput<'input, const SPANS: usize> {
+    pub ranking: ModelSpendRanking<'input, SPANS>,
+    pub place: NodePlace,
+}
+
+pub struct MostUsedModel<const SPANS: usize> {
+    pub state: IndicatorState,
+}
+
+impl<const SPANS: usize> MostUsedModel<SPANS> {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(MOST_USED_MODEL_NAME)
+    }
+
+    pub fn sections<Source: SnapshotSource>(
+        &self,
+        ranking: ModelSpendRanking<'_, SPANS>,
+        source: &SubscribedSnapshot<Source>,
+    ) -> Vec<Section> {
+        source.hover_card_with(ranking.hover_card())
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
+        IconGlyph::from(Phosphor::Sparkle(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(
+        &self,
+        config: &'node Config,
+        ranking: ModelSpendRanking<'node, SPANS>,
+    ) -> Element<'node, NodeStateMessage> {
+        match ranking.top() {
+            Some(spend) => panel_text(&config.theme.font, spend.model.clone()).into(),
+            None => Space::new().into(),
+        }
+    }
+}
+
+impl<const SPANS: usize> PanelNode for MostUsedModel<SPANS> {
+    type Message = NodeStateMessage;
+    type Input<'input> = RankingRowInput<'input, SPANS>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: RankingRowInput<'node, SPANS>,
+    ) -> Element<'node, NodeStateMessage> {
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config, input.ranking))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config, input.ranking))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.ranking),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}
+
+pub struct MostUsedSpend<const SPANS: usize> {
+    pub state: IndicatorState,
+}
+
+impl<const SPANS: usize> MostUsedSpend<SPANS> {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(MOST_USED_SPEND_NAME)
+    }
+
+    pub fn sections<Source: SnapshotSource>(
+        &self,
+        ranking: ModelSpendRanking<'_, SPANS>,
+        source: &SubscribedSnapshot<Source>,
+    ) -> Vec<Section> {
+        source.hover_card_with(ranking.top_model_share())
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
+        IconGlyph::from(Phosphor::Coins(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value_view<'node>(
+        &self,
+        config: &'node Config,
+        ranking: ModelSpendRanking<'node, SPANS>,
+    ) -> Element<'node, NodeStateMessage> {
+        match ranking.top() {
+            Some(spend) => panel_text(&config.theme.font, spend_text(&spend.cost)).into(),
+            None => Space::new().into(),
+        }
+    }
+}
+
+impl<const SPANS: usize> PanelNode for MostUsedSpend<SPANS> {
+    type Message = NodeStateMessage;
+    type Input<'input> = RankingRowInput<'input, SPANS>;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: RankingRowInput<'node, SPANS>,
+    ) -> Element<'node, NodeStateMessage> {
+        match input.place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.value_view(config, input.ranking))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config, input.ranking))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, input.ranking),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: NodeStateMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<NodeStateMessage> {
+        self.state.update(message).into()
+    }
+}

@@ -1,0 +1,185 @@
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    theming::text_color,
+};
+use iced::{Element, Subscription, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    steam_client_files::{
+        protondb_compatibility_summary::{
+            ProtonDbCompatibility, ProtonDbSummary, ProtonDbTier, ReportConfidence,
+            compatibility_page_url,
+        },
+        steam_log_lines::SteamAppId,
+    },
+};
+use sottomano_toml_config::Config;
+
+use crate::group_indicators::{
+    node_tree::{
+        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub(super) const PROTONDB_NAME: &str = "ProtonDB";
+
+const fn tier_text(tier: ProtonDbTier) -> &'static str {
+    match tier {
+        ProtonDbTier::Platinum => "Platinum",
+        ProtonDbTier::Gold => "Gold",
+        ProtonDbTier::Silver => "Silver",
+        ProtonDbTier::Bronze => "Bronze",
+        ProtonDbTier::Borked => "Borked",
+        ProtonDbTier::Pending => "Pending",
+    }
+}
+
+const fn confidence_text(confidence: ReportConfidence) -> &'static str {
+    match confidence {
+        ReportConfidence::Strong => "strong",
+        ReportConfidence::Good => "good",
+        ReportConfidence::Moderate => "moderate",
+        ReportConfidence::Low => "low",
+        ReportConfidence::Inadequate => "inadequate",
+    }
+}
+
+fn rating_rows(summary: &ProtonDbSummary) -> [LabeledValue; 4] {
+    [
+        LabeledValue::new(
+            "Rating",
+            format!(
+                "{} ({} confidence)",
+                tier_text(summary.tier),
+                confidence_text(summary.confidence)
+            ),
+        ),
+        LabeledValue::new("Trending", tier_text(summary.trending_tier)),
+        LabeledValue::new("Best reported", tier_text(summary.best_reported_tier)),
+        LabeledValue::new("Reports", Quantity::count(u64::from(summary.total))),
+    ]
+}
+
+fn compatibility_sections(
+    app_id: SteamAppId,
+    compatibility: &ProtonDbCompatibility,
+) -> Vec<Section> {
+    let page_link = LabeledValue::new(
+        "Reports page",
+        ValueCell::Link {
+            label: "ProtonDB".to_owned(),
+            url: compatibility_page_url(app_id),
+        },
+    );
+    match compatibility {
+        ProtonDbCompatibility::Rated(summary) => vec![Section::new(
+            "Proton compatibility",
+            dictionary_table(rating_rows(summary).into_iter().chain([page_link])),
+        )],
+        ProtonDbCompatibility::Unreported => vec![Section::new(
+            "Proton compatibility",
+            dictionary_table([LabeledValue::new("Rating", "no reports yet"), page_link]),
+        )],
+    }
+}
+
+pub struct ProtonDbRow {
+    pub app_id: SteamAppId,
+    pub compatibility: SubscribedSnapshot<ProtonDbCompatibility>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum ProtonDbMessage {
+    Compatibility(SnapshotDelivery<ProtonDbCompatibility>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for ProtonDbMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        ProtonDbMessage::State(message)
+    }
+}
+
+impl ProtonDbRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(PROTONDB_NAME)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        let app_id = self.app_id;
+        self.compatibility
+            .sections_described_by(|compatibility| compatibility_sections(app_id, compatibility))
+    }
+
+    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, ProtonDbMessage> {
+        IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+}
+
+impl PanelNode for ProtonDbRow {
+    type Message = ProtonDbMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, ProtonDbMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .toggles(self.state.toggles(config)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => {
+                PanelItem::new(self.icon_view(config)).view(&self.state, config)
+            }
+            NodePlace::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: ProtonDbMessage,
+        _config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ProtonDbMessage> {
+        match message {
+            ProtonDbMessage::Compatibility(delivery) => {
+                self.compatibility.receive(delivery, clock);
+                NodeAction::None
+            }
+            ProtonDbMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<ProtonDbMessage> {
+        match self.state.liveness() {
+            Liveness::Open => {
+                NodeFeed::of::<ProtonDbCompatibility>(self.app_id, ProtonDbMessage::Compatibility)
+                    .subscription()
+            }
+            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+        }
+    }
+}

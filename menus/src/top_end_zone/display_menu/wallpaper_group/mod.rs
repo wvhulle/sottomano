@@ -1,0 +1,358 @@
+mod article;
+mod photo_credit;
+mod place;
+pub mod wallpaper_lookup;
+
+use std::path::PathBuf;
+
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{Alignment, Element, Subscription, widget::row};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery, system_protocol_clients::dbus_desktop_buses::OnBus,
+};
+use sottomano_toml_config::{Config, SecretPaths, secrets::StoredSecret};
+
+use self::{
+    article::WallpaperArticleLink,
+    photo_credit::WallpaperPhoto,
+    place::WallpaperPlaceName,
+    wallpaper_lookup::{Lookup, WallpaperLookup},
+};
+use crate::group_indicators::{
+    node_tree::{
+        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+#[derive(Clone, Copy)]
+pub struct WallpaperRowInput<'input> {
+    pub lookup: &'input SubscribedSnapshot<Lookup>,
+    pub place: NodePlace,
+}
+
+pub struct WallpaperGroup {
+    pub lookup: SubscribedSnapshot<Lookup>,
+    pub unsplash_key: StoredSecret,
+    pub wallpaper_lookup: WallpaperLookup,
+    pub wallpaper_place: WallpaperPlaceName,
+    pub wallpaper_article: WallpaperArticleLink,
+    pub wallpaper_photo: WallpaperPhoto,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum WallpaperMessage {
+    Lookup(Box<SnapshotDelivery<Lookup>>),
+    WallpaperLookup(NodeStateMessage),
+    WallpaperPlace(NodeStateMessage),
+    WallpaperArticle(NodeStateMessage),
+    WallpaperPhoto(NodeStateMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for WallpaperMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        WallpaperMessage::State(message)
+    }
+}
+
+impl WallpaperGroup {
+    #[must_use]
+    pub fn new(secrets: &SecretPaths) -> Self {
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::Wallpaper,
+        ));
+        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        Self {
+            lookup: SubscribedSnapshot::default(),
+            unsplash_key: secrets.unsplash_access_key.clone(),
+            wallpaper_lookup: WallpaperLookup {
+                state: row_state(wallpaper_lookup::WALLPAPER_LOOKUP_NAME),
+            },
+            wallpaper_place: WallpaperPlaceName {
+                state: row_state(place::WALLPAPER_PLACE_NAME),
+            },
+            wallpaper_article: WallpaperArticleLink {
+                state: row_state(article::WALLPAPER_ARTICLE_NAME),
+            },
+            wallpaper_photo: WallpaperPhoto {
+                state: row_state(photo_credit::WALLPAPER_PHOTO_NAME),
+            },
+            state,
+        }
+    }
+
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Wallpaper.title())
+    }
+
+    fn row_input(&self, place: NodePlace) -> WallpaperRowInput<'_> {
+        WallpaperRowInput {
+            lookup: &self.lookup,
+            place,
+        }
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, WallpaperMessage> {
+        IconGlyph::from(Phosphor::Mountains(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn headline_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, WallpaperMessage> {
+        self.wallpaper_lookup
+            .view(config, clock, self.row_input(place))
+            .map(WallpaperMessage::WallpaperLookup)
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, WallpaperMessage>> {
+        let place = NodePlace::MenuRow(layout);
+        let lookup = &self.lookup;
+        [
+            (self.wallpaper_lookup.presence(lookup) == Presence::Listed).then(|| {
+                self.wallpaper_lookup.state.menu_item(
+                    self.wallpaper_lookup
+                        .view(config, clock, self.row_input(place))
+                        .map(WallpaperMessage::WallpaperLookup),
+                )
+            }),
+            (self.wallpaper_place.presence(lookup) == Presence::Listed).then(|| {
+                self.wallpaper_place.state.menu_item(
+                    self.wallpaper_place
+                        .view(config, clock, self.row_input(place))
+                        .map(WallpaperMessage::WallpaperPlace),
+                )
+            }),
+            (self.wallpaper_article.presence(lookup) == Presence::Listed).then(|| {
+                self.wallpaper_article.state.menu_item(
+                    self.wallpaper_article
+                        .view(config, clock, self.row_input(place))
+                        .map(WallpaperMessage::WallpaperArticle),
+                )
+            }),
+            (self.wallpaper_photo.presence(lookup) == Presence::Listed).then(|| {
+                self.wallpaper_photo.state.menu_item(
+                    self.wallpaper_photo
+                        .view(config, clock, self.row_input(place))
+                        .map(WallpaperMessage::WallpaperPhoto),
+                )
+            }),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let lookup = &self.lookup;
+        match row {
+            name if *name == self.wallpaper_lookup.name() => NodeCard::described(
+                self.wallpaper_lookup.sections(lookup),
+                &self
+                    .wallpaper_lookup
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            name if *name == self.wallpaper_place.name() => NodeCard::described(
+                self.wallpaper_place.sections(lookup),
+                &self
+                    .wallpaper_place
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            name if *name == self.wallpaper_article.name() => NodeCard::described(
+                self.wallpaper_article.sections(lookup),
+                &self
+                    .wallpaper_article
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            name if *name == self.wallpaper_photo.name() => NodeCard::described(
+                self.wallpaper_photo.sections(lookup),
+                &self
+                    .wallpaper_photo
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            _ => NodeCard::default(),
+        }
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<WallpaperMessage> {
+        NodeAction::Batch(vec![
+            self.wallpaper_lookup
+                .update(message.clone(), config, clock)
+                .map(WallpaperMessage::WallpaperLookup),
+            self.wallpaper_place
+                .update(message.clone(), config, clock)
+                .map(WallpaperMessage::WallpaperPlace),
+            self.wallpaper_article
+                .update(message.clone(), config, clock)
+                .map(WallpaperMessage::WallpaperArticle),
+            self.wallpaper_photo
+                .update(message.clone(), config, clock)
+                .map(WallpaperMessage::WallpaperPhoto),
+        ])
+    }
+}
+
+impl PanelNode for WallpaperGroup {
+    type Message = WallpaperMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, WallpaperMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::Handle(_) => row![
+                self.icon_view(config),
+                self.headline_view(config, clock, place)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+                .then(|| {
+                    PanelItem::new(self.icon_view(config))
+                        .value(self.headline_view(config, clock, place))
+                        .group_view(&self.state, config)
+                })
+                .into_iter()
+                .chain(
+                    [
+                        (self.wallpaper_lookup.state.effective_pin() == PinState::Pinned
+                            && self.wallpaper_lookup.presence(&self.lookup) == Presence::Listed)
+                            .then(|| {
+                                self.wallpaper_lookup
+                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .map(WallpaperMessage::WallpaperLookup)
+                            }),
+                        (self.wallpaper_place.state.effective_pin() == PinState::Pinned
+                            && self.wallpaper_place.presence(&self.lookup) == Presence::Listed)
+                            .then(|| {
+                                self.wallpaper_place
+                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .map(WallpaperMessage::WallpaperPlace)
+                            }),
+                        (self.wallpaper_article.state.effective_pin() == PinState::Pinned
+                            && self.wallpaper_article.presence(&self.lookup) == Presence::Listed)
+                            .then(|| {
+                                self.wallpaper_article
+                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .map(WallpaperMessage::WallpaperArticle)
+                            }),
+                        (self.wallpaper_photo.state.effective_pin() == PinState::Pinned
+                            && self.wallpaper_photo.presence(&self.lookup) == Presence::Listed)
+                            .then(|| {
+                                self.wallpaper_photo
+                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .map(WallpaperMessage::WallpaperPhoto)
+                            }),
+                    ]
+                    .into_iter()
+                    .flatten(),
+                ))
+            .align_y(Alignment::Center)
+            .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: WallpaperMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<WallpaperMessage> {
+        match message {
+            WallpaperMessage::Lookup(delivery) => {
+                self.lookup.receive(*delivery, clock);
+                NodeAction::None
+            }
+            WallpaperMessage::WallpaperLookup(message) => self
+                .wallpaper_lookup
+                .update(message, config, clock)
+                .map(WallpaperMessage::WallpaperLookup),
+            WallpaperMessage::WallpaperPlace(message) => self
+                .wallpaper_place
+                .update(message, config, clock)
+                .map(WallpaperMessage::WallpaperPlace),
+            WallpaperMessage::WallpaperArticle(message) => self
+                .wallpaper_article
+                .update(message, config, clock)
+                .map(WallpaperMessage::WallpaperArticle),
+            WallpaperMessage::WallpaperPhoto(message) => self
+                .wallpaper_photo
+                .update(message, config, clock)
+                .map(WallpaperMessage::WallpaperPhoto),
+            WallpaperMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            WallpaperMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<WallpaperMessage> {
+        let StoredSecret::Present(unsplash_key) = &self.unsplash_key else {
+            return Subscription::none();
+        };
+        let readers_live = [
+            self.wallpaper_lookup.state.liveness(),
+            self.wallpaper_place.state.liveness(),
+            self.wallpaper_article.state.liveness(),
+            self.wallpaper_photo.state.liveness(),
+        ]
+        .iter()
+        .any(|liveness| *liveness != Liveness::Closed);
+        match readers_live {
+            true => NodeFeed::keyed_own_bus::<Lookup, PathBuf>(
+                unsplash_key.clone(),
+                |buses, unsplash_key| OnBus {
+                    buses,
+                    inputs: unsplash_key,
+                },
+                |_unsplash_key, delivery| WallpaperMessage::Lookup(Box::new(delivery)),
+            )
+            .subscription(),
+            false => Subscription::none(),
+        }
+    }
+}

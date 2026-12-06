@@ -1,0 +1,165 @@
+use std::rc::Rc;
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::{Element, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+};
+use sottomano_system_readings::screen_brightness_color::gammarelay_color_temperature::ColorTemperature;
+use sottomano_toml_config::Config;
+
+use crate::group_indicators::{
+    indicator_drawing::readout_view,
+    node_tree::{
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    },
+    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+pub struct GammaSlider {
+    pub setting_label: &'static str,
+    pub slider: SliderControl,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum GammaSliderMessage {
+    Control(ControlMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for GammaSliderMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        GammaSliderMessage::State(message)
+    }
+}
+
+impl GammaSlider {
+    pub fn name(&self) -> NodeName {
+        NodeName::Named(self.slider.name.clone())
+    }
+
+    pub fn presence(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Presence {
+        match NodeValue::from(gamma) {
+            NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
+            NodeValue::Missing(_) | NodeValue::Valueless => Presence::Unlisted,
+        }
+    }
+
+    pub fn sections(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Vec<Section> {
+        gamma.hover_card_with(vec![Section::new(
+            "Setting",
+            dictionary_table([LabeledValue::new(
+                self.setting_label,
+                self.slider.readout_cell(),
+            )]),
+        )])
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, GammaSliderMessage> {
+        status_glyph(
+            self.slider.effective_icon(),
+            self.slider.shown_status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    pub fn readout_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
+        match readout_view(
+            config,
+            &self.slider.indicator_face(),
+            &self.slider.indicator_readout(config.calendar.locale),
+        ) {
+            Some(readout) => readout,
+            None => Space::new().into(),
+        }
+    }
+}
+
+impl PanelNode for GammaSlider {
+    type Message = GammaSliderMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, GammaSliderMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config))
+                        .value(
+                            self.slider
+                                .menu_view(config)
+                                .map(GammaSliderMessage::Control),
+                        )
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(
+                self.slider
+                    .view(
+                        config,
+                        SliderShownIndicator {
+                            face: self.slider.indicator_face(),
+                            readout: self.slider.indicator_readout(config.calendar.locale),
+                        },
+                    )
+                    .map(GammaSliderMessage::Control),
+            )
+            .view(&self.state, config),
+            NodePlace::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _input: Self::Input<'node>,
+    ) -> NodeGestures<'node, GammaSliderMessage> {
+        NodeGestures(
+            self.slider
+                .press_actions()
+                .into_iter()
+                .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
+                .map(|press_action| NodeGesture {
+                    gesture: press_action.gesture,
+                    does: press_action.does,
+                    response: GestureResponse::Scrolls(Rc::new(|delta| {
+                        GammaSliderMessage::Control(ControlMessage::Scroll(delta))
+                    })),
+                })
+                .collect(),
+        )
+    }
+
+    fn update(
+        &mut self,
+        message: GammaSliderMessage,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<GammaSliderMessage> {
+        match message {
+            GammaSliderMessage::Control(control) => {
+                self.slider.update(control);
+                NodeAction::None
+            }
+            GammaSliderMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

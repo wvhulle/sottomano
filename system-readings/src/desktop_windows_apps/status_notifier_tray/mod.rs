@@ -9,7 +9,6 @@ use image::RgbaImage;
 pub use system_tray::item::Status;
 use system_tray::{
     client::{Client, Event, UpdateEvent},
-    error::Error as TrayHostError,
     item::StatusNotifierItem,
     menu::TrayMenu,
 };
@@ -24,8 +23,10 @@ use crate::{
     theme_icons::icon_requests::ItemThemePath,
 };
 
+mod tray_host_failures;
 mod tray_item_pixmaps;
 
+pub use tray_host_failures::TrayHostFailure;
 pub(crate) use tray_item_pixmaps::capped_to_side_limit;
 use tray_item_pixmaps::tray_item_icon;
 
@@ -94,7 +95,7 @@ impl TrayItem {
 pub enum TrayUpdate {
     Connected(TrayHost),
     Items(Vec<TrayItem>),
-    HostFailed(Arc<TrayHostError>),
+    HostFailed(TrayHostFailure),
 }
 
 #[derive(Debug, Clone)]
@@ -191,7 +192,7 @@ struct ConnectedTrayHost {
     listed: Vec<TrayItem>,
 }
 
-async fn connect_tray_host() -> Result<ConnectedTrayHost, TrayHostError> {
+async fn connect_tray_host() -> Result<ConnectedTrayHost, TrayHostFailure> {
     let client = Arc::new(Client::new().await?);
     let item_events = BroadcastStream::new(client.subscribe());
     let owner_lookup = TrayOwnerLookup::connect().await?;
@@ -214,9 +215,7 @@ pub fn updates() -> impl Stream<Item = TrayUpdate> + Send {
     stream::once(connect_tray_host())
         .map_ok(|connected_host| hosted_updates(connected_host).map(Ok))
         .try_flatten()
-        .map(|update| {
-            update.unwrap_or_else(|host_failure| TrayUpdate::HostFailed(Arc::new(host_failure)))
-        })
+        .map(|update| update.unwrap_or_else(TrayUpdate::HostFailed))
 }
 
 fn hosted_updates(connected_host: ConnectedTrayHost) -> impl Stream<Item = TrayUpdate> + Send {
@@ -261,7 +260,7 @@ fn hosted_updates(connected_host: ConnectedTrayHost) -> impl Stream<Item = TrayU
 }
 
 impl SnapshotSource for Vec<TrayItem> {
-    type Error = Arc<TrayHostError>;
+    type Error = TrayHostFailure;
     type StreamInputs = ();
 
     const NAME: &'static str = "Tray";

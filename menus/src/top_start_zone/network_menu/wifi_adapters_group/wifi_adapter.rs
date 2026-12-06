@@ -1,0 +1,344 @@
+use corredo::{
+    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Row, row},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::hover_card_body::Section,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    network_connectivity::{
+        icmp_gateway_latency::GatewayLatencies,
+        network_manager_proxies::RadioPower,
+        wifi_connection::{WifiAdapter, WifiAdapterDetails, WifiDetails},
+    },
+};
+use sottomano_toml_config::Config;
+
+use super::{
+    adapter_address::AdapterAddress,
+    adapter_connection::{AdapterConnection, AdapterConnectionMessage},
+    adapter_dns::AdapterDns,
+    adapter_signal::{AdapterSignal, SIGNAL_NAME},
+    all_radios::{ALL_WIFI_RADIOS_NAME, AllWifiRadios, AllWifiRadiosMessage},
+};
+use crate::{
+    group_indicators::{
+        node_tree::{
+            GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PinState,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    top_start_zone::network_menu::{
+        discovery_freshness::DiscoveryFreshness,
+        interface_address_sections::{AddressFamily, InterfaceDnsIndicator},
+    },
+};
+
+pub struct WifiAdapterReadings {
+    pub adapter: WifiAdapter,
+    pub radio_power: RadioPower,
+    pub freshness: DiscoveryFreshness,
+    pub details: SubscribedSnapshot<WifiDetails>,
+    pub gateway_latencies: SubscribedSnapshot<GatewayLatencies>,
+}
+
+impl WifiAdapterReadings {
+    pub fn adapter_detail_sections(
+        &self,
+        describe_adapter: impl Fn(&WifiAdapterDetails) -> Vec<Section>,
+    ) -> Vec<Section> {
+        self.details.sections_described_by(|details| {
+            details
+                .adapters
+                .iter()
+                .find(|adapter_details| adapter_details.device == self.adapter.device)
+                .map(&describe_adapter)
+                .unwrap_or_default()
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct WifiRowInput<'input> {
+    pub readings: &'input WifiAdapterReadings,
+    pub place: NodePlace,
+}
+
+pub struct WifiAdapterGroup {
+    pub name: NodeName,
+    pub readings: WifiAdapterReadings,
+    pub signal: AdapterSignal,
+    pub connection: AdapterConnection,
+    pub ipv4_address: AdapterAddress,
+    pub ipv6_address: AdapterAddress,
+    pub dns: AdapterDns,
+    pub all_radios: AllWifiRadios,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum WifiAdapterMessage {
+    Details(Box<SnapshotDelivery<WifiDetails>>),
+    GatewayLatencies(SnapshotDelivery<GatewayLatencies>),
+    Signal(NodeStateMessage),
+    Connection(AdapterConnectionMessage),
+    Ipv4Address(NodeStateMessage),
+    Ipv6Address(NodeStateMessage),
+    Dns(NodeStateMessage),
+    AllRadios(AllWifiRadiosMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for WifiAdapterMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        WifiAdapterMessage::State(message)
+    }
+}
+
+impl WifiAdapterGroup {
+    #[must_use]
+    pub fn new(
+        name: NodeName,
+        adapter: WifiAdapter,
+        radio_power: RadioPower,
+        freshness: DiscoveryFreshness,
+    ) -> Self {
+        let state = GroupState::from(IndicatorGroupIdentity::durable(
+            IndicatorGroupFamily::WifiAdapters,
+            adapter.device.clone(),
+        ));
+        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        Self {
+            name,
+            readings: WifiAdapterReadings {
+                adapter,
+                radio_power,
+                freshness,
+                details: SubscribedSnapshot::default(),
+                gateway_latencies: SubscribedSnapshot::default(),
+            },
+            signal: AdapterSignal {
+                state: row_state(SIGNAL_NAME),
+            },
+            connection: AdapterConnection {
+                state: row_state(AdapterConnection::NAME),
+            },
+            ipv4_address: AdapterAddress {
+                family: AddressFamily::Ipv4,
+                state: row_state(AddressFamily::Ipv4.title()),
+            },
+            ipv6_address: AdapterAddress {
+                family: AddressFamily::Ipv6,
+                state: row_state(AddressFamily::Ipv6.title()),
+            },
+            dns: AdapterDns {
+                state: row_state(InterfaceDnsIndicator::NAME),
+            },
+            all_radios: AllWifiRadios {
+                state: row_state(ALL_WIFI_RADIOS_NAME),
+            },
+            state,
+        }
+    }
+
+    pub(super) fn row_input(&self, place: NodePlace) -> WifiRowInput<'_> {
+        WifiRowInput {
+            readings: &self.readings,
+            place,
+        }
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, WifiAdapterMessage> {
+        IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn headline_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, WifiAdapterMessage> {
+        self.signal
+            .view(config, clock, self.row_input(place))
+            .map(WifiAdapterMessage::Signal)
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<WifiAdapterMessage> {
+        NodeAction::Batch(vec![
+            self.signal
+                .update(message.clone(), config, clock)
+                .map(WifiAdapterMessage::Signal),
+            self.connection
+                .update(
+                    AdapterConnectionMessage::State(message.clone()),
+                    config,
+                    clock,
+                )
+                .map(WifiAdapterMessage::Connection),
+            self.ipv4_address
+                .update(message.clone(), config, clock)
+                .map(WifiAdapterMessage::Ipv4Address),
+            self.ipv6_address
+                .update(message.clone(), config, clock)
+                .map(WifiAdapterMessage::Ipv6Address),
+            self.dns
+                .update(message.clone(), config, clock)
+                .map(WifiAdapterMessage::Dns),
+            self.all_radios
+                .update(AllWifiRadiosMessage::State(message.clone()), config, clock)
+                .map(WifiAdapterMessage::AllRadios),
+        ])
+    }
+}
+
+impl PanelNode for WifiAdapterGroup {
+    type Message = WifiAdapterMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, WifiAdapterMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name.to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => Row::with_children(
+                (self.state.pin == PinState::Pinned)
+                    .then(|| {
+                        PanelItem::new(
+                            self.signal
+                                .icon_view(config, &self.readings)
+                                .map(WifiAdapterMessage::Signal),
+                        )
+                        .value(
+                            self.signal
+                                .value_view(config, &self.readings)
+                                .map(WifiAdapterMessage::Signal),
+                        )
+                        .group_view(&self.state, config)
+                    })
+                    .into_iter()
+                    .chain(self.placed_rows(
+                        config,
+                        clock,
+                        NodePlace::PanelItem,
+                        |state| state.effective_pin() == PinState::Pinned,
+                        |_row_state, element| element,
+                    )),
+            )
+            .align_y(Alignment::Center)
+            .into(),
+            NodePlace::Handle(_) => row![
+                self.icon_view(config),
+                self.headline_view(config, clock, place)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: WifiAdapterMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<WifiAdapterMessage> {
+        match message {
+            WifiAdapterMessage::Details(delivery) => {
+                self.readings.details.receive(*delivery, clock);
+                NodeAction::None
+            }
+            WifiAdapterMessage::GatewayLatencies(delivery) => {
+                self.readings.gateway_latencies.receive(delivery, clock);
+                NodeAction::None
+            }
+            WifiAdapterMessage::Signal(message) => self
+                .signal
+                .update(message, config, clock)
+                .map(WifiAdapterMessage::Signal),
+            WifiAdapterMessage::Connection(message) => self
+                .connection
+                .update(message, config, clock)
+                .map(WifiAdapterMessage::Connection),
+            WifiAdapterMessage::Ipv4Address(message) => self
+                .ipv4_address
+                .update(message, config, clock)
+                .map(WifiAdapterMessage::Ipv4Address),
+            WifiAdapterMessage::Ipv6Address(message) => self
+                .ipv6_address
+                .update(message, config, clock)
+                .map(WifiAdapterMessage::Ipv6Address),
+            WifiAdapterMessage::Dns(message) => self
+                .dns
+                .update(message, config, clock)
+                .map(WifiAdapterMessage::Dns),
+            WifiAdapterMessage::AllRadios(message) => self
+                .all_radios
+                .update(message, config, clock)
+                .map(WifiAdapterMessage::AllRadios),
+            WifiAdapterMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            WifiAdapterMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<WifiAdapterMessage> {
+        let card_open = [
+            self.signal.state.liveness(),
+            self.connection.state.liveness(),
+            self.ipv4_address.state.liveness(),
+            self.ipv6_address.state.liveness(),
+            self.dns.state.liveness(),
+        ]
+        .contains(&Liveness::Open);
+        if card_open {
+            Subscription::batch([
+                NodeFeed::own_bus::<WifiDetails>(
+                    |buses, ()| buses,
+                    |delivery| WifiAdapterMessage::Details(Box::new(delivery)),
+                )
+                .subscription(),
+                NodeFeed::own_bus::<GatewayLatencies>(
+                    |buses, ()| buses,
+                    WifiAdapterMessage::GatewayLatencies,
+                )
+                .subscription(),
+            ])
+        } else {
+            Subscription::none()
+        }
+    }
+}

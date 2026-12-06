@@ -1,0 +1,84 @@
+use corredo::{engagement::Engagement, popovers::MenuRowLayout};
+use iced::{Element, Subscription};
+use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_toml_config::Config;
+
+pub mod cascade_entries;
+pub mod node_action;
+pub mod node_card;
+pub mod node_feed;
+pub mod node_gesture;
+pub mod node_state;
+pub mod node_value;
+pub mod panel_item;
+pub mod restored_states;
+
+pub use self::{
+    cascade_entries::CascadeGroup,
+    node_action::{NodeAction, NodeAlerts},
+    node_card::NodeCard,
+    node_feed::NodeFeed,
+    node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
+    node_state::{
+        AddressedChange, GroupSetting, GroupState, IndicatorState, MenuFocus, NodeStateChange,
+        NodeStateMessage, NodeTarget, OpenRow, PinState, WatchSetting,
+    },
+    node_value::{AlertDeclaration, MissingCause, NodeValue, Presence},
+    panel_item::PanelItem,
+    restored_states::RestoredStates,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodeOpening {
+    Closed,
+    Opened,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Liveness {
+    Open,
+    Pinned,
+    Watched,
+    Closed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodePlace {
+    PanelItem,
+    MenuRow(MenuRowLayout),
+    MenuHeader(MenuRowLayout),
+    Handle(Engagement),
+}
+
+pub trait PanelNode {
+    type Message: Clone + Send + 'static;
+    type Input<'input>: Copy
+    where
+        Self: 'input;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> Element<'node, Self::Message>;
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _input: Self::Input<'node>,
+    ) -> NodeGestures<'node, Self::Message> {
+        NodeGestures::default()
+    }
+
+    fn update(
+        &mut self,
+        message: Self::Message,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<Self::Message>;
+
+    fn subscription(&self, _config: &Config) -> Subscription<Self::Message> {
+        Subscription::none()
+    }
+}

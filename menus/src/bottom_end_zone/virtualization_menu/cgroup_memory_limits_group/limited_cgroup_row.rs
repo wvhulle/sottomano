@@ -1,0 +1,230 @@
+use std::borrow::Cow;
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+};
+use iced::Element;
+use sottomano_surfaces::{
+    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    shell_theme::{
+        engaged_looks::{glyph_looks, status_glyph},
+        menu_row_metrics::menu_metrics,
+        status_look::StatusLook,
+        themed_text::panel_text,
+    },
+};
+use sottomano_system_readings::{
+    cgroup_memory_limits::LimitedCgroup,
+    system_protocol_clients::sysfs_cgroup_memory::{MemoryBound, MemoryPressure, SwapUsage},
+};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use crate::group_indicators::node_tree::{
+    GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+    NodeStateMessage, PanelItem, PanelNode,
+};
+
+const STALL_WARNING_PERCENT: f64 = 10.0;
+
+fn bound_text(memory_bound: MemoryBound) -> String {
+    match memory_bound {
+        MemoryBound::Unbounded => "none".to_owned(),
+        MemoryBound::Bytes(bound_bytes) => bound_bytes.to_string(),
+    }
+}
+
+fn cgroup_glyph() -> IconGlyph {
+    Phosphor::Gauge(Weight::Regular).into()
+}
+
+pub struct LimitedCgroupRow {
+    pub cgroup: LimitedCgroup,
+    pub first_seen_oom_kills: u64,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum LimitedCgroupMessage {
+    Pressed,
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for LimitedCgroupMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        LimitedCgroupMessage::State(message)
+    }
+}
+
+impl LimitedCgroupRow {
+    pub fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.cgroup.unit_name.clone()))
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        vec![Section::new(
+            "Memory",
+            dictionary_table(self.detail_entries()),
+        )]
+    }
+
+    fn detail_entries(&self) -> Vec<LabeledValue> {
+        let memory = &self.cgroup.memory;
+        let mut detail_entries = vec![
+            LabeledValue::new("In use", memory.current.to_string()),
+            LabeledValue::new("Throttled above", bound_text(memory.high)),
+            LabeledValue::new("Hard cap", bound_text(memory.max)),
+        ];
+        if let SwapUsage::Accounted(swap_current) = memory.swap_current {
+            detail_entries.push(LabeledValue::new(
+                "Swap",
+                match memory.swap_max {
+                    MemoryBound::Unbounded => swap_current.to_string(),
+                    MemoryBound::Bytes(swap_cap) => format!("{swap_current} of {swap_cap}"),
+                },
+            ));
+        }
+        if let MemoryPressure::StalledPercent(stalled_percent) =
+            memory.stalled_percent_last_ten_seconds
+        {
+            detail_entries.push(LabeledValue::new(
+                "Stalled on memory (10 s)",
+                format!("{stalled_percent:.1} %"),
+            ));
+        }
+        detail_entries.extend([
+            LabeledValue::new(
+                "Times throttled",
+                memory.event_counts.throttled_at_high.to_string(),
+            ),
+            LabeledValue::new(
+                "Times at hard cap",
+                memory.event_counts.reached_max.to_string(),
+            ),
+            LabeledValue::new(
+                "Processes killed",
+                memory.event_counts.oom_kills.to_string(),
+            ),
+            LabeledValue::new("Cgroup", self.cgroup.cgroup_path.clone()),
+        ]);
+        detail_entries
+    }
+
+    fn look(&self) -> StatusLook {
+        let memory = &self.cgroup.memory;
+        if memory.event_counts.oom_kills > self.first_seen_oom_kills {
+            StatusLook {
+                severity: Severity::Critical,
+                ..StatusLook::default()
+            }
+        } else if memory.exceeds_high()
+            || matches!(
+                memory.stalled_percent_last_ten_seconds,
+                MemoryPressure::StalledPercent(stalled_percent) if stalled_percent > STALL_WARNING_PERCENT
+            )
+        {
+            StatusLook {
+                severity: Severity::Warning,
+                ..StatusLook::default()
+            }
+        } else {
+            StatusLook::default()
+        }
+    }
+
+    fn usage_text(&self) -> String {
+        let memory = &self.cgroup.memory;
+        match memory.limit() {
+            Some(limit) => format!("{} / {limit}", memory.current),
+            None => format!("{}, no cap", memory.current),
+        }
+    }
+
+    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, LimitedCgroupMessage> {
+        status_glyph(cgroup_glyph(), self.look(), config.theme.font.icon_size_px)
+    }
+
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+        _place: NodePlace,
+    ) -> Element<'node, LimitedCgroupMessage> {
+        panel_text(&config.theme.font, self.usage_text()).into()
+    }
+}
+
+impl PanelNode for LimitedCgroupRow {
+    type Message = LimitedCgroupMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, LimitedCgroupMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(glyph_looks(
+                            cgroup_glyph(),
+                            self.look(),
+                            config.theme.font.icon_size_px,
+                        ))
+                        .value(self.value_view(config, place))
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config, place))
+                .pressed_by(self.gestures(config, place))
+                .view(&self.state, config),
+            NodePlace::Handle(_) => self.value_view(config, place),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _place: NodePlace,
+    ) -> NodeGestures<'node, LimitedCgroupMessage> {
+        NodeGestures(vec![NodeGesture {
+            gesture: MouseGesture::LeftClick,
+            does: Cow::Borrowed("watch it in systemd-cgtop"),
+            response: GestureResponse::Sends(LimitedCgroupMessage::Pressed),
+        }])
+    }
+
+    fn update(
+        &mut self,
+        message: LimitedCgroupMessage,
+        config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<LimitedCgroupMessage> {
+        match message {
+            LimitedCgroupMessage::Pressed => NodeAction::Run(
+                TerminalCommand::running(
+                    config,
+                    [
+                        "systemd-cgtop".to_owned(),
+                        "--order=memory".to_owned(),
+                        self.cgroup.cgroup_path.clone(),
+                    ],
+                )
+                .open(),
+            ),
+            LimitedCgroupMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+}

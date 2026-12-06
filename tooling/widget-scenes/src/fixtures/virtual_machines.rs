@@ -1,10 +1,19 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
-use sottomano_menus::panel_menus::virtualization_menu::virtual_machines_group::{
-    VirtualMachinesGroup, VirtualMachinesMessage,
+use sottomano_menus::{
+    bottom_end_zone::{
+        BottomEndMessage,
+        virtualization_menu::{
+            menu_routing::VirtualizationMenuMessage, virtual_machines_group::VirtualMachinesMessage,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+};
 use sottomano_system_readings::{
     SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -23,7 +32,7 @@ use sottomano_system_readings::{
 };
 use uom::si::{f64::Ratio, ratio::percent};
 
-use crate::showcased_group::ShowcasedGroup;
+use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
 pub const INTERACTIVE_VM_PID: i32 = 4100;
 
@@ -103,21 +112,35 @@ fn paused_libvirt_domain(clock: Clock) -> RunningVirtualMachine {
     }
 }
 
-pub fn group(clock: Clock) -> ShowcasedGroup {
-    let mut group = VirtualMachinesGroup::default();
-    let _ = group.update(
-        VirtualMachinesMessage::Machines(SnapshotDelivery::fixture_delivered(
-            Ok(VirtualMachinesReadout {
-                machines: vec![
-                    paused_libvirt_domain(clock),
-                    interactive_sample_vm(clock),
-                    nixos_test_vm(clock),
-                ],
-                inactive_domains: vec!["windows-11".to_owned()],
-            }),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-        )),
-        clock,
-    );
-    ShowcasedGroup::VirtualMachines(Box::new(group))
+#[must_use]
+pub fn seed(clock: Clock) -> MenuSeed {
+    MenuSeed {
+        topic: GroupMenuTopic::Virtualization,
+        position: sottomano_toml_config::screen_edges::Position::Top,
+        families: vec![IndicatorGroupFamily::VirtualMachines],
+        messages: [VirtualMachinesMessage::Machines(
+            SnapshotDelivery::fixture_delivered(
+                Ok(VirtualMachinesReadout {
+                    machines: vec![
+                        paused_libvirt_domain(clock),
+                        interactive_sample_vm(clock),
+                        nixos_test_vm(clock),
+                    ],
+                    inactive_domains: vec!["windows-11".to_owned()],
+                }),
+                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
+            ),
+        )]
+        .into_iter()
+        .map(|message| {
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+                VirtualizationMenuMessage::VirtualMachines(message),
+            ))
+        })
+        .collect(),
+    }
+}
+
+pub fn group(config: &sottomano_toml_config::Config, clock: Clock) -> ShowcasedGroup {
+    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

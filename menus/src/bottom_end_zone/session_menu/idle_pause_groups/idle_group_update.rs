@@ -1,0 +1,224 @@
+use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
+use iced::{Alignment, Element, Subscription, Task, widget::Row};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    login_session_presence::{
+        idle_session_actions::IdleAction, kernel_sleep_obstacles::SleepObstacles,
+        screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
+        system_hibernate_delay::HibernateDelay,
+    },
+    system_protocol_clients::dbus_desktop_buses::OnBus,
+};
+use sottomano_toml_config::Config;
+
+use super::{
+    IdlePauseGroups, IdlePauseMessage, external_power_standby::StandbyMessage,
+    pause_blocker_indicators::BlockerKey, stage_timer_row::StageTimerMessage,
+};
+use crate::{
+    bottom_end_zone::session_menu::RowSelection,
+    group_indicators::node_tree::{
+        NodeAction, NodeFeed, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PinState,
+    },
+};
+
+impl IdlePauseGroups {
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<IdlePauseMessage> {
+        let timers = IdleAction::ALL.into_iter().map(|stage| {
+            self.timer_row_mut(stage)
+                .update(StageTimerMessage::State(message.clone()), config, clock)
+                .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
+        });
+        let timer_actions: Vec<NodeAction<IdlePauseMessage>> = timers.collect();
+        let blockers = self.blocker_rows.iter_mut().map(|row| {
+            let key = BlockerKey::from(&row.blocker);
+            row.update(message.clone(), config, clock)
+                .map(move |row_message| IdlePauseMessage::Blocker(key.clone(), row_message))
+        });
+        let blocker_actions: Vec<NodeAction<IdlePauseMessage>> = blockers.collect();
+        NodeAction::Batch(
+            [
+                self.timeline
+                    .update(message.clone(), config, clock)
+                    .map(IdlePauseMessage::Timeline),
+                self.standby
+                    .update(StandbyMessage::State(message.clone()), config, clock)
+                    .map(IdlePauseMessage::Standby),
+                self.system_hibernate_delay
+                    .update(message.clone(), config, clock)
+                    .map(IdlePauseMessage::SystemHibernateDelay),
+                self.hibernate_delay_failure
+                    .update(message.clone(), config, clock)
+                    .map(IdlePauseMessage::HibernateDelayFailure),
+                self.scheduled_shutdown
+                    .update(message.clone(), config, clock)
+                    .map(IdlePauseMessage::ScheduledShutdown),
+            ]
+            .into_iter()
+            .chain(timer_actions)
+            .chain(blocker_actions)
+            .collect(),
+        )
+    }
+}
+
+impl PanelNode for IdlePauseGroups {
+    type Message = IdlePauseMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, IdlePauseMessage> {
+        let look = self.readings.headline_state();
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |engagement| self.icon_view(config, look.engaged_as(engagement)))
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => {
+                let headline = (self.state.pin == PinState::Pinned).then(|| {
+                    PanelItem::new(self.icon_view(config, look)).group_view(&self.state, config)
+                });
+                Row::with_children(headline.into_iter().chain(self.placed_rows(
+                    config,
+                    clock,
+                    place,
+                    RowSelection::Pinned,
+                    |_row_state, element| element,
+                )))
+                .align_y(Alignment::Center)
+                .into()
+            }
+            NodePlace::Handle(engagement) => self.icon_view(config, look.engaged_as(engagement)),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: IdlePauseMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<IdlePauseMessage> {
+        match message {
+            IdlePauseMessage::Loaded(timeouts) => {
+                let rearmed = self.readings.receive_timeouts(&timeouts);
+                self.with_reconciled_blockers(rearmed)
+            }
+            IdlePauseMessage::ExternalPowerStandbyLoaded(saved_choice) => {
+                let rearmed = self.readings.receive_standby_choice(saved_choice);
+                self.with_reconciled_blockers(rearmed)
+            }
+            IdlePauseMessage::ScreenPowerChangedByIdleAction(_) => NodeAction::None,
+            IdlePauseMessage::ScreenOffOverridden(screen_off_override) => {
+                let rearmed = self.readings.override_screen_off(screen_off_override);
+                self.with_reconciled_blockers(rearmed)
+            }
+            IdlePauseMessage::SleepObstacles(delivery) => {
+                let rearmed = self.readings.receive_sleep_obstacles(*delivery, clock);
+                self.with_reconciled_blockers(rearmed)
+            }
+            IdlePauseMessage::IdleInhibitors(delivery) => {
+                self.readings.receive_idle_inhibitors(*delivery, clock);
+                self.with_reconciled_blockers(Task::none())
+            }
+            IdlePauseMessage::HibernateDelay(delivery) => {
+                self.readings.hibernate_delay.receive(*delivery, clock);
+                NodeAction::None
+            }
+            IdlePauseMessage::HibernateDelayApplied(outcome) => {
+                self.readings.receive_hibernate_delay_outcome(outcome);
+                NodeAction::None
+            }
+            IdlePauseMessage::TimeoutPersisted(stage, control_message)
+            | IdlePauseMessage::StageTimer(stage, StageTimerMessage::Control(control_message)) => {
+                let changed = self.readings.update_timer(stage, control_message);
+                self.with_reconciled_blockers(changed)
+            }
+            IdlePauseMessage::StageTimer(stage, row_message) => self
+                .timer_row_mut(stage)
+                .update(row_message, config, clock)
+                .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message)),
+            IdlePauseMessage::Standby(StandbyMessage::Toggle) => {
+                let toggled = self.readings.toggle_external_power_standby();
+                self.with_reconciled_blockers(toggled)
+            }
+            IdlePauseMessage::Standby(row_message) => self
+                .standby
+                .update(row_message, config, clock)
+                .map(IdlePauseMessage::Standby),
+            IdlePauseMessage::Blocker(key, row_message) => {
+                let Some(row) = self
+                    .blocker_rows
+                    .iter_mut()
+                    .find(|row| BlockerKey::from(&row.blocker) == key)
+                else {
+                    return NodeAction::None;
+                };
+                row.update(row_message, config, clock)
+                    .map(move |row_message| IdlePauseMessage::Blocker(key.clone(), row_message))
+            }
+            IdlePauseMessage::Timeline(row_message) => self
+                .timeline
+                .update(row_message, config, clock)
+                .map(IdlePauseMessage::Timeline),
+            IdlePauseMessage::SystemHibernateDelay(row_message) => self
+                .system_hibernate_delay
+                .update(row_message, config, clock)
+                .map(IdlePauseMessage::SystemHibernateDelay),
+            IdlePauseMessage::HibernateDelayFailure(row_message) => self
+                .hibernate_delay_failure
+                .update(row_message, config, clock)
+                .map(IdlePauseMessage::HibernateDelayFailure),
+            IdlePauseMessage::ScheduledShutdown(row_message) => self
+                .scheduled_shutdown
+                .update(row_message, config, clock)
+                .map(IdlePauseMessage::ScheduledShutdown),
+            IdlePauseMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                self.stored.update(&message);
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            IdlePauseMessage::State(message) => {
+                let changed = self.state.update(message);
+                if self.state.opening() == NodeOpening::Closed {
+                    self.readings.close_all_timers();
+                }
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<IdlePauseMessage> {
+        Subscription::batch([
+            NodeFeed::keyed_own_bus::<SleepObstacles, _>(
+                config.panel_menus.agenda.session_focus.idle_detection_delay,
+                |buses, inputs| OnBus { buses, inputs },
+                |_, delivery| IdlePauseMessage::SleepObstacles(Box::new(delivery)),
+            )
+            .subscription(),
+            NodeFeed::own_bus::<ScreenSaverInhibitors>(
+                |buses, ()| buses,
+                |delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery)),
+            )
+            .subscription(),
+            NodeFeed::of::<HibernateDelay>((), |delivery| {
+                IdlePauseMessage::HibernateDelay(Box::new(delivery))
+            })
+            .subscription(),
+        ])
+    }
+}

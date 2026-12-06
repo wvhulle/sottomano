@@ -1,0 +1,236 @@
+use std::{borrow::Cow, rc::Rc};
+
+use corredo::{
+    popovers::{MenuRow, MenuRowContent},
+    press_actions::MouseGesture,
+    theming::text_color,
+};
+use iced::{Element, Subscription, widget::Space};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::hover_card_body::Section,
+    indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    battery_power_profiles::{
+        cpu_tuning_platform_profile::CpuTuning,
+        power_profiles_daemon::{Conditions, Profile, ProfileStatus},
+        upower_battery_state::Battery,
+    },
+};
+use sottomano_toml_config::Config;
+
+use self::{
+    cpu_tuning_sections::cpu_tuning_sections,
+    power_profile_control::{PowerProfileControl, ProfileControlMessage, commit_profile_switch},
+};
+use crate::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{
+        GestureResponse, GroupSetting, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
+        NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    },
+    slider_control::{ControlMessage, SliderShownIndicator},
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+mod cpu_tuning_sections;
+pub(super) mod power_profile_control;
+mod profile_status_sections;
+
+pub const POWER_PROFILE_NAME: &str = "Power profile";
+
+pub struct PowerProfile {
+    pub profile: PowerProfileControl,
+    pub cpu_tuning: SubscribedSnapshot<CpuTuning>,
+    pub state: IndicatorState,
+}
+
+#[derive(Debug, Clone)]
+pub enum PowerProfileMessage {
+    Control(ProfileControlMessage),
+    Slider(ControlMessage),
+    SwitchToProfile(Profile),
+    BatteryObserved(Box<Battery>),
+    CpuTuning(SnapshotDelivery<CpuTuning>),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for PowerProfileMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        PowerProfileMessage::State(message)
+    }
+}
+
+impl PowerProfile {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(POWER_PROFILE_NAME)
+    }
+
+    pub fn sections(&self) -> Vec<Section> {
+        self.profile
+            .hover_card()
+            .into_iter()
+            .chain(self.cpu_tuning.sections_described_by(cpu_tuning_sections))
+            .collect()
+    }
+
+    pub fn status_feeds() -> Subscription<PowerProfileMessage> {
+        Subscription::batch([
+            NodeFeed::own_bus::<ProfileStatus>(
+                |buses, ()| buses,
+                |delivery| PowerProfileMessage::Control(ProfileControlMessage::Status(delivery)),
+            )
+            .subscription(),
+            NodeFeed::own_bus::<Conditions>(
+                |buses, ()| buses,
+                |delivery| {
+                    PowerProfileMessage::Control(ProfileControlMessage::Conditions(delivery))
+                },
+            )
+            .subscription(),
+        ])
+    }
+
+    pub fn icon_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
+        self.profile
+            .control
+            .effective_icon()
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    pub fn panel_view<'node>(
+        &'node self,
+        config: &'node Config,
+    ) -> Element<'node, PowerProfileMessage> {
+        NodeValue::from(&self.profile.status).view(config, |_status| {
+            self.profile
+                .control
+                .view(
+                    config,
+                    SliderShownIndicator {
+                        face: self.profile.control.indicator_face(),
+                        readout: self
+                            .profile
+                            .control
+                            .indicator_readout(config.calendar.locale),
+                    },
+                )
+                .map(PowerProfileMessage::Slider)
+        })
+    }
+
+    fn profile_alert<Message>(&self, config: &Config) -> NodeAlert<Message> {
+        NodeAlert::from(self.profile.control.shown_status_look())
+            .with_change_notice(self.profile.control.change_notice(config.calendar.locale))
+    }
+}
+
+impl PanelNode for PowerProfile {
+    type Message = PowerProfileMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, PowerProfileMessage> {
+        match place {
+            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
+                .gestures(config, place)
+                .menu_row(MenuRow::new(
+                    MenuRowContent::new(self.name().to_string())
+                        .icon(move |_engagement| self.icon_view(config))
+                        .value(
+                            NodeValue::from(&self.profile.status).view(config, |_status| {
+                                self.profile
+                                    .control
+                                    .menu_view(config)
+                                    .map(PowerProfileMessage::Slider)
+                            }),
+                        )
+                        .toggles(self.state.toggles(config)),
+                ))
+                .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => {
+                PanelItem::new(self.panel_view(config)).view(&self.state, config)
+            }
+            NodePlace::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        _config: &'node Config,
+        _place: NodePlace,
+    ) -> NodeGestures<'node, PowerProfileMessage> {
+        NodeGestures(vec![NodeGesture {
+            gesture: MouseGesture::Scroll,
+            does: Cow::Borrowed("change the value"),
+            response: GestureResponse::Scrolls(Rc::new(|delta| {
+                PowerProfileMessage::Slider(ControlMessage::Scroll(delta))
+            })),
+        }])
+    }
+
+    fn update(
+        &mut self,
+        message: PowerProfileMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<PowerProfileMessage> {
+        match message {
+            PowerProfileMessage::Control(control_message) => {
+                let task = self
+                    .profile
+                    .update(control_message, clock)
+                    .map(PowerProfileMessage::Control);
+                NodeAction::Batch(vec![
+                    task.into(),
+                    self.state
+                        .raised(self.profile_alert(config), &self.name(), config, clock),
+                ])
+            }
+            PowerProfileMessage::Slider(slider_message) => self
+                .profile
+                .update_control(slider_message)
+                .map(PowerProfileMessage::Control)
+                .into(),
+            PowerProfileMessage::SwitchToProfile(profile) => commit_profile_switch(profile)
+                .map(PowerProfileMessage::Control)
+                .into(),
+            PowerProfileMessage::BatteryObserved(battery) => self
+                .profile
+                .observe_battery(&battery, clock.instant)
+                .map(PowerProfileMessage::Control)
+                .into(),
+            PowerProfileMessage::CpuTuning(delivery) => {
+                self.cpu_tuning.receive(delivery, clock);
+                NodeAction::None
+            }
+            PowerProfileMessage::State(
+                message @ NodeStateMessage::Inherit(GroupSetting {
+                    opening: NodeOpening::Closed,
+                    ..
+                }),
+            ) => {
+                self.profile.close();
+                self.state.update(message).into()
+            }
+            PowerProfileMessage::State(message) => self.state.update(message).into(),
+        }
+    }
+
+    fn subscription(&self, _config: &Config) -> Subscription<PowerProfileMessage> {
+        match self.state.liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Pinned | Liveness::Watched => Self::status_feeds(),
+            Liveness::Open => Subscription::batch([
+                Self::status_feeds(),
+                NodeFeed::own_bus::<CpuTuning>(|buses, ()| buses, PowerProfileMessage::CpuTuning)
+                    .subscription(),
+            ]),
+        }
+    }
+}

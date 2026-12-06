@@ -4,6 +4,7 @@ use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupIdentity,
 };
+use sottomano_toml_config::Config;
 
 use crate::{showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};
 
@@ -32,7 +33,7 @@ pub enum GroupShown {
 
 pub struct Scene {
     pub name: &'static str,
-    pub group: fn(Clock) -> ShowcasedGroup,
+    pub group: fn(&Config, Clock) -> ShowcasedGroup,
     pub live: fn(Clock) -> Vec<ShowcaseMessage>,
     pub shown: GroupShown,
     pub backdrop: SceneBackdrop,

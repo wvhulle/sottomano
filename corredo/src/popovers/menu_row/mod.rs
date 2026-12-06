@@ -7,6 +7,8 @@ use iced::{
     widget::{Row, Space, container, mouse_area, text::Wrapping},
 };
 
+use crate::press_actions::{Gesture, MouseGesture};
+
 mod pointer_tracked_row;
 mod row_emphasis;
 
@@ -62,6 +64,18 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
     }
 
     #[must_use]
+
+    pub fn pressed_by(self, gestures: &[Gesture<Message>]) -> Self {
+        gestures
+            .iter()
+            .fold(self, |row, gesture| match gesture.gesture {
+                MouseGesture::LeftClick => row.on_press(gesture.handler.clone()),
+                MouseGesture::MiddleClick => row.on_middle_press(gesture.handler.clone()),
+                MouseGesture::RightClick => row.on_right_press(gesture.handler.clone()),
+                MouseGesture::Scroll => row,
+            })
+    }
+
     pub fn on_right_press(self, message: Message) -> Self {
         Self {
             right_pressed: RowGesture::Publishes(message),

@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
-use iced::window::Id;
+use iced::{Vector, window::Id};
 use iced_exwlshell::{actions::RegionActionCB, to_layer_message};
 use sottomano_compositor_model::{
     compositor_output_facts, compositor_requests::CompositorRequestFailure,
@@ -34,7 +34,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
 };
-use sottomano_toml_config::{Config, LoadError};
+use sottomano_toml_config::{Config, LoadError, screen_edges::Position};
 use strum::IntoStaticStr;
 
 #[derive(Debug, Clone)]
@@ -140,13 +140,27 @@ impl From<CompositorRequestFailure> for Message {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct PanelSurfaceOrigin {
+    pub surface: Id,
+    pub position: Position,
+    pub origin_in_overlay: Vector,
+}
+
 #[derive(Debug, Clone, IntoStaticStr)]
 pub enum ShellInteraction {
     Group(IndicatorGroupInteraction),
+    PanelMenusOnSurface {
+        origin: PanelSurfaceOrigin,
+        message: PanelMenusMessage,
+    },
     Popup(PopupMessage),
     Notification(NotificationMessage),
     DismissPressed,
-    SidebarWidthChanged { window: Id, width: f32 },
+    SidebarWidthChanged {
+        window: Id,
+        width: f32,
+    },
     Workspaces(WorkspacesMessage),
     SurfaceRequest(SurfaceRequest),
     CompositorRequestFailed(CompositorRequestFailure),

@@ -1,5 +1,5 @@
 use iced::Task;
-use sottomano_menus::group_menus::group_menu_state::GroupMenuMessage;
+use sottomano_menus::group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu};
 use sottomano_surfaces::{
     hover_cards::{
         AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
@@ -103,7 +103,9 @@ impl ShowcaseState {
 
     fn prepare_menu(&mut self, target: &HoverTarget) {
         if self.hover_card.menu.target() != Some(target) {
-            let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
+            let _closed_menu =
+                self.group_menus
+                    .update(GroupMenuMessage::Closed, &self.config, self.clock);
         }
         self.dismiss_tooltip();
         self.schedule_hover_replies(target);
@@ -111,9 +113,10 @@ impl ShowcaseState {
 
     pub(super) fn track_open_menu(&mut self) {
         let open_menu = match self.hover_card.menu.target() {
-            Some(HoverTarget::Node(NodeKey::Menu(topic))) => {
-                Some(self.group_menu(*topic).open_group_menu(self.clock))
-            }
+            Some(HoverTarget::Node(NodeKey::Menu(topic))) => Some(OpenGroupMenu {
+                topic: *topic,
+                families: self.group.shown_families(),
+            }),
             _ => None,
         };
         let now = self.clock.instant;
@@ -121,7 +124,9 @@ impl ShowcaseState {
     }
 
     pub(super) fn close_held_open_menu(&mut self) {
-        let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
+        let _closed_menu =
+            self.group_menus
+                .update(GroupMenuMessage::Closed, &self.config, self.clock);
         self.dismiss_menu();
     }
 

@@ -1,0 +1,400 @@
+use std::{collections::BTreeMap, mem::take};
+
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    theming::text_color,
+};
+use iced::{
+    Alignment, Element, Subscription,
+    widget::{Row, Space},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    SnapshotDelivery,
+    network_connectivity::{
+        network_manager_vpn_connections::NetworkManagerVpns,
+        wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard},
+    },
+};
+use sottomano_toml_config::Config;
+
+use self::{
+    vpn_connection::{VpnConnectionMessage, VpnConnectionRow},
+    wireguard_tunnel::{WireguardTunnel, WireguardTunnelMessage},
+};
+use crate::group_indicators::{
+    node_tree::{
+        GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState, RestoredStates,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
+};
+
+mod tunnel_cards;
+pub mod vpn_connection;
+pub mod wireguard_tunnel;
+
+pub struct VpnReadings {
+    pub wireguard: SubscribedSnapshot<Wireguard>,
+    pub network_manager_vpns: SubscribedSnapshot<NetworkManagerVpns>,
+}
+
+#[derive(Clone, Copy)]
+pub struct VpnRowInput<'input> {
+    pub readings: &'input VpnReadings,
+    pub place: NodePlace,
+}
+
+pub struct VpnTunnelsGroup {
+    pub readings: VpnReadings,
+    pub tunnels: BTreeMap<String, WireguardTunnel>,
+    pub connections: BTreeMap<String, VpnConnectionRow>,
+    pub restored: RestoredStates,
+    pub state: GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum VpnTunnelsMessage {
+    Wireguard(SnapshotDelivery<Wireguard>),
+    NetworkManagerVpns(SnapshotDelivery<NetworkManagerVpns>),
+    Tunnel(String, WireguardTunnelMessage),
+    Connection(String, VpnConnectionMessage),
+    State(NodeStateMessage),
+}
+
+impl From<NodeStateMessage> for VpnTunnelsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        VpnTunnelsMessage::State(message)
+    }
+}
+
+fn tunnel_action(
+    tunnel_name: &str,
+    action: NodeAction<WireguardTunnelMessage>,
+) -> NodeAction<VpnTunnelsMessage> {
+    let tunnel_name = tunnel_name.to_owned();
+    action.map(move |message| VpnTunnelsMessage::Tunnel(tunnel_name.clone(), message))
+}
+
+fn connection_action(
+    connection_name: &str,
+    action: NodeAction<VpnConnectionMessage>,
+) -> NodeAction<VpnTunnelsMessage> {
+    let connection_name = connection_name.to_owned();
+    action.map(move |message| VpnTunnelsMessage::Connection(connection_name.clone(), message))
+}
+
+impl Default for VpnTunnelsGroup {
+    fn default() -> Self {
+        Self {
+            readings: VpnReadings {
+                wireguard: SubscribedSnapshot::default(),
+                network_manager_vpns: SubscribedSnapshot::default(),
+            },
+            tunnels: BTreeMap::new(),
+            connections: BTreeMap::new(),
+            restored: RestoredStates::Unrestored,
+            state: GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::VpnTunnels,
+            )),
+        }
+    }
+}
+
+impl VpnTunnelsGroup {
+    pub fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::VpnTunnels.title())
+    }
+
+    fn new_row_state(&self, name: NodeName) -> IndicatorState {
+        let mut state = IndicatorState::from(self.state.row_key(name));
+        self.restored.prepare(&mut state, &self.state.setting());
+        state
+    }
+
+    fn reconcile_tunnels(&mut self) {
+        let tunnels = self
+            .readings
+            .wireguard
+            .get()
+            .map(|wireguard| wireguard.tunnels.clone())
+            .unwrap_or_default();
+        let mut previous = take(&mut self.tunnels);
+        self.tunnels = tunnels
+            .into_iter()
+            .map(|tunnel| {
+                let row = match previous.remove(&tunnel.name) {
+                    Some(mut kept) => {
+                        kept.tunnel = tunnel.clone();
+                        kept
+                    }
+                    None => WireguardTunnel {
+                        state: self.new_row_state(WireguardTunnel::row_name(&tunnel)),
+                        tunnel_address: SubscribedSnapshot::default(),
+                        tunnel: tunnel.clone(),
+                    },
+                };
+                (tunnel.name, row)
+            })
+            .collect();
+    }
+
+    fn reconcile_connections(&mut self) {
+        let connections = self
+            .readings
+            .network_manager_vpns
+            .get()
+            .map(|vpns| vpns.connections.clone())
+            .unwrap_or_default();
+        let mut previous = take(&mut self.connections);
+        self.connections = connections
+            .into_iter()
+            .map(|connection| {
+                let row = match previous.remove(&connection.name) {
+                    Some(mut kept) => {
+                        kept.connection = connection.clone();
+                        kept
+                    }
+                    None => VpnConnectionRow {
+                        state: self.new_row_state(VpnConnectionRow::row_name(&connection)),
+                        connection: connection.clone(),
+                    },
+                };
+                (connection.name, row)
+            })
+            .collect();
+    }
+
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, VpnTunnelsMessage> {
+        IconGlyph::from(Phosphor::ShieldCheck(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn placed_rows<'node, Placed>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+        shown: impl Fn(&IndicatorState) -> bool,
+        placed: impl Fn(&IndicatorState, Element<'node, VpnTunnelsMessage>) -> Placed,
+    ) -> Vec<Placed> {
+        let input = VpnRowInput {
+            readings: &self.readings,
+            place,
+        };
+        self.tunnels
+            .iter()
+            .filter(|(_, tunnel)| shown(&tunnel.state))
+            .map(|(tunnel_name, tunnel)| {
+                placed(
+                    &tunnel.state,
+                    tunnel.view(config, clock, input).map(move |message| {
+                        VpnTunnelsMessage::Tunnel(tunnel_name.clone(), message)
+                    }),
+                )
+            })
+            .chain(
+                self.connections
+                    .iter()
+                    .filter(|(_, connection)| shown(&connection.state))
+                    .map(|(connection_name, connection)| {
+                        placed(
+                            &connection.state,
+                            connection.view(config, clock, input).map(move |message| {
+                                VpnTunnelsMessage::Connection(connection_name.clone(), message)
+                            }),
+                        )
+                    }),
+            )
+            .collect()
+    }
+
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, VpnTunnelsMessage>> {
+        self.placed_rows(
+            config,
+            clock,
+            NodePlace::MenuRow(layout),
+            |_| true,
+            IndicatorState::menu_item,
+        )
+    }
+
+    pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
+        let readings = &self.readings;
+        let input = VpnRowInput {
+            readings,
+            place: NodePlace::PanelItem,
+        };
+        let tunnel_card = self
+            .tunnels
+            .values()
+            .find(|tunnel| tunnel.name() == *row)
+            .map(|tunnel| {
+                NodeCard::described(tunnel.sections(readings), &tunnel.gestures(config, input))
+            });
+        let connection_card = self
+            .connections
+            .values()
+            .find(|connection| connection.name() == *row)
+            .map(|connection| {
+                NodeCard::described(
+                    connection.sections(readings),
+                    &connection.gestures(config, input),
+                )
+            });
+        tunnel_card.or(connection_card).unwrap_or_else(|| NodeCard {
+            sections: Vec::new(),
+            press_actions: Vec::new(),
+        })
+    }
+
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<VpnTunnelsMessage> {
+        NodeAction::Batch(
+            self.tunnels
+                .iter_mut()
+                .map(|(tunnel_name, tunnel)| {
+                    tunnel_action(
+                        tunnel_name,
+                        tunnel.update(
+                            WireguardTunnelMessage::State(message.clone()),
+                            config,
+                            clock,
+                        ),
+                    )
+                })
+                .chain(
+                    self.connections
+                        .iter_mut()
+                        .map(|(connection_name, connection)| {
+                            connection_action(
+                                connection_name,
+                                connection.update(
+                                    VpnConnectionMessage::State(message.clone()),
+                                    config,
+                                    clock,
+                                ),
+                            )
+                        }),
+                )
+                .collect(),
+        )
+    }
+}
+
+impl PanelNode for VpnTunnelsGroup {
+    type Message = VpnTunnelsMessage;
+    type Input<'input> = NodePlace;
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        place: NodePlace,
+    ) -> Element<'node, VpnTunnelsMessage> {
+        match place {
+            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+                MenuRowContent::new(self.name().to_string())
+                    .icon(move |_engagement| self.icon_view(config))
+                    .value(Space::new())
+                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+            )
+            .view(layout, menu_metrics(config)),
+            NodePlace::PanelItem => Row::with_children(
+                (self.state.pin == PinState::Pinned)
+                    .then(|| PanelItem::new(self.icon_view(config)).group_view(&self.state, config))
+                    .into_iter()
+                    .chain(self.placed_rows(
+                        config,
+                        clock,
+                        NodePlace::PanelItem,
+                        |state| state.effective_pin() == PinState::Pinned,
+                        |_row_state, element| element,
+                    )),
+            )
+            .align_y(Alignment::Center)
+            .into(),
+            NodePlace::Handle(_) => self.icon_view(config),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: VpnTunnelsMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<VpnTunnelsMessage> {
+        match message {
+            VpnTunnelsMessage::Wireguard(delivery) => {
+                self.readings.wireguard.receive(delivery, clock);
+                self.reconcile_tunnels();
+                NodeAction::None
+            }
+            VpnTunnelsMessage::NetworkManagerVpns(delivery) => {
+                self.readings.network_manager_vpns.receive(delivery, clock);
+                self.reconcile_connections();
+                NodeAction::None
+            }
+            VpnTunnelsMessage::Tunnel(tunnel_name, message) => {
+                let Some(tunnel) = self.tunnels.get_mut(&tunnel_name) else {
+                    return NodeAction::None;
+                };
+                tunnel_action(&tunnel_name, tunnel.update(message, config, clock))
+            }
+            VpnTunnelsMessage::Connection(connection_name, message) => {
+                let Some(connection) = self.connections.get_mut(&connection_name) else {
+                    return NodeAction::None;
+                };
+                connection_action(&connection_name, connection.update(message, config, clock))
+            }
+            VpnTunnelsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+                self.restored.update(&message);
+                let restored = self.state.update(message.clone());
+                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+            }
+            VpnTunnelsMessage::State(message) => {
+                let changed = self.state.update(message);
+                let inherit = NodeStateMessage::Inherit(self.state.setting());
+                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+            }
+        }
+    }
+
+    fn subscription(&self, config: &Config) -> Subscription<VpnTunnelsMessage> {
+        Subscription::batch(
+            [
+                NodeFeed::own_bus::<Wireguard>(|buses, ()| buses, VpnTunnelsMessage::Wireguard)
+                    .subscription(),
+                NodeFeed::own_bus::<NetworkManagerVpns>(
+                    |buses, ()| buses,
+                    VpnTunnelsMessage::NetworkManagerVpns,
+                )
+                .subscription(),
+            ]
+            .into_iter()
+            .chain(self.tunnels.iter().map(|(tunnel_name, tunnel)| {
+                tunnel
+                    .subscription(config)
+                    .with(tunnel_name.clone())
+                    .map(|(tunnel_name, message)| VpnTunnelsMessage::Tunnel(tunnel_name, message))
+            })),
+        )
+    }
+}

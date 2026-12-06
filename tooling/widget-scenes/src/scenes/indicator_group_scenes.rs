@@ -10,7 +10,7 @@ use crate::{
 
 pub static APP_LAUNCHER_FREQUENT: Scene = Scene {
     name: "app_launcher_frequent",
-    group: |_| app_launcher::group(),
+    group: |_, _| app_launcher::group(),
     live: |_| unchanging(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenu(GroupMenuTopic::Applications),
@@ -18,7 +18,7 @@ pub static APP_LAUNCHER_FREQUENT: Scene = Scene {
 
 pub static APP_LAUNCHER_OVERFLOW: Scene = Scene {
     name: "app_launcher_overflow",
-    group: |_| app_launcher::group(),
+    group: |_, _| app_launcher::group(),
     live: |_| app_launcher::scrolled_item_list(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenu(GroupMenuTopic::Applications),
@@ -66,7 +66,7 @@ pub static IDLE_SCREEN_OFF: Scene = Scene {
 
 pub static APPEARANCE_LOOKS: Scene = Scene {
     name: "appearance_looks",
-    group: |_| appearance_presets::group(),
+    group: appearance_presets::group,
     live: |_| unchanging(),
     backdrop: SceneBackdrop::FrostablePhoto,
     shown: GroupShown::InMenu(GroupMenuTopic::Settings),
@@ -74,7 +74,7 @@ pub static APPEARANCE_LOOKS: Scene = Scene {
 
 pub static GAMEPAD_CONTROLLER: Scene = Scene {
     name: "gamepad_controller",
-    group: |_| gamepad::group(),
+    group: gamepad::group,
     live: |_| unchanging(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenu(GroupMenuTopic::Gaming),
