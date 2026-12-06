@@ -1,24 +1,35 @@
+mod container_family_row;
 use std::{
     fmt::Debug,
     future::{Future, ready},
 };
 
-use iced::{Subscription, Task};
+use iced::{Element, Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::icon_glyph::IconGlyph,
-    indicator_group_identity::IndicatorGroupFamily,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::sink_write_errors::GuestPowerError;
 use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
+use sottomano_toml_config::Config;
 
+use self::container_family_row::ContainerFamilyRow;
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
         indicator_group_interaction::IndicatorGroupInteraction,
-        subscribed_snapshot::SubscribedSnapshot, toggle_control::SwitchPosition,
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+        toggle_control::SwitchPosition,
     },
+    group_menus::group_menu_state::GroupMenuState,
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
@@ -172,31 +183,6 @@ where
             .chain(stopped_indicators.into_iter().map(listed_indicator))
             .collect()
     }
-
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        IndicatorGroupContent::expandable(
-            Family::FAMILY,
-            GroupIndicator::glyph_only(Family::FAMILY.title(), Family::group_glyph())
-                .with_status_look(match self.probe.get() {
-                    Some(probe) if Family::running_count(probe) > 0 => StatusLook::default(),
-                    Some(_) | None => StatusLook {
-                        activity: Activity::Off,
-                        ..StatusLook::default()
-                    },
-                }),
-            move || self.indicator_rows(),
-        )
-        .with_sources(|_| {
-            snapshot_subscription::<Family::Listings>(())
-                .map(ContainerFamilyMessage::Listings)
-                .map(Into::into)
-        })
-        .with_row_sources(|_| {
-            snapshot_subscription::<Family::Detail>(())
-                .map(ContainerFamilyMessage::Detail)
-                .map(Into::into)
-        })
-    }
 }
 
 fn refused_power_change<Family: ContainerFamily>(
@@ -242,3 +228,126 @@ where
         ),
     }
 }
+
+pub struct ContainerFamilyGroupNode<'model, Family: ContainerFamily> {
+    pub family_group: &'model ContainerFamilyGroup<Family>,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model, Family: ContainerFamily> ContainerFamilyGroupNode<'model, Family>
+where
+    ContainerFamilyInteraction<Family>: Into<IndicatorGroupInteraction>,
+    ContainerFamilyMessage<Family>: Into<PanelMenusMessage>,
+{
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(Family::FAMILY)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(Family::FAMILY.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            Family::FAMILY,
+            GroupIndicator::glyph_only(Family::FAMILY.title(), Family::group_glyph())
+                .with_status_look(match self.family_group.probe.get() {
+                    Some(probe) if Family::running_count(probe) > 0 => StatusLook::default(),
+                    Some(_) | None => StatusLook {
+                        activity: Activity::Off,
+                        ..StatusLook::default()
+                    },
+                }),
+        )
+    }
+}
+
+impl<'model, Family: ContainerFamily> PanelNode<'model> for ContainerFamilyGroupNode<'model, Family>
+where
+    ContainerFamilyInteraction<Family>: Into<IndicatorGroupInteraction>,
+    ContainerFamilyMessage<Family>: Into<PanelMenusMessage>,
+{
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
+        snapshot_subscription::<Family::Listings>(())
+            .map(ContainerFamilyMessage::Listings)
+            .map(Into::into)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        group
+            .family_group
+            .indicator_rows()
+            .into_iter()
+            .map(|indicator| Box::new(ContainerFamilyRow { group, indicator }) as BoxedNode<'model>)
+            .chain([Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: "container details",
+                },
+                liveness: Liveness::Pinned,
+                subscribe: || {
+                    snapshot_subscription::<Family::Detail>(())
+                        .map(ContainerFamilyMessage::Detail)
+                        .map(Into::into)
+                },
+            }) as BoxedNode<'model>])
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
+}
+
+impl<Family: ContainerFamily> Clone for ContainerFamilyGroupNode<'_, Family> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<Family: ContainerFamily> Copy for ContainerFamilyGroupNode<'_, Family> {}

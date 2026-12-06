@@ -1,14 +1,15 @@
+mod nspawn_container_row;
 use std::{borrow::Cow, collections::BTreeMap, mem::take, net::IpAddr};
 
-use iced::{Subscription, Task};
+use iced::{Element, Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
@@ -18,14 +19,22 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
+use sottomano_toml_config::Config;
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::ReadoutLabel,
-    indicator_group_content::IndicatorGroupContent,
-    subscribed_snapshot::SubscribedSnapshot,
-    toggle_control::SwitchPresses,
-    unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
+use self::nspawn_container_row::NspawnContainerRow;
+use crate::{
+    group_indicators::{
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_drawing::ReadoutLabel,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+        toggle_control::SwitchPresses,
+        unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
+    },
+    group_menus::group_menu_state::GroupMenuState,
 };
 
 const CONTAINER_SWITCH_FACE: UnitSwitchFace = UnitSwitchFace {
@@ -282,9 +291,10 @@ impl NspawnContainersGroup {
                 .unwrap_or(container.activity),
         }
     }
+}
 
-    #[must_use]
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
+impl NspawnContainersGroup {
+    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
         let container_indicator = move |container| {
             let row = self
                 .container_indicator(container)
@@ -302,18 +312,95 @@ impl NspawnContainersGroup {
             }
         };
         let nspawn_glyph = Phosphor::Hexagon(Weight::Regular);
-        IndicatorGroupContent::expandable(
+        self.listing.indicator_rows(
+            |readout| readout.containers.iter().map(container_indicator).collect(),
+            nspawn_glyph.into(),
+        )
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct NspawnContainersGroupNode<'model> {
+    pub nspawn_containers: &'model NspawnContainersGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> NspawnContainersGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::NspawnContainers)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::NspawnContainers.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
             IndicatorGroupFamily::NspawnContainers,
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::NspawnContainers.title(),
-                nspawn_glyph.into(),
+                Phosphor::Hexagon(Weight::Regular).into(),
             ),
-            move || {
-                self.listing.indicator_rows(
-                    |readout| readout.containers.iter().map(container_indicator).collect(),
-                    nspawn_glyph.into(),
-                )
-            },
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for NspawnContainersGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        group
+            .nspawn_containers
+            .group_rows()
+            .into_iter()
+            .map(|indicator| Box::new(NspawnContainerRow { group, indicator }) as BoxedNode<'model>)
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
         )
     }
 }

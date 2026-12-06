@@ -1,8 +1,10 @@
-use iced::{Subscription, Task};
+mod virtual_machine_row;
+use iced::{Element, Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::IndicatorGroupFamily,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
 use sottomano_system_commands::{
     qemu_virtual_machines::libvirt_domain_shutdown::{
@@ -21,13 +23,21 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
+use sottomano_toml_config::Config;
 
+use self::virtual_machine_row::VirtualMachineRow;
 use crate::{
     group_indicators::{
-        app_window_focus::AppWindowFocus, group_indicator::GroupIndicator,
-        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
+        app_window_focus::AppWindowFocus,
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPosition,
     },
+    group_menus::group_menu_state::GroupMenuState,
     panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
 
@@ -152,36 +162,6 @@ impl VirtualMachinesGroup {
         }
     }
 
-    #[must_use]
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        let group_glyph = Phosphor::Browsers(Weight::Regular);
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::VirtualMachines,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::VirtualMachines.title(),
-                group_glyph.into(),
-            ),
-            move || {
-                self.readout.indicator_rows(
-                    |readout| {
-                        readout
-                            .machines
-                            .iter()
-                            .map(|machine| self.running_machine_indicator(machine))
-                            .chain(
-                                readout
-                                    .inactive_domains
-                                    .iter()
-                                    .map(|domain_name| self.inactive_domain_indicator(domain_name)),
-                            )
-                            .collect()
-                    },
-                    group_glyph.into(),
-                )
-            },
-        )
-    }
-
     fn running_machine_indicator<'view>(
         &'view self,
         machine: &'view RunningVirtualMachine,
@@ -228,5 +208,113 @@ impl VirtualMachinesGroup {
                 POWER_ON_HINT,
                 VirtualMachinesInteraction::PowerOn(domain_name.to_owned()),
             )
+    }
+}
+
+impl VirtualMachinesGroup {
+    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
+        let group_glyph = Phosphor::Browsers(Weight::Regular);
+        self.readout.indicator_rows(
+            |readout| {
+                readout
+                    .machines
+                    .iter()
+                    .map(|machine| self.running_machine_indicator(machine))
+                    .chain(
+                        readout
+                            .inactive_domains
+                            .iter()
+                            .map(|domain_name| self.inactive_domain_indicator(domain_name)),
+                    )
+                    .collect()
+            },
+            group_glyph.into(),
+        )
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct VirtualMachinesGroupNode<'model> {
+    pub virtual_machines: &'model VirtualMachinesGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> VirtualMachinesGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::VirtualMachines)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::VirtualMachines.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::VirtualMachines,
+            GroupIndicator::glyph_only(
+                IndicatorGroupFamily::VirtualMachines.title(),
+                Phosphor::Browsers(Weight::Regular).into(),
+            ),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for VirtualMachinesGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        group
+            .virtual_machines
+            .group_rows()
+            .into_iter()
+            .map(|indicator| Box::new(VirtualMachineRow { group, indicator }) as BoxedNode<'model>)
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

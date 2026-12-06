@@ -1,3 +1,23 @@
+mod docker_engine_row;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_toml_config::Config;
+
+use self::docker_engine_row::DockerEngineRow;
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
 mod docker_engine_indicators;
 
 use std::{borrow::Cow, collections::BTreeMap, path::PathBuf};
@@ -26,7 +46,6 @@ use self::docker_engine_indicators::{ListedContainerIndicator, UnreadableEngineI
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::IndicatorGroupContent,
         indicator_group_interaction::IndicatorGroupInteraction,
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
@@ -229,18 +248,6 @@ impl DockerEnginesGroup {
             .collect()
     }
 
-    #[must_use]
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::DockerEngines,
-            GroupIndicator::glyph_only(IndicatorGroupFamily::DockerEngines.title(), docker_glyph())
-                .with_status_look(self.shown_status_look()),
-            move || self.indicator_rows(),
-        )
-        .with_sources(move |_| self.listing_sources())
-        .with_row_sources(move |_| self.readout_sources())
-    }
-
     fn listed_indicators<'view>(
         engine: &'view DockerEngineSocket,
         engine_listings: &'view SubscribedSnapshot<DockerEngineListing>,
@@ -350,4 +357,106 @@ impl DockerEnginesGroup {
 
 fn docker_glyph() -> IconGlyph {
     IconGlyph::SimpleIcon(SimpleIcon::Docker)
+}
+
+impl DockerEnginesGroup {
+    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.indicator_rows()
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct DockerEnginesGroupNode<'model> {
+    pub docker_engines: &'model DockerEnginesGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> DockerEnginesGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::DockerEngines)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::DockerEngines.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::DockerEngines,
+            GroupIndicator::glyph_only(IndicatorGroupFamily::DockerEngines.title(), docker_glyph())
+                .with_status_look(self.docker_engines.shown_status_look()),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for DockerEnginesGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
+        self.docker_engines.listing_sources()
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        group
+            .docker_engines
+            .group_rows()
+            .into_iter()
+            .map(|indicator| Box::new(DockerEngineRow { group, indicator }) as BoxedNode<'model>)
+            .chain([Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: "DockerEngines rows",
+                },
+                liveness: Liveness::Pinned,
+                subscribe: move || group.docker_engines.readout_sources(),
+            }) as BoxedNode<'model>])
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
 }

@@ -1,3 +1,23 @@
+mod incus_instance_row;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_toml_config::Config;
+
+use self::incus_instance_row::IncusInstanceRow;
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
 mod incus_instance_indicators;
 
 use std::collections::BTreeMap;
@@ -30,7 +50,6 @@ use self::incus_instance_indicators::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::IndicatorGroupContent,
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -164,34 +183,6 @@ impl IncusInstancesGroup {
         )
     }
 
-    #[must_use]
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::IncusInstances,
-            GroupIndicator::glyph_only(IndicatorGroupFamily::IncusInstances.title(), incus_glyph())
-                .with_status_look(
-                    if WATCHED_DAEMONS.into_iter().any(|instance_daemon| {
-                        self.probe_availability(instance_daemon) == Some(Availability::Available)
-                    }) {
-                        StatusLook::default()
-                    } else {
-                        StatusLook {
-                            activity: Activity::Off,
-                            ..StatusLook::default()
-                        }
-                    },
-                ),
-            move || {
-                WATCHED_DAEMONS
-                    .into_iter()
-                    .flat_map(|instance_daemon| self.daemon_indicator_rows(instance_daemon))
-                    .collect()
-            },
-        )
-        .with_sources(|_| Self::listing_sources())
-        .with_row_sources(|_| Self::detail_sources())
-    }
-
     fn daemon_indicator_rows(&self, instance_daemon: InstanceDaemon) -> Vec<GroupIndicator<'_>> {
         if let Some(detail_indicator) = self.details.get(&instance_daemon)
             && let Some(instances) = detail_indicator.get()
@@ -268,4 +259,121 @@ impl IncusInstancesGroup {
 
 fn incus_glyph() -> IconGlyph {
     Phosphor::CubeFocus(Weight::Regular).into()
+}
+
+impl IncusInstancesGroup {
+    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
+        WATCHED_DAEMONS
+            .into_iter()
+            .flat_map(|instance_daemon| self.daemon_indicator_rows(instance_daemon))
+            .collect()
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct IncusInstancesGroupNode<'model> {
+    pub incus_instances: &'model IncusInstancesGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> IncusInstancesGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::IncusInstances)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::IncusInstances.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::IncusInstances,
+            GroupIndicator::glyph_only(IndicatorGroupFamily::IncusInstances.title(), incus_glyph())
+                .with_status_look(
+                    if WATCHED_DAEMONS.into_iter().any(|instance_daemon| {
+                        self.incus_instances.probe_availability(instance_daemon)
+                            == Some(Availability::Available)
+                    }) {
+                        StatusLook::default()
+                    } else {
+                        StatusLook {
+                            activity: Activity::Off,
+                            ..StatusLook::default()
+                        }
+                    },
+                ),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for IncusInstancesGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
+        IncusInstancesGroup::listing_sources()
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        group
+            .incus_instances
+            .group_rows()
+            .into_iter()
+            .map(|indicator| Box::new(IncusInstanceRow { group, indicator }) as BoxedNode<'model>)
+            .chain([Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: "IncusInstances rows",
+                },
+                liveness: Liveness::Pinned,
+                subscribe: move || IncusInstancesGroup::detail_sources(),
+            }) as BoxedNode<'model>])
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
 }

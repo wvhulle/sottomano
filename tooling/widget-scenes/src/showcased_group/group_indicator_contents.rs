@@ -15,6 +15,17 @@ use sottomano_menus::{
         },
         media_menu::{audio_group::AudioGroupNode, voice_dictation_group::VoiceDictationGroupNode},
         network_menu::{tailnet_group::TailnetGroupNode, vpn_tunnels_group::VpnTunnelsGroupNode},
+        virtualization_menu::{
+            cgroup_memory_limits_group::CgroupMemoryLimitsGroupNode,
+            container_family_group::ContainerFamilyGroupNode,
+            docker_engines_group::DockerEnginesGroupNode,
+            incus_instances_group::IncusInstancesGroupNode,
+            microvm_guests_group::MicrovmGuestsGroupNode,
+            nspawn_containers_group::NspawnContainersGroupNode,
+            podman_engines_group::PodmanEnginesGroupNode,
+            virtual_machines_group::VirtualMachinesGroupNode,
+            waydroid_container_group::WaydroidContainerGroupNode,
+        },
     },
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
@@ -165,19 +176,97 @@ impl ShowcasedGroup {
     ) -> Vec<BoxedNode<'view>> {
         let locale = config.calendar.locale;
         let guest_group = match self {
-            ShowcasedGroup::PodmanEngines(group) => group.group_content(),
-            ShowcasedGroup::VirtualMachines(group) => group.group_content(),
-            ShowcasedGroup::NspawnContainers(group) => group.group_content(),
-            ShowcasedGroup::DockerEngines(group) => group.group_content(),
-            ShowcasedGroup::ApptainerContainers(group) => group.group_content(),
-            ShowcasedGroup::VmwareMachines(group) => group.group_content(),
-            ShowcasedGroup::VirtualBoxMachines(group) => group.group_content(),
-            ShowcasedGroup::WaydroidContainer(group) => group.group_content(),
-            ShowcasedGroup::FlatpakSandboxes(group) => group.group_content(),
-            ShowcasedGroup::LxcContainers(group) => group.group_content(),
-            ShowcasedGroup::IncusInstances(group) => group.group_content(),
-            ShowcasedGroup::MicrovmGuests(group) => group.group_content(),
-            ShowcasedGroup::CgroupMemoryLimits(group) => group.group_content(config),
+            ShowcasedGroup::PodmanEngines(podman_engines) => {
+                return vec![Box::new(PodmanEnginesGroupNode {
+                    podman_engines,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::VirtualMachines(virtual_machines) => {
+                return vec![Box::new(VirtualMachinesGroupNode {
+                    virtual_machines,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::NspawnContainers(nspawn_containers) => {
+                return vec![Box::new(NspawnContainersGroupNode {
+                    nspawn_containers,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::DockerEngines(docker_engines) => {
+                return vec![Box::new(DockerEnginesGroupNode {
+                    docker_engines,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::ApptainerContainers(family_group) => {
+                return vec![Box::new(ContainerFamilyGroupNode {
+                    family_group,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::VmwareMachines(family_group) => {
+                return vec![Box::new(ContainerFamilyGroupNode {
+                    family_group,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::VirtualBoxMachines(family_group) => {
+                return vec![Box::new(ContainerFamilyGroupNode {
+                    family_group,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::WaydroidContainer(waydroid_container) => {
+                return vec![Box::new(WaydroidContainerGroupNode {
+                    waydroid_container,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::FlatpakSandboxes(family_group) => {
+                return vec![Box::new(ContainerFamilyGroupNode {
+                    family_group,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::LxcContainers(family_group) => {
+                return vec![Box::new(ContainerFamilyGroupNode {
+                    family_group,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::IncusInstances(incus_instances) => {
+                return vec![Box::new(IncusInstancesGroupNode {
+                    incus_instances,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::MicrovmGuests(microvm_guests) => {
+                return vec![Box::new(MicrovmGuestsGroupNode {
+                    microvm_guests,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::CgroupMemoryLimits(cgroup_memory_limits) => {
+                return vec![Box::new(CgroupMemoryLimitsGroupNode {
+                    cgroup_memory_limits,
+                    config,
+                    node_states,
+                })];
+            }
             ShowcasedGroup::CiRuns(group) => group.group_content(clock, locale),
             _ => return Vec::new(),
         };

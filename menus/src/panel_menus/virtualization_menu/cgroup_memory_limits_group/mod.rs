@@ -1,16 +1,17 @@
+mod limited_cgroup_row;
 use std::collections::BTreeMap;
 
-use iced::{Subscription, Task};
+use iced::{Element, Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
         background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
@@ -20,11 +21,18 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorGroupContent,
-    subscribed_snapshot::SubscribedSnapshot,
+use self::limited_cgroup_row::LimitedCgroupRow;
+use crate::{
+    group_indicators::{
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    group_menus::group_menu_state::GroupMenuState,
 };
 
 const STALL_WARNING_PERCENT: f64 = 10.0;
@@ -216,12 +224,10 @@ impl CgroupMemoryLimitsGroup {
             },
         }
     }
+}
 
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> IndicatorGroupContent<'view> {
+impl CgroupMemoryLimitsGroup {
+    fn group_rows<'view>(&'view self, config: &'view Config) -> Vec<GroupIndicator<'view>> {
         let cgroup_glyph = Phosphor::ChartPieSlice(Weight::Regular);
         let cgroup_row = move |cgroup: &'view LimitedCgroup| {
             self.cgroup_indicator(cgroup)
@@ -242,18 +248,96 @@ impl CgroupMemoryLimitsGroup {
                     )),
                 )
         };
-        IndicatorGroupContent::expandable(
+        self.listing.indicator_rows(
+            |listing| listing.cgroups.iter().map(cgroup_row).collect(),
+            cgroup_glyph.into(),
+        )
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct CgroupMemoryLimitsGroupNode<'model> {
+    pub cgroup_memory_limits: &'model CgroupMemoryLimitsGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> CgroupMemoryLimitsGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::CgroupMemoryLimits)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::CgroupMemoryLimits.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
             IndicatorGroupFamily::CgroupMemoryLimits,
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::CgroupMemoryLimits.title(),
-                cgroup_glyph.into(),
+                Phosphor::ChartPieSlice(Weight::Regular).into(),
             ),
-            move || {
-                self.listing.indicator_rows(
-                    |listing| listing.cgroups.iter().map(cgroup_row).collect(),
-                    cgroup_glyph.into(),
-                )
-            },
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for CgroupMemoryLimitsGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let config = self.config;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        group
+            .cgroup_memory_limits
+            .group_rows(config)
+            .into_iter()
+            .map(|indicator| Box::new(LimitedCgroupRow { group, indicator }) as BoxedNode<'model>)
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
         )
     }
 }

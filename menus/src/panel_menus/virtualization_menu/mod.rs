@@ -1,3 +1,14 @@
+use self::{
+    cgroup_memory_limits_group::CgroupMemoryLimitsGroupNode,
+    container_family_group::ContainerFamilyGroupNode, docker_engines_group::DockerEnginesGroupNode,
+    incus_instances_group::IncusInstancesGroupNode, microvm_guests_group::MicrovmGuestsGroupNode,
+    nspawn_containers_group::NspawnContainersGroupNode,
+    podman_engines_group::PodmanEnginesGroupNode, virtual_machines_group::VirtualMachinesGroupNode,
+    waydroid_container_group::WaydroidContainerGroupNode,
+};
+use crate::{
+    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
+};
 pub mod apptainer_containers_group;
 pub mod cgroup_memory_limits_group;
 pub mod container_family_group;
@@ -27,7 +38,6 @@ use self::{
     virtualbox_machines_group::VirtualBoxMachinesGroup, vmware_machines_group::VmwareMachinesGroup,
     waydroid_container_group::WaydroidContainerGroup,
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
 
 #[derive(Default)]
 pub struct VirtualizationMenu {
@@ -46,26 +56,80 @@ pub struct VirtualizationMenu {
     pub cgroup_memory_limits_group: CgroupMemoryLimitsGroup,
 }
 
+impl VirtualizationMenu {}
+
 impl VirtualizationMenu {
-    #[must_use]
-    pub fn group_contents<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
+    ) -> Vec<BoxedNode<'model>> {
         vec![
-            self.virtual_machines_group.group_content(),
-            self.virtualbox_machines_group.group_content(),
-            self.vmware_machines_group.group_content(),
-            self.microvm_guests_group.group_content(),
-            self.incus_instances_group.group_content(),
-            self.nspawn_containers_group.group_content(),
-            self.lxc_containers_group.group_content(),
-            self.podman_engines_group.group_content(),
-            self.docker_engines_group.group_content(),
-            self.apptainer_containers_group.group_content(),
-            self.waydroid_container_group.group_content(),
-            self.flatpak_sandboxes_group.group_content(),
-            self.cgroup_memory_limits_group.group_content(config),
+            Box::new(VirtualMachinesGroupNode {
+                virtual_machines: &self.virtual_machines_group,
+                config,
+                node_states,
+            }),
+            Box::new(ContainerFamilyGroupNode {
+                family_group: &self.virtualbox_machines_group,
+                config,
+                node_states,
+            }),
+            Box::new(ContainerFamilyGroupNode {
+                family_group: &self.vmware_machines_group,
+                config,
+                node_states,
+            }),
+            Box::new(MicrovmGuestsGroupNode {
+                microvm_guests: &self.microvm_guests_group,
+                config,
+                node_states,
+            }),
+            Box::new(IncusInstancesGroupNode {
+                incus_instances: &self.incus_instances_group,
+                config,
+                node_states,
+            }),
+            Box::new(NspawnContainersGroupNode {
+                nspawn_containers: &self.nspawn_containers_group,
+                config,
+                node_states,
+            }),
+            Box::new(ContainerFamilyGroupNode {
+                family_group: &self.lxc_containers_group,
+                config,
+                node_states,
+            }),
+            Box::new(PodmanEnginesGroupNode {
+                podman_engines: &self.podman_engines_group,
+                config,
+                node_states,
+            }),
+            Box::new(DockerEnginesGroupNode {
+                docker_engines: &self.docker_engines_group,
+                config,
+                node_states,
+            }),
+            Box::new(ContainerFamilyGroupNode {
+                family_group: &self.apptainer_containers_group,
+                config,
+                node_states,
+            }),
+            Box::new(WaydroidContainerGroupNode {
+                waydroid_container: &self.waydroid_container_group,
+                config,
+                node_states,
+            }),
+            Box::new(ContainerFamilyGroupNode {
+                family_group: &self.flatpak_sandboxes_group,
+                config,
+                node_states,
+            }),
+            Box::new(CgroupMemoryLimitsGroupNode {
+                cgroup_memory_limits: &self.cgroup_memory_limits_group,
+                config,
+                node_states,
+            }),
         ]
     }
 }

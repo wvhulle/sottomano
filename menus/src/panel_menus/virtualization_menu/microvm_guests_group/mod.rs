@@ -1,3 +1,23 @@
+mod microvm_guest_row;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_toml_config::Config;
+
+use self::microvm_guest_row::MicrovmGuestRow;
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
 mod microvm_guest_indicators;
 
 use std::{borrow::Cow, collections::BTreeMap, mem::take, path::PathBuf};
@@ -34,7 +54,6 @@ use self::microvm_guest_indicators::{
 use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
-        indicator_group_content::IndicatorGroupContent,
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -229,21 +248,6 @@ impl MicrovmGuestsGroup {
             .find(|machine| managed_by(machine, unit))
     }
 
-    #[must_use]
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::MicrovmGuests,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::MicrovmGuests.title(),
-                microvm_glyph(),
-            )
-            .with_status_look(self.shown_status_look()),
-            move || self.indicator_rows(),
-        )
-        .with_sources(|_| Self::listing_sources())
-        .with_row_sources(move |_| self.guest_sources())
-    }
-
     fn indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
         [
             self.units.indicator_rows(
@@ -361,4 +365,109 @@ impl MicrovmGuestsGroup {
 
 fn microvm_glyph() -> IconGlyph {
     Phosphor::Feather(Weight::Regular).into()
+}
+
+impl MicrovmGuestsGroup {
+    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.indicator_rows()
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct MicrovmGuestsGroupNode<'model> {
+    pub microvm_guests: &'model MicrovmGuestsGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> MicrovmGuestsGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::MicrovmGuests)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::MicrovmGuests.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::MicrovmGuests,
+            GroupIndicator::glyph_only(
+                IndicatorGroupFamily::MicrovmGuests.title(),
+                microvm_glyph(),
+            )
+            .with_status_look(self.microvm_guests.shown_status_look()),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for MicrovmGuestsGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
+        MicrovmGuestsGroup::listing_sources()
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        group
+            .microvm_guests
+            .group_rows()
+            .into_iter()
+            .map(|indicator| Box::new(MicrovmGuestRow { group, indicator }) as BoxedNode<'model>)
+            .chain([Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: "MicrovmGuests rows",
+                },
+                liveness: Liveness::Pinned,
+                subscribe: move || group.microvm_guests.guest_sources(),
+            }) as BoxedNode<'model>])
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
 }

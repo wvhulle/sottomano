@@ -1,6 +1,7 @@
+mod podman_engine_row;
 use std::{collections::BTreeMap, path::PathBuf};
 
-use iced::{Subscription, Task};
+use iced::{Element, Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
@@ -9,10 +10,12 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
     shell_theme::status_look::Activity,
 };
 use sottomano_system_commands::{
@@ -26,17 +29,22 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{Config, severity::Severity};
 
+use self::podman_engine_row::PodmanEngineRow;
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
+        group_indicator::{GroupIndicator, IndicatorRefresh},
         indicator_drawing::ReadoutLabel,
-        indicator_group_content::IndicatorGroupContent,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
         indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
         snapshot_absence::{AbsenceCause, awaiting_source_indicator},
         subscribed_snapshot::SubscribedSnapshot,
     },
+    group_menus::group_menu_state::GroupMenuState,
     panel_menus::{
         services_menu::ci_runs_group::discovered_systemd_services::{
             DiscoveredSystemdServices, ScopedServiceCommands,
@@ -270,17 +278,97 @@ impl PodmanEnginesGroup {
             | None => vec![awaiting_source_indicator::<EngineListing>(podman_glyph())],
         }
     }
-
-    #[must_use]
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::PodmanEngines,
-            GroupIndicator::glyph_only(IndicatorGroupFamily::PodmanEngines.title(), podman_glyph()),
-            move || self.indicator_rows(),
-        )
-    }
 }
 
 fn podman_glyph() -> IconGlyph {
     IconGlyph::SimpleIcon(SimpleIcon::Podman)
+}
+
+impl PodmanEnginesGroup {
+    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
+        self.indicator_rows()
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct PodmanEnginesGroupNode<'model> {
+    pub podman_engines: &'model PodmanEnginesGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> PodmanEnginesGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::PodmanEngines)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::PodmanEngines.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::PodmanEngines,
+            GroupIndicator::glyph_only(IndicatorGroupFamily::PodmanEngines.title(), podman_glyph()),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for PodmanEnginesGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        group
+            .podman_engines
+            .group_rows()
+            .into_iter()
+            .map(|indicator| Box::new(PodmanEngineRow { group, indicator }) as BoxedNode<'model>)
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
 }
