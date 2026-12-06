@@ -1,4 +1,7 @@
-use std::net::IpAddr;
+use std::{
+    fmt::{Display, Formatter, Result as FormatResult},
+    net::IpAddr,
+};
 
 use futures::{StreamExt, TryStreamExt, stream, try_join};
 use zbus::{Connection, zvariant::OwnedObjectPath};
@@ -10,7 +13,7 @@ use super::{
 };
 use crate::system_protocol_clients::dbus_desktop_buses::BusReadError;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Connectivity {
     Full,
     Portal,
@@ -32,15 +35,14 @@ impl TryFrom<u32> for Connectivity {
     }
 }
 
-impl Connectivity {
-    #[must_use]
-    pub fn label(self) -> &'static str {
-        match self {
+impl Display for Connectivity {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FormatResult {
+        formatter.write_str(match self {
             Self::Full => "full",
             Self::Portal => "portal login",
             Self::Limited => "limited",
             Self::Offline => "none",
-        }
+        })
     }
 }
 

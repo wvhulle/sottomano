@@ -14,7 +14,7 @@ use sottomano_system_readings::{
         network_manager_proxies::Connectivity, nm_uplink_connectivity::UplinkConnectivity,
     },
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use super::ReachabilityGroup;
 use crate::group_indicators::{
@@ -23,12 +23,13 @@ use crate::group_indicators::{
 
 pub(super) const CONNECTIVITY_GLYPH: Phosphor = Phosphor::CloudCheck(Weight::Regular);
 
+const CONNECTIVITY_LIMITS: SeverityLimits<Connectivity> = SeverityLimits {
+    warning: Connectivity::Portal,
+    critical: Connectivity::Offline,
+};
+
 fn severity(connectivity: Connectivity) -> Severity {
-    match connectivity {
-        Connectivity::Full => Severity::Normal,
-        Connectivity::Portal | Connectivity::Limited => Severity::Warning,
-        Connectivity::Offline => Severity::Critical,
-    }
+    Crossing::AtOrAbove.severity(&connectivity, &CONNECTIVITY_LIMITS)
 }
 
 fn uplink_connectivity_hover_card(uplink: UplinkConnectivity) -> Vec<Section> {
@@ -38,13 +39,22 @@ fn uplink_connectivity_hover_card(uplink: UplinkConnectivity) -> Vec<Section> {
             "NetworkManager's own check whether the internet answers or a login portal is in the \
              way.",
         ),
-        dictionary_table([LabeledValue::new("Internet", uplink.connectivity.label())
-            .level(severity(uplink.connectivity))]),
+        dictionary_table([
+            LabeledValue::new("Internet", uplink.connectivity.to_string())
+                .level(severity(uplink.connectivity)),
+        ]),
     )]
 }
 
 pub(super) fn uplink_connectivity_alert(uplink: UplinkConnectivity) -> IndicatorAlert {
-    IndicatorAlert::of_severity(UplinkConnectivity::NAME, severity(uplink.connectivity))
+    IndicatorAlert::crossing(
+        UplinkConnectivity::NAME,
+        Crossing::AtOrAbove,
+        &uplink.connectivity,
+        &CONNECTIVITY_LIMITS,
+        |connectivity| format!("connectivity {connectivity}"),
+    )
+    .also_from_menu_handle()
 }
 
 pub(super) fn uplink_connectivity_indicator(uplink: &UplinkConnectivity) -> GroupIndicator<'_> {
@@ -79,5 +89,21 @@ impl ReachabilityGroup {
             |held_snapshot| vec![uplink_connectivity_indicator(held_snapshot)],
             CONNECTIVITY_GLYPH.into(),
         )
+    }
+}
+
+#[cfg(test)]
+mod connectivity_severity_tests {
+    use sottomano_system_readings::network_connectivity::network_manager_proxies::Connectivity;
+    use sottomano_toml_config::severity::Severity;
+
+    use super::severity;
+
+    #[test]
+    fn connectivity_keeps_its_severities() {
+        assert_eq!(severity(Connectivity::Full), Severity::Normal);
+        assert_eq!(severity(Connectivity::Portal), Severity::Warning);
+        assert_eq!(severity(Connectivity::Limited), Severity::Warning);
+        assert_eq!(severity(Connectivity::Offline), Severity::Critical);
     }
 }

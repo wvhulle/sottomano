@@ -1,3 +1,5 @@
+use std::fmt::{Display, Formatter, Result as FormatResult};
+
 use bytesize::ByteSize;
 use chrono::Locale;
 use maud::html;
@@ -14,7 +16,7 @@ use sottomano_system_readings::disk_storage::{
     bcachefs_filesystem_space::BcachefsSpace,
     btrfs_filesystem_space::{BtrfsSpace, ChunkRoom},
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use crate::group_indicators::{
     group_indicator::GroupIndicator,
@@ -36,13 +38,24 @@ pub enum MetadataPressure {
     Exhausted,
 }
 
+impl Display for MetadataPressure {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FormatResult {
+        formatter.write_str(match self {
+            MetadataPressure::Comfortable => "comfortable",
+            MetadataPressure::Tight => "tight",
+            MetadataPressure::Exhausted => "exhausted",
+        })
+    }
+}
+
 impl MetadataPressure {
+    const LIMITS: SeverityLimits<MetadataPressure> = SeverityLimits {
+        warning: MetadataPressure::Tight,
+        critical: MetadataPressure::Exhausted,
+    };
+
     fn severity(self) -> Severity {
-        match self {
-            MetadataPressure::Comfortable => Severity::Normal,
-            MetadataPressure::Tight => Severity::Warning,
-            MetadataPressure::Exhausted => Severity::Critical,
-        }
+        Crossing::AtOrAbove.severity(&self, &Self::LIMITS)
     }
 }
 
@@ -107,11 +120,18 @@ impl MetadataRoomIndicator<'_> {
 impl<'view> MetadataRoomIndicator<'view> {
     pub(super) fn alert(&self, locale: Locale) -> IndicatorAlert {
         let label = Quantity::size(self.room()).localized_text(locale);
-        IndicatorAlert::of_severity(METADATA_ROOM_NAME, self.pressure().severity())
-            .with_state_toast(
-                SeverityToast::new(Severity::Critical, "No room left for metadata")
-                    .with_body(html! { (label) }),
-            )
+        IndicatorAlert::crossing(
+            METADATA_ROOM_NAME,
+            Crossing::AtOrAbove,
+            &self.pressure(),
+            &MetadataPressure::LIMITS,
+            |pressure| format!("{pressure} metadata room"),
+        )
+        .also_from_menu_handle()
+        .with_state_toast(
+            SeverityToast::new(Severity::Critical, "No room left for metadata")
+                .with_body(html! { (label) }),
+        )
     }
 
     pub(super) fn indicator(self, locale: Locale) -> GroupIndicator<'view> {
