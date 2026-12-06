@@ -6,10 +6,10 @@ use corredo::{
     theming::{danger_color, secondary_text_color, success_shades},
 };
 use iced::{
-    Element, Length,
+    Element,
     alignment::Vertical,
     mouse::Interaction,
-    widget::{Space, Text, container, row, text},
+    widget::{Text, row, text},
 };
 use sottomano_system_readings::delivery_cadence_drivers::DeliveryCadence;
 
@@ -27,28 +27,7 @@ use crate::{
 };
 
 impl HoverCardContent<'_> {
-    pub(super) fn source_row(
-        &self,
-        source_name: &'static str,
-        delivery: SourceDelivery,
-    ) -> Element<'static, PopupMessage> {
-        let glyph_size = self.config.theme.font.small_text_size_px;
-        container(
-            row([
-                IconGlyph::from(Phosphor::Database(Weight::Regular))
-                    .view(glyph_size, secondary_text_color),
-                self.small_dim_text(source_name.to_owned()).into(),
-                Space::new().width(Length::Fill).into(),
-                self.delivery_view(delivery),
-            ])
-            .spacing(self.config.theme.spacing.item_gap)
-            .align_y(Vertical::Center),
-        )
-        .padding(self.title_padding())
-        .into()
-    }
-
-    fn delivery_view(&self, delivery: SourceDelivery) -> Element<'static, PopupMessage> {
+    pub(super) fn delivery_view(&self, delivery: SourceDelivery) -> Element<'static, PopupMessage> {
         let glyph_size = self.config.theme.font.small_text_size_px;
         let labelled = |label: Text<'static>,
                         glyph: Phosphor,

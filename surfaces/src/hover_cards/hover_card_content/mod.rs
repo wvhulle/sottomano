@@ -14,7 +14,7 @@ use corredo::{
     width_layout::equal_width_column,
 };
 use iced::{
-    Element, Padding, Pixels,
+    Element, Length, Padding, Pixels,
     alignment::Vertical,
     widget::{Column, Space, Text, container, row, text, text::Wrapping},
 };
@@ -99,17 +99,13 @@ impl<'card> HoverCardContent<'card> {
             .iter()
             .map(|section| {
                 let source = section.source;
-                let source_row = match source {
-                    SectionSource::Snapshot {
-                        source_name,
-                        delivery,
-                    } if !same_source(previous_source, source) => {
-                        Some(self.source_row(source_name, delivery))
-                    }
-                    SectionSource::Snapshot { .. } | SectionSource::Local => None,
+                let heading_source = if same_source(previous_source, source) {
+                    SectionSource::Local
+                } else {
+                    source
                 };
                 previous_source = source;
-                self.section(section, source_row, frame)
+                self.section(section, heading_source, frame)
             })
             .collect();
         let content = equal_width_column(section_views)
@@ -226,7 +222,7 @@ impl<'card> HoverCardContent<'card> {
     fn section(
         &self,
         section: &Section,
-        source_row: Option<Element<'static, PopupMessage>>,
+        heading_source: SectionSource,
         frame: FrameStyle,
     ) -> Element<'static, PopupMessage> {
         let delivered = match section.source {
@@ -248,9 +244,8 @@ impl<'card> HoverCardContent<'card> {
         };
         self.inset(
             Column::with_children(
-                self.title_rows(&section.title)
+                self.title_rows(&section.title, heading_source)
                     .into_iter()
-                    .chain(source_row)
                     .chain(once(section_view)),
             )
             .spacing(self.config.theme.spacing.item_gap)
@@ -258,20 +253,31 @@ impl<'card> HoverCardContent<'card> {
         )
     }
 
-    fn title_rows(&self, title: &SectionTitle) -> Vec<Element<'static, PopupMessage>> {
-        let title_row = container(self.bold_title(title.text()))
-            .padding(self.title_padding())
-            .into();
-        match title {
-            SectionTitle::Bare(_) => vec![title_row],
+    fn title_rows(
+        &self,
+        title: &SectionTitle,
+        heading_source: SectionSource,
+    ) -> Vec<Element<'static, PopupMessage>> {
+        let title_text = container(self.bold_title(title.text())).padding(self.title_padding());
+        let title_row: Element<'static, PopupMessage> = match heading_source {
+            SectionSource::Snapshot { delivery, .. } => row([
+                title_text.width(Length::Fill).into(),
+                self.delivery_view(delivery),
+            ])
+            .align_y(Vertical::Center)
+            .into(),
+            SectionSource::Local => title_text.into(),
+        };
+        let caption = match title {
+            SectionTitle::Bare(_) => Vec::new(),
             SectionTitle::Captioned { caption, .. } => vec![
-                title_row,
                 container(self.small_dim_text(caption.clone()))
                     .max_width(VALUE_COLUMN_WIDTH_PX)
                     .padding(self.title_padding())
                     .into(),
             ],
-        }
+        };
+        once(title_row).chain(caption).collect()
     }
 
     pub fn paragraph(&self, text: String) -> Element<'static, PopupMessage> {

@@ -17,7 +17,7 @@ use crate::{
         PopupMessage, PressAction,
         hover_card_body::{
             SectionTitle,
-            hover_card_source_delivery::{AlertLine, AlertReach},
+            hover_card_source_delivery::{AlertLine, AlertReach, SectionSource},
         },
     },
     shell_theme::themed_text::panel_text,
@@ -40,7 +40,7 @@ impl HoverCardContent<'_> {
                 AlertReach::AlsoFromMenuHandle => "also while its menu is closed",
                 AlertReach::WhileShownOrPinned => "only while shown or pinned",
             };
-            Column::with_children(
+            let alert_column: Element<'static, PopupMessage> = Column::with_children(
                 once(panel_text(&self.config.theme.font, alert.title.clone()).into())
                     .chain(alert.limits.iter().map(|limit| {
                         let limit_color = match limit.severity {
@@ -59,11 +59,12 @@ impl HoverCardContent<'_> {
                     .chain(once(self.small_dim_text(reach_text.to_owned()).into())),
             )
             .spacing(self.config.theme.spacing.item_gap)
-            .into()
+            .into();
+            container(alert_column).padding(self.title_padding()).into()
         });
         self.inset(
             Column::with_children(
-                self.title_rows(&SectionTitle::from("Alerts"))
+                self.title_rows(&SectionTitle::from("Alerts"), SectionSource::Local)
                     .into_iter()
                     .chain(alert_views),
             )
@@ -78,7 +79,7 @@ impl HoverCardContent<'_> {
     ) -> Element<'static, PopupMessage> {
         self.inset(
             Column::with_children(
-                self.title_rows(&SectionTitle::from("Gestures"))
+                self.title_rows(&SectionTitle::from("Gestures"), SectionSource::Local)
                     .into_iter()
                     .chain(once(self.press_actions_table(gestures))),
             )
