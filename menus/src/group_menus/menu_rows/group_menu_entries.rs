@@ -1,5 +1,5 @@
 use corredo::popovers::{MenuRowEmphasis, anchor_marker};
-use iced::Element;
+use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     glyph_icons::{
         glyph_button::glyph_button,
@@ -28,15 +28,15 @@ pub(crate) fn pin_toggle<'view>(
     emphasis: MenuRowEmphasis,
     icon_size_px: f32,
 ) -> Element<'view, GroupEvent> {
-    let pin_weight = match pin_state {
-        PinState::Pinned => Weight::Fill,
-        PinState::Unpinned => Weight::Regular,
+    let (pin_weight, pin_color) = match pin_state {
+        PinState::Pinned => (Weight::Fill, emphasis.text_color()),
+        PinState::Unpinned => (Weight::Regular, emphasis.secondary_glyph_color()),
     };
     anchor_marker(
         glyph_button(
             Phosphor::PushPin(pin_weight),
             icon_size_px,
-            emphasis.text_color(),
+            pin_color,
             menu_event(GroupMenuMessage::TogglePin {
                 entry: entry.clone(),
             }),
@@ -51,17 +51,24 @@ pub(crate) fn bell_toggle<'view>(
     emphasis: MenuRowEmphasis,
     icon_size_px: f32,
 ) -> Element<'view, GroupEvent> {
-    let bell_weight = match watch {
-        AlertWatch::Watched => Weight::Fill,
-        AlertWatch::Unwatched => Weight::Regular,
+    let (bell_glyph, bell_color) = match watch {
+        AlertWatch::Watched => (Phosphor::BellRinging(Weight::Fill), emphasis.text_color()),
+        AlertWatch::Unwatched => (
+            Phosphor::Bell(Weight::Regular),
+            emphasis.secondary_glyph_color(),
+        ),
     };
     glyph_button(
-        Phosphor::Bell(bell_weight),
+        bell_glyph,
         icon_size_px,
-        emphasis.text_color(),
+        bell_color,
         menu_event(GroupMenuMessage::SetWatch {
             entry,
             watch: watch.toggled(),
         }),
     )
+}
+
+pub(crate) fn empty_toggle_slot<'view>(icon_size_px: f32) -> Element<'view, GroupEvent> {
+    Space::new().width(icon_size_px).height(icon_size_px).into()
 }

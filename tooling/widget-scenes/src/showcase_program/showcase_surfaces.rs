@@ -104,7 +104,6 @@ impl ShowcaseState {
                     &self.config,
                     SHOWCASE_OUTPUT,
                     &app_card_view,
-                    orientation.direction,
                 ),
                 &self.group_menus.inspection.cascade,
                 |action| {

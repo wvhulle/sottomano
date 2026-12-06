@@ -44,7 +44,7 @@ use crate::{
     },
     group_menus::{
         group_menu_state::{GroupMenuMessage, GroupMenuPin, NodeStates, family_topic},
-        menu_rows::group_menu_entries::{PinState, bell_toggle, pin_toggle},
+        menu_rows::group_menu_entries::{PinState, bell_toggle, empty_toggle_slot, pin_toggle},
     },
 };
 
@@ -65,6 +65,17 @@ impl<'model> dyn DynGroup<'model> + 'model {
         config: &'model Config,
         clock: Clock,
     ) -> Vec<ListedIndicator<'model>> {
+        self.indicator_children(config, clock)
+            .into_iter()
+            .filter(|listed| listed.indicator.presence() == Presence::Listed)
+            .collect()
+    }
+
+    pub fn indicator_children(
+        &self,
+        config: &'model Config,
+        clock: Clock,
+    ) -> Vec<ListedIndicator<'model>> {
         let group_key = NodeKey::Group(self.identity());
         self.children(config, clock)
             .into_iter()
@@ -73,15 +84,8 @@ impl<'model> dyn DynGroup<'model> + 'model {
                     return None;
                 };
                 match child {
-                    ErasedNode::Indicator(indicator)
-                        if indicator.presence() == Presence::Listed =>
-                    {
-                        Some(ListedIndicator { key, indicator })
-                    }
-                    ErasedNode::Indicator(_)
-                    | ErasedNode::Group(_)
-                    | ErasedNode::Section(_)
-                    | ErasedNode::Source(_) => None,
+                    ErasedNode::Indicator(indicator) => Some(ListedIndicator { key, indicator }),
+                    ErasedNode::Group(_) | ErasedNode::Section(_) | ErasedNode::Source(_) => None,
                 }
             })
             .collect()
@@ -153,7 +157,7 @@ impl<'model> dyn DynGroup<'model> + 'model {
             group: self.identity(),
             name: (&headline.name()).into(),
         };
-        let watch = node_states.watch_of(&headline_key, headline.default_watch());
+        let watch = node_states.watch_of(&headline_key, headline.as_ref(), config);
         headline.card(gestures, header, headline_key, watch, config, clock)
     }
 
@@ -179,19 +183,22 @@ impl<'model> dyn DynGroup<'model> + 'model {
             PanelPinOrigin::Unpinned => PinState::Unpinned,
         };
         let alerting_watches = self.alerting_watch(config, node_states, clock);
-        let group_bell = (!alerting_watches.is_empty()).then(|| {
-            let group_watch = if alerting_watches.contains(&AlertWatch::Unwatched) {
-                AlertWatch::Unwatched
-            } else {
-                AlertWatch::Watched
-            };
+        let icon_size_px = config.theme.font.icon_size_px;
+        let group_watch = if alerting_watches.contains(&AlertWatch::Unwatched) {
+            AlertWatch::Unwatched
+        } else {
+            AlertWatch::Watched
+        };
+        let bell_slot = if alerting_watches.is_empty() {
+            empty_toggle_slot(icon_size_px)
+        } else {
             bell_toggle(
                 GroupMenuPin::Group(identity.clone()),
                 group_watch,
                 emphasis,
-                config.theme.font.icon_size_px,
+                icon_size_px,
             )
-        });
+        };
         let headline = self.headline();
         let look = headline.face(config, clock).status_look;
         let group_icon = self.icon(config);
@@ -205,12 +212,15 @@ impl<'model> dyn DynGroup<'model> + 'model {
                     group_icon.placed_view(config, look, IconPlace::MenuRow(engagement))
                 })
                 .value(value)
-                .trailing(group_bell.into_iter().chain([pin_toggle(
-                    GroupMenuPin::Group(identity),
-                    pin_state,
-                    emphasis,
-                    config.theme.font.icon_size_px,
-                )])),
+                .toggles([
+                    bell_slot,
+                    pin_toggle(
+                        GroupMenuPin::Group(identity),
+                        pin_state,
+                        emphasis,
+                        icon_size_px,
+                    ),
+                ]),
         )
         .view(row_layout, menu_metrics(config))
     }

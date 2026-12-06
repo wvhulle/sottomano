@@ -1,6 +1,6 @@
 use corredo::popovers::{
-    CascadeDirection, CascadeOrientation, IconColumn, MenuEntry, MenuItem, MenuRowEmphasis,
-    MenuRowLayout, MenuSubmenu, NestedMenuSurfaces, PanelSubmenus, anchor_marker,
+    CascadeOrientation, IconColumn, MenuEntry, MenuItem, MenuRowEmphasis, MenuRowLayout,
+    MenuSubmenu, NestedMenuSurfaces, anchor_marker,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::CardHeader,
@@ -29,17 +29,14 @@ impl<'model> TopicMenuNode<'model> {
         let config = self.config;
         let messenger = self.messenger();
         let menu_entries = match &self.contents {
-            MenuContents::Entries(entries) => entries(orientation.direction),
+            MenuContents::Entries(entries) => entries(),
             MenuContents::Groups => self
                 .group_children(clock)
                 .into_iter()
                 .filter_map(|group| match group {
-                    ErasedNode::Group(group) => Some(self.group_entry(
-                        group.as_ref(),
-                        orientation.direction,
-                        side_cards,
-                        clock,
-                    )),
+                    ErasedNode::Group(group) => {
+                        Some(self.group_entry(group.as_ref(), side_cards, clock))
+                    }
                     ErasedNode::Indicator(_) | ErasedNode::Section(_) | ErasedNode::Source(_) => {
                         None
                     }
@@ -63,19 +60,16 @@ impl<'model> TopicMenuNode<'model> {
     fn group_entry(
         &self,
         group: &(dyn DynGroup<'model> + 'model),
-        direction: CascadeDirection,
         side_cards: LayerAppearance,
         clock: Clock,
     ) -> MenuEntry<'model, NodeKey, GroupEvent> {
         let group_key = NodeKey::Group(group.identity());
-        let header_layout =
-            MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Present);
+        let header_layout = MenuRowLayout::in_panel(IconColumn::Reserved);
         let header = group.menu_header(self.config, self.group_menus, header_layout, clock);
         match self.group_menus.opening(&group_key) {
             NodeOpening::Closed => MenuSubmenu::unopened(group_key, header).into(),
             NodeOpening::Opened => {
-                let row_layout =
-                    MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Absent);
+                let row_layout = MenuRowLayout::in_panel(IconColumn::Reserved);
                 let row_entries: Vec<MenuEntry<'model, NodeKey, GroupEvent>> = group
                     .listed_indicators(self.config, clock)
                     .into_iter()
@@ -89,8 +83,11 @@ impl<'model> TopicMenuNode<'model> {
                                     listed.indicator.press_actions(self.config),
                                     CardHeader::Unheaded,
                                     listed.key.clone(),
-                                    self.group_menus
-                                        .watch_of(&listed.key, listed.indicator.default_watch()),
+                                    self.group_menus.watch_of(
+                                        &listed.key,
+                                        listed.indicator.as_ref(),
+                                        self.config,
+                                    ),
                                     self.config,
                                     clock,
                                 )

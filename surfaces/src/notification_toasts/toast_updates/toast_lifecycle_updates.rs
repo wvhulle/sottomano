@@ -6,7 +6,10 @@ use super::super::{HoveredToast, NotificationLayer};
 use crate::{
     background_runtime::clock::Clock,
     hover_cards::{HoverCardMessage, PointerPresence, PopupMessage},
-    notification_toasts::{ToastLayerHost, toast_messages::ToastLifecycleMessage},
+    notification_toasts::{
+        ToastKind, ToastLayerHost, ongoing_toast::ToastMuting,
+        toast_messages::ToastLifecycleMessage,
+    },
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
@@ -31,6 +34,29 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 }
                 self.sync_countdowns(clock.instant);
                 Task::none()
+            }
+            ToastLifecycleMessage::MuteSource(id) => {
+                let mute_message =
+                    self.showing()
+                        .find(|toast| toast.data.id == id)
+                        .and_then(|toast| match &toast.kind {
+                            ToastKind::Ongoing {
+                                muting: ToastMuting::Mutes(mute_message),
+                                ..
+                            } => Some(mute_message.clone()),
+                            ToastKind::Ongoing { .. } | ToastKind::Event { .. } => None,
+                        });
+                Task::batch(
+                    mute_message
+                        .map(Task::done)
+                        .into_iter()
+                        .chain([self.close_all(
+                            [id],
+                            close_reason::DISMISSED,
+                            config,
+                            clock.instant,
+                        )]),
+                )
             }
             ToastLifecycleMessage::Dismiss(id) => {
                 self.snooze_ongoing_toast(id);

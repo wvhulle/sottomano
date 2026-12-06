@@ -17,8 +17,11 @@ use sottomano_system_readings::ai_usage_spend::usage_quota::{
 };
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
-use crate::group_indicators::{
-    group_events::GroupToastRequests, indicator_group_interaction::IndicatorGroupInteraction,
+use crate::{
+    group_indicators::{
+        group_events::GroupToastRequests, indicator_group_interaction::IndicatorGroupInteraction,
+    },
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin},
 };
 
 #[derive(Default)]
@@ -101,6 +104,10 @@ impl DeclaredToasts {
                 .cloned()
                 .fold(alert, OngoingToast::with_action_button)
         });
+        let mute_message = IndicatorGroupInteraction::GroupMenus(GroupMenuMessage::SetWatch {
+            entry: GroupMenuPin::Item(indicator.clone()),
+            watch: AlertWatch::Unwatched,
+        });
         let quota_toast = OngoingToast::quota_pace_alert(
             name,
             indicator.clone(),
@@ -114,6 +121,7 @@ impl DeclaredToasts {
                 .into_iter()
                 .chain(quota_toast)
                 .chain(self.ongoing_toasts.iter().cloned())
+                .map(|toast| toast.with_muting(mute_message.clone()))
                 .collect(),
             changes: self
                 .alerts

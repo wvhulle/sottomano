@@ -114,6 +114,21 @@ pub enum OngoingKey {
 }
 
 #[derive(Debug, Clone)]
+pub enum ToastMuting<Message> {
+    Mutes(Message),
+    Unmutable,
+}
+
+impl<Message> ToastMuting<Message> {
+    pub fn map_message<Lifted>(self, lift: impl Fn(Message) -> Lifted) -> ToastMuting<Lifted> {
+        match self {
+            ToastMuting::Mutes(message) => ToastMuting::Mutes(lift(message)),
+            ToastMuting::Unmutable => ToastMuting::Unmutable,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct OngoingToast<Message> {
     pub widget_name: Cow<'static, str>,
     pub key: OngoingKey,
@@ -125,6 +140,7 @@ pub struct OngoingToast<Message> {
     pub since: SystemTime,
     pub on_body_clicked: Message,
     pub action_buttons: Vec<OngoingToastActionButton<Message>>,
+    pub muting: ToastMuting<Message>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -268,6 +284,7 @@ impl<Message> OngoingToast<Message> {
                 .into_iter()
                 .map(|button| button.map_message(&lift))
                 .collect(),
+            muting: self.muting.map_message(&lift),
         }
     }
 

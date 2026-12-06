@@ -1,7 +1,7 @@
 use corredo::{
     popovers::{
-        CascadeDirection, IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent,
-        MenuRowEmphasis, MenuRowLayout, MenuSubmenu, PanelSubmenus,
+        IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout,
+        MenuSubmenu,
     },
     theming::primary_color,
 };
@@ -116,10 +116,8 @@ impl AppLauncherMenu {
         title: &'static str,
         glyph: Phosphor,
         config: &Config,
-        direction: CascadeDirection,
     ) -> Element<'view, GroupEvent> {
-        let header_layout =
-            MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Present);
+        let header_layout = MenuRowLayout::in_panel(IconColumn::Reserved);
         MenuRow::new(MenuRowContent::new(title).icon(glyph_looks(
             glyph.into(),
             StatusLook::default(),
@@ -131,7 +129,6 @@ impl AppLauncherMenu {
     fn app_rows_layout<'app>(
         apps: impl IntoIterator<Item = &'app LaunchableApp>,
         icon_catalog: &IconCatalog,
-        direction: CascadeDirection,
     ) -> MenuRowLayout {
         let icon_column = IconColumn::shared_by(apps.into_iter().map(|app| {
             match icon_catalog.drawable_icon(&app_icon_request(&app.app_id)) {
@@ -139,7 +136,7 @@ impl AppLauncherMenu {
                 None => IconColumn::Omitted,
             }
         }));
-        MenuRowLayout::in_panel(direction, icon_column, PanelSubmenus::Absent)
+        MenuRowLayout::in_panel(icon_column)
     }
 
     #[must_use]
@@ -149,10 +146,8 @@ impl AppLauncherMenu {
         config: &Config,
         output: &str,
         card_view: &dyn Fn(Vec<Section>) -> Option<Element<'view, GroupEvent>>,
-        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>> {
-        let frequent_layout =
-            Self::app_rows_layout(self.frequent_apps_on(output), icon_catalog, direction);
+        let frequent_layout = Self::app_rows_layout(self.frequent_apps_on(output), icon_catalog);
         let frequent_entries: Vec<_> = self
             .frequent_apps_on(output)
             .map(|app| self.app_entry(app, icon_catalog, config, card_view, frequent_layout))
@@ -164,7 +159,6 @@ impl AppLauncherMenu {
                     self.frequent_scope(output).submenu_title(),
                     Phosphor::ClockCounterClockwise(Weight::Regular),
                     config,
-                    direction,
                 ),
                 frequent_entries,
             )
@@ -175,15 +169,13 @@ impl AppLauncherMenu {
             .iter()
             .filter(|group| !group.shown_apps.is_empty())
             .map(|group| {
-                let category_layout =
-                    Self::app_rows_layout(&group.shown_apps, icon_catalog, direction);
+                let category_layout = Self::app_rows_layout(&group.shown_apps, icon_catalog);
                 MenuSubmenu::new(
                     NodeKey::LauncherSubmenu(AppLauncherSubmenu::Category(group.category)),
                     Self::submenu_header(
                         group.category.title(),
                         category_glyph(group.category),
                         config,
-                        direction,
                     ),
                     group.shown_apps.iter().map(|app| {
                         self.app_entry(app, icon_catalog, config, card_view, category_layout)

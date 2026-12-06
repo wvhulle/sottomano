@@ -1,4 +1,12 @@
 use corredo::theming::{pill_corners, thin_outline};
+
+use crate::{
+    glyph_icons::{
+        glyph_button::glyph_button,
+        phosphor::{Phosphor, Weight},
+    },
+    notification_toasts::ongoing_toast::ToastMuting,
+};
 mod toast_card_actions;
 pub mod toast_card_icons;
 
@@ -166,6 +174,27 @@ impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
 }
 
 impl<Routed> ToastCard<'_, Routed> {
+    fn with_mute_button<'view>(
+        &self,
+        title: Row<'view, NotificationMessage>,
+        text: Color,
+    ) -> Row<'view, NotificationMessage> {
+        match &self.notif.kind {
+            ToastKind::Ongoing {
+                muting: ToastMuting::Mutes(_),
+                ..
+            } => title.push(glyph_button(
+                Phosphor::BellSlash(Weight::Regular),
+                self.config.theme.font.icon_size_px,
+                move |_| text,
+                NotificationMessage::Lifecycle(ToastLifecycleMessage::MuteSource(
+                    self.notif.data.id,
+                )),
+            )),
+            ToastKind::Ongoing { .. } | ToastKind::Event { .. } => title,
+        }
+    }
+
     fn card_surface(&self, pointer_presence: PointerPresence) -> Pair {
         let background = self.theme.extended_palette().background;
         match pointer_presence {
@@ -273,6 +302,7 @@ impl<Routed> ToastCard<'_, Routed> {
         if !has_actions && !has_body {
             title = title.push(reltime_span());
         }
+        title = self.with_mute_button(title, text);
 
         let mut column = Column::new()
             .spacing(self.config.theme.spacing.item_gap)

@@ -43,7 +43,7 @@ use crate::{
             family_topic,
         },
         group_menu_view::menu_event,
-        menu_rows::group_menu_entries::{PinState, bell_toggle, pin_toggle},
+        menu_rows::group_menu_entries::{PinState, bell_toggle, empty_toggle_slot, pin_toggle},
     },
 };
 
@@ -142,38 +142,33 @@ impl<'model> dyn DynIndicator<'model> + 'model {
             NodeOpening::Closed => MenuRowEmphasis::Plain,
         };
         let icon_size_px = config.theme.font.icon_size_px;
-        let watch = node_states.watch_of(&key, self.default_watch());
+        let watch = node_states.watch_of(&key, self, config);
         let alert = self.alert(config, clock);
         let alert_lines = alert.declared.alert_lines(&alert.name, key.clone(), watch);
-        let alert_bell = (!alert_lines.is_empty()).then(|| {
+        let bell_slot = if alert_lines.is_empty() {
+            empty_toggle_slot(icon_size_px)
+        } else {
             bell_toggle(
                 GroupMenuPin::Item(key.clone()),
                 watch,
                 emphasis,
                 icon_size_px,
             )
-        });
-        let indicator_pins = match node_states.row_pin(topic, key.clone(), self.pinning(config)) {
-            IndicatorPin::Unpinnable => Vec::new(),
+        };
+        let pin_slot = match node_states.row_pin(topic, key.clone(), self.pinning(config)) {
+            IndicatorPin::Unpinnable => empty_toggle_slot(icon_size_px),
             IndicatorPin::Pinned(PanelPin {
                 entry,
                 duration: PanelPinDuration::Permanent,
                 ..
-            }) => vec![pin_toggle(entry, PinState::Pinned, emphasis, icon_size_px)],
+            }) => pin_toggle(entry, PinState::Pinned, emphasis, icon_size_px),
             IndicatorPin::Pinned(PanelPin {
                 duration: PanelPinDuration::ForcedByConfig { .. },
                 ..
-            }) => vec![
-                IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
-                    .view(icon_size_px, emphasis.text_color()),
-            ],
+            }) => IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
+                .view(icon_size_px, emphasis.text_color()),
             IndicatorPin::Unpinned(entry) => {
-                vec![pin_toggle(
-                    entry,
-                    PinState::Unpinned,
-                    emphasis,
-                    icon_size_px,
-                )]
+                pin_toggle(entry, PinState::Unpinned, emphasis, icon_size_px)
             }
         };
         let face = self.face(config, clock);
@@ -191,7 +186,7 @@ impl<'model> dyn DynIndicator<'model> + 'model {
                 face_icon(config, &engaged_face).unwrap_or_else(|| Space::new().into())
             })
             .value(self.switched(config, value))
-            .trailing(alert_bell.into_iter().chain(indicator_pins));
+            .toggles([bell_slot, pin_slot]);
         let menu_row = menu_row_pressed_by(
             MenuRow::new(content).on_enter(menu_event(GroupMenuMessage::InspectRow {
                 menu: topic,

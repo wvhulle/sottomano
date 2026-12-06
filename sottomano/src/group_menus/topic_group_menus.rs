@@ -44,12 +44,10 @@ impl DesktopShell {
             GroupMenuTopic::Gaming => {
                 menu_node.with_handle_badge(groups.panel_menus.gaming.handle_badge(icon_catalog))
             }
-            GroupMenuTopic::WindowMenuBar => menu_node.with_cascade_entries(move |direction| {
-                groups
-                    .window_menu_bar
-                    .menu_entries(config, icon_catalog, direction)
+            GroupMenuTopic::WindowMenuBar => menu_node.with_cascade_entries(move || {
+                groups.window_menu_bar.menu_entries(config, icon_catalog)
             }),
-            GroupMenuTopic::Applications => menu_node.with_cascade_entries(move |direction| {
+            GroupMenuTopic::Applications => menu_node.with_cascade_entries(move || {
                 let app_card_view = |sections: Vec<Section>| {
                     let hover_card =
                         HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded)?;
@@ -64,10 +62,9 @@ impl DesktopShell {
                     config,
                     self.menu_output(),
                     &app_card_view,
-                    direction,
                 )
             }),
-            GroupMenuTopic::SessionPower => menu_node.with_cascade_entries(move |direction| {
+            GroupMenuTopic::SessionPower => menu_node.with_cascade_entries(move || {
                 groups
                     .panel_menus
                     .session_power
@@ -75,7 +72,6 @@ impl DesktopShell {
                     .menu_entries(
                         config,
                         groups.panel_menus.session.idle_pause_groups.idle_chain(),
-                        direction,
                     )
             }),
             GroupMenuTopic::Hardware

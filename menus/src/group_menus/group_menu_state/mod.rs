@@ -19,13 +19,14 @@ use sottomano_surfaces::{
     shell_theme::shell_layer_appearance::ShellLayer,
 };
 use sottomano_system_readings::sqlite_state_store::StoreError;
+use sottomano_toml_config::Config;
 
 use self::sqlite_alert_watches::WatchChange;
 use crate::{
     group_indicators::{
         group_events::{GroupExpansions, IndicatorGroupExpansionMessage},
         indicator_controls::IndicatorPinning,
-        panel_node::NodeKey,
+        panel_node::{DynIndicator, NodeKey},
     },
     group_menus::{
         group_menu_inspection::GroupMenuInspection, group_menu_presentation::EmptyGroupListing,
@@ -353,14 +354,26 @@ impl NodeStates {
 
 impl NodeStates {
     #[must_use]
-    pub fn watch_of(&self, indicator: &IndicatorKey, default_watch: AlertWatch) -> AlertWatch {
-        let row = stored_menu_pin(GroupMenuPin::Item(indicator.clone()));
-        let group = stored_menu_pin(GroupMenuPin::Group(indicator.group.clone()));
-        self.watches
-            .get(&row)
-            .or_else(|| self.watches.get(&group))
-            .copied()
-            .unwrap_or(default_watch)
+    pub fn watch_of<'model>(
+        &self,
+        indicator_key: &IndicatorKey,
+        indicator: &(dyn DynIndicator<'model> + 'model),
+        config: &Config,
+    ) -> AlertWatch {
+        let row = stored_menu_pin(GroupMenuPin::Item(indicator_key.clone()));
+        let group = stored_menu_pin(GroupMenuPin::Group(indicator_key.group.clone()));
+        if let Some(overridden) = self.watches.get(&row).or_else(|| self.watches.get(&group)) {
+            return *overridden;
+        }
+        match indicator.pinning(config) {
+            IndicatorPinning::ForcedByConfig { .. } => AlertWatch::Watched,
+            IndicatorPinning::Pinnable | IndicatorPinning::Unpinnable
+                if self.pinned.contains(&row) || self.pinned.contains(&group) =>
+            {
+                AlertWatch::Watched
+            }
+            IndicatorPinning::Pinnable | IndicatorPinning::Unpinnable => indicator.default_watch(),
+        }
     }
 
     fn set_watch(&mut self, entry: GroupMenuPin, watch: AlertWatch) -> Task<GroupMenuMessage> {

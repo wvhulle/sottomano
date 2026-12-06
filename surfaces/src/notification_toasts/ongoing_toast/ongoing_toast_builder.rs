@@ -5,7 +5,7 @@ use sottomano_system_readings::desktop_notifications::{
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{OngoingKey, OngoingToast, OngoingToastActionButton};
+use super::{OngoingKey, OngoingToast, OngoingToastActionButton, ToastMuting};
 use crate::notification_toasts::toast_body::ToastBody;
 
 impl<Message> OngoingToast<Message> {
@@ -29,6 +29,15 @@ impl<Message> OngoingToast<Message> {
             since,
             on_body_clicked,
             action_buttons: Vec::new(),
+            muting: ToastMuting::Unmutable,
+        }
+    }
+
+    #[must_use]
+    pub fn with_muting(self, mute_message: Message) -> Self {
+        Self {
+            muting: ToastMuting::Mutes(mute_message),
+            ..self
         }
     }
 

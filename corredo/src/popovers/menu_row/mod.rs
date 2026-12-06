@@ -194,38 +194,14 @@ impl IconColumn {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum IconSide {
-    Leading,
-    Trailing,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MenuRowLayout {
     pub icon_column: IconColumn,
-    pub icon_side: IconSide,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PanelSubmenus {
-    Present,
-    Absent,
 }
 
 impl MenuRowLayout {
     #[must_use]
-    pub fn in_panel(
-        direction: CascadeDirection,
-        icon_column: IconColumn,
-        panel_submenus: PanelSubmenus,
-    ) -> Self {
-        let icon_side = match (direction, panel_submenus) {
-            (CascadeDirection::Leftward, PanelSubmenus::Present) => IconSide::Trailing,
-            (CascadeDirection::Leftward | CascadeDirection::Rightward, _) => IconSide::Leading,
-        };
-        Self {
-            icon_column,
-            icon_side,
-        }
+    pub fn in_panel(icon_column: IconColumn) -> Self {
+        Self { icon_column }
     }
 }
 
@@ -233,7 +209,6 @@ impl Default for MenuRowLayout {
     fn default() -> Self {
         Self {
             icon_column: IconColumn::Omitted,
-            icon_side: IconSide::Leading,
         }
     }
 }
@@ -242,7 +217,7 @@ pub struct MenuRowContent<'view, Message> {
     icon: RowIcon<'view, Message>,
     label: Cow<'view, str>,
     value: Element<'view, Message>,
-    trailing: Vec<Element<'view, Message>>,
+    toggles: Vec<Element<'view, Message>>,
 }
 
 impl<'view, Message: 'view> MenuRowContent<'view, Message> {
@@ -252,7 +227,7 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
             icon: RowIcon::Absent,
             label: label.into(),
             value: Space::new().into(),
-            trailing: Vec::new(),
+            toggles: Vec::new(),
         }
     }
 
@@ -289,9 +264,9 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
     }
 
     #[must_use]
-    pub fn trailing(self, trailing: impl IntoIterator<Item = Element<'view, Message>>) -> Self {
+    pub fn toggles(self, toggles: impl IntoIterator<Item = Element<'view, Message>>) -> Self {
         Self {
-            trailing: trailing.into_iter().collect(),
+            toggles: toggles.into_iter().collect(),
             ..self
         }
     }
@@ -307,20 +282,15 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
         icon,
         label,
         value,
-        trailing,
+        toggles,
     } = content;
     let label_text = metrics.face.text(label).wrapping(Wrapping::None);
     let icon_slot = icon.slot_view(layout.icon_column, metrics.icon_slot_px, Engagement::AtRest);
-    let (leading_icon, trailing_icon) = match layout.icon_side {
-        IconSide::Leading => (icon_slot, None),
-        IconSide::Trailing => (None, icon_slot),
-    };
     let line = Row::new()
-        .extend(leading_icon)
+        .extend(icon_slot)
         .push(container(label_text).width(Length::Fill).clip(true))
         .push(value)
-        .extend(trailing)
-        .extend(trailing_icon)
+        .extend(toggles)
         .spacing(metrics.item_spacing_px)
         .height(Length::Fill)
         .align_y(Alignment::Center);

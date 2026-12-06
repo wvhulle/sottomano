@@ -14,10 +14,10 @@ impl<'model> dyn DynGroup<'model> + 'model {
         node_states: &NodeStates,
         clock: Clock,
     ) -> Vec<AlertWatch> {
-        self.listed_indicators(config, clock)
+        self.indicator_children(config, clock)
             .into_iter()
             .filter_map(|listed| {
-                let watch = node_states.watch_of(&listed.key, listed.indicator.default_watch());
+                let watch = node_states.watch_of(&listed.key, listed.indicator.as_ref(), config);
                 let alert = listed.indicator.alert(config, clock);
                 let lines = alert.declared.alert_lines(&alert.name, listed.key, watch);
                 (!lines.is_empty()).then_some(watch)

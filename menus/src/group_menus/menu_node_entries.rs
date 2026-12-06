@@ -1,8 +1,8 @@
 use corredo::{
     engagement::Engagement,
     popovers::{
-        CascadeDirection, IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent,
-        MenuRowEmphasis, MenuRowLayout, MenuSubmenu, PanelSubmenus,
+        IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout,
+        MenuSubmenu,
     },
     value_controls::{SwitchResponse, TogglePosition, radio_mark, toggle_switch},
 };
@@ -100,22 +100,14 @@ pub fn menu_node_entries<Message: Clone + 'static>(
     config: &Config,
     icon_sources: DrawableIconSources<'_>,
     on_activate: &dyn Fn(i32) -> Message,
-    direction: CascadeDirection,
 ) -> Vec<MenuEntry<'static, NodeKey, Message>> {
     let contents: Vec<_> = nodes
         .iter()
         .map(|node| node_row_content(node, config, icon_sources))
         .collect();
-    let panel_submenus = if nodes.iter().any(|node| node.kind == MenuKind::Submenu) {
-        PanelSubmenus::Present
-    } else {
-        PanelSubmenus::Absent
-    };
-    let row_layout = MenuRowLayout::in_panel(
-        direction,
-        IconColumn::shared_by(contents.iter().map(MenuRowContent::icon_column)),
-        panel_submenus,
-    );
+    let row_layout = MenuRowLayout::in_panel(IconColumn::shared_by(
+        contents.iter().map(MenuRowContent::icon_column),
+    ));
     let metrics = menu_metrics(config);
     nodes
         .iter()
@@ -125,7 +117,7 @@ pub fn menu_node_entries<Message: Clone + 'static>(
             MenuKind::Submenu => MenuSubmenu::new(
                 NodeKey::DbusMenuItem(node.id),
                 MenuRow::new(content).view(row_layout, metrics),
-                menu_node_entries(&node.children, config, icon_sources, on_activate, direction),
+                menu_node_entries(&node.children, config, icon_sources, on_activate),
             )
             .into(),
             MenuKind::Standard | MenuKind::Toggle { .. } => match node.sensitivity {

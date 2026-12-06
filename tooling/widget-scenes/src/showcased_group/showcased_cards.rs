@@ -42,7 +42,7 @@ impl ShowcasedGroup {
                                 return None;
                             };
                             let watch =
-                                group_menus.watch_of(&indicator_key, indicator.default_watch());
+                                group_menus.watch_of(&indicator_key, indicator.as_ref(), config);
                             indicator.card(
                                 indicator.press_actions(config),
                                 CardHeader::Unheaded,

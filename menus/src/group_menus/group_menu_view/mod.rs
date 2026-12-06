@@ -3,7 +3,7 @@ use std::iter::once;
 use corredo::{
     engagement::Engagement,
     panel_button::panel_button,
-    popovers::{CascadeDirection, MenuEntry, NestedMenuAction, NestedMenuOpenTrigger},
+    popovers::{MenuEntry, NestedMenuAction, NestedMenuOpenTrigger},
     transitions::ExpansionState,
 };
 use iced::{Alignment, Element, Subscription, widget::row};
@@ -44,8 +44,7 @@ mod group_menu_cascade;
 type GroupsBuilder<'model> = Box<dyn Fn(Clock) -> Vec<ErasedNode<'model>> + 'model>;
 type TopicAlerts<'model> = Box<dyn Fn(Clock) -> NodeAlerts + 'model>;
 type HandleSources<'model> = Box<dyn Fn() -> Subscription<PanelMenusMessage> + 'model>;
-type EntriesBuilder<'model> =
-    Box<dyn Fn(CascadeDirection) -> Vec<MenuEntry<'model, NodeKey, GroupEvent>> + 'model>;
+type EntriesBuilder<'model> = Box<dyn Fn() -> Vec<MenuEntry<'model, NodeKey, GroupEvent>> + 'model>;
 
 enum MenuContents<'model> {
     Groups,
@@ -128,7 +127,7 @@ impl<'model> TopicMenuNode<'model> {
     #[must_use]
     pub fn with_cascade_entries(
         self,
-        entries: impl Fn(CascadeDirection) -> Vec<MenuEntry<'model, NodeKey, GroupEvent>> + 'model,
+        entries: impl Fn() -> Vec<MenuEntry<'model, NodeKey, GroupEvent>> + 'model,
     ) -> Self {
         Self {
             contents: MenuContents::Entries(Box::new(entries)),

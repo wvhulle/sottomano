@@ -99,14 +99,12 @@ impl DesktopShell {
         target: &HoverTarget,
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
         let groups = &self.panel_contents;
-        let direction = self.group_menu_orientation().direction;
         match target {
             HoverTarget::Node(NodeKey::DbusMenuItem(top_menu_id)) => self.cascading_menu(
                 groups.window_menu_bar.top_menu_entries(
                     *top_menu_id,
                     &self.config,
                     &self.icon_catalog,
-                    direction,
                 ),
                 GroupMenuTopic::WindowMenuBar,
             ),
@@ -120,7 +118,6 @@ impl DesktopShell {
                         &indicator_key.name,
                         &self.config,
                         &self.icon_catalog,
-                        direction,
                     ),
                     GroupMenuTopic::Session,
                 )

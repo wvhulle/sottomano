@@ -39,10 +39,11 @@ impl DesktopShell {
                 let NodeKey::Row(indicator_key) = key else {
                     return None;
                 };
-                let watch = self
-                    .panel_contents
-                    .group_menus
-                    .watch_of(&indicator_key, indicator.default_watch());
+                let watch = self.panel_contents.group_menus.watch_of(
+                    &indicator_key,
+                    indicator.as_ref(),
+                    &self.config,
+                );
                 indicator.card(
                     indicator.press_actions(&self.config),
                     header,

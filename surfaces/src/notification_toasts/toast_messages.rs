@@ -57,6 +57,7 @@ pub enum ToastLifecycleMessage {
         pointer_presence: PointerPresence,
     },
     Dismiss(u32),
+    MuteSource(u32),
     Reply {
         id: u32,
         message: ReplyMessage,

@@ -6,8 +6,7 @@ pub mod menu_bar_switch;
 pub mod top_menu_glyphs;
 
 use corredo::popovers::{
-    CascadeDirection, IconColumn, MenuEntry, MenuRow, MenuRowContent, MenuRowLayout, MenuSubmenu,
-    PanelSubmenus,
+    IconColumn, MenuEntry, MenuRow, MenuRowContent, MenuRowLayout, MenuSubmenu,
 };
 use iced::{
     Subscription, Task,
@@ -343,7 +342,6 @@ impl WindowMenuBar {
         &self,
         config: &Config,
         icon_catalog: &IconCatalog,
-        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
         if self.window_menu_bar_use == WindowMenuBarUse::Disabled {
             return Vec::new();
@@ -363,15 +361,10 @@ impl WindowMenuBar {
                     ),
                 ))
                 .view(
-                    MenuRowLayout::in_panel(
-                        direction,
-                        IconColumn::Reserved,
-                        PanelSubmenus::Present,
-                    ),
+                    MenuRowLayout::in_panel(IconColumn::Reserved),
                     menu_metrics(config),
                 );
-                let child_entries =
-                    self.top_menu_children(top_menu, config, icon_catalog, direction);
+                let child_entries = self.top_menu_children(top_menu, config, icon_catalog);
                 Some(
                     MenuSubmenu::new(NodeKey::DbusMenuItem(top_menu.id), header, child_entries)
                         .into(),

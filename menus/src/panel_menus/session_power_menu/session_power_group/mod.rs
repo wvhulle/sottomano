@@ -2,8 +2,7 @@ use std::{iter::once, time::Duration};
 
 use corredo::{
     popovers::{
-        CascadeDirection, IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent,
-        MenuRowEmphasis, MenuRowLayout, PanelSubmenus,
+        IconColumn, MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout,
     },
     theming::background_strong_color,
 };
@@ -52,11 +51,7 @@ struct SessionMenuEntry {
 }
 
 impl SessionMenuEntry {
-    fn menu_entry<'view>(
-        self,
-        config: &Config,
-        direction: CascadeDirection,
-    ) -> MenuEntry<'view, NodeKey, GroupEvent> {
+    fn menu_entry<'view>(self, config: &Config) -> MenuEntry<'view, NodeKey, GroupEvent> {
         let idle_note = |note: String| -> Element<'view, GroupEvent> {
             resolved_text_face(&config.theme.font)
                 .text(note)
@@ -91,7 +86,7 @@ impl SessionMenuEntry {
             )
             .on_press(GroupEvent::from(SessionMessage::Press(self.action)))
             .view(
-                MenuRowLayout::in_panel(direction, IconColumn::Reserved, PanelSubmenus::Absent),
+                MenuRowLayout::in_panel(IconColumn::Reserved),
                 menu_metrics(config),
             ),
             MenuRowEmphasis::Plain,
@@ -181,7 +176,6 @@ impl SessionPowerGroup {
         &self,
         config: &'view Config,
         idle_chain: ResolvedIdleChain,
-        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>> {
         self.permissions
             .allowed
@@ -199,7 +193,7 @@ impl SessionPowerGroup {
                     divider
                         .then_some(MenuEntry::Divider)
                         .into_iter()
-                        .chain(once(entry.menu_entry(config, direction))),
+                        .chain(once(entry.menu_entry(config))),
                 )
             })
             .flatten()

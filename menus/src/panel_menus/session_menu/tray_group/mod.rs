@@ -1,4 +1,4 @@
-use corredo::popovers::{CascadeDirection, MenuEntry};
+use corredo::popovers::MenuEntry;
 use iced::Task;
 use sottomano_surfaces::{
     background_runtime::{
@@ -227,7 +227,6 @@ impl TrayGroup {
         item_name: &str,
         config: &Config,
         icon_catalog: &IconCatalog,
-        direction: CascadeDirection,
     ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
         let Some(item) = self
             .items
@@ -257,7 +256,6 @@ impl TrayGroup {
                 pixmap_handles: &self.pixmap_handles,
             },
             &on_activate,
-            direction,
         )
     }
 

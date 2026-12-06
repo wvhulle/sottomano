@@ -29,11 +29,22 @@ pub(crate) struct WalkedNode<'model> {
     pub(crate) node: ErasedNode<'model>,
     pub(crate) contribution: NodeContribution,
     pub(crate) watch: AlertWatch,
+    pub(crate) alerting: NodeAlerting,
 }
 
-enum HoveredHeadline {
-    Hovered(NodeKey),
-    NotHovered,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NodeAlerting {
+    Raises,
+    Silent,
+}
+
+enum ParentHeadline {
+    Headline {
+        key: NodeKey,
+        hovering: NodeOpening,
+        group_liveness: Liveness,
+    },
+    NoGroupParent,
 }
 
 struct PanelWalk<'model> {
@@ -47,10 +58,25 @@ impl<'model> PanelWalk<'model> {
         &self,
         node: &ErasedNode<'model>,
         key: &NodeKey,
-        hovered_headline: &HoveredHeadline,
+        parent_headline: &ParentHeadline,
     ) -> Liveness {
-        match (node, hovered_headline) {
-            (_, HoveredHeadline::Hovered(headline)) if headline == key => Liveness::Open,
+        match (node, parent_headline) {
+            (
+                _,
+                ParentHeadline::Headline {
+                    key: headline,
+                    hovering: NodeOpening::Opened,
+                    ..
+                },
+            ) if headline == key => Liveness::Open,
+            (
+                _,
+                ParentHeadline::Headline {
+                    key: headline,
+                    group_liveness: Liveness::Pinned,
+                    ..
+                },
+            ) if headline == key => Liveness::Pinned,
             (ErasedNode::Indicator(indicator), _)
                 if matches!(
                     indicator.pinning(self.config),
@@ -67,7 +93,7 @@ impl<'model> PanelWalk<'model> {
         match (node, key) {
             (ErasedNode::Indicator(indicator), NodeKey::Row(indicator_key)) => self
                 .node_states
-                .watch_of(indicator_key, indicator.default_watch()),
+                .watch_of(indicator_key, indicator.as_ref(), self.config),
             _ => AlertWatch::Unwatched,
         }
     }
@@ -77,9 +103,9 @@ impl<'model> PanelWalk<'model> {
         node: ErasedNode<'model>,
         key: NodeKey,
         parent: Liveness,
-        hovered_headline: &HoveredHeadline,
+        parent_headline: &ParentHeadline,
     ) -> Vec<WalkedNode<'model>> {
-        let liveness = self.liveness(&node, &key, hovered_headline);
+        let liveness = self.liveness(&node, &key, parent_headline);
         let watch = self.watch(&node, &key);
         let children = match (&node, liveness) {
             (ErasedNode::Group(_), _)
@@ -89,18 +115,17 @@ impl<'model> PanelWalk<'model> {
             (_, Liveness::Closed) => Vec::new(),
         };
         let child_headline = match &node {
-            ErasedNode::Group(group)
-                if self.node_states.hovered_headline(&group.identity()) == NodeOpening::Opened =>
-            {
-                HoveredHeadline::Hovered(NodeKey::Row(IndicatorKey {
+            ErasedNode::Group(group) => ParentHeadline::Headline {
+                key: NodeKey::Row(IndicatorKey {
                     group: group.identity(),
                     name: (&group.headline().name()).into(),
-                }))
+                }),
+                hovering: self.node_states.hovered_headline(&group.identity()),
+                group_liveness: liveness,
+            },
+            ErasedNode::Indicator(_) | ErasedNode::Section(_) | ErasedNode::Source(_) => {
+                ParentHeadline::NoGroupParent
             }
-            ErasedNode::Group(_)
-            | ErasedNode::Indicator(_)
-            | ErasedNode::Section(_)
-            | ErasedNode::Source(_) => HoveredHeadline::NotHovered,
         };
         let walked_children: Vec<WalkedNode<'model>> = children
             .into_iter()
@@ -119,11 +144,16 @@ impl<'model> PanelWalk<'model> {
             (ErasedNode::Group(_), _, _) if child_contributes => NodeContribution::Contributes,
             _ => NodeContribution::OnlyListed,
         };
+        let alerting = match (&node, watch) {
+            (ErasedNode::Indicator(_), AlertWatch::Watched) => NodeAlerting::Raises,
+            _ => NodeAlerting::Silent,
+        };
         once(WalkedNode {
             key,
             node,
             contribution,
             watch,
+            alerting,
         })
         .chain(walked_children)
         .collect()
@@ -152,7 +182,7 @@ impl DesktopShell {
                     group,
                     group_key,
                     menu_liveness,
-                    &HoveredHeadline::NotHovered,
+                    &ParentHeadline::NoGroupParent,
                 )
             })
             .collect()
@@ -180,7 +210,7 @@ impl DesktopShell {
     fn alerts_of<'model>(&'model self, walked: Vec<WalkedNode<'model>>) -> NodeAlerts {
         walked
             .into_iter()
-            .filter(|walked| walked.contribution == NodeContribution::Contributes)
+            .filter(|walked| walked.alerting == NodeAlerting::Raises)
             .map(|walked| {
                 walked
                     .node

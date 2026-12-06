@@ -8,7 +8,7 @@ use corredo::{
     width_layout::equal_width_column,
 };
 use iced::{
-    Background, Border, Element, Padding,
+    Background, Border, Color, Element, Theme,
     alignment::Vertical,
     border::Radius,
     widget::{Column, container, row, rule, text},
@@ -22,11 +22,12 @@ use crate::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        PopupMessage, PressAction,
+        IconGlyph, PopupMessage, PressAction,
         hover_card_body::{
             SectionTitle,
             hover_card_source_delivery::{AlertLine, AlertWatch, SectionSource},
         },
+        hover_card_content::secondary_text_color,
     },
 };
 
@@ -42,59 +43,70 @@ impl HoverCardContent<'_> {
     }
 
     pub(super) fn alerts_block(&self, alerts: &[AlertLine]) -> Element<'static, PopupMessage> {
-        let font = &self.config.theme.font;
+        let icon_size_px = self.config.theme.font.icon_size_px;
+        let item_gap = self.config.theme.spacing.item_gap;
         let alert_views = alerts.iter().map(|alert| {
-            let (reach_text, bell) = match alert.watch {
-                AlertWatch::Watched => (
-                    "also while its menu is closed",
-                    Phosphor::Bell(Weight::Fill),
-                ),
-                AlertWatch::Unwatched => (
-                    "only while shown or pinned",
-                    Phosphor::Bell(Weight::Regular),
-                ),
-            };
-            let title_row = row([
-                glyph_button(
-                    bell,
-                    font.icon_size_px,
-                    text_color,
-                    PopupMessage::ToggleAlertWatch {
-                        indicator: alert.indicator.clone(),
-                        current: alert.watch,
-                    },
-                ),
-                self.bold_title(&alert.title).into(),
-            ])
-            .spacing(self.config.theme.spacing.item_gap)
+            let watch_header = match alert.watch {
+                AlertWatch::Watched => row([
+                    glyph_button(
+                        Phosphor::BellRinging(Weight::Fill),
+                        icon_size_px,
+                        text_color,
+                        PopupMessage::ToggleAlertWatch {
+                            indicator: alert.indicator.clone(),
+                            current: alert.watch,
+                        },
+                    ),
+                    self.small_text("Alerts on".to_owned()).into(),
+                ]),
+                AlertWatch::Unwatched => row([
+                    glyph_button(
+                        Phosphor::Bell(Weight::Regular),
+                        icon_size_px,
+                        secondary_text_color,
+                        PopupMessage::ToggleAlertWatch {
+                            indicator: alert.indicator.clone(),
+                            current: alert.watch,
+                        },
+                    ),
+                    self.small_dim_text("Alerts off".to_owned()).into(),
+                ]),
+            }
+            .spacing(item_gap)
             .align_y(Vertical::Center);
             let limit_rows = alert.limits.iter().map(|limit| {
-                let limit_color = match limit.severity {
+                let severity_glyph = match limit.severity {
+                    Severity::Critical => Phosphor::WarningOctagon(Weight::Fill),
+                    Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => {
+                        Phosphor::Warning(Weight::Fill)
+                    }
+                };
+                let limit_color: fn(&Theme) -> Color = match limit.severity {
                     Severity::Critical => danger_color,
                     Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => {
                         warning_color
                     }
                 };
-                self.small_text(format!("{}: {}", limit.severity, limit.condition))
-                    .style(move |theme| text::Style {
-                        color: Some(limit_color(theme)),
-                    })
-                    .into()
+                row([
+                    IconGlyph::from(severity_glyph).view(icon_size_px, limit_color),
+                    self.small_text(limit.condition.clone())
+                        .style(move |theme| text::Style {
+                            color: Some(limit_color(theme)),
+                        })
+                        .into(),
+                ])
+                .spacing(item_gap)
+                .align_y(Vertical::Center)
+                .into()
             });
-            let details = Column::with_children(
-                limit_rows.chain(once(self.small_dim_text(reach_text.to_owned()).into())),
-            )
-            .padding(Padding::ZERO.left(font.icon_size_px + self.config.theme.spacing.item_gap));
-            Column::with_children([title_row.into(), details.into()])
-                .spacing(self.config.theme.spacing.item_gap)
+            Column::with_children(once(watch_header.into()).chain(limit_rows))
+                .spacing(item_gap)
                 .into()
         });
         self.inset(
-            container(
-                Column::with_children(alert_views).spacing(self.config.theme.spacing.group_gap),
-            )
-            .padding(self.title_padding())
-            .into(),
+            container(Column::with_children(alert_views).spacing(item_gap))
+                .padding(self.title_padding())
+                .into(),
         )
     }
 
