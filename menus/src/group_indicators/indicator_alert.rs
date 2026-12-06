@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         IndicatorKey,
         hover_card_body::hover_card_source_delivery::{AlertLine, AlertReach, LimitLine},
     },
-    indicator_group_identity::IndicatorGroupIdentity,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupInstance},
     notification_toasts::ongoing_toast::{
         IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
     },
@@ -286,6 +286,7 @@ impl IndicatorAlert {
         locale: Locale,
         clock: Clock,
     ) -> NodeAlerts {
+        let instance = group.instance.clone();
         NodeAlerts {
             severity: self.severity(),
             toasts: self.declared.toast_requests(
@@ -299,7 +300,19 @@ impl IndicatorAlert {
                 locale,
                 clock,
             ),
-            lines: self.declared.alert_lines(&self.name),
+            lines: self
+                .declared
+                .alert_lines(&self.name)
+                .into_iter()
+                .map(|line| match &instance {
+                    IndicatorGroupInstance::Sole => line,
+                    IndicatorGroupInstance::Durable(durable)
+                    | IndicatorGroupInstance::Session { durable, .. } => AlertLine {
+                        title: format!("{} · {durable}", line.title),
+                        ..line
+                    },
+                })
+                .collect(),
         }
     }
 }

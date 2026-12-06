@@ -125,7 +125,7 @@ impl<'card> HoverCardContent<'card> {
         if gestures.is_empty() && self.hover_card.alerts.is_empty() {
             return body;
         }
-        Column::with_children([body, self.attached_panel(self.attached_content(), frame)]).into()
+        equal_width_column([body, self.attached_panel(self.attached_content(), frame)]).into()
     }
 
     fn scroll_fade_extent_px(&self) -> f32 {

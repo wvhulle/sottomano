@@ -57,7 +57,7 @@ fn growing_process_row(process: &GrowingMemoryProcess, locale: Locale) -> (Strin
 pub fn memory_growth_alert(growth: &MemoryGrowth, locale: Locale) -> IndicatorAlert {
     IndicatorAlert::of_severity(MemoryGrowth::NAME, growth.filling_severity())
         .limited_by(Crossing::Below, &growth.filling_limits, |remaining| {
-            format!("full within {}", duration_text(*remaining, locale))
+            format!("{} until full", duration_text(*remaining, locale))
         })
         .with_state_toast(
             SeverityToast::new(Severity::Warning, "RAM filling fast")
