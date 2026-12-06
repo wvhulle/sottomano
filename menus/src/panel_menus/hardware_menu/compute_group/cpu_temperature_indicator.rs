@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
-    localized_text::localized_quantities::Quantity,
+    localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     notification_toasts::{
         ongoing_toast::{SeverityToast, moment_text},
         toast_body::definition_list,
@@ -31,7 +31,7 @@ use sottomano_system_readings::{
         temperature_thresholds::celsius_text,
     },
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 use uom::si::{
     f64::{Ratio, ThermodynamicTemperature},
     ratio::ratio,
@@ -116,10 +116,23 @@ pub(crate) fn temperature_alert(
     clock: Clock,
     locale: Locale,
 ) -> IndicatorAlert {
-    IndicatorAlert::new(Temperature::NAME, temperature_state(temperature, clock)).with_state_toast(
-        SeverityToast::new(Severity::Critical, "CPU overheating")
-            .with_body(temperature_toast_text(temperature, clock, locale)),
-    )
+    let thresholds = temperature.thresholds();
+    IndicatorAlert::new(Temperature::NAME, temperature_state(temperature, clock))
+        .limited_by(
+            Crossing::Above,
+            &SeverityLimits::from(thresholds),
+            |limit| celsius_text(*limit),
+        )
+        .noting_critical(&format!(
+            "for {} ({})",
+            duration_text(SUSTAINED_CRITICAL, locale),
+            thresholds.basis.text(thresholds.critical)
+        ))
+        .also_from_menu_handle()
+        .with_state_toast(
+            SeverityToast::new(Severity::Critical, "CPU overheating")
+                .with_body(temperature_toast_text(temperature, clock, locale)),
+        )
 }
 
 pub(super) fn temperature_indicator(
@@ -147,7 +160,6 @@ pub(super) fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> 
         .map(|sample| sample.chip.as_str())
         .collect();
     chips.dedup();
-    let thresholds = temperature.thresholds();
     let summary = Section::new(
         "Sensors",
         dictionary_table(
@@ -176,23 +188,13 @@ pub(super) fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> 
     let threshold_section = Section::new(
         "Thresholds",
         dictionary_table(
-            [
-                match temperature.throttle_limit {
-                    ThrottleLimit::ThrottlesAt(throttle) => Some(LabeledValue::new(
-                        "Throttles at",
-                        Quantity::temperature(throttle),
-                    )),
-                    ThrottleLimit::Unreported => None,
-                },
-                Some(LabeledValue::new(
-                    "Warns above",
-                    Quantity::temperature(thresholds.warning),
+            [match temperature.throttle_limit {
+                ThrottleLimit::ThrottlesAt(throttle) => Some(LabeledValue::new(
+                    "Throttles at",
+                    Quantity::temperature(throttle),
                 )),
-                Some(LabeledValue::new(
-                    "Critical above",
-                    thresholds.critical_text(),
-                )),
-            ]
+                ThrottleLimit::Unreported => None,
+            }]
             .into_iter()
             .flatten(),
         ),

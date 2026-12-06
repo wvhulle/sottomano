@@ -22,23 +22,29 @@ pub struct SeverityLimits<Measure> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Crossing {
     Above,
+    AtOrAbove,
     Below,
 }
 
 impl Crossing {
+    #[must_use]
+    pub fn past<Measure: PartialOrd>(self, measured: &Measure, limit: &Measure) -> bool {
+        match self {
+            Crossing::Above => measured > limit,
+            Crossing::AtOrAbove => measured >= limit,
+            Crossing::Below => measured < limit,
+        }
+    }
+
     #[must_use]
     pub fn severity<Measure: PartialOrd>(
         self,
         measured: &Measure,
         limits: &SeverityLimits<Measure>,
     ) -> Severity {
-        let crosses = |limit: &Measure| match self {
-            Crossing::Above => measured > limit,
-            Crossing::Below => measured < limit,
-        };
-        if crosses(&limits.critical) {
+        if self.past(measured, &limits.critical) {
             Severity::Critical
-        } else if crosses(&limits.warning) {
+        } else if self.past(measured, &limits.warning) {
             Severity::Warning
         } else {
             Severity::Normal
@@ -62,6 +68,7 @@ impl Display for Crossing {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FormatResult {
         formatter.write_str(match self {
             Crossing::Above => "above",
+            Crossing::AtOrAbove => "at or above",
             Crossing::Below => "below",
         })
     }

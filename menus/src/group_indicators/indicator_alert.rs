@@ -137,6 +137,18 @@ impl IndicatorAlert {
     }
 
     #[must_use]
+    pub fn noting_critical(mut self, note: &str) -> Self {
+        self.declared
+            .limit_lines
+            .iter_mut()
+            .filter(|limit_line| limit_line.severity == Severity::Critical)
+            .for_each(|limit_line| {
+                limit_line.condition = format!("{} {note}", limit_line.condition);
+            });
+        self
+    }
+
+    #[must_use]
     pub fn also_from_menu_handle(mut self) -> Self {
         self.declared.reach = AlertReach::AlsoFromMenuHandle;
         self
@@ -149,7 +161,7 @@ impl IndicatorAlert {
         limits: &SeverityLimits<Measure>,
         show: impl Fn(&Measure) -> String,
     ) -> Self {
-        self.declared.limit_lines = vec![
+        self.declared.limit_lines.extend([
             LimitLine {
                 severity: Severity::Warning,
                 condition: format!("{crossing} {}", show(&limits.warning)),
@@ -158,7 +170,35 @@ impl IndicatorAlert {
                 severity: Severity::Critical,
                 condition: format!("{crossing} {}", show(&limits.critical)),
             },
-        ];
+        ]);
+        self
+    }
+
+    #[must_use]
+    pub fn warning_past<Measure>(
+        mut self,
+        crossing: Crossing,
+        limit: &Measure,
+        show: impl Fn(&Measure) -> String,
+    ) -> Self {
+        self.declared.limit_lines.push(LimitLine {
+            severity: Severity::Warning,
+            condition: format!("{crossing} {}", show(limit)),
+        });
+        self
+    }
+
+    #[must_use]
+    pub fn critical_past<Measure>(
+        mut self,
+        crossing: Crossing,
+        limit: &Measure,
+        show: impl Fn(&Measure) -> String,
+    ) -> Self {
+        self.declared.limit_lines.push(LimitLine {
+            severity: Severity::Critical,
+            condition: format!("{crossing} {}", show(limit)),
+        });
         self
     }
 

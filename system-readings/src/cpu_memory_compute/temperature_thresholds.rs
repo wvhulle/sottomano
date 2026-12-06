@@ -1,6 +1,6 @@
 use sottomano_toml_config::{
     panel_menus::hardware_menu::temperature_sensors::{Threshold, ThresholdOverrides},
-    severity::Severity,
+    severity::{Crossing, Severity, SeverityLimits},
 };
 use uom::{
     fmt::DisplayStyle::Abbreviation,
@@ -58,22 +58,16 @@ impl TemperatureThresholds {
     }
 
     #[must_use]
-    pub fn critical_text(self) -> String {
-        format!(
-            "{} ({})",
-            celsius_text(self.critical),
-            self.basis.text(self.critical)
-        )
-    }
-
-    #[must_use]
     pub fn level(self, temperature: ThermodynamicTemperature) -> Severity {
-        if temperature > self.critical {
-            Severity::Critical
-        } else if temperature > self.warning {
-            Severity::Warning
-        } else {
-            Severity::Normal
+        Crossing::Above.severity(&temperature, &SeverityLimits::from(self))
+    }
+}
+
+impl From<TemperatureThresholds> for SeverityLimits<ThermodynamicTemperature> {
+    fn from(thresholds: TemperatureThresholds) -> Self {
+        SeverityLimits {
+            warning: thresholds.warning,
+            critical: thresholds.critical,
         }
     }
 }

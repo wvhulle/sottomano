@@ -17,7 +17,7 @@ use sottomano_system_readings::{
         filesystem_device_errors::DeviceErrors,
     },
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use super::{DriveInteraction, DriveSource, PhysicalDiskSamples, PhysicalDriveGroup};
 use crate::group_indicators::{
@@ -26,8 +26,11 @@ use crate::group_indicators::{
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
 
+const TOLERATED_IO_ERRORS: u64 = 0;
+
 pub(crate) fn drive_health_alert(health: &DriveHealth) -> IndicatorAlert {
-    let error_level = if health.errors.iter().any(|errors| errors.total() > 0) {
+    let io_errors: u64 = health.errors.iter().map(DeviceErrors::total).sum();
+    let error_level = if Crossing::Above.past(&io_errors, &TOLERATED_IO_ERRORS) {
         Severity::Critical
     } else {
         Severity::Normal
@@ -36,10 +39,25 @@ pub(crate) fn drive_health_alert(health: &DriveHealth) -> IndicatorAlert {
         Some(temperature) => ToastBody::from(html! { (celsius_text(temperature)) }),
         None => ToastBody::Bodiless,
     };
-    IndicatorAlert::of_severity(
+    let thresholds = health.temperature_thresholds();
+    let temperature_rule = |alert: IndicatorAlert| match health.temperature {
+        DriveTemperature::Reported { .. } => alert
+            .limited_by(
+                Crossing::Above,
+                &SeverityLimits::from(thresholds),
+                |limit| celsius_text(*limit),
+            )
+            .noting_critical(&format!("({})", thresholds.basis.text(thresholds.critical))),
+        DriveTemperature::Unreported(_) => alert,
+    };
+    temperature_rule(IndicatorAlert::of_severity(
         DriveHealth::NAME,
         health.temperature_level().max(error_level),
-    )
+    ))
+    .critical_past(Crossing::Above, &TOLERATED_IO_ERRORS, |errors| {
+        format!("{errors} I/O errors")
+    })
+    .also_from_menu_handle()
     .with_state_toast(
         SeverityToast::new(Severity::Critical, "Drive needs attention").with_body(body),
     )
@@ -64,10 +82,6 @@ pub(crate) fn drive_health_indicator(health: &DriveHealth) -> GroupIndicator<'_>
 }
 
 pub(crate) fn drive_health_hover_card(health: &DriveHealth) -> Vec<Section> {
-    let thresholds = health
-        .temperature
-        .current()
-        .map(|_| health.temperature_thresholds());
     let temperature_cell = match health.temperature {
         DriveTemperature::Reported { current, .. } => Quantity::temperature(current).into(),
         DriveTemperature::Unreported(MissingSensor::DrivetempNotLoaded) => {
@@ -84,16 +98,7 @@ pub(crate) fn drive_health_hover_card(health: &DriveHealth) -> Vec<Section> {
             LabeledValue::new("Temperature", temperature_cell),
         ]),
     );
-    let threshold_section = Section::new(
-        "Thresholds",
-        dictionary_table(thresholds.into_iter().flat_map(|thresholds| {
-            [
-                LabeledValue::new("Warns above", Quantity::temperature(thresholds.warning)),
-                LabeledValue::new("Critical above", thresholds.critical_text()),
-            ]
-        })),
-    );
-    [summary, threshold_section, Section::from(health)]
+    [summary, Section::from(health)]
         .into_iter()
         .chain(health.errors.iter().map(|errors| {
             Section::new(

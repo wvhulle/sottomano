@@ -13,7 +13,7 @@ use sottomano_system_readings::cpu_memory_compute::{
     pci_gpu_samples::{GpuTemperatureLimits, GpuTemperatureThreshold, PciBusId},
     temperature_thresholds::celsius_text,
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity};
 use uom::si::f64::ThermodynamicTemperature;
 
 use super::{
@@ -38,7 +38,21 @@ impl GpuTemperatureLabel {
     #[must_use]
     pub fn alert(self) -> IndicatorAlert {
         let label = celsius_text(self.current);
-        IndicatorAlert::new(GPU_TEMPERATURE_NAME, self.status_look()).with_state_toast(
+        let celsius = |limit: &ThermodynamicTemperature| celsius_text(*limit);
+        let alert = IndicatorAlert::new(GPU_TEMPERATURE_NAME, self.status_look());
+        let alert = match self.limits.target_max {
+            GpuTemperatureThreshold::Reported(target) => {
+                alert.warning_past(Crossing::AtOrAbove, &target, celsius)
+            }
+            GpuTemperatureThreshold::NotExposed => alert,
+        };
+        let alert = match self.limits.slowdown {
+            GpuTemperatureThreshold::Reported(slowdown) => {
+                alert.critical_past(Crossing::AtOrAbove, &slowdown, celsius)
+            }
+            GpuTemperatureThreshold::NotExposed => alert,
+        };
+        alert.also_from_menu_handle().with_state_toast(
             SeverityToast::new(Severity::Critical, "GPU overheating").with_body(html! { (label) }),
         )
     }
@@ -58,7 +72,7 @@ impl GpuTemperatureLabel {
     }
 
     fn status_look(&self) -> StatusLook {
-        let reached = |threshold: GpuTemperatureThreshold| matches!(threshold, GpuTemperatureThreshold::Reported(limit) if self.current >= limit);
+        let reached = |threshold: GpuTemperatureThreshold| matches!(threshold, GpuTemperatureThreshold::Reported(limit) if Crossing::AtOrAbove.past(&self.current, &limit));
         if reached(self.limits.slowdown) {
             StatusLook {
                 severity: Severity::Critical,
@@ -75,29 +89,13 @@ impl GpuTemperatureLabel {
     }
 
     pub fn hover_card(&self) -> Vec<Section> {
-        let mut threshold_rows = Vec::new();
-        if let GpuTemperatureThreshold::Reported(target) = self.limits.target_max {
-            threshold_rows.push(LabeledValue::new(
-                "Target maximum",
-                Quantity::temperature(target),
-            ));
-        }
-        if let GpuTemperatureThreshold::Reported(slowdown) = self.limits.slowdown {
-            threshold_rows.push(LabeledValue::new(
-                "Slows down at",
-                Quantity::temperature(slowdown),
-            ));
-        }
-        vec![
-            Section::new(
-                "Now",
-                dictionary_table([LabeledValue::new(
-                    "GPU",
-                    Quantity::temperature(self.current),
-                )]),
-            ),
-            Section::new("Thresholds", dictionary_table(threshold_rows)),
-        ]
+        vec![Section::new(
+            "Now",
+            dictionary_table([LabeledValue::new(
+                "GPU",
+                Quantity::temperature(self.current),
+            )]),
+        )]
     }
 }
 
