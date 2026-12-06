@@ -1,10 +1,29 @@
-use std::iter;
+use iced::Element;
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_system_readings::SnapshotSource;
 
-mod adapter_address_indicator;
-mod adapter_connection_indicator;
-mod adapter_dns_indicator;
-mod adapter_signal_indicator;
-mod all_radios_indicator;
+use self::{
+    adapter_address_row::AdapterAddressRow, adapter_connection_row::AdapterConnectionRow,
+    adapter_dns_row::AdapterDnsRow, adapter_signal_row::AdapterSignalRow,
+    all_radios_row::AllRadiosRow,
+};
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
+
+mod adapter_address_row;
+mod adapter_connection_row;
+mod adapter_dns_row;
+mod adapter_signal_row;
+mod all_radios_row;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
@@ -25,7 +44,6 @@ use sottomano_system_readings::{
     SnapshotDelivery,
     network_connectivity::{
         icmp_gateway_latency::GatewayLatencies,
-        network_manager_proxies::RadioPower,
         wifi_connection::{Wifi, WifiAdapter, WifiAdapterDetails, WifiDetails},
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
@@ -33,9 +51,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use crate::{
-    group_indicators::{
-        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
-    },
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
     panel_menus::{
         menu_routing::PanelMenusMessage, network_menu::interface_group_titles::AttachmentTitles,
     },
@@ -122,57 +138,181 @@ impl WifiAdaptersGroup {
                 .unwrap_or_default()
         })
     }
+}
 
-    fn adapter_group<'view>(
-        &'view self,
-        adapter: &'view WifiAdapter,
-        radio_power: RadioPower,
-        group_title: IndicatorGroupTitle,
-    ) -> IndicatorGroupContent<'view> {
-        let headline_indicator = self
-            .adapter_signal_row(adapter, radio_power)
-            .with_headline_glyph(Phosphor::Broadcast(Weight::Regular).into());
-        let rows = move || {
-            self.adapter_connection_rows(adapter, radio_power)
-                .into_iter()
-                .chain(self.adapter_address_rows(adapter))
-                .chain(self.adapter_dns_rows(adapter))
-                .chain(iter::once(self.all_radios_row(radio_power)))
-        };
-        IndicatorGroupContent::expandable_instance(
-            IndicatorGroupIdentity::durable(
-                IndicatorGroupFamily::WifiAdapters,
-                adapter.device.clone(),
-            ),
-            group_title,
-            headline_indicator,
-            move || {
-                iter::once(self.adapter_signal_row(adapter, radio_power))
-                    .chain(rows().map(|adapter_item| {
-                        adapter_item.with_section_source::<WifiDetails>(details_card_sources)
-                    }))
-                    .collect()
-            },
+#[derive(Clone, Copy)]
+pub struct WifiAdapterNode<'model> {
+    pub wifi_adapters: &'model WifiAdaptersGroup,
+    pub wifi: &'model Wifi,
+    pub adapter: &'model WifiAdapter,
+    pub position: usize,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> WifiAdapterNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::durable(
+            IndicatorGroupFamily::WifiAdapters,
+            self.adapter.device.clone(),
         )
-        .with_row_sources(|_| {
-            own_bus_snapshot_subscription::<GatewayLatencies, ()>((), |buses, ()| buses)
-                .map(WifiAdaptersMessage::GatewayLatencies)
-                .map(PanelMenusMessage::from)
-        })
     }
 
     #[must_use]
-    pub fn group_contents(&self) -> Vec<IndicatorGroupContent<'_>> {
+    pub fn title(&self) -> IndicatorGroupTitle {
+        ADAPTER_TITLES
+            .group_titles(self.wifi.adapters.iter().map(|adapter| adapter.attachment))
+            .into_iter()
+            .nth(self.position)
+            .expect("every listed Wi-Fi adapter has a group title")
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::instance(
+            self.identity(),
+            self.title(),
+            self.wifi_adapters
+                .adapter_signal_row(self.adapter, self.wifi.radio_power)
+                .with_headline_glyph(Phosphor::Broadcast(Weight::Regular).into()),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for WifiAdapterNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let wifi_adapters = self.wifi_adapters;
+        let adapter = self.adapter;
+        let radio_power = self.wifi.radio_power;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        [wifi_adapters.adapter_signal_row(adapter, radio_power)]
+            .into_iter()
+            .map(|indicator| Box::new(AdapterSignalRow { group, indicator }) as BoxedNode<'model>)
+            .chain(
+                wifi_adapters
+                    .adapter_connection_rows(adapter, radio_power)
+                    .into_iter()
+                    .map(|adapter_item| {
+                        adapter_item.with_section_source::<WifiDetails>(details_card_sources)
+                    })
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(AdapterConnectionRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                wifi_adapters
+                    .adapter_address_rows(adapter)
+                    .into_iter()
+                    .map(|adapter_item| {
+                        adapter_item.with_section_source::<WifiDetails>(details_card_sources)
+                    })
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(AdapterAddressRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                wifi_adapters
+                    .adapter_dns_rows(adapter)
+                    .into_iter()
+                    .map(|adapter_item| {
+                        adapter_item.with_section_source::<WifiDetails>(details_card_sources)
+                    })
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(AdapterDnsRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                [wifi_adapters
+                    .all_radios_row(radio_power)
+                    .with_section_source::<WifiDetails>(details_card_sources)]
+                .into_iter()
+                .map(|indicator| Box::new(AllRadiosRow { group, indicator }) as BoxedNode<'model>),
+            )
+            .chain([Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: GatewayLatencies::NAME,
+                },
+                liveness: Liveness::Pinned,
+                subscribe: || {
+                    own_bus_snapshot_subscription::<GatewayLatencies, ()>((), |buses, ()| buses)
+                        .map(WifiAdaptersMessage::GatewayLatencies)
+                        .map(PanelMenusMessage::from)
+                },
+            }) as BoxedNode<'model>])
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
+}
+
+impl WifiAdaptersGroup {
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
+    ) -> Vec<BoxedNode<'model>> {
         let Some(wifi) = self.wifi.get() else {
             return Vec::new();
         };
-        let adapter_titles =
-            ADAPTER_TITLES.group_titles(wifi.adapters.iter().map(|adapter| adapter.attachment));
         wifi.adapters
             .iter()
-            .zip(adapter_titles)
-            .map(|(adapter, adapter_title)| {
-                self.adapter_group(adapter, wifi.radio_power, adapter_title)
+            .enumerate()
+            .map(|(position, adapter)| {
+                Box::new(WifiAdapterNode {
+                    wifi_adapters: self,
+                    wifi,
+                    adapter,
+                    position,
+                    config,
+                    node_states,
+                }) as BoxedNode<'model>
             })
             .collect()
     }

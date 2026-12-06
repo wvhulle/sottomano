@@ -4,8 +4,11 @@ use sottomano_menus::{
         panel_node::BoxedNode,
     },
     group_menus::group_menu_state::GroupMenuState,
-    panel_menus::hardware_menu::{
-        compute_group::ComputeGroupNode, memory_board_group::MemoryBoardGroupNode,
+    panel_menus::{
+        hardware_menu::{
+            compute_group::ComputeGroupNode, memory_board_group::MemoryBoardGroupNode,
+        },
+        network_menu::{tailnet_group::TailnetGroupNode, vpn_tunnels_group::VpnTunnelsGroupNode},
     },
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
@@ -46,8 +49,20 @@ impl ShowcasedGroup {
             ShowcasedGroup::Caldav(group) => {
                 group.group_content(&config.panel_menus.agenda.caldav, clock, locale)
             }
-            ShowcasedGroup::Tailnet(group) => group.group_content(clock),
-            ShowcasedGroup::VpnTunnels(group) => group.group_content(),
+            ShowcasedGroup::Tailnet(tailnet) => {
+                return vec![Box::new(TailnetGroupNode {
+                    tailnet,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::VpnTunnels(vpn_tunnels) => {
+                return vec![Box::new(VpnTunnelsGroupNode {
+                    vpn_tunnels,
+                    config,
+                    node_states,
+                })];
+            }
             ShowcasedGroup::LoginSession(group) => group.group_content(),
             ShowcasedGroup::SessionFocus(group) => group.group_content(config, clock),
             ShowcasedGroup::AppearancePresets(presets) => {

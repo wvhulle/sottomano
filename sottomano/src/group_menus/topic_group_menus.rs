@@ -101,10 +101,14 @@ impl DesktopShell {
         match topic {
             GroupMenuTopic::Hardware => return menus.hardware.group_nodes(config, group_menus),
             GroupMenuTopic::Storage => return menus.storage.group_nodes(config, group_menus),
+            GroupMenuTopic::Network => {
+                return menus
+                    .network
+                    .group_nodes(config, group_menus, &menus.gaming.gamepad_group);
+            }
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower
-            | GroupMenuTopic::Network
             | GroupMenuTopic::Agenda
             | GroupMenuTopic::Media
             | GroupMenuTopic::Gaming
@@ -134,10 +138,8 @@ impl DesktopShell {
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower
             | GroupMenuTopic::Hardware
-            | GroupMenuTopic::Storage => Vec::new(),
-            GroupMenuTopic::Network => menus
-                .network
-                .group_contents(&menus.gaming.gamepad_group, clock),
+            | GroupMenuTopic::Storage
+            | GroupMenuTopic::Network => Vec::new(),
             GroupMenuTopic::Agenda => menus.agenda.group_contents(
                 config,
                 self.notification_status(),

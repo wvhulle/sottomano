@@ -1,12 +1,32 @@
-use iced::{Subscription, Task};
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
+use iced::{Element, Subscription, Task};
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_system_readings::SnapshotSource;
+use sottomano_toml_config::Config;
 
-use self::connectivity_state_indicator::CONNECTIVITY_GLYPH;
+use self::{
+    connectivity_state_row::{CONNECTIVITY_GLYPH, ConnectivityStateRow},
+    internet_latency_row::InternetLatencyRow,
+    network_throughput_row::NetworkThroughputRow,
+};
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
 
-mod connectivity_state_indicator;
-mod internet_latency_indicator;
+mod connectivity_state_row;
+mod internet_latency_row;
 mod metered_volume_tally;
-mod network_throughput_indicator;
+mod network_throughput_row;
 mod sqlite_daily_metered_traffic;
 
 use sottomano_surfaces::{
@@ -26,11 +46,9 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::panel_menus::network_menu::reachability::ReachabilityConfig;
 
-use self::connectivity_state_indicator::uplink_connectivity_indicator;
+use self::connectivity_state_row::uplink_connectivity_indicator;
 use crate::{
-    group_indicators::{
-        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
-    },
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
     panel_menus::{
         menu_routing::PanelMenusMessage,
         network_menu::reachability_group::{
@@ -135,38 +153,125 @@ impl ReachabilityGroup {
             .map(ReachabilityMessage::MeteredTotalsLoaded),
         }
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct ReachabilityGroupNode<'model> {
+    pub reachability: &'model ReachabilityGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> ReachabilityGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::Reachability)
+    }
 
     #[must_use]
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        let headline_indicator = {
-            self.connectivity
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Reachability.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::Reachability,
+            self.reachability
+                .connectivity
                 .indicator(
                     |held_snapshot| uplink_connectivity_indicator(held_snapshot),
                     CONNECTIVITY_GLYPH.into(),
                 )
-                .with_headline_glyph(Phosphor::GlobeSimple(Weight::Regular).into())
-        };
-        let indicator_rows = move || {
-            [
-                self.connectivity_rows(),
-                self.network_throughput_rows(),
-                self.internet_latency_rows(),
-            ]
-            .into_iter()
-            .flatten()
-            .collect()
-        };
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::Reachability,
-            headline_indicator,
-            indicator_rows,
+                .with_headline_glyph(Phosphor::GlobeSimple(Weight::Regular).into()),
         )
-        .with_row_sources(|config| {
-            snapshot_subscription::<InternetLatency>(
-                config.panel_menus.network.reachability.latency_target,
+    }
+}
+
+impl<'model> PanelNode<'model> for ReachabilityGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let reachability = self.reachability;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        reachability
+            .connectivity_rows()
+            .into_iter()
+            .map(|indicator| {
+                Box::new(ConnectivityStateRow { group, indicator }) as BoxedNode<'model>
+            })
+            .chain(
+                reachability
+                    .network_throughput_rows()
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(NetworkThroughputRow { group, indicator }) as BoxedNode<'model>
+                    }),
             )
-            .map(ReachabilityMessage::Latency)
-            .map(PanelMenusMessage::from)
-        })
+            .chain(
+                reachability
+                    .internet_latency_rows()
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(InternetLatencyRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain([Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: InternetLatency::NAME,
+                },
+                liveness: Liveness::Pinned,
+                subscribe: move || {
+                    snapshot_subscription::<InternetLatency>(
+                        group.config.panel_menus.network.reachability.latency_target,
+                    )
+                    .map(ReachabilityMessage::Latency)
+                    .map(PanelMenusMessage::from)
+                },
+            }) as BoxedNode<'model>])
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

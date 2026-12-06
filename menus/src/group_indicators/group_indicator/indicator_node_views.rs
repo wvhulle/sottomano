@@ -1,5 +1,7 @@
+use std::rc::Rc;
+
 use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
-use iced::Element;
+use iced::{Element, Subscription};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -7,7 +9,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
+        CardHeader, HoverTarget,
+        hover_card_body::hover_card_source_delivery::{HoverCard, SectionSource},
     },
     indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
     shell_theme::menu_row_metrics::menu_metrics,
@@ -20,7 +23,10 @@ use crate::{
         indicator_gestures::menu_row_pressed_by,
         indicator_group_content::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
-        panel_node::{BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement,
+            source_node::SourceNode,
+        },
     },
     group_menus::{
         group_menu_state::{
@@ -30,6 +36,7 @@ use crate::{
         group_menu_view::menu_event,
         menu_rows::group_menu_entries::{PinState, pin_toggle},
     },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 impl<'view> GroupIndicator<'view> {
@@ -45,6 +52,39 @@ impl<'view> GroupIndicator<'view> {
                 node_states.liveness(&NodeKey::Row(self.indicator_key(group)))
             }
         }
+    }
+
+    #[must_use]
+    pub fn node_source(&self, config: &Config) -> Subscription<PanelMenusMessage> {
+        (self.row_sources)(config)
+    }
+
+    #[must_use]
+    pub fn section_nodes(
+        &self,
+        owner: &NodeKey,
+        liveness: Liveness,
+        config: &'view Config,
+        clock: Clock,
+    ) -> Vec<BoxedNode<'view>> {
+        (self.card)(clock)
+            .into_iter()
+            .filter_map(|section| match section.source {
+                SectionSource::Snapshot { source_name, .. } => Some(source_name),
+                SectionSource::Local => None,
+            })
+            .map(|source_name| {
+                let section_sources = Rc::clone(&self.section_sources);
+                Box::new(SourceNode {
+                    key: NodeKey::Source {
+                        owner: Box::new(owner.clone()),
+                        source: source_name,
+                    },
+                    liveness,
+                    subscribe: move || section_sources(source_name, config),
+                }) as BoxedNode<'view>
+            })
+            .collect()
     }
 
     #[must_use]

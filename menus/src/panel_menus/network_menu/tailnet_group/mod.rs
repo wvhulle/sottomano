@@ -1,6 +1,7 @@
+mod tailnet_row;
 use std::path::PathBuf;
 
-use iced::{Subscription, Task};
+use iced::{Element, Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
         background_work::{first_delivery, snapshot_subscription},
@@ -10,7 +11,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
 };
 use sottomano_system_commands::network_connectivity::tailscale_cli_switches::{
     open_admin, switch_exit_offer, switch_exit_routing, switch_tailscale,
@@ -25,12 +27,19 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::shell_command_output,
 };
+use sottomano_toml_config::Config;
 
+use self::tailnet_row::TailnetRow;
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
         subscribed_snapshot::SubscribedSnapshot,
     },
+    group_menus::group_menu_state::GroupMenuState,
     panel_menus::{
         menu_routing::PanelMenusMessage,
         network_menu::tailnet_group::tailnet_membership_indicator::{
@@ -187,7 +196,7 @@ impl TailnetGroup {
     }
 
     #[must_use]
-    pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
+    fn tailnet_rows(&self, clock: Clock) -> Vec<GroupIndicator<'_>> {
         let tailscale_listing = move || {
             self.tailscale.indicator_rows(
                 |held_snapshot| {
@@ -220,22 +229,100 @@ impl TailnetGroup {
                 .collect(),
             None => self.exit_node_choice_indicators(),
         };
-        IndicatorGroupContent::expandable(
+        [tailscale_listing(), exit_node_listing()]
+            .into_iter()
+            .flatten()
+            .map(|tailnet_indicator| tailnet_indicator.refreshed_by(TailnetInteraction::Refresh))
+            .collect()
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct TailnetGroupNode<'model> {
+    pub tailnet: &'model TailnetGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> TailnetGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tailnet)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Tailnet.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
             IndicatorGroupFamily::Tailnet,
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Tailnet.title(),
                 SimpleIcon::Tailscale.into(),
             ),
-            move || {
-                [tailscale_listing(), exit_node_listing()]
-                    .into_iter()
-                    .flatten()
-                    .map(|tailnet_indicator| {
-                        tailnet_indicator.refreshed_by(TailnetInteraction::Refresh)
-                    })
-                    .collect()
-            },
         )
-        .with_sources(|_| Self::headline_sources())
+    }
+}
+
+impl<'model> PanelNode<'model> for TailnetGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
+        TailnetGroup::headline_sources()
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let tailnet = self.tailnet;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        tailnet
+            .tailnet_rows(clock)
+            .into_iter()
+            .map(|indicator| Box::new(TailnetRow { group, indicator }) as BoxedNode<'model>)
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

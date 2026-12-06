@@ -1,3 +1,12 @@
+use sottomano_toml_config::Config;
+
+use self::{
+    reachability_group::ReachabilityGroupNode, tailnet_group::TailnetGroupNode,
+    vpn_tunnels_group::VpnTunnelsGroupNode,
+};
+use crate::{
+    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
+};
 pub mod bluetooth_adapters_group;
 mod echo_probe_window_rows;
 pub mod ethernet_ports_group;
@@ -10,7 +19,6 @@ pub mod tailnet_group;
 pub mod vpn_tunnels_group;
 pub mod wifi_adapters_group;
 
-use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::secrets::StoredSecret;
 
 use self::{
@@ -19,10 +27,7 @@ use self::{
     tailnet_group::TailnetGroup, vpn_tunnels_group::VpnTunnelsGroup,
     wifi_adapters_group::WifiAdaptersGroup,
 };
-use crate::{
-    group_indicators::indicator_group_content::IndicatorGroupContent,
-    panel_menus::gaming_menu::gamepad_group::GamepadGroup,
-};
+use crate::panel_menus::gaming_menu::gamepad_group::GamepadGroup;
 
 pub struct NetworkMenu {
     pub wifi_adapters_group: WifiAdaptersGroup,
@@ -50,27 +55,42 @@ impl NetworkMenu {
             vpn_tunnels_group: VpnTunnelsGroup::default(),
         }
     }
+}
 
-    #[must_use]
-    pub fn group_contents<'view>(
-        &'view self,
-        gamepad_group: &'view GamepadGroup,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+impl NetworkMenu {
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
+        gamepad: &'model GamepadGroup,
+    ) -> Vec<BoxedNode<'model>> {
+        let fixed_groups: [BoxedNode<'model>; 3] = [
+            Box::new(ReachabilityGroupNode {
+                reachability: &self.reachability_group,
+                config,
+                node_states,
+            }),
+            Box::new(TailnetGroupNode {
+                tailnet: &self.tailnet_group,
+                config,
+                node_states,
+            }),
+            Box::new(VpnTunnelsGroupNode {
+                vpn_tunnels: &self.vpn_tunnels_group,
+                config,
+                node_states,
+            }),
+        ];
         self.wifi_adapters_group
-            .group_contents()
+            .group_nodes(config, node_states)
             .into_iter()
-            .chain(self.mobile_modems_group.group_contents())
-            .chain(self.ethernet_ports_group.group_contents())
-            .chain(self.bluetooth_adapters_group.group_contents(
-                move |hardware_address| gamepad_group.report_timing_for_address(hardware_address),
-                clock,
-            ))
-            .chain([
-                self.reachability_group.group_content(),
-                self.tailnet_group.group_content(clock),
-                self.vpn_tunnels_group.group_content(),
-            ])
+            .chain(self.mobile_modems_group.group_nodes(config, node_states))
+            .chain(self.ethernet_ports_group.group_nodes(config, node_states))
+            .chain(
+                self.bluetooth_adapters_group
+                    .group_nodes(config, node_states, gamepad),
+            )
+            .chain(fixed_groups)
             .collect()
     }
 }
