@@ -12,6 +12,7 @@ use sottomano_menus::{
         hardware_menu::{
             compute_group::ComputeGroupNode, memory_board_group::MemoryBoardGroupNode,
         },
+        media_menu::{audio_group::AudioGroupNode, voice_dictation_group::VoiceDictationGroupNode},
         network_menu::{tailnet_group::TailnetGroupNode, vpn_tunnels_group::VpnTunnelsGroupNode},
     },
 };
@@ -59,8 +60,20 @@ impl ShowcasedGroup {
             ShowcasedGroup::ClaudeUsage(group) => group.group_content(clock),
             ShowcasedGroup::Wallpaper(group) => group.group_content(),
             ShowcasedGroup::DarkMode(group) => group.group_content(config, clock),
-            ShowcasedGroup::Audio(group) => group.group_content(config),
-            ShowcasedGroup::VoiceDictation(group) => group.group_content(),
+            ShowcasedGroup::Audio(audio) => {
+                return vec![Box::new(AudioGroupNode {
+                    audio,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::VoiceDictation(voice_dictation) => {
+                return vec![Box::new(VoiceDictationGroupNode {
+                    voice_dictation,
+                    config,
+                    node_states,
+                })];
+            }
             ShowcasedGroup::Caldav(caldav) => {
                 return vec![Box::new(CaldavGroupNode {
                     caldav,
@@ -105,10 +118,11 @@ impl ShowcasedGroup {
         clock: Clock,
     ) -> Vec<BoxedNode<'view>> {
         let legacy_contents: Vec<IndicatorGroupContent<'view>> = match self {
-            ShowcasedGroup::Media(media) => media
-                .group
-                .group_contents(config, &media.desktop_entries, clock)
-                .collect(),
+            ShowcasedGroup::Media(media) => {
+                return media
+                    .group
+                    .group_nodes(config, node_states, &media.desktop_entries);
+            }
             ShowcasedGroup::IdleTimeouts(group) => vec![group.idle_chain_group(config, clock)],
             ShowcasedGroup::Gaming(gaming) => {
                 gaming

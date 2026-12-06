@@ -109,6 +109,11 @@ impl DesktopShell {
                     self.notifications.settings.alert_sound,
                 );
             }
+            GroupMenuTopic::Media => {
+                return menus
+                    .media
+                    .group_nodes(config, group_menus, &self.desktop_entries);
+            }
             GroupMenuTopic::Network => {
                 return menus
                     .network
@@ -117,7 +122,6 @@ impl DesktopShell {
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower
-            | GroupMenuTopic::Media
             | GroupMenuTopic::Gaming
             | GroupMenuTopic::Display
             | GroupMenuTopic::Virtualization
@@ -147,12 +151,8 @@ impl DesktopShell {
             | GroupMenuTopic::Hardware
             | GroupMenuTopic::Storage
             | GroupMenuTopic::Network
-            | GroupMenuTopic::Agenda => Vec::new(),
-            GroupMenuTopic::Media => {
-                menus
-                    .media
-                    .group_contents(config, &self.desktop_entries, clock)
-            }
+            | GroupMenuTopic::Agenda
+            | GroupMenuTopic::Media => Vec::new(),
             GroupMenuTopic::Gaming => {
                 menus
                     .gaming

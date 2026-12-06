@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     },
 };
 
-use super::super::speech_model_indicator::non_empty;
+use super::super::speech_model_row::non_empty;
 
 const ONNX_RUNTIME_NAME: &str = "ONNX Runtime";
 
