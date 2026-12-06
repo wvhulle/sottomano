@@ -1,15 +1,15 @@
 use std::borrow::Cow;
 
 use chrono::{DateTime, Datelike, Days, Months, NaiveTime, TimeDelta, Utc};
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity};
 use uom::si::{
     f64::Ratio,
     ratio::{percent, ratio},
 };
 
 const MIN_ELAPSED_PERCENT: f64 = 10.0;
-const CRITICAL_USED_PERCENT: f64 = 90.0;
-const FULL_PERCENT: f64 = 100.0;
+pub const CRITICAL_USED_PERCENT: f64 = 90.0;
+pub const FULL_PERCENT: f64 = 100.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Quota {
@@ -88,11 +88,12 @@ impl Quota {
 
     #[must_use]
     pub fn pace(&self) -> Option<Pace> {
-        if self.used >= Ratio::new::<percent>(FULL_PERCENT) {
+        let full = Ratio::new::<percent>(FULL_PERCENT);
+        if Crossing::AtOrAbove.past(&self.used, &full) {
             return Some(Pace::Exceeded);
         }
         let at_reset = self.projected_at_reset()?;
-        if at_reset <= Ratio::new::<percent>(FULL_PERCENT) {
+        if !Crossing::Above.past(&at_reset, &full) {
             return Some(Pace::Lasts { at_reset });
         }
         let full_share = (self.elapsed / self.used).get::<ratio>();
@@ -126,7 +127,8 @@ impl Quota {
             None | Some(Pace::Lasts { .. }) => Severity::Normal,
             Some(Pace::Exceeded) => Severity::Critical,
             Some(Pace::RunsOut { .. })
-                if self.used > Ratio::new::<percent>(CRITICAL_USED_PERCENT) =>
+                if Crossing::Above
+                    .past(&self.used, &Ratio::new::<percent>(CRITICAL_USED_PERCENT)) =>
             {
                 Severity::Critical
             }

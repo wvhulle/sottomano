@@ -15,11 +15,15 @@ use sottomano_system_readings::host_machine_identity::{
     fwupd_firmware_upgrades::{FirmwareReleaseDate, FirmwareUpgrade, ReleaseSummary, Urgency},
     udev_hardware_identity::HardwareText,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, Severity},
+};
 
 use crate::{
     group_indicators::{
         group_indicator::{GroupIndicator, PanelVisibility},
+        indicator_alert::IndicatorAlert,
         indicator_drawing::ReadoutBadge,
     },
     panel_menus::services_menu::pending_upgrades_group::{
@@ -97,17 +101,22 @@ pub(super) fn firmware_upgrades_hover_card(upgrades: &[FirmwareUpgrade]) -> Vec<
 
 pub(super) fn firmware_upgrades_indicator(upgrades: &[FirmwareUpgrade]) -> GroupIndicator<'_> {
     let base = GroupIndicator::glyph_only(LABEL, Phosphor::Circuitry(Weight::Regular).into())
-        .with_status_look(firmware_upgrades_state(upgrades))
+        .with_alert(
+            IndicatorAlert::new(LABEL, firmware_upgrades_state(upgrades))
+                .limited_by(Crossing::AtOrAbove, &Urgency::LIMITS, |urgency| {
+                    format!("{urgency} urgency")
+                })
+                .with_state_toast(SeverityToast::new(
+                    Severity::Warning,
+                    "Firmware upgrade available",
+                )),
+        )
         .with_hover_card(Box::new(move |_| firmware_upgrades_hover_card(upgrades)));
     let badge = match firmware_upgrades_badge(upgrades) {
         0 => ReadoutBadge::Unbadged,
         count => ReadoutBadge::Counted(count),
     };
     base.with_badge(badge)
-        .with_state_toast(SeverityToast::new(
-            Severity::Warning,
-            "Firmware upgrade available",
-        ))
         .with_panel_visibility(firmware_upgrades_panel_visibility(upgrades))
 }
 

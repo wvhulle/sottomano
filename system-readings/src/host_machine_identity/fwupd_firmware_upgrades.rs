@@ -1,6 +1,8 @@
+use std::fmt::{Display, Formatter, Result as FormatResult};
+
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, stream};
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
@@ -104,13 +106,29 @@ pub enum ReleaseSummary {
     Unsummarized,
 }
 
+impl Urgency {
+    pub const LIMITS: SeverityLimits<Urgency> = SeverityLimits {
+        warning: Urgency::Unspecified,
+        critical: Urgency::High,
+    };
+}
+
+impl Display for Urgency {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FormatResult {
+        formatter.write_str(match self {
+            Urgency::Unspecified => "unspecified",
+            Urgency::Low => "low",
+            Urgency::Medium => "medium",
+            Urgency::High => "high",
+            Urgency::Critical => "critical",
+        })
+    }
+}
+
 impl FirmwareUpgrade {
     #[must_use]
     pub fn severity(&self) -> Severity {
-        match self.urgency {
-            Urgency::High | Urgency::Critical => Severity::Critical,
-            Urgency::Unspecified | Urgency::Low | Urgency::Medium => Severity::Warning,
-        }
+        Crossing::AtOrAbove.severity(&self.urgency, &Urgency::LIMITS)
     }
 }
 

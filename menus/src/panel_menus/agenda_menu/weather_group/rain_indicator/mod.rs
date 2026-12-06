@@ -11,7 +11,7 @@ use sottomano_system_readings::weather::{
 };
 use sottomano_toml_config::{
     panel_menus::agenda_menu::rain_alerts::{DEFAULT_RAIN_ALERTS, RainAlertsConfig},
-    severity::Severity,
+    severity::{Crossing, Severity},
 };
 use uom::{fmt::DisplayStyle::Abbreviation, si::f64::Velocity};
 
@@ -26,7 +26,10 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
+    localized_text::{
+        localized_durations::duration_text, localized_quantities::Quantity,
+        localized_time::LocalizedTimeFormat,
+    },
     notification_toasts::ongoing_toast::{SeverityToast, StateToast, ToastBody},
     shell_theme::status_look::{Activity, StatusLook},
 };
@@ -232,7 +235,18 @@ fn method_source_key(method: RainForecastMethod) -> &'static str {
 impl<'forecast> RainForecast<'forecast> {
     #[must_use]
     pub fn alert(&self, clock: Clock, locale: Locale) -> IndicatorAlert {
+        let lead_time = duration_text(self.alerts.lead_time, locale);
         IndicatorAlert::new(RAIN_INDICATOR_NAME, self.status_look(clock))
+            .warning_past(
+                Crossing::Above,
+                &Velocity::new::<millimeter_per_hour>(self.alerts.minimum_millimeters_per_hour),
+                |minimum| format!("{} starting within {lead_time}", intensity_text(*minimum)),
+            )
+            .critical_past(
+                Crossing::AtOrAbove,
+                &Velocity::new::<millimeter_per_hour>(self.alerts.heavy_millimeters_per_hour),
+                |heavy| format!("{} at its peak", intensity_text(*heavy)),
+            )
             .with_state_toast(self.state_toast(clock, locale))
     }
 

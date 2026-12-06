@@ -294,7 +294,7 @@ impl<'view> GroupIndicator<'view> {
 
     #[must_use]
     pub fn with_quota_windows(mut self, quota_windows: Vec<Quota>) -> Self {
-        self.declared.alerts.quota_windows = quota_windows;
+        self.declared.watch_quota_pace(quota_windows);
         self
     }
 

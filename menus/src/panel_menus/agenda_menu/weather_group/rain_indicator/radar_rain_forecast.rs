@@ -13,7 +13,7 @@ use sottomano_system_readings::weather::buienradar_rain::{
 };
 use sottomano_toml_config::{
     panel_menus::agenda_menu::rain_alerts::{DEFAULT_RAIN_ALERTS, RainAlertsConfig},
-    severity::Severity,
+    severity::{Crossing, Severity},
 };
 use uom::si::f64::Velocity;
 
@@ -71,7 +71,7 @@ impl RadarRainForecast<'_> {
         let peak = remaining
             .iter()
             .skip_while(|frame| frame.at < starts_at)
-            .take_while(|frame| frame.intensity > minimum)
+            .take_while(|frame| Crossing::Above.past(&frame.intensity, &minimum))
             .max_by(|earlier, later| earlier.intensity.value.total_cmp(&later.intensity.value))?;
         Some(RainSpell {
             outlook,
@@ -89,7 +89,9 @@ impl RadarRainForecast<'_> {
     pub(super) fn severity(&self, now: DateTime<Local>) -> Severity {
         let heavy = Velocity::new::<millimeter_per_hour>(self.alerts.heavy_millimeters_per_hour);
         match self.alerting_spell(now) {
-            Some(spell) if spell.peak.intensity >= heavy => Severity::Critical,
+            Some(spell) if Crossing::AtOrAbove.past(&spell.peak.intensity, &heavy) => {
+                Severity::Critical
+            }
             Some(_) => Severity::Warning,
             None => Severity::Normal,
         }

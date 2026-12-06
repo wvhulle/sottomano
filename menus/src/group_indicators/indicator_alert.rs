@@ -13,7 +13,9 @@ use sottomano_surfaces::{
     },
     shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::ai_usage_spend::usage_quota::Quota;
+use sottomano_system_readings::ai_usage_spend::usage_quota::{
+    CRITICAL_USED_PERCENT, FULL_PERCENT, Quota,
+};
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use crate::group_indicators::{
@@ -42,15 +44,33 @@ impl Default for DeclaredToasts {
 }
 
 impl DeclaredToasts {
+    pub(crate) fn watch_quota_pace(&mut self, quota_windows: Vec<Quota>) {
+        self.alerts.quota_windows = quota_windows;
+        self.limit_lines.extend([
+            LimitLine {
+                severity: Severity::Warning,
+                condition: format!("{} {FULL_PERCENT:.0} % projected at reset", Crossing::Above),
+            },
+            LimitLine {
+                severity: Severity::Critical,
+                condition: format!(
+                    "{} {CRITICAL_USED_PERCENT:.0} % used while running out",
+                    Crossing::Above
+                ),
+            },
+            LimitLine {
+                severity: Severity::Critical,
+                condition: format!("{} {FULL_PERCENT:.0} % used", Crossing::AtOrAbove),
+            },
+        ]);
+    }
+
     pub(crate) fn alert_lines(&self, name: &str) -> Vec<AlertLine> {
         let title = match &self.alerts.state_toast {
             StateToast::NotifyFromSeverity(severity_toast) => {
                 severity_toast.summary_text.to_owned()
             }
             StateToast::NeverNotify if !self.limit_lines.is_empty() => name.to_owned(),
-            StateToast::NeverNotify if !self.alerts.quota_windows.is_empty() => {
-                format!("{name} usage pace")
-            }
             StateToast::NeverNotify => return Vec::new(),
         };
         vec![AlertLine {
@@ -226,7 +246,7 @@ impl IndicatorAlert {
 
     #[must_use]
     pub fn with_quota_windows(mut self, quota_windows: Vec<Quota>) -> Self {
-        self.declared.alerts.quota_windows = quota_windows;
+        self.declared.watch_quota_pace(quota_windows);
         self
     }
 
