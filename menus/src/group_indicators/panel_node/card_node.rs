@@ -1,7 +1,10 @@
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, PressAction, hover_card_body::Section},
+    hover_cards::{
+        CardHeader, IndicatorKey, PressAction,
+        hover_card_body::hover_card_source_delivery::HoverCard,
+    },
     icon_catalog::window_icons::WindowAssets,
     shell_theme::shell_layer_appearance::LayerAppearance,
 };
@@ -26,11 +29,12 @@ pub struct CardNode<'model> {
 
 impl CardNode<'_> {
     #[must_use]
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        (self.card)(clock)
-            .into_iter()
-            .chain(Section::press_actions(self.press_actions.clone()))
-            .collect()
+    pub fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        HoverCard::new(
+            (self.card)(clock),
+            self.press_actions.clone(),
+            CardHeader::Unheaded,
+        )
     }
 }
 
@@ -55,7 +59,7 @@ impl<'model> PanelNode<'model> for CardNode<'model> {
 
     fn view(self, _placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {
         card_view(
-            &self.sections(clock),
+            self.hover_card(clock),
             self.config,
             self.assets,
             self.card_appearance,
@@ -65,18 +69,21 @@ impl<'model> PanelNode<'model> for CardNode<'model> {
 }
 
 pub(crate) fn card_view<'model>(
-    sections: &[Section],
+    hover_card: Option<HoverCard>,
     config: &'model Config,
     assets: WindowAssets<'model>,
     card_appearance: LayerAppearance,
     clock: Clock,
 ) -> Element<'model, GroupEvent> {
+    let Some(hover_card) = hover_card else {
+        return Space::new().into();
+    };
     InspectionCard {
-        sections,
+        hover_card: &hover_card,
         card_appearance,
         assets,
         clock,
     }
     .view(config)
-    .map_or_else(|| Space::new().into(), |card| card.map(GroupEvent::Popup))
+    .map(GroupEvent::Popup)
 }

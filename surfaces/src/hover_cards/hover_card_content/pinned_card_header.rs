@@ -1,22 +1,19 @@
-use corredo::{
-    popovers::anchor_marker,
-    theming::{primary_weak_color, text_color},
-};
+use corredo::{popovers::anchor_marker, theming::text_color};
 use iced::{
-    Background, Element, Length,
+    Element, Length,
     alignment::Vertical,
-    widget::{Column, button, container, row, rule},
+    widget::{Column, container, row, rule},
 };
 
 use super::HoverCardContent;
 use crate::{
     glyph_icons::{
+        glyph_button::glyph_button,
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{CardHeader, PopupMessage},
     menu_handles::menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
-    shell_theme::themed_text::panel_text,
 };
 
 impl HoverCardContent<'_> {
@@ -40,13 +37,22 @@ impl HoverCardContent<'_> {
             .align_y(Vertical::Center)
             .into(),
         };
-        let unpin = self.release_action_row((**panel_pin).clone());
-        let header_row: Element<'static, PopupMessage> =
-            container(container(header).padding(self.title_padding()))
-                .padding(self.edge_row_padding())
-                .into();
+        let pin_control = self.pin_control((**panel_pin).clone());
+        let header_row: Element<'static, PopupMessage> = container(
+            row([
+                container(header)
+                    .padding(self.title_padding())
+                    .width(Length::Fill)
+                    .into(),
+                pin_control,
+            ])
+            .spacing(self.config.theme.spacing.item_gap)
+            .align_y(Vertical::Center),
+        )
+        .padding(self.edge_row_padding())
+        .into();
         Some(
-            Column::with_children([header_row, self.separator_rule(), unpin])
+            Column::with_children([header_row, self.separator_rule()])
                 .spacing(self.config.theme.spacing.item_gap)
                 .into(),
         )
@@ -58,53 +64,21 @@ impl HoverCardContent<'_> {
             .into()
     }
 
-    fn release_action_row(&self, panel_pin: PanelPin) -> Element<'static, PopupMessage> {
-        let font = &self.config.theme.font;
-        let (release_glyph, release_text) = match panel_pin.duration {
-            PanelPinDuration::Permanent => {
-                (Phosphor::PushPin(Weight::Fill), "unpin from the panel")
+    fn pin_control(&self, panel_pin: PanelPin) -> Element<'static, PopupMessage> {
+        let icon_size_px = self.config.theme.font.icon_size_px;
+        match panel_pin.duration {
+            PanelPinDuration::Permanent => anchor_marker(
+                glyph_button(
+                    Phosphor::PushPin(Weight::Fill),
+                    icon_size_px,
+                    text_color,
+                    PopupMessage::ReleaseFromPanel(panel_pin.clone()),
+                ),
+                panel_pin,
+            ),
+            PanelPinDuration::ForcedByConfig { .. } => {
+                IconGlyph::from(Phosphor::LockSimple(Weight::Fill)).view(icon_size_px, text_color)
             }
-            PanelPinDuration::ForcedByConfig { setting_path } => {
-                return self.forced_pin_row(setting_path);
-            }
-        };
-        let label = row([
-            IconGlyph::from(release_glyph).view(font.icon_size_px, text_color),
-            panel_text(font, release_text).into(),
-        ])
-        .spacing(self.config.theme.spacing.item_gap)
-        .align_y(Vertical::Center);
-        let release_button = button(container(label).padding(self.title_padding()))
-            .width(Length::Fill)
-            .padding(
-                self.edge_row_padding()
-                    .vertical(self.config.theme.spacing.item_gap),
-            )
-            .style(|theme, status| button::Style {
-                background: matches!(status, button::Status::Hovered | button::Status::Pressed)
-                    .then(|| Background::Color(primary_weak_color(theme))),
-                text_color: text_color(theme),
-                ..button::Style::default()
-            })
-            .on_press(PopupMessage::ReleaseFromPanel(panel_pin.clone()));
-        anchor_marker(release_button.into(), panel_pin)
-    }
-
-    fn forced_pin_row(&self, setting_path: &'static str) -> Element<'static, PopupMessage> {
-        let font = &self.config.theme.font;
-        container(
-            row([
-                IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
-                    .view(font.icon_size_px, text_color),
-                panel_text(font, format!("pinned by config: {setting_path}")).into(),
-            ])
-            .spacing(self.config.theme.spacing.item_gap)
-            .align_y(Vertical::Center),
-        )
-        .padding(
-            self.edge_row_padding()
-                .vertical(self.config.theme.spacing.item_gap),
-        )
-        .into()
+        }
     }
 }

@@ -10,7 +10,10 @@ use sottomano_menus::{
         menu_routing::PanelMenusMessage,
     },
 };
-use sottomano_surfaces::hover_cards::hover_card_body::Section;
+use sottomano_surfaces::hover_cards::{
+    CardHeader,
+    hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+};
 
 use crate::{desktop_panels::composed_menu_topics, desktop_shell::DesktopShell};
 
@@ -57,9 +60,12 @@ impl DesktopShell {
             }),
             GroupMenuTopic::Applications => menu_node.with_cascade_entries(move |direction| {
                 let app_card_view = |sections: Vec<Section>| {
-                    self.inspection_card(&sections)
-                        .view(config)
-                        .map(|card| card.map(GroupEvent::Popup))
+                    let hover_card = HoverCard::new(sections, Vec::new(), CardHeader::Unheaded)?;
+                    Some(
+                        self.inspection_card(&hover_card)
+                            .view(config)
+                            .map(GroupEvent::Popup),
+                    )
                 };
                 groups.app_launcher_menu.menu_entries(
                     icon_catalog,

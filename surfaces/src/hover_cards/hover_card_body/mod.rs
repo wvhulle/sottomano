@@ -13,7 +13,7 @@ use sottomano_toml_config::severity::Severity;
 
 use self::hover_card_source_delivery::{SectionSource, SourceDelivery};
 use crate::hover_cards::{
-    PopupMessage, PressAction,
+    PopupMessage,
     hover_card_content::HoverCardContent,
     keyed_record_table::{
         ColumnHeading, TableColumns, TableRecord, column_record_table, grouped_record_table,
@@ -170,17 +170,6 @@ impl Section {
     }
 
     #[must_use]
-    pub fn press_actions(mut actions: Vec<PressAction>) -> Option<Self> {
-        if actions.is_empty() {
-            return None;
-        }
-        actions.sort_by_key(|action| action.gesture);
-        Some(Self::new(
-            "Actions",
-            SectionWidget::drawn(move |card| card.press_actions_table(&actions)),
-        ))
-    }
-
     pub fn source_state<S: SnapshotSource>(
         delivery: SourceDelivery,
         detail: impl Into<String>,

@@ -1,8 +1,8 @@
-use sottomano_menus::group_indicators::group_indicator::{IndicatorRefresh, RowHoverCard};
+use sottomano_menus::group_indicators::group_indicator::IndicatorRefresh;
 use sottomano_surfaces::{
     hover_cards::{
         CardHeader, HoverTarget, MouseGesture, PressAction,
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        hover_card_body::hover_card_source_delivery::HoverCard,
     },
     menu_handles::node_key::NodeKey,
     window_list::{OutputWindows, WindowTarget},
@@ -15,7 +15,7 @@ use crate::{
 };
 
 impl DesktopShell {
-    fn indicator_hover_card(&self, target: &HoverTarget) -> Option<RowHoverCard> {
+    fn indicator_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
         all_panel_entries().find_map(|entry| match entry {
             PanelZoneEntry::Menu(topic) => {
                 self.topic_group_menu(topic).hover_card(target, self.clock)
@@ -39,10 +39,8 @@ impl DesktopShell {
 
     #[must_use]
     pub fn described_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
-        match self.indicator_hover_card(target) {
-            Some(indicator_card) => HoverCard::new(indicator_card.sections, indicator_card.header),
-            None => HoverCard::new(self.standalone_hover_card(target), CardHeader::Unheaded),
-        }
+        self.indicator_hover_card(target)
+            .or_else(|| self.standalone_hover_card(target))
     }
 
     fn window_press_actions(&self, window: u64) -> Vec<PressAction> {
@@ -58,16 +56,17 @@ impl DesktopShell {
         )
     }
 
-    fn standalone_hover_card(&self, target: &HoverTarget) -> Vec<Section> {
+    fn standalone_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
         let output_windows = &self.panel_contents.output_windows;
         match target {
-            HoverTarget::Window(WindowTarget::Inspect(window)) => output_windows
-                .window_list
-                .process_sections(&self.window_processes)
-                .into_iter()
-                .chain(Section::press_actions(self.window_press_actions(*window)))
-                .collect(),
-            HoverTarget::Window(WindowTarget::Usage(window)) => {
+            HoverTarget::Window(WindowTarget::Inspect(window)) => HoverCard::new(
+                output_windows
+                    .window_list
+                    .process_sections(&self.window_processes),
+                self.window_press_actions(*window),
+                CardHeader::Unheaded,
+            ),
+            HoverTarget::Window(WindowTarget::Usage(window)) => HoverCard::new(
                 OutputWindows::window_identity_hover_card(&self.compositor, *window, self.clock)
                     .into_iter()
                     .chain(
@@ -76,39 +75,45 @@ impl DesktopShell {
                             .agenda
                             .session_focus_group
                             .window_usage_hover_card(*window, &self.config, self.clock),
-                    )
-                    .chain(Section::press_actions(self.window_press_actions(*window)))
-                    .collect()
-            }
-            HoverTarget::Workspace(workspace) => workspace_hover_card::hover_card(
-                &self.window_snapshot,
-                &self.icon_catalog,
-                self.panel_contents
-                    .panel_menus
-                    .settings
-                    .compositor_styling_group
-                    .app_window_layout(),
-                *workspace,
+                    ),
+                self.window_press_actions(*window),
+                CardHeader::Unheaded,
             ),
-            HoverTarget::WorkspaceOrder => Section::press_actions(workspace_order_press_actions())
-                .into_iter()
-                .collect(),
-            HoverTarget::WorkspaceFolding => Section::press_actions(
+            HoverTarget::Workspace(workspace) => HoverCard::new(
+                workspace_hover_card::hover_card(
+                    &self.window_snapshot,
+                    &self.icon_catalog,
+                    self.panel_contents
+                        .panel_menus
+                        .settings
+                        .compositor_styling_group
+                        .app_window_layout(),
+                    *workspace,
+                ),
+                Vec::new(),
+                CardHeader::Unheaded,
+            ),
+            HoverTarget::WorkspaceOrder => HoverCard::new(
+                Vec::new(),
+                workspace_order_press_actions(),
+                CardHeader::Unheaded,
+            ),
+            HoverTarget::WorkspaceFolding => HoverCard::new(
+                Vec::new(),
                 self.workspace_switcher
                     .empty_workspace_folding
                     .press_actions(),
-            )
-            .into_iter()
-            .collect(),
-            HoverTarget::Node(NodeKey::Menu(topic)) => {
-                Section::press_actions(vec![PressAction::new(
+                CardHeader::Unheaded,
+            ),
+            HoverTarget::Node(NodeKey::Menu(topic)) => HoverCard::new(
+                Vec::new(),
+                vec![PressAction::new(
                     MouseGesture::LeftClick,
                     format!("open the {} menu", topic.title().to_lowercase()),
-                )])
-                .into_iter()
-                .collect()
-            }
-            HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => Vec::new(),
+                )],
+                CardHeader::Unheaded,
+            ),
+            HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => None,
         }
     }
 }

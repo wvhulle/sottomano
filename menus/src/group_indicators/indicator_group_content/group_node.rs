@@ -8,7 +8,10 @@ use corredo::{
 use iced::{Element, Subscription, widget::Row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{HoverTarget, IndicatorKey, PanelPinOrigin},
+    hover_cards::{
+        CardHeader, HoverTarget, IndicatorKey, PanelPinOrigin,
+        hover_card_body::hover_card_source_delivery::HoverCard,
+    },
     icon_catalog::window_icons::WindowAssets,
     indicator_group_identity::IndicatorGroupIdentity,
     shell_theme::{menu_row_metrics::menu_metrics, shell_layer_appearance::LayerAppearance},
@@ -18,7 +21,7 @@ use sottomano_toml_config::Config;
 use super::{GroupEvent, IndicatorGroupContent};
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, RowHoverCard},
+        group_indicator::GroupIndicator,
         panel_node::{
             NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode, card_node::card_view,
             row_node::RowNode,
@@ -110,7 +113,7 @@ impl<'model> GroupNode<'model> {
         self.group_menus.expansions.state_of(self.identity())
     }
 
-    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<RowHoverCard> {
+    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<HoverCard> {
         self.content
             .hover_card(target, self.expansion_state(), clock)
     }
@@ -249,12 +252,13 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
             ))
             .view(row_layout, menu_metrics(self.config)),
             NodePlacement::Card => {
-                let sections = self.content.headline_indicator.card_with_extra_actions(
+                let hover_card = self.content.headline_indicator.hover_card_with_gestures(
                     clock,
                     self.content.handle_actions(self.expansion_state()),
+                    CardHeader::Unheaded,
                 );
                 card_view(
-                    &sections,
+                    hover_card,
                     self.config,
                     self.assets,
                     self.card_appearance,

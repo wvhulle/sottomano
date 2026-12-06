@@ -44,9 +44,7 @@ use sottomano_menus::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
-    },
+    hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     shell_theme::shell_layer_appearance::LayerAppearance,
     window_list::WindowInspection,
@@ -295,15 +293,14 @@ impl ShowcasedGroup {
             group.hover_card(target, expansions.state_of(group.identity()), clock)
         });
         if let Some(indicator_card) = indicator_card {
-            return HoverCard::new(indicator_card.sections, indicator_card.header);
+            return Some(indicator_card);
         }
-        let standalone_sections = match self {
+        match self {
             ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session) => {
                 session.standalone_hover_card(target, config, clock)
             }
-            _ => Vec::new(),
-        };
-        HoverCard::new(standalone_sections, CardHeader::Unheaded)
+            _ => None,
+        }
     }
 
     pub fn compositor(&self) -> Option<&CompositorWindowState> {

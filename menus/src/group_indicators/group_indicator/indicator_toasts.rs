@@ -3,7 +3,9 @@ use std::rc::Rc;
 use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{PressAction, hover_card_body::Section},
+    hover_cards::{
+        CardHeader, PressAction, hover_card_body::hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::IndicatorGroupIdentity,
     notification_toasts::ongoing_toast::{OngoingToast, OngoingToastActionButton},
     shell_theme::status_look::StatusLook,
@@ -66,23 +68,18 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub(crate) fn card_with_extra_actions(
-        &self,
-        clock: Clock,
-        actions: Vec<PressAction>,
-    ) -> Vec<Section> {
-        (self.card)(clock)
-            .into_iter()
-            .chain(Section::press_actions(actions))
-            .collect()
+    pub fn hover_card(&self, clock: Clock, header: CardHeader) -> Option<HoverCard> {
+        self.hover_card_with_gestures(clock, self.press_actions(), header)
     }
 
     #[must_use]
-    pub fn card_with_actions(&self, clock: Clock) -> Vec<Section> {
-        (self.card)(clock)
-            .into_iter()
-            .chain(Section::press_actions(self.press_actions()))
-            .collect()
+    pub(crate) fn hover_card_with_gestures(
+        &self,
+        clock: Clock,
+        gestures: Vec<PressAction>,
+        header: CardHeader,
+    ) -> Option<HoverCard> {
+        HoverCard::new((self.card)(clock), gestures, header)
     }
 
     pub(crate) fn toast_requests(

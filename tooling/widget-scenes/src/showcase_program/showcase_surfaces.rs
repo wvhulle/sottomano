@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
     desktop_panels::panel_frame::{inward_outlined_sides, panel_frame},
     hover_cards::{
-        HoverTarget, PopupKind,
+        CardHeader, HoverTarget, PopupKind,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},
         hover_card_surfaces::{CascadingMenu, HoverCardSurfaceStyle},
     },
@@ -91,9 +91,12 @@ impl ShowcaseState {
         );
         let surfaces = if let ShowcasedGroup::AppLauncher(launcher) = &self.group {
             let app_card_view = |sections: Vec<Section>| {
-                self.inspection_card(&sections)
-                    .view(&self.config)
-                    .map(|card| card.map(GroupEvent::Popup))
+                let hover_card = HoverCard::new(sections, Vec::new(), CardHeader::Unheaded)?;
+                Some(
+                    self.inspection_card(&hover_card)
+                        .view(&self.config)
+                        .map(GroupEvent::Popup),
+                )
             };
             configured_nested_menu(
                 launcher.group.menu_entries(
@@ -136,12 +139,9 @@ impl ShowcaseState {
         })
     }
 
-    fn inspection_card<'sections>(
-        &self,
-        sections: &'sections [Section],
-    ) -> InspectionCard<'sections, '_> {
+    fn inspection_card<'card>(&self, hover_card: &'card HoverCard) -> InspectionCard<'card, '_> {
         InspectionCard {
-            sections,
+            hover_card,
             card_appearance: self.appearance.tooltips,
             assets: self.window_assets(),
             clock: self.clock,

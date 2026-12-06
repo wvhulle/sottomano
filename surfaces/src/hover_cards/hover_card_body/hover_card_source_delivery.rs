@@ -3,7 +3,10 @@ use std::time::{Duration, Instant};
 use sottomano_system_readings::delivery_cadence_drivers::DeliveryCadence;
 
 use super::Section;
-use crate::{background_runtime::clock::Clock, hover_cards::CardHeader};
+use crate::{
+    background_runtime::clock::Clock,
+    hover_cards::{CardHeader, PressAction},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeliveryStamp {
@@ -71,20 +74,27 @@ pub enum SectionSource {
 #[derive(Debug, Clone)]
 pub struct HoverCard {
     pub sections: Vec<Section>,
+    pub gestures: Vec<PressAction>,
     pub header: CardHeader,
 }
 
 impl HoverCard {
-    pub fn new(sections: impl IntoIterator<Item = Section>, header: CardHeader) -> Option<Self> {
+    pub fn new(
+        sections: impl IntoIterator<Item = Section>,
+        mut gestures: Vec<PressAction>,
+        header: CardHeader,
+    ) -> Option<Self> {
         let shown_sections: Vec<Section> = sections
             .into_iter()
             .filter(|section| !section.widget.is_empty())
             .collect();
-        if shown_sections.is_empty() {
+        if shown_sections.is_empty() && gestures.is_empty() {
             return None;
         }
+        gestures.sort_by_key(|gesture| gesture.gesture);
         Some(Self {
             sections: shown_sections,
+            gestures,
             header,
         })
     }

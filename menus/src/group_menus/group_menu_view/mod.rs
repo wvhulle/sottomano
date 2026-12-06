@@ -15,10 +15,8 @@ use sottomano_surfaces::{
     desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
-        CardHeader, HoverTarget, IndicatorKey, PopupMessage,
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
-        hover_card_content::HoverCardContent,
-        hoverable,
+        HoverTarget, PopupMessage, hover_card_body::hover_card_source_delivery::HoverCard,
+        hover_card_content::HoverCardContent, hoverable,
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     shell_theme::{
@@ -32,7 +30,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, RowHoverCard},
+        group_indicator::GroupIndicator,
         indicator_group_content::{GroupEvent, GroupNode, IndicatorGroupContent},
         indicator_group_interaction::IndicatorGroupInteraction,
         panel_node::{NodeAlerts, NodeKey, NodePlacement, PanelNode, row_node::RowNode},
@@ -79,8 +77,8 @@ pub enum MenuHandleBadge {
     ImageBadged(IconHandle),
 }
 
-pub struct InspectionCard<'sections, 'assets> {
-    pub sections: &'sections [Section],
+pub struct InspectionCard<'card, 'assets> {
+    pub hover_card: &'card HoverCard,
     pub card_appearance: LayerAppearance,
     pub assets: WindowAssets<'assets>,
     pub clock: Clock,
@@ -88,16 +86,9 @@ pub struct InspectionCard<'sections, 'assets> {
 
 impl InspectionCard<'_, '_> {
     #[must_use]
-    pub fn view(&self, config: &Config) -> Option<Element<'static, PopupMessage>> {
-        let hover_card = self.described_hover_card()?;
-        Some(
-            HoverCardContent::new(&hover_card, config, self.assets, self.clock)
-                .view(self.card_appearance.frame),
-        )
-    }
-
-    fn described_hover_card(&self) -> Option<HoverCard> {
-        HoverCard::new(self.sections.to_vec(), CardHeader::Unheaded)
+    pub fn view(&self, config: &Config) -> Element<'static, PopupMessage> {
+        HoverCardContent::new(self.hover_card, config, self.assets, self.clock)
+            .view(self.card_appearance.frame)
     }
 }
 
@@ -232,21 +223,10 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     #[must_use]
-    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<RowHoverCard> {
+    pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<HoverCard> {
         self.children()
             .iter()
             .find_map(|group| group.hover_card(target, clock))
-    }
-
-    #[must_use]
-    pub fn inspected_card_sections(
-        &self,
-        indicator_key: &IndicatorKey,
-        clock: Clock,
-    ) -> Vec<Section> {
-        self.hovered_row(&HoverTarget::Node(NodeKey::Row(indicator_key.clone())))
-            .map(|row| row.indicator().card_with_actions(clock))
-            .unwrap_or_default()
     }
 
     #[must_use]

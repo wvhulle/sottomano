@@ -16,7 +16,8 @@ use sottomano_menus::{
 };
 use sottomano_surfaces::{
     hover_cards::{
-        HoverTarget, PopupKind, hover_card_body::Section, hover_card_surfaces::CascadingMenu,
+        HoverTarget, PopupKind, hover_card_body::hover_card_source_delivery::HoverCard,
+        hover_card_surfaces::CascadingMenu,
     },
     icon_catalog::window_icons::WindowAssets,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
@@ -163,12 +164,12 @@ impl DesktopShell {
         }
     }
 
-    pub(crate) fn inspection_card<'sections>(
+    pub(crate) fn inspection_card<'card>(
         &self,
-        sections: &'sections [Section],
-    ) -> InspectionCard<'sections, '_> {
+        hover_card: &'card HoverCard,
+    ) -> InspectionCard<'card, '_> {
         InspectionCard {
-            sections,
+            hover_card,
             card_appearance: self.menu_appearance().side_cards,
             assets: self.window_assets(),
             clock: self.clock,

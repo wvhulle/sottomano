@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{HoverTarget, IndicatorKey},
+    hover_cards::{CardHeader, HoverTarget, IndicatorKey},
     icon_catalog::window_icons::WindowAssets,
     indicator_group_identity::IndicatorGroupIdentity,
     shell_theme::{menu_row_metrics::menu_metrics, shell_layer_appearance::LayerAppearance},
@@ -228,7 +228,7 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
             }
             NodePlacement::InMenu(row_layout) => self.menu_row(row_layout, clock),
             NodePlacement::Card => card_view(
-                &self.indicator.card_with_actions(clock),
+                self.indicator.hover_card(clock, CardHeader::Unheaded),
                 self.config,
                 self.assets,
                 self.card_appearance,

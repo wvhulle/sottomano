@@ -12,7 +12,9 @@ use sottomano_surfaces::{
         panel_slot_drag::PanelSlotContext,
         pointer_drag::{DragActivity, DragView},
     },
-    hover_cards::{HoverTarget, hover_card_body::Section},
+    hover_cards::{
+        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
+    },
     icon_catalog::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
@@ -130,32 +132,35 @@ impl ShowcasedDesktopSession {
         target: &HoverTarget,
         config: &Config,
         clock: Clock,
-    ) -> Vec<Section> {
+    ) -> Option<HoverCard> {
         let window_press_actions = |window: u64| {
             self.output_windows
                 .window_press_actions(&self.snapshot, None, window, config)
         };
         match target {
-            HoverTarget::Window(WindowTarget::Usage(window)) => {
-                OutputWindows::window_identity_hover_card(&self.compositor, *window, clock)
-                    .into_iter()
-                    .chain(Section::press_actions(window_press_actions(*window)))
-                    .collect()
-            }
-            HoverTarget::Window(WindowTarget::Inspect(window)) => self
-                .output_windows
-                .window_list
-                .process_sections(&WindowProcesses::default())
-                .into_iter()
-                .chain(Section::press_actions(window_press_actions(*window)))
-                .collect(),
-            HoverTarget::Workspace(workspace) => workspace_hover_card::hover_card(
-                &self.snapshot,
-                &self.icon_catalog,
-                AppWindowLayout::default(),
-                *workspace,
+            HoverTarget::Window(WindowTarget::Usage(window)) => HoverCard::new(
+                OutputWindows::window_identity_hover_card(&self.compositor, *window, clock),
+                window_press_actions(*window),
+                CardHeader::Unheaded,
             ),
-            _ => Vec::new(),
+            HoverTarget::Window(WindowTarget::Inspect(window)) => HoverCard::new(
+                self.output_windows
+                    .window_list
+                    .process_sections(&WindowProcesses::default()),
+                window_press_actions(*window),
+                CardHeader::Unheaded,
+            ),
+            HoverTarget::Workspace(workspace) => HoverCard::new(
+                workspace_hover_card::hover_card(
+                    &self.snapshot,
+                    &self.icon_catalog,
+                    AppWindowLayout::default(),
+                    *workspace,
+                ),
+                Vec::new(),
+                CardHeader::Unheaded,
+            ),
+            _ => None,
         }
     }
 }

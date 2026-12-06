@@ -9,7 +9,7 @@ use iced::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::{CardHeader, PressAction, hover_card_body::Section},
+    hover_cards::{PressAction, hover_card_body::Section},
     notification_toasts::ongoing_toast::{ChangeNotice, IndicatorAlerts, StateToast},
     shell_theme::status_look::{Activity, StatusLook},
 };
@@ -71,11 +71,6 @@ enum IndicatorPowerControl {
 pub enum IndicatorRefresh {
     Unrefreshable,
     Refreshes(IndicatorGroupInteraction),
-}
-
-pub struct RowHoverCard {
-    pub sections: Vec<Section>,
-    pub header: CardHeader,
 }
 
 enum RowValueControl<'view> {

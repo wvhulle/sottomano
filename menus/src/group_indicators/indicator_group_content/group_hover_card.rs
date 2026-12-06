@@ -3,11 +3,14 @@ use std::iter::once;
 use corredo::transitions::ExpansionState;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{CardHeader, HoverTarget, MouseGesture, PressAction},
+    hover_cards::{
+        CardHeader, HoverTarget, MouseGesture, PressAction,
+        hover_card_body::hover_card_source_delivery::HoverCard,
+    },
 };
 
 use super::{HandleScrollForwarding, IndicatorGroupContent};
-use crate::group_indicators::group_indicator::{GroupIndicator, RowHoverCard};
+use crate::group_indicators::group_indicator::GroupIndicator;
 
 impl<'view> IndicatorGroupContent<'view> {
     pub fn with_hovered_indicator<Read>(
@@ -39,16 +42,7 @@ impl<'view> IndicatorGroupContent<'view> {
         target: &HoverTarget,
         expansion_state: ExpansionState,
         clock: Clock,
-    ) -> Option<RowHoverCard> {
-        let sections = match target.headline_group() {
-            Some(group_identity) if *group_identity == self.group_identity => self
-                .headline_indicator
-                .card_with_extra_actions(clock, self.handle_actions(expansion_state)),
-            Some(_) => return None,
-            None => {
-                self.with_hovered_indicator(target, |indicator| indicator.card_with_actions(clock))?
-            }
-        };
+    ) -> Option<HoverCard> {
         let header = match target {
             HoverTarget::PinnedOnPanel(panel_pin) => CardHeader::Pinned {
                 group_title: self.group_title.clone(),
@@ -60,7 +54,14 @@ impl<'view> IndicatorGroupContent<'view> {
             | HoverTarget::WorkspaceOrder
             | HoverTarget::WorkspaceFolding => CardHeader::Unheaded,
         };
-        Some(RowHoverCard { sections, header })
+        match target.headline_group() {
+            Some(group_identity) if *group_identity == self.group_identity => self
+                .headline_indicator
+                .hover_card_with_gestures(clock, self.handle_actions(expansion_state), header),
+            Some(_) => None,
+            None => self
+                .with_hovered_indicator(target, |indicator| indicator.hover_card(clock, header))?,
+        }
     }
 
     pub(crate) fn handle_actions(&self, expansion_state: ExpansionState) -> Vec<PressAction> {
