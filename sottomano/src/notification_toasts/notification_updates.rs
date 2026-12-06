@@ -3,8 +3,7 @@ use std::collections::HashMap;
 use iced::{Task, window::Id};
 use sottomano_menus::{
     group_indicators::{
-        group_notices::ShellNotice,
-        indicator_group_interaction::IndicatorGroupInteraction,
+        group_notices::ShellNotice, indicator_group_interaction::IndicatorGroupInteraction,
         panel_node::NodeAlerts,
     },
     group_menus::group_menu_state::GroupMenuMessage,
@@ -60,7 +59,11 @@ impl DesktopShell {
 
     pub(crate) fn show_shell_notices(&mut self, notices: Vec<ShellNotice>) -> Task<Message> {
         let watched_families = match self.open_group_menu() {
-            Some(topic) => self.topic_group_menu(topic).open_group_menu(self.clock).families,
+            Some(topic) => {
+                self.topic_group_menu(topic)
+                    .open_group_menu(self.clock)
+                    .families
+            }
             None => Vec::new(),
         };
         let unwatched_notices = notices

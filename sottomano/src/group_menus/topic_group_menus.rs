@@ -97,6 +97,23 @@ impl DesktopShell {
     fn topic_group_nodes(&self, topic: GroupMenuTopic, clock: Clock) -> Vec<BoxedNode<'_>> {
         let config = &self.config;
         let group_menus = &self.panel_contents.group_menus;
+        let menus = &self.panel_contents.panel_menus;
+        match topic {
+            GroupMenuTopic::Hardware => return menus.hardware.group_nodes(config, group_menus),
+            GroupMenuTopic::Applications
+            | GroupMenuTopic::WindowMenuBar
+            | GroupMenuTopic::SessionPower
+            | GroupMenuTopic::Storage
+            | GroupMenuTopic::Network
+            | GroupMenuTopic::Agenda
+            | GroupMenuTopic::Media
+            | GroupMenuTopic::Gaming
+            | GroupMenuTopic::Display
+            | GroupMenuTopic::Virtualization
+            | GroupMenuTopic::Services
+            | GroupMenuTopic::Session
+            | GroupMenuTopic::Settings => {}
+        }
         self.topic_group_contents(topic, clock)
             .into_iter()
             .map(|content| Box::new(GroupNode::new(content, config, group_menus)) as BoxedNode<'_>)
@@ -115,8 +132,8 @@ impl DesktopShell {
         match topic {
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => Vec::new(),
-            GroupMenuTopic::Hardware => menus.hardware.group_contents(config, clock),
+            | GroupMenuTopic::SessionPower
+            | GroupMenuTopic::Hardware => Vec::new(),
             GroupMenuTopic::Storage => menus.storage.group_contents(config),
             GroupMenuTopic::Network => menus
                 .network
@@ -137,11 +154,7 @@ impl DesktopShell {
                     .gaming
                     .group_contents(config, &self.icon_catalog, clock)
             }
-            GroupMenuTopic::Display => {
-                menus
-                    .display
-                    .group_contents(config, &self.outputs, clock)
-            }
+            GroupMenuTopic::Display => menus.display.group_contents(config, &self.outputs, clock),
             GroupMenuTopic::Virtualization => menus.virtualization.group_contents(config),
             GroupMenuTopic::Services => menus.services.group_contents(config, clock),
             GroupMenuTopic::Session => menus.session.group_contents(

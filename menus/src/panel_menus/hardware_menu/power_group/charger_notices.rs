@@ -2,9 +2,7 @@ use sottomano_surfaces::indicator_group_identity::{IndicatorGroupFamily, Indicat
 use sottomano_system_readings::desktop_notifications::spec_categories::NotificationCategory;
 use sottomano_toml_config::event_sounds::PowerSounds;
 
-use super::{
-    battery_charge_indicator::BATTERY_CHARGE_GLYPH, charger_connection::ChargerConnection,
-};
+use super::{battery_charge_row::BATTERY_CHARGE_GLYPH, charger_connection::ChargerConnection};
 use crate::group_indicators::{
     group_notices::ShellNotice, indicator_group_interaction::IndicatorGroupInteraction,
 };

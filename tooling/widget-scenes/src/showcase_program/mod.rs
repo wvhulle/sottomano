@@ -19,6 +19,7 @@ use iced_controller_diagram::ControllerArtwork;
 use iced_exwlshell::SurfaceRegionsCollector;
 use iced_test::program::{Preset, Program};
 use sottomano_menus::{
+    group_indicators::panel_node::NodeKey,
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, GroupMenuState},
     panel_menus::{
         agenda_menu::notification_group::alert_sound_indicator::AlertSound,
@@ -187,15 +188,18 @@ impl ShowcaseState {
             });
         }
         if scene.shown == GroupShown::OnPanel {
-            group
-                .group_contents(config, clock)
+            let shown_groups: Vec<NodeKey> = group
+                .group_nodes(config, &group_menus, clock)
                 .iter()
-                .map(|content| content.identity().clone())
-                .for_each(|group_identity| {
+                .map(|group_node| group_node.key())
+                .collect();
+            shown_groups.into_iter().for_each(|group_key| {
+                if let NodeKey::Group(group_identity) = group_key {
                     let _unsaved_pin = group_menus.update(GroupMenuMessage::TogglePin {
                         entry: GroupMenuPin::Group(group_identity),
                     });
-                });
+                }
+            });
         }
         let state = ShowcaseState {
             scene,

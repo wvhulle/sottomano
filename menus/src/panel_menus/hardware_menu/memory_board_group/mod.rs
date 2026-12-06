@@ -1,10 +1,33 @@
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_system_readings::SnapshotSource;
+
+use self::{
+    memory_growth_row::MemoryGrowthRow, memory_slot_row::MemorySlotRow,
+    memory_usage_row::MemoryUsageRow, module_temperature_row::ModuleTemperatureRow,
+    stall_pressure_row::StallPressureRow, swap_activity_row::SwapActivityRow,
+};
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
 mod memory_board_rows;
-mod memory_growth_indicator;
-mod memory_slot_indicator;
-mod memory_usage_indicator;
-mod module_temperature_indicator;
-mod stall_pressure_indicator;
-mod swap_activity_indicator;
+mod memory_growth_row;
+mod memory_slot_row;
+mod memory_usage_row;
+mod module_temperature_row;
+mod stall_pressure_row;
+mod swap_activity_row;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::background_runtime::{
@@ -158,5 +181,133 @@ impl MemoryBoardGroup {
             MemoryBoardSource::ModuleTemperatures => first_delivery::<MemoryModuleTemperatures>(())
                 .map(MemoryBoardMessage::ModuleTemperatures),
         }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct MemoryBoardGroupNode<'model> {
+    pub memory_board: &'model MemoryBoardGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> MemoryBoardGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::MemoryBoard)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::MemoryBoard.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::MemoryBoard,
+            self.memory_board
+                .memory_usage_headline(self.config.calendar.locale),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for MemoryBoardGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let memory_board = self.memory_board;
+        let locale = self.config.calendar.locale;
+        let headline_card_sources: Vec<BoxedNode<'model>> =
+            match self.node_states.hovered_headline(&self.identity()) {
+                NodeOpening::Opened => vec![Box::new(SourceNode {
+                    key: NodeKey::Source {
+                        owner: Box::new(self.key()),
+                        source: MemoryProcesses::NAME,
+                    },
+                    liveness: Liveness::Pinned,
+                    subscribe: move || memory_processes_card_sources(group.config),
+                }) as BoxedNode<'model>],
+                NodeOpening::Closed => Vec::new(),
+            };
+        memory_board
+            .memory_usage_rows(locale)
+            .into_iter()
+            .map(|indicator| Box::new(MemoryUsageRow { group, indicator }) as BoxedNode<'model>)
+            .chain(
+                memory_board
+                    .memory_growth_rows(locale)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(MemoryGrowthRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                memory_board
+                    .stall_pressure_rows(locale)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(StallPressureRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                memory_board
+                    .swap_activity_rows(locale)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(SwapActivityRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                memory_board
+                    .memory_slot_rows(locale)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(MemorySlotRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                memory_board
+                    .module_temperature_rows()
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(ModuleTemperatureRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

@@ -3,7 +3,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::Section,
-    indicator_group_identity::IndicatorGroupTitle,
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{GpuRuntimePower, PciBusId};
 
@@ -11,15 +10,12 @@ use super::{
     GpuGroup, GpuInteraction,
     gpu_device_access::{GpuDevice, GpuDeviceAccess},
     gpu_group_identity,
-    gpu_load_indicator::{GPU_LOAD_GLYPH, gpu_load_indicator},
+    gpu_load_row::{GPU_LOAD_GLYPH, gpu_load_indicator},
 };
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-    panel_node::NodeAlerts,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, panel_node::NodeAlerts};
 
 impl GpuGroup {
-    fn device_headline<'view>(
+    pub(super) fn device_headline<'view>(
         &'view self,
         bus: &'view PciBusId,
         device: &'view GpuDevice,
@@ -68,36 +64,5 @@ impl GpuGroup {
                 )
             })
             .collect()
-    }
-
-    pub fn group_contents(&self) -> impl Iterator<Item = IndicatorGroupContent<'_>> {
-        self.devices
-            .iter()
-            .zip(IndicatorGroupTitle::numbered_namesakes(
-                self.devices
-                    .values()
-                    .map(|device| device.model.names.preferred_name().to_owned()),
-            ))
-            .filter(|((_, device), _)| device.runtime_power == GpuRuntimePower::Awake)
-            .map(move |((bus, device), group_title)| {
-                let headline_indicator = self.device_headline(bus, device);
-                IndicatorGroupContent::expandable_instance(
-                    gpu_group_identity(bus),
-                    group_title,
-                    headline_indicator,
-                    move || {
-                        [
-                            self.gpu_load_rows(bus, device),
-                            self.gpu_clock_rows(bus, device),
-                            self.gpu_memory_rows(bus, device),
-                            Self::gpu_temperature_rows(bus, device),
-                            Self::gpu_power_rows(bus, device),
-                        ]
-                        .into_iter()
-                        .flatten()
-                        .collect()
-                    },
-                )
-            })
     }
 }

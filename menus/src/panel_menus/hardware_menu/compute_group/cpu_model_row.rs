@@ -1,18 +1,25 @@
+use iced::Element;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{hover_card_body::Section, vendor_logo::VendorLogo},
+    hover_cards::{
+        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        vendor_logo::VendorLogo,
+    },
 };
 use sottomano_system_readings::host_machine_identity::udev_hardware_identity::{
     CpuModel, HardwareText,
 };
 
-use super::ComputeGroup;
+use super::{ComputeGroup, ComputeGroupNode};
 use crate::group_indicators::{
-    group_indicator::{GroupIndicator, PanelVisibility},
+    group_indicator::{GroupIndicator, IndicatorRefresh, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+    indicator_group_content::GroupEvent,
+    panel_node::{Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
 };
 
 pub(super) fn cpu_model_panel_visibility(model: &CpuModel) -> PanelVisibility {
@@ -68,5 +75,55 @@ impl ComputeGroup {
         }
         self.host_hardware
             .hover_card_with(cpu_model_hover_card(model))
+    }
+}
+
+pub struct CpuModelRow<'model> {
+    pub group: ComputeGroupNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for CpuModelRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

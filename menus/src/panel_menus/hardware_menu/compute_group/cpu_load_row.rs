@@ -1,10 +1,13 @@
 use std::num::NonZeroUsize;
 
+use iced::Element;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
             Section, SectionTitle, dictionary_table, hover_card_figure_payloads::ThreadCell,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -22,13 +25,17 @@ use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{
-    ComputeGroup, ComputeInteraction, ComputeSource,
+    ComputeGroup, ComputeGroupNode, ComputeInteraction, ComputeSource,
     chiplet_live_state::ChipletLiveState,
     core_grid_sections::{CoreGridSection, PerCoreSample},
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
+    group_indicator::{GroupIndicator, IndicatorRefresh},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+    indicator_group_content::GroupEvent,
+    panel_node::{
+        BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode, source_node::SourceNode,
+    },
 };
 
 pub(super) const CPU_LOAD_GLYPH: Phosphor = Phosphor::Cpu(Weight::Regular);
@@ -184,9 +191,6 @@ impl ComputeGroup {
     ) -> GroupIndicator<'view> {
         load_indicator
             .with_hover_card(Box::new(move |_| self.cpu_load_card()))
-            .with_section_source::<CpuCoreLoads>(super::cpu_load_card_sources)
-            .with_section_source::<CpuBusyProcesses>(super::cpu_load_card_sources)
-            .with_section_source::<L3CacheTraffic>(super::cpu_load_card_sources)
             .refreshed_by(ComputeInteraction::Refresh(ComputeSource::CpuLoad))
     }
 
@@ -202,5 +206,85 @@ impl ComputeGroup {
                 .sections_described_by(|loads| live.core_load_sections(loads)),
         );
         sections
+    }
+}
+
+pub struct CpuLoadRow<'model> {
+    pub group: ComputeGroupNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for CpuLoadRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = self.group;
+        vec![
+            Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: CpuCoreLoads::NAME,
+                },
+                liveness: Liveness::Closed,
+                subscribe: || super::cpu_load_card_sources(group.config),
+            }) as BoxedNode<'model>,
+            Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: CpuBusyProcesses::NAME,
+                },
+                liveness: Liveness::Closed,
+                subscribe: || super::cpu_load_card_sources(group.config),
+            }) as BoxedNode<'model>,
+            Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: L3CacheTraffic::NAME,
+                },
+                liveness: Liveness::Closed,
+                subscribe: || super::cpu_load_card_sources(group.config),
+            }) as BoxedNode<'model>,
+        ]
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

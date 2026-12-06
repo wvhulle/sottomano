@@ -15,7 +15,7 @@ use sottomano_system_readings::cpu_memory_compute::{
 use sottomano_toml_config::severity::Severity;
 use uom::si::f64::{Frequency, Ratio};
 
-use super::cpu_clock_limits_indicator::{cause_level, causes_text};
+use super::cpu_clock_limits_row::{cause_level, causes_text};
 use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 enum CoreBusyShare {

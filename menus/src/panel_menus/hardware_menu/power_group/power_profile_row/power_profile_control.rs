@@ -35,8 +35,8 @@ use crate::{
     },
     panel_menus::hardware_menu::power_group::{
         estimate_columns::{ESTIMATE_HEADINGS, Forecast, Unforecastable},
-        power_draw_indicator::LaptopDrawEstimate,
-        power_profile_indicator::profile_status_sections::profile_status_sections,
+        power_draw_row::LaptopDrawEstimate,
+        power_profile_row::profile_status_sections::profile_status_sections,
         sample_spacing::SampleSpacing,
     },
 };

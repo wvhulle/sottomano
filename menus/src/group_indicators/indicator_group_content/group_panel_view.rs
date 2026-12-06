@@ -218,9 +218,10 @@ impl<'view> IndicatorGroupHeader<'view> {
                     revealed_content(
                         config,
                         reveal,
-                        Row::with_children(row_nodes(children()).map(|row| {
-                            row.view(NodePlacement::OnPanel(panel_position), clock)
-                        }))
+                        Row::with_children(
+                            row_nodes(children())
+                                .map(|row| row.view(NodePlacement::OnPanel(panel_position), clock)),
+                        )
                         .spacing(config.theme.spacing.item_gap)
                         .align_y(Alignment::Center)
                         .into(),

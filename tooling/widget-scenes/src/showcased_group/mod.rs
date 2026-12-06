@@ -4,10 +4,7 @@ use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::Element;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
-    group_indicators::{
-        indicator_group_content::{GroupNode, IndicatorGroupContent},
-        panel_node::{BoxedNode, NodePlacement},
-    },
+    group_indicators::panel_node::{BoxedNode, NodePlacement},
     group_menus::{group_menu_state::GroupMenuState, group_menu_view::MenuHandleBadge},
     panel_menus::{
         agenda_menu::{
@@ -47,10 +44,11 @@ use sottomano_menus::{
         window_menu_bar::WindowMenuBar,
     },
 };
-use sottomano_surfaces::hover_cards::CardHeader;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard},
+    hover_cards::{
+        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
+    },
     icon_catalog::drawable_icon_catalog::IconCatalog,
     shell_theme::shell_layer_appearance::LayerAppearance,
     window_list::WindowInspection,
@@ -75,6 +73,7 @@ use crate::{
 };
 
 mod group_indicator_contents;
+use self::group_indicator_contents::legacy_group_node;
 mod group_interactions;
 mod group_message_updates;
 pub mod showcased_desktop_session;
@@ -223,33 +222,23 @@ impl ShowcasedGroup {
     pub fn group_nodes<'view>(
         &'view self,
         config: &'view Config,
-        group_menus: &'view GroupMenuState,
+        node_states: &'view GroupMenuState,
         clock: Clock,
     ) -> Vec<BoxedNode<'view>> {
-        self.group_contents(config, clock)
-            .into_iter()
-            .map(|content| {
-                Box::new(GroupNode::new(content, config, group_menus)) as BoxedNode<'view>
-            })
-            .collect()
-    }
-
-    pub fn group_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
         match self {
             ShowcasedGroup::AppLauncher(_) | ShowcasedGroup::WindowMenuBar(_) => Vec::new(),
             ShowcasedGroup::MenuMembers(groups) => groups
                 .iter()
-                .flat_map(|member| member.group_contents(config, clock))
+                .flat_map(|member| member.group_nodes(config, node_states, clock))
                 .collect(),
-            ShowcasedGroup::ShellSettings(settings) => settings.group_contents(config),
-            interactive_group => interactive_group
-                .interactive_group_contents(config, clock)
+            ShowcasedGroup::ShellSettings(settings) => settings
+                .group_contents(config)
                 .into_iter()
+                .map(|content| legacy_group_node(content, config, node_states))
                 .collect(),
+            interactive_group => {
+                interactive_group.interactive_group_contents(config, node_states, clock)
+            }
         }
     }
 

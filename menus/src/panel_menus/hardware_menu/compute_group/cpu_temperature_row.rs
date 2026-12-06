@@ -1,6 +1,7 @@
 use std::{iter::once, time::Duration};
 
 use chrono::{DateTime, Locale, Utc};
+use iced::Element;
 use maud::Markup;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -8,7 +9,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Section, SectionTitle, dictionary_table, headed_table,
-            hover_card_figure_payloads::ThreadCell,
+            hover_card_figure_payloads::ThreadCell, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -39,14 +40,18 @@ use uom::si::{
 };
 
 use super::{
-    ComputeGroup, ComputeInteraction, ComputeSource,
+    ComputeGroup, ComputeGroupNode, ComputeInteraction, ComputeSource,
     chiplet_live_state::ChipletLiveState,
     core_grid_sections::{CoreGridSection, PerCoreSample, cpu_ranges},
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
+    group_indicator::{GroupIndicator, IndicatorRefresh},
     indicator_alert::IndicatorAlert,
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+    indicator_group_content::GroupEvent,
+    panel_node::{
+        BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode, source_node::SourceNode,
+    },
 };
 
 const CPU_TEMPERATURE_GLYPH: Phosphor = Phosphor::ThermometerSimple(Weight::Regular);
@@ -312,7 +317,6 @@ impl ComputeGroup {
     ) -> GroupIndicator<'view> {
         temperature_row
             .with_hover_card(Box::new(move |_| self.cpu_temperature_card()))
-            .with_section_source::<CpuCoreTemperatures>(super::core_temperatures_card_sources)
             .refreshed_by(ComputeInteraction::Refresh(ComputeSource::CpuTemperature))
     }
 
@@ -329,5 +333,67 @@ impl ComputeGroup {
                 .sections_described_by(|temperatures| live.core_temperature_sections(temperatures)),
         );
         sections
+    }
+}
+
+pub struct CpuTemperatureRow<'model> {
+    pub group: ComputeGroupNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for CpuTemperatureRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = self.group;
+        vec![Box::new(SourceNode {
+            key: NodeKey::Source {
+                owner: Box::new(self.key()),
+                source: CpuCoreTemperatures::NAME,
+            },
+            liveness: Liveness::Closed,
+            subscribe: || super::core_temperatures_card_sources(group.config),
+        }) as BoxedNode<'model>]
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

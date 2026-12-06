@@ -76,8 +76,9 @@ impl<'model> TopicMenuNode<'model> {
                     .into_iter()
                     .filter_map(|row| match row.key() {
                         NodeKey::Row(indicator_key) => {
-                            let row_opening =
-                                self.group_menus.opening(&NodeKey::Row(indicator_key.clone()));
+                            let row_opening = self
+                                .group_menus
+                                .opening(&NodeKey::Row(indicator_key.clone()));
                             let beside_card = match row_opening {
                                 NodeOpening::Opened => row.hover_card(clock).map(|hover_card| {
                                     InspectionCard {

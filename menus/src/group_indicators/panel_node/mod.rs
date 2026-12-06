@@ -70,7 +70,7 @@ pub trait PanelNode<'model> {
         None
     }
 
-    fn refresh(&self) -> IndicatorRefresh {
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
         IndicatorRefresh::Unrefreshable
     }
 

@@ -1,10 +1,29 @@
-mod gpu_clock_indicator;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::IndicatorGroupTitle,
+};
+use sottomano_toml_config::Config;
+
+use self::{
+    gpu_clock_row::GpuClockRow, gpu_load_row::GpuLoadRow, gpu_memory_row::GpuMemoryRow,
+    gpu_power_row::GpuPowerRow, gpu_temperature_row::GpuTemperatureRow,
+};
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
+mod gpu_clock_row;
 mod gpu_device_access;
 mod gpu_device_rows;
-mod gpu_load_indicator;
-mod gpu_memory_indicator;
-mod gpu_power_indicator;
-mod gpu_temperature_indicator;
+mod gpu_load_row;
+mod gpu_memory_row;
+mod gpu_power_row;
+mod gpu_temperature_row;
 
 use std::collections::BTreeMap;
 
@@ -161,5 +180,142 @@ impl GpuGroup {
         };
         first_delivery::<GpuSnapshot>(handle)
             .map(move |sample| GpuMessage::Snapshot(bus.clone(), sample))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct GpuDeviceNode<'model> {
+    pub gpu: &'model GpuGroup,
+    pub bus: &'model PciBusId,
+    pub device: &'model GpuDevice,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> GpuDeviceNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        gpu_group_identity(self.bus)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        self.gpu
+            .devices
+            .keys()
+            .zip(IndicatorGroupTitle::numbered_namesakes(
+                self.gpu
+                    .devices
+                    .values()
+                    .map(|device| device.model.names.preferred_name().to_owned()),
+            ))
+            .find(|(bus, _)| *bus == self.bus)
+            .map(|(_, group_title)| group_title)
+            .expect("a listed GPU is one of the group's devices")
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::instance(
+            self.identity(),
+            self.title(),
+            self.gpu.device_headline(self.bus, self.device),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for GpuDeviceNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let gpu = self.gpu;
+        let bus = self.bus;
+        let device = self.device;
+        gpu.gpu_load_rows(bus, device)
+            .into_iter()
+            .map(|indicator| Box::new(GpuLoadRow { group, indicator }) as BoxedNode<'model>)
+            .chain(
+                gpu.gpu_clock_rows(bus, device)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(GpuClockRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                gpu.gpu_memory_rows(bus, device)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(GpuMemoryRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                GpuGroup::gpu_temperature_rows(bus, device)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(GpuTemperatureRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                GpuGroup::gpu_power_rows(bus, device)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(GpuPowerRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
+}
+
+impl GpuGroup {
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
+    ) -> impl Iterator<Item = BoxedNode<'model>> {
+        self.devices
+            .iter()
+            .filter(|(_, device)| device.runtime_power == GpuRuntimePower::Awake)
+            .map(move |(bus, device)| {
+                Box::new(GpuDeviceNode {
+                    gpu: self,
+                    bus,
+                    device,
+                    config,
+                    node_states,
+                }) as BoxedNode<'model>
+            })
     }
 }

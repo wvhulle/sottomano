@@ -1,4 +1,13 @@
-use sottomano_menus::group_indicators::indicator_group_content::IndicatorGroupContent;
+use sottomano_menus::{
+    group_indicators::{
+        indicator_group_content::{GroupNode, IndicatorGroupContent},
+        panel_node::BoxedNode,
+    },
+    group_menus::group_menu_state::GroupMenuState,
+    panel_menus::hardware_menu::{
+        compute_group::ComputeGroupNode, memory_board_group::MemoryBoardGroupNode,
+    },
+};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
@@ -8,12 +17,25 @@ impl ShowcasedGroup {
     pub(super) fn interactive_group_contents<'view>(
         &'view self,
         config: &'view Config,
+        node_states: &'view GroupMenuState,
         clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+    ) -> Vec<BoxedNode<'view>> {
         let locale = config.calendar.locale;
         let sole_group = match self {
-            ShowcasedGroup::Compute(group) => group.group_content(clock, locale),
-            ShowcasedGroup::MemoryBoard(group) => group.group_content(locale),
+            ShowcasedGroup::Compute(compute) => {
+                return vec![Box::new(ComputeGroupNode {
+                    compute,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::MemoryBoard(memory_board) => {
+                return vec![Box::new(MemoryBoardGroupNode {
+                    memory_board,
+                    config,
+                    node_states,
+                })];
+            }
             ShowcasedGroup::Weather(group) => group.group_content(config, clock),
             ShowcasedGroup::Location(group) => group.group_content(),
             ShowcasedGroup::ClaudeUsage(group) => group.group_content(clock),
@@ -31,17 +53,18 @@ impl ShowcasedGroup {
             ShowcasedGroup::AppearancePresets(presets) => {
                 presets.group.group_content(presets.appearance)
             }
-            listed_group => return listed_group.listed_group_contents(config, clock),
+            listed_group => return listed_group.listed_group_contents(config, node_states, clock),
         };
-        vec![sole_group]
+        vec![legacy_group_node(sole_group, config, node_states)]
     }
 
     fn listed_group_contents<'view>(
         &'view self,
         config: &'view Config,
+        node_states: &'view GroupMenuState,
         clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
-        match self {
+    ) -> Vec<BoxedNode<'view>> {
+        let legacy_contents: Vec<IndicatorGroupContent<'view>> = match self {
             ShowcasedGroup::Media(media) => media
                 .group
                 .group_contents(config, &media.desktop_entries, clock)
@@ -57,15 +80,22 @@ impl ShowcasedGroup {
                 .group_contents(&gamepad.bindings, clock)
                 .into_iter()
                 .collect(),
-            guest_group => guest_group.guest_group_contents(config, clock),
-        }
+            guest_group => {
+                return guest_group.guest_group_contents(config, node_states, clock);
+            }
+        };
+        legacy_contents
+            .into_iter()
+            .map(|content| legacy_group_node(content, config, node_states))
+            .collect()
     }
 
     fn guest_group_contents<'view>(
         &'view self,
         config: &'view Config,
+        node_states: &'view GroupMenuState,
         clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+    ) -> Vec<BoxedNode<'view>> {
         let locale = config.calendar.locale;
         let guest_group = match self {
             ShowcasedGroup::PodmanEngines(group) => group.group_content(),
@@ -84,6 +114,14 @@ impl ShowcasedGroup {
             ShowcasedGroup::CiRuns(group) => group.group_content(clock, locale),
             _ => return Vec::new(),
         };
-        vec![guest_group]
+        vec![legacy_group_node(guest_group, config, node_states)]
     }
+}
+
+pub(super) fn legacy_group_node<'view>(
+    content: IndicatorGroupContent<'view>,
+    config: &'view Config,
+    node_states: &'view GroupMenuState,
+) -> BoxedNode<'view> {
+    Box::new(GroupNode::new(content, config, node_states))
 }

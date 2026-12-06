@@ -1,4 +1,4 @@
-mod battery_time_row;
+pub(super) mod battery_time_row;
 mod sqlite_battery_charge_bins;
 
 use std::time::{Duration, Instant};

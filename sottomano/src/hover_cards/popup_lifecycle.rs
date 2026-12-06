@@ -306,8 +306,7 @@ impl DesktopShell {
             .hovered_indicator_target()
             .map_or(IndicatorRefresh::Unrefreshable, |target| {
                 self.hovered_indicator_refresh(&target)
-            })
-        {
+            }) {
             IndicatorRefresh::Refreshes(refresh) => self.dispatch_message(Message::from(refresh)),
             IndicatorRefresh::Unrefreshable => Task::none(),
         }

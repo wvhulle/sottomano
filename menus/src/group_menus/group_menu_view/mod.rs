@@ -9,10 +9,7 @@ use corredo::{
     },
     transitions::ExpansionState,
 };
-use iced::{
-    Alignment, Element, Subscription,
-    widget::row,
-};
+use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     desktop_panels::panel_screen_edge::panel_edge,

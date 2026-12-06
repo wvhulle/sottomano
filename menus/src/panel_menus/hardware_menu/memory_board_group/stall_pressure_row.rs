@@ -1,8 +1,10 @@
 use chrono::Locale;
+use iced::Element;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, headed_table},
+        hover_card_body::{Section, headed_table, hover_card_source_delivery::HoverCard},
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     localized_text::localized_quantities::Quantity,
@@ -15,10 +17,12 @@ use sottomano_system_readings::{
 use sottomano_toml_config::severity::Severity;
 use uom::si::ratio::percent;
 
-use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
+use super::{MemoryBoardGroup, MemoryBoardGroupNode, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
+    group_indicator::{GroupIndicator, IndicatorRefresh},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+    indicator_group_content::GroupEvent,
+    panel_node::{Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
 };
 
 const STALL_PRESSURE_GLYPH: Phosphor = Phosphor::Gauge(Weight::Regular);
@@ -118,5 +122,55 @@ impl MemoryBoardGroup {
                     .sections_described_by(memory_stall_hover_card)
             }))
             .refreshed_by(MemoryBoardInteraction::Refresh(MemoryBoardSource::Pressure))
+    }
+}
+
+pub struct StallPressureRow<'model> {
+    pub group: MemoryBoardGroupNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for StallPressureRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

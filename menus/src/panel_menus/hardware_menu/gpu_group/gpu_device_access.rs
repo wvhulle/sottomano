@@ -3,7 +3,7 @@ use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuSnapshot, GpuTemperatureReading,
 };
 
-use super::{gpu_clock_indicator::GpuClockLabel, gpu_temperature_indicator::GpuTemperatureLabel};
+use super::{gpu_clock_row::GpuClockLabel, gpu_temperature_row::GpuTemperatureLabel};
 use crate::group_indicators::{
     snapshot_absence::AbsenceCause, subscribed_snapshot::SubscribedSnapshot,
 };
@@ -18,7 +18,7 @@ pub(super) enum GpuDeviceAccess {
     },
 }
 
-pub(super) struct GpuDevice {
+pub struct GpuDevice {
     pub(super) model: GpuModel,
     pub(super) access: GpuDeviceAccess,
     pub(super) runtime_power: GpuRuntimePower,

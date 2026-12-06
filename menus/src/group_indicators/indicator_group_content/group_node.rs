@@ -10,10 +10,13 @@ use sottomano_toml_config::Config;
 
 use super::{GroupEvent, IndicatorGroupContent, RowsBuilder};
 use crate::{
-    group_indicators::{group_indicator::IndicatorRefresh, panel_node::{
-        BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        row_node::RowNode, source_node::SourceNode,
-    }},
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            row_node::RowNode, source_node::SourceNode,
+        },
+    },
     group_menus::group_menu_state::GroupMenuState,
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -131,7 +134,7 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
         self.content.header.node_hover_card(self.group_menus, clock)
     }
 
-    fn refresh(&self) -> IndicatorRefresh {
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
         self.content.header.headline_indicator.refresh.clone()
     }
 

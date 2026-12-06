@@ -53,7 +53,10 @@ impl ShowcaseState {
             &self.group_menus,
             &self.config,
             self.window_assets(),
-            move |clock| self.group.group_nodes(&self.config, &self.group_menus, clock),
+            move |clock| {
+                self.group
+                    .group_nodes(&self.config, &self.group_menus, clock)
+            },
         )
         .with_handle_badge(self.group.menu_handle_badge())
     }
@@ -261,12 +264,8 @@ impl ShowcaseState {
     }
 
     pub(super) fn tooltip_content(&self, target: &HoverTarget) -> Option<HoverCard> {
-        self.group.described_hover_card(
-            target,
-            &self.config,
-            &self.group_menus,
-            self.clock,
-        )
+        self.group
+            .described_hover_card(target, &self.config, &self.group_menus, self.clock)
     }
 
     pub(super) fn panel_edge(&self) -> PanelEdge {

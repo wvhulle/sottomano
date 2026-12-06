@@ -2,10 +2,15 @@ use std::num::NonZeroUsize;
 
 use bytesize::ByteSize;
 use chrono::Locale;
+use iced::Element;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTable, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTable, SectionTitle, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -22,10 +27,14 @@ use uom::si::{
     ratio::ratio,
 };
 
-use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
+use super::{MemoryBoardGroup, MemoryBoardGroupNode, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
-    group_indicator::{GroupIndicator, PanelVisibility},
+    group_indicator::{GroupIndicator, IndicatorRefresh, PanelVisibility},
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+    indicator_group_content::GroupEvent,
+    panel_node::{
+        BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode, source_node::SourceNode,
+    },
 };
 
 const SWAP_ACTIVITY_GLYPH: Phosphor = Phosphor::ArrowsClockwise(Weight::Regular);
@@ -157,7 +166,68 @@ impl MemoryBoardGroup {
                 );
                 sections
             }))
-            .with_section_source::<SwappedProcesses>(super::swapped_processes_card_sources)
             .refreshed_by(MemoryBoardInteraction::Refresh(MemoryBoardSource::Swap))
+    }
+}
+
+pub struct SwapActivityRow<'model> {
+    pub group: MemoryBoardGroupNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for SwapActivityRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = self.group;
+        vec![Box::new(SourceNode {
+            key: NodeKey::Source {
+                owner: Box::new(self.key()),
+                source: SwappedProcesses::NAME,
+            },
+            liveness: Liveness::Closed,
+            subscribe: move || super::swapped_processes_card_sources(group.config),
+        }) as BoxedNode<'model>]
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

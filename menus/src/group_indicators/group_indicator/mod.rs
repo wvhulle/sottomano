@@ -33,9 +33,9 @@ use crate::{
 };
 
 mod indicator_controls;
+mod indicator_node_views;
 mod indicator_toasts;
 mod indicator_toggle_switch;
-mod indicator_node_views;
 mod indicator_views;
 
 pub type DescribeCard<'view> = Box<dyn Fn(Clock) -> Vec<Section> + 'view>;

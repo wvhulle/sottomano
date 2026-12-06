@@ -66,16 +66,11 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
     }
 
     fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.indicator.node_hover_card(
-            &self.group,
-            &self.group_title,
-            self.group_menus,
-            &[],
-            clock,
-        )
+        self.indicator
+            .node_hover_card(&self.group, &self.group_title, self.group_menus, &[], clock)
     }
 
-    fn refresh(&self) -> IndicatorRefresh {
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
         self.indicator.refresh.clone()
     }
 
@@ -84,12 +79,7 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
         placement: NodePlacement,
         clock: Clock,
     ) -> Element<'model, GroupEvent> {
-        self.indicator.node_view(
-            &self.group,
-            self.config,
-            self.group_menus,
-            placement,
-            clock,
-        )
+        self.indicator
+            .node_view(&self.group, self.config, self.group_menus, placement, clock)
     }
 }

@@ -33,7 +33,9 @@ impl DesktopShell {
         target
             .node_key()
             .and_then(|node_key| self.panel_node_with(&node_key))
-            .map_or(IndicatorRefresh::Unrefreshable, |node| node.refresh())
+            .map_or(IndicatorRefresh::Unrefreshable, |node| {
+                node.refresh(self.clock)
+            })
     }
 
     #[must_use]

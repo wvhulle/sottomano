@@ -1,6 +1,5 @@
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
-
 use corredo::transitions::ExpansionState;
+use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
 
 use super::{
     GroupMenuPin, GroupMenuState, GroupMenuTopic, HoveredNode, PanelItems, ShownMenu,
