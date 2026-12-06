@@ -1,20 +1,25 @@
+use iced::{Element, Subscription};
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::{Section, SectionWidget},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
     shell_theme::status_look::Activity,
 };
 use sottomano_system_readings::delivery_cadence_drivers::ChangeWatchFailure;
 use sottomano_toml_config::severity::Severity;
 
-use super::GamepadGroup;
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    indicator_group_content::IndicatorGroupContent,
+use super::{ControllerDiscoveryNode, GamepadGroup};
+use crate::{
+    group_indicators::{
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_content::GroupEvent,
+        panel_node::{BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
-const CONTROLLER_DISCOVERY_GROUP: &str = "controller_discovery";
+pub(super) const CONTROLLER_DISCOVERY_GROUP: &str = "controller_discovery";
 
 #[derive(Debug, Default)]
 pub(super) enum ControllerDiscovery {
@@ -23,12 +28,12 @@ pub(super) enum ControllerDiscovery {
     Failed(ChangeWatchFailure),
 }
 
-struct ControllerDiscoveryFailureIndicator<'failure> {
+pub(super) struct ControllerDiscoveryFailureIndicator<'failure> {
     discovery_failure: &'failure ChangeWatchFailure,
 }
 
 impl<'failure> ControllerDiscoveryFailureIndicator<'failure> {
-    fn indicator(self) -> GroupIndicator<'failure> {
+    pub(super) fn indicator(self) -> GroupIndicator<'failure> {
         GroupIndicator::glyph_only(
             "Controller discovery",
             Phosphor::GameController(Weight::Regular).into(),
@@ -60,7 +65,7 @@ impl<'failure> ControllerDiscoveryFailureIndicator<'failure> {
 }
 
 impl GamepadGroup {
-    fn controller_discovery_failure_indicator(
+    pub(super) fn controller_discovery_failure_indicator(
         &self,
     ) -> Option<ControllerDiscoveryFailureIndicator<'_>> {
         match &self.controller_discovery {
@@ -70,30 +75,63 @@ impl GamepadGroup {
             ControllerDiscovery::Watching => None,
         }
     }
+}
 
-    pub(super) fn controller_discovery_group(&self) -> Option<IndicatorGroupContent<'_>> {
-        let group_title = IndicatorGroupTitle::Named(
-            self.controller_discovery_failure_indicator()?
-                .indicator()
-                .indicator_name(),
-        );
-        let headline_indicator = self
-            .controller_discovery_failure_indicator()?
-            .indicator()
-            .with_headline_glyph(Phosphor::Joystick(Weight::Regular).into());
-        Some(IndicatorGroupContent::expandable_instance(
-            IndicatorGroupIdentity::durable(
-                IndicatorGroupFamily::Gamepad,
-                CONTROLLER_DISCOVERY_GROUP,
-            ),
-            group_title,
-            headline_indicator,
-            move || {
-                self.controller_discovery_failure_indicator()
-                    .map(ControllerDiscoveryFailureIndicator::indicator)
-                    .into_iter()
-                    .collect()
-            },
-        ))
+pub struct ControllerDiscoveryRow<'model> {
+    pub group: ControllerDiscoveryNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for ControllerDiscoveryRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
+        self.indicator.node_source(self.group.config)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        self.indicator
+            .section_nodes(&self.key(), Liveness::Closed, self.group.config, clock)
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

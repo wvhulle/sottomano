@@ -1,3 +1,22 @@
+mod download_row;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_toml_config::Config;
+
+use self::download_row::DownloadRow;
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
 mod download_rate_indicator;
 mod downloading_indicator;
 mod waiting_indicator;
@@ -24,8 +43,7 @@ use self::{
     waiting_indicator::{hidden_entries_indicator, waiting_indicator},
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-    subscribed_snapshot::SubscribedSnapshot,
+    group_indicator::GroupIndicator, subscribed_snapshot::SubscribedSnapshot,
 };
 
 const SHOWN_WAITING_ENTRIES: usize = 4;
@@ -107,28 +125,6 @@ impl SteamDownloadsGroup {
             .get()
             .map_or(SteamDownloadActivity::Quiet, SteamDownloadActivity::from)
     }
-
-    #[must_use]
-    pub fn group_contents(
-        &self,
-        clock: Clock,
-        locale: Locale,
-    ) -> Option<IndicatorGroupContent<'_>> {
-        let activity = self.content_activity.get()?;
-        if activity.entries.is_empty() {
-            return None;
-        }
-        let headline_indicator = match SteamDownloadActivity::from(activity) {
-            SteamDownloadActivity::Downloading => download_rate_indicator(activity, locale),
-            SteamDownloadActivity::Quiet => download_queue_indicator(),
-        }
-        .with_headline_glyph(Phosphor::DownloadSimple(Weight::Regular).into());
-        Some(IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::SteamDownloads,
-            headline_indicator,
-            move || download_rows(activity, clock, locale),
-        ))
-    }
 }
 
 fn download_rows(
@@ -164,4 +160,112 @@ fn download_rows(
         .chain(waiting)
         .chain(hidden)
         .collect()
+}
+
+#[derive(Clone, Copy)]
+pub struct SteamDownloadsGroupNode<'model> {
+    pub activity: &'model SteamContentActivity,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> SteamDownloadsGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::SteamDownloads)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::SteamDownloads.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::SteamDownloads,
+            match SteamDownloadActivity::from(self.activity) {
+                SteamDownloadActivity::Downloading => {
+                    download_rate_indicator(self.activity, self.config.calendar.locale)
+                }
+                SteamDownloadActivity::Quiet => download_queue_indicator(),
+            }
+            .with_headline_glyph(Phosphor::DownloadSimple(Weight::Regular).into()),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for SteamDownloadsGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        download_rows(group.activity, clock, group.config.calendar.locale)
+            .into_iter()
+            .map(|indicator| Box::new(DownloadRow { group, indicator }) as BoxedNode<'model>)
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
+}
+
+impl SteamDownloadsGroup {
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
+    ) -> Vec<BoxedNode<'model>> {
+        self.content_activity
+            .get()
+            .filter(|activity| !activity.entries.is_empty())
+            .map(|activity| {
+                Box::new(SteamDownloadsGroupNode {
+                    activity,
+                    config,
+                    node_states,
+                }) as BoxedNode<'model>
+            })
+            .into_iter()
+            .collect()
+    }
 }

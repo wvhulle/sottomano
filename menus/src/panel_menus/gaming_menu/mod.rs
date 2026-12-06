@@ -1,10 +1,12 @@
+use crate::{
+    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
+};
 pub mod gamepad_group;
 pub mod menu_routing;
 pub mod steam_downloads_group;
 pub mod steam_games_group;
 
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     icon_catalog::drawable_icon_catalog::IconCatalog,
 };
@@ -15,10 +17,7 @@ use self::{
     steam_downloads_group::{SteamDownloadActivity, SteamDownloadsGroup},
     steam_games_group::SteamGamesGroup,
 };
-use crate::{
-    group_indicators::indicator_group_content::IndicatorGroupContent,
-    group_menus::group_menu_view::MenuHandleBadge,
-};
+use crate::group_menus::group_menu_view::MenuHandleBadge;
 
 #[derive(Default)]
 pub struct GamingMenu {
@@ -44,20 +43,23 @@ impl GamingMenu {
             SteamDownloadActivity::Quiet => MenuHandleBadge::Unbadged,
         }
     }
+}
 
-    #[must_use]
-    pub fn group_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        icon_catalog: &'view IconCatalog,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
-        let locale = config.calendar.locale;
+impl GamingMenu {
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
+        icon_catalog: &'model IconCatalog,
+    ) -> Vec<BoxedNode<'model>> {
         self.gamepad_group
-            .group_contents(&config.panel_menus.gaming.gamepad, clock)
+            .group_nodes(config, node_states, &config.panel_menus.gaming.gamepad)
             .into_iter()
-            .chain(self.steam_downloads_group.group_contents(clock, locale))
-            .chain(self.steam_games_group.group_contents(locale, icon_catalog))
+            .chain(self.steam_downloads_group.group_nodes(config, node_states))
+            .chain(
+                self.steam_games_group
+                    .group_nodes(config, node_states, icon_catalog),
+            )
             .collect()
     }
 }

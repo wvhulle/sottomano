@@ -125,15 +125,15 @@ impl ShowcasedGroup {
             }
             ShowcasedGroup::IdleTimeouts(group) => vec![group.idle_chain_group(config, clock)],
             ShowcasedGroup::Gaming(gaming) => {
-                gaming
+                return gaming
                     .menu
-                    .group_contents(config, &gaming.icon_catalog, clock)
+                    .group_nodes(config, node_states, &gaming.icon_catalog);
             }
-            ShowcasedGroup::Gamepad(gamepad) => gamepad
-                .group
-                .group_contents(&gamepad.bindings, clock)
-                .into_iter()
-                .collect(),
+            ShowcasedGroup::Gamepad(gamepad) => {
+                return gamepad
+                    .group
+                    .group_nodes(config, node_states, &gamepad.bindings);
+            }
             guest_group => {
                 return guest_group.guest_group_contents(config, node_states, clock);
             }
