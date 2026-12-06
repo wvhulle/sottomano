@@ -100,10 +100,10 @@ impl DesktopShell {
         let menus = &self.panel_contents.panel_menus;
         match topic {
             GroupMenuTopic::Hardware => return menus.hardware.group_nodes(config, group_menus),
+            GroupMenuTopic::Storage => return menus.storage.group_nodes(config, group_menus),
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower
-            | GroupMenuTopic::Storage
             | GroupMenuTopic::Network
             | GroupMenuTopic::Agenda
             | GroupMenuTopic::Media
@@ -133,8 +133,8 @@ impl DesktopShell {
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower
-            | GroupMenuTopic::Hardware => Vec::new(),
-            GroupMenuTopic::Storage => menus.storage.group_contents(config),
+            | GroupMenuTopic::Hardware
+            | GroupMenuTopic::Storage => Vec::new(),
             GroupMenuTopic::Network => menus
                 .network
                 .group_contents(&menus.gaming.gamepad_group, clock),

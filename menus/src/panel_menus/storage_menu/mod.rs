@@ -1,3 +1,6 @@
+use crate::{
+    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
+};
 mod block_filesystem_discovery_indicator;
 pub mod menu_routing;
 pub mod mtp_device_group;
@@ -10,7 +13,6 @@ use self::{
     mtp_device_group::MtpDeviceGroup, physical_drive_group::PhysicalDriveGroup,
     storage_space_group::StorageSpaceGroup,
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
 
 #[derive(Default)]
 pub struct StorageMenu {
@@ -19,18 +21,19 @@ pub struct StorageMenu {
     pub mtp_device_group: MtpDeviceGroup,
 }
 
+impl StorageMenu {}
+
 impl StorageMenu {
-    #[must_use]
-    pub fn group_contents<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> Vec<IndicatorGroupContent<'view>> {
-        let locale = config.calendar.locale;
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
+    ) -> Vec<BoxedNode<'model>> {
         self.storage_space_group
-            .group_contents(locale)
+            .group_nodes(config, node_states)
             .into_iter()
-            .chain(self.physical_drive_group.group_contents(locale))
-            .chain(self.mtp_device_group.group_contents())
+            .chain(self.physical_drive_group.group_nodes(config, node_states))
+            .chain(self.mtp_device_group.group_nodes(config, node_states))
             .collect()
     }
 }

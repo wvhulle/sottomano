@@ -1,9 +1,11 @@
 use bytesize::ByteSize;
 use chrono::Locale;
+use iced::Element;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -17,10 +19,15 @@ use uom::si::f64::Ratio;
 use super::{
     MountedFilesystem, SUBVOLUME_USAGE_GLYPH, StorageInteraction, StorageSource, StorageSpaceGroup,
 };
-use crate::group_indicators::{
-    gauge::percent_fill,
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+use crate::{
+    group_indicators::{
+        gauge::percent_fill,
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_content::GroupEvent,
+        panel_node::{Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
+    },
+    panel_menus::storage_menu::storage_space_group::MountedFilesystemNode,
 };
 
 pub(super) struct SubvolumeUsageIndicator<'view> {
@@ -173,5 +180,55 @@ impl StorageSpaceGroup {
             .refreshed_by(StorageInteraction::Refresh(StorageSource::SubvolumeUsage(
                 filesystem.mount.primary_mount_point().to_path_buf(),
             )))
+    }
+}
+
+pub struct SubvolumeUsageRow<'model> {
+    pub group: MountedFilesystemNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for SubvolumeUsageRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

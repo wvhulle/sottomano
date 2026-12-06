@@ -1,10 +1,12 @@
+use iced::Element;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -23,10 +25,12 @@ use uom::si::{
     ratio::ratio,
 };
 
-use super::{PhysicalDiskSamples, PhysicalDriveGroup, refresh_activity};
+use super::{DiskGroupNode, PhysicalDiskSamples, PhysicalDriveGroup, refresh_activity};
 use crate::group_indicators::{
-    group_indicator::{GroupIndicator, PanelVisibility},
+    group_indicator::{GroupIndicator, IndicatorRefresh, PanelVisibility},
     indicator_drawing::ReadoutGauge,
+    indicator_group_content::GroupEvent,
+    panel_node::{Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
 };
 
 const BACKGROUND_TRANSFER_KIB_PER_S: f64 = 64.0;
@@ -161,5 +165,105 @@ impl PhysicalDriveGroup {
                     .sections_described_by(|snapshot| disk_transfer_hover_card(&snapshot.read))
             }))
             .refreshed_by(refresh_activity(disk))
+    }
+}
+
+pub struct DiskActivityRow<'model> {
+    pub group: DiskGroupNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for DiskActivityRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
+}
+
+pub struct DiskTransferRow<'model> {
+    pub group: DiskGroupNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for DiskTransferRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

@@ -1,25 +1,16 @@
 use chrono::Locale;
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
-use sottomano_system_readings::disk_storage::{
-    block_filesystem_mounts::KernelDevice, disk_io_activity::DiskActivity,
-    whole_disk_space_occupancy::DiskSpaceOccupancy,
-};
+use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
 
 use super::{
-    DriveMessage, HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
-    disk_space_indicator::disk_space_indicator, drive_health_indicator::drive_health_alert,
+    HARD_DRIVES_GLYPH, PhysicalDiskSamples, PhysicalDriveGroup,
+    disk_space_row::disk_space_indicator, drive_health_row::drive_health_alert,
 };
-use crate::{
-    group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-        panel_node::NodeAlerts,
-    },
-    panel_menus::menu_routing::PanelMenusMessage,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, panel_node::NodeAlerts};
 
 pub(super) fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupIdentity {
     IndicatorGroupIdentity::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone())
@@ -41,46 +32,7 @@ impl PhysicalDriveGroup {
             .collect()
     }
 
-    pub(super) fn disk_group<'view>(
-        &'view self,
-        disk: &'view KernelDevice,
-        samples: &'view PhysicalDiskSamples,
-        locale: Locale,
-    ) -> IndicatorGroupContent<'view> {
-        let headline_indicator = self.disk_space_headline(disk, samples);
-        let indicator_rows = move || {
-            [
-                self.disk_space_rows(disk, samples),
-                Self::bcachefs_member_rows(disk, samples, locale),
-                Self::drive_health_rows(disk, samples),
-                Self::disk_activity_rows(disk, samples),
-                Self::disk_transfer_rows(disk, samples),
-            ]
-            .into_iter()
-            .flatten()
-            .collect()
-        };
-        IndicatorGroupContent::expandable_instance(
-            disk_group_identity(disk),
-            self.disk_group_title(disk),
-            headline_indicator,
-            indicator_rows,
-        )
-        .with_sources(move |_| {
-            snapshot_subscription::<DiskSpaceOccupancy>(self.occupancy_inputs(disk))
-                .with(disk.clone())
-                .map(|(disk, sample)| DriveMessage::DiskSpace(disk, Box::new(sample)))
-                .map(PanelMenusMessage::from)
-        })
-        .with_row_sources(move |_| {
-            snapshot_subscription::<DiskActivity>(disk.clone())
-                .with(disk.clone())
-                .map(|(disk, sample)| DriveMessage::DiskActivity(disk, sample))
-                .map(PanelMenusMessage::from)
-        })
-    }
-
-    fn disk_space_headline<'view>(
+    pub(super) fn disk_space_headline<'view>(
         &self,
         disk: &'view KernelDevice,
         samples: &'view PhysicalDiskSamples,

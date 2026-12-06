@@ -9,15 +9,12 @@ use sottomano_surfaces::{
 
 use super::{
     FILESYSTEM_USAGE_GLYPH, MountedFilesystem, StorageSpaceGroup,
-    filesystem_property_indicators::filesystem_property_alerts,
-    filesystem_usage_indicator::{filesystem_usage_alert, filesystem_usage_indicator},
-    mount_group_title,
+    filesystem_property_row::filesystem_property_alerts,
+    filesystem_usage_row::{filesystem_usage_alert, filesystem_usage_indicator},
 };
-use crate::group_indicators::{
-    indicator_group_content::IndicatorGroupContent, panel_node::NodeAlerts,
-};
+use crate::group_indicators::{group_indicator::GroupIndicator, panel_node::NodeAlerts};
 
-fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentity {
+pub(super) fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentity {
     IndicatorGroupIdentity::durable(
         IndicatorGroupFamily::StorageSpace,
         primary_mount_point.display().to_string(),
@@ -44,34 +41,14 @@ impl StorageSpaceGroup {
             .collect()
     }
 
-    pub(super) fn mount_group(
-        filesystem: &MountedFilesystem,
-        locale: Locale,
-    ) -> IndicatorGroupContent<'_> {
-        let primary_mount_point = filesystem.mount.primary_mount_point();
-        let headline_indicator = Self::wired_filesystem_usage_indicator(
+    pub(super) fn mount_headline(filesystem: &MountedFilesystem) -> GroupIndicator<'_> {
+        Self::wired_filesystem_usage_indicator(
             filesystem,
             filesystem.usage.indicator(
                 |held_snapshot| filesystem_usage_indicator(held_snapshot),
                 FILESYSTEM_USAGE_GLYPH.into(),
             ),
         )
-        .with_headline_glyph(Phosphor::Archive(Weight::Regular).into());
-        IndicatorGroupContent::expandable_instance(
-            mount_group_identity(primary_mount_point),
-            mount_group_title(primary_mount_point),
-            headline_indicator,
-            move || {
-                [
-                    Self::filesystem_usage_rows(filesystem),
-                    Self::filesystem_property_rows(filesystem, locale),
-                    Self::subvolume_usage_rows(filesystem, locale),
-                    Self::snapshot_deletion_rows(filesystem),
-                ]
-                .into_iter()
-                .flatten()
-                .collect()
-            },
-        )
+        .with_headline_glyph(Phosphor::Archive(Weight::Regular).into())
     }
 }
