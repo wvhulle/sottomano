@@ -13,7 +13,7 @@ pub enum Severity {
     Critical,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SeverityLimits<Measure> {
     pub warning: Measure,
     pub critical: Measure,

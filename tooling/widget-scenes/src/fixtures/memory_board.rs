@@ -18,7 +18,10 @@ use sottomano_system_readings::{
     },
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{
+    panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
+    severity::SeverityLimits,
+};
 use uom::si::{
     f64::{Ratio, ThermodynamicTemperature},
     ratio::percent,
@@ -113,7 +116,7 @@ fn memory_indicators(tick: u32, growth: MemoryGrowth) -> Vec<MemoryBoardMessage>
 fn steady_memory_growth() -> MemoryGrowth {
     MemoryGrowth {
         trend: MemoryUsageTrend::Steady,
-        filling_severity: Severity::Normal,
+        filling_limits: SeverityLimits::from(&MemoryGrowthTrendConfig::default()),
         growing_processes: Vec::new(),
     }
 }
@@ -122,37 +125,37 @@ fn memory_growth(tick: u32) -> MemoryGrowth {
     if tick % 4 != GROWING_TICK {
         return steady_memory_growth();
     }
-    rising_memory_growth(1_700, Duration::from_secs(150), Severity::Warning)
+    rising_memory_growth(ByteSize::mib(1_700), Duration::from_secs(150))
 }
 
 fn runaway_memory_growth(tick: u32) -> MemoryGrowth {
     if tick < RUNAWAY_FROM_TICK {
         return steady_memory_growth();
     }
-    rising_memory_growth(9_800, Duration::from_secs(45), Severity::Critical)
+    rising_memory_growth(ByteSize::mib(9_800), Duration::from_secs(45))
 }
 
-fn rising_memory_growth(
-    mebibytes_per_minute: u64,
-    full_within: Duration,
-    filling_severity: Severity,
-) -> MemoryGrowth {
+fn rising_memory_growth(used_per_minute: ByteSize, full_within: Duration) -> MemoryGrowth {
     MemoryGrowth {
         trend: MemoryUsageTrend::Rising {
-            used_per_minute: ByteSize::mib(mebibytes_per_minute),
+            used_per_minute,
             exhaustion: ExhaustionProjection::FullWithin(full_within),
         },
-        filling_severity,
-        growing_processes: [("cargo", 1_100), ("firefox", 420), ("rust-analyzer", 180)]
-            .into_iter()
-            .zip(2000..)
-            .map(|((name, mebibytes_per_minute), pid)| GrowingMemoryProcess {
-                pid,
-                name: name.to_owned(),
-                resident: ByteSize::mib(mebibytes_per_minute * 3),
-                growth_per_minute: ByteSize::mib(mebibytes_per_minute),
-            })
-            .collect(),
+        filling_limits: SeverityLimits::from(&MemoryGrowthTrendConfig::default()),
+        growing_processes: vec![
+            growing_process(2000, "cargo", ByteSize::mib(1_100)),
+            growing_process(2001, "firefox", ByteSize::mib(420)),
+            growing_process(2002, "rust-analyzer", ByteSize::mib(180)),
+        ],
+    }
+}
+
+fn growing_process(pid: i32, name: &str, growth_per_minute: ByteSize) -> GrowingMemoryProcess {
+    GrowingMemoryProcess {
+        pid,
+        name: name.to_owned(),
+        resident: ByteSize::b(growth_per_minute.as_u64() * 3),
+        growth_per_minute,
     }
 }
 

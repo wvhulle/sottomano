@@ -11,7 +11,8 @@ use procfs::{
     process::{Process, all_processes},
 };
 use sottomano_toml_config::{
-    panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig, severity::Severity,
+    panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
+    severity::{Crossing, Severity, SeverityLimits},
 };
 
 use crate::{
@@ -32,8 +33,21 @@ const PROCESS_SCAN_HORIZON: Duration = Duration::from_secs(600);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryGrowth {
     pub trend: MemoryUsageTrend,
-    pub filling_severity: Severity,
+    pub filling_limits: SeverityLimits<Duration>,
     pub growing_processes: Vec<GrowingMemoryProcess>,
+}
+
+impl MemoryGrowth {
+    #[must_use]
+    pub fn filling_severity(&self) -> Severity {
+        match self.trend {
+            MemoryUsageTrend::Rising {
+                exhaustion: ExhaustionProjection::FullWithin(remaining),
+                ..
+            } => Crossing::Below.severity(&remaining, &self.filling_limits),
+            MemoryUsageTrend::Steady | MemoryUsageTrend::Rising { .. } => Severity::Normal,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,23 +63,6 @@ pub enum MemoryUsageTrend {
 pub enum ExhaustionProjection {
     BeyondProjection,
     FullWithin(Duration),
-}
-
-impl MemoryUsageTrend {
-    #[must_use]
-    pub fn filling_severity(self, trend_config: &MemoryGrowthTrendConfig) -> Severity {
-        match self {
-            MemoryUsageTrend::Rising {
-                exhaustion: ExhaustionProjection::FullWithin(remaining),
-                ..
-            } if remaining < trend_config.critical_when_full_within => Severity::Critical,
-            MemoryUsageTrend::Rising {
-                exhaustion: ExhaustionProjection::FullWithin(remaining),
-                ..
-            } if remaining < trend_config.warning_when_full_within => Severity::Warning,
-            MemoryUsageTrend::Steady | MemoryUsageTrend::Rising { .. } => Severity::Normal,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,7 +124,7 @@ fn read_memory_growth(
     };
     Ok(MemoryGrowth {
         trend,
-        filling_severity: trend.filling_severity(trend_config),
+        filling_limits: SeverityLimits::from(trend_config),
         growing_processes,
     })
 }

@@ -19,7 +19,7 @@ use sottomano_system_readings::{
         ExhaustionProjection, GrowingMemoryProcess, MemoryGrowth, MemoryUsageTrend,
     },
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity};
 
 use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
@@ -42,7 +42,7 @@ fn near_exhaustion(growth: &MemoryGrowth) -> Option<Duration> {
         MemoryUsageTrend::Rising {
             exhaustion: ExhaustionProjection::FullWithin(remaining),
             ..
-        } if growth.filling_severity >= Severity::Warning => Some(remaining),
+        } if growth.filling_severity() >= Severity::Warning => Some(remaining),
         MemoryUsageTrend::Steady | MemoryUsageTrend::Rising { .. } => None,
     }
 }
@@ -55,10 +55,14 @@ fn growing_process_row(process: &GrowingMemoryProcess, locale: Locale) -> (Strin
 }
 
 pub fn memory_growth_alert(growth: &MemoryGrowth, locale: Locale) -> IndicatorAlert {
-    IndicatorAlert::of_severity(MemoryGrowth::NAME, growth.filling_severity).with_state_toast(
-        SeverityToast::new(Severity::Warning, "RAM filling fast")
-            .with_body(growth_toast_body(growth, locale)),
-    )
+    IndicatorAlert::of_severity(MemoryGrowth::NAME, growth.filling_severity())
+        .limited_by(Crossing::Below, &growth.filling_limits, |remaining| {
+            format!("full within {}", duration_text(*remaining, locale))
+        })
+        .with_state_toast(
+            SeverityToast::new(Severity::Warning, "RAM filling fast")
+                .with_body(growth_toast_body(growth, locale)),
+        )
 }
 
 pub fn memory_growth_indicator(growth: &MemoryGrowth, locale: Locale) -> GroupIndicator<'_> {
