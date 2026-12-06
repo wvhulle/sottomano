@@ -1,8 +1,23 @@
-use chrono::Locale;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_toml_config::Config;
 
-use crate::group_indicators::group_indicator::GroupIndicator;
-mod open_tasks_indicator;
-mod upcoming_events_indicator;
+use self::{open_tasks_row::OpenTasksRow, upcoming_events_row::UpcomingEventsRow};
+use crate::{
+    group_indicators::{
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
+mod open_tasks_row;
+mod upcoming_events_row;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
@@ -27,9 +42,7 @@ use sottomano_toml_config::{
     secrets::StoredSecret,
 };
 
-use crate::group_indicators::{
-    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 pub struct CaldavGroup {
     upcoming_events: SubscribedSnapshot<UpcomingEventList>,
@@ -116,29 +129,100 @@ impl CaldavGroup {
             Some(CaldavProvider::Unrecognised) | None => Phosphor::Notebook(Weight::Regular).into(),
         }
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct CaldavGroupNode<'model> {
+    pub caldav: &'model CaldavGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> CaldavGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::Caldav)
+    }
 
     #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view CaldavAccountConfig,
-        clock: Clock,
-        locale: Locale,
-    ) -> IndicatorGroupContent<'view> {
-        IndicatorGroupContent::expandable(
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Caldav.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
             IndicatorGroupFamily::Caldav,
             GroupIndicator::glyph_only(
                 IndicatorGroupFamily::Caldav.title(),
-                self.account_handle_glyph(),
+                self.caldav.account_handle_glyph(),
             ),
-            move || {
-                [
-                    self.upcoming_events_rows(config, clock, locale),
-                    self.open_tasks_rows(config, clock),
-                ]
-                .into_iter()
-                .flatten()
-                .collect()
-            },
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for CaldavGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let caldav = self.caldav;
+        let account = &self.config.panel_menus.agenda.caldav;
+        let locale = self.config.calendar.locale;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        caldav
+            .upcoming_events_rows(account, clock, locale)
+            .into_iter()
+            .map(|indicator| Box::new(UpcomingEventsRow { group, indicator }) as BoxedNode<'model>)
+            .chain(
+                caldav
+                    .open_tasks_rows(account, clock)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(OpenTasksRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
         )
     }
 }

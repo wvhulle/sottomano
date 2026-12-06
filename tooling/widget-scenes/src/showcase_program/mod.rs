@@ -22,7 +22,7 @@ use sottomano_menus::{
     group_indicators::panel_node::NodeKey,
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, GroupMenuState},
     panel_menus::{
-        agenda_menu::notification_group::alert_sound_indicator::AlertSound,
+        agenda_menu::notification_group::alert_sound_row::AlertSound,
         settings_menu::appearance_presets::ShellAppearance,
     },
 };

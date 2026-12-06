@@ -2,12 +2,12 @@ use std::{cmp::Ordering, convert::Infallible};
 
 use chrono::{DateTime, Locale, Offset, TimeDelta};
 use chrono_tz::Tz;
-use iced::futures::Stream;
+use iced::{Element, Subscription, futures::Stream};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
@@ -19,11 +19,16 @@ use sottomano_system_readings::{
 use super::{ClockGroup, ClockInteraction, ClockSource};
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
+        group_indicator::{GroupIndicator, IndicatorRefresh},
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_content::GroupEvent,
+        panel_node::{BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
         subscribed_snapshot::SubscribedSnapshot,
     },
-    panel_menus::agenda_menu::clock_group::TICK,
+    panel_menus::{
+        agenda_menu::clock_group::{ClockGroupNode, TICK},
+        menu_routing::PanelMenusMessage,
+    },
 };
 
 const ZONE_TIME_GLYPH: Phosphor = Phosphor::GlobeHemisphereWest(Weight::Regular);
@@ -140,5 +145,64 @@ impl ClockGroup {
                 zone_time.sections_described_by(|snapshot| snapshot.hover_card(card_clock))
             }))
             .refreshed_by(ClockInteraction::Refresh(ClockSource::ZoneTime(zone)))
+    }
+}
+
+pub struct ZoneTimeRow<'model> {
+    pub group: ClockGroupNode<'model>,
+    pub indicator: GroupIndicator<'model>,
+}
+
+impl<'model> PanelNode<'model> for ZoneTimeRow<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.indicator
+            .node_liveness(&self.group.identity(), self.group.node_states)
+    }
+
+    fn source(&self) -> Subscription<PanelMenusMessage> {
+        self.indicator.node_source(self.group.config)
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.indicator
+            .node_alerts(&self.group.identity(), self.group.config, clock)
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        self.indicator
+            .section_nodes(&self.key(), Liveness::Closed, self.group.config, clock)
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.indicator.node_hover_card(
+            &self.group.identity(),
+            &self.group.title(),
+            self.group.node_states,
+            &self.children(clock),
+            clock,
+        )
+    }
+
+    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
+        self.indicator.refresh.clone()
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let Self { group, indicator } = *self;
+        indicator.node_view(
+            &group.identity(),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

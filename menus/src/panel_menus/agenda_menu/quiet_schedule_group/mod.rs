@@ -1,8 +1,26 @@
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_toml_config::Config;
+
+use self::{follow_schedule_row::FollowScheduleRow, quiet_slider_row::QuietSliderRow};
+use crate::{
+    group_indicators::{
+        group_indicator::{GroupIndicator, IndicatorRefresh},
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
 mod clock_slider;
-mod follow_schedule_indicator;
+mod follow_schedule_row;
 mod quiet_phase_timing;
 mod quiet_schedule_rows;
-mod quiet_slider_indicator;
+mod quiet_slider_row;
 pub mod quiet_window;
 mod sqlite_quiet_hours;
 
@@ -310,5 +328,102 @@ impl QuietScheduleGroup {
 
     pub fn group_collapsed(&mut self) {
         self.close_sliders();
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct QuietScheduleGroupNode<'model> {
+    pub quiet_schedule: &'model QuietScheduleGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> QuietScheduleGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::QuietSchedule)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::QuietSchedule.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::QuietSchedule,
+            GroupIndicator::glyph_only(
+                IndicatorGroupFamily::QuietSchedule.title(),
+                self.quiet_schedule.face_icon().into(),
+            ),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for QuietScheduleGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let quiet_schedule = self.quiet_schedule;
+        let config = self.config;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        [quiet_schedule.follow_schedule_row()]
+            .into_iter()
+            .map(|indicator| Box::new(FollowScheduleRow { group, indicator }) as BoxedNode<'model>)
+            .chain(
+                [
+                    quiet_schedule.quiet_slider_row(config, QuietSlider::Start),
+                    quiet_schedule.quiet_slider_row(config, QuietSlider::End),
+                    quiet_schedule.quiet_slider_row(config, QuietSlider::ScreenOff),
+                ]
+                .into_iter()
+                .map(|indicator| {
+                    Box::new(QuietSliderRow { group, indicator }) as BoxedNode<'model>
+                }),
+            )
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

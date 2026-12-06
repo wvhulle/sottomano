@@ -1,3 +1,11 @@
+use self::{
+    caldav_group::CaldavGroupNode, clock_group::ClockGroupNode, location_group::LocationGroupNode,
+    notification_group::NotificationGroupNode, quiet_schedule_group::QuietScheduleGroupNode,
+    session_focus_group::SessionFocusGroupNode, weather_group::WeatherGroupNode,
+};
+use crate::{
+    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
+};
 pub mod caldav_group;
 pub mod clock_group;
 pub mod location_group;
@@ -15,14 +23,13 @@ use self::{
     clock_group::ClockGroup,
     location_group::LocationGroup,
     notification_group::{
-        NotificationGroup, alert_sound_indicator::AlertSound,
-        pending_notifications_indicator::NotificationStatus,
+        NotificationGroup, alert_sound_row::AlertSound,
+        pending_notifications_row::NotificationStatus,
     },
     quiet_schedule_group::QuietScheduleGroup,
     session_focus_group::SessionFocusGroup,
     weather_group::WeatherGroup,
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
 
 pub struct AgendaMenu {
     pub clock_group: ClockGroup,
@@ -50,30 +57,54 @@ impl AgendaMenu {
             ),
         }
     }
+}
 
-    #[must_use]
-    pub fn group_contents<'view>(
-        &'view self,
-        config: &'view Config,
+impl AgendaMenu {
+    pub fn group_nodes<'model>(
+        &'model self,
+        config: &'model Config,
+        node_states: &'model GroupMenuState,
         notification_status: NotificationStatus,
         alert_sound: AlertSound,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
-        let locale = config.calendar.locale;
+    ) -> Vec<BoxedNode<'model>> {
         vec![
-            self.clock_group
-                .group_content(&config.panel_menus.agenda.clock, clock, locale),
-            self.caldav_group
-                .group_content(&config.panel_menus.agenda.caldav, clock, locale),
-            self.weather_group.group_content(config, clock),
-            self.location_group.group_content(),
-            self.quiet_schedule_group.group_content(config),
-            self.notification_group.group_content(
-                notification_status,
+            Box::new(ClockGroupNode {
+                clock_group: &self.clock_group,
+                config,
+                node_states,
+            }),
+            Box::new(CaldavGroupNode {
+                caldav: &self.caldav_group,
+                config,
+                node_states,
+            }),
+            Box::new(WeatherGroupNode {
+                weather: &self.weather_group,
+                config,
+                node_states,
+            }),
+            Box::new(LocationGroupNode {
+                location_group: &self.location_group,
+                config,
+                node_states,
+            }),
+            Box::new(QuietScheduleGroupNode {
+                quiet_schedule: &self.quiet_schedule_group,
+                config,
+                node_states,
+            }),
+            Box::new(NotificationGroupNode {
+                status: notification_status,
                 alert_sound,
-                &self.quiet_schedule_group,
-            ),
-            self.session_focus_group.group_content(config, clock),
+                quiet_schedule: &self.quiet_schedule_group,
+                config,
+                node_states,
+            }),
+            Box::new(SessionFocusGroupNode {
+                session_focus: &self.session_focus_group,
+                config,
+                node_states,
+            }),
         ]
     }
 }

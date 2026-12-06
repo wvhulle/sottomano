@@ -6,7 +6,7 @@ use sottomano_menus::{
     },
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
     panel_menus::{
-        agenda_menu::notification_group::pending_notifications_indicator::NotificationStatus,
+        agenda_menu::notification_group::pending_notifications_row::NotificationStatus,
         menu_routing::PanelMenusMessage,
     },
 };
@@ -101,6 +101,14 @@ impl DesktopShell {
         match topic {
             GroupMenuTopic::Hardware => return menus.hardware.group_nodes(config, group_menus),
             GroupMenuTopic::Storage => return menus.storage.group_nodes(config, group_menus),
+            GroupMenuTopic::Agenda => {
+                return menus.agenda.group_nodes(
+                    config,
+                    group_menus,
+                    self.notification_status(),
+                    self.notifications.settings.alert_sound,
+                );
+            }
             GroupMenuTopic::Network => {
                 return menus
                     .network
@@ -109,7 +117,6 @@ impl DesktopShell {
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower
-            | GroupMenuTopic::Agenda
             | GroupMenuTopic::Media
             | GroupMenuTopic::Gaming
             | GroupMenuTopic::Display
@@ -139,13 +146,8 @@ impl DesktopShell {
             | GroupMenuTopic::SessionPower
             | GroupMenuTopic::Hardware
             | GroupMenuTopic::Storage
-            | GroupMenuTopic::Network => Vec::new(),
-            GroupMenuTopic::Agenda => menus.agenda.group_contents(
-                config,
-                self.notification_status(),
-                self.notifications.settings.alert_sound,
-                clock,
-            ),
+            | GroupMenuTopic::Network
+            | GroupMenuTopic::Agenda => Vec::new(),
             GroupMenuTopic::Media => {
                 menus
                     .media

@@ -5,6 +5,10 @@ use sottomano_menus::{
     },
     group_menus::group_menu_state::GroupMenuState,
     panel_menus::{
+        agenda_menu::{
+            caldav_group::CaldavGroupNode, location_group::LocationGroupNode,
+            session_focus_group::SessionFocusGroupNode, weather_group::WeatherGroupNode,
+        },
         hardware_menu::{
             compute_group::ComputeGroupNode, memory_board_group::MemoryBoardGroupNode,
         },
@@ -23,7 +27,6 @@ impl ShowcasedGroup {
         node_states: &'view GroupMenuState,
         clock: Clock,
     ) -> Vec<BoxedNode<'view>> {
-        let locale = config.calendar.locale;
         let sole_group = match self {
             ShowcasedGroup::Compute(compute) => {
                 return vec![Box::new(ComputeGroupNode {
@@ -39,15 +42,31 @@ impl ShowcasedGroup {
                     node_states,
                 })];
             }
-            ShowcasedGroup::Weather(group) => group.group_content(config, clock),
-            ShowcasedGroup::Location(group) => group.group_content(),
+            ShowcasedGroup::Weather(weather) => {
+                return vec![Box::new(WeatherGroupNode {
+                    weather,
+                    config,
+                    node_states,
+                })];
+            }
+            ShowcasedGroup::Location(location_group) => {
+                return vec![Box::new(LocationGroupNode {
+                    location_group,
+                    config,
+                    node_states,
+                })];
+            }
             ShowcasedGroup::ClaudeUsage(group) => group.group_content(clock),
             ShowcasedGroup::Wallpaper(group) => group.group_content(),
             ShowcasedGroup::DarkMode(group) => group.group_content(config, clock),
             ShowcasedGroup::Audio(group) => group.group_content(config),
             ShowcasedGroup::VoiceDictation(group) => group.group_content(),
-            ShowcasedGroup::Caldav(group) => {
-                group.group_content(&config.panel_menus.agenda.caldav, clock, locale)
+            ShowcasedGroup::Caldav(caldav) => {
+                return vec![Box::new(CaldavGroupNode {
+                    caldav,
+                    config,
+                    node_states,
+                })];
             }
             ShowcasedGroup::Tailnet(tailnet) => {
                 return vec![Box::new(TailnetGroupNode {
@@ -64,7 +83,13 @@ impl ShowcasedGroup {
                 })];
             }
             ShowcasedGroup::LoginSession(group) => group.group_content(),
-            ShowcasedGroup::SessionFocus(group) => group.group_content(config, clock),
+            ShowcasedGroup::SessionFocus(session_focus) => {
+                return vec![Box::new(SessionFocusGroupNode {
+                    session_focus,
+                    config,
+                    node_states,
+                })];
+            }
             ShowcasedGroup::AppearancePresets(presets) => {
                 presets.group.group_content(presets.appearance)
             }

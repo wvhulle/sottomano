@@ -1,8 +1,29 @@
-use chrono::Locale;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_system_readings::SnapshotSource;
+use sottomano_toml_config::Config;
 
-mod local_date_indicator;
-pub(crate) mod local_time_indicator;
-mod zone_time_indicator;
+use self::{
+    local_date_row::LocalDateRow, local_time_row::LocalTimeRow, zone_time_row::ZoneTimeRow,
+};
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
+
+mod local_date_row;
+pub(crate) mod local_time_row;
+mod zone_time_row;
 
 use std::time::Duration;
 
@@ -17,17 +38,14 @@ use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::SnapshotDelivery;
-use sottomano_toml_config::panel_menus::agenda_menu::ClockGroupConfig;
 
 use self::{
-    local_date_indicator::LocalDate,
-    local_time_indicator::{LOCAL_TIME_GLYPH, LocalTime},
-    zone_time_indicator::ZoneTime,
+    local_date_row::LocalDate,
+    local_time_row::{LOCAL_TIME_GLYPH, LocalTime},
+    zone_time_row::ZoneTime,
 };
 use crate::{
-    group_indicators::{
-        indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
-    },
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
@@ -105,42 +123,127 @@ impl ClockGroup {
             });
         &mut self.zone_times[position].1
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct ClockGroupNode<'model> {
+    pub clock_group: &'model ClockGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> ClockGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::Clock)
+    }
 
     #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view ClockGroupConfig,
-        clock: Clock,
-        locale: Locale,
-    ) -> IndicatorGroupContent<'view> {
-        let headline_indicator = self
-            .wired_local_time_indicator(self.time.indicator(
-                |_| LocalTime::indicator(clock, locale),
-                LOCAL_TIME_GLYPH.into(),
-            ))
-            .with_headline_glyph(Phosphor::Watch(Weight::Regular).into());
-        let indicator_rows = move || {
-            [
-                self.local_time_rows(&config.local_time, clock, locale),
-                self.local_date_rows(clock, locale),
-            ]
-            .into_iter()
-            .chain(self.zone_time_listings(clock, locale))
-            .flatten()
-            .collect()
-        };
-        IndicatorGroupContent::expandable(
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Clock.title())
+    }
+
+    fn header(&self, clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
             IndicatorGroupFamily::Clock,
-            headline_indicator,
-            indicator_rows,
+            self.clock_group
+                .wired_local_time_indicator(self.clock_group.time.indicator(
+                    |_| LocalTime::indicator(clock, self.config.calendar.locale),
+                    LOCAL_TIME_GLYPH.into(),
+                ))
+                .with_headline_glyph(Phosphor::Watch(Weight::Regular).into()),
         )
-        .with_row_sources(|config| {
-            Subscription::batch(config.calendar.other_time_zones.iter().map(|zone| {
-                snapshot_subscription::<ZoneTime>(*zone)
-                    .with(*zone)
-                    .map(|(zone, sample)| ClockMessage::Zone(zone, sample))
-            }))
-            .map(PanelMenusMessage::from)
-        })
+    }
+}
+
+impl<'model> PanelNode<'model> for ClockGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let clock_group = self.clock_group;
+        let local_time = &self.config.panel_menus.agenda.clock.local_time;
+        let locale = self.config.calendar.locale;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        clock_group
+            .local_time_rows(local_time, clock, locale)
+            .into_iter()
+            .map(|indicator| Box::new(LocalTimeRow { group, indicator }) as BoxedNode<'model>)
+            .chain(
+                clock_group
+                    .local_date_rows(clock, locale)
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(LocalDateRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                clock_group
+                    .zone_time_listings(clock, locale)
+                    .into_iter()
+                    .flatten()
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(ZoneTimeRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain([Box::new(SourceNode {
+                key: NodeKey::Source {
+                    owner: Box::new(self.key()),
+                    source: ZoneTime::NAME,
+                },
+                liveness: Liveness::Pinned,
+                subscribe: move || {
+                    Subscription::batch(group.config.calendar.other_time_zones.iter().map(|zone| {
+                        snapshot_subscription::<ZoneTime>(*zone)
+                            .with(*zone)
+                            .map(|(zone, sample)| ClockMessage::Zone(zone, sample))
+                    }))
+                    .map(PanelMenusMessage::from)
+                },
+            }) as BoxedNode<'model>])
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
     }
 }

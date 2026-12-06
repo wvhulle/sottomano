@@ -1,8 +1,25 @@
-use iced::{Subscription, Task};
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
+mod weather_row;
+use iced::{Element, Subscription, Task};
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+use sottomano_system_readings::SnapshotSource;
 use sottomano_toml_config::Config;
 
-use crate::panel_menus::agenda_menu::weather_group::temperature_indicator::temperature_indicator;
+use self::weather_row::WeatherRow;
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            source_node::SourceNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+    panel_menus::agenda_menu::weather_group::temperature_indicator::temperature_indicator,
+};
 
 mod pollen_indicator;
 mod rain_indicator;
@@ -30,10 +47,7 @@ use sottomano_system_readings::{
 };
 
 use crate::{
-    group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-        subscribed_snapshot::SubscribedSnapshot,
-    },
+    group_indicators::{group_indicator::GroupIndicator, subscribed_snapshot::SubscribedSnapshot},
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
@@ -181,41 +195,129 @@ impl WeatherGroup {
         .flatten()
         .collect()
     }
-
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> IndicatorGroupContent<'view> {
-        let headline_indicator = self.temperature_headline();
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::Weather,
-            headline_indicator,
-            move || self.weather_rows(config, clock),
-        )
-        .with_row_sources(move |_| {
-            let Some(here) = self.location.get() else {
-                return Subscription::none();
-            };
-            let position = here.position_on(ForecastGrid::OpenMeteo);
-            Subscription::batch([
-                own_bus_snapshot_subscription::<Wind, _>(position, |buses, inputs| OnBus {
-                    buses,
-                    inputs,
-                })
-                .map(WeatherMessage::Wind),
-                own_bus_snapshot_subscription::<Pollen, _>(position, |buses, inputs| OnBus {
-                    buses,
-                    inputs,
-                })
-                .map(WeatherMessage::Pollen),
-            ])
-            .map(PanelMenusMessage::from)
-        })
-    }
 }
 
 fn refresh_online(source: WeatherSource) -> WeatherInteraction {
     WeatherInteraction::OnBuses(WeatherBusRequest::Refresh(source))
+}
+
+#[derive(Clone, Copy)]
+pub struct WeatherGroupNode<'model> {
+    pub weather: &'model WeatherGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> WeatherGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Weather.title())
+    }
+
+    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::Weather,
+            self.weather.temperature_headline(),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for WeatherGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let weather = self.weather;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        weather
+            .weather_rows(self.config, clock)
+            .into_iter()
+            .map(|indicator| Box::new(WeatherRow { group, indicator }) as BoxedNode<'model>)
+            .chain([
+                Box::new(SourceNode {
+                    key: NodeKey::Source {
+                        owner: Box::new(self.key()),
+                        source: Wind::NAME,
+                    },
+                    liveness: Liveness::Pinned,
+                    subscribe: move || {
+                        let Some(here) = group.weather.location.get() else {
+                            return Subscription::none();
+                        };
+                        own_bus_snapshot_subscription::<Wind, _>(
+                            here.position_on(ForecastGrid::OpenMeteo),
+                            |buses, inputs| OnBus { buses, inputs },
+                        )
+                        .map(WeatherMessage::Wind)
+                        .map(PanelMenusMessage::from)
+                    },
+                }) as BoxedNode<'model>,
+                Box::new(SourceNode {
+                    key: NodeKey::Source {
+                        owner: Box::new(self.key()),
+                        source: Pollen::NAME,
+                    },
+                    liveness: Liveness::Pinned,
+                    subscribe: move || {
+                        let Some(here) = group.weather.location.get() else {
+                            return Subscription::none();
+                        };
+                        own_bus_snapshot_subscription::<Pollen, _>(
+                            here.position_on(ForecastGrid::OpenMeteo),
+                            |buses, inputs| OnBus { buses, inputs },
+                        )
+                        .map(WeatherMessage::Pollen)
+                        .map(PanelMenusMessage::from)
+                    },
+                }) as BoxedNode<'model>,
+            ])
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
 }

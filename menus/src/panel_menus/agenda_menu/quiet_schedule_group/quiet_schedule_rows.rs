@@ -6,17 +6,12 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::IndicatorGroupFamily,
     localized_text::localized_time::LocalizedTimeFormat,
 };
-use sottomano_toml_config::Config;
 
 use super::{
-    QuietScheduleGroup, QuietSlider,
+    QuietScheduleGroup,
     quiet_window::{QuietPhase, QuietScheduleAdherence},
-};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
 };
 
 impl QuietScheduleGroup {
@@ -48,29 +43,7 @@ impl QuietScheduleGroup {
         )]
     }
 
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> IndicatorGroupContent<'view> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::QuietSchedule,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::QuietSchedule.title(),
-                self.face_icon().into(),
-            ),
-            move || {
-                Vec::from([
-                    self.follow_schedule_row(),
-                    self.quiet_slider_row(config, QuietSlider::Start),
-                    self.quiet_slider_row(config, QuietSlider::End),
-                    self.quiet_slider_row(config, QuietSlider::ScreenOff),
-                ])
-            },
-        )
-    }
-
-    fn face_icon(&self) -> Phosphor {
+    pub(super) fn face_icon(&self) -> Phosphor {
         match self.schedule_adherence {
             QuietScheduleAdherence::Followed => Phosphor::ClockUser(Weight::Fill),
             QuietScheduleAdherence::Ignored => Phosphor::ClockUser(Weight::Regular),

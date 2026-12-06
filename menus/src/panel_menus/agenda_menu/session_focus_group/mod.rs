@@ -1,7 +1,27 @@
-mod context_switch_indicator;
-mod daily_totals_indicator;
+use iced::Element;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+};
+
+use self::{
+    context_switch_row::ContextSwitchRow, daily_totals_row::DailyTotalsRow,
+    focus_timeline_row::FocusTimelineRow,
+};
+use crate::{
+    group_indicators::{
+        group_indicator::IndicatorRefresh,
+        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        panel_node::{
+            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+        },
+    },
+    group_menus::group_menu_state::GroupMenuState,
+};
+mod context_switch_row;
+mod daily_totals_row;
 mod focus_session_indicator;
-mod focus_timeline_indicator;
+mod focus_timeline_row;
 mod focus_tracker;
 mod sqlite_focus_spans;
 mod window_usage;
@@ -32,13 +52,10 @@ use sottomano_toml_config::{
     Config, panel_menus::agenda_menu::session_focus::SessionFocusConfig, severity::Severity,
 };
 
-use crate::{
-    group_indicators::indicator_group_content::IndicatorGroupContent,
-    panel_menus::agenda_menu::session_focus_group::{
-        daily_totals_indicator::DailyTotalsGauge,
-        focus_tracker::{FocusTracker, TrackerMessage},
-        window_usage::WindowUsage,
-    },
+use crate::panel_menus::agenda_menu::session_focus_group::{
+    daily_totals_row::DailyTotalsGauge,
+    focus_tracker::{FocusTracker, TrackerMessage},
+    window_usage::WindowUsage,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -208,30 +225,6 @@ impl SessionFocusGroup {
         };
         usage.body(clock.utc()).into_iter().collect()
     }
-
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> IndicatorGroupContent<'view> {
-        let locale = config.calendar.locale;
-        let headline_indicator = self
-            .focus_session(config)
-            .indicator(clock, locale)
-            .with_headline_glyph(Phosphor::Crosshair(Weight::Regular).into());
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::SessionFocus,
-            headline_indicator,
-            move || {
-                Vec::from([
-                    self.focus_timeline_row(config, clock),
-                    self.daily_totals.indicator(locale),
-                    self.context_switch_rate(config).indicator(clock),
-                ])
-            },
-        )
-    }
 }
 
 pub(super) fn break_action_buttons() -> [OngoingToastActionButton<SessionFocusMessage>; 3] {
@@ -252,4 +245,105 @@ pub(super) fn break_action_buttons() -> [OngoingToastActionButton<SessionFocusMe
             on_button_pressed: SessionFocusMessage::WarningSnoozed,
         },
     ]
+}
+
+#[derive(Clone, Copy)]
+pub struct SessionFocusGroupNode<'model> {
+    pub session_focus: &'model SessionFocusGroup,
+    pub config: &'model Config,
+    pub node_states: &'model GroupMenuState,
+}
+
+impl<'model> SessionFocusGroupNode<'model> {
+    #[must_use]
+    pub fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::SessionFocus)
+    }
+
+    #[must_use]
+    pub fn title(&self) -> IndicatorGroupTitle {
+        IndicatorGroupTitle::fixed(IndicatorGroupFamily::SessionFocus.title())
+    }
+
+    fn header(&self, clock: Clock) -> IndicatorGroupHeader<'model> {
+        IndicatorGroupHeader::sole(
+            IndicatorGroupFamily::SessionFocus,
+            self.session_focus
+                .focus_session(self.config)
+                .indicator(clock, self.config.calendar.locale)
+                .with_headline_glyph(Phosphor::Crosshair(Weight::Regular).into()),
+        )
+    }
+}
+
+impl<'model> PanelNode<'model> for SessionFocusGroupNode<'model> {
+    fn key(&self) -> NodeKey {
+        NodeKey::Group(self.identity())
+    }
+
+    fn liveness(&self) -> Liveness {
+        self.node_states.liveness(&self.key())
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        self.header(clock).node_alerts()
+    }
+
+    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+        let group = *self;
+        let session_focus = self.session_focus;
+        let config = self.config;
+        let locale = config.calendar.locale;
+        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
+            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
+                &self.key(),
+                Liveness::Pinned,
+                self.config,
+                clock,
+            ),
+            NodeOpening::Closed => Vec::new(),
+        };
+        [session_focus.focus_timeline_row(config, clock)]
+            .into_iter()
+            .map(|indicator| Box::new(FocusTimelineRow { group, indicator }) as BoxedNode<'model>)
+            .chain(
+                [session_focus.daily_totals.indicator(locale)]
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(DailyTotalsRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(
+                [session_focus.context_switch_rate(config).indicator(clock)]
+                    .into_iter()
+                    .map(|indicator| {
+                        Box::new(ContextSwitchRow { group, indicator }) as BoxedNode<'model>
+                    }),
+            )
+            .chain(headline_card_sources)
+            .collect()
+    }
+
+    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+        self.header(clock).node_hover_card(self.node_states, clock)
+    }
+
+    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
+        self.header(clock).headline_indicator.refresh
+    }
+
+    fn view(
+        self: Box<Self>,
+        placement: NodePlacement,
+        clock: Clock,
+    ) -> Element<'model, GroupEvent> {
+        let group = *self;
+        group.header(clock).node_view(
+            move || group.children(clock),
+            group.config,
+            group.node_states,
+            placement,
+            clock,
+        )
+    }
 }
