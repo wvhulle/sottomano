@@ -1,12 +1,13 @@
-use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, hover_card_source_delivery::AlertWatch,
+        },
         value_cells::LabeledValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -25,7 +26,7 @@ use super::{
 use crate::group_indicators::{
     indicator_alert::IndicatorAlert,
     indicator_drawing::NodeIcon,
-    panel_node::{Held, Indicator, NodeAlerts, PanelNode, Refresh},
+    panel_node::{Held, Indicator, PanelNode, Refresh},
 };
 
 pub(super) const CONNECTIVITY_GLYPH: Phosphor = Phosphor::CloudCheck(Weight::Regular);
@@ -61,24 +62,6 @@ pub(super) fn uplink_connectivity_alert(uplink: UplinkConnectivity) -> Indicator
         &CONNECTIVITY_LIMITS,
         |connectivity| format!("connectivity {connectivity}"),
     )
-    .also_from_menu_handle()
-}
-
-impl ReachabilityGroup {
-    #[must_use]
-    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
-        self.connectivity
-            .get()
-            .map(|uplink| {
-                uplink_connectivity_alert(*uplink).node_alerts(
-                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::Reachability),
-                    locale,
-                    clock,
-                )
-            })
-            .into_iter()
-            .collect()
-    }
 }
 
 pub struct UplinkState<'model> {
@@ -122,6 +105,10 @@ impl<'model> PanelNode<'model> for UplinkState<'model> {
 
 impl<'model> Indicator<'model> for UplinkState<'model> {
     type Reading = UplinkConnectivity;
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Watched
+    }
 
     fn reading(&self) -> Held<'model, UplinkConnectivity> {
         Held::from(&self.reachability.connectivity)

@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::AlertWatch},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -74,7 +74,6 @@ pub fn memory_alert(memory: &Memory, locale: Locale) -> IndicatorAlert {
         &FULL_PERCENT_LIMITS,
         |percent| format!("{percent} %"),
     )
-    .also_from_menu_handle()
     .with_state_toast(
         SeverityToast::new(Severity::Critical, "RAM almost full")
             .with_body(toast_body)
@@ -124,6 +123,10 @@ impl<'model> PanelNode<'model> for MemoryUsage<'model> {
 
 impl<'model> Indicator<'model> for MemoryUsage<'model> {
     type Reading = Memory;
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Watched
+    }
 
     fn reading(&self) -> Held<'model, Memory> {
         Held::from(&self.memory_board.memory)

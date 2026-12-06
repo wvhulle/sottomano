@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::AlertWatch},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -57,7 +57,7 @@ impl GpuTemperatureLabel {
             }
             GpuTemperatureThreshold::NotExposed => alert,
         };
-        alert.also_from_menu_handle().with_state_toast(
+        alert.with_state_toast(
             SeverityToast::new(Severity::Critical, "GPU overheating").with_body(html! { (label) }),
         )
     }
@@ -121,6 +121,10 @@ impl<'model> PanelNode<'model> for GpuTemperature<'model> {
 
 impl<'model> Indicator<'model> for GpuTemperature<'model> {
     type Reading = GpuSnapshot;
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Watched
+    }
 
     fn reading(&self) -> Held<'model, GpuSnapshot> {
         self.device.held_snapshot().unlisted_while_absent()

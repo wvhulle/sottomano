@@ -38,9 +38,16 @@ impl ShowcasedGroup {
                             let ErasedNode::Indicator(indicator) = child else {
                                 return None;
                             };
+                            let NodeKey::Row(indicator_key) = node_key.clone() else {
+                                return None;
+                            };
+                            let watch =
+                                group_menus.watch_of(&indicator_key, indicator.default_watch());
                             indicator.card(
                                 indicator.press_actions(config),
                                 CardHeader::Unheaded,
+                                indicator_key,
+                                watch,
                                 config,
                                 clock,
                             )

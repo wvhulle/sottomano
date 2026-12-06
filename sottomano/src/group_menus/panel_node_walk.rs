@@ -6,11 +6,12 @@ use sottomano_menus::{
         indicator_controls::IndicatorPinning,
         panel_node::{ErasedNode, Liveness, NodeAlerts, NodeKey, NodeOpening},
     },
-    group_menus::group_menu_state::{NodeStates, family_topic},
+    group_menus::group_menu_state::{GroupMenuTopic, NodeStates, family_topic},
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey,
+    background_runtime::clock::Clock,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::AlertWatch},
     indicator_group_identity::IndicatorGroupIdentity,
 };
 use sottomano_toml_config::Config;
@@ -27,6 +28,7 @@ pub(crate) struct WalkedNode<'model> {
     pub(crate) key: NodeKey,
     pub(crate) node: ErasedNode<'model>,
     pub(crate) contribution: NodeContribution,
+    pub(crate) watch: AlertWatch,
 }
 
 enum HoveredHeadline {
@@ -61,6 +63,15 @@ impl<'model> PanelWalk<'model> {
         }
     }
 
+    fn watch(&self, node: &ErasedNode<'model>, key: &NodeKey) -> AlertWatch {
+        match (node, key) {
+            (ErasedNode::Indicator(indicator), NodeKey::Row(indicator_key)) => self
+                .node_states
+                .watch_of(indicator_key, indicator.default_watch()),
+            _ => AlertWatch::Unwatched,
+        }
+    }
+
     fn walked(
         &self,
         node: ErasedNode<'model>,
@@ -69,11 +80,13 @@ impl<'model> PanelWalk<'model> {
         hovered_headline: &HoveredHeadline,
     ) -> Vec<WalkedNode<'model>> {
         let liveness = self.liveness(&node, &key, hovered_headline);
-        let children = match liveness {
-            Liveness::Open | Liveness::Pinned | Liveness::LeadsToLive => {
+        let watch = self.watch(&node, &key);
+        let children = match (&node, liveness) {
+            (ErasedNode::Group(_), _)
+            | (_, Liveness::Open | Liveness::Pinned | Liveness::LeadsToLive) => {
                 node.children(self.config, self.clock)
             }
-            Liveness::Closed => Vec::new(),
+            (_, Liveness::Closed) => Vec::new(),
         };
         let child_headline = match &node {
             ErasedNode::Group(group)
@@ -89,13 +102,6 @@ impl<'model> PanelWalk<'model> {
             | ErasedNode::Section(_)
             | ErasedNode::Source(_) => HoveredHeadline::NotHovered,
         };
-        let contribution = match liveness {
-            Liveness::Open | Liveness::Pinned => NodeContribution::Contributes,
-            Liveness::LeadsToLive | Liveness::Closed if parent == Liveness::Open => {
-                NodeContribution::Contributes
-            }
-            Liveness::LeadsToLive | Liveness::Closed => NodeContribution::OnlyListed,
-        };
         let walked_children: Vec<WalkedNode<'model>> = children
             .into_iter()
             .flat_map(|child| {
@@ -103,10 +109,21 @@ impl<'model> PanelWalk<'model> {
                 self.walked(child, child_key, liveness, &child_headline)
             })
             .collect();
+        let child_contributes = walked_children
+            .iter()
+            .any(|walked| walked.contribution == NodeContribution::Contributes);
+        let contribution = match (&node, liveness, watch) {
+            (_, Liveness::Open | Liveness::Pinned, _)
+            | (ErasedNode::Indicator(_), _, AlertWatch::Watched) => NodeContribution::Contributes,
+            _ if parent == Liveness::Open => NodeContribution::Contributes,
+            (ErasedNode::Group(_), _, _) if child_contributes => NodeContribution::Contributes,
+            _ => NodeContribution::OnlyListed,
+        };
         once(WalkedNode {
             key,
             node,
             contribution,
+            watch,
         })
         .chain(walked_children)
         .collect()
@@ -122,38 +139,29 @@ impl DesktopShell {
         }
     }
 
-    pub(crate) fn walked_panel_nodes(&self) -> Vec<WalkedNode<'_>> {
+    fn walked_topic_nodes(&self, topic: GroupMenuTopic) -> Vec<WalkedNode<'_>> {
         let walk = self.panel_walk();
-        composed_menu_topics()
-            .flat_map(|topic| {
-                let menu_key = NodeKey::Menu(topic);
-                let menu_liveness = walk.node_states.liveness(&menu_key);
-                let groups = match menu_liveness {
-                    Liveness::Open | Liveness::Pinned | Liveness::LeadsToLive => {
-                        self.topic_group_menu(topic).group_children(self.clock)
-                    }
-                    Liveness::Closed => Vec::new(),
-                };
-                groups
-                    .into_iter()
-                    .flat_map(|group| {
-                        let group_key = group.key(&menu_key);
-                        walk.walked(
-                            group,
-                            group_key,
-                            menu_liveness,
-                            &HoveredHeadline::NotHovered,
-                        )
-                    })
-                    .collect::<Vec<_>>()
+        let menu_key = NodeKey::Menu(topic);
+        let menu_liveness = walk.node_states.liveness(&menu_key);
+        self.topic_group_menu(topic)
+            .group_children(self.clock)
+            .into_iter()
+            .flat_map(|group| {
+                let group_key = group.key(&menu_key);
+                walk.walked(
+                    group,
+                    group_key,
+                    menu_liveness,
+                    &HoveredHeadline::NotHovered,
+                )
             })
             .collect()
     }
 
-    fn live_panel_nodes(&self) -> impl Iterator<Item = WalkedNode<'_>> {
-        self.walked_panel_nodes()
-            .into_iter()
-            .filter(|walked| walked.contribution == NodeContribution::Contributes)
+    pub(crate) fn walked_panel_nodes(&self) -> Vec<WalkedNode<'_>> {
+        composed_menu_topics()
+            .flat_map(|topic| self.walked_topic_nodes(topic))
+            .collect()
     }
 
     pub(crate) fn live_panel_sources(&self) -> Subscription<PanelMenusMessage> {
@@ -161,20 +169,32 @@ impl DesktopShell {
             composed_menu_topics()
                 .map(|topic| self.topic_group_menu(topic).handle_source())
                 .chain(
-                    self.live_panel_nodes()
+                    self.walked_panel_nodes()
+                        .into_iter()
+                        .filter(|walked| walked.contribution == NodeContribution::Contributes)
                         .map(|walked| walked.node.source(&self.config)),
                 ),
         )
     }
 
-    pub(crate) fn live_panel_alerts(&self) -> NodeAlerts {
-        composed_menu_topics()
-            .map(|topic| self.topic_group_menu(topic).handle_alerts(self.clock))
-            .chain(
-                self.live_panel_nodes()
-                    .map(|walked| walked.node.alerts(&walked.key, &self.config, self.clock)),
-            )
+    fn alerts_of<'model>(&'model self, walked: Vec<WalkedNode<'model>>) -> NodeAlerts {
+        walked
+            .into_iter()
+            .filter(|walked| walked.contribution == NodeContribution::Contributes)
+            .map(|walked| {
+                walked
+                    .node
+                    .alerts(&walked.key, walked.watch, &self.config, self.clock)
+            })
             .collect()
+    }
+
+    pub(crate) fn live_panel_alerts(&self) -> NodeAlerts {
+        self.alerts_of(self.walked_panel_nodes())
+    }
+
+    pub(crate) fn topic_alerts(&self, topic: GroupMenuTopic) -> NodeAlerts {
+        self.alerts_of(self.walked_topic_nodes(topic))
     }
 
     pub(crate) fn panel_node_with(&self, key: &NodeKey) -> Option<ErasedNode<'_>> {

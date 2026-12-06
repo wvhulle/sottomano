@@ -36,7 +36,7 @@ impl DesktopShell {
         let groups = &self.panel_contents;
         let menu_node = self
             .topic_group_menu_of(topic, move |clock| self.topic_group_nodes(topic, clock))
-            .with_handle_alerts(move |clock| self.handle_alerts(topic, clock))
+            .with_topic_alerts(move |_clock| self.topic_alerts(topic))
             .with_handle_sources(move || self.handle_sources(topic));
         let config = &self.config;
         let icon_catalog = &self.icon_catalog;

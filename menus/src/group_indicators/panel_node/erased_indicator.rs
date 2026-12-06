@@ -1,7 +1,10 @@
 use std::{borrow::Cow, rc::Rc};
 
 use corredo::press_actions::{Gesture, MouseGesture, PressAction};
-use sottomano_surfaces::shell_theme::status_look::Activity;
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    shell_theme::status_look::Activity,
+};
 
 use super::indicator::PRESSED_GESTURES;
 use crate::{
@@ -198,6 +201,10 @@ impl<'model, Node: Indicator<'model> + 'model> DynIndicator<'model> for ErasedIn
             .chain(scroll_action)
             .chain(node_actions)
             .collect()
+    }
+
+    fn default_watch(&self) -> AlertWatch {
+        self.0.default_watch()
     }
 
     fn pinning(&self, config: &Config) -> IndicatorPinning {

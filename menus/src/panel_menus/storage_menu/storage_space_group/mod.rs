@@ -1,4 +1,3 @@
-use chrono::Locale;
 use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
 use sottomano_toml_config::Config;
 
@@ -44,7 +43,7 @@ use sottomano_system_readings::{
 };
 
 pub use self::filesystem_properties::FilesystemProperty;
-use crate::group_indicators::{panel_node::NodeAlerts, subscribed_snapshot::SubscribedSnapshot};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 const BCACHEFS_FS_TYPE: &str = "bcachefs";
 const SUBVOLUME_USAGE_GLYPH: Phosphor = Phosphor::FolderSimple(Weight::Regular);
@@ -182,14 +181,6 @@ impl StorageSpaceGroup {
     pub fn interact(&mut self, interaction: StorageInteraction) -> Task<StorageMessage> {
         let StorageInteraction::Refresh(source) = interaction;
         self.refresh(source)
-    }
-
-    #[must_use]
-    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
-        self.filesystems
-            .values()
-            .map(|filesystem| Self::mount_alerts(filesystem, locale, clock))
-            .collect()
     }
 }
 

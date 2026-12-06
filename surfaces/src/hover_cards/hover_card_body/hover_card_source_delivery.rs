@@ -6,7 +6,7 @@ use sottomano_toml_config::severity::Severity;
 use super::Section;
 use crate::{
     background_runtime::clock::Clock,
-    hover_cards::{CardHeader, PressAction},
+    hover_cards::{CardHeader, IndicatorKey, PressAction},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,9 +105,19 @@ impl HoverCard {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AlertReach {
-    WhileShownOrPinned,
-    AlsoFromMenuHandle,
+pub enum AlertWatch {
+    Watched,
+    Unwatched,
+}
+
+impl AlertWatch {
+    #[must_use]
+    pub const fn toggled(self) -> Self {
+        match self {
+            AlertWatch::Watched => AlertWatch::Unwatched,
+            AlertWatch::Unwatched => AlertWatch::Watched,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -120,5 +130,6 @@ pub struct LimitLine {
 pub struct AlertLine {
     pub title: String,
     pub limits: Vec<LimitLine>,
-    pub reach: AlertReach,
+    pub watch: AlertWatch,
+    pub indicator: IndicatorKey,
 }

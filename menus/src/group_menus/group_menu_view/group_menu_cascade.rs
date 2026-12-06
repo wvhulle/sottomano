@@ -88,6 +88,9 @@ impl<'model> TopicMenuNode<'model> {
                                 .card(
                                     listed.indicator.press_actions(self.config),
                                     CardHeader::Unheaded,
+                                    listed.key.clone(),
+                                    self.group_menus
+                                        .watch_of(&listed.key, listed.indicator.default_watch()),
                                     self.config,
                                     clock,
                                 )

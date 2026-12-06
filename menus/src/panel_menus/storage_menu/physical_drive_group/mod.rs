@@ -8,7 +8,6 @@ use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode, PanelNode};
 
 mod bcachefs_member;
 
-mod disk_handle_alerts;
 mod disk_space;
 mod disk_transfer;
 mod drive_health;

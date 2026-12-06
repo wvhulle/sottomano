@@ -1,4 +1,3 @@
-use chrono::Locale;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::NodeName,
@@ -49,7 +48,6 @@ use sottomano_toml_config::{
 };
 
 use crate::group_indicators::{
-    panel_node::NodeAlerts,
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::{ToggleControl, ToggleMessage},
 };
@@ -147,21 +145,6 @@ impl ComputeGroup {
                 .press()
                 .map(ComputeMessage::X3dCachePreference),
         }
-    }
-
-    #[must_use]
-    pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
-        self.cpu_temperature
-            .get()
-            .map(|temperature| {
-                cpu_temperature::temperature_alert(temperature, clock, locale).node_alerts(
-                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute),
-                    locale,
-                    clock,
-                )
-            })
-            .into_iter()
-            .collect()
     }
 }
 

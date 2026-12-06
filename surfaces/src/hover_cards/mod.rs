@@ -1,3 +1,4 @@
+use crate::hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch;
 pub mod anchored_popup;
 pub mod core_grid;
 pub mod hardware_identity_sections;
@@ -213,4 +214,8 @@ pub enum PopupMessage {
     RefreshHoveredIndicator,
     OutputWindows(OutputWindowsInteraction),
     ReleaseFromPanel(PanelPin),
+    ToggleAlertWatch {
+        indicator: IndicatorKey,
+        current: AlertWatch,
+    },
 }

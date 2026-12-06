@@ -15,6 +15,7 @@ use super::{
 use crate::{
     fixtures::press_replies,
     showcase_message::{ShowcaseInteraction, ShowcaseMessage},
+    showcase_program::GroupMenuPin,
 };
 
 impl ShowcaseState {
@@ -67,6 +68,12 @@ impl ShowcaseState {
                 Task::none()
             }
             PopupMessage::ReleaseFromPanel(panel_pin) => self.release_from_panel(panel_pin),
+            PopupMessage::ToggleAlertWatch { indicator, current } => {
+                self.update_group_menus(GroupMenuMessage::SetWatch {
+                    entry: GroupMenuPin::Item(indicator),
+                    watch: current.toggled(),
+                })
+            }
             PopupMessage::CopyText(_)
             | PopupMessage::OpenUrl(_)
             | PopupMessage::FocusWindow(_)

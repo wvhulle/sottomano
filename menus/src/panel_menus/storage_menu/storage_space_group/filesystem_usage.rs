@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::AlertWatch},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -54,7 +54,6 @@ pub(crate) fn filesystem_usage_alert(usage: &FilesystemUsage) -> IndicatorAlert 
         &free_space_limits(usage),
         |free| format!("{free} free"),
     )
-    .also_from_menu_handle()
     .with_state_toast(
         SeverityToast::new(Severity::Critical, "Disk almost full").with_progress(
             NotificationProgress::Measured(percent_fill(usage.used_pct())),
@@ -100,6 +99,10 @@ impl<'model> PanelNode<'model> for FilesystemSpace<'model> {
 
 impl<'model> Indicator<'model> for FilesystemSpace<'model> {
     type Reading = FilesystemUsage;
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Watched
+    }
 
     fn reading(&self) -> Held<'model, FilesystemUsage> {
         Held::from(&self.filesystem.usage)

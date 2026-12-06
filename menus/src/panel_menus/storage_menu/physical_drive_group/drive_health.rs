@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::AlertWatch},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -65,7 +65,6 @@ pub(crate) fn drive_health_alert(health: &DriveHealth) -> IndicatorAlert {
     .critical_past(Crossing::Above, &TOLERATED_IO_ERRORS, |errors| {
         format!("{errors} I/O errors")
     })
-    .also_from_menu_handle()
     .with_state_toast(
         SeverityToast::new(Severity::Critical, "Drive needs attention").with_body(body),
     )
@@ -142,6 +141,10 @@ impl<'model> PanelNode<'model> for DriveHealthState<'model> {
 
 impl<'model> Indicator<'model> for DriveHealthState<'model> {
     type Reading = DriveHealth;
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Watched
+    }
 
     fn reading(&self) -> Held<'model, DriveHealth> {
         Held::from(&self.samples.drive_health)

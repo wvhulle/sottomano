@@ -19,7 +19,8 @@ use crate::{
 
 pub mod card_section;
 pub mod erased_nodes;
-pub mod group_views;
+pub mod group_alert_watch;
+mod group_views;
 pub mod indicator;
 pub mod indicator_group;
 pub mod indicator_views;

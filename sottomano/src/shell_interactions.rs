@@ -2,7 +2,7 @@ use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_menus::{
     group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_menu_state::{GroupMenuMessage, PanelPin, PanelPinDuration},
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, PanelPin, PanelPinDuration},
     panel_menus::settings_menu::appearance_presets_group::AppearancePresetsMessage,
 };
 use sottomano_surfaces::{
@@ -55,6 +55,12 @@ impl DesktopShell {
                 self.interact_output_windows(window_interaction)
             }
             PopupMessage::ReleaseFromPanel(panel_pin) => self.release_from_panel(panel_pin),
+            PopupMessage::ToggleAlertWatch { indicator, current } => {
+                self.update_group_menus(GroupMenuMessage::SetWatch {
+                    entry: GroupMenuPin::Item(indicator),
+                    watch: current.toggled(),
+                })
+            }
         }
     }
 

@@ -304,7 +304,6 @@ impl BatteryTime {
             .limited_by(Crossing::Below, &EMPTY_LIMITS, |time_left| {
                 format!("{} left", duration_text(*time_left, locale))
             })
-            .also_from_menu_handle()
             .with_state_toast(
                 SeverityToast::new(Severity::Warning, "Battery running out")
                     .with_body(html! { (label) })

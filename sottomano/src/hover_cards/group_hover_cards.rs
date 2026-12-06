@@ -35,12 +35,23 @@ impl DesktopShell {
                 &self.panel_contents.group_menus,
                 self.clock,
             ),
-            ErasedNode::Indicator(indicator) => indicator.card(
-                indicator.press_actions(&self.config),
-                header,
-                &self.config,
-                self.clock,
-            ),
+            ErasedNode::Indicator(indicator) => {
+                let NodeKey::Row(indicator_key) = key else {
+                    return None;
+                };
+                let watch = self
+                    .panel_contents
+                    .group_menus
+                    .watch_of(&indicator_key, indicator.default_watch());
+                indicator.card(
+                    indicator.press_actions(&self.config),
+                    header,
+                    indicator_key,
+                    watch,
+                    &self.config,
+                    self.clock,
+                )
+            }
             ErasedNode::Section(_) | ErasedNode::Source(_) => None,
         }
     }

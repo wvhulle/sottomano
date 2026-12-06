@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -12,12 +12,15 @@ pub use sottomano_surfaces::menu_handles::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
-    hover_cards::{IndicatorKey, PanelPinOrigin},
+    hover_cards::{
+        IndicatorKey, PanelPinOrigin, hover_card_body::hover_card_source_delivery::AlertWatch,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     shell_theme::shell_layer_appearance::ShellLayer,
 };
 use sottomano_system_readings::sqlite_state_store::StoreError;
 
+use self::sqlite_alert_watches::WatchChange;
 use crate::{
     group_indicators::{
         group_events::{GroupExpansions, IndicatorGroupExpansionMessage},
@@ -34,6 +37,7 @@ use crate::{
 
 mod family_topics;
 mod node_opening;
+pub(crate) mod sqlite_alert_watches;
 pub(crate) mod sqlite_group_menu_presentation;
 pub(crate) mod sqlite_panel_pins;
 
@@ -70,6 +74,12 @@ pub enum GroupMenuMessage {
         entry: GroupMenuPin,
     },
     PinSaved(Result<(), Arc<StoreError>>),
+    WatchesLoaded(BTreeMap<StoredGroupMenuPin, AlertWatch>),
+    SetWatch {
+        entry: GroupMenuPin,
+        watch: AlertWatch,
+    },
+    WatchSaved(Result<(), Arc<StoreError>>),
     Menu {
         menu: GroupMenuTopic,
         action: NestedMenuAction<NodeKey>,
@@ -132,6 +142,7 @@ pub struct NodeStates {
     pub presentation: NestedMenuPresentation,
     pub empty_group_listing: EmptyGroupListing,
     pinned: BTreeSet<StoredGroupMenuPin>,
+    watches: BTreeMap<StoredGroupMenuPin, AlertWatch>,
     pub inspection: GroupMenuInspection,
     recently_open_menus: Vec<RecentlyOpenMenu>,
     shown_menu: ShownMenu,
@@ -146,6 +157,7 @@ impl Default for NodeStates {
             presentation: NestedMenuPresentation::default(),
             empty_group_listing: EmptyGroupListing::default(),
             pinned: BTreeSet::new(),
+            watches: BTreeMap::new(),
             inspection: GroupMenuInspection::default(),
             recently_open_menus: Vec::new(),
             shown_menu: ShownMenu::Closed,
@@ -159,6 +171,10 @@ impl NodeStates {
         Task::batch([
             LayerAppearanceControls::load(ShellLayer::Menus).map(GroupMenuMessage::Appearance),
             Task::perform(sqlite_panel_pins::load(), GroupMenuMessage::PinsLoaded),
+            Task::perform(
+                sqlite_alert_watches::load(),
+                GroupMenuMessage::WatchesLoaded,
+            ),
             Task::perform(
                 sqlite_group_menu_presentation::load(),
                 GroupMenuMessage::PresentationLoaded,
@@ -272,6 +288,17 @@ impl NodeStates {
                     GroupMenuMessage::PinSaved(store_outcome.map_err(Arc::new))
                 })
             }
+            GroupMenuMessage::WatchesLoaded(watches) => {
+                self.watches = watches;
+                Task::none()
+            }
+            GroupMenuMessage::SetWatch { entry, watch } => self.set_watch(entry, watch),
+            GroupMenuMessage::WatchSaved(store_outcome) => {
+                if let Err(store_error) = store_outcome {
+                    tracing::warn!(error = %store_error, "alert watch change was not saved");
+                }
+                Task::none()
+            }
             GroupMenuMessage::PinSaved(store_outcome) => {
                 if let Err(store_error) = store_outcome {
                     tracing::warn!("group menu pins: the pin change was not saved: {store_error}");
@@ -322,4 +349,49 @@ impl NodeStates {
             }
         }
     }
+}
+
+impl NodeStates {
+    #[must_use]
+    pub fn watch_of(&self, indicator: &IndicatorKey, default_watch: AlertWatch) -> AlertWatch {
+        let row = stored_menu_pin(GroupMenuPin::Item(indicator.clone()));
+        let group = stored_menu_pin(GroupMenuPin::Group(indicator.group.clone()));
+        self.watches
+            .get(&row)
+            .or_else(|| self.watches.get(&group))
+            .copied()
+            .unwrap_or(default_watch)
+    }
+
+    fn set_watch(&mut self, entry: GroupMenuPin, watch: AlertWatch) -> Task<GroupMenuMessage> {
+        let cleared_rows: Vec<StoredGroupMenuPin> = match &entry {
+            GroupMenuPin::Group(group) => {
+                let group_target = stored_menu_pin(GroupMenuPin::Group(group.clone()));
+                self.watches
+                    .keys()
+                    .filter(|target| target.belongs_to(&group_target))
+                    .cloned()
+                    .collect()
+            }
+            GroupMenuPin::Item(_) => Vec::new(),
+        };
+        cleared_rows.iter().for_each(|target| {
+            self.watches.remove(target);
+        });
+        let target = stored_menu_pin(entry);
+        self.watches.insert(target.clone(), watch);
+        Task::batch(
+            cleared_rows
+                .into_iter()
+                .map(|cleared| saved_watch(cleared, WatchChange::Cleared))
+                .chain([saved_watch(target, WatchChange::Set(watch))]),
+        )
+    }
+}
+
+fn saved_watch(target: StoredGroupMenuPin, change: WatchChange) -> Task<GroupMenuMessage> {
+    Task::perform(
+        sqlite_alert_watches::save(target, change),
+        |store_outcome| GroupMenuMessage::WatchSaved(store_outcome.map_err(Arc::new)),
+    )
 }

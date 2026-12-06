@@ -39,10 +39,11 @@ use crate::{
     },
     group_menus::{
         group_menu_state::{
-            GroupMenuMessage, IndicatorPin, NodeStates, PanelPin, PanelPinDuration, family_topic,
+            GroupMenuMessage, GroupMenuPin, IndicatorPin, NodeStates, PanelPin, PanelPinDuration,
+            family_topic,
         },
         group_menu_view::menu_event,
-        menu_rows::group_menu_entries::{PinState, pin_toggle},
+        menu_rows::group_menu_entries::{PinState, bell_toggle, pin_toggle},
     },
 };
 
@@ -141,10 +142,16 @@ impl<'model> dyn DynIndicator<'model> + 'model {
             NodeOpening::Closed => MenuRowEmphasis::Plain,
         };
         let icon_size_px = config.theme.font.icon_size_px;
+        let watch = node_states.watch_of(&key, self.default_watch());
         let alert = self.alert(config, clock);
-        let alert_bell = (!alert.declared.alert_lines(&alert.name).is_empty()).then(|| {
-            IconGlyph::from(Phosphor::Bell(Weight::Regular))
-                .view(icon_size_px, emphasis.text_color())
+        let alert_lines = alert.declared.alert_lines(&alert.name, key.clone(), watch);
+        let alert_bell = (!alert_lines.is_empty()).then(|| {
+            bell_toggle(
+                GroupMenuPin::Item(key.clone()),
+                watch,
+                emphasis,
+                icon_size_px,
+            )
         });
         let indicator_pins = match node_states.row_pin(topic, key.clone(), self.pinning(config)) {
             IndicatorPin::Unpinnable => Vec::new(),

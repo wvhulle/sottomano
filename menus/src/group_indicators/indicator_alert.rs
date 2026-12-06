@@ -5,9 +5,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
         IndicatorKey,
-        hover_card_body::hover_card_source_delivery::{AlertLine, AlertReach, LimitLine},
+        hover_card_body::hover_card_source_delivery::{AlertLine, AlertWatch, LimitLine},
     },
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupInstance},
     notification_toasts::ongoing_toast::{
         ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
     },
@@ -20,27 +19,14 @@ use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use crate::group_indicators::{
     group_events::GroupToastRequests, indicator_group_interaction::IndicatorGroupInteraction,
-    panel_node::NodeAlerts,
 };
 
+#[derive(Default)]
 pub(crate) struct DeclaredToasts {
     pub(crate) limit_lines: Vec<LimitLine>,
-    pub(crate) reach: AlertReach,
     pub(crate) alerts: IndicatorAlerts,
     pub(crate) action_buttons: Vec<OngoingToastActionButton<IndicatorGroupInteraction>>,
     pub(crate) ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
-}
-
-impl Default for DeclaredToasts {
-    fn default() -> Self {
-        Self {
-            limit_lines: Vec::new(),
-            reach: AlertReach::WhileShownOrPinned,
-            alerts: IndicatorAlerts::default(),
-            action_buttons: Vec::new(),
-            ongoing_toasts: Vec::new(),
-        }
-    }
 }
 
 impl DeclaredToasts {
@@ -65,7 +51,12 @@ impl DeclaredToasts {
         ]);
     }
 
-    pub(crate) fn alert_lines(&self, name: &str) -> Vec<AlertLine> {
+    pub(crate) fn alert_lines(
+        &self,
+        name: &str,
+        indicator: IndicatorKey,
+        watch: AlertWatch,
+    ) -> Vec<AlertLine> {
         let title = match &self.alerts.state_toast {
             StateToast::NotifyFromSeverity(severity_toast) => {
                 severity_toast.summary_text.to_owned()
@@ -76,7 +67,8 @@ impl DeclaredToasts {
         vec![AlertLine {
             title,
             limits: self.limit_lines.clone(),
-            reach: self.reach,
+            watch,
+            indicator,
         }]
     }
 
@@ -170,12 +162,6 @@ impl IndicatorAlert {
             .for_each(|limit_line| {
                 limit_line.condition = format!("{} {note}", limit_line.condition);
             });
-        self
-    }
-
-    #[must_use]
-    pub fn also_from_menu_handle(mut self) -> Self {
-        self.declared.reach = AlertReach::AlsoFromMenuHandle;
         self
     }
 
@@ -283,42 +269,5 @@ impl IndicatorAlert {
     #[must_use]
     pub fn severity(&self) -> Severity {
         self.declared.severity(self.status_look)
-    }
-
-    #[must_use]
-    pub fn node_alerts(
-        &self,
-        group: IndicatorGroupIdentity,
-        locale: Locale,
-        clock: Clock,
-    ) -> NodeAlerts {
-        let instance = group.instance.clone();
-        NodeAlerts {
-            severity: self.severity(),
-            toasts: self.declared.toast_requests(
-                self.name.clone(),
-                self.status_look,
-                IndicatorKey {
-                    group: group.clone(),
-                    name: self.name.clone(),
-                },
-                IndicatorGroupInteraction::expand_group(group),
-                locale,
-                clock,
-            ),
-            lines: self
-                .declared
-                .alert_lines(&self.name)
-                .into_iter()
-                .map(|line| match &instance {
-                    IndicatorGroupInstance::Sole => line,
-                    IndicatorGroupInstance::Durable(durable)
-                    | IndicatorGroupInstance::Session { durable, .. } => AlertLine {
-                        title: format!("{} · {durable}", line.title),
-                        ..line
-                    },
-                })
-                .collect(),
-        }
     }
 }

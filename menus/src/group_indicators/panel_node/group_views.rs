@@ -20,7 +20,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         CardHeader, Gesture, HoverTarget, IndicatorKey, MouseGesture, PanelPinOrigin, PressAction,
-        hover_card_body::hover_card_source_delivery::HoverCard, hoverable,
+        hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
+        hoverable,
     },
     shell_theme::{
         engaged_looks::glyph_looks,
@@ -43,7 +44,7 @@ use crate::{
     },
     group_menus::{
         group_menu_state::{GroupMenuMessage, GroupMenuPin, NodeStates, family_topic},
-        menu_rows::group_menu_entries::{PinState, pin_toggle},
+        menu_rows::group_menu_entries::{PinState, bell_toggle, pin_toggle},
     },
 };
 
@@ -148,7 +149,12 @@ impl<'model> dyn DynGroup<'model> + 'model {
             node_states.expansions.state_of(&self.identity()),
             config,
         );
-        headline.card(gestures, header, config, clock)
+        let headline_key = IndicatorKey {
+            group: self.identity(),
+            name: (&headline.name()).into(),
+        };
+        let watch = node_states.watch_of(&headline_key, headline.default_watch());
+        headline.card(gestures, header, headline_key, watch, config, clock)
     }
 
     pub fn menu_header(
@@ -172,6 +178,20 @@ impl<'model> dyn DynGroup<'model> + 'model {
             PanelPinOrigin::Pinned(_) => PinState::Pinned,
             PanelPinOrigin::Unpinned => PinState::Unpinned,
         };
+        let alerting_watches = self.alerting_watch(config, node_states, clock);
+        let group_bell = (!alerting_watches.is_empty()).then(|| {
+            let group_watch = if alerting_watches.contains(&AlertWatch::Unwatched) {
+                AlertWatch::Unwatched
+            } else {
+                AlertWatch::Watched
+            };
+            bell_toggle(
+                GroupMenuPin::Group(identity.clone()),
+                group_watch,
+                emphasis,
+                config.theme.font.icon_size_px,
+            )
+        });
         let headline = self.headline();
         let look = headline.face(config, clock).status_look;
         let group_icon = self.icon(config);
@@ -185,12 +205,12 @@ impl<'model> dyn DynGroup<'model> + 'model {
                     group_icon.placed_view(config, look, IconPlace::MenuRow(engagement))
                 })
                 .value(value)
-                .trailing([pin_toggle(
+                .trailing(group_bell.into_iter().chain([pin_toggle(
                     GroupMenuPin::Group(identity),
                     pin_state,
                     emphasis,
                     config.theme.font.icon_size_px,
-                )]),
+                )])),
         )
         .view(row_layout, menu_metrics(config))
     }

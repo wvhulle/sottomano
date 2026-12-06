@@ -8,7 +8,7 @@ use sottomano_surfaces::{
 
 use self::{
     boot_timeline::{BootDuration, StartupUnitsNode},
-    failed_units::{FailedUnitsNode, failed_units_alert},
+    failed_units::FailedUnitsNode,
     last_shutdown::LastShutdownNode,
     slow_jobs::SlowJobsNode,
 };
@@ -50,7 +50,7 @@ use sottomano_toml_config::{
     Config, panel_menus::services_menu::systemd_manager::SystemdManagerConfig,
 };
 
-use crate::group_indicators::{panel_node::NodeAlerts, subscribed_snapshot::SubscribedSnapshot};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 pub(super) fn unit_scope_icon(scope: SystemdUnitScope) -> Phosphor {
     match scope {
@@ -180,24 +180,6 @@ impl SystemdManagerGroup {
 }
 
 impl SystemdManagerGroup {
-    #[must_use]
-    pub fn handle_alerts(&self, config: &Config, clock: Clock) -> NodeAlerts {
-        let failed_alerts = [&self.failed_system, &self.failed_user]
-            .into_iter()
-            .filter_map(SubscribedSnapshot::get)
-            .filter(|failed| !failed.units.is_empty())
-            .map(|failed| failed_units_alert(failed, config, clock));
-        failed_alerts
-            .map(|alert| {
-                alert.node_alerts(
-                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::SystemdManager),
-                    config.calendar.locale,
-                    clock,
-                )
-            })
-            .collect()
-    }
-
     fn state(&self) -> StatusLook {
         match self.boot.get() {
             None => StatusLook {

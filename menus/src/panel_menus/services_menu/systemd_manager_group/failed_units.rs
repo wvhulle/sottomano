@@ -8,7 +8,10 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::Weight,
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, SectionTable, SectionTitle, headed_table},
+        hover_card_body::{
+            Section, SectionTable, SectionTitle, headed_table,
+            hover_card_source_delivery::AlertWatch,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -132,7 +135,6 @@ pub(super) fn failed_units_alert(
         .critical_past(Crossing::Above, &TOLERATED_FAILED_UNITS, |count| {
             format!("{count} failed units")
         })
-        .also_from_menu_handle()
         .with_ongoing_toasts(failed_unit_toasts)
 }
 
@@ -271,6 +273,10 @@ impl<'model> PanelNode<'model> for FailedUnitsNode<'model> {
 
 impl<'model> Indicator<'model> for FailedUnitsNode<'model> {
     type Reading = FailedUnits;
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Watched
+    }
 
     fn reading(&self) -> Held<'model, FailedUnits> {
         Held::from(self.snapshot)

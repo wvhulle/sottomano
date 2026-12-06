@@ -13,7 +13,6 @@ use crate::group_indicators::{
 };
 
 mod memory_growth;
-mod memory_handle_alerts;
 mod memory_slot;
 mod memory_usage;
 mod module_temperature;

@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Section, SectionTitle, dictionary_table, headed_table,
-            hover_card_figure_payloads::ThreadCell,
+            hover_card_figure_payloads::ThreadCell, hover_card_source_delivery::AlertWatch,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -136,7 +136,6 @@ pub(crate) fn temperature_alert(
             duration_text(SUSTAINED_CRITICAL, locale),
             thresholds.basis.text(thresholds.critical)
         ))
-        .also_from_menu_handle()
         .with_state_toast(
             SeverityToast::new(Severity::Critical, "CPU overheating")
                 .with_body(temperature_toast_text(temperature, clock, locale)),
@@ -312,6 +311,10 @@ impl<'model> PanelNode<'model> for CpuTemperature<'model> {
 
 impl<'model> Indicator<'model> for CpuTemperature<'model> {
     type Reading = Temperature;
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Watched
+    }
 
     fn reading(&self) -> Held<'model, Temperature> {
         Held::from(&self.compute.cpu_temperature)

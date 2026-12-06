@@ -4,7 +4,9 @@ use corredo::engagement::Engagement;
 use iced::{Element, Task, mouse::ScrollDelta};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{MouseGesture, PressAction},
+    hover_cards::{
+        MouseGesture, PressAction, hover_card_body::hover_card_source_delivery::AlertWatch,
+    },
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::SnapshotSource;
@@ -172,6 +174,10 @@ pub trait Indicator<'model>: PanelNode<'model> {
 
     fn press_actions(&self) -> Vec<PressAction> {
         Vec::new()
+    }
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Unwatched
     }
 
     fn listed(&self, _reading: &'model Self::Reading) -> Presence {

@@ -18,14 +18,14 @@ use sottomano_toml_config::severity::Severity;
 use super::HoverCardContent;
 use crate::{
     glyph_icons::{
-        icon_glyph::IconGlyph,
+        glyph_button::glyph_button,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
         PopupMessage, PressAction,
         hover_card_body::{
             SectionTitle,
-            hover_card_source_delivery::{AlertLine, AlertReach, SectionSource},
+            hover_card_source_delivery::{AlertLine, AlertWatch, SectionSource},
         },
     },
 };
@@ -44,12 +44,26 @@ impl HoverCardContent<'_> {
     pub(super) fn alerts_block(&self, alerts: &[AlertLine]) -> Element<'static, PopupMessage> {
         let font = &self.config.theme.font;
         let alert_views = alerts.iter().map(|alert| {
-            let reach_text = match alert.reach {
-                AlertReach::AlsoFromMenuHandle => "also while its menu is closed",
-                AlertReach::WhileShownOrPinned => "only while shown or pinned",
+            let (reach_text, bell) = match alert.watch {
+                AlertWatch::Watched => (
+                    "also while its menu is closed",
+                    Phosphor::Bell(Weight::Fill),
+                ),
+                AlertWatch::Unwatched => (
+                    "only while shown or pinned",
+                    Phosphor::Bell(Weight::Regular),
+                ),
             };
             let title_row = row([
-                IconGlyph::from(Phosphor::Bell(Weight::Fill)).view(font.icon_size_px, text_color),
+                glyph_button(
+                    bell,
+                    font.icon_size_px,
+                    text_color,
+                    PopupMessage::ToggleAlertWatch {
+                        indicator: alert.indicator.clone(),
+                        current: alert.watch,
+                    },
+                ),
                 self.bold_title(&alert.title).into(),
             ])
             .spacing(self.config.theme.spacing.item_gap)

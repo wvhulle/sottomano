@@ -5,7 +5,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
         CardHeader, IndicatorKey, PressAction,
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section,
+            hover_card_source_delivery::{AlertWatch, HoverCard},
+        },
     },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
@@ -79,7 +82,15 @@ pub trait DynIndicator<'model>: DynPanelNode<'model> {
 
     fn refresh(&self, config: &Config) -> NodeRefresh;
 
-    fn alerts(&self, key: IndicatorKey, config: &'model Config, clock: Clock) -> NodeAlerts {
+    fn default_watch(&self) -> AlertWatch;
+
+    fn alerts(
+        &self,
+        key: IndicatorKey,
+        watch: AlertWatch,
+        config: &'model Config,
+        clock: Clock,
+    ) -> NodeAlerts {
         let alert = self.alert(config, clock);
         NodeAlerts {
             severity: alert.declared.severity(alert.status_look),
@@ -87,11 +98,11 @@ pub trait DynIndicator<'model>: DynPanelNode<'model> {
                 alert.name.clone(),
                 alert.status_look,
                 key.clone(),
-                IndicatorGroupInteraction::expand_group(key.group),
+                IndicatorGroupInteraction::expand_group(key.group.clone()),
                 config.calendar.locale,
                 clock,
             ),
-            lines: alert.declared.alert_lines(&alert.name),
+            lines: alert.declared.alert_lines(&alert.name, key, watch),
         }
     }
 
@@ -99,6 +110,8 @@ pub trait DynIndicator<'model>: DynPanelNode<'model> {
         &self,
         gestures: Vec<PressAction>,
         header: CardHeader,
+        key: IndicatorKey,
+        watch: AlertWatch,
         config: &'model Config,
         clock: Clock,
     ) -> Option<HoverCard> {
@@ -111,7 +124,7 @@ pub trait DynIndicator<'model>: DynPanelNode<'model> {
                     ErasedNode::Group(_) | ErasedNode::Indicator(_) | ErasedNode::Source(_) => None,
                 }),
             gestures,
-            alert.declared.alert_lines(&alert.name),
+            alert.declared.alert_lines(&alert.name, key, watch),
             header,
         )
     }
@@ -187,12 +200,18 @@ impl<'model> ErasedNode<'model> {
     }
 
     #[must_use]
-    pub fn alerts(&self, key: &NodeKey, config: &'model Config, clock: Clock) -> NodeAlerts {
+    pub fn alerts(
+        &self,
+        key: &NodeKey,
+        watch: AlertWatch,
+        config: &'model Config,
+        clock: Clock,
+    ) -> NodeAlerts {
         match (self, key) {
             (ErasedNode::Indicator(indicator), NodeKey::Row(indicator_key))
                 if indicator.presence() == Presence::Listed =>
             {
-                indicator.alerts(indicator_key.clone(), config, clock)
+                indicator.alerts(indicator_key.clone(), watch, config, clock)
             }
             _ => NodeAlerts::default(),
         }

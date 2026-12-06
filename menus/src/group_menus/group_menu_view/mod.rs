@@ -42,7 +42,7 @@ const BADGE_SCALE: f32 = 0.6;
 mod group_menu_cascade;
 
 type GroupsBuilder<'model> = Box<dyn Fn(Clock) -> Vec<ErasedNode<'model>> + 'model>;
-type HandleAlerts<'model> = Box<dyn Fn(Clock) -> NodeAlerts + 'model>;
+type TopicAlerts<'model> = Box<dyn Fn(Clock) -> NodeAlerts + 'model>;
 type HandleSources<'model> = Box<dyn Fn() -> Subscription<PanelMenusMessage> + 'model>;
 type EntriesBuilder<'model> =
     Box<dyn Fn(CascadeDirection) -> Vec<MenuEntry<'model, NodeKey, GroupEvent>> + 'model>;
@@ -59,7 +59,7 @@ pub struct TopicMenuNode<'model> {
     assets: WindowAssets<'model>,
     groups: GroupsBuilder<'model>,
     handle_badge: MenuHandleBadge,
-    handle_alerts: HandleAlerts<'model>,
+    topic_alerts: TopicAlerts<'model>,
     handle_sources: HandleSources<'model>,
     handle_expansion: ExpansionState,
     contents: MenuContents<'model>,
@@ -118,7 +118,7 @@ impl<'model> TopicMenuNode<'model> {
             assets,
             groups: Box::new(groups),
             handle_badge: MenuHandleBadge::Unbadged,
-            handle_alerts: Box::new(|_| NodeAlerts::default()),
+            topic_alerts: Box::new(|_| NodeAlerts::default()),
             handle_sources: Box::new(Subscription::none),
             handle_expansion: ExpansionState::Collapsed,
             contents: MenuContents::Groups,
@@ -145,9 +145,9 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     #[must_use]
-    pub fn with_handle_alerts(self, handle_alerts: impl Fn(Clock) -> NodeAlerts + 'model) -> Self {
+    pub fn with_topic_alerts(self, topic_alerts: impl Fn(Clock) -> NodeAlerts + 'model) -> Self {
         Self {
-            handle_alerts: Box::new(handle_alerts),
+            topic_alerts: Box::new(topic_alerts),
             ..self
         }
     }
@@ -222,7 +222,7 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     fn handle_view(self, panel_position: Position, clock: Clock) -> Element<'model, GroupEvent> {
-        let highest_alert_severity = self.handle_alerts(clock).severity;
+        let highest_alert_severity = self.topic_alerts(clock).severity;
         let icon_size = self.config.theme.font.icon_size_px;
         let topic = self.topic;
         let handle_badge = self.handle_badge;
@@ -307,8 +307,8 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     #[must_use]
-    pub fn handle_alerts(&self, clock: Clock) -> NodeAlerts {
-        (self.handle_alerts)(clock)
+    pub fn topic_alerts(&self, clock: Clock) -> NodeAlerts {
+        (self.topic_alerts)(clock)
     }
 
     #[must_use]
@@ -316,7 +316,7 @@ impl<'model> TopicMenuNode<'model> {
         HoverCard::new(
             Vec::new(),
             self.handle_press_actions(),
-            self.handle_alerts(clock).lines,
+            self.topic_alerts(clock).lines,
             CardHeader::Unheaded,
         )
     }

@@ -2,8 +2,8 @@ use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::Section,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    hover_cards::hover_card_body::{Section, hover_card_source_delivery::AlertWatch},
+    indicator_group_identity::NodeName,
     notification_toasts::ongoing_toast::OngoingToastActionButton,
     shell_theme::status_look::StatusLook,
 };
@@ -14,7 +14,7 @@ use crate::{
     group_indicators::{
         indicator_alert::IndicatorAlert,
         indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutLabel},
-        panel_node::{Held, Indicator, NodeAlerts, PanelNode, Presence, Refresh},
+        panel_node::{Held, Indicator, PanelNode, Presence, Refresh},
     },
     panel_menus::hardware_menu::power_group::{
         Battery, PowerGroup, PowerInteraction, PowerMessage, battery_refresh,
@@ -41,20 +41,6 @@ impl PowerGroup {
                 });
         time.alert(locale, sounds)
             .with_action_buttons(switch_to_saving_profiles)
-    }
-
-    #[must_use]
-    pub fn handle_alerts(&self, locale: Locale, sounds: &PowerSounds, clock: Clock) -> NodeAlerts {
-        self.battery_time()
-            .map(|time| {
-                self.battery_time_alert(time, locale, sounds).node_alerts(
-                    IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power),
-                    locale,
-                    clock,
-                )
-            })
-            .into_iter()
-            .collect()
     }
 
     pub(in crate::panel_menus::hardware_menu::power_group) fn battery_time(
@@ -95,6 +81,10 @@ impl<'model> PanelNode<'model> for BatteryTimeLeft<'model> {
 
 impl<'model> Indicator<'model> for BatteryTimeLeft<'model> {
     type Reading = Battery;
+
+    fn default_watch(&self) -> AlertWatch {
+        AlertWatch::Watched
+    }
 
     fn reading(&self) -> Held<'model, Battery> {
         Held::from(&self.power.battery).unlisted_while_absent()

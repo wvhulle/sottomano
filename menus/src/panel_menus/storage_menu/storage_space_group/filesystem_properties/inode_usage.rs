@@ -59,7 +59,6 @@ impl InodeUsageIndicator {
             &FREE_INODES_SHARE_LIMITS,
             |free_share| format!("{:.0} % free", free_share * 100.0),
         )
-        .also_from_menu_handle()
         .with_state_toast(
             SeverityToast::new(Severity::Critical, "Running out of inodes")
                 .with_body(html! { (label) })

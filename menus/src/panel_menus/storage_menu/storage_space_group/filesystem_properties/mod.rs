@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
     indicator_group_identity::NodeName,
     shell_theme::status_look::StatusLook,
 };
@@ -62,13 +63,6 @@ pub enum FilesystemProperty {
 }
 
 impl FilesystemProperty {
-    fn listed_for(usage: &FilesystemUsage) -> Vec<FilesystemProperty> {
-        LISTED_PROPERTIES
-            .into_iter()
-            .filter(|property| property.row(usage).is_some())
-            .collect()
-    }
-
     fn row<'view>(
         &self,
         usage: &'view FilesystemUsage,
@@ -206,21 +200,6 @@ impl FilesystemPropertyIndicator<'_> {
     }
 }
 
-pub(super) fn filesystem_property_alerts(
-    usage: &FilesystemUsage,
-    locale: Locale,
-) -> impl Iterator<Item = IndicatorAlert> {
-    FilesystemProperty::listed_for(usage)
-        .into_iter()
-        .filter_map(move |property| {
-            let row = property.row(usage)?;
-            if let FilesystemPropertyIndicator::Ext4Errors(_) = row {
-                return None;
-            }
-            row.alert(locale)
-        })
-}
-
 pub struct MountedProperty<'model> {
     pub filesystem: &'model MountedFilesystem,
     pub property: FilesystemProperty,
@@ -275,6 +254,17 @@ impl<'model> PanelNode<'model> for MountedProperty<'model> {
 
 impl<'model> Indicator<'model> for MountedProperty<'model> {
     type Reading = FilesystemUsage;
+
+    fn default_watch(&self) -> AlertWatch {
+        match self.property {
+            FilesystemProperty::Inodes | FilesystemProperty::MetadataRoom => AlertWatch::Watched,
+            FilesystemProperty::Mount
+            | FilesystemProperty::Volume
+            | FilesystemProperty::Compression
+            | FilesystemProperty::Ext4Errors
+            | FilesystemProperty::Ext4Writes => AlertWatch::Unwatched,
+        }
+    }
 
     fn reading(&self) -> Held<'model, FilesystemUsage> {
         Held::from(&self.filesystem.usage).unlisted_while_absent()

@@ -45,10 +45,10 @@ pub enum StoredGroupMenuPin {
 
 #[derive(Queryable, Insertable)]
 #[diesel(table_name = panel_pins)]
-struct PanelPinRow {
-    group_family: String,
-    group_instance: String,
-    indicator_name: String,
+pub(super) struct PanelPinRow {
+    pub(super) group_family: String,
+    pub(super) group_instance: String,
+    pub(super) indicator_name: String,
 }
 
 impl From<PanelPinRow> for StoredGroupMenuPin {
@@ -141,4 +141,23 @@ fn write_pin(
             .execute(connection)?,
     };
     Ok(())
+}
+
+impl StoredGroupMenuPin {
+    pub(super) fn belongs_to(&self, group: &StoredGroupMenuPin) -> bool {
+        match (self, group) {
+            (
+                StoredGroupMenuPin::Item {
+                    group_family,
+                    group_instance,
+                    ..
+                },
+                StoredGroupMenuPin::Group {
+                    group_family: wanted_family,
+                    group_instance: wanted_instance,
+                },
+            ) => group_family == wanted_family && group_instance == wanted_instance,
+            _ => false,
+        }
+    }
 }

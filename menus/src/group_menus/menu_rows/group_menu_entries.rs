@@ -1,8 +1,11 @@
 use corredo::popovers::{MenuRowEmphasis, anchor_marker};
 use iced::Element;
-use sottomano_surfaces::glyph_icons::{
-    glyph_button::glyph_button,
-    phosphor::{Phosphor, Weight},
+use sottomano_surfaces::{
+    glyph_icons::{
+        glyph_button::glyph_button,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
 };
 
 use crate::{
@@ -39,5 +42,26 @@ pub(crate) fn pin_toggle<'view>(
             }),
         ),
         entry,
+    )
+}
+
+pub(crate) fn bell_toggle<'view>(
+    entry: GroupMenuPin,
+    watch: AlertWatch,
+    emphasis: MenuRowEmphasis,
+    icon_size_px: f32,
+) -> Element<'view, GroupEvent> {
+    let bell_weight = match watch {
+        AlertWatch::Watched => Weight::Fill,
+        AlertWatch::Unwatched => Weight::Regular,
+    };
+    glyph_button(
+        Phosphor::Bell(bell_weight),
+        icon_size_px,
+        emphasis.text_color(),
+        menu_event(GroupMenuMessage::SetWatch {
+            entry,
+            watch: watch.toggled(),
+        }),
     )
 }
