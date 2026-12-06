@@ -71,6 +71,7 @@ impl HoverTarget {
                 | NodeKey::Menu(_)
                 | NodeKey::Group(_)
                 | NodeKey::Card(_)
+                | NodeKey::Section { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             },
@@ -94,6 +95,7 @@ impl HoverTarget {
                 | NodeKey::Menu(_)
                 | NodeKey::Row(_)
                 | NodeKey::Card(_)
+                | NodeKey::Section { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             },

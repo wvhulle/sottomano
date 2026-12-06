@@ -37,11 +37,11 @@ pub trait PanelNode<'model> {
 
     fn key(&self) -> NodeKey;
 
-    fn sources(&self) -> Subscription<PanelMenusMessage>;
+    fn sources(&self, clock: Clock) -> Subscription<PanelMenusMessage>;
 
     fn alerts(&self, clock: Clock) -> NodeAlerts;
 
-    fn children(&self) -> Vec<Self::Child>;
+    fn children(&self, clock: Clock) -> Vec<Self::Child>;
 
     fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent>;
 
@@ -59,7 +59,7 @@ impl<'model> PanelNode<'model> for NoChildren {
         match *self {}
     }
 
-    fn sources(&self) -> Subscription<PanelMenusMessage> {
+    fn sources(&self, _clock: Clock) -> Subscription<PanelMenusMessage> {
         match *self {}
     }
 
@@ -67,7 +67,7 @@ impl<'model> PanelNode<'model> for NoChildren {
         match *self {}
     }
 
-    fn children(&self) -> Vec<Self::Child> {
+    fn children(&self, _clock: Clock) -> Vec<Self::Child> {
         match *self {}
     }
 
@@ -79,14 +79,15 @@ impl<'model> PanelNode<'model> for NoChildren {
 pub fn live_sources<'model, Node: PanelNode<'model>>(
     node: &Node,
     group_menus: &GroupMenuState,
+    clock: Clock,
 ) -> Subscription<PanelMenusMessage> {
     match node.opening(group_menus) {
-        NodeOpening::Closed => node.sources(),
+        NodeOpening::Closed => node.sources(clock),
         NodeOpening::Opened => Subscription::batch(
-            once(node.sources()).chain(
-                node.children()
+            once(node.sources(clock)).chain(
+                node.children(clock)
                     .iter()
-                    .map(|child| live_sources(child, group_menus)),
+                    .map(|child| live_sources(child, group_menus, clock)),
             ),
         ),
     }
@@ -101,7 +102,7 @@ pub fn live_alerts<'model, Node: PanelNode<'model>>(
         NodeOpening::Closed => node.alerts(clock),
         NodeOpening::Opened => once(node.alerts(clock))
             .chain(
-                node.children()
+                node.children(clock)
                     .iter()
                     .map(|child| live_alerts(child, group_menus, clock)),
             )
@@ -141,6 +142,7 @@ impl FromIterator<NodeAlerts> for NodeAlerts {
 
 pub mod card_node;
 pub mod row_node;
+pub mod section_node;
 
 #[cfg(test)]
 mod tests;

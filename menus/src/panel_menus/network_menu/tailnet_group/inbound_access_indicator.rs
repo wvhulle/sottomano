@@ -200,7 +200,7 @@ impl TailnetGroup {
                 self.inbound_access
                     .sections_described_by(tailscale_inbound_access_sections)
             }))
-            .with_card_sources(|_| {
+            .with_section_source::<TailscaleInboundAccess>(|_| {
                 snapshot_subscription::<TailscaleInboundAccess>(())
                     .map(TailnetMessage::InboundAccessFetched)
                     .map(PanelMenusMessage::from)

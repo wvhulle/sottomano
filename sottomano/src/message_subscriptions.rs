@@ -85,8 +85,12 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
         })
         .map(Message::ConfigFileChanged),
         PanelContents::subscription(),
-        live_sources(&state.panel_root_node(), &state.panel_contents.group_menus)
-            .map(Message::PanelMenus),
+        live_sources(
+            &state.panel_root_node(),
+            &state.panel_contents.group_menus,
+            state.clock,
+        )
+        .map(Message::PanelMenus),
         Subscription::run(desktop_bus_events).map(Message::DesktopBus),
         state.desktop_buses.connected_buses().map_or_else(
             || Subscription::run(fallback_icon_theme).map(Message::IconThemeChanged),

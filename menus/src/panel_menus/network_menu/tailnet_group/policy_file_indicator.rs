@@ -125,6 +125,8 @@ impl TailnetGroup {
     pub(super) fn policy_file_row(&self) -> GroupIndicator<'_> {
         PolicyFileIndicator::indicator()
             .with_hover_card(Box::new(move |_| self.policy_file_access.sections()))
-            .with_card_sources(move |_| self.policy_file_access.card_sources())
+            .with_section_source::<TailscalePolicyFile>(move |_| {
+                self.policy_file_access.card_sources()
+            })
     }
 }

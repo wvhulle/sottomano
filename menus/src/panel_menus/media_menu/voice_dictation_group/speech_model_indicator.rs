@@ -225,11 +225,13 @@ impl VoiceDictationGroup {
             }))
             .refreshed_by(Self::refreshed_from(VoiceDictationSource::Engine));
         match self.model_repository() {
-            Some(repository) => engine_indicator.with_card_sources(move |_| {
-                snapshot_subscription::<HuggingFaceModelCard>(repository.clone())
-                    .map(VoiceDictationMessage::ModelCardFetched)
-                    .map(PanelMenusMessage::from)
-            }),
+            Some(repository) => {
+                engine_indicator.with_section_source::<HuggingFaceModelCard>(move |_| {
+                    snapshot_subscription::<HuggingFaceModelCard>(repository.clone())
+                        .map(VoiceDictationMessage::ModelCardFetched)
+                        .map(PanelMenusMessage::from)
+                })
+            }
             None => engine_indicator,
         }
     }

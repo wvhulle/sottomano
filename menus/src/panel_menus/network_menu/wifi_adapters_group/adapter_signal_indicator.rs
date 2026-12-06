@@ -10,7 +10,9 @@ use sottomano_surfaces::{
 use sottomano_system_readings::network_connectivity::{
     interface_bus_attachment::AdapterIdentity,
     network_manager_proxies::{LinkPhase, NetworkName, RadioPower},
-    wifi_connection::{AccessPointAssociation, AdapterAddressing, WifiAdapter, WifiAdapterDetails},
+    wifi_connection::{
+        AccessPointAssociation, AdapterAddressing, WifiAdapter, WifiAdapterDetails, WifiDetails,
+    },
 };
 
 use super::WifiAdaptersGroup;
@@ -126,7 +128,7 @@ impl WifiAdaptersGroup {
         .with_hover_card(Box::new(move |_| {
             self.adapter_signal_hover_card(adapter, radio_power)
         }))
-        .with_card_sources(super::details_card_sources)
+        .with_section_source::<WifiDetails>(super::details_card_sources)
     }
 
     fn adapter_signal_hover_card(

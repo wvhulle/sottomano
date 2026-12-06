@@ -24,7 +24,7 @@ use crate::{
         group_indicator::GroupIndicator,
         panel_node::{
             NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode, card_node::card_view,
-            row_node::RowNode,
+            row_node::RowNode, section_node::section_source,
         },
     },
     group_menus::{
@@ -82,6 +82,10 @@ impl<'model> GroupNode<'model> {
         )
     }
 
+    pub(crate) fn rows(&self) -> Vec<RowNode<'model>> {
+        self.row_nodes(self.content.group_rows())
+    }
+
     fn row_nodes(&self, group_rows: Vec<GroupIndicator<'model>>) -> Vec<RowNode<'model>> {
         let expand = self.content.expand_interaction();
         group_rows
@@ -128,7 +132,7 @@ impl<'model> GroupNode<'model> {
         if indicator_key.group != self.content.group_identity {
             return None;
         }
-        self.children()
+        self.rows()
             .into_iter()
             .find(|row| row.indicator().indicator_name() == indicator_key.name)
     }
@@ -140,7 +144,7 @@ impl<'model> GroupNode<'model> {
     ) -> MenuEntry<'model, NodeKey, GroupEvent> {
         let opening = self.opening(self.group_menus);
         let rows = match opening {
-            NodeOpening::Opened => self.children(),
+            NodeOpening::Opened => self.rows(),
             NodeOpening::Closed => Vec::new(),
         };
         let header_emphasis = match self.group_menus.opening(&self.key()) {
@@ -195,9 +199,14 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
         NodeKey::Group(self.content.group_identity.clone())
     }
 
-    fn sources(&self) -> Subscription<PanelMenusMessage> {
+    fn sources(&self, clock: Clock) -> Subscription<PanelMenusMessage> {
         let headline_card_sources = match self.group_menus.hovered_headline(self.identity()) {
-            NodeOpening::Opened => (self.content.headline_indicator.card_sources)(self.config),
+            NodeOpening::Opened => {
+                let headline = &self.content.headline_indicator;
+                Subscription::batch((headline.card)(clock).iter().map(|section| {
+                    section_source(&section.source, &headline.section_sources, self.config)
+                }))
+            }
             NodeOpening::Closed => Subscription::none(),
         };
         Subscription::batch([
@@ -214,8 +223,8 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
         }
     }
 
-    fn children(&self) -> Vec<RowNode<'model>> {
-        self.row_nodes(self.content.group_rows())
+    fn children(&self, _clock: Clock) -> Vec<RowNode<'model>> {
+        self.rows()
     }
 
     fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {
@@ -234,7 +243,7 @@ impl<'model> PanelNode<'model> for GroupNode<'model> {
                     );
                 }
                 Row::with_children(
-                    self.children()
+                    self.rows()
                         .into_iter()
                         .filter_map(|row| row.pinned_view(panel_position, clock)),
                 )

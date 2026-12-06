@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, hash::Hasher as _};
+use std::{collections::BTreeSet, hash::Hasher as _, rc::Rc};
 
 use corredo::popovers::NestedMenuAction;
 use iced::{
@@ -8,15 +8,20 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    hover_cards::hover_card_body::{
+        Section, SectionWidget, hover_card_source_delivery::SourceDelivery,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_system_readings::SnapshotSource;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode, live_alerts, live_sources,
+    section_node::section_source,
 };
 use crate::{
-    group_indicators::indicator_group_content::GroupEvent,
+    group_indicators::{group_indicator::SectionSources, indicator_group_content::GroupEvent},
     group_menus::group_menu_state::{GroupMenuState, GroupMenuTopic, OpenGroupMenu},
     panel_menus::{
         agenda_menu::clock_group::{ClockMessage, local_time_indicator::LocalTime},
@@ -44,7 +49,7 @@ impl PanelNode<'static> for FixtureNode {
         self.key.clone()
     }
 
-    fn sources(&self) -> Subscription<PanelMenusMessage> {
+    fn sources(&self, _clock: Clock) -> Subscription<PanelMenusMessage> {
         match self.declared_source {
             DeclaredSource::Nothing => Subscription::none(),
             DeclaredSource::LocalTime => snapshot_subscription::<LocalTime>(())
@@ -60,7 +65,7 @@ impl PanelNode<'static> for FixtureNode {
         }
     }
 
-    fn children(&self) -> Vec<FixtureNode> {
+    fn children(&self, _clock: Clock) -> Vec<FixtureNode> {
         self.children
             .iter()
             .map(|child| FixtureNode {
@@ -176,6 +181,7 @@ fn two_nodes_declaring_one_source_share_its_subscription() {
     let recipes = into_recipes(live_sources(
         &menu_reading_the_clock,
         &menus_showing(GroupMenuTopic::Agenda),
+        Clock::real(),
     ));
     let identities: BTreeSet<u64> = recipes
         .iter()
@@ -183,4 +189,30 @@ fn two_nodes_declaring_one_source_share_its_subscription() {
         .collect();
     assert_eq!(recipes.len(), 2);
     assert_eq!(identities.len(), 1);
+}
+
+#[test]
+fn a_section_runs_the_source_of_the_snapshot_it_shows() {
+    let local_time_sources: SectionSources<'static> = Rc::new(|source_name, _| {
+        if source_name == <LocalTime as SnapshotSource>::NAME {
+            snapshot_subscription::<LocalTime>(())
+                .map(ClockMessage::Time)
+                .map(PanelMenusMessage::from)
+        } else {
+            Subscription::none()
+        }
+    });
+    let config = Config::default();
+    let shown_section = Section::source_state::<LocalTime>(SourceDelivery::Loading, String::new());
+    let local_section = Section::new("Notes", SectionWidget::paragraph(String::new()));
+    let recipes_of = |section: &Section| {
+        into_recipes(section_source(
+            &section.source,
+            &local_time_sources,
+            &config,
+        ))
+        .len()
+    };
+    assert_eq!(recipes_of(&shown_section), 1);
+    assert_eq!(recipes_of(&local_section), 0);
 }

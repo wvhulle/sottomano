@@ -81,7 +81,7 @@ impl LoginSessionGroup {
                 );
                 sections
             }))
-            .with_card_sources(super::service_manager_card_sources)
+            .with_section_source::<UserServiceManager>(super::service_manager_card_sources)
             .refreshed_by(identity_refresh())
     }
 }

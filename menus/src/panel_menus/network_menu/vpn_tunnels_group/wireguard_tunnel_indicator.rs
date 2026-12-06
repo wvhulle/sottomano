@@ -31,6 +31,7 @@ use crate::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
         indicator_group_interaction::IndicatorGroupInteraction,
+        subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPosition,
     },
     panel_menus::menu_routing::PanelMenusMessage,
@@ -331,13 +332,12 @@ impl VpnTunnelsGroup {
                         sections.extend(
                             self.tunnel_address
                                 .get(&tunnel.interface)
-                                .map_or_else(Vec::new, |snapshot| {
-                                    snapshot.sections_described_by(tunnel_address_sections)
-                                }),
+                                .unwrap_or(&SubscribedSnapshot::default())
+                                .sections_described_by(tunnel_address_sections),
                         );
                         sections
                     }))
-                    .with_card_sources(move |_| {
+                    .with_section_source::<TunnelAddress>(move |_| {
                         own_bus_snapshot_subscription::<TunnelAddress, _>(
                             tunnel.interface.clone(),
                             |buses, inputs| OnBus { buses, inputs },

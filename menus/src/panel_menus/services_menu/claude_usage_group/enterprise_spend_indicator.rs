@@ -137,7 +137,7 @@ impl ClaudeUsageGroup {
                 );
                 sections
             }))
-            .with_card_sources(move |_| self.organization_card_sources())
+            .with_section_source::<ClaudeOrganization>(move |_| self.organization_card_sources())
             .refreshed_by(ClaudeUsageInteraction::OnBuses(
                 ClaudeUsageBusRequest::RefreshEnterpriseSpend,
             ))

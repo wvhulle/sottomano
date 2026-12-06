@@ -127,7 +127,7 @@ impl LoginSessionGroup {
                 );
                 sections
             }))
-            .with_card_sources(super::compositor_card_sources)
+            .with_section_source::<GraphicalSession>(super::compositor_card_sources)
             .refreshed_by(identity_refresh())
     }
 }

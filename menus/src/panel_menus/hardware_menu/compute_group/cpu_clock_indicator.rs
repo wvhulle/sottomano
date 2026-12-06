@@ -139,7 +139,7 @@ impl ComputeGroup {
     ) -> GroupIndicator<'view> {
         clock_indicator
             .with_hover_card(Box::new(move |_| self.cpu_clock_card()))
-            .with_card_sources(super::cpu_clock_card_sources)
+            .with_section_source::<CpuCoreLoads>(super::cpu_clock_card_sources)
             .refreshed_by(ComputeInteraction::Refresh(ComputeSource::CpuClock))
     }
 

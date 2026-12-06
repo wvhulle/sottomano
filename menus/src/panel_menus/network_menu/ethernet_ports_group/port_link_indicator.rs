@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::network_connectivity::{
-    ethernet_connection::{Port, PortLink, PortState},
+    ethernet_connection::{EthernetDetails, Port, PortLink, PortState},
     interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
 };
 
@@ -92,7 +92,7 @@ impl EthernetPortsGroup {
         }
         .indicator()
         .with_hover_card(Box::new(move |_| self.port_link_hover_card(port_state)))
-        .with_card_sources(super::details_card_sources)
+        .with_section_source::<EthernetDetails>(super::details_card_sources)
     }
 
     fn port_link_hover_card(&self, port_state: &PortState) -> Vec<Section> {

@@ -98,7 +98,7 @@ impl<'model> RowNode<'model> {
         let indicator_key = self.indicator_key();
         let beside_card = match self.opening(self.group_menus) {
             NodeOpening::Opened => self
-                .children()
+                .children(clock)
                 .into_iter()
                 .next()
                 .map(|card| card.view(NodePlacement::Card, clock)),
@@ -188,7 +188,7 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
         NodeKey::Row(self.indicator_key())
     }
 
-    fn sources(&self) -> Subscription<PanelMenusMessage> {
+    fn sources(&self, _clock: Clock) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
             (self.indicator.row_sources)(self.config),
             (self.group_row_sources)(self.config),
@@ -207,11 +207,11 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
         }
     }
 
-    fn children(&self) -> Vec<CardNode<'model>> {
+    fn children(&self, _clock: Clock) -> Vec<CardNode<'model>> {
         vec![CardNode {
             indicator_key: self.indicator_key(),
             card: Rc::clone(&self.indicator.card),
-            card_sources: Rc::clone(&self.indicator.card_sources),
+            section_sources: Rc::clone(&self.indicator.section_sources),
             press_actions: self.indicator.press_actions(),
             config: self.config,
             assets: self.assets,

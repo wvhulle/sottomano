@@ -10,11 +10,17 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
-    ai_usage_spend::llama_server_slots::{DecodeRate, LlamaModel, LlamaServer, LlamaServerUnit},
+    ai_usage_spend::{
+        gguf_header_model_card::GgufModelCard,
+        llama_server_slots::{
+            DecodeRate, LlamaModel, LlamaModelProps, LlamaServer, LlamaServerUnit,
+        },
+    },
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
     systemd_units_journal::{
         SystemdUnitScope, service_commands::ServiceCommands, unit_active_state::UnitActivity,
     },
+    voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
 };
 use uom::si::f64::Frequency;
 
@@ -287,7 +293,9 @@ impl ScopedLlamaServers {
                     .with_hover_card(Box::new(move |_| {
                         samples.model_hover_card(model_sections())
                     }))
-                    .with_card_sources(move |_| model_card_sources(unit)),
+                    .with_section_source::<LlamaModelProps>(move |_| model_card_sources(unit))
+                    .with_section_source::<GgufModelCard>(move |_| model_card_sources(unit))
+                    .with_section_source::<HuggingFaceModelCard>(move |_| model_card_sources(unit)),
                 );
                 let server_busy = server.busy_slots().next().is_some();
                 if server_busy && let DecodeRate::Measured(rate) = server.generation_rate {

@@ -13,6 +13,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotSource,
     cpu_memory_compute::{
+        amd_l3_pmu_cache_traffic::L3CacheTraffic,
         cpu_busy_processes::CpuBusyProcesses,
         cpu_core_loads::{CpuCoreLoads, CpuUsage, LoadSplit},
     },
@@ -183,7 +184,9 @@ impl ComputeGroup {
     ) -> GroupIndicator<'view> {
         load_indicator
             .with_hover_card(Box::new(move |_| self.cpu_load_card()))
-            .with_card_sources(super::cpu_load_card_sources)
+            .with_section_source::<CpuCoreLoads>(super::cpu_load_card_sources)
+            .with_section_source::<CpuBusyProcesses>(super::cpu_load_card_sources)
+            .with_section_source::<L3CacheTraffic>(super::cpu_load_card_sources)
             .refreshed_by(ComputeInteraction::Refresh(ComputeSource::CpuLoad))
     }
 

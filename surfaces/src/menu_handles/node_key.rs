@@ -18,6 +18,7 @@ pub enum NodeKey {
     Group(IndicatorGroupIdentity),
     Row(IndicatorKey),
     Card(IndicatorKey),
+    Section { card: IndicatorKey, title: String },
     DbusMenuItem(i32),
     LauncherSubmenu(AppLauncherSubmenu),
 }

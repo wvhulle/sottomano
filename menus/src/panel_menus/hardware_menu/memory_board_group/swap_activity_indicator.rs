@@ -157,7 +157,7 @@ impl MemoryBoardGroup {
                 );
                 sections
             }))
-            .with_card_sources(super::swapped_processes_card_sources)
+            .with_section_source::<SwappedProcesses>(super::swapped_processes_card_sources)
             .refreshed_by(MemoryBoardInteraction::Refresh(MemoryBoardSource::Swap))
     }
 }

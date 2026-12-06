@@ -211,9 +211,9 @@ fn stamped_by_source<'view, Family: ContainerFamily, Source: SnapshotSource>(
     row: FamilyIndicator<'view, Family>,
 ) -> FamilyIndicator<'view, Family> {
     FamilyIndicator {
-        indicator: row.indicator.wrap_hover_card(|indicator_card| {
-            Box::new(move |clock| source.hover_card_with(indicator_card(clock)))
-        }),
+        indicator: row
+            .indicator
+            .wrap_hover_card(move |sections| source.hover_card_with(sections)),
         ..row
     }
 }

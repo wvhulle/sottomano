@@ -148,11 +148,9 @@ impl WifiAdaptersGroup {
             headline_indicator,
             move || {
                 iter::once(self.adapter_signal_row(adapter, radio_power))
-                    .chain(
-                        rows().map(|adapter_item| {
-                            adapter_item.with_card_sources(details_card_sources)
-                        }),
-                    )
+                    .chain(rows().map(|adapter_item| {
+                        adapter_item.with_section_source::<WifiDetails>(details_card_sources)
+                    }))
                     .collect()
             },
         )

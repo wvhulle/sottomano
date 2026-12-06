@@ -192,7 +192,7 @@ impl<'model> TopicMenuNode<'model> {
         OpenGroupMenu {
             topic: self.topic,
             families: self
-                .children()
+                .group_nodes()
                 .iter()
                 .map(|group| group.identity().family)
                 .collect(),
@@ -204,7 +204,7 @@ impl<'model> TopicMenuNode<'model> {
         target: &HoverTarget,
         read: impl FnOnce(&GroupIndicator<'model>) -> Read,
     ) -> Option<Read> {
-        self.children()
+        self.group_nodes()
             .into_iter()
             .find(|group| match target.headline_group() {
                 Some(group_identity) => group.identity() == group_identity,
@@ -217,14 +217,14 @@ impl<'model> TopicMenuNode<'model> {
 
     #[must_use]
     pub fn hovered_row(&self, target: &HoverTarget) -> Option<RowNode<'model>> {
-        self.children()
+        self.group_nodes()
             .iter()
             .find_map(|group| group.hovered_row(target))
     }
 
     #[must_use]
     pub fn hover_card(&self, target: &HoverTarget, clock: Clock) -> Option<HoverCard> {
-        self.children()
+        self.group_nodes()
             .iter()
             .find_map(|group| group.hover_card(target, clock))
     }
@@ -233,7 +233,7 @@ impl<'model> TopicMenuNode<'model> {
     pub fn pinned_groups(&self) -> Vec<GroupNode<'model>> {
         match self.group_menus.panel_items_in(self.topic) {
             PanelItems::Present => self
-                .children()
+                .group_nodes()
                 .into_iter()
                 .filter(|group| {
                     self.group_menus.panel_items_of(group.identity()) == PanelItems::Present
@@ -300,22 +300,9 @@ impl<'model> TopicMenuNode<'model> {
     }
 }
 
-impl<'model> PanelNode<'model> for TopicMenuNode<'model> {
-    type Child = GroupNode<'model>;
-
-    fn key(&self) -> NodeKey {
-        NodeKey::Menu(self.topic)
-    }
-
-    fn sources(&self) -> Subscription<PanelMenusMessage> {
-        (self.handle_sources)()
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        (self.handle_alerts)(clock)
-    }
-
-    fn children(&self) -> Vec<GroupNode<'model>> {
+impl<'model> TopicMenuNode<'model> {
+    #[must_use]
+    pub fn group_nodes(&self) -> Vec<GroupNode<'model>> {
         (self.groups)()
             .into_iter()
             .map(|content| {
@@ -329,6 +316,26 @@ impl<'model> PanelNode<'model> for TopicMenuNode<'model> {
                 )
             })
             .collect()
+    }
+}
+
+impl<'model> PanelNode<'model> for TopicMenuNode<'model> {
+    type Child = GroupNode<'model>;
+
+    fn key(&self) -> NodeKey {
+        NodeKey::Menu(self.topic)
+    }
+
+    fn sources(&self, _clock: Clock) -> Subscription<PanelMenusMessage> {
+        (self.handle_sources)()
+    }
+
+    fn alerts(&self, clock: Clock) -> NodeAlerts {
+        (self.handle_alerts)(clock)
+    }
+
+    fn children(&self, _clock: Clock) -> Vec<GroupNode<'model>> {
+        self.group_nodes()
     }
 
     fn view(self, placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {

@@ -72,6 +72,7 @@ impl GroupMenuState {
                 | NodeKey::Group(_)
                 | NodeKey::Row(_)
                 | NodeKey::Card(_)
+                | NodeKey::Section { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => NodeOpening::Closed,
             };
@@ -93,6 +94,7 @@ impl GroupMenuState {
             | NodeKey::Group(_)
             | NodeKey::Row(_)
             | NodeKey::Card(_)
+            | NodeKey::Section { .. }
             | NodeKey::DbusMenuItem(_)
             | NodeKey::LauncherSubmenu(_) => NodeOpening::Closed,
         }

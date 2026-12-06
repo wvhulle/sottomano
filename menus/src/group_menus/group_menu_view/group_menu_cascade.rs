@@ -5,7 +5,7 @@ use sottomano_surfaces::{
 
 use super::{MenuContents, TopicMenuNode};
 use crate::{
-    group_indicators::{indicator_group_content::GroupEvent, panel_node::PanelNode},
+    group_indicators::indicator_group_content::GroupEvent,
     group_menus::menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
 };
 
@@ -24,7 +24,7 @@ impl<'model> TopicMenuNode<'model> {
         let menu_entries = match &self.contents {
             MenuContents::Entries(entries) => entries(orientation.direction),
             MenuContents::Groups => self
-                .children()
+                .group_nodes()
                 .into_iter()
                 .map(|group| group.menu_entry(orientation.direction, clock))
                 .collect(),

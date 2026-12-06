@@ -310,7 +310,7 @@ impl ComputeGroup {
     ) -> GroupIndicator<'view> {
         temperature_row
             .with_hover_card(Box::new(move |_| self.cpu_temperature_card()))
-            .with_card_sources(super::core_temperatures_card_sources)
+            .with_section_source::<CpuCoreTemperatures>(super::core_temperatures_card_sources)
             .refreshed_by(ComputeInteraction::Refresh(ComputeSource::CpuTemperature))
     }
 

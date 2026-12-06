@@ -2,6 +2,7 @@ mod cpu_tuning_sections;
 pub(super) mod power_profile_control;
 mod profile_status_sections;
 
+use sottomano_system_readings::battery_power_profiles::cpu_tuning_platform_profile::CpuTuning;
 use sottomano_toml_config::Config;
 
 use self::{
@@ -32,7 +33,7 @@ impl PowerGroup {
             sections.extend(self.cpu_tuning.sections_described_by(cpu_tuning_sections));
             sections
         }))
-        .with_card_sources(super::cpu_tuning_card_sources)
+        .with_section_source::<CpuTuning>(super::cpu_tuning_card_sources)
         .refreshed_by(PowerInteraction::OnBuses(PowerBusRequest::Refresh(
             PowerRefreshedSource::Profile,
         )))

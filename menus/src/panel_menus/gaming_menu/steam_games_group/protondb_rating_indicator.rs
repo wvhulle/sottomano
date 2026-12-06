@@ -91,13 +91,12 @@ pub(super) fn protondb_rating_indicator(
         .with_hover_card(Box::new(move |_| {
             compatibility_summaries
                 .get(&app_id)
-                .map_or_else(Vec::new, |snapshot| {
-                    snapshot.sections_described_by(|compatibility| {
-                        compatibility_sections(app_id, compatibility)
-                    })
+                .unwrap_or(&SubscribedSnapshot::default())
+                .sections_described_by(|compatibility| {
+                    compatibility_sections(app_id, compatibility)
                 })
         }))
-        .with_card_sources(move |_| {
+        .with_section_source::<ProtonDbCompatibility>(move |_| {
             snapshot_subscription::<ProtonDbCompatibility>(app_id)
                 .with(app_id)
                 .map(|(app_id, delivery)| SteamGamesMessage::CompatibilityFetched(app_id, delivery))

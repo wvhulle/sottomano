@@ -122,7 +122,7 @@ impl MemoryBoardGroup {
                 );
                 sections
             }))
-            .with_card_sources(super::memory_processes_card_sources)
+            .with_section_source::<MemoryProcesses>(super::memory_processes_card_sources)
             .refreshed_by(MemoryBoardInteraction::Refresh(MemoryBoardSource::Memory))
     }
 }

@@ -74,7 +74,7 @@ impl LoginSessionGroup {
                 );
                 sections
             }))
-            .with_card_sources(super::desktop_services_card_sources)
+            .with_section_source::<GraphicalSessionTarget>(super::desktop_services_card_sources)
             .refreshed_by(identity_refresh())
     }
 }

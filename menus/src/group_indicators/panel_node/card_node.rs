@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -10,17 +12,22 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{NoChildren, NodeAlerts, NodeKey, NodePlacement, NodeSources, PanelNode};
+use super::{
+    NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode, section_node::SectionNode,
+};
 use crate::{
-    group_indicators::{group_indicator::SharedCard, indicator_group_content::GroupEvent},
-    group_menus::group_menu_view::InspectionCard,
+    group_indicators::{
+        group_indicator::{SectionSources, SharedCard},
+        indicator_group_content::GroupEvent,
+    },
+    group_menus::{group_menu_state::GroupMenuState, group_menu_view::InspectionCard},
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
 pub struct CardNode<'model> {
     pub(crate) indicator_key: IndicatorKey,
     pub(crate) card: SharedCard<'model>,
-    pub(crate) card_sources: NodeSources<'model>,
+    pub(crate) section_sources: SectionSources<'model>,
     pub(crate) press_actions: Vec<PressAction>,
     pub(crate) config: &'model Config,
     pub(crate) assets: WindowAssets<'model>,
@@ -39,22 +46,34 @@ impl CardNode<'_> {
 }
 
 impl<'model> PanelNode<'model> for CardNode<'model> {
-    type Child = NoChildren;
+    type Child = SectionNode<'model>;
 
     fn key(&self) -> NodeKey {
         NodeKey::Card(self.indicator_key.clone())
     }
 
-    fn sources(&self) -> Subscription<PanelMenusMessage> {
-        (self.card_sources)(self.config)
+    fn sources(&self, _clock: Clock) -> Subscription<PanelMenusMessage> {
+        Subscription::none()
     }
 
     fn alerts(&self, _clock: Clock) -> NodeAlerts {
         NodeAlerts::default()
     }
 
-    fn children(&self) -> Vec<NoChildren> {
-        Vec::new()
+    fn children(&self, clock: Clock) -> Vec<SectionNode<'model>> {
+        (self.card)(clock)
+            .into_iter()
+            .map(|section| SectionNode {
+                card: self.indicator_key.clone(),
+                section,
+                section_sources: Rc::clone(&self.section_sources),
+                config: self.config,
+            })
+            .collect()
+    }
+
+    fn opening(&self, _group_menus: &GroupMenuState) -> NodeOpening {
+        NodeOpening::Opened
     }
 
     fn view(self, _placement: NodePlacement, clock: Clock) -> Element<'model, GroupEvent> {

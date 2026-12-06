@@ -1,22 +1,28 @@
 use std::rc::Rc;
 
 use chrono::Locale;
+use iced::Subscription;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        CardHeader, PressAction, hover_card_body::hover_card_source_delivery::HoverCard,
+        CardHeader, PressAction,
+        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
     },
     indicator_group_identity::IndicatorGroupIdentity,
     notification_toasts::ongoing_toast::{OngoingToast, OngoingToastActionButton},
     shell_theme::status_look::StatusLook,
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_system_readings::SnapshotSource;
+use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{DescribeCard, GroupIndicator, SharedCard};
-use crate::group_indicators::{
-    indicator_alert::IndicatorAlert, indicator_drawing::IndicatorFace,
-    indicator_group_content::GroupToastRequests,
-    indicator_group_interaction::IndicatorGroupInteraction,
+use super::{DescribeCard, GroupIndicator};
+use crate::{
+    group_indicators::{
+        indicator_alert::IndicatorAlert, indicator_drawing::IndicatorFace,
+        indicator_group_content::GroupToastRequests,
+        indicator_group_interaction::IndicatorGroupInteraction,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 impl<'view> GroupIndicator<'view> {
@@ -53,12 +59,28 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub fn wrap_hover_card(
+    pub fn with_section_source<Source: SnapshotSource>(
         self,
-        wrap: impl FnOnce(SharedCard<'view>) -> DescribeCard<'view>,
+        source: impl Fn(&Config) -> Subscription<PanelMenusMessage> + 'view,
     ) -> Self {
+        let earlier_sources = self.section_sources;
         Self {
-            card: Rc::from(wrap(self.card)),
+            section_sources: Rc::new(move |source_name, config| {
+                if source_name == Source::NAME {
+                    source(config)
+                } else {
+                    earlier_sources(source_name, config)
+                }
+            }),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn wrap_hover_card(self, wrap: impl Fn(Vec<Section>) -> Vec<Section> + 'view) -> Self {
+        let inner_card = self.card;
+        Self {
+            card: Rc::new(move |clock| wrap(inner_card(clock))),
             ..self
         }
     }

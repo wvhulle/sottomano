@@ -181,7 +181,7 @@ impl PowerGroup {
                     sections
                 })
             }))
-            .with_card_sources(super::charger_card_sources)
+            .with_section_source::<ChargerSupply>(super::charger_card_sources)
             .refreshed_by(battery_refresh())
     }
 }

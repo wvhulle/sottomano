@@ -2,7 +2,7 @@ use std::{borrow::Cow, rc::Rc};
 
 use corredo::{engagement::Engagement, orientation::Axis, transitions::reveal};
 use iced::{
-    Alignment, Element, Padding,
+    Alignment, Element, Padding, Subscription,
     mouse::ScrollDelta,
     widget::{Row, container},
 };
@@ -16,17 +16,20 @@ use sottomano_surfaces::{
 use sottomano_system_readings::ai_usage_spend::usage_quota::Quota;
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting, severity::Severity};
 
-use crate::group_indicators::{
-    indicator_alert::DeclaredToasts,
-    indicator_drawing::{
-        IdentityOrdinal, IndicatorFace, IndicatorIcon, IndicatorReadout, ReadoutBadge,
-        ReadoutGauge, ReadoutLabel, badged_face_icon, readout_view,
+use crate::{
+    group_indicators::{
+        indicator_alert::DeclaredToasts,
+        indicator_drawing::{
+            IdentityOrdinal, IndicatorFace, IndicatorIcon, IndicatorReadout, ReadoutBadge,
+            ReadoutGauge, ReadoutLabel, badged_face_icon, readout_view,
+        },
+        indicator_gestures::IndicatorGestures,
+        indicator_group_content::GroupEvent,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{NodeSources, no_sources},
+        toggle_control::SwitchPosition,
     },
-    indicator_gestures::IndicatorGestures,
-    indicator_group_content::GroupEvent,
-    indicator_group_interaction::IndicatorGroupInteraction,
-    panel_node::{NodeSources, no_sources},
-    toggle_control::SwitchPosition,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 mod indicator_controls;
@@ -35,6 +38,8 @@ mod indicator_views;
 
 pub type DescribeCard<'view> = Box<dyn Fn(Clock) -> Vec<Section> + 'view>;
 pub type SharedCard<'view> = Rc<dyn Fn(Clock) -> Vec<Section> + 'view>;
+pub type SectionSources<'view> =
+    Rc<dyn Fn(&'static str, &Config) -> Subscription<PanelMenusMessage> + 'view>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelVisibility {
@@ -94,6 +99,7 @@ pub struct GroupIndicator<'view> {
     value: RowValueControl<'view>,
     pub(crate) pinning: IndicatorPinning,
     pub card: SharedCard<'view>,
+    pub(crate) section_sources: SectionSources<'view>,
     pub(crate) declared: DeclaredToasts,
     pub(crate) gestures: IndicatorGestures,
     control_actions: Vec<PressAction>,
@@ -102,7 +108,6 @@ pub struct GroupIndicator<'view> {
     power_control: IndicatorPowerControl,
     pub panel_visibility: PanelVisibility,
     pub(crate) row_sources: NodeSources<'view>,
-    pub(crate) card_sources: NodeSources<'view>,
 }
 
 impl<'view> GroupIndicator<'view> {
@@ -118,6 +123,7 @@ impl<'view> GroupIndicator<'view> {
             value,
             pinning,
             card: Rc::from(card),
+            section_sources: Rc::new(|_, _| Subscription::none()),
             declared: DeclaredToasts {
                 alerts,
                 ..DeclaredToasts::default()
@@ -129,7 +135,6 @@ impl<'view> GroupIndicator<'view> {
             power_control: IndicatorPowerControl::Absent,
             panel_visibility: PanelVisibility::Shown,
             row_sources: no_sources(),
-            card_sources: no_sources(),
         }
     }
 

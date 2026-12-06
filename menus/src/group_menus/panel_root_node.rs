@@ -47,12 +47,12 @@ impl<'model> PanelNode<'model> for TreeNode<'model> {
         }
     }
 
-    fn sources(&self) -> Subscription<PanelMenusMessage> {
+    fn sources(&self, clock: Clock) -> Subscription<PanelMenusMessage> {
         match self {
-            TreeNode::Menu(menu) => menu.sources(),
-            TreeNode::Group(group) => group.sources(),
-            TreeNode::Row(row) => row.sources(),
-            TreeNode::Card(card) => card.sources(),
+            TreeNode::Menu(menu) => menu.sources(clock),
+            TreeNode::Group(group) => group.sources(clock),
+            TreeNode::Row(row) => row.sources(clock),
+            TreeNode::Card(card) => card.sources(clock),
         }
     }
 
@@ -65,11 +65,23 @@ impl<'model> PanelNode<'model> for TreeNode<'model> {
         }
     }
 
-    fn children(&self) -> Vec<TreeNode<'model>> {
+    fn children(&self, clock: Clock) -> Vec<TreeNode<'model>> {
         match self {
-            TreeNode::Menu(menu) => menu.children().into_iter().map(TreeNode::Group).collect(),
-            TreeNode::Group(group) => group.children().into_iter().map(TreeNode::Row).collect(),
-            TreeNode::Row(row) => row.children().into_iter().map(TreeNode::Card).collect(),
+            TreeNode::Menu(menu) => menu
+                .children(clock)
+                .into_iter()
+                .map(TreeNode::Group)
+                .collect(),
+            TreeNode::Group(group) => group
+                .children(clock)
+                .into_iter()
+                .map(TreeNode::Row)
+                .collect(),
+            TreeNode::Row(row) => row
+                .children(clock)
+                .into_iter()
+                .map(TreeNode::Card)
+                .collect(),
             TreeNode::Card(_) => Vec::new(),
         }
     }
@@ -100,7 +112,7 @@ impl<'model> PanelNode<'model> for PanelRootNode<'model> {
         NodeKey::Panel
     }
 
-    fn sources(&self) -> Subscription<PanelMenusMessage> {
+    fn sources(&self, _clock: Clock) -> Subscription<PanelMenusMessage> {
         Subscription::none()
     }
 
@@ -108,7 +120,7 @@ impl<'model> PanelNode<'model> for PanelRootNode<'model> {
         NodeAlerts::default()
     }
 
-    fn children(&self) -> Vec<TreeNode<'model>> {
+    fn children(&self, _clock: Clock) -> Vec<TreeNode<'model>> {
         let menus = (self.menus)();
         let pinned_groups: Vec<TreeNode<'model>> = menus
             .iter()

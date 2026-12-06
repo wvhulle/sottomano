@@ -135,7 +135,7 @@ impl LoginSessionGroup {
                 sections.extend(self.session.sections_described_by(session_info_sections));
                 sections
             }))
-            .with_card_sources(super::session_card_sources)
+            .with_section_source::<SessionInfo>(super::session_card_sources)
             .refreshed_by(identity_refresh())
     }
 }

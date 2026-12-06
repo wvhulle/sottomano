@@ -24,6 +24,7 @@ use crate::{
     group_indicators::{
         group_indicator::GroupIndicator,
         indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -128,12 +129,15 @@ impl GpuGroup {
                     .indicator()
                     .with_hover_card(Box::new(move |_| {
                         let mut sections = snapshot.hover_card_with(clock_label.hover_card());
-                        sections.extend(self.clocks.get(bus).map_or_else(Vec::new, |snapshot| {
-                            snapshot.sections_described_by(gpu_clocks_sections)
-                        }));
+                        sections.extend(
+                            self.clocks
+                                .get(bus)
+                                .unwrap_or(&SubscribedSnapshot::default())
+                                .sections_described_by(gpu_clocks_sections),
+                        );
                         sections
                     }))
-                    .with_card_sources(move |_| {
+                    .with_section_source::<GpuClocks>(move |_| {
                         device.readable_handle().cloned().map_or_else(
                             Subscription::none,
                             |handle| {

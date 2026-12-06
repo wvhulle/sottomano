@@ -165,9 +165,9 @@ impl EthernetPortsGroup {
             headline_indicator,
             move || {
                 iter::once(self.port_link_row(port_state))
-                    .chain(
-                        rows().map(|port_item| port_item.with_card_sources(details_card_sources)),
-                    )
+                    .chain(rows().map(|port_item| {
+                        port_item.with_section_source::<EthernetDetails>(details_card_sources)
+                    }))
                     .collect()
             },
         )

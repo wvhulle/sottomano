@@ -205,17 +205,6 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
-    pub fn with_card_sources(
-        self,
-        card_sources: impl Fn(&Config) -> Subscription<PanelMenusMessage> + 'view,
-    ) -> Self {
-        Self {
-            card_sources: Rc::new(card_sources),
-            ..self
-        }
-    }
-
-    #[must_use]
     pub fn refreshed_by(self, refresh: impl Into<IndicatorGroupInteraction>) -> Self {
         Self {
             refresh: IndicatorRefresh::Refreshes(refresh.into()),
