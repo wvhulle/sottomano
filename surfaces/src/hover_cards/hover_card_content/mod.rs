@@ -1,4 +1,5 @@
 use iced::advanced::text::LineHeight;
+mod attached_panel;
 mod card_figure_views;
 mod pinned_card_header;
 mod source_delivery_rows;
@@ -9,17 +10,13 @@ use corredo::{
     changing_text::{TextPresence, TransitionStyle, TransitioningText},
     orientation::Axis,
     selection_scroll::{ScrollEdgeFade, WheelAxes},
-    theming::{
-        FrameBackground, FrameStyle, background_color, background_strong_color,
-        secondary_text_color, success_color,
-    },
+    theming::{FrameStyle, secondary_text_color, success_color},
     width_layout::equal_width_column,
 };
 use iced::{
-    Background, Border, Element, Length, Padding, Pixels,
+    Element, Padding, Pixels,
     alignment::Vertical,
-    border::Radius,
-    widget::{Column, Space, Text, container, row, rule, text, text::Wrapping},
+    widget::{Column, Space, Text, container, row, text, text::Wrapping},
 };
 use sottomano_toml_config::Config;
 
@@ -93,11 +90,7 @@ impl<'card> HoverCardContent<'card> {
         let title_rows = self.card_header_rows();
         let gestures = &self.hover_card.gestures;
         if self.hover_card.sections.is_empty() && title_rows.is_none() {
-            return self.attached_block(
-                self.gestures_block(gestures),
-                frame,
-                frame.corner_radius(),
-            );
+            return self.attached_block(self.attached_content(), frame, frame.corner_radius());
         }
         let mut previous_source = SectionSource::Local;
         let section_views: Vec<Element<'static, PopupMessage>> = self
@@ -133,80 +126,10 @@ impl<'card> HoverCardContent<'card> {
             self.scroll_fade_extent_px(),
         ))
         .into();
-        if gestures.is_empty() {
+        if gestures.is_empty() && self.hover_card.alerts.is_empty() {
             return body;
         }
-        Column::with_children([
-            body,
-            self.attached_panel(self.gestures_block(gestures), frame),
-        ])
-        .into()
-    }
-
-    fn gestures_block(&self, gestures: &[PressAction]) -> Element<'static, PopupMessage> {
-        self.inset(
-            Column::with_children(
-                self.title_rows(&SectionTitle::from("Gestures"))
-                    .into_iter()
-                    .chain(once(self.press_actions_table(gestures))),
-            )
-            .spacing(self.config.theme.spacing.item_gap)
-            .into(),
-        )
-    }
-
-    fn attached_panel(
-        &self,
-        attached_content: Element<'static, PopupMessage>,
-        frame: FrameStyle,
-    ) -> Element<'static, PopupMessage> {
-        let edge_width = self.config.theme.line_widths.outlines_and_dividers;
-        let recessed_edge = Column::with_children([
-            rule::horizontal(edge_width)
-                .style(|theme| rule::Style {
-                    color: background_strong_color(theme),
-                    ..rule::default(theme)
-                })
-                .into(),
-            rule::horizontal(edge_width)
-                .style(|theme| rule::Style {
-                    color: background_color(theme),
-                    ..rule::default(theme)
-                })
-                .into(),
-        ]);
-        let bottom_corners = Radius::from(0.0)
-            .bottom_left(frame.corner_radius_px)
-            .bottom_right(frame.corner_radius_px);
-        Column::with_children([
-            recessed_edge.into(),
-            self.attached_block(attached_content, frame, bottom_corners),
-        ])
-        .into()
-    }
-
-    fn attached_block(
-        &self,
-        attached_content: Element<'static, PopupMessage>,
-        frame: FrameStyle,
-        corners: Radius,
-    ) -> Element<'static, PopupMessage> {
-        let weak_frame = FrameStyle {
-            background: FrameBackground::Weak,
-            ..frame
-        };
-        container(attached_content)
-            .width(Length::Fill)
-            .padding(self.shell_padding())
-            .style(move |theme| container::Style {
-                background: Some(Background::Color(weak_frame.fill_color(theme))),
-                border: Border {
-                    radius: corners,
-                    ..Border::default()
-                },
-                ..container::Style::default()
-            })
-            .into()
+        Column::with_children([body, self.attached_panel(self.attached_content(), frame)]).into()
     }
 
     fn scroll_fade_extent_px(&self) -> f32 {

@@ -11,7 +11,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotSource, disk_storage::mounted_filesystem_usage::FilesystemUsage,
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use super::{
     FILESYSTEM_USAGE_GLYPH, MountedFilesystem, StorageInteraction, StorageSource, StorageSpaceGroup,
@@ -26,23 +26,28 @@ const FREE_CRITICAL: ByteSize = ByteSize::gb(2);
 const FREE_WARN_SHARE: f64 = 0.2;
 const FREE_CRITICAL_SHARE: f64 = 0.05;
 
-fn free_space_severity(usage: &FilesystemUsage) -> Severity {
+fn free_space_limits(usage: &FilesystemUsage) -> SeverityLimits<ByteSize> {
     let capped_by_capacity = |absolute_threshold: ByteSize, capacity_share: f64| {
         absolute_threshold.min(ByteSize::b(
             (usage.total.as_u64() as f64 * capacity_share) as u64,
         ))
     };
-    if usage.free < capped_by_capacity(FREE_CRITICAL, FREE_CRITICAL_SHARE) {
-        Severity::Critical
-    } else if usage.free < capped_by_capacity(FREE_WARN, FREE_WARN_SHARE) {
-        Severity::Warning
-    } else {
-        Severity::Normal
+    SeverityLimits {
+        warning: capped_by_capacity(FREE_WARN, FREE_WARN_SHARE),
+        critical: capped_by_capacity(FREE_CRITICAL, FREE_CRITICAL_SHARE),
     }
 }
 
 pub(crate) fn filesystem_usage_alert(usage: &FilesystemUsage) -> IndicatorAlert {
-    IndicatorAlert::of_severity(FilesystemUsage::NAME, free_space_severity(usage)).with_state_toast(
+    IndicatorAlert::crossing(
+        FilesystemUsage::NAME,
+        Crossing::Below,
+        &usage.free,
+        &free_space_limits(usage),
+        |free| format!("{free} free"),
+    )
+    .also_from_menu_handle()
+    .with_state_toast(
         SeverityToast::new(Severity::Critical, "Disk almost full").with_progress(
             NotificationProgress::Measured(percent_fill(usage.used_pct())),
         ),
@@ -65,7 +70,8 @@ pub(crate) fn filesystem_usage_hover_card(usage: &FilesystemUsage) -> Vec<Sectio
         "Space",
         dictionary_table([
             LabeledValue::new("Used", Quantity::share(percent_fill(usage.used_pct()))),
-            LabeledValue::new("Free", Quantity::size(usage.free)).level(free_space_severity(usage)),
+            LabeledValue::new("Free", Quantity::size(usage.free))
+                .level(Crossing::Below.severity(&usage.free, &free_space_limits(usage))),
             LabeledValue::new("Total", Quantity::size(usage.total)),
         ]),
     )]

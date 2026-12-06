@@ -16,7 +16,7 @@ use sottomano_surfaces::{
         keyed_record_table::TableRecord,
         value_cells::LabeledValue,
     },
-    localized_text::localized_quantities::Quantity,
+    localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     notification_toasts::ongoing_toast::SeverityToast,
     shell_theme::status_look::StatusLook,
 };
@@ -26,7 +26,10 @@ use sottomano_system_readings::battery_power_profiles::{
     },
     upower_battery_state::{Battery, ChargeStatus, IdleReason},
 };
-use sottomano_toml_config::{event_sounds::PowerSounds, severity::Severity};
+use sottomano_toml_config::{
+    event_sounds::PowerSounds,
+    severity::{Crossing, Severity, SeverityLimits},
+};
 use uom::si::{
     f64::{Power, Ratio},
     power::watt,
@@ -47,8 +50,10 @@ use crate::{
 };
 
 const MIN_SAMPLE_W: f64 = 0.5;
-const EMPTY_CRITICAL: Duration = Duration::from_mins(10);
-const EMPTY_WARNING: Duration = Duration::from_mins(20);
+const EMPTY_LIMITS: SeverityLimits<Duration> = SeverityLimits {
+    warning: Duration::from_mins(20),
+    critical: Duration::from_mins(10),
+};
 const FULL_CHARGE_PERCENT: f64 = 100.0;
 
 pub const TIME_LEFT_INDICATOR_NAME: &str = "Time left";
@@ -282,24 +287,15 @@ impl BatteryTime {
     }
 
     fn status_look(self) -> StatusLook {
-        match self {
-            BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate)))
-                if estimate.time < EMPTY_CRITICAL =>
-            {
-                StatusLook {
-                    severity: Severity::Critical,
-                    ..StatusLook::default()
-                }
+        let severity = match self {
+            BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate))) => {
+                Crossing::Below.severity(&estimate.time, &EMPTY_LIMITS)
             }
-            BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate)))
-                if estimate.time < EMPTY_WARNING =>
-            {
-                StatusLook {
-                    severity: Severity::Warning,
-                    ..StatusLook::default()
-                }
-            }
-            BatteryTime::Idle(_) | BatteryTime::Countdown(_) => StatusLook::default(),
+            BatteryTime::Idle(_) | BatteryTime::Countdown(_) => Severity::Normal,
+        };
+        StatusLook {
+            severity,
+            ..StatusLook::default()
         }
     }
 
@@ -309,11 +305,16 @@ impl BatteryTime {
             Severity::Critical => &sounds.critical,
             Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => &sounds.low,
         };
-        IndicatorAlert::new(TIME_LEFT_INDICATOR_NAME, self.status_look()).with_state_toast(
-            SeverityToast::new(Severity::Warning, "Battery running out")
-                .with_body(html! { (label) })
-                .with_sound(running_out_sound),
-        )
+        IndicatorAlert::new(TIME_LEFT_INDICATOR_NAME, self.status_look())
+            .limited_by(Crossing::Below, &EMPTY_LIMITS, |time_left| {
+                format!("{} left", duration_text(*time_left, locale))
+            })
+            .also_from_menu_handle()
+            .with_state_toast(
+                SeverityToast::new(Severity::Warning, "Battery running out")
+                    .with_body(html! { (label) })
+                    .with_sound(running_out_sound),
+            )
     }
 
     pub fn indicator<'indicator>(

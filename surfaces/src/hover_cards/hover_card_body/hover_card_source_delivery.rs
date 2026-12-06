@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use sottomano_system_readings::delivery_cadence_drivers::DeliveryCadence;
+use sottomano_toml_config::severity::Severity;
 
 use super::Section;
 use crate::{
@@ -75,6 +76,7 @@ pub enum SectionSource {
 pub struct HoverCard {
     pub sections: Vec<Section>,
     pub gestures: Vec<PressAction>,
+    pub alerts: Vec<AlertLine>,
     pub header: CardHeader,
 }
 
@@ -82,20 +84,41 @@ impl HoverCard {
     pub fn new(
         sections: impl IntoIterator<Item = Section>,
         mut gestures: Vec<PressAction>,
+        alerts: Vec<AlertLine>,
         header: CardHeader,
     ) -> Option<Self> {
         let shown_sections: Vec<Section> = sections
             .into_iter()
             .filter(|section| !section.widget.is_empty())
             .collect();
-        if shown_sections.is_empty() && gestures.is_empty() {
+        if shown_sections.is_empty() && gestures.is_empty() && alerts.is_empty() {
             return None;
         }
         gestures.sort_by_key(|gesture| gesture.gesture);
         Some(Self {
             sections: shown_sections,
             gestures,
+            alerts,
             header,
         })
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlertReach {
+    WhileShownOrPinned,
+    AlsoFromMenuHandle,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LimitLine {
+    pub severity: Severity,
+    pub condition: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AlertLine {
+    pub title: String,
+    pub limits: Vec<LimitLine>,
+    pub reach: AlertReach,
 }

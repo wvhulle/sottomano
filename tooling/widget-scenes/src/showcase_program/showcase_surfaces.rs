@@ -91,7 +91,8 @@ impl ShowcaseState {
         );
         let surfaces = if let ShowcasedGroup::AppLauncher(launcher) = &self.group {
             let app_card_view = |sections: Vec<Section>| {
-                let hover_card = HoverCard::new(sections, Vec::new(), CardHeader::Unheaded)?;
+                let hover_card =
+                    HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded)?;
                 Some(
                     self.inspection_card(&hover_card)
                         .view(&self.config)

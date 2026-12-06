@@ -60,7 +60,8 @@ impl DesktopShell {
             }),
             GroupMenuTopic::Applications => menu_node.with_cascade_entries(move |direction| {
                 let app_card_view = |sections: Vec<Section>| {
-                    let hover_card = HoverCard::new(sections, Vec::new(), CardHeader::Unheaded)?;
+                    let hover_card =
+                        HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded)?;
                     Some(
                         self.inspection_card(&hover_card)
                             .view(config)

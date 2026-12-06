@@ -141,6 +141,7 @@ impl ShowcasedDesktopSession {
             HoverTarget::Window(WindowTarget::Usage(window)) => HoverCard::new(
                 OutputWindows::window_identity_hover_card(&self.compositor, *window, clock),
                 window_press_actions(*window),
+                Vec::new(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::Window(WindowTarget::Inspect(window)) => HoverCard::new(
@@ -148,6 +149,7 @@ impl ShowcasedDesktopSession {
                     .window_list
                     .process_sections(&WindowProcesses::default()),
                 window_press_actions(*window),
+                Vec::new(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::Workspace(workspace) => HoverCard::new(
@@ -157,6 +159,7 @@ impl ShowcasedDesktopSession {
                     AppWindowLayout::default(),
                     *workspace,
                 ),
+                Vec::new(),
                 Vec::new(),
                 CardHeader::Unheaded,
             ),

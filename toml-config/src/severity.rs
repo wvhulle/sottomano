@@ -1,3 +1,5 @@
+use std::fmt::{Display, Formatter, Result as FormatResult};
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
@@ -9,4 +11,85 @@ pub enum Severity {
     Good,
     Warning,
     Critical,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SeverityLimits<Measure> {
+    pub warning: Measure,
+    pub critical: Measure,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Crossing {
+    Above,
+    Below,
+}
+
+impl Crossing {
+    #[must_use]
+    pub fn severity<Measure: PartialOrd>(
+        self,
+        measured: &Measure,
+        limits: &SeverityLimits<Measure>,
+    ) -> Severity {
+        let crosses = |limit: &Measure| match self {
+            Crossing::Above => measured > limit,
+            Crossing::Below => measured < limit,
+        };
+        if crosses(&limits.critical) {
+            Severity::Critical
+        } else if crosses(&limits.warning) {
+            Severity::Warning
+        } else {
+            Severity::Normal
+        }
+    }
+}
+
+impl Display for Severity {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FormatResult {
+        formatter.write_str(match self {
+            Severity::Quiet => "quiet",
+            Severity::Normal => "normal",
+            Severity::Good => "good",
+            Severity::Warning => "warning",
+            Severity::Critical => "critical",
+        })
+    }
+}
+
+impl Display for Crossing {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FormatResult {
+        formatter.write_str(match self {
+            Crossing::Above => "above",
+            Crossing::Below => "below",
+        })
+    }
+}
+
+#[cfg(test)]
+mod crossing_tests {
+    use super::{Crossing, Severity, SeverityLimits};
+
+    #[test]
+    fn rising_values_cross_upward_limits() {
+        let limits = SeverityLimits {
+            warning: 75,
+            critical: 90,
+        };
+        assert_eq!(Crossing::Above.severity(&75, &limits), Severity::Normal);
+        assert_eq!(Crossing::Above.severity(&76, &limits), Severity::Warning);
+        assert_eq!(Crossing::Above.severity(&91, &limits), Severity::Critical);
+    }
+
+    #[test]
+    fn falling_values_cross_downward_limits() {
+        let limits = SeverityLimits {
+            warning: 20,
+            critical: 10,
+        };
+        assert_eq!(Crossing::Below.severity(&20, &limits), Severity::Normal);
+        assert_eq!(Crossing::Below.severity(&19, &limits), Severity::Warning);
+        assert_eq!(Crossing::Below.severity(&9, &limits), Severity::Critical);
+    }
 }

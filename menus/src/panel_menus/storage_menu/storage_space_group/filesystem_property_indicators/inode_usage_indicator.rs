@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
 };
 use sottomano_system_readings::disk_storage::mounted_filesystem_usage::InodeCount;
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use crate::group_indicators::{
     gauge::percent_fill,
@@ -19,8 +19,10 @@ use crate::group_indicators::{
     indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
 };
 
-const FREE_INODES_WARN_SHARE: f64 = 0.1;
-const FREE_INODES_CRITICAL_SHARE: f64 = 0.02;
+const FREE_INODES_SHARE_LIMITS: SeverityLimits<f64> = SeverityLimits {
+    warning: 0.1,
+    critical: 0.02,
+};
 
 const INODES_NAME: &str = "Inodes";
 
@@ -40,17 +42,6 @@ impl InodeUsageIndicator {
     fn used_percent(&self) -> i64 {
         ((1.0 - self.free_share()) * 100.0).round() as i64
     }
-
-    fn severity(&self) -> Severity {
-        let free_share = self.free_share();
-        if free_share < FREE_INODES_CRITICAL_SHARE {
-            Severity::Critical
-        } else if free_share < FREE_INODES_WARN_SHARE {
-            Severity::Warning
-        } else {
-            Severity::Normal
-        }
-    }
 }
 
 impl InodeUsageIndicator {
@@ -63,7 +54,15 @@ impl InodeUsageIndicator {
 
     pub(super) fn alert(self, locale: Locale) -> IndicatorAlert {
         let label = self.free_label(locale);
-        IndicatorAlert::of_severity(INODES_NAME, self.severity()).with_state_toast(
+        IndicatorAlert::crossing(
+            INODES_NAME,
+            Crossing::Below,
+            &self.free_share(),
+            &FREE_INODES_SHARE_LIMITS,
+            |free_share| format!("{:.0} % free", free_share * 100.0),
+        )
+        .also_from_menu_handle()
+        .with_state_toast(
             SeverityToast::new(Severity::Critical, "Running out of inodes")
                 .with_body(html! { (label) })
                 .with_progress(NotificationProgress::Measured(percent_fill(
@@ -89,7 +88,8 @@ impl InodeUsageIndicator {
             "Usage",
             dictionary_table([
                 LabeledValue::new("Used", Quantity::share(percent_fill(self.used_percent()))),
-                LabeledValue::new("Free", Quantity::count(self.inodes.free)).level(self.severity()),
+                LabeledValue::new("Free", Quantity::count(self.inodes.free))
+                    .level(Crossing::Below.severity(&self.free_share(), &FREE_INODES_SHARE_LIMITS)),
                 LabeledValue::new("Total", Quantity::count(self.inodes.total)),
             ]),
         )]

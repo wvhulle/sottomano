@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
         CardHeader, IndicatorKey, PressAction,
-        hover_card_body::hover_card_source_delivery::HoverCard,
+        hover_card_body::hover_card_source_delivery::{AlertLine, HoverCard},
     },
     icon_catalog::window_icons::WindowAssets,
     shell_theme::shell_layer_appearance::LayerAppearance,
@@ -29,6 +29,7 @@ pub struct CardNode<'model> {
     pub(crate) card: SharedCard<'model>,
     pub(crate) section_sources: SectionSources<'model>,
     pub(crate) press_actions: Vec<PressAction>,
+    pub(crate) alert_lines: Vec<AlertLine>,
     pub(crate) config: &'model Config,
     pub(crate) assets: WindowAssets<'model>,
     pub(crate) card_appearance: LayerAppearance,
@@ -40,6 +41,7 @@ impl CardNode<'_> {
         HoverCard::new(
             (self.card)(clock),
             self.press_actions.clone(),
+            self.alert_lines.clone(),
             CardHeader::Unheaded,
         )
     }

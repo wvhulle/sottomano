@@ -6,7 +6,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
         CardHeader, PressAction,
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section,
+            hover_card_source_delivery::{AlertLine, HoverCard},
+        },
     },
     indicator_group_identity::IndicatorGroupIdentity,
     notification_toasts::ongoing_toast::{OngoingToast, OngoingToastActionButton},
@@ -90,6 +93,11 @@ impl<'view> GroupIndicator<'view> {
     }
 
     #[must_use]
+    pub fn alert_lines(&self) -> Vec<AlertLine> {
+        self.declared.alert_lines(&self.face.name)
+    }
+
+    #[must_use]
     pub fn hover_card(&self, clock: Clock, header: CardHeader) -> Option<HoverCard> {
         self.hover_card_with_gestures(clock, self.press_actions(), header)
     }
@@ -101,7 +109,7 @@ impl<'view> GroupIndicator<'view> {
         gestures: Vec<PressAction>,
         header: CardHeader,
     ) -> Option<HoverCard> {
-        HoverCard::new((self.card)(clock), gestures, header)
+        HoverCard::new((self.card)(clock), gestures, self.alert_lines(), header)
     }
 
     pub(crate) fn toast_requests(

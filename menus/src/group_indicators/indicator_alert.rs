@@ -3,7 +3,10 @@ use std::{borrow::Cow, iter::once};
 use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{
+        IndicatorKey,
+        hover_card_body::hover_card_source_delivery::{AlertLine, AlertReach, LimitLine},
+    },
     indicator_group_identity::IndicatorGroupIdentity,
     notification_toasts::ongoing_toast::{
         IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
@@ -11,21 +14,47 @@ use sottomano_surfaces::{
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::ai_usage_spend::usage_quota::Quota;
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use crate::group_indicators::{
     indicator_group_content::GroupToastRequests,
     indicator_group_interaction::IndicatorGroupInteraction, panel_node::NodeAlerts,
 };
 
-#[derive(Default)]
 pub(crate) struct DeclaredToasts {
+    pub(crate) limit_lines: Vec<LimitLine>,
+    pub(crate) reach: AlertReach,
     pub(crate) alerts: IndicatorAlerts,
     pub(crate) action_buttons: Vec<OngoingToastActionButton<IndicatorGroupInteraction>>,
     pub(crate) ongoing_toasts: Vec<OngoingToast<IndicatorGroupInteraction>>,
 }
 
+impl Default for DeclaredToasts {
+    fn default() -> Self {
+        Self {
+            limit_lines: Vec::new(),
+            reach: AlertReach::WhileShownOrPinned,
+            alerts: IndicatorAlerts::default(),
+            action_buttons: Vec::new(),
+            ongoing_toasts: Vec::new(),
+        }
+    }
+}
+
 impl DeclaredToasts {
+    pub(crate) fn alert_lines(&self, name: &str) -> Vec<AlertLine> {
+        let title = match &self.alerts.state_toast {
+            StateToast::NotifyFromSeverity(severity_toast) => severity_toast.summary_text,
+            StateToast::NeverNotify if self.limit_lines.is_empty() => return Vec::new(),
+            StateToast::NeverNotify => name,
+        };
+        vec![AlertLine {
+            title: title.to_owned(),
+            limits: self.limit_lines.clone(),
+            reach: self.reach,
+        }]
+    }
+
     pub(crate) fn severity(&self, status_look: StatusLook) -> Severity {
         once(status_look.severity)
             .chain(self.ongoing_toasts.iter().map(|toast| toast.severity))
@@ -93,6 +122,44 @@ impl IndicatorAlert {
             status_look,
             declared: DeclaredToasts::default(),
         }
+    }
+
+    #[must_use]
+    pub fn crossing<Measure: PartialOrd>(
+        name: impl Into<Cow<'static, str>>,
+        crossing: Crossing,
+        measured: &Measure,
+        limits: &SeverityLimits<Measure>,
+        show: impl Fn(&Measure) -> String,
+    ) -> Self {
+        Self::of_severity(name, crossing.severity(measured, limits))
+            .limited_by(crossing, limits, show)
+    }
+
+    #[must_use]
+    pub fn also_from_menu_handle(mut self) -> Self {
+        self.declared.reach = AlertReach::AlsoFromMenuHandle;
+        self
+    }
+
+    #[must_use]
+    pub fn limited_by<Measure>(
+        mut self,
+        crossing: Crossing,
+        limits: &SeverityLimits<Measure>,
+        show: impl Fn(&Measure) -> String,
+    ) -> Self {
+        self.declared.limit_lines = vec![
+            LimitLine {
+                severity: Severity::Warning,
+                condition: format!("{crossing} {}", show(&limits.warning)),
+            },
+            LimitLine {
+                severity: Severity::Critical,
+                condition: format!("{crossing} {}", show(&limits.critical)),
+            },
+        ];
+        self
     }
 
     #[must_use]

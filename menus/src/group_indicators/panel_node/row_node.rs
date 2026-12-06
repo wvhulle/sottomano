@@ -119,6 +119,10 @@ impl<'model> RowNode<'model> {
         let emphasis = self.menu_emphasis();
         let config = self.config;
         let icon_size_px = config.theme.font.icon_size_px;
+        let alert_bell = (!self.indicator.alert_lines().is_empty()).then(|| {
+            IconGlyph::from(Phosphor::Bell(Weight::Regular))
+                .view(icon_size_px, emphasis.text_color())
+        });
         let indicator_pins = match self.indicator_pin() {
             IndicatorPin::Unpinnable => Vec::new(),
             IndicatorPin::Pinned(PanelPin {
@@ -147,7 +151,7 @@ impl<'model> RowNode<'model> {
         let content = MenuRowContent::new(indicator.indicator_name().into_owned())
             .icon(indicator.menu_icon(config))
             .value(indicator.menu_row_value(config, clock))
-            .trailing(indicator_pins);
+            .trailing(alert_bell.into_iter().chain(indicator_pins));
         let row = menu_row_pressed_by(
             MenuRow::new(content).on_enter(menu_event(GroupMenuMessage::InspectRow {
                 menu: self.topic,
@@ -197,6 +201,7 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
             card: Rc::clone(&self.indicator.card),
             section_sources: Rc::clone(&self.indicator.section_sources),
             press_actions: self.indicator.press_actions(),
+            alert_lines: self.indicator.alert_lines(),
             config: self.config,
             assets: self.assets,
             card_appearance: self.card_appearance,

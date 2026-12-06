@@ -64,6 +64,7 @@ impl DesktopShell {
                     .window_list
                     .process_sections(&self.window_processes),
                 self.window_press_actions(*window),
+                Vec::new(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::Window(WindowTarget::Usage(window)) => HoverCard::new(
@@ -77,6 +78,7 @@ impl DesktopShell {
                             .window_usage_hover_card(*window, &self.config, self.clock),
                     ),
                 self.window_press_actions(*window),
+                Vec::new(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::Workspace(workspace) => HoverCard::new(
@@ -91,11 +93,13 @@ impl DesktopShell {
                     *workspace,
                 ),
                 Vec::new(),
+                Vec::new(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::WorkspaceOrder => HoverCard::new(
                 Vec::new(),
                 workspace_order_press_actions(),
+                Vec::new(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::WorkspaceFolding => HoverCard::new(
@@ -103,11 +107,13 @@ impl DesktopShell {
                 self.workspace_switcher
                     .empty_workspace_folding
                     .press_actions(),
+                Vec::new(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::Node(NodeKey::Menu(topic)) => HoverCard::new(
                 Vec::new(),
                 self.topic_group_menu(*topic).handle_press_actions(),
+                Vec::new(),
                 CardHeader::Unheaded,
             ),
             HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => None,

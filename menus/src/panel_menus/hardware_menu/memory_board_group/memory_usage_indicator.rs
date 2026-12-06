@@ -13,13 +13,12 @@ use sottomano_surfaces::{
         ongoing_toast::{NotificationProgress, SeverityToast},
         toast_body::definition_list,
     },
-    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     SnapshotSource,
     cpu_memory_compute::memory_usage::{Memory, MemoryProcesses},
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use super::{MemoryBoardGroup, MemoryBoardInteraction, MemoryBoardSource};
 use crate::group_indicators::{
@@ -31,9 +30,11 @@ use crate::group_indicators::{
 
 pub(super) const MEMORY_USAGE_GLYPH: Phosphor = Phosphor::Memory(Weight::Regular);
 
-const FULL_WARNING_PERCENT: i64 = 75;
 const LISTED_PROCESSES: NonZeroUsize = NonZeroUsize::new(10).unwrap();
-const FULL_CRITICAL_PERCENT: i64 = 90;
+const FULL_PERCENT_LIMITS: SeverityLimits<i64> = SeverityLimits {
+    warning: 75,
+    critical: 90,
+};
 
 pub fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Section> {
     vec![Section::new(
@@ -46,14 +47,6 @@ pub fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Sect
 }
 
 pub fn memory_alert(memory: &Memory, locale: Locale) -> IndicatorAlert {
-    let state = StatusLook {
-        severity: match memory.percent() {
-            used if used > FULL_CRITICAL_PERCENT => Severity::Critical,
-            used if used > FULL_WARNING_PERCENT => Severity::Warning,
-            _ => Severity::Normal,
-        },
-        ..StatusLook::default()
-    };
     let fill = percent_fill(memory.percent());
     let available_bytes = memory
         .total
@@ -67,7 +60,15 @@ pub fn memory_alert(memory: &Memory, locale: Locale) -> IndicatorAlert {
             Quantity::size(ByteSize::b(available_bytes)).localized_text(locale),
         ),
     ]);
-    IndicatorAlert::new(Memory::NAME, state).with_state_toast(
+    IndicatorAlert::crossing(
+        Memory::NAME,
+        Crossing::Above,
+        &memory.percent(),
+        &FULL_PERCENT_LIMITS,
+        |percent| format!("{percent} %"),
+    )
+    .also_from_menu_handle()
+    .with_state_toast(
         SeverityToast::new(Severity::Critical, "RAM almost full")
             .with_body(toast_body)
             .with_progress(NotificationProgress::Measured(fill)),
