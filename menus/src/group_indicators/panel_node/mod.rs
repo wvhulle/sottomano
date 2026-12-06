@@ -2,8 +2,11 @@ use std::{iter::once, rc::Rc};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Subscription};
-use sottomano_surfaces::background_runtime::clock::Clock;
 pub use sottomano_surfaces::menu_handles::node_key::NodeKey;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::AlertLine,
+};
 
 pub type NodeSources<'model> = Rc<dyn Fn(&Config) -> Subscription<PanelMenusMessage> + 'model>;
 
@@ -113,6 +116,7 @@ pub fn live_alerts<'model, Node: PanelNode<'model>>(
 pub struct NodeAlerts {
     pub severity: Severity,
     pub toasts: GroupToastRequests,
+    pub lines: Vec<AlertLine>,
 }
 
 impl Default for NodeAlerts {
@@ -120,6 +124,7 @@ impl Default for NodeAlerts {
         Self {
             severity: Severity::Normal,
             toasts: GroupToastRequests::default(),
+            lines: Vec::new(),
         }
     }
 }
@@ -135,6 +140,7 @@ impl FromIterator<NodeAlerts> for NodeAlerts {
                     .ongoing_toasts
                     .extend(child.toasts.ongoing_toasts);
                 collected.toasts.changes.extend(child.toasts.changes);
+                collected.lines.extend(child.lines);
                 collected
             })
     }

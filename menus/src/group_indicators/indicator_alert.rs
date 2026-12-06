@@ -44,12 +44,17 @@ impl Default for DeclaredToasts {
 impl DeclaredToasts {
     pub(crate) fn alert_lines(&self, name: &str) -> Vec<AlertLine> {
         let title = match &self.alerts.state_toast {
-            StateToast::NotifyFromSeverity(severity_toast) => severity_toast.summary_text,
-            StateToast::NeverNotify if self.limit_lines.is_empty() => return Vec::new(),
-            StateToast::NeverNotify => name,
+            StateToast::NotifyFromSeverity(severity_toast) => {
+                severity_toast.summary_text.to_owned()
+            }
+            StateToast::NeverNotify if !self.limit_lines.is_empty() => name.to_owned(),
+            StateToast::NeverNotify if !self.alerts.quota_windows.is_empty() => {
+                format!("{name} usage pace")
+            }
+            StateToast::NeverNotify => return Vec::new(),
         };
         vec![AlertLine {
-            title: title.to_owned(),
+            title,
             limits: self.limit_lines.clone(),
             reach: self.reach,
         }]
@@ -274,6 +279,7 @@ impl IndicatorAlert {
                 locale,
                 clock,
             ),
+            lines: self.declared.alert_lines(&self.name),
         }
     }
 }

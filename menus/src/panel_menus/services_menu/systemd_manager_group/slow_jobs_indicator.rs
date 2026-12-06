@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
-    localized_text::localized_time::LocalizedTimeFormat,
+    localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
     notification_toasts::{
         ongoing_toast::{OngoingToast, moment_text},
         toast_body::definition_list,
@@ -20,7 +20,10 @@ use sottomano_system_readings::systemd_units_journal::{
     SystemdUnitScope,
     slow_running_jobs::{SlowJob, SlowJobs},
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, Severity},
+};
 
 use crate::{
     group_indicators::{
@@ -83,6 +86,11 @@ pub(super) fn slow_jobs_alert(jobs: &SlowJobs, config: &Config, clock: Clock) ->
         ]))
     });
     IndicatorAlert::of_severity(slow_jobs_name(jobs), Severity::Warning)
+        .warning_past(
+            Crossing::Above,
+            &config.panel_menus.services.systemd_manager.slow_job,
+            |slow_after| format!("{} of running", duration_text(*slow_after, locale)),
+        )
         .with_ongoing_toasts(slow_job_toasts)
 }
 

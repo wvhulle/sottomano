@@ -113,7 +113,7 @@ impl DesktopShell {
             HoverTarget::Node(NodeKey::Menu(topic)) => HoverCard::new(
                 Vec::new(),
                 self.topic_group_menu(*topic).handle_press_actions(),
-                Vec::new(),
+                self.handle_alerts(*topic, self.clock).lines,
                 CardHeader::Unheaded,
             ),
             HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => None,

@@ -26,7 +26,10 @@ use sottomano_system_readings::systemd_units_journal::{
     },
     journal_coredumps::{CoreFileStorage, CoredumpEntry, CoredumpInspection},
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::{
+    Config,
+    severity::{Crossing, Severity},
+};
 
 use crate::{
     group_indicators::{
@@ -124,6 +127,10 @@ pub(super) fn failed_units_alert(
         .fold(failure_toast, OngoingToast::with_action_button)
     });
     IndicatorAlert::new(failed_units_name(failed), failed_units_state())
+        .critical_past(Crossing::Above, &TOLERATED_FAILED_UNITS, |count| {
+            format!("{count} failed units")
+        })
+        .also_from_menu_handle()
         .with_ongoing_toasts(failed_unit_toasts)
 }
 
@@ -190,11 +197,13 @@ fn failure_summary(unit: &FailedUnitInfo, now: DateTime<Utc>, locale: Locale) ->
     }
 }
 
+const TOLERATED_FAILED_UNITS: usize = 0;
+
 pub(super) fn failed_units_panel_visibility(failed: &FailedUnits) -> PanelVisibility {
-    if failed.units.is_empty() {
-        PanelVisibility::Hidden
-    } else {
+    if Crossing::Above.past(&failed.units.len(), &TOLERATED_FAILED_UNITS) {
         PanelVisibility::Shown
+    } else {
+        PanelVisibility::Hidden
     }
 }
 

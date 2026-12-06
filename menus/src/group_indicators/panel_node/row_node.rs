@@ -192,6 +192,7 @@ impl<'model> PanelNode<'model> for RowNode<'model> {
                 self.config.calendar.locale,
                 clock,
             ),
+            lines: self.indicator.alert_lines(),
         }
     }
 
