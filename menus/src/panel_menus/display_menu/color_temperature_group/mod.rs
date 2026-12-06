@@ -1,23 +1,23 @@
-use iced::Element;
+use std::rc::Rc;
+
 use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 
-use self::{dim_row::DimRow, sun_follow_row::SunFollowRow, warmth_row::WarmthRow};
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{
+        DynIndicator, ErasedIndicator, ErasedNode, GroupScroll, IndicatorGroup, PanelNode,
     },
-    group_menus::group_menu_state::GroupMenuState,
+    slider_control::slider_control_indicator::{SliderIndicator, SliderReadout},
+    unit_switch::{ServiceReadiness, UnitSwitchNode},
 };
-mod dim_row;
-mod sun_follow_row;
-mod warmth_row;
+
+mod dim;
+mod sun_follow;
+mod warmth;
 
 use std::ops::RangeInclusive;
 
@@ -39,11 +39,10 @@ use sottomano_system_readings::{
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
 };
 use sottomano_toml_config::Config;
-use sun_follow_row::SUN_FOLLOW;
+use sun_follow::SUN_FOLLOW;
 use uom::si::thermodynamic_temperature::kelvin;
 
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
     slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
     subscribed_snapshot::SubscribedSnapshot,
     unit_switch::{UnitSwitch, UnitSwitchMessage},
@@ -240,115 +239,82 @@ fn as_kelvin(value: f32) -> u16 {
     value.round() as u16
 }
 
-#[derive(Clone, Copy)]
-pub struct ColorTemperatureGroupNode<'model> {
-    pub color_temperature: &'model ColorTemperatureGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> PanelNode<'model> for &'model ColorTemperatureGroup {
+    type Message = ColorTemperatureMessage;
+    type Interaction = ColorTemperatureInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::ColorTemperature.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::ThermometerHot(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let color_temperature = *self;
+        let sliders = color_temperature.gamma.get().map(|_| {
+            [
+                ErasedIndicator(SliderIndicator {
+                    slider: &color_temperature.warmth,
+                    on_control: ColorTemperatureInteraction::Warmth,
+                    describe: move |warmth| color_temperature.warmth_sections(warmth),
+                })
+                .into(),
+                ErasedIndicator(SliderIndicator {
+                    slider: &color_temperature.dim,
+                    on_control: ColorTemperatureInteraction::Dim,
+                    describe: move |dim| color_temperature.dim_sections(dim),
+                })
+                .into(),
+            ]
+        });
+        sliders
+            .into_iter()
+            .flatten()
+            .chain([ErasedIndicator(UnitSwitchNode {
+                switch: &color_temperature.auto,
+                readiness: ServiceReadiness::Serving,
+                glyph: SUN_FOLLOW.icon.with_weight(Weight::Regular).into(),
+                pressed: ColorTemperatureInteraction::AutoPressed,
+                describe: move || color_temperature.auto.hover_card(ServiceReadiness::Serving),
+            })
+            .into()])
+            .collect()
+    }
 }
 
-impl<'model> ColorTemperatureGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> IndicatorGroup<'model> for &'model ColorTemperatureGroup {
+    type Headline = Box<dyn DynIndicator<'model> + 'model>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::ColorTemperature)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::ColorTemperature.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        match self.color_temperature.gamma.get() {
-            Some(_) => IndicatorGroupHeader::sole(
-                IndicatorGroupFamily::ColorTemperature,
-                self.color_temperature
-                    .warmth
-                    .indicator(self.config.calendar.locale)
-                    .with_headline_glyph(Phosphor::ThermometerHot(Weight::Regular).into()),
-            )
-            .forwards_scroll("change the screen warmth", |delta| {
-                ColorTemperatureInteraction::Warmth(ControlMessage::Scroll(delta))
-            }),
-            None => IndicatorGroupHeader::sole(
-                IndicatorGroupFamily::ColorTemperature,
-                GroupIndicator::glyph_only(
-                    IndicatorGroupFamily::ColorTemperature.title(),
-                    Phosphor::ThermometerHot(Weight::Regular).into(),
-                ),
-            ),
+    fn headline(&self) -> Box<dyn DynIndicator<'model> + 'model> {
+        match self.gamma.get() {
+            Some(_) => ErasedIndicator(SliderReadout {
+                slider: &self.warmth,
+            })
+            .into(),
+            None => ErasedIndicator(GlyphHeadline {
+                name: NodeName::fixed(IndicatorGroupFamily::ColorTemperature.title()),
+                status: StatusLook::default(),
+            })
+            .into(),
         }
     }
-}
 
-impl<'model> PanelNode<'model> for ColorTemperatureGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let color_temperature = self.color_temperature;
-        let config = self.config;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        color_temperature
-            .warmth_rows(config)
-            .into_iter()
-            .map(|indicator| Box::new(WarmthRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                color_temperature
-                    .dim_rows(config)
-                    .into_iter()
-                    .map(|indicator| Box::new(DimRow { group, indicator }) as BoxedNode<'model>),
-            )
-            .chain(
-                color_temperature
-                    .sun_follow_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(SunFollowRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn scroll(&self) -> GroupScroll<'model, ColorTemperatureInteraction> {
+        match self.gamma.get() {
+            Some(_) => GroupScroll::Forwarded {
+                does: "change the screen warmth",
+                on_scroll: Rc::new(|delta| {
+                    ColorTemperatureInteraction::Warmth(ControlMessage::Scroll(delta))
+                }),
+            },
+            None => GroupScroll::NotForwarded,
+        }
     }
 }

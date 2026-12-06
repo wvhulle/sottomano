@@ -1,31 +1,41 @@
-use std::rc::Rc;
-
-use corredo::popovers::MenuRowLayout;
-use iced::{Element, Subscription};
+mod erased_indicator;
+use corredo::engagement::Engagement;
+use iced::Subscription;
 pub use sottomano_surfaces::menu_handles::node_key::NodeKey;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::{AlertLine, HoverCard},
+    hover_cards::hover_card_body::hover_card_source_delivery::AlertLine,
+    indicator_group_identity::NodeName, shell_theme::status_look::StatusLook,
 };
-use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
     group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, GroupToastRequests},
+        group_events::GroupToastRequests, indicator_drawing::NodeIcon,
+        indicator_group_interaction::IndicatorGroupInteraction,
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
-pub mod row_node;
+pub mod card_section;
+pub mod erased_nodes;
+pub mod group_views;
+pub mod indicator;
+pub mod indicator_group;
+pub mod indicator_views;
 pub mod source_node;
 
-pub type NodeSources<'model> = Rc<dyn Fn(&Config) -> Subscription<PanelMenusMessage> + 'model>;
-
-#[must_use]
-pub fn no_sources<'model>() -> NodeSources<'model> {
-    Rc::new(|_| Subscription::none())
-}
+pub use self::{
+    card_section::{CardSection, ErasedSection, ReadingSection},
+    erased_indicator::ErasedIndicator,
+    erased_nodes::{
+        DynGroup, DynIndicator, DynPanelNode, DynSection, ErasedNode, NodeRefresh, Presence,
+    },
+    group_views::ListedIndicator,
+    indicator::{Absence, Held, Indicator, Press, Refresh, ValuePlace, ValueView},
+    indicator_group::{ErasedGroup, GroupScroll, IndicatorGroup},
+    source_node::SharedSource,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeOpening {
@@ -42,40 +52,34 @@ pub enum Liveness {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NodePlacement {
-    OnPanel(Position),
-    InMenu(MenuRowLayout),
+pub enum IconPlace {
+    PanelItem,
+    MenuRow(Engagement),
+    Handle(Engagement),
 }
 
-pub type BoxedNode<'model> = Box<dyn PanelNode<'model> + 'model>;
-
 pub trait PanelNode<'model> {
-    fn key(&self) -> NodeKey;
+    type Message: Into<PanelMenusMessage> + Send + 'static;
+    type Interaction: Into<IndicatorGroupInteraction> + Clone + 'model;
+    type Child: Into<ErasedNode<'model>>;
 
-    fn liveness(&self) -> Liveness;
+    fn name(&self) -> NodeName;
 
-    fn source(&self) -> Subscription<PanelMenusMessage> {
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Absent
+    }
+
+    fn status(&self) -> StatusLook {
+        StatusLook::default()
+    }
+
+    fn source(&self, _config: &Config) -> Subscription<Self::Message> {
         Subscription::none()
     }
 
-    fn alerts(&self, _clock: Clock) -> NodeAlerts {
-        NodeAlerts::default()
-    }
-
-    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Self::Child> {
         Vec::new()
     }
-
-    fn hover_card(&self, _clock: Clock) -> Option<HoverCard> {
-        None
-    }
-
-    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
-        IndicatorRefresh::Unrefreshable
-    }
-
-    fn view(self: Box<Self>, placement: NodePlacement, clock: Clock)
-    -> Element<'model, GroupEvent>;
 }
 
 pub struct NodeAlerts {

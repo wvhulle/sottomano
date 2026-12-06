@@ -4,7 +4,7 @@ use sottomano_surfaces::background_runtime::clock::Clock;
 use tokio::time::sleep;
 
 use super::{DarkModeGroup, DarkModeMessage, SWITCH_TIMER_MARGIN};
-use crate::panel_menus::display_menu::dark_mode_group::auto_switch_indicator::ScheduleStatus;
+use crate::panel_menus::display_menu::dark_mode_group::auto_switch::ScheduleStatus;
 
 pub(super) enum SwitchTimer {
     Unarmed,

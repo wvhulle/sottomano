@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{borrow::Cow, path::PathBuf};
 
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError, vmware_machines::stop_vmware_machine,
@@ -20,16 +20,21 @@ use sottomano_system_readings::{
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing, VmwareMachineProbe},
 };
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{ErasedIndicator, ErasedNode, Held, Indicator, PanelNode},
         process_usage_cells::{approximate_memory_text, uptime_entry},
     },
-    panel_menus::virtualization_menu::container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction, ContainerFamilyMessage,
-        FamilyIndicator, RowPower,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        virtualization_menu::container_family_group::{
+            ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction,
+            ContainerFamilyMessage, FamilyMember, RowPower,
+        },
     },
 };
 
@@ -37,21 +42,7 @@ pub struct VmwareMachineListingIndicator<'view> {
     listing: &'view VmwareMachineListing,
 }
 
-impl<'view> VmwareMachineListingIndicator<'view> {
-    #[must_use]
-    pub fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            self.listing.machine_name.clone(),
-            Phosphor::Desktop(Weight::Regular).into(),
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled("running".to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
-    }
-
+impl VmwareMachineListingIndicator<'_> {
     #[must_use]
     pub fn hover_card(&self) -> Vec<Section> {
         vec![Section::new(
@@ -68,21 +59,7 @@ pub struct VmwareMachineIndicator<'view> {
     machine: &'view VmwareMachine,
 }
 
-impl<'view> VmwareMachineIndicator<'view> {
-    #[must_use]
-    pub fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            self.machine.listing.machine_name.clone(),
-            Phosphor::Desktop(Weight::Regular).into(),
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
-    }
-
+impl VmwareMachineIndicator<'_> {
     #[must_use]
     pub fn hover_card(&self, clock: Clock) -> Vec<Section> {
         let machine = self.machine;
@@ -136,31 +113,115 @@ impl ContainerFamily for VmwareFamily {
         probe.running_count
     }
 
-    fn listing_indicators(
-        listings: &FamilyListings<VmwareMachineListing>,
-    ) -> Vec<FamilyIndicator<'_, Self>> {
+    fn listing_nodes(listings: &FamilyListings<VmwareMachineListing>) -> Vec<ErasedNode<'_>> {
         listings
             .listings
             .iter()
-            .map(|listing| FamilyIndicator {
-                indicator: VmwareMachineListingIndicator { listing }.indicator(),
-                power: RowPower::Stoppable(listing.configuration_file.clone()),
+            .map(|listing| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    VmwareMachineListingIndicator { listing },
+                    RowPower::Stoppable(listing.configuration_file.clone()),
+                ))
+                .into()
             })
             .collect()
     }
 
-    fn detail_indicators(detail: &FamilyDetails<VmwareMachine>) -> Vec<FamilyIndicator<'_, Self>> {
+    fn detail_nodes(detail: &FamilyDetails<VmwareMachine>) -> Vec<ErasedNode<'_>> {
         detail
             .details
             .iter()
-            .map(|machine| FamilyIndicator {
-                indicator: VmwareMachineIndicator { machine }.indicator(),
-                power: RowPower::Stoppable(machine.listing.configuration_file.clone()),
+            .map(|machine| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    VmwareMachineIndicator { machine },
+                    RowPower::Stoppable(machine.listing.configuration_file.clone()),
+                ))
+                .into()
             })
             .collect()
     }
 
     async fn stop(configuration_file: PathBuf) -> Result<(), GuestPowerError> {
         stop_vmware_machine(&configuration_file).await
+    }
+}
+
+impl<'model> PanelNode<'model> for VmwareMachineListingIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.listing.machine_name.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Desktop(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for VmwareMachineListingIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled("running".to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for VmwareMachineIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.machine.listing.machine_name.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Desktop(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn children(&self, _config: &'model Config, clock: Clock) -> Vec<Section> {
+        self.hover_card(clock)
+    }
+}
+
+impl<'model> Indicator<'model> for VmwareMachineIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
     }
 }

@@ -1,9 +1,10 @@
-use sottomano_menus::group_indicators::group_indicator::IndicatorRefresh;
+use sottomano_menus::group_indicators::panel_node::{ErasedNode, NodeKey, NodeRefresh};
 use sottomano_surfaces::{
     hover_cards::{
         CardHeader, HoverTarget, PressAction,
         hover_card_body::hover_card_source_delivery::HoverCard,
     },
+    indicator_group_identity::NodeName,
     window_list::{OutputWindows, WindowTarget},
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
 };
@@ -12,30 +13,59 @@ use crate::desktop_shell::DesktopShell;
 
 impl DesktopShell {
     fn indicator_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
-        let hover_card = self
-            .panel_node_with(&target.node_key()?)?
-            .hover_card(self.clock)?;
-        Some(match target {
-            HoverTarget::Node(_) => HoverCard {
-                header: CardHeader::Unheaded,
-                ..hover_card
+        let key = target.node_key()?;
+        if let NodeKey::Menu(topic) = key {
+            return self.topic_group_menu(topic).handle_card(self.clock);
+        }
+        let header = match target {
+            HoverTarget::PinnedOnPanel(panel_pin) => CardHeader::Pinned {
+                group_title: self.group_title_of(&key)?,
+                pin: panel_pin.clone(),
             },
-            HoverTarget::PinnedOnPanel(_)
+            HoverTarget::Node(_)
             | HoverTarget::Window(_)
             | HoverTarget::Workspace(_)
             | HoverTarget::WorkspaceOrder
-            | HoverTarget::WorkspaceFolding => hover_card,
-        })
+            | HoverTarget::WorkspaceFolding => CardHeader::Unheaded,
+        };
+        match self.panel_node_with(&key)? {
+            ErasedNode::Group(group) => group.handle_card(
+                header,
+                &self.config,
+                &self.panel_contents.group_menus,
+                self.clock,
+            ),
+            ErasedNode::Indicator(indicator) => indicator.card(
+                indicator.press_actions(&self.config),
+                header,
+                &self.config,
+                self.clock,
+            ),
+            ErasedNode::Section(_) | ErasedNode::Source(_) => None,
+        }
+    }
+
+    fn group_title_of(&self, key: &NodeKey) -> Option<NodeName> {
+        let group_key = match key {
+            NodeKey::Row(indicator) => NodeKey::Group(indicator.group.clone()),
+            other_key => other_key.clone(),
+        };
+        Some(self.panel_node_with(&group_key)?.name())
     }
 
     #[must_use]
-    pub(crate) fn hovered_indicator_refresh(&self, target: &HoverTarget) -> IndicatorRefresh {
-        target
+    pub(crate) fn hovered_indicator_refresh(&self, target: &HoverTarget) -> NodeRefresh {
+        let Some(node) = target
             .node_key()
             .and_then(|node_key| self.panel_node_with(&node_key))
-            .map_or(IndicatorRefresh::Unrefreshable, |node| {
-                node.refresh(self.clock)
-            })
+        else {
+            return NodeRefresh::Unrefreshable;
+        };
+        match node {
+            ErasedNode::Group(group) => group.headline().refresh(&self.config),
+            ErasedNode::Indicator(indicator) => indicator.refresh(&self.config),
+            ErasedNode::Section(_) | ErasedNode::Source(_) => NodeRefresh::Unrefreshable,
+        }
     }
 
     #[must_use]

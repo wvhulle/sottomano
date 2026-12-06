@@ -4,7 +4,7 @@ use sottomano_compositor_model::{
     compositor_styling_model::AppWindowLayout, compositor_window_facts::WorkspaceName,
     compositor_window_state::CompositorWindowState,
 };
-use sottomano_menus::group_indicators::indicator_group_content::GroupEvent;
+use sottomano_menus::group_indicators::group_events::GroupEvent;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     desktop_panels::{

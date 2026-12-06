@@ -1,4 +1,7 @@
-use std::future::{Future, ready};
+use std::{
+    borrow::Cow,
+    future::{Future, ready},
+};
 
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -10,7 +13,8 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::{
     apptainer_containers::stop_apptainer_container, sink_write_errors::GuestPowerError,
@@ -23,16 +27,21 @@ use sottomano_system_readings::{
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
 };
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{ErasedIndicator, ErasedNode, Held, Indicator, PanelNode},
         process_usage_cells::{approximate_memory_text, uptime_entry},
     },
-    panel_menus::virtualization_menu::container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction, ContainerFamilyMessage,
-        FamilyIndicator, RowPower,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        virtualization_menu::container_family_group::{
+            ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction,
+            ContainerFamilyMessage, FamilyMember, RowPower,
+        },
     },
 };
 
@@ -40,51 +49,13 @@ pub struct ApptainerContainerListingIndicator<'view> {
     listing: &'view ApptainerContainerListing,
 }
 
-impl<'view> ApptainerContainerListingIndicator<'view> {
-    fn indicator(self) -> GroupIndicator<'view> {
-        let name = format!(
-            "{} pid {}",
-            self.listing.container_name, self.listing.runtime_pid
-        );
-        GroupIndicator::glyph_only(name, Phosphor::Flask(Weight::Regular).into())
-            .with_status_look(ContainerRunState::Running.into())
-            .with_readout(IndicatorReadout {
-                label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(|_| {
-                vec![Section::new(
-                    "Status",
-                    dictionary_table([LabeledValue::new(
-                        "State",
-                        ContainerRunState::Running.label(),
-                    )]),
-                )]
-            }))
-    }
-}
+impl ApptainerContainerListingIndicator<'_> {}
 
 pub struct ApptainerContainerIndicator<'view> {
     container: &'view ApptainerContainer,
 }
 
-impl<'view> ApptainerContainerIndicator<'view> {
-    fn indicator(self) -> GroupIndicator<'view> {
-        let container = self.container;
-        let name = format!(
-            "{} pid {}",
-            container.listing.container_name, container.listing.runtime_pid
-        );
-        GroupIndicator::glyph_only(name, Phosphor::Flask(Weight::Regular).into())
-            .with_readout(IndicatorReadout {
-                label: ReadoutLabel::Labeled(approximate_memory_text(container.memory_in_use)),
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(move |clock| Self::hover_card(container, clock)))
-    }
-
+impl ApptainerContainerIndicator<'_> {
     fn hover_card(container: &ApptainerContainer, clock: Clock) -> Vec<Section> {
         let mut detail_entries = Vec::new();
         if let ApptainerImage::LoopMounted(image_file) = &container.image_file {
@@ -138,28 +109,30 @@ impl ContainerFamily for ApptainerFamily {
         probe.running_count
     }
 
-    fn listing_indicators(
-        listings: &FamilyListings<ApptainerContainerListing>,
-    ) -> Vec<FamilyIndicator<'_, Self>> {
+    fn listing_nodes(listings: &FamilyListings<ApptainerContainerListing>) -> Vec<ErasedNode<'_>> {
         listings
             .listings
             .iter()
-            .map(|listing| FamilyIndicator {
-                indicator: ApptainerContainerListingIndicator { listing }.indicator(),
-                power: RowPower::Stoppable(listing.runtime_pid),
+            .map(|listing| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    ApptainerContainerListingIndicator { listing },
+                    RowPower::Stoppable(listing.runtime_pid),
+                ))
+                .into()
             })
             .collect()
     }
 
-    fn detail_indicators(
-        detail: &FamilyDetails<ApptainerContainer>,
-    ) -> Vec<FamilyIndicator<'_, Self>> {
+    fn detail_nodes(detail: &FamilyDetails<ApptainerContainer>) -> Vec<ErasedNode<'_>> {
         detail
             .details
             .iter()
-            .map(|container| FamilyIndicator {
-                indicator: ApptainerContainerIndicator { container }.indicator(),
-                power: RowPower::Stoppable(container.listing.runtime_pid),
+            .map(|container| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    ApptainerContainerIndicator { container },
+                    RowPower::Stoppable(container.listing.runtime_pid),
+                ))
+                .into()
             })
             .collect()
     }
@@ -168,5 +141,107 @@ impl ContainerFamily for ApptainerFamily {
         runtime_pid: i32,
     ) -> impl Future<Output = Result<(), GuestPowerError>> + Send + 'static {
         ready(stop_apptainer_container(runtime_pid))
+    }
+}
+
+impl<'model> PanelNode<'model> for ApptainerContainerListingIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        let name = format!(
+            "{} pid {}",
+            self.listing.container_name, self.listing.runtime_pid
+        );
+        NodeName::Named(Cow::from(name))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Flask(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let status_look: StatusLook = ContainerRunState::Running.into();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        vec![Section::new(
+            "Status",
+            dictionary_table([LabeledValue::new(
+                "State",
+                ContainerRunState::Running.label(),
+            )]),
+        )]
+    }
+}
+
+impl<'model> Indicator<'model> for ApptainerContainerListingIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for ApptainerContainerIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        let container = self.container;
+        let name = format!(
+            "{} pid {}",
+            container.listing.container_name, container.listing.runtime_pid
+        );
+        NodeName::Named(Cow::from(name))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Flask(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn children(&self, _config: &'model Config, clock: Clock) -> Vec<Section> {
+        let container = self.container;
+        Self::hover_card(container, clock)
+    }
+}
+
+impl<'model> Indicator<'model> for ApptainerContainerIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        let container = self.container;
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(approximate_memory_text(container.memory_in_use)),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
     }
 }

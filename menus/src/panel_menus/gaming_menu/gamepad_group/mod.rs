@@ -1,49 +1,23 @@
-use iced::Element;
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
-};
-use sottomano_toml_config::Config;
+use crate::panel_menus::gaming_menu::gamepad_group::controller_group::ControllerGroup;
+mod controller_group;
 
-use self::{
-    compositor_driving_row::CompositorDrivingRow,
-    connected_controller_row::ConnectedControllerRow,
-    controller_battery_row::{ControllerBatteryIndicator, ControllerBatteryRow},
-    controller_discovery_failure::{
-        CONTROLLER_DISCOVERY_GROUP, ControllerDiscoveryFailureIndicator, ControllerDiscoveryRow,
-    },
-    controller_link_row::ControllerLinkRow,
-    steam_firmware_row::{SteamFirmwareIndicator, SteamFirmwareRow},
-    steam_radio_row::{SteamRadioIndicator, SteamRadioRow},
-    usb_cable_row::{UsbCableIndicator, UsbCableRow},
-};
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-            source_node::SourceNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
-};
+use self::controller_discovery_failure::{ControllerDiscovery, ControllerDiscoveryGroup};
+use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode, IndicatorGroup};
+
 mod button_role_actions;
-mod compositor_driving_row;
-mod connected_controller_row;
-mod controller_battery_row;
+mod compositor_driving;
+mod connected_controller;
+mod controller_battery;
 pub mod controller_button_labels;
 mod controller_discovery_failure;
 mod controller_group_rows;
-mod controller_link_row;
+mod controller_link;
 mod diagram_anchor_mapping;
 mod sqlite_desktop_driving_controllers;
-mod steam_firmware_row;
+mod steam_firmware;
 mod steam_input_route;
-mod steam_radio_row;
-mod usb_cable_row;
+mod steam_radio;
+mod usb_cable;
 mod wifi_band_use;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -78,8 +52,7 @@ use sottomano_toml_config::panel_menus::gaming_menu::gamepad_bindings::{
 };
 
 use self::{
-    button_role_actions::role_request, controller_discovery_failure::ControllerDiscovery,
-    controller_link_row::WiredFallback, wifi_band_use::WifiBandUse,
+    button_role_actions::role_request, controller_link::WiredFallback, wifi_band_use::WifiBandUse,
 };
 use crate::{
     group_indicators::toggle_control::SwitchPosition,
@@ -219,7 +192,7 @@ impl GamepadGroup {
         ])
     }
 
-    pub(super) fn link_row_sources() -> Subscription<PanelMenusMessage> {
+    pub(super) fn link_sources() -> Subscription<PanelMenusMessage> {
         Subscription::batch([
             own_bus_snapshot_subscription::<Wifi, ()>((), |buses, ()| buses)
                 .map(|delivery| GamepadMessage::Wifi(Box::new(delivery))),
@@ -367,286 +340,30 @@ impl GamepadGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct ControllerGroupNode<'model> {
-    pub gamepad_group: &'model GamepadGroup,
-    pub gamepad: &'model ConnectedGamepad,
-    pub link: &'model PhysicalGamepadLink,
-    pub bindings: &'model GamepadBindingsConfig,
-    pub position: usize,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
-
-impl<'model> ControllerGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
-        IndicatorGroupIdentity::durable(
-            IndicatorGroupFamily::Gamepad,
-            controller_custody_key(self.link).to_owned(),
-        )
-    }
-
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::numbered_namesakes(
-            self.gamepad_group
-                .controllers_in_player_order()
-                .iter()
-                .map(|(gamepad, _)| gamepad.name.clone()),
-        )
-        .into_iter()
-        .nth(self.position)
-        .expect("every listed controller has a group title")
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::instance(
-            self.identity(),
-            self.title(),
-            self.gamepad_group
-                .connected_controller_row(self.gamepad, self.link, self.bindings)
-                .with_headline_glyph(Phosphor::Joystick(Weight::Regular).into()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for ControllerGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let gamepad_group = self.gamepad_group;
-        let gamepad = self.gamepad;
-        let link = self.link;
-        let slot = gamepad.slot;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        [gamepad_group.connected_controller_row(gamepad, link, group.bindings)]
-            .into_iter()
-            .map(|indicator| {
-                Box::new(ConnectedControllerRow { group, indicator }) as BoxedNode<'model>
-            })
-            .chain(
-                [gamepad_group.compositor_driving_row(slot)]
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(CompositorDrivingRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                gamepad_group
-                    .controller_link_rows(slot, link, clock.wall)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(ControllerLinkRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                SteamRadioIndicator::radio_rows(link)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(SteamRadioRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                ControllerBatteryIndicator::battery_rows(gamepad, link)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(ControllerBatteryRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                SteamFirmwareIndicator::firmware_rows(link)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(SteamFirmwareRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                UsbCableIndicator::cable_rows(slot, link)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(UsbCableRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain([Box::new(SourceNode {
-                key: NodeKey::Source {
-                    owner: Box::new(self.key()),
-                    source: "controller link",
-                },
-                liveness: Liveness::Pinned,
-                subscribe: GamepadGroup::link_row_sources,
-            }) as BoxedNode<'model>])
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
-    }
-}
-
-#[derive(Clone, Copy)]
-pub struct ControllerDiscoveryNode<'model> {
-    pub gamepad_group: &'model GamepadGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
-
-impl<'model> ControllerDiscoveryNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
-        IndicatorGroupIdentity::durable(IndicatorGroupFamily::Gamepad, CONTROLLER_DISCOVERY_GROUP)
-    }
-
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::Named(
-            self.gamepad_group
-                .controller_discovery_failure_indicator()
-                .expect("the discovery group is listed only while controller discovery is failing")
-                .indicator()
-                .indicator_name(),
-        )
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::instance(
-            self.identity(),
-            self.title(),
-            self.gamepad_group
-                .controller_discovery_failure_indicator()
-                .expect("the discovery group is listed only while controller discovery is failing")
-                .indicator()
-                .with_headline_glyph(Phosphor::Joystick(Weight::Regular).into()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for ControllerDiscoveryNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        group
-            .gamepad_group
-            .controller_discovery_failure_indicator()
-            .map(ControllerDiscoveryFailureIndicator::indicator)
-            .into_iter()
-            .map(|indicator| {
-                Box::new(ControllerDiscoveryRow { group, indicator }) as BoxedNode<'model>
-            })
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
-    }
-}
-
 impl GamepadGroup {
+    #[must_use]
     pub fn group_nodes<'model>(
         &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
         bindings: &'model GamepadBindingsConfig,
-    ) -> Vec<BoxedNode<'model>> {
-        let discovery_group = self.controller_discovery_failure_indicator().map(|_| {
-            Box::new(ControllerDiscoveryNode {
-                gamepad_group: self,
-                config,
-                node_states,
-            }) as BoxedNode<'model>
-        });
+    ) -> Vec<ErasedNode<'model>> {
+        let discovery_group = match &self.controller_discovery {
+            ControllerDiscovery::Failed(failure) => {
+                Some(ErasedGroup(ControllerDiscoveryGroup { failure }).into())
+            }
+            ControllerDiscovery::Watching => None,
+        };
         self.controllers_in_player_order()
             .into_iter()
             .enumerate()
             .map(|(position, (gamepad, link))| {
-                Box::new(ControllerGroupNode {
+                ErasedGroup(ControllerGroup {
                     gamepad_group: self,
                     gamepad,
                     link,
                     bindings,
                     position,
-                    config,
-                    node_states,
-                }) as BoxedNode<'model>
+                })
+                .into()
             })
             .chain(discovery_group)
             .collect()

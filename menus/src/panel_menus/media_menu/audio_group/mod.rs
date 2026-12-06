@@ -1,27 +1,21 @@
-mod audio_row;
-use iced::Element;
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
-};
+use std::{iter::once, marker::PhantomData, rc::Rc};
+
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
 pub use sottomano_surfaces::{
     notification_toasts::announced_change::ControlKind, window_list::window_sounds::WindowSounds,
 };
 
-use self::audio_row::AudioRow;
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{
+        DynIndicator, ErasedIndicator, ErasedNode, GroupScroll, IndicatorGroup, PanelNode, Refresh,
     },
-    group_menus::group_menu_state::GroupMenuState,
+    slider_control::slider_control_indicator::{SliderIndicator, SliderReadout},
+    source_placeholder::SourcePlaceholder,
 };
+
 mod channel_level_control;
-mod input_volume_indicator;
-mod output_volume_indicator;
 mod pipewire_volume_writes;
 
 use std::{collections::HashMap, ops::RangeInclusive, sync::Arc};
@@ -50,7 +44,6 @@ use self::{
     pipewire_volume_writes::PipewireCommandLink,
 };
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
     slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -219,12 +212,13 @@ impl AudioGroup {
         }
     }
 
-    fn channel_level_sections(
-        &self,
-        kind: ControlKind,
-        sample: &ChannelLevels,
-        control: &SliderControl,
-    ) -> Vec<Section> {
+    fn channel_level_sections(&self, kind: ControlKind, control: &SliderControl) -> Vec<Section> {
+        let Some(sample) = self.state.get().and_then(|state| match kind {
+            ControlKind::Sink => resolved_levels(&state.sink),
+            ControlKind::Source => resolved_levels(&state.source),
+        }) else {
+            return Vec::new();
+        };
         let mut level_entries = vec![
             LabeledValue::new(kind.label(), control.readout_cell()),
             LabeledValue::new("State", sample.mute_state.label()),
@@ -253,117 +247,93 @@ pub(super) fn resolved_levels(channel: &DefaultChannel) -> Option<&ChannelLevels
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct AudioGroupNode<'model> {
-    pub audio: &'model AudioGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl AudioGroup {
+    fn channel_volume(&self, kind: ControlKind) -> ErasedNode<'_> {
+        let control = match kind {
+            ControlKind::Sink => &self.sink_control,
+            ControlKind::Source => &self.source_control,
+        };
+        ErasedIndicator(SliderIndicator {
+            slider: control,
+            on_control: move |message| AudioMessage::Control(kind, message),
+            describe: move |slider| self.channel_level_sections(kind, slider),
+        })
+        .into()
+    }
 }
 
-impl<'model> AudioGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> PanelNode<'model> for &'model AudioGroup {
+    type Message = AudioMessage;
+    type Interaction = AudioMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Audio.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Equalizer(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let audio = *self;
+        let placeholder = ErasedIndicator(SourcePlaceholder {
+            snapshot: &audio.state,
+            glyph: AUDIO_STATE_GLYPH.into(),
+            refresh: Refresh::Unrefreshable,
+            source: PhantomData,
+        })
+        .into();
+        let Some(state) = audio.state.get() else {
+            return vec![placeholder];
+        };
+        once(placeholder)
+            .chain(resolved_levels(&state.sink).map(|_| audio.channel_volume(ControlKind::Sink)))
+            .chain(
+                resolved_levels(&state.source).map(|_| audio.channel_volume(ControlKind::Source)),
+            )
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model AudioGroup {
+    type Headline = Box<dyn DynIndicator<'model> + 'model>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Audio)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Audio.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        let sink = self
-            .audio
+    fn headline(&self) -> Box<dyn DynIndicator<'model> + 'model> {
+        match self
             .state
             .get()
-            .and_then(|state| resolved_levels(&state.sink));
-        match sink {
-            Some(_) => IndicatorGroupHeader::sole(
-                IndicatorGroupFamily::Audio,
-                self.audio
-                    .sink_control
-                    .indicator(self.config.calendar.locale)
-                    .with_headline_glyph(Phosphor::Equalizer(Weight::Regular).into()),
-            )
-            .forwards_scroll("change the output volume", |delta| {
-                AudioMessage::Control(ControlKind::Sink, ControlMessage::Scroll(delta))
-            }),
-            None => IndicatorGroupHeader::sole(
-                IndicatorGroupFamily::Audio,
-                GroupIndicator::glyph_only(
-                    IndicatorGroupFamily::Audio.title(),
-                    Phosphor::Equalizer(Weight::Regular).into(),
-                )
-                .with_status_look(self.audio.sink_control.shown_status_look()),
-            ),
+            .and_then(|state| resolved_levels(&state.sink))
+        {
+            Some(_) => ErasedIndicator(SliderReadout {
+                slider: &self.sink_control,
+            })
+            .into(),
+            None => ErasedIndicator(GlyphHeadline {
+                name: NodeName::fixed(IndicatorGroupFamily::Audio.title()),
+                status: self.sink_control.shown_status_look(),
+            })
+            .into(),
         }
     }
-}
 
-impl<'model> PanelNode<'model> for AudioGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let audio = self.audio;
-        let config = self.config;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        audio
+    fn scroll(&self) -> GroupScroll<'model, AudioMessage> {
+        match self
             .state
-            .indicator_rows(
-                |state| {
-                    audio
-                        .output_volume_rows(config, state)
-                        .into_iter()
-                        .chain(audio.input_volume_rows(config, state))
-                        .collect()
-                },
-                AUDIO_STATE_GLYPH.into(),
-            )
-            .into_iter()
-            .map(|indicator| Box::new(AudioRow { group, indicator }) as BoxedNode<'model>)
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+            .get()
+            .and_then(|state| resolved_levels(&state.sink))
+        {
+            Some(_) => GroupScroll::Forwarded {
+                does: "change the output volume",
+                on_scroll: Rc::new(|delta| {
+                    AudioMessage::Control(ControlKind::Sink, ControlMessage::Scroll(delta))
+                }),
+            },
+            None => GroupScroll::NotForwarded,
+        }
     }
 }

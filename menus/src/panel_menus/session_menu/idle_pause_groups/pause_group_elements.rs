@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{Section, hover_card_figure_payloads::timeline_widget},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         status_look::{Activity, StatusLook},
         themed_text::resolved_text_face,
@@ -16,11 +16,9 @@ use sottomano_system_readings::login_session_presence::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    IdlePauseGroups, IdlePauseInteraction, StageSchedule,
-    chain_stage_indicator::{
-        HibernateDelayApply, hibernate_delay_failure_row, system_hibernate_delay_row,
-    },
-    idle_timeline_indicator::{first_stage_text, idle_timeline},
+    IdlePauseGroups, IdlePauseInteraction,
+    hibernate_delay::{HibernateDelayFailure, SystemHibernateDelay},
+    idle_timeline::{first_stage_text, idle_timeline},
     pause_blocker_indicators::{
         PauseBlocker, ScheduledShutdownIndicator, blocker_sections,
         sleep_state_answers::sleep_state_sections,
@@ -29,10 +27,16 @@ use super::{
 };
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator, indicator_drawing::ReadoutLabel,
-        indicator_group_content::IndicatorGroupContent, slider_control::SliderActivity,
+        carded_row::CardedRow,
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutLabel},
+        panel_node::{ErasedIndicator, ErasedNode, Held, Indicator, IndicatorGroup, PanelNode},
+        slider_control::{SliderActivity, slider_control_indicator::SliderIndicator},
+        toggle_control::ToggleIndicator,
     },
-    panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::timer::IdleTimer,
+    panel_menus::session_menu::idle_pause_groups::{
+        HibernateDelayApply, IdlePauseMessage, StageSchedule, idle_notify_ladder::timer::IdleTimer,
+    },
 };
 
 const IDLE_CHAIN_INSTANCE: &str = "chain";
@@ -135,94 +139,6 @@ impl IdlePauseGroups {
             .hover_card_with(blocker_sections(self.pause_blockers_for(pause)))
     }
 
-    fn hibernate_delay_rows<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> Vec<GroupIndicator<'view>> {
-        let StageSchedule::AsleepAfterStandby { asleep_for } =
-            self.idle_chain().stage(IdleAction::Hibernate).schedule
-        else {
-            return Vec::new();
-        };
-        let section_card = move |card_clock| self.pause_sections(IdleAction::Hibernate, card_clock);
-        let mut rows = Vec::new();
-        if let Some(system_delay) = self.hibernate_delay.get()
-            && !asleep_for.is_zero()
-            && (*system_delay != HibernateDelay::Configured(asleep_for)
-                || self.hibernate_delay_apply == HibernateDelayApply::Applying)
-        {
-            rows.push(
-                system_hibernate_delay_row(
-                    asleep_for,
-                    *system_delay,
-                    &self.hibernate_delay_apply,
-                    config.calendar.locale,
-                )
-                .with_hover_card(Box::new(section_card)),
-            );
-        }
-        if let HibernateDelayApply::Failed(failure_text) = &self.hibernate_delay_apply {
-            rows.push(
-                hibernate_delay_failure_row(failure_text).with_hover_card(Box::new(section_card)),
-            );
-        }
-        rows
-    }
-
-    fn stage_rows<'view>(
-        &'view self,
-        pause: IdleAction,
-        config: &'view Config,
-        clock: Clock,
-    ) -> Vec<GroupIndicator<'view>> {
-        let timeout_slider =
-            GroupIndicator::slider(&self.pause(pause).timer.control, config, move |message| {
-                IdlePauseInteraction::Timer(pause, message)
-            })
-            .with_hover_card(Box::new(move |card_clock| {
-                self.pause_sections(pause, card_clock)
-            }));
-        let mut rows = Vec::new();
-        if pause == IdleAction::Sleep {
-            rows.push(self.external_power_standby_row());
-        }
-        rows.push(timeout_slider);
-        rows.extend(self.pause_blockers_for(pause).map(move |blocker| {
-            blocker
-                .indicator()
-                .with_hover_card(Box::new(move |_| self.blocker_group_sections(pause)))
-        }));
-        if pause == IdleAction::Hibernate {
-            rows.extend(self.hibernate_delay_rows(config));
-        }
-        if pause == IdleAction::PowerOff
-            && let Some(ShutdownSchedule::Scheduled(shutdown)) = self
-                .sleep_obstacles
-                .get()
-                .map(|obstacles| &obstacles.shutdown_schedule)
-        {
-            rows.push(
-                ScheduledShutdownIndicator { shutdown }
-                    .indicator(clock, config.calendar.locale)
-                    .with_hover_card(Box::new(move |card_clock| {
-                        self.pause_sections(IdleAction::PowerOff, card_clock)
-                    })),
-            );
-        }
-        rows
-    }
-
-    fn timeline_indicator<'view>(&'view self, config: &'view Config) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only("Timeline", Phosphor::ClockCountdown(Weight::Regular).into())
-            .with_label(ReadoutLabel::Labeled(first_stage_text(
-                &self.resolved_chain_with(IdleTimer::shown_setting),
-                config.calendar.locale,
-            )))
-            .with_hover_card(Box::new(move |card_clock| {
-                self.timeline_sections(config, card_clock)
-            }))
-    }
-
     fn headline_state(&self) -> StatusLook {
         self.pause_blockers
             .iter()
@@ -230,32 +146,197 @@ impl IdlePauseGroups {
             .max_by_key(|state| headline_rank(*state))
             .unwrap_or(StatusLook::default())
     }
+}
 
-    #[must_use]
-    pub fn idle_chain_group<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> IndicatorGroupContent<'view> {
-        let rows = move || {
-            [self.timeline_indicator(config)]
-                .into_iter()
-                .chain(
-                    IdleAction::ALL
-                        .into_iter()
-                        .flat_map(|pause| self.stage_rows(pause, config, clock)),
-                )
-                .collect::<Vec<_>>()
+impl IdlePauseGroups {
+    fn hibernate_delay_nodes(&self, clock: Clock) -> Vec<ErasedNode<'_>> {
+        let StageSchedule::AsleepAfterStandby { asleep_for } =
+            self.idle_chain().stage(IdleAction::Hibernate).schedule
+        else {
+            return Vec::new();
         };
-        IndicatorGroupContent::expandable_instance(
-            IndicatorGroupIdentity::durable(
-                IndicatorGroupFamily::IdleTimeouts,
-                IDLE_CHAIN_INSTANCE,
-            ),
-            IndicatorGroupTitle::fixed(IDLE_CHAIN_TITLE),
-            GroupIndicator::glyph_only(IDLE_CHAIN_TITLE, Phosphor::Moon(Weight::Regular).into())
-                .with_status_look(self.headline_state()),
-            rows,
-        )
+        let section_card = move || {
+            self.pause_sections(IdleAction::Hibernate, clock)
+                .into_iter()
+                .map(ErasedNode::from)
+                .collect()
+        };
+        let mut rows = Vec::new();
+        if let Some(system_delay) = self.hibernate_delay.get()
+            && !asleep_for.is_zero()
+            && (*system_delay != HibernateDelay::Configured(asleep_for)
+                || self.hibernate_delay_apply == HibernateDelayApply::Applying)
+        {
+            rows.push(
+                ErasedIndicator(CardedRow {
+                    row: SystemHibernateDelay {
+                        wanted_delay: asleep_for,
+                        system_delay: *system_delay,
+                        apply_progress: &self.hibernate_delay_apply,
+                    },
+                    describe: section_card,
+                })
+                .into(),
+            );
+        }
+        if let HibernateDelayApply::Failed(failure_text) = &self.hibernate_delay_apply {
+            rows.push(
+                ErasedIndicator(CardedRow {
+                    row: HibernateDelayFailure { failure_text },
+                    describe: section_card,
+                })
+                .into(),
+            );
+        }
+        rows
+    }
+
+    fn stage_nodes(&self, pause: IdleAction, clock: Clock) -> Vec<ErasedNode<'_>> {
+        let standby = (pause == IdleAction::Sleep).then(|| {
+            ErasedIndicator(ToggleIndicator {
+                toggle: self.external_power_standby_toggle(),
+                interaction: IdlePauseInteraction::ToggleExternalPowerStandby,
+                card: Vec::new(),
+            })
+            .into()
+        });
+        let timeout_slider = ErasedIndicator(SliderIndicator {
+            slider: &self.pause(pause).timer.control,
+            on_control: move |message| IdlePauseInteraction::Timer(pause, message),
+            describe: move |_| self.pause_sections(pause, clock),
+        })
+        .into();
+        let blockers = self.pause_blockers_for(pause).map(move |blocker| {
+            ErasedIndicator(CardedRow {
+                row: blocker,
+                describe: move || {
+                    self.blocker_group_sections(pause)
+                        .into_iter()
+                        .map(ErasedNode::from)
+                        .collect()
+                },
+            })
+            .into()
+        });
+        let hibernate = match pause {
+            IdleAction::Hibernate => self.hibernate_delay_nodes(clock),
+            _ => Vec::new(),
+        };
+        let scheduled_shutdown = match self.sleep_obstacles.get() {
+            Some(obstacles) if pause == IdleAction::PowerOff => {
+                match &obstacles.shutdown_schedule {
+                    ShutdownSchedule::Scheduled(shutdown) => Some(shutdown),
+                    ShutdownSchedule::NotScheduled => None,
+                }
+            }
+            _ => None,
+        };
+        let shutdown = scheduled_shutdown.map(|shutdown| {
+            ErasedIndicator(CardedRow {
+                row: ScheduledShutdownIndicator { shutdown },
+                describe: move || {
+                    self.pause_sections(IdleAction::PowerOff, clock)
+                        .into_iter()
+                        .map(ErasedNode::from)
+                        .collect()
+                },
+            })
+            .into()
+        });
+        standby
+            .into_iter()
+            .chain([timeout_slider])
+            .chain(blockers)
+            .chain(hibernate)
+            .chain(shutdown)
+            .collect()
+    }
+}
+
+pub struct IdleTimeline<'model> {
+    pub idle_pause: &'model IdlePauseGroups,
+}
+
+impl<'model> PanelNode<'model> for IdleTimeline<'model> {
+    type Message = IdlePauseMessage;
+    type Interaction = IdlePauseInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed("Timeline")
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::ClockCountdown(Weight::Regular).into())
+    }
+
+    fn children(&self, config: &'model Config, clock: Clock) -> Vec<Section> {
+        self.idle_pause.timeline_sections(config, clock)
+    }
+}
+
+impl<'model> Indicator<'model> for IdleTimeline<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(first_stage_text(
+                &self
+                    .idle_pause
+                    .resolved_chain_with(IdleTimer::shown_setting),
+                config.calendar.locale,
+            )),
+            ..IndicatorReadout::default()
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for &'model IdlePauseGroups {
+    type Message = IdlePauseMessage;
+    type Interaction = IdlePauseInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IDLE_CHAIN_TITLE)
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Moon(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, clock: Clock) -> Vec<ErasedNode<'model>> {
+        let idle_pause = *self;
+        [ErasedIndicator(IdleTimeline { idle_pause }).into()]
+            .into_iter()
+            .chain(
+                IdleAction::ALL
+                    .into_iter()
+                    .flat_map(|pause| idle_pause.stage_nodes(pause, clock)),
+            )
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model IdlePauseGroups {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::durable(IndicatorGroupFamily::IdleTimeouts, IDLE_CHAIN_INSTANCE)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IDLE_CHAIN_TITLE),
+            status: self.headline_state(),
+        })
     }
 }

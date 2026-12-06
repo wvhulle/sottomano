@@ -1,10 +1,5 @@
-use self::{
-    color_temperature_group::ColorTemperatureGroupNode, dark_mode_group::DarkModeGroupNode,
-    monitor_group::MonitorGroupNode, wallpaper_group::WallpaperGroupNode,
-};
-use crate::{
-    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
-};
+use self::monitor_group::MonitorPanel;
+use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode};
 pub mod color_temperature_group;
 pub mod dark_mode_group;
 pub mod menu_routing;
@@ -44,34 +39,20 @@ impl DisplayMenu {
 }
 
 impl DisplayMenu {
+    #[must_use]
     pub fn group_nodes<'model>(
         &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
         outputs: &'model HashMap<String, OutputInfo>,
-    ) -> Vec<BoxedNode<'model>> {
+    ) -> Vec<ErasedNode<'model>> {
         vec![
-            Box::new(MonitorGroupNode {
+            ErasedGroup(MonitorPanel {
                 monitor: &self.monitor_group,
                 outputs,
-                config,
-                node_states,
-            }),
-            Box::new(DarkModeGroupNode {
-                dark_mode: &self.dark_mode_group,
-                config,
-                node_states,
-            }),
-            Box::new(ColorTemperatureGroupNode {
-                color_temperature: &self.color_temperature_group,
-                config,
-                node_states,
-            }),
-            Box::new(WallpaperGroupNode {
-                wallpaper: &self.wallpaper_group,
-                config,
-                node_states,
-            }),
+            })
+            .into(),
+            ErasedGroup(&self.dark_mode_group).into(),
+            ErasedGroup(&self.color_temperature_group).into(),
+            ErasedGroup(&self.wallpaper_group).into(),
         ]
     }
 }

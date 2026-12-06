@@ -1,4 +1,7 @@
+use std::borrow::Cow;
+
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -7,7 +10,8 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::{
     lxc_containers::change_lxc_container, sink_write_errors::GuestPowerError,
@@ -18,16 +22,21 @@ use sottomano_system_readings::{
     container_runtime_facts::ContainerMemoryUse,
     lxc_containers::{LxcConfigFile, LxcContainer, LxcContainerListing, LxcProbe},
 };
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{ErasedIndicator, ErasedNode, Held, Indicator, PanelNode},
         process_usage_cells::approximate_memory_text,
     },
-    panel_menus::virtualization_menu::container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction, ContainerFamilyMessage,
-        FamilyIndicator, RowPower,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        virtualization_menu::container_family_group::{
+            ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction,
+            ContainerFamilyMessage, FamilyMember, RowPower,
+        },
     },
 };
 
@@ -35,57 +44,13 @@ pub struct LxcContainerListingIndicator<'view> {
     listing: &'view LxcContainerListing,
 }
 
-impl<'view> LxcContainerListingIndicator<'view> {
-    fn indicator(self) -> GroupIndicator<'view> {
-        let listing = self.listing;
-        GroupIndicator::glyph_only(
-            listing.container_name.clone(),
-            Phosphor::Package(Weight::Regular).into(),
-        )
-        .with_status_look(listing.run_state.into())
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(listing.run_state.label().to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| {
-            vec![Section::new(
-                "Status",
-                dictionary_table([LabeledValue::new("State", listing.run_state.label())]),
-            )]
-        }))
-    }
-}
+impl LxcContainerListingIndicator<'_> {}
 
 pub struct LxcContainerIndicator<'view> {
     container: &'view LxcContainer,
 }
 
-impl<'view> LxcContainerIndicator<'view> {
-    fn indicator(self) -> GroupIndicator<'view> {
-        let container = self.container;
-        let label = match container.listing.run_state {
-            ContainerRunState::Stopped => ContainerRunState::Stopped.label().to_owned(),
-            ContainerRunState::Running => match container.memory_in_use {
-                ContainerMemoryUse::Measured(memory_in_use) => {
-                    approximate_memory_text(memory_in_use)
-                }
-                ContainerMemoryUse::Unaccounted => ContainerRunState::Running.label().to_owned(),
-            },
-        };
-        GroupIndicator::glyph_only(
-            container.listing.container_name.clone(),
-            Phosphor::Package(Weight::Regular).into(),
-        )
-        .with_status_look(container.listing.run_state.into())
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(label),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| Self::hover_card(container)))
-    }
-
+impl LxcContainerIndicator<'_> {
     fn hover_card(container: &LxcContainer) -> Vec<Section> {
         let mut detail_entries = vec![LabeledValue::new(
             "State",
@@ -139,26 +104,30 @@ impl ContainerFamily for LxcFamily {
         probe.running_count
     }
 
-    fn listing_indicators(
-        listings: &FamilyListings<LxcContainerListing>,
-    ) -> Vec<FamilyIndicator<'_, Self>> {
+    fn listing_nodes(listings: &FamilyListings<LxcContainerListing>) -> Vec<ErasedNode<'_>> {
         listings
             .listings
             .iter()
-            .map(|listing| FamilyIndicator {
-                indicator: LxcContainerListingIndicator { listing }.indicator(),
-                power: container_power(listing),
+            .map(|listing| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    LxcContainerListingIndicator { listing },
+                    container_power(listing),
+                ))
+                .into()
             })
             .collect()
     }
 
-    fn detail_indicators(detail: &FamilyDetails<LxcContainer>) -> Vec<FamilyIndicator<'_, Self>> {
+    fn detail_nodes(detail: &FamilyDetails<LxcContainer>) -> Vec<ErasedNode<'_>> {
         detail
             .details
             .iter()
-            .map(|container| FamilyIndicator {
-                indicator: LxcContainerIndicator { container }.indicator(),
-                power: container_power(&container.listing),
+            .map(|container| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    LxcContainerIndicator { container },
+                    container_power(&container.listing),
+                ))
+                .into()
             })
             .collect()
     }
@@ -176,5 +145,115 @@ fn container_power(listing: &LxcContainerListing) -> RowPower<String> {
     match listing.run_state {
         ContainerRunState::Running => RowPower::SwitchedOn(listing.container_name.clone()),
         ContainerRunState::Stopped => RowPower::SwitchedOff(listing.container_name.clone()),
+    }
+}
+
+impl<'model> PanelNode<'model> for LxcContainerListingIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        let listing = self.listing;
+        NodeName::Named(Cow::from(listing.container_name.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Package(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let listing = self.listing;
+        let status_look: StatusLook = listing.run_state.into();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        let listing = self.listing;
+        vec![Section::new(
+            "Status",
+            dictionary_table([LabeledValue::new("State", listing.run_state.label())]),
+        )]
+    }
+}
+
+impl<'model> Indicator<'model> for LxcContainerListingIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        let listing = self.listing;
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(listing.run_state.label().to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for LxcContainerIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        let container = self.container;
+        NodeName::Named(Cow::from(container.listing.container_name.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Package(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let container = self.container;
+        let status_look: StatusLook = container.listing.run_state.into();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        let container = self.container;
+        Self::hover_card(container)
+    }
+}
+
+impl<'model> Indicator<'model> for LxcContainerIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        let container = self.container;
+        let label = match container.listing.run_state {
+            ContainerRunState::Stopped => ContainerRunState::Stopped.label().to_owned(),
+            ContainerRunState::Running => match container.memory_in_use {
+                ContainerMemoryUse::Measured(memory_in_use) => {
+                    approximate_memory_text(memory_in_use)
+                }
+                ContainerMemoryUse::Unaccounted => ContainerRunState::Running.label().to_owned(),
+            },
+        };
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(label),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
     }
 }

@@ -1,24 +1,35 @@
+use std::borrow::Cow;
+
 use sottomano_surfaces::{
-    glyph_icons::phosphor::{Phosphor, Weight},
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
-    shell_theme::status_look::Activity,
+    indicator_group_identity::NodeName,
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     docker_container_engine::{DockerContainerListing, DockerEngineSocket},
     podman_container_engine::libpod_running_containers::EngineReadError,
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        panel_node::{Held, Indicator, PanelNode},
     },
-    panel_menus::virtualization_menu::engine_container_indicators::{
-        engine_container_name, engine_failure_label,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        virtualization_menu::{
+            docker_engines_group::IndicatorGroupInteraction,
+            engine_containers::{engine_container_name, engine_failure_label},
+        },
     },
 };
 
@@ -27,22 +38,7 @@ pub(super) struct UnreadableEngineIndicator<'view> {
     pub(super) read_failure: &'view EngineReadError,
 }
 
-impl<'view> UnreadableEngineIndicator<'view> {
-    pub(super) fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            self.engine.owner.to_string(),
-            Phosphor::Package(Weight::Regular).into(),
-        )
-        .with_activity(Activity::Off)
-        .with_severity(Severity::Critical)
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(engine_failure_label(self.read_failure).to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
-    }
-
+impl UnreadableEngineIndicator<'_> {
     fn hover_card(&self) -> Vec<Section> {
         vec![
             Section::new(
@@ -65,21 +61,7 @@ pub(super) struct ListedContainerIndicator<'view> {
     pub(super) listed: &'view DockerContainerListing,
 }
 
-impl<'view> ListedContainerIndicator<'view> {
-    pub(super) fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            engine_container_name(&self.listed.container_name, &self.engine.owner),
-            Phosphor::Package(Weight::Regular).into(),
-        )
-        .with_status_look(self.listed.run_state.into())
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(self.listed.run_state.label().to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
-    }
-
+impl ListedContainerIndicator<'_> {
     pub(super) fn hover_card(&self) -> Vec<Section> {
         vec![Section::new(
             "Status",
@@ -88,5 +70,100 @@ impl<'view> ListedContainerIndicator<'view> {
                 LabeledValue::new("Engine", self.engine.owner.to_string()),
             ]),
         )]
+    }
+}
+
+impl<'model> PanelNode<'model> for UnreadableEngineIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.engine.owner.to_string()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Package(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        StatusLook {
+            severity: Severity::Critical,
+            activity: Activity::Off,
+        }
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for UnreadableEngineIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(engine_failure_label(self.read_failure).to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for ListedContainerIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(engine_container_name(
+            &self.listed.container_name,
+            &self.engine.owner,
+        ))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Package(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let status_look: StatusLook = self.listed.run_state.into();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for ListedContainerIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(self.listed.run_state.label().to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
     }
 }

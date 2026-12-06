@@ -4,8 +4,8 @@ use corredo::popovers::{
 use iced::Element;
 use sottomano_menus::{
     group_indicators::{
-        indicator_group_content::GroupEvent,
-        indicator_group_interaction::IndicatorGroupInteraction, panel_node::NodeKey,
+        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::NodeKey,
     },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,

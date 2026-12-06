@@ -1,23 +1,19 @@
-use iced::Element;
 use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_toml_config::Config;
 
-use self::{open_tasks_row::OpenTasksRow, upcoming_events_row::UpcomingEventsRow};
-use crate::{
-    group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorRefresh},
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use self::{open_tasks::OpenTasks, upcoming_events::UpcomingEvents};
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode, Presence},
 };
-mod open_tasks_row;
-mod upcoming_events_row;
+
+mod open_tasks;
+mod upcoming_events;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
@@ -131,98 +127,43 @@ impl CaldavGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct CaldavGroupNode<'model> {
-    pub caldav: &'model CaldavGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> PanelNode<'model> for &'model CaldavGroup {
+    type Message = CaldavMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Caldav.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(self.account_handle_glyph())
+    }
+
+    fn children(&self, config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let caldav = *self;
+        let configured = match caldav.account(&config.panel_menus.agenda.caldav) {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        };
+        vec![
+            ErasedIndicator(UpcomingEvents { caldav, configured }).into(),
+            ErasedIndicator(OpenTasks { caldav, configured }).into(),
+        ]
+    }
 }
 
-impl<'model> CaldavGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> IndicatorGroup<'model> for &'model CaldavGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Caldav)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Caldav.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::Caldav,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::Caldav.title(),
-                self.caldav.account_handle_glyph(),
-            ),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for CaldavGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let caldav = self.caldav;
-        let account = &self.config.panel_menus.agenda.caldav;
-        let locale = self.config.calendar.locale;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        caldav
-            .upcoming_events_rows(account, clock, locale)
-            .into_iter()
-            .map(|indicator| Box::new(UpcomingEventsRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                caldav
-                    .open_tasks_rows(account, clock)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(OpenTasksRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::Caldav.title()),
+            status: StatusLook::default(),
+        })
     }
 }

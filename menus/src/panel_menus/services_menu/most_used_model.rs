@@ -1,25 +1,36 @@
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
+    indicator_group_identity::NodeName,
     localized_text::{
         amount_text::{percent_text, spend_text},
         localized_quantities::Quantity,
     },
 };
-use sottomano_system_readings::ai_usage_spend::{
-    model_spend_ranking::{ModelRanking, ModelSpend},
-    spend_money::{Money, usd},
+use sottomano_system_readings::{
+    SnapshotSource,
+    ai_usage_spend::{
+        model_spend_ranking::{ModelRanking, ModelSpend},
+        spend_money::{Money, usd},
+    },
 };
+use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+use crate::{
+    group_indicators::{
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{Held, Indicator, PanelNode, Refresh},
+        subscribed_snapshot::SubscribedSnapshot,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 const LISTED_MODELS: usize = 6;
@@ -137,37 +148,114 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
             dictionary_table(span_shares),
         )]
     }
+}
 
-    #[must_use]
-    pub fn most_used_model_indicator(self) -> GroupIndicator<'ranking> {
-        let label = match self.top() {
-            Some(spend) => ReadoutLabel::Labeled(spend.model.clone()),
-            None => ReadoutLabel::Unlabeled,
-        };
-        GroupIndicator::glyph_only("Most used model", Phosphor::Sparkle(Weight::Regular).into())
-            .with_readout(IndicatorReadout {
-                label,
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(move |_| self.hover_card()))
+pub struct MostUsedModel<'model, const SPANS: usize, Source: SnapshotSource> {
+    pub ranking: ModelSpendRanking<'model, SPANS>,
+    pub source: &'model SubscribedSnapshot<Source>,
+    pub refresh: IndicatorGroupInteraction,
+}
+
+impl<'model, const SPANS: usize, Source: SnapshotSource> PanelNode<'model>
+    for MostUsedModel<'model, SPANS, Source>
+{
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed("Most used model")
     }
 
-    #[must_use]
-    pub fn most_used_spend_indicator(self) -> GroupIndicator<'ranking> {
-        let label = match self.top() {
-            Some(spend) => ReadoutLabel::Labeled(spend_text(&spend.cost)),
-            None => ReadoutLabel::Unlabeled,
-        };
-        GroupIndicator::glyph_only(
-            "Most used model spend",
-            Phosphor::Coins(Weight::Regular).into(),
-        )
-        .with_readout(IndicatorReadout {
-            label,
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.top_model_share()))
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Sparkle(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.source.hover_card_with(self.ranking.hover_card())
+    }
+}
+
+impl<'model, const SPANS: usize, Source: SnapshotSource> Indicator<'model>
+    for MostUsedModel<'model, SPANS, Source>
+{
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: match self.ranking.top() {
+                Some(spend) => ReadoutLabel::Labeled(spend.model.clone()),
+                None => ReadoutLabel::Unlabeled,
+            },
+            ..IndicatorReadout::default()
+        }
+    }
+
+    fn refresh(&self, _config: &Config) -> Refresh<PanelMenusMessage, IndicatorGroupInteraction> {
+        Refresh::Interaction(self.refresh.clone())
+    }
+}
+
+pub struct MostUsedSpend<'model, const SPANS: usize, Source: SnapshotSource> {
+    pub ranking: ModelSpendRanking<'model, SPANS>,
+    pub source: &'model SubscribedSnapshot<Source>,
+    pub refresh: IndicatorGroupInteraction,
+}
+
+impl<'model, const SPANS: usize, Source: SnapshotSource> PanelNode<'model>
+    for MostUsedSpend<'model, SPANS, Source>
+{
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed("Most used model spend")
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Coins(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.source.hover_card_with(self.ranking.top_model_share())
+    }
+}
+
+impl<'model, const SPANS: usize, Source: SnapshotSource> Indicator<'model>
+    for MostUsedSpend<'model, SPANS, Source>
+{
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: match self.ranking.top() {
+                Some(spend) => ReadoutLabel::Labeled(spend_text(&spend.cost)),
+                None => ReadoutLabel::Unlabeled,
+            },
+            ..IndicatorReadout::default()
+        }
+    }
+
+    fn refresh(&self, _config: &Config) -> Refresh<PanelMenusMessage, IndicatorGroupInteraction> {
+        Refresh::Interaction(self.refresh.clone())
     }
 }

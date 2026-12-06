@@ -1,8 +1,22 @@
-mod ccusage_block_indicator;
-mod ccusage_periods_indicator;
-mod enterprise_spend_indicator;
-mod most_used_model_indicator;
-mod usage_windows_indicator;
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
+
+use self::{
+    ccusage_block::ClaudeCcusageBlockNode, ccusage_periods::ClaudeCcusagePeriodsNode,
+    enterprise_spend::ClaudeEnterpriseSpendNode, usage_windows::ClaudeUsageWindowsNode,
+};
+use crate::{
+    group_indicators::{
+        indicator_drawing::NodeIcon,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    },
+    panel_menus::services_menu::most_used_model::{MostUsedModel, MostUsedSpend},
+};
+mod ccusage_block;
+mod ccusage_periods;
+mod enterprise_spend;
+mod most_used_model;
+mod usage_windows;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
@@ -10,10 +24,7 @@ use sottomano_surfaces::{
         background_work::{first_delivery, own_bus_snapshot_subscription, snapshot_subscription},
         clock::Clock,
     },
-    glyph_icons::{
-        phosphor::{Phosphor, Weight},
-        simple_icons::SimpleIcon,
-    },
+    glyph_icons::simple_icons::SimpleIcon,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
@@ -29,12 +40,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
-use self::usage_windows_indicator::claude_usage_windows_indicator;
 use crate::{
-    group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-        subscribed_snapshot::SubscribedSnapshot,
-    },
+    group_indicators::subscribed_snapshot::SubscribedSnapshot,
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
@@ -228,33 +235,63 @@ impl ClaudeUsageGroup {
     }
 }
 
-impl ClaudeUsageGroup {
-    #[must_use]
-    pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
-        let headline_indicator = self.usage_windows_headline(clock);
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::ClaudeUsage,
-            headline_indicator,
-            move || {
-                [
-                    self.usage_windows_rows(clock),
-                    self.enterprise_spend_rows(clock),
-                    self.ccusage_periods_rows(clock),
-                    self.ccusage_block_rows(),
-                    self.most_used_model_rows(),
-                ]
-                .into_iter()
-                .flatten()
-                .collect()
-            },
-        )
+impl ClaudeUsageGroup {}
+
+impl<'model> PanelNode<'model> for &'model ClaudeUsageGroup {
+    type Message = ClaudeUsageMessage;
+    type Interaction = ClaudeUsageInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::ClaudeUsage.title())
     }
 
-    fn usage_windows_headline(&self, clock: Clock) -> GroupIndicator<'_> {
-        self.usage_windows_indicator(self.usage_windows.indicator(
-            |held_snapshot| claude_usage_windows_indicator(held_snapshot, clock),
-            Phosphor::Gauge(Weight::Regular).into(),
-        ))
-        .with_headline_glyph(SimpleIcon::Claude.into())
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(SimpleIcon::Claude.into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let group = *self;
+        let refresh = IndicatorGroupInteraction::from(ClaudeUsageInteraction::Refresh(
+            ClaudeLocalSource::CcusageModels,
+        ));
+        let model = group.model_ranking().map(|ranking| {
+            ErasedIndicator(MostUsedModel {
+                ranking,
+                source: &group.ccusage_models,
+                refresh: refresh.clone(),
+            })
+            .into()
+        });
+        let billed = group.billed_model_ranking().map(|ranking| {
+            ErasedIndicator(MostUsedSpend {
+                ranking,
+                source: &group.ccusage_models,
+                refresh: refresh.clone(),
+            })
+            .into()
+        });
+        [
+            ErasedIndicator(ClaudeUsageWindowsNode { group }).into(),
+            ErasedIndicator(ClaudeEnterpriseSpendNode { group }).into(),
+            ErasedIndicator(ClaudeCcusagePeriodsNode { group }).into(),
+            ErasedIndicator(ClaudeCcusageBlockNode { group }).into(),
+        ]
+        .into_iter()
+        .chain(model)
+        .chain(billed)
+        .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model ClaudeUsageGroup {
+    type Headline = ErasedIndicator<ClaudeUsageWindowsNode<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::ClaudeUsage)
+    }
+
+    fn headline(&self) -> ErasedIndicator<ClaudeUsageWindowsNode<'model>> {
+        ErasedIndicator(ClaudeUsageWindowsNode { group: self })
     }
 }

@@ -1,4 +1,4 @@
-mod slider_control_indicator;
+pub mod slider_control_indicator;
 mod slider_control_updates;
 mod slider_control_views;
 pub mod slider_look;

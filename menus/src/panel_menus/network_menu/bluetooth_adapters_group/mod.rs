@@ -1,26 +1,20 @@
-use iced::Element;
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_toml_config::Config;
 
 use self::{
-    adapter_power_row::AdapterPowerRow, adapter_radio_row::AdapterRadioRow,
-    connected_device_row::ConnectedDeviceRow,
+    adapter_power::AdapterPowerControl, adapter_radio::AdapterRadio,
+    connected_device::ConnectedPeripheral,
 };
 use crate::{
     group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
+        indicator_drawing::NodeIcon,
+        panel_node::{ErasedGroup, ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
     },
-    group_menus::group_menu_state::GroupMenuState,
     panel_menus::gaming_menu::gamepad_group::GamepadGroup,
 };
 
-mod adapter_power_row;
-mod adapter_radio_row;
-mod connected_device_row;
+mod adapter_power;
+mod adapter_radio;
+mod connected_device;
 mod peripheral_notices;
 mod reconnect_churn_counting;
 
@@ -31,7 +25,7 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::membership_changes::MemberBaseline,
 };
 use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::{
@@ -49,7 +43,7 @@ use sottomano_toml_config::event_sounds::PresenceSounds;
 use zbus::zvariant::OwnedObjectPath;
 
 use self::{
-    adapter_radio_row::AdapterNaming,
+    adapter_radio::AdapterNaming,
     peripheral_notices::{connected_peripherals, peripheral_notices},
     reconnect_churn_counting::ReconnectHistory,
 };
@@ -69,12 +63,12 @@ pub enum BluetoothInteraction {
     Disconnect(OwnedObjectPath),
 }
 
-fn adapter_group_title(naming: AdapterNaming) -> IndicatorGroupTitle {
+fn adapter_group_title(naming: AdapterNaming) -> NodeName {
     match naming {
         AdapterNaming::SoleAdapter => {
-            IndicatorGroupTitle::fixed(IndicatorGroupFamily::BluetoothAdapters.title())
+            NodeName::fixed(IndicatorGroupFamily::BluetoothAdapters.title())
         }
-        AdapterNaming::OneOfSeveral { label } => IndicatorGroupTitle::Named(
+        AdapterNaming::OneOfSeveral { label } => NodeName::Named(
             format!(
                 "{} {label}",
                 IndicatorGroupFamily::BluetoothAdapters.title()
@@ -149,7 +143,7 @@ impl BluetoothAdaptersGroup {
         self.reconnects.observe(bluetooth, clock.utc());
     }
 
-    fn adapter_naming(&self, adapter: &BluetoothAdapter) -> AdapterNaming {
+    pub(super) fn adapter_naming(&self, adapter: &BluetoothAdapter) -> AdapterNaming {
         let Some(bluetooth) = self.bluetooth.get() else {
             return AdapterNaming::SoleAdapter;
         };
@@ -170,139 +164,91 @@ impl BluetoothAdaptersGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct BluetoothAdapterNode<'model> {
+pub struct BluetoothController<'model> {
     pub bluetooth_adapters: &'model BluetoothAdaptersGroup,
     pub adapter: &'model BluetoothAdapter,
     pub gamepad: &'model GamepadGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
 }
 
-impl<'model> BluetoothAdapterNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> PanelNode<'model> for BluetoothController<'model> {
+    type Message = BluetoothMessage;
+    type Interaction = BluetoothInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        adapter_group_title(self.bluetooth_adapters.adapter_naming(self.adapter))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::BluetoothConnected(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let bluetooth_adapters = self.bluetooth_adapters;
+        let adapter = self.adapter;
+        let gamepad = self.gamepad;
+        [
+            ErasedIndicator(AdapterRadio {
+                bluetooth_adapters,
+                adapter,
+            })
+            .into(),
+            ErasedIndicator(AdapterPowerControl {
+                bluetooth_adapters,
+                adapter,
+            })
+            .into(),
+        ]
+        .into_iter()
+        .chain(adapter.power.connected_devices().iter().map(|device| {
+            ErasedIndicator(ConnectedPeripheral {
+                bluetooth_adapters,
+                adapter,
+                device,
+                gamepad,
+            })
+            .into()
+        }))
+        .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for BluetoothController<'model> {
+    type Headline = ErasedIndicator<AdapterRadio<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::BluetoothAdapters,
             self.adapter.controller_name.clone(),
         )
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        adapter_group_title(self.bluetooth_adapters.adapter_naming(self.adapter))
-    }
-
-    fn header(&self, clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::instance(
-            self.identity(),
-            self.title(),
-            self.bluetooth_adapters
-                .adapter_radio_row(self.adapter, clock)
-                .with_headline_glyph(Phosphor::BluetoothConnected(Weight::Regular).into()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for BluetoothAdapterNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let bluetooth_adapters = self.bluetooth_adapters;
-        let adapter = self.adapter;
-        let gamepad = self.gamepad;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        [bluetooth_adapters.adapter_radio_row(adapter, clock)]
-            .into_iter()
-            .map(|indicator| Box::new(AdapterRadioRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                [bluetooth_adapters.adapter_power_row(adapter)]
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(AdapterPowerRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                bluetooth_adapters
-                    .connected_device_rows(
-                        adapter,
-                        &|hardware_address: &str| {
-                            gamepad.report_timing_for_address(hardware_address)
-                        },
-                        clock,
-                    )
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(ConnectedDeviceRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<AdapterRadio<'model>> {
+        ErasedIndicator(AdapterRadio {
+            bluetooth_adapters: self.bluetooth_adapters,
+            adapter: self.adapter,
+        })
     }
 }
 
 impl BluetoothAdaptersGroup {
+    #[must_use]
     pub fn group_nodes<'model>(
         &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
         gamepad: &'model GamepadGroup,
-    ) -> Vec<BoxedNode<'model>> {
+    ) -> Vec<ErasedNode<'model>> {
         self.bluetooth
             .get()
             .map(|bluetooth| bluetooth.adapters.as_slice())
             .unwrap_or_default()
             .iter()
             .map(|adapter| {
-                Box::new(BluetoothAdapterNode {
+                ErasedGroup(BluetoothController {
                     bluetooth_adapters: self,
                     adapter,
                     gamepad,
-                    config,
-                    node_states,
-                }) as BoxedNode<'model>
+                })
+                .into()
             })
             .collect()
     }

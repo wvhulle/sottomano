@@ -1,27 +1,18 @@
-use iced::Element;
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
-};
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
 
 use self::{
-    context_switch_row::ContextSwitchRow, daily_totals_row::DailyTotalsRow,
-    focus_timeline_row::FocusTimelineRow,
+    context_switches::ContextSwitches, daily_totals::DailyTotals, focus_session::FocusSessionRun,
+    focus_timeline::FocusTimelineChart,
 };
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
 };
-mod context_switch_row;
-mod daily_totals_row;
-mod focus_session_indicator;
-mod focus_timeline_row;
+
+mod context_switches;
+mod daily_totals;
+mod focus_session;
+mod focus_timeline;
 mod focus_tracker;
 mod sqlite_focus_spans;
 mod window_usage;
@@ -53,7 +44,7 @@ use sottomano_toml_config::{
 };
 
 use crate::panel_menus::agenda_menu::session_focus_group::{
-    daily_totals_row::DailyTotalsGauge,
+    daily_totals::DailyTotalsGauge,
     focus_tracker::{FocusTracker, TrackerMessage},
     window_usage::WindowUsage,
 };
@@ -247,103 +238,39 @@ pub(super) fn break_action_buttons() -> [OngoingToastActionButton<SessionFocusMe
     ]
 }
 
-#[derive(Clone, Copy)]
-pub struct SessionFocusGroupNode<'model> {
-    pub session_focus: &'model SessionFocusGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> PanelNode<'model> for &'model SessionFocusGroup {
+    type Message = SessionFocusMessage;
+    type Interaction = SessionFocusMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::SessionFocus.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Crosshair(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let session_focus = *self;
+        vec![
+            ErasedIndicator(FocusTimelineChart { session_focus }).into(),
+            ErasedIndicator(DailyTotals { session_focus }).into(),
+            ErasedIndicator(ContextSwitches { session_focus }).into(),
+        ]
+    }
 }
 
-impl<'model> SessionFocusGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> IndicatorGroup<'model> for &'model SessionFocusGroup {
+    type Headline = ErasedIndicator<FocusSessionRun<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::SessionFocus)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::SessionFocus.title())
-    }
-
-    fn header(&self, clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::SessionFocus,
-            self.session_focus
-                .focus_session(self.config)
-                .indicator(clock, self.config.calendar.locale)
-                .with_headline_glyph(Phosphor::Crosshair(Weight::Regular).into()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for SessionFocusGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let session_focus = self.session_focus;
-        let config = self.config;
-        let locale = config.calendar.locale;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        [session_focus.focus_timeline_row(config, clock)]
-            .into_iter()
-            .map(|indicator| Box::new(FocusTimelineRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                [session_focus.daily_totals.indicator(locale)]
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(DailyTotalsRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                [session_focus.context_switch_rate(config).indicator(clock)]
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(ContextSwitchRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<FocusSessionRun<'model>> {
+        ErasedIndicator(FocusSessionRun {
+            session_focus: self,
+        })
     }
 }

@@ -3,16 +3,19 @@ use std::{iter::once, path::Path};
 use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 
-use super::{
-    FILESYSTEM_USAGE_GLYPH, MountedFilesystem, StorageSpaceGroup,
-    filesystem_property_row::filesystem_property_alerts,
-    filesystem_usage_row::{filesystem_usage_alert, filesystem_usage_indicator},
+use super::filesystem_usage::filesystem_usage_alert;
+use crate::{
+    group_indicators::panel_node::NodeAlerts,
+    panel_menus::storage_menu::{
+        StorageSpaceGroup,
+        storage_space_group::{
+            MountedFilesystem, filesystem_properties::filesystem_property_alerts,
+        },
+    },
 };
-use crate::group_indicators::{group_indicator::GroupIndicator, panel_node::NodeAlerts};
 
 pub(super) fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentity {
     IndicatorGroupIdentity::durable(
@@ -39,16 +42,5 @@ impl StorageSpaceGroup {
                 alert.node_alerts(mount_group_identity(primary_mount_point), locale, clock)
             })
             .collect()
-    }
-
-    pub(super) fn mount_headline(filesystem: &MountedFilesystem) -> GroupIndicator<'_> {
-        Self::wired_filesystem_usage_indicator(
-            filesystem,
-            filesystem.usage.indicator(
-                |held_snapshot| filesystem_usage_indicator(held_snapshot),
-                FILESYSTEM_USAGE_GLYPH.into(),
-            ),
-        )
-        .with_headline_glyph(Phosphor::Archive(Weight::Regular).into())
     }
 }

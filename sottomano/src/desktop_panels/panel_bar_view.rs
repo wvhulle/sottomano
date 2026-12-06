@@ -9,7 +9,7 @@ use iced::{
     widget::{Row, column, container, mouse_area, row},
 };
 use sottomano_menus::{
-    group_indicators::indicator_group_content::GroupEvent,
+    group_indicators::group_events::GroupEvent,
     group_menus::group_menu_state::GroupMenuTopic,
     panel_menus::{
         session_power_menu::session_power_group::PowerMenuPresence,

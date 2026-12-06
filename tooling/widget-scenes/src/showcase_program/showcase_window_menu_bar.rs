@@ -2,7 +2,7 @@ use corredo::popovers::CascadeOrientation;
 use iced::Element;
 use sottomano_menus::{
     group_indicators::{
-        indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,

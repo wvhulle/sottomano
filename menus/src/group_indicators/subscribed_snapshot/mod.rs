@@ -2,20 +2,14 @@ use std::mem::take;
 
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::hover_card_body::{
         Section,
         hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
     },
-    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
-use sottomano_toml_config::severity::Severity;
 
-use crate::group_indicators::{
-    group_indicator::{GroupIndicator, PanelVisibility},
-    snapshot_absence::{AbsenceCause, Staleness, failed_source_indicator},
-};
+use crate::group_indicators::snapshot_absence::{AbsenceCause, Staleness};
 
 pub enum CommandOutcome<S: SnapshotSource> {
     Applied { expected_snapshot: S },
@@ -81,65 +75,6 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                 cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent,
             }
             | SubscribedSnapshot::Available { .. } => None,
-        }
-    }
-
-    pub fn indicator<'view>(
-        &'view self,
-        describe: impl FnOnce(&'view S) -> GroupIndicator<'view>,
-        absent_glyph: IconGlyph,
-    ) -> GroupIndicator<'view> {
-        match self {
-            SubscribedSnapshot::Available {
-                snapshot,
-                staleness: Staleness::Current,
-                ..
-            } => describe(snapshot),
-            SubscribedSnapshot::Available {
-                snapshot,
-                staleness: Staleness::StaleAfterFailure(_),
-                ..
-            } => describe(snapshot).with_status_look(StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Critical,
-            }),
-            SubscribedSnapshot::Unavailable { cause } => cause.indicator(absent_glyph),
-        }
-    }
-
-    pub fn indicator_rows<'view>(
-        &'view self,
-        describe: impl FnOnce(&'view S) -> Vec<GroupIndicator<'view>>,
-        absent_glyph: IconGlyph,
-    ) -> Vec<GroupIndicator<'view>> {
-        match self {
-            SubscribedSnapshot::Available {
-                snapshot,
-                staleness: Staleness::Current,
-                ..
-            } => describe(snapshot),
-            SubscribedSnapshot::Available {
-                snapshot,
-                staleness: Staleness::StaleAfterFailure(fetch_failure),
-                ..
-            } => match describe(snapshot) {
-                stale_indicators if stale_indicators.is_empty() => {
-                    vec![failed_source_indicator::<S>(fetch_failure, absent_glyph)]
-                }
-                stale_indicators => stale_indicators
-                    .into_iter()
-                    .map(|stale_indicator| {
-                        stale_indicator.with_status_look(StatusLook {
-                            activity: Activity::Off,
-                            severity: Severity::Critical,
-                        })
-                    })
-                    .collect(),
-            },
-            SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::SourceAbsent,
-            } => Vec::new(),
-            SubscribedSnapshot::Unavailable { cause } => vec![cause.indicator(absent_glyph)],
         }
     }
 
@@ -252,39 +187,21 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
         }
     }
 
-    pub fn hover_card_with(&self, sections: Vec<Section>) -> Vec<Section> {
-        self.sections_described_by(|_| sections)
-    }
-
-    pub fn visible_indicator(
-        &self,
-        panel_visibility: impl FnOnce(&S) -> PanelVisibility,
-    ) -> Option<&S> {
-        self.get()
-            .filter(|snapshot| panel_visibility(snapshot) == PanelVisibility::Shown)
-    }
-
-    pub fn shown_status_look(
-        &self,
-        held_state: impl FnOnce(&S) -> StatusLook,
-        panel_visibility: impl FnOnce(&S) -> PanelVisibility,
-    ) -> Option<StatusLook> {
+    pub fn section_described_by(&self, describe: impl FnOnce(&S) -> Section) -> Section {
         match self {
             SubscribedSnapshot::Available {
                 snapshot,
-                staleness,
-                ..
-            } => (panel_visibility(snapshot) == PanelVisibility::Shown).then(|| match staleness {
-                Staleness::Current => held_state(snapshot),
-                Staleness::StaleAfterFailure(_) => StatusLook {
-                    activity: Activity::Off,
-                    severity: Severity::Critical,
-                },
-            }),
-            SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent,
-            } => None,
-            SubscribedSnapshot::Unavailable { cause } => Some(cause.shown_status_look()),
+                delivered_at,
+                staleness: Staleness::Current,
+            } => describe(snapshot).stamped_by::<S>(SourceDelivery::Delivered(*delivered_at)),
+            SubscribedSnapshot::Available { snapshot, .. } => {
+                describe(snapshot).stamped_by::<S>(SourceDelivery::Failed)
+            }
+            SubscribedSnapshot::Unavailable { cause } => cause.source_state(),
         }
+    }
+
+    pub fn hover_card_with(&self, sections: Vec<Section>) -> Vec<Section> {
+        self.sections_described_by(|_| sections)
     }
 }

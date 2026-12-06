@@ -1,0 +1,195 @@
+use std::fmt::{Display, Formatter, Result as FormatResult};
+
+use bytesize::ByteSize;
+use chrono::Locale;
+use maud::html;
+use sottomano_surfaces::{
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    localized_text::localized_quantities::Quantity,
+    notification_toasts::ongoing_toast::SeverityToast,
+};
+use sottomano_system_readings::disk_storage::{
+    bcachefs_filesystem_space::BcachefsSpace,
+    btrfs_filesystem_space::{BtrfsSpace, ChunkRoom},
+};
+use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
+
+use crate::group_indicators::{
+    indicator_alert::IndicatorAlert,
+    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+};
+
+const BTRFS_UNALLOCATED_WARN: ByteSize = ByteSize::gib(1);
+const BTRFS_CROWDED_UNALLOCATED: ByteSize = ByteSize::gib(4);
+const BTRFS_CROWDED_METADATA_SHARE: f64 = 0.9;
+const BTRFS_RECLAIM_COMMAND: &str = "btrfs balance start -dusage=0 /";
+const BCACHEFS_METADATA_WARN: ByteSize = ByteSize::gib(8);
+const BCACHEFS_METADATA_CRITICAL: ByteSize = ByteSize::gib(1);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MetadataPressure {
+    Comfortable,
+    Tight,
+    Exhausted,
+}
+
+impl Display for MetadataPressure {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FormatResult {
+        formatter.write_str(match self {
+            MetadataPressure::Comfortable => "comfortable",
+            MetadataPressure::Tight => "tight",
+            MetadataPressure::Exhausted => "exhausted",
+        })
+    }
+}
+
+impl MetadataPressure {
+    const LIMITS: SeverityLimits<MetadataPressure> = SeverityLimits {
+        warning: MetadataPressure::Tight,
+        critical: MetadataPressure::Exhausted,
+    };
+
+    fn severity(self) -> Severity {
+        Crossing::AtOrAbove.severity(&self, &Self::LIMITS)
+    }
+}
+
+impl From<&BcachefsSpace> for MetadataPressure {
+    fn from(space: &BcachefsSpace) -> Self {
+        let headroom = space.metadata_headroom();
+        if headroom < BCACHEFS_METADATA_CRITICAL {
+            MetadataPressure::Exhausted
+        } else if headroom < BCACHEFS_METADATA_WARN {
+            MetadataPressure::Tight
+        } else {
+            MetadataPressure::Comfortable
+        }
+    }
+}
+
+impl From<&BtrfsSpace> for MetadataPressure {
+    fn from(space: &BtrfsSpace) -> Self {
+        let slack_below_reserve =
+            space.metadata_slack().as_u64() < space.global_reserve.as_u64() * 2;
+        if space.metadata_chunk_room() == ChunkRoom::Exhausted && slack_below_reserve {
+            return MetadataPressure::Exhausted;
+        }
+        let metadata_share = if space.metadata.allocated == ByteSize::default() {
+            0.0
+        } else {
+            space.metadata.used.as_u64() as f64 / space.metadata.allocated.as_u64() as f64
+        };
+        let crowded = metadata_share > BTRFS_CROWDED_METADATA_SHARE
+            && space.unallocated < BTRFS_CROWDED_UNALLOCATED;
+        if space.unallocated < BTRFS_UNALLOCATED_WARN || crowded {
+            MetadataPressure::Tight
+        } else {
+            MetadataPressure::Comfortable
+        }
+    }
+}
+
+pub(super) const METADATA_ROOM_NAME: &str = "Metadata room";
+
+pub(super) enum MetadataRoomIndicator<'view> {
+    Btrfs(&'view BtrfsSpace),
+    Bcachefs(&'view BcachefsSpace),
+}
+
+impl MetadataRoomIndicator<'_> {
+    fn pressure(&self) -> MetadataPressure {
+        match self {
+            MetadataRoomIndicator::Btrfs(space) => MetadataPressure::from(*space),
+            MetadataRoomIndicator::Bcachefs(space) => MetadataPressure::from(*space),
+        }
+    }
+
+    fn room(&self) -> ByteSize {
+        match self {
+            MetadataRoomIndicator::Btrfs(space) => space.unallocated,
+            MetadataRoomIndicator::Bcachefs(space) => space.metadata_headroom(),
+        }
+    }
+}
+
+impl MetadataRoomIndicator<'_> {
+    pub(super) fn alert(&self, locale: Locale) -> IndicatorAlert {
+        let label = Quantity::size(self.room()).localized_text(locale);
+        IndicatorAlert::crossing(
+            METADATA_ROOM_NAME,
+            Crossing::AtOrAbove,
+            &self.pressure(),
+            &MetadataPressure::LIMITS,
+            |pressure| format!("{pressure} metadata room"),
+        )
+        .also_from_menu_handle()
+        .with_state_toast(
+            SeverityToast::new(Severity::Critical, "No room left for metadata")
+                .with_body(html! { (label) }),
+        )
+    }
+
+    pub(super) fn readout(&self, locale: Locale) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(Quantity::size(self.room()).localized_text(locale)),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+
+    pub(super) fn hover_card(&self) -> Vec<Section> {
+        let pressure = self.pressure();
+        match self {
+            MetadataRoomIndicator::Btrfs(space) => {
+                let reclaim_hint = (pressure > MetadataPressure::Comfortable)
+                    .then(|| LabeledValue::new("Reclaim with", BTRFS_RECLAIM_COMMAND));
+                vec![Section::new(
+                    "Space",
+                    dictionary_table(
+                        [
+                            LabeledValue::new(
+                                "Unallocated space",
+                                Quantity::size(space.unallocated),
+                            )
+                            .level(pressure.severity()),
+                            LabeledValue::new(
+                                "Metadata in use",
+                                Quantity::size(space.metadata.used),
+                            ),
+                            LabeledValue::new(
+                                "Metadata reserved",
+                                Quantity::size(space.metadata.allocated),
+                            ),
+                            LabeledValue::new(
+                                "Global reserve",
+                                Quantity::size(space.global_reserve),
+                            ),
+                        ]
+                        .into_iter()
+                        .chain(reclaim_hint),
+                    ),
+                )]
+            }
+            MetadataRoomIndicator::Bcachefs(space) => vec![Section::new(
+                "Space",
+                dictionary_table([
+                    LabeledValue::new(
+                        format!("Room for metadata at {}×", space.metadata_replicas),
+                        Quantity::size(space.metadata_headroom()),
+                    )
+                    .level(pressure.severity()),
+                    LabeledValue::new(
+                        "Replicas",
+                        format!(
+                            "data {}, metadata {}",
+                            space.data_replicas, space.metadata_replicas
+                        ),
+                    ),
+                ]),
+            )],
+        }
+    }
+}

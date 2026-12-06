@@ -8,7 +8,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_menus::{
     group_indicators::{
-        group_notices::ShellNotice, indicator_group_content::GroupEvent,
+        group_events::GroupEvent, group_notices::ShellNotice,
         indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::group_menu_state::GroupMenuMessage,
@@ -49,7 +49,7 @@ pub enum OutputChange {
 #[derive(Debug, IntoStaticStr)]
 pub enum Message {
     PanelMenus(PanelMenusMessage),
-    GroupMenuState(GroupMenuMessage),
+    NodeStates(GroupMenuMessage),
     WindowMenuBar(WindowMenuBarMessage),
     ConfigFileChanged(Result<(), ChangeWatchFailure>),
     ConfigLoaded(Result<Box<Config>, Arc<LoadError>>),

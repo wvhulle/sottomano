@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
@@ -5,7 +7,8 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::{
     flatpak_sandboxes::stop_flatpak_instance, sink_write_errors::GuestPowerError,
@@ -18,16 +21,21 @@ use sottomano_system_readings::{
         FlatpakBranch, FlatpakProbe, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing,
     },
 };
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{ErasedIndicator, ErasedNode, Held, Indicator, PanelNode},
         process_usage_cells::approximate_memory_text,
     },
-    panel_menus::virtualization_menu::container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction, ContainerFamilyMessage,
-        FamilyIndicator, RowPower,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        virtualization_menu::container_family_group::{
+            ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction,
+            ContainerFamilyMessage, FamilyMember, RowPower,
+        },
     },
 };
 
@@ -39,24 +47,7 @@ pub struct FlatpakSandboxListingIndicator<'view> {
     listing: &'view FlatpakSandboxListing,
 }
 
-impl<'view> FlatpakSandboxListingIndicator<'view> {
-    fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            format!(
-                "{} {}",
-                self.listing.application_id, self.listing.instance_id
-            ),
-            sandbox_icon(),
-        )
-        .with_status_look(ContainerRunState::Running.into())
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
-    }
-
+impl FlatpakSandboxListingIndicator<'_> {
     fn hover_card(&self) -> Vec<Section> {
         vec![Section::new(
             "Status",
@@ -72,29 +63,7 @@ pub struct FlatpakSandboxIndicator<'view> {
     sandbox: &'view FlatpakSandbox,
 }
 
-impl<'view> FlatpakSandboxIndicator<'view> {
-    fn indicator(self) -> GroupIndicator<'view> {
-        let label = match self.sandbox.memory_in_use {
-            ContainerMemoryUse::Measured(memory_in_use) => {
-                ReadoutLabel::Labeled(approximate_memory_text(memory_in_use))
-            }
-            ContainerMemoryUse::Unaccounted => ReadoutLabel::Unlabeled,
-        };
-        GroupIndicator::glyph_only(
-            format!(
-                "{} {}",
-                self.sandbox.listing.application_id, self.sandbox.listing.instance_id
-            ),
-            sandbox_icon(),
-        )
-        .with_readout(IndicatorReadout {
-            label,
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
-    }
-
+impl FlatpakSandboxIndicator<'_> {
     fn hover_card(&self, clock: Clock) -> Vec<Section> {
         let sandbox = self.sandbox;
         let mut detail_entries = vec![LabeledValue::new(
@@ -157,31 +126,132 @@ impl ContainerFamily for FlatpakFamily {
         probe.running_count
     }
 
-    fn listing_indicators(
-        listings: &FamilyListings<FlatpakSandboxListing>,
-    ) -> Vec<FamilyIndicator<'_, Self>> {
+    fn listing_nodes(listings: &FamilyListings<FlatpakSandboxListing>) -> Vec<ErasedNode<'_>> {
         listings
             .listings
             .iter()
-            .map(|listing| FamilyIndicator {
-                indicator: FlatpakSandboxListingIndicator { listing }.indicator(),
-                power: RowPower::Stoppable(listing.instance_id.clone()),
+            .map(|listing| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    FlatpakSandboxListingIndicator { listing },
+                    RowPower::Stoppable(listing.instance_id.clone()),
+                ))
+                .into()
             })
             .collect()
     }
 
-    fn detail_indicators(detail: &FamilyDetails<FlatpakSandbox>) -> Vec<FamilyIndicator<'_, Self>> {
+    fn detail_nodes(detail: &FamilyDetails<FlatpakSandbox>) -> Vec<ErasedNode<'_>> {
         detail
             .details
             .iter()
-            .map(|sandbox| FamilyIndicator {
-                indicator: FlatpakSandboxIndicator { sandbox }.indicator(),
-                power: RowPower::Stoppable(sandbox.listing.instance_id.clone()),
+            .map(|sandbox| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    FlatpakSandboxIndicator { sandbox },
+                    RowPower::Stoppable(sandbox.listing.instance_id.clone()),
+                ))
+                .into()
             })
             .collect()
     }
 
     async fn stop(instance_id: String) -> Result<(), GuestPowerError> {
         stop_flatpak_instance(&instance_id).await
+    }
+}
+
+impl<'model> PanelNode<'model> for FlatpakSandboxListingIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(format!(
+            "{} {}",
+            self.listing.application_id, self.listing.instance_id
+        )))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = sandbox_icon();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let status_look: StatusLook = ContainerRunState::Running.into();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for FlatpakSandboxListingIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for FlatpakSandboxIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(format!(
+            "{} {}",
+            self.sandbox.listing.application_id, self.sandbox.listing.instance_id
+        )))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = sandbox_icon();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn children(&self, _config: &'model Config, clock: Clock) -> Vec<Section> {
+        self.hover_card(clock)
+    }
+}
+
+impl<'model> Indicator<'model> for FlatpakSandboxIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        let label = match self.sandbox.memory_in_use {
+            ContainerMemoryUse::Measured(memory_in_use) => {
+                ReadoutLabel::Labeled(approximate_memory_text(memory_in_use))
+            }
+            ContainerMemoryUse::Unaccounted => ReadoutLabel::Unlabeled,
+        };
+        IndicatorReadout {
+            label,
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
     }
 }

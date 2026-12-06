@@ -9,7 +9,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupInstance},
     notification_toasts::ongoing_toast::{
-        IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
+        ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
     },
     shell_theme::status_look::StatusLook,
 };
@@ -19,8 +19,8 @@ use sottomano_system_readings::ai_usage_spend::usage_quota::{
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use crate::group_indicators::{
-    indicator_group_content::GroupToastRequests,
-    indicator_group_interaction::IndicatorGroupInteraction, panel_node::NodeAlerts,
+    group_events::GroupToastRequests, indicator_group_interaction::IndicatorGroupInteraction,
+    panel_node::NodeAlerts,
 };
 
 pub(crate) struct DeclaredToasts {
@@ -236,6 +236,12 @@ impl IndicatorAlert {
                 ..StatusLook::default()
             },
         )
+    }
+
+    #[must_use]
+    pub fn with_change_notice(mut self, change: ChangeNotice) -> Self {
+        self.declared.alerts.change = change;
+        self
     }
 
     #[must_use]

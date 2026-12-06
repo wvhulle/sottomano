@@ -4,17 +4,15 @@ use std::{
 };
 
 use futures_rx::RxExt;
-use iced::{
-    Element, Subscription,
-    futures::{Stream, StreamExt, stream},
-};
+use iced::futures::{Stream, StreamExt, stream};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
+    indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource,
@@ -27,18 +25,18 @@ use sottomano_system_readings::{
         unsplash_photo_article::{self, Wallpaper},
     },
 };
+use sottomano_toml_config::Config;
 
-use super::{
-    WALLPAPER_GLYPH, WallpaperGroup, WallpaperGroupNode, article_row::WallpaperArticle,
-    photo_credit_row::Photo, place_row::WallpaperPlace,
-};
+use super::{WallpaperGroup, WallpaperMessage};
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorRefresh},
-        indicator_group_content::GroupEvent,
-        panel_node::{BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
+        indicator_drawing::NodeIcon,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{Held, Indicator, PanelNode},
     },
-    panel_menus::menu_routing::PanelMenusMessage,
+    panel_menus::display_menu::wallpaper_group::{
+        article::WallpaperArticle, photo_credit::Photo, place::WallpaperPlace,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -133,11 +131,6 @@ fn displayed_lookups(
 }
 
 impl Lookup {
-    pub(super) fn indicator(&self) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only("Wallpaper lookup", Phosphor::Image(Weight::Regular).into())
-            .with_hover_card(Box::new(move |_| self.hover_card()))
-    }
-
     pub(super) fn hover_card(&self) -> Vec<Section> {
         vec![Section::new(
             "Photo",
@@ -146,70 +139,33 @@ impl Lookup {
     }
 }
 
-impl WallpaperGroup {
-    pub(super) fn lookup_rows(&self) -> Vec<GroupIndicator<'_>> {
-        self.lookup.indicator_rows(
-            |held_snapshot| vec![held_snapshot.indicator()],
-            WALLPAPER_GLYPH.into(),
-        )
+pub struct WallpaperLookup<'model> {
+    pub wallpaper: &'model WallpaperGroup,
+}
+
+impl<'model> PanelNode<'model> for WallpaperLookup<'model> {
+    type Message = WallpaperMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed("Wallpaper lookup")
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Image(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        let lookup = &self.wallpaper.lookup;
+        lookup.sections_described_by(Lookup::hover_card)
     }
 }
 
-pub struct WallpaperLookupRow<'model> {
-    pub group: WallpaperGroupNode<'model>,
-    pub indicator: GroupIndicator<'model>,
-}
+impl<'model> Indicator<'model> for WallpaperLookup<'model> {
+    type Reading = Lookup;
 
-impl<'model> PanelNode<'model> for WallpaperLookupRow<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Row(self.indicator.indicator_key(&self.group.identity()))
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.indicator
-            .node_liveness(&self.group.identity(), self.group.node_states)
-    }
-
-    fn source(&self) -> Subscription<PanelMenusMessage> {
-        self.indicator.node_source(self.group.config)
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.indicator
-            .node_alerts(&self.group.identity(), self.group.config, clock)
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        self.indicator
-            .section_nodes(&self.key(), Liveness::Closed, self.group.config, clock)
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.indicator.node_hover_card(
-            &self.group.identity(),
-            &self.group.title(),
-            self.group.node_states,
-            &self.children(clock),
-            clock,
-        )
-    }
-
-    fn refresh(&self, _clock: Clock) -> IndicatorRefresh {
-        self.indicator.refresh.clone()
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let Self { group, indicator } = *self;
-        indicator.node_view(
-            &group.identity(),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn reading(&self) -> Held<'model, Lookup> {
+        Held::from(&self.wallpaper.lookup)
     }
 }

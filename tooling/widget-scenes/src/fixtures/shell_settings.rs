@@ -2,7 +2,7 @@ use std::path::Path;
 
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuState,
+    group_menus::group_menu_state::NodeStates,
     panel_menus::settings_menu::{
         compositor_styling_group::CompositorStylingGroup,
         notification_settings_group::NotificationSettingsGroup,
@@ -24,7 +24,7 @@ pub fn surface_settings() -> ShowcasedGroup {
         panels: PanelSettingsGroup::default(),
         sidebar: SidebarSettingsGroup::default(),
         notifications: NotificationSettingsGroup::default(),
-        menus: GroupMenuState::default(),
+        menus: NodeStates::default(),
         compositor_styling: CompositorStylingGroup::new(CompositorRulesFile::in_config_home(
             Path::new(UNREAD_CONFIG_HOME),
             CompositorKind::COMPILED_IN.first().copied(),

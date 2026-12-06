@@ -26,7 +26,7 @@ pub(crate) enum AlertRescanNeed {
 
 pub(crate) fn alert_rescan_need(message: &Message) -> AlertRescanNeed {
     match message {
-        Message::GroupMenuState(menu_message)
+        Message::NodeStates(menu_message)
         | Message::Interaction(ShellInteraction::Group(IndicatorGroupInteraction::GroupMenus(
             menu_message,
         ))) => menu_rescan_need(menu_message),
@@ -52,9 +52,7 @@ fn menu_rescan_need(menu_message: &GroupMenuMessage) -> AlertRescanNeed {
 
 impl DesktopShell {
     pub(crate) fn scan_group_alerts(&self) -> NodeAlerts {
-        self.live_panel_nodes()
-            .map(|node| node.alerts(self.clock))
-            .collect()
+        self.live_panel_alerts()
     }
 
     pub(crate) fn show_shell_notices(&mut self, notices: Vec<ShellNotice>) -> Task<Message> {

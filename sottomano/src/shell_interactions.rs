@@ -119,7 +119,7 @@ impl DesktopShell {
             .panel_contents
             .group_menus
             .update(message)
-            .map(Message::GroupMenuState);
+            .map(Message::NodeStates);
         self.panel_contents.close_collapsed_groups(&expanded_before);
         if self
             .panel_contents

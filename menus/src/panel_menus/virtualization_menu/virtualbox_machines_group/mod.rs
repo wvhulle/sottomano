@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
@@ -5,7 +7,8 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError,
@@ -21,16 +24,21 @@ use sottomano_system_readings::{
         VirtualBoxSettingsFile,
     },
 };
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{ErasedIndicator, ErasedNode, Held, Indicator, PanelNode},
         process_usage_cells::{approximate_memory_text, uptime_entry},
     },
-    panel_menus::virtualization_menu::container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction, ContainerFamilyMessage,
-        FamilyIndicator, RowPower,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        virtualization_menu::container_family_group::{
+            ContainerFamily, ContainerFamilyGroup, ContainerFamilyInteraction,
+            ContainerFamilyMessage, FamilyMember, RowPower,
+        },
     },
 };
 
@@ -48,27 +56,7 @@ impl VirtualBoxListedIndicator<'_> {
     }
 }
 
-impl<'view> VirtualBoxListedIndicator<'view> {
-    #[must_use]
-    pub fn indicator(self) -> GroupIndicator<'view> {
-        let name = match &self {
-            VirtualBoxListedIndicator::Running(listing) => {
-                format!("{} pid {}", listing.machine_name, listing.pid)
-            }
-            VirtualBoxListedIndicator::Stopped(machine) => {
-                format!("{} {}", machine.machine_name, machine.machine_uuid)
-            }
-        };
-        GroupIndicator::glyph_only(name, IconGlyph::SimpleIcon(SimpleIcon::VirtualBox))
-            .with_status_look(self.run_state().into())
-            .with_readout(IndicatorReadout {
-                label: ReadoutLabel::Labeled(self.run_state().label().to_owned()),
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(move |_| self.hover_card()))
-    }
-
+impl VirtualBoxListedIndicator<'_> {
     #[must_use]
     pub fn hover_card(&self) -> Vec<Section> {
         let state_entry = LabeledValue::new("State", self.run_state().label());
@@ -92,22 +80,7 @@ pub struct VirtualBoxMachineIndicator<'view> {
     machine: &'view VirtualBoxMachine,
 }
 
-impl<'view> VirtualBoxMachineIndicator<'view> {
-    #[must_use]
-    pub fn indicator(self) -> GroupIndicator<'view> {
-        let name = format!(
-            "{} pid {}",
-            self.machine.listing.machine_name, self.machine.listing.pid
-        );
-        GroupIndicator::glyph_only(name, IconGlyph::SimpleIcon(SimpleIcon::VirtualBox))
-            .with_readout(IndicatorReadout {
-                label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
-    }
-
+impl VirtualBoxMachineIndicator<'_> {
     #[must_use]
     pub fn hover_card(&self, clock: Clock) -> Vec<Section> {
         let machine = self.machine;
@@ -168,37 +141,44 @@ impl ContainerFamily for VirtualBoxFamily {
         probe.running_count
     }
 
-    fn listing_indicators(listings: &VirtualBoxMachineListings) -> Vec<FamilyIndicator<'_, Self>> {
+    fn listing_nodes(listings: &VirtualBoxMachineListings) -> Vec<ErasedNode<'_>> {
         listings
             .listings
             .iter()
-            .map(|listing| FamilyIndicator {
-                indicator: VirtualBoxListedIndicator::Running(listing).indicator(),
-                power: RowPower::SwitchedOn(listing.machine_reference.clone()),
+            .map(|listing| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    VirtualBoxListedIndicator::Running(listing),
+                    RowPower::SwitchedOn(listing.machine_reference.clone()),
+                ))
+                .into()
             })
             .collect()
     }
 
-    fn detail_indicators(
-        detail: &FamilyDetails<VirtualBoxMachine>,
-    ) -> Vec<FamilyIndicator<'_, Self>> {
+    fn detail_nodes(detail: &FamilyDetails<VirtualBoxMachine>) -> Vec<ErasedNode<'_>> {
         detail
             .details
             .iter()
-            .map(|machine| FamilyIndicator {
-                indicator: VirtualBoxMachineIndicator { machine }.indicator(),
-                power: RowPower::SwitchedOn(machine.listing.machine_reference.clone()),
+            .map(|machine| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    VirtualBoxMachineIndicator { machine },
+                    RowPower::SwitchedOn(machine.listing.machine_reference.clone()),
+                ))
+                .into()
             })
             .collect()
     }
 
-    fn stopped_indicators(listings: &VirtualBoxMachineListings) -> Vec<FamilyIndicator<'_, Self>> {
+    fn stopped_nodes(listings: &VirtualBoxMachineListings) -> Vec<ErasedNode<'_>> {
         listings
             .stopped_machines
             .iter()
-            .map(|machine| FamilyIndicator {
-                indicator: VirtualBoxListedIndicator::Stopped(machine).indicator(),
-                power: RowPower::SwitchedOff(machine.machine_uuid.clone()),
+            .map(|machine| {
+                ErasedIndicator(FamilyMember::<Self, _>::new(
+                    VirtualBoxListedIndicator::Stopped(machine),
+                    RowPower::SwitchedOff(machine.machine_uuid.clone()),
+                ))
+                .into()
             })
             .collect()
     }
@@ -209,5 +189,102 @@ impl ContainerFamily for VirtualBoxFamily {
 
     async fn start(machine_uuid: String) -> Result<(), GuestPowerError> {
         start_virtualbox_machine(&machine_uuid).await
+    }
+}
+
+impl<'model> PanelNode<'model> for VirtualBoxListedIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        let name = match &self {
+            VirtualBoxListedIndicator::Running(listing) => {
+                format!("{} pid {}", listing.machine_name, listing.pid)
+            }
+            VirtualBoxListedIndicator::Stopped(machine) => {
+                format!("{} {}", machine.machine_name, machine.machine_uuid)
+            }
+        };
+        NodeName::Named(Cow::from(name))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = IconGlyph::SimpleIcon(SimpleIcon::VirtualBox);
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let status_look: StatusLook = self.run_state().into();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for VirtualBoxListedIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(self.run_state().label().to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for VirtualBoxMachineIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        let name = format!(
+            "{} pid {}",
+            self.machine.listing.machine_name, self.machine.listing.pid
+        );
+        NodeName::Named(Cow::from(name))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = IconGlyph::SimpleIcon(SimpleIcon::VirtualBox);
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn children(&self, _config: &'model Config, clock: Clock) -> Vec<Section> {
+        self.hover_card(clock)
+    }
+}
+
+impl<'model> Indicator<'model> for VirtualBoxMachineIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
     }
 }

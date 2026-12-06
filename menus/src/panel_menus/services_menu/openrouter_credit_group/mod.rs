@@ -1,8 +1,19 @@
-use crate::panel_menus::services_menu::openrouter_credit_group::spend_indicator::spend_indicator;
-mod best_models_indicator;
-mod most_used_model_indicator;
-mod spend_indicator;
-mod strict_budget_indicator;
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
+
+use self::{best_models::BestModels, credit_spend::CreditSpend, strict_budget::StrictBudget};
+use crate::{
+    group_indicators::{
+        indicator_drawing::NodeIcon,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    },
+    panel_menus::services_menu::most_used_model::{MostUsedModel, MostUsedSpend},
+};
+
+mod best_models;
+mod credit_spend;
+mod most_used_model;
+mod strict_budget;
 
 use std::path::PathBuf;
 
@@ -12,10 +23,7 @@ use sottomano_surfaces::{
         background_work::{first_delivery, snapshot_subscription},
         clock::Clock,
     },
-    glyph_icons::{
-        phosphor::{Phosphor, Weight},
-        simple_icons::SimpleIcon,
-    },
+    glyph_icons::simple_icons::SimpleIcon,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
@@ -29,9 +37,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
-use crate::group_indicators::{
-    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenRouterCreditSource {
@@ -156,31 +162,6 @@ impl OpenRouterCreditGroup {
         }
         Task::none()
     }
-
-    #[must_use]
-    pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
-        let headline_indicator = self
-            .wired_spend_indicator(self.spend.indicator(
-                |held_snapshot| spend_indicator(held_snapshot, clock),
-                Phosphor::Coins(Weight::Regular).into(),
-            ))
-            .with_headline_glyph(SimpleIcon::OpenRouter.into());
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::OpenRouterCredit,
-            headline_indicator,
-            move || {
-                [
-                    self.spend_rows(clock),
-                    self.strict_budget_rows(),
-                    self.best_models_rows(),
-                    self.most_used_model_rows(),
-                ]
-                .into_iter()
-                .flatten()
-                .collect()
-            },
-        )
-    }
 }
 
 pub(super) fn credit_refresh_interaction(
@@ -222,5 +203,61 @@ fn ranking_inputs(
                 .openrouter_credit
                 .max_blended_usd_per_million,
         },
+    }
+}
+
+impl<'model> PanelNode<'model> for &'model OpenRouterCreditGroup {
+    type Message = OpenRouterCreditMessage;
+    type Interaction = OpenRouterCreditInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::OpenRouterCredit.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(SimpleIcon::OpenRouter.into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let group = *self;
+        let refresh = IndicatorGroupInteraction::from(credit_refresh_interaction(
+            OpenRouterCreditSource::Spend,
+        ));
+        [
+            ErasedIndicator(CreditSpend { group }).into(),
+            ErasedIndicator(StrictBudget { group }).into(),
+            ErasedIndicator(BestModels { group }).into(),
+        ]
+        .into_iter()
+        .chain(group.model_ranking().into_iter().flat_map(|ranking| {
+            [
+                ErasedIndicator(MostUsedModel {
+                    ranking,
+                    source: &group.spend,
+                    refresh: refresh.clone(),
+                })
+                .into(),
+                ErasedIndicator(MostUsedSpend {
+                    ranking,
+                    source: &group.spend,
+                    refresh: refresh.clone(),
+                })
+                .into(),
+            ]
+        }))
+        .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model OpenRouterCreditGroup {
+    type Headline = ErasedIndicator<CreditSpend<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::OpenRouterCredit)
+    }
+
+    fn headline(&self) -> ErasedIndicator<CreditSpend<'model>> {
+        ErasedIndicator(CreditSpend { group: self })
     }
 }

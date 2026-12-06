@@ -1,8 +1,8 @@
 mod chain_settings;
-mod chain_stage_indicator;
 mod external_power_standby;
+mod hibernate_delay;
 pub mod idle_notify_ladder;
-mod idle_timeline_indicator;
+mod idle_timeline;
 mod pause_blocker_indicators;
 mod pause_group_elements;
 mod relative_idle_chain;
@@ -34,8 +34,8 @@ use sottomano_system_readings::{
 };
 
 use self::{
-    chain_stage_indicator::HibernateDelayApply,
     external_power_standby::ExternalPowerStandby,
+    hibernate_delay::HibernateDelayApply,
     pause_blocker_indicators::{
         PauseBlocker, TimerArming, pause_title,
         sleep_obstacle_blockers::{

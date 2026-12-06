@@ -1,3 +1,8 @@
+use crate::group_indicators::{
+    panel_node::{ErasedIndicator, ErasedNode},
+    slider_control::{SliderControl, slider_control_indicator::SliderIndicator},
+    toggle_control::ToggleIndicator,
+};
 mod sqlite_layer_styles;
 
 use corredo::theming::{FrameStyle, OutlineTracing, ShadowCasting};
@@ -8,13 +13,11 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     shell_theme::shell_layer_appearance::{LayerAppearance, ShellLayer},
 };
-use sottomano_toml_config::Config;
 
 use self::sqlite_layer_styles::LayerStyleChange;
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
     indicator_group_interaction::IndicatorGroupInteraction,
-    slider_control::{Action as SliderAction, ControlMessage, SliderControl},
+    slider_control::{Action as SliderAction, ControlMessage},
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
 
@@ -316,39 +319,59 @@ impl LayerAppearanceControls {
         )
     }
 
-    pub fn indicators<'view, M: Into<IndicatorGroupInteraction> + 'view>(
+    pub fn nodes<'view, M: Into<IndicatorGroupInteraction> + Clone + 'view>(
         &'view self,
-        config: &'view Config,
         lift: fn(AppearanceMessage) -> M,
-    ) -> [GroupIndicator<'view>; 8] {
+    ) -> [ErasedNode<'view>; 8] {
         [
-            GroupIndicator::slider(&self.opacity, config, move |control| {
-                lift(AppearanceMessage::Opacity(control))
-            }),
-            GroupIndicator::slider(&self.corner_radius, config, move |control| {
-                lift(AppearanceMessage::CornerRadius(control))
-            }),
-            GroupIndicator::toggle(
-                blur_toggle(self.backdrop_blur),
-                lift(AppearanceMessage::ToggleBlur),
-            ),
-            GroupIndicator::toggle(
-                shadow_toggle(self.shadow_casting),
-                lift(AppearanceMessage::ToggleShadow),
-            ),
-            GroupIndicator::slider(&self.shadow_softness, config, move |control| {
-                lift(AppearanceMessage::ShadowSoftness(control))
-            }),
-            GroupIndicator::slider(&self.shadow_opacity, config, move |control| {
-                lift(AppearanceMessage::ShadowOpacity(control))
-            }),
-            GroupIndicator::toggle(
-                outline_toggle(self.outline_tracing),
-                lift(AppearanceMessage::ToggleOutline),
-            ),
-            GroupIndicator::slider(&self.outline_opacity, config, move |control| {
-                lift(AppearanceMessage::OutlineOpacity(control))
-            }),
+            ErasedIndicator(SliderIndicator {
+                slider: &self.opacity,
+                on_control: move |control| lift(AppearanceMessage::Opacity(control)),
+                describe: SliderControl::readout_hover_card,
+            })
+            .into(),
+            ErasedIndicator(SliderIndicator {
+                slider: &self.corner_radius,
+                on_control: move |control| lift(AppearanceMessage::CornerRadius(control)),
+                describe: SliderControl::readout_hover_card,
+            })
+            .into(),
+            ErasedIndicator(ToggleIndicator {
+                toggle: blur_toggle(self.backdrop_blur),
+                interaction: lift(AppearanceMessage::ToggleBlur),
+                card: Vec::new(),
+            })
+            .into(),
+            ErasedIndicator(ToggleIndicator {
+                toggle: shadow_toggle(self.shadow_casting),
+                interaction: lift(AppearanceMessage::ToggleShadow),
+                card: Vec::new(),
+            })
+            .into(),
+            ErasedIndicator(SliderIndicator {
+                slider: &self.shadow_softness,
+                on_control: move |control| lift(AppearanceMessage::ShadowSoftness(control)),
+                describe: SliderControl::readout_hover_card,
+            })
+            .into(),
+            ErasedIndicator(SliderIndicator {
+                slider: &self.shadow_opacity,
+                on_control: move |control| lift(AppearanceMessage::ShadowOpacity(control)),
+                describe: SliderControl::readout_hover_card,
+            })
+            .into(),
+            ErasedIndicator(ToggleIndicator {
+                toggle: outline_toggle(self.outline_tracing),
+                interaction: lift(AppearanceMessage::ToggleOutline),
+                card: Vec::new(),
+            })
+            .into(),
+            ErasedIndicator(SliderIndicator {
+                slider: &self.outline_opacity,
+                on_control: move |control| lift(AppearanceMessage::OutlineOpacity(control)),
+                describe: SliderControl::readout_hover_card,
+            })
+            .into(),
         ]
     }
 }

@@ -1,10 +1,19 @@
-use sottomano_toml_config::severity::Severity;
+use sottomano_surfaces::{glyph_icons::icon_glyph::IconGlyph, indicator_group_identity::NodeName};
+use sottomano_toml_config::{Config, severity::Severity};
+
+use crate::{
+    group_indicators::{
+        indicator_drawing::NodeIcon,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{Held, Indicator, PanelNode},
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
+};
 pub(super) mod sleep_obstacle_blockers;
 pub(super) mod sleep_state_answers;
 
 use std::{borrow::Cow, iter::once};
 
-use chrono::Locale;
 use iced::alignment::Horizontal;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,9 +30,8 @@ use sottomano_system_readings::login_session_presence::{
     kernel_sleep_obstacles::{ScheduledShutdown, ShutdownMoment, WindowOwnership},
 };
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+use crate::group_indicators::indicator_drawing::{
+    IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,20 +161,6 @@ impl PauseBlocker {
         }
     }
 
-    pub(super) fn indicator(&self) -> GroupIndicator<'_> {
-        GroupIndicator::glyph_only(
-            self.holder.clone(),
-            Phosphor::Warning(Weight::Regular).into(),
-        )
-        .with_status_look(self.status_look())
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(self.blocked_phrase().into_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
-    }
-
     pub(super) fn hover_card(&self) -> Vec<Section> {
         blocker_sections(once(self)).into_iter().collect::<Vec<_>>()
     }
@@ -205,32 +199,7 @@ pub(super) struct ScheduledShutdownIndicator<'view> {
     pub shutdown: &'view ScheduledShutdown,
 }
 
-impl ScheduledShutdownIndicator<'_> {
-    pub(super) fn indicator<'indicator>(
-        self,
-        clock: Clock,
-        locale: Locale,
-    ) -> GroupIndicator<'indicator> {
-        let name = match self.shutdown.kind.as_str() {
-            "poweroff" | "dry-poweroff" => "Power off scheduled",
-            "reboot" | "dry-reboot" => "Reboot scheduled",
-            "halt" | "dry-halt" => "Halt scheduled",
-            _ => "Shutdown scheduled",
-        };
-        let label = match self.shutdown.moment {
-            ShutdownMoment::At(at) => ReadoutLabel::Labeled(moment_text(at, clock.utc(), locale)),
-            ShutdownMoment::Unreported => ReadoutLabel::Unlabeled,
-        };
-        GroupIndicator::glyph_only(name, Phosphor::Clock(Weight::Regular).into())
-            .with_severity(Severity::Warning)
-            .with_readout(IndicatorReadout {
-                label,
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(|_| Vec::new()))
-    }
-}
+impl ScheduledShutdownIndicator<'_> {}
 
 pub(super) fn blocker_sections<'view>(
     blockers: impl IntoIterator<Item = &'view PauseBlocker>,
@@ -273,4 +242,100 @@ pub(super) fn blocker_sections<'view>(
 pub(super) enum TimerArming {
     Armed,
     Unarmed,
+}
+
+impl<'model> PanelNode<'model> for &'model PauseBlocker {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.holder.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Warning(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let status_look: StatusLook = self.status_look();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for &'model PauseBlocker {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(self.blocked_phrase().into_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for ScheduledShutdownIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(match self.shutdown.kind.as_str() {
+            "poweroff" | "dry-poweroff" => "Power off scheduled",
+            "reboot" | "dry-reboot" => "Reboot scheduled",
+            "halt" | "dry-halt" => "Halt scheduled",
+            _ => "Shutdown scheduled",
+        })
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Clock(Weight::Regular).into())
+    }
+
+    fn status(&self) -> StatusLook {
+        StatusLook {
+            severity: Severity::Warning,
+            ..StatusLook::default()
+        }
+    }
+}
+
+impl<'model> Indicator<'model> for ScheduledShutdownIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        config: &'model Config,
+        clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: match self.shutdown.moment {
+                ShutdownMoment::At(at) => {
+                    ReadoutLabel::Labeled(moment_text(at, clock.utc(), config.calendar.locale))
+                }
+                ShutdownMoment::Unreported => ReadoutLabel::Unlabeled,
+            },
+            ..IndicatorReadout::default()
+        }
+    }
 }

@@ -8,11 +8,11 @@ use sottomano_system_readings::login_session_presence::{
 
 use super::{
     HibernateDelayDemand, IdlePauseGroups, IdlePauseMessage, ResolvedIdleChain, StageSetting,
-    SuspendThenHibernateSupport, chain_stage_indicator::HibernateDelayApply,
     stage_schedule_cards::ScreenOffOverride,
 };
-use crate::panel_menus::session_menu::idle_pause_groups::idle_notify_ladder::timer::{
-    ActionAvailability, IdleTimer,
+use crate::panel_menus::session_menu::idle_pause_groups::{
+    HibernateDelayApply, SuspendThenHibernateSupport,
+    idle_notify_ladder::timer::{ActionAvailability, IdleTimer},
 };
 
 pub(super) fn capability_availability(capability: Option<LogindCapability>) -> ActionAvailability {

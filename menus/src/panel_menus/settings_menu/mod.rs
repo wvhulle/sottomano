@@ -15,24 +15,28 @@ use sottomano_surfaces::{
     workspace_switcher::switcher_state::WorkspaceSwitcher,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
-use sottomano_toml_config::Config;
 
 use self::{
-    appearance_presets_group::AppearancePresetsGroup,
-    compositor_styling_group::CompositorStylingGroup,
-    launcher_settings_group::launcher_settings_group,
-    notification_settings_group::{NotificationSettingsGroup, ToastArrangement},
-    panel_settings_group::PanelSettingsGroup,
-    screen_edge_group::ScreenEdgeGroup,
-    sidebar_settings_group::SidebarSettingsGroup,
-    tooltip_settings_group::TooltipSettingsGroup,
+    appearance_presets_group::{AppearancePresetsGroup, AppearancePresetsPanel},
+    compositor_styling_group::{
+        CompositorStylingGroup, styling_group_indicators::CompositorStylingPanel,
+    },
+    launcher_settings_group::LauncherSettingsPanel,
+    notification_settings_group::{
+        NotificationSettingsGroup, NotificationSettingsPanel, ToastArrangement,
+    },
+    panel_settings_group::{PanelSettingsGroup, PanelSettingsPanel},
+    screen_edge_group::{ScreenEdgeGroup, ScreenEdgePanel},
+    sidebar_settings_group::{SidebarSettingsGroup, SidebarSettingsPanel},
+    tooltip_settings_group::{TooltipSettingsGroup, TooltipSettingsPanel},
 };
 use crate::{
-    group_indicators::indicator_group_content::IndicatorGroupContent,
-    group_menus::group_menu_state::GroupMenuState,
+    group_indicators::panel_node::{ErasedGroup, ErasedNode},
+    group_menus::{group_menu_settings::GroupMenuSettingsPanel, group_menu_state::NodeStates},
     panel_menus::{
-        app_launcher_menu::AppLauncherMenu, settings_menu::appearance_presets::ShellAppearance,
-        window_menu_bar::WindowMenuBar,
+        app_launcher_menu::AppLauncherMenu,
+        settings_menu::appearance_presets::ShellAppearance,
+        window_menu_bar::{WindowMenuBar, menu_bar_switch::WindowMenuBarSwitch},
     },
 };
 
@@ -61,40 +65,62 @@ impl SettingsMenu {
     }
 
     #[must_use]
-    pub fn surface_settings_contents<'view>(
-        &'view self,
-        config: &'view Config,
+    pub fn surface_settings_nodes<'model>(
+        &'model self,
         shell_appearance: ShellAppearance,
-        workspace_switcher: &'view WorkspaceSwitcher,
-        window_list: &'view WindowList,
+        workspace_switcher: &'model WorkspaceSwitcher,
+        window_list: &'model WindowList,
         toast_arrangement: ToastArrangement,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+    ) -> Vec<ErasedNode<'model>> {
         vec![
-            self.appearance_presets_group
-                .group_content(shell_appearance),
-            self.panel_settings_group.group_content(config, window_list),
-            self.sidebar_settings_group
-                .group_content(config, workspace_switcher),
-            self.notification_settings_group
-                .group_content(config, toast_arrangement),
+            ErasedGroup(AppearancePresetsPanel {
+                current: shell_appearance,
+            })
+            .into(),
+            ErasedGroup(PanelSettingsPanel {
+                panel_settings: &self.panel_settings_group,
+                window_list,
+            })
+            .into(),
+            ErasedGroup(SidebarSettingsPanel {
+                sidebar_settings: &self.sidebar_settings_group,
+                workspace_switcher,
+            })
+            .into(),
+            ErasedGroup(NotificationSettingsPanel {
+                notification_settings: &self.notification_settings_group,
+                toast_arrangement,
+            })
+            .into(),
         ]
     }
 
     #[must_use]
-    pub fn menu_settings_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        group_menus: &'view GroupMenuState,
-        window_menu_bar: &'view WindowMenuBar,
-        app_launcher_menu: &'view AppLauncherMenu,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+    pub fn menu_settings_nodes<'model>(
+        &'model self,
+        group_menus: &'model NodeStates,
+        window_menu_bar: &'model WindowMenuBar,
+        app_launcher_menu: &'model AppLauncherMenu,
+    ) -> Vec<ErasedNode<'model>> {
         vec![
-            self.compositor_styling_group.group_content(config),
-            self.screen_edge_group.group_content(config),
-            group_menus.settings_content(config),
-            self.tooltip_settings_group.group_content(config),
-            window_menu_bar.switch_content(),
-            launcher_settings_group(app_launcher_menu),
+            ErasedGroup(CompositorStylingPanel {
+                styling: &self.compositor_styling_group,
+            })
+            .into(),
+            ErasedGroup(ScreenEdgePanel {
+                screen_edge: &self.screen_edge_group,
+            })
+            .into(),
+            ErasedGroup(GroupMenuSettingsPanel {
+                node_states: group_menus,
+            })
+            .into(),
+            ErasedGroup(TooltipSettingsPanel {
+                tooltip_settings: &self.tooltip_settings_group,
+            })
+            .into(),
+            ErasedGroup(WindowMenuBarSwitch { window_menu_bar }).into(),
+            ErasedGroup(LauncherSettingsPanel { app_launcher_menu }).into(),
         ]
     }
 }

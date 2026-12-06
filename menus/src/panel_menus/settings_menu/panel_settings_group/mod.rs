@@ -1,3 +1,16 @@
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
+};
+
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    slider_control::{SliderControl, slider_control_indicator::SliderIndicator},
+    toggle_control::ToggleIndicator,
+};
 mod setting_switch_toggles;
 mod sqlite_panel_layout;
 
@@ -15,11 +28,7 @@ use self::setting_switch_toggles::{
     disconnected_toggle, pinned_groups_toggle, window_row_layout_toggle, window_title_length_toggle,
 };
 use crate::{
-    group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::IndicatorGroupContent,
-        slider_control::{Action as SliderAction, ControlMessage, SliderControl},
-    },
+    group_indicators::slider_control::{Action as SliderAction, ControlMessage},
     panel_menus::{
         menu_update::{MenuUpdate, ShellRequest},
         settings_menu::layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
@@ -249,48 +258,79 @@ impl PanelSettingsGroup {
             Action::Reflow(persisting)
         }
     }
+}
 
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        window_list: &'view WindowList,
-    ) -> IndicatorGroupContent<'view> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::PanelSettings,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::PanelSettings.title(),
-                Phosphor::Rows(Weight::Regular).into(),
-            ),
-            move || {
-                self.layer
-                    .indicators(config, PanelSettingsMessage::Appearance)
-                    .into_iter()
-                    .chain([
-                        GroupIndicator::slider(
-                            &self.float_offset,
-                            config,
-                            PanelSettingsMessage::FloatOffset,
-                        ),
-                        GroupIndicator::toggle(
-                            disconnected_toggle(self.group_framing),
-                            PanelSettingsMessage::ToggleDisconnectedGroups,
-                        ),
-                        GroupIndicator::toggle(
-                            pinned_groups_toggle(self.group_collapsing),
-                            PanelSettingsMessage::ToggleAutoCollapseGroups,
-                        ),
-                        GroupIndicator::toggle(
-                            window_row_layout_toggle(window_list.row_layout),
-                            PanelSettingsMessage::ToggleWindowRowLayout,
-                        ),
-                        GroupIndicator::toggle(
-                            window_title_length_toggle(window_list.title_length),
-                            PanelSettingsMessage::ToggleWindowTitleLength,
-                        ),
-                    ])
-                    .collect()
-            },
-        )
+#[derive(Clone, Copy)]
+pub struct PanelSettingsPanel<'model> {
+    pub panel_settings: &'model PanelSettingsGroup,
+    pub window_list: &'model WindowList,
+}
+
+impl<'model> PanelNode<'model> for PanelSettingsPanel<'model> {
+    type Message = PanelSettingsMessage;
+    type Interaction = PanelSettingsMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::PanelSettings.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Rows(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        self.panel_settings
+            .layer
+            .nodes(PanelSettingsMessage::Appearance)
+            .into_iter()
+            .chain([
+                ErasedIndicator(SliderIndicator {
+                    slider: &self.panel_settings.float_offset,
+                    on_control: PanelSettingsMessage::FloatOffset,
+                    describe: SliderControl::readout_hover_card,
+                })
+                .into(),
+                ErasedIndicator(ToggleIndicator {
+                    toggle: disconnected_toggle(self.panel_settings.group_framing),
+                    interaction: PanelSettingsMessage::ToggleDisconnectedGroups,
+                    card: Vec::new(),
+                })
+                .into(),
+                ErasedIndicator(ToggleIndicator {
+                    toggle: pinned_groups_toggle(self.panel_settings.group_collapsing),
+                    interaction: PanelSettingsMessage::ToggleAutoCollapseGroups,
+                    card: Vec::new(),
+                })
+                .into(),
+                ErasedIndicator(ToggleIndicator {
+                    toggle: window_row_layout_toggle(self.window_list.row_layout),
+                    interaction: PanelSettingsMessage::ToggleWindowRowLayout,
+                    card: Vec::new(),
+                })
+                .into(),
+                ErasedIndicator(ToggleIndicator {
+                    toggle: window_title_length_toggle(self.window_list.title_length),
+                    interaction: PanelSettingsMessage::ToggleWindowTitleLength,
+                    card: Vec::new(),
+                })
+                .into(),
+            ])
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for PanelSettingsPanel<'model> {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::PanelSettings)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::PanelSettings.title()),
+            status: StatusLook::default(),
+        })
     }
 }

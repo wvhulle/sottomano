@@ -189,7 +189,7 @@ impl IndicatorGroupIdentity {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum IndicatorGroupTitle {
+pub enum NodeName {
     Named(Cow<'static, str>),
     Numbered {
         base_title: Cow<'static, str>,
@@ -197,21 +197,21 @@ pub enum IndicatorGroupTitle {
     },
 }
 
-impl IndicatorGroupTitle {
+impl NodeName {
     #[must_use]
     pub const fn fixed(title: &'static str) -> Self {
-        IndicatorGroupTitle::Named(Cow::Borrowed(title))
+        NodeName::Named(Cow::Borrowed(title))
     }
 
     #[must_use]
     pub fn numbered_from_second(base_title: impl Into<Cow<'static, str>>, position: usize) -> Self {
         let base_title = base_title.into();
         match u8::try_from(position + 1) {
-            Ok(ordinal) if ordinal > 1 => IndicatorGroupTitle::Numbered {
+            Ok(ordinal) if ordinal > 1 => NodeName::Numbered {
                 base_title,
                 ordinal,
             },
-            Ok(_) | Err(_) => IndicatorGroupTitle::Named(base_title),
+            Ok(_) | Err(_) => NodeName::Named(base_title),
         }
     }
 
@@ -232,14 +232,23 @@ impl IndicatorGroupTitle {
     }
 }
 
-impl Display for IndicatorGroupTitle {
+impl Display for NodeName {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
         match self {
-            IndicatorGroupTitle::Named(title) => formatter.write_str(title),
-            IndicatorGroupTitle::Numbered {
+            NodeName::Named(title) => formatter.write_str(title),
+            NodeName::Numbered {
                 base_title,
                 ordinal,
             } => write!(formatter, "{base_title} {ordinal}"),
+        }
+    }
+}
+
+impl From<&NodeName> for Cow<'static, str> {
+    fn from(name: &NodeName) -> Self {
+        match name {
+            NodeName::Named(title) => title.clone(),
+            NodeName::Numbered { .. } => Cow::Owned(name.to_string()),
         }
     }
 }

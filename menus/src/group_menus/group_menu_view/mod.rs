@@ -3,10 +3,7 @@ use std::iter::once;
 use corredo::{
     engagement::Engagement,
     panel_button::panel_button,
-    popovers::{
-        CascadeDirection, MenuEntry, MenuRow, MenuRowContent, NestedMenuAction,
-        NestedMenuOpenTrigger,
-    },
+    popovers::{CascadeDirection, MenuEntry, NestedMenuAction, NestedMenuOpenTrigger},
     transitions::ExpansionState,
 };
 use iced::{Alignment, Element, Subscription, widget::row};
@@ -21,8 +18,7 @@ use sottomano_surfaces::{
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     shell_theme::{
-        engaged_looks::{glyph_looks, image_opacity, status_glyph},
-        menu_row_metrics::menu_metrics,
+        engaged_looks::{image_opacity, status_glyph},
         shell_layer_appearance::LayerAppearance,
         status_look::StatusLook,
     },
@@ -31,12 +27,12 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     group_indicators::{
-        indicator_group_content::GroupEvent,
+        group_events::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
-        panel_node::{BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
+        panel_node::{ErasedNode, NodeAlerts, NodeKey},
     },
     group_menus::group_menu_state::{
-        GroupMenuMessage, GroupMenuState, GroupMenuTopic, OpenGroupMenu, PanelItems,
+        GroupMenuMessage, GroupMenuTopic, NodeStates, OpenGroupMenu, PanelItems,
     },
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -45,7 +41,7 @@ const BADGE_SCALE: f32 = 0.6;
 
 mod group_menu_cascade;
 
-type GroupsBuilder<'model> = Box<dyn Fn(Clock) -> Vec<BoxedNode<'model>> + 'model>;
+type GroupsBuilder<'model> = Box<dyn Fn(Clock) -> Vec<ErasedNode<'model>> + 'model>;
 type HandleAlerts<'model> = Box<dyn Fn(Clock) -> NodeAlerts + 'model>;
 type HandleSources<'model> = Box<dyn Fn() -> Subscription<PanelMenusMessage> + 'model>;
 type EntriesBuilder<'model> =
@@ -58,7 +54,7 @@ enum MenuContents<'model> {
 
 pub struct TopicMenuNode<'model> {
     topic: GroupMenuTopic,
-    group_menus: &'model GroupMenuState,
+    group_menus: &'model NodeStates,
     config: &'model Config,
     assets: WindowAssets<'model>,
     groups: GroupsBuilder<'model>,
@@ -110,10 +106,10 @@ impl<'model> TopicMenuNode<'model> {
     #[must_use]
     pub fn new(
         topic: GroupMenuTopic,
-        group_menus: &'model GroupMenuState,
+        group_menus: &'model NodeStates,
         config: &'model Config,
         assets: WindowAssets<'model>,
-        groups: impl Fn(Clock) -> Vec<BoxedNode<'model>> + 'model,
+        groups: impl Fn(Clock) -> Vec<ErasedNode<'model>> + 'model,
     ) -> Self {
         Self {
             topic,
@@ -189,15 +185,13 @@ impl<'model> TopicMenuNode<'model> {
         OpenGroupMenu {
             topic: self.topic,
             families: self
-                .children(clock)
+                .group_children(clock)
                 .iter()
-                .filter_map(|group| match group.key() {
-                    NodeKey::Group(group_identity) => Some(group_identity.family),
-                    NodeKey::Menu(_)
-                    | NodeKey::Row(_)
-                    | NodeKey::Source { .. }
-                    | NodeKey::DbusMenuItem(_)
-                    | NodeKey::LauncherSubmenu(_) => None,
+                .filter_map(|group| match group {
+                    ErasedNode::Group(group) => Some(group.identity().family),
+                    ErasedNode::Indicator(_) | ErasedNode::Section(_) | ErasedNode::Source(_) => {
+                        None
+                    }
                 })
                 .collect(),
         }
@@ -228,7 +222,7 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     fn handle_view(self, panel_position: Position, clock: Clock) -> Element<'model, GroupEvent> {
-        let highest_alert_severity = self.alerts(clock).severity;
+        let highest_alert_severity = self.handle_alerts(clock).severity;
         let icon_size = self.config.theme.font.icon_size_px;
         let topic = self.topic;
         let handle_badge = self.handle_badge;
@@ -275,75 +269,55 @@ impl<'model> TopicMenuNode<'model> {
         panel_position: Position,
         clock: Clock,
     ) -> Vec<Element<'model, GroupEvent>> {
-        let pinned_views: Vec<Element<'model, GroupEvent>> =
-            match self.group_menus.panel_items_in(self.topic) {
-                PanelItems::Present => self
-                    .children(clock)
-                    .into_iter()
-                    .filter(|group| match group.key() {
-                        NodeKey::Group(group_identity) => {
-                            self.group_menus.panel_items_of(&group_identity) == PanelItems::Present
-                        }
-                        NodeKey::Menu(_)
-                        | NodeKey::Row(_)
-                        | NodeKey::Source { .. }
-                        | NodeKey::DbusMenuItem(_)
-                        | NodeKey::LauncherSubmenu(_) => false,
-                    })
-                    .map(|group| group.view(NodePlacement::OnPanel(panel_position), clock))
-                    .collect(),
-                PanelItems::Absent => Vec::new(),
-            };
+        let pinned_views: Vec<Element<'model, GroupEvent>> = match self
+            .group_menus
+            .panel_items_in(self.topic)
+        {
+            PanelItems::Present => self
+                .group_children(clock)
+                .into_iter()
+                .filter_map(|group| match group {
+                    ErasedNode::Group(group)
+                        if self.group_menus.panel_items_of(&group.identity())
+                            == PanelItems::Present =>
+                    {
+                        Some(group.panel_view(self.config, self.group_menus, panel_position, clock))
+                    }
+                    ErasedNode::Group(_)
+                    | ErasedNode::Indicator(_)
+                    | ErasedNode::Section(_)
+                    | ErasedNode::Source(_) => None,
+                })
+                .collect(),
+            PanelItems::Absent => Vec::new(),
+        };
         let handle = self.handle_view(panel_position, clock);
         once(handle).chain(pinned_views).collect()
     }
 }
 
-impl<'model> PanelNode<'model> for TopicMenuNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Menu(self.topic)
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.group_menus.liveness(&self.key())
-    }
-
-    fn source(&self) -> Subscription<PanelMenusMessage> {
-        (self.handle_sources)()
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        (self.handle_alerts)(clock)
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
+impl<'model> TopicMenuNode<'model> {
+    #[must_use]
+    pub fn group_children(&self, clock: Clock) -> Vec<ErasedNode<'model>> {
         (self.groups)(clock)
     }
 
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
+    pub fn handle_source(&self) -> Subscription<PanelMenusMessage> {
+        (self.handle_sources)()
+    }
+
+    #[must_use]
+    pub fn handle_alerts(&self, clock: Clock) -> NodeAlerts {
+        (self.handle_alerts)(clock)
+    }
+
+    #[must_use]
+    pub fn handle_card(&self, clock: Clock) -> Option<HoverCard> {
         HoverCard::new(
             Vec::new(),
             self.handle_press_actions(),
-            self.alerts(clock).lines,
+            self.handle_alerts(clock).lines,
             CardHeader::Unheaded,
         )
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        match placement {
-            NodePlacement::OnPanel(panel_position) => self.handle_view(panel_position, clock),
-            NodePlacement::InMenu(row_layout) => {
-                MenuRow::new(MenuRowContent::new(self.topic.title()).icon(glyph_looks(
-                    self.topic.glyph().into(),
-                    StatusLook::default(),
-                    self.config.theme.font.icon_size_px,
-                )))
-                .view(row_layout, menu_metrics(self.config))
-            }
-        }
     }
 }

@@ -1,6 +1,6 @@
 use iced::{Task, window::Id};
 use sottomano_menus::{
-    group_indicators::group_indicator::IndicatorRefresh,
+    group_indicators::panel_node::NodeRefresh,
     group_menus::group_menu_state::{GroupMenuPin, HoveredNode},
 };
 use sottomano_surfaces::{
@@ -304,11 +304,12 @@ impl DesktopShell {
     pub fn refresh_hovered_indicator(&mut self) -> Task<Message> {
         match self
             .hovered_indicator_target()
-            .map_or(IndicatorRefresh::Unrefreshable, |target| {
+            .map_or(NodeRefresh::Unrefreshable, |target| {
                 self.hovered_indicator_refresh(&target)
             }) {
-            IndicatorRefresh::Refreshes(refresh) => self.dispatch_message(Message::from(refresh)),
-            IndicatorRefresh::Unrefreshable => Task::none(),
+            NodeRefresh::Interaction(refresh) => self.dispatch_message(Message::from(refresh)),
+            NodeRefresh::Fetch(fetch) => fetch.map(Message::PanelMenus),
+            NodeRefresh::Unrefreshable => Task::none(),
         }
     }
 

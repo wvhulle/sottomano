@@ -27,7 +27,7 @@ use crate::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     menu_handles::{
         menu_pins::{GroupMenuPin, PanelPin},
         node_key::NodeKey,
@@ -86,7 +86,7 @@ impl HoverTarget {
                 NodeKey::Row(indicator_key) => Some(indicator_key),
                 NodeKey::Menu(_)
                 | NodeKey::Group(_)
-                | NodeKey::Source { .. }
+                | NodeKey::Section { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             },
@@ -108,7 +108,7 @@ impl HoverTarget {
                 NodeKey::Group(group_identity) => Some(group_identity),
                 NodeKey::Menu(_)
                 | NodeKey::Row(_)
-                | NodeKey::Source { .. }
+                | NodeKey::Section { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             },
@@ -141,7 +141,7 @@ impl From<MouseGesture> for IconGlyph {
 pub enum CardHeader {
     Unheaded,
     Pinned {
-        group_title: IndicatorGroupTitle,
+        group_title: NodeName,
         pin: Box<PanelPin>,
     },
 }

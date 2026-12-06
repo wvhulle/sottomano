@@ -1,6 +1,4 @@
-use crate::{
-    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
-};
+use crate::group_indicators::panel_node::ErasedNode;
 pub mod gamepad_group;
 pub mod menu_routing;
 pub mod steam_downloads_group;
@@ -46,20 +44,17 @@ impl GamingMenu {
 }
 
 impl GamingMenu {
+    #[must_use]
     pub fn group_nodes<'model>(
         &'model self,
         config: &'model Config,
-        node_states: &'model GroupMenuState,
         icon_catalog: &'model IconCatalog,
-    ) -> Vec<BoxedNode<'model>> {
+    ) -> Vec<ErasedNode<'model>> {
         self.gamepad_group
-            .group_nodes(config, node_states, &config.panel_menus.gaming.gamepad)
+            .group_nodes(&config.panel_menus.gaming.gamepad)
             .into_iter()
-            .chain(self.steam_downloads_group.group_nodes(config, node_states))
-            .chain(
-                self.steam_games_group
-                    .group_nodes(config, node_states, icon_catalog),
-            )
+            .chain(self.steam_downloads_group.group_nodes())
+            .chain(self.steam_games_group.group_nodes(icon_catalog))
             .collect()
     }
 }

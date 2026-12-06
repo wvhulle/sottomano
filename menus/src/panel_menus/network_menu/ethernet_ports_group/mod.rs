@@ -1,27 +1,21 @@
-use iced::Element;
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::SnapshotSource;
 
 use self::{
-    port_address_row::PortAddressRow, port_connection_row::PortConnectionRow,
-    port_dns_row::PortDnsRow, port_link_row::PortLinkRow,
+    port_address::PortAddress, port_connection::PortConnection, port_dns::PortDns,
+    port_link::EthernetPortLink,
 };
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-            source_node::SourceNode,
-        },
+use super::interface_address_sections::AddressFamily;
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{
+        ErasedGroup, ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode, SharedSource,
     },
-    group_menus::group_menu_state::GroupMenuState,
 };
 
-mod port_address_row;
-mod port_connection_row;
-mod port_dns_row;
-mod port_link_row;
+mod port_address;
+mod port_connection;
+mod port_dns;
+mod port_link;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
@@ -33,7 +27,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::Section,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::toggle_ethernet_port;
 use sottomano_system_readings::{
@@ -46,7 +40,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use self::port_link_row::PortMarking;
+use self::port_link::PortMarking;
 use crate::{
     group_indicators::subscribed_snapshot::SubscribedSnapshot,
     panel_menus::{
@@ -78,7 +72,7 @@ pub struct EthernetPortsGroup {
     gateway_latencies: SubscribedSnapshot<GatewayLatencies>,
 }
 
-pub(super) fn details_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
+pub(super) fn details_card_sources() -> Subscription<PanelMenusMessage> {
     own_bus_snapshot_subscription::<EthernetDetails, ()>((), |buses, ()| buses)
         .map(EthernetPortsMessage::DetailsFetched)
         .map(PanelMenusMessage::from)
@@ -121,7 +115,7 @@ impl EthernetPortsGroup {
         }
     }
 
-    fn port_marking(&self, port_state: &PortState) -> PortMarking {
+    pub(super) fn port_marking(&self, port_state: &PortState) -> PortMarking {
         let Some(ethernet) = self.ethernet.get() else {
             return PortMarking::UniqueAttachment;
         };
@@ -144,7 +138,7 @@ impl EthernetPortsGroup {
             })
     }
 
-    fn port_detail_sections(
+    pub(super) fn port_detail_sections(
         &self,
         port_name: &str,
         describe_port: impl Fn(&Port) -> Vec<Section>,
@@ -160,27 +154,19 @@ impl EthernetPortsGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct EthernetPortNode<'model> {
+pub struct EthernetPort<'model> {
     pub ethernet_ports: &'model EthernetPortsGroup,
     pub ethernet: &'model Ethernet,
     pub port_state: &'model PortState,
     pub position: usize,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
 }
 
-impl<'model> EthernetPortNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
-        IndicatorGroupIdentity::durable(
-            IndicatorGroupFamily::EthernetPorts,
-            self.port_state.name.clone(),
-        )
-    }
+impl<'model> PanelNode<'model> for EthernetPort<'model> {
+    type Message = EthernetPortsMessage;
+    type Interaction = EthernetPortsInteraction;
+    type Child = ErasedNode<'model>;
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
+    fn name(&self) -> NodeName {
         PORT_TITLES
             .group_titles(
                 self.ethernet
@@ -188,130 +174,76 @@ impl<'model> EthernetPortNode<'model> {
                     .iter()
                     .map(|port_state| port_state.attachment),
             )
-            .into_iter()
-            .nth(self.position)
-            .expect("every listed Ethernet port has a group title")
+            .swap_remove(self.position)
     }
 
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::instance(
-            self.identity(),
-            self.title(),
-            self.ethernet_ports
-                .port_link_row(self.port_state)
-                .with_headline_glyph(Phosphor::ShareNetwork(Weight::Regular).into()),
-        )
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::ShareNetwork(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let ethernet_ports = self.ethernet_ports;
+        let port_state = self.port_state;
+        vec![
+            ErasedIndicator(EthernetPortLink {
+                ethernet_ports,
+                port_state,
+            })
+            .into(),
+            ErasedIndicator(PortConnection {
+                ethernet_ports,
+                port_state,
+            })
+            .into(),
+            ErasedIndicator(PortAddress {
+                ethernet_ports,
+                port_state,
+                family: AddressFamily::Ipv4,
+            })
+            .into(),
+            ErasedIndicator(PortAddress {
+                ethernet_ports,
+                port_state,
+                family: AddressFamily::Ipv6,
+            })
+            .into(),
+            ErasedIndicator(PortDns {
+                ethernet_ports,
+                port_state,
+            })
+            .into(),
+            SharedSource::listed(GatewayLatencies::NAME, gateway_latency_sources),
+        ]
     }
 }
 
-impl<'model> PanelNode<'model> for EthernetPortNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
+impl<'model> IndicatorGroup<'model> for EthernetPort<'model> {
+    type Headline = ErasedIndicator<EthernetPortLink<'model>>;
 
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let ethernet_ports = self.ethernet_ports;
-        let port_state = self.port_state;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        [ethernet_ports.port_link_row(port_state)]
-            .into_iter()
-            .map(|indicator| Box::new(PortLinkRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                [ethernet_ports
-                    .port_connection_row(port_state)
-                    .with_section_source::<EthernetDetails>(details_card_sources)]
-                .into_iter()
-                .map(|indicator| {
-                    Box::new(PortConnectionRow { group, indicator }) as BoxedNode<'model>
-                }),
-            )
-            .chain(
-                ethernet_ports
-                    .port_address_rows(port_state)
-                    .into_iter()
-                    .map(|port_item| {
-                        port_item.with_section_source::<EthernetDetails>(details_card_sources)
-                    })
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(PortAddressRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                ethernet_ports
-                    .port_dns_rows(port_state)
-                    .into_iter()
-                    .map(|port_item| {
-                        port_item.with_section_source::<EthernetDetails>(details_card_sources)
-                    })
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(PortDnsRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain([Box::new(SourceNode {
-                key: NodeKey::Source {
-                    owner: Box::new(self.key()),
-                    source: GatewayLatencies::NAME,
-                },
-                liveness: Liveness::Pinned,
-                subscribe: || {
-                    own_bus_snapshot_subscription::<GatewayLatencies, ()>((), |buses, ()| buses)
-                        .map(EthernetPortsMessage::GatewayLatencies)
-                        .map(PanelMenusMessage::from)
-                },
-            }) as BoxedNode<'model>])
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::durable(
+            IndicatorGroupFamily::EthernetPorts,
+            self.port_state.name.clone(),
         )
     }
+
+    fn headline(&self) -> ErasedIndicator<EthernetPortLink<'model>> {
+        ErasedIndicator(EthernetPortLink {
+            ethernet_ports: self.ethernet_ports,
+            port_state: self.port_state,
+        })
+    }
+}
+
+fn gateway_latency_sources() -> Subscription<PanelMenusMessage> {
+    own_bus_snapshot_subscription::<GatewayLatencies, ()>((), |buses, ()| buses)
+        .map(EthernetPortsMessage::GatewayLatencies)
+        .map(PanelMenusMessage::from)
 }
 
 impl EthernetPortsGroup {
-    pub fn group_nodes<'model>(
-        &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
-    ) -> Vec<BoxedNode<'model>> {
+    #[must_use]
+    pub fn group_nodes(&self) -> Vec<ErasedNode<'_>> {
         let Some(ethernet) = self.ethernet.get() else {
             return Vec::new();
         };
@@ -320,14 +252,13 @@ impl EthernetPortsGroup {
             .iter()
             .enumerate()
             .map(|(position, port_state)| {
-                Box::new(EthernetPortNode {
+                ErasedGroup(EthernetPort {
                     ethernet_ports: self,
                     ethernet,
                     port_state,
                     position,
-                    config,
-                    node_states,
-                }) as BoxedNode<'model>
+                })
+                .into()
             })
             .collect()
     }

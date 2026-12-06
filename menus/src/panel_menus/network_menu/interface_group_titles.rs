@@ -1,4 +1,4 @@
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupTitle;
+use sottomano_surfaces::indicator_group_identity::NodeName;
 use sottomano_system_readings::network_connectivity::interface_bus_attachment::InterfaceAttachment;
 
 #[derive(Debug, Clone, Copy)]
@@ -18,8 +18,8 @@ impl AttachmentTitles {
     pub fn group_titles(
         self,
         attachments: impl IntoIterator<Item = InterfaceAttachment>,
-    ) -> Vec<IndicatorGroupTitle> {
-        IndicatorGroupTitle::numbered_namesakes(
+    ) -> Vec<NodeName> {
+        NodeName::numbered_namesakes(
             attachments
                 .into_iter()
                 .map(|attachment| self.base_title(attachment)),

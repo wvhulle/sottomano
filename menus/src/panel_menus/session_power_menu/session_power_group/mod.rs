@@ -29,7 +29,7 @@ use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
 use crate::{
-    group_indicators::{indicator_group_content::GroupEvent, panel_node::NodeKey},
+    group_indicators::{group_events::GroupEvent, panel_node::NodeKey},
     panel_menus::{
         menu_update::{MenuUpdate, ShellRequest},
         session_menu::idle_pause_groups::{ResolvedIdleChain, ScheduledAfterIdle},

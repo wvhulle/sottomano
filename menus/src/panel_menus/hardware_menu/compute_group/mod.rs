@@ -1,48 +1,34 @@
 use chrono::Locale;
-use iced::Element;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::IndicatorGroupTitle,
+    indicator_group_identity::NodeName,
 };
-use sottomano_system_readings::SnapshotSource;
 
 use self::{
-    cpu_clock_limits_row::CpuClockLimitsRow, cpu_clock_row::CpuClockRow, cpu_load_row::CpuLoadRow,
-    cpu_model_row::CpuModelRow, cpu_power_draw_row::CpuPowerDrawRow,
-    cpu_temperature_row::CpuTemperatureRow, x3d_cache_preference_row::X3dCachePreferenceRow,
+    cpu_clock_limits::CpuClockLimits, cpu_frequency::CpuFrequency, cpu_identity::CpuIdentity,
+    cpu_load::CpuLoad, cpu_power_draw::CpuPowerDraw, cpu_temperature::CpuTemperature,
+    x3d_cache_mode::X3dCacheMode,
 };
-use crate::{
-    group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorRefresh},
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeKey, NodeOpening, NodePlacement, PanelNode,
-            source_node::SourceNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
 };
 
 mod chiplet_clock_table;
 mod chiplet_live_state;
 mod core_grid_sections;
-mod cpu_clock_limits_row;
-mod cpu_clock_row;
-mod cpu_load_row;
-mod cpu_model_row;
-mod cpu_power_draw_row;
-mod cpu_temperature_row;
-pub(crate) mod x3d_cache_preference_row;
+mod cpu_clock_limits;
+mod cpu_frequency;
+mod cpu_identity;
+mod cpu_load;
+mod cpu_power_draw;
+mod cpu_temperature;
+mod x3d_cache_mode;
 
 use chiplet_live_state::ChipletLiveState;
-use cpu_load_row::{CPU_LOAD_GLYPH, cpu_usage_indicator};
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{first_delivery, snapshot_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
 use sottomano_system_readings::{
@@ -62,23 +48,11 @@ use sottomano_toml_config::{
     Config, panel_menus::hardware_menu::temperature_sensors::SensorConfig,
 };
 
-use crate::{
-    group_indicators::{
-        panel_node::NodeAlerts,
-        subscribed_snapshot::SubscribedSnapshot,
-        toggle_control::{ToggleControl, ToggleMessage},
-    },
-    panel_menus::menu_routing::PanelMenusMessage,
+use crate::group_indicators::{
+    panel_node::NodeAlerts,
+    subscribed_snapshot::SubscribedSnapshot,
+    toggle_control::{ToggleControl, ToggleMessage},
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ComputeSource {
-    CpuLoad,
-    CpuClock,
-    CpuTemperature,
-    CpuPowerDraw,
-    X3dCachePreference,
-}
 
 #[derive(Default)]
 pub struct ComputeGroup {
@@ -111,35 +85,6 @@ pub enum ComputeMessage {
 #[derive(Debug, Clone, Copy)]
 pub enum ComputeInteraction {
     X3dCachePreferencePressed,
-    Refresh(ComputeSource),
-}
-
-fn cpu_load_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
-    Subscription::batch([
-        snapshot_subscription::<CpuCoreLoads>(()).map(ComputeMessage::CoreLoadsFetched),
-        snapshot_subscription::<CpuBusyProcesses>(()).map(ComputeMessage::CpuBusyProcessesFetched),
-        snapshot_subscription::<L3CacheTraffic>(()).map(ComputeMessage::CacheTrafficFetched),
-    ])
-    .map(PanelMenusMessage::from)
-}
-
-fn cpu_clock_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
-    snapshot_subscription::<CpuCoreLoads>(())
-        .map(ComputeMessage::CoreLoadsFetched)
-        .map(PanelMenusMessage::from)
-}
-
-fn core_temperatures_card_sources(config: &Config) -> Subscription<PanelMenusMessage> {
-    snapshot_subscription::<CpuCoreTemperatures>(
-        config
-            .panel_menus
-            .hardware
-            .compute
-            .temperature_sensors
-            .overrides(),
-    )
-    .map(ComputeMessage::CoreTemperaturesFetched)
-    .map(PanelMenusMessage::from)
 }
 
 impl ComputeGroup {
@@ -195,20 +140,12 @@ impl ComputeGroup {
         Task::none()
     }
 
-    pub fn interact(
-        &mut self,
-        interaction: ComputeInteraction,
-        config: &Config,
-    ) -> Task<ComputeMessage> {
+    pub fn interact(&mut self, interaction: ComputeInteraction) -> Task<ComputeMessage> {
         match interaction {
             ComputeInteraction::X3dCachePreferencePressed => self
                 .x3d_cache_preference
                 .press()
                 .map(ComputeMessage::X3dCachePreference),
-            ComputeInteraction::Refresh(source) => Self::refresh(
-                source,
-                &config.panel_menus.hardware.compute.temperature_sensors,
-            ),
         }
     }
 
@@ -217,7 +154,7 @@ impl ComputeGroup {
         self.cpu_temperature
             .get()
             .map(|temperature| {
-                cpu_temperature_row::temperature_alert(temperature, clock, locale).node_alerts(
+                cpu_temperature::temperature_alert(temperature, clock, locale).node_alerts(
                     IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute),
                     locale,
                     clock,
@@ -226,183 +163,43 @@ impl ComputeGroup {
             .into_iter()
             .collect()
     }
+}
 
-    fn cpu_load_headline(&self) -> GroupIndicator<'_> {
-        self.wired_cpu_load_indicator(self.cpu_load.indicator(
-            |held_snapshot| cpu_usage_indicator(held_snapshot),
-            CPU_LOAD_GLYPH.into(),
-        ))
-        .with_headline_glyph(Phosphor::Circuitry(Weight::Regular).into())
+impl<'model> PanelNode<'model> for &'model ComputeGroup {
+    type Message = ComputeMessage;
+    type Interaction = ComputeInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Compute.title())
     }
 
-    fn refresh(source: ComputeSource, sensor: &SensorConfig) -> Task<ComputeMessage> {
-        match source {
-            ComputeSource::CpuLoad => first_delivery::<CpuUsage>(()).map(ComputeMessage::CpuLoad),
-            ComputeSource::CpuClock => first_delivery::<CpuClock>(()).map(ComputeMessage::CpuClock),
-            ComputeSource::CpuTemperature => {
-                first_delivery::<Temperature>(sensor.clone()).map(ComputeMessage::CpuTemperature)
-            }
-            ComputeSource::CpuPowerDraw => {
-                first_delivery::<CpuPower>(()).map(ComputeMessage::CpuPowerDraw)
-            }
-            ComputeSource::X3dCachePreference => ToggleControl::<X3dCachePreference>::refresh(())
-                .map(ComputeMessage::X3dCachePreference),
-        }
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Circuitry(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let compute = *self;
+        vec![
+            ErasedIndicator(CpuLoad { compute }).into(),
+            ErasedIndicator(CpuFrequency { compute }).into(),
+            ErasedIndicator(CpuClockLimits { compute }).into(),
+            ErasedIndicator(CpuTemperature { compute }).into(),
+            ErasedIndicator(CpuPowerDraw { compute }).into(),
+            ErasedIndicator(CpuIdentity { compute }).into(),
+            ErasedIndicator(X3dCacheMode { compute }).into(),
+        ]
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct ComputeGroupNode<'model> {
-    pub compute: &'model ComputeGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
+impl<'model> IndicatorGroup<'model> for &'model ComputeGroup {
+    type Headline = ErasedIndicator<CpuLoad<'model>>;
 
-impl<'model> ComputeGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Compute.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::Compute,
-            self.compute.cpu_load_headline(),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for ComputeGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn source(&self) -> Subscription<PanelMenusMessage> {
-        snapshot_subscription::<CpuUsage>(())
-            .map(ComputeMessage::CpuLoad)
-            .map(PanelMenusMessage::from)
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let compute = self.compute;
-        let locale = self.config.calendar.locale;
-        let headline_card_sources: Vec<BoxedNode<'model>> =
-            match self.node_states.hovered_headline(&self.identity()) {
-                NodeOpening::Opened => vec![Box::new(SourceNode {
-                    key: NodeKey::Source {
-                        owner: Box::new(self.key()),
-                        source: CpuCoreLoads::NAME,
-                    },
-                    liveness: Liveness::Pinned,
-                    subscribe: move || cpu_load_card_sources(group.config),
-                })],
-                NodeOpening::Closed => Vec::new(),
-            };
-        compute
-            .cpu_load_rows()
-            .into_iter()
-            .map(|indicator| Box::new(CpuLoadRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                compute.cpu_clock_rows().into_iter().map(|indicator| {
-                    Box::new(CpuClockRow { group, indicator }) as BoxedNode<'model>
-                }),
-            )
-            .chain(
-                compute
-                    .cpu_clock_limits_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(CpuClockLimitsRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                compute
-                    .cpu_temperature_rows(clock, locale)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(CpuTemperatureRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(compute.cpu_power_draw_rows().into_iter().map(|indicator| {
-                Box::new(CpuPowerDrawRow { group, indicator }) as BoxedNode<'model>
-            }))
-            .chain(
-                compute.cpu_model_rows().into_iter().map(|indicator| {
-                    Box::new(CpuModelRow { group, indicator }) as BoxedNode<'model>
-                }),
-            )
-            .chain(
-                compute
-                    .x3d_cache_preference_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(X3dCachePreferenceRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain([
-                Box::new(SourceNode {
-                    key: NodeKey::Source {
-                        owner: Box::new(self.key()),
-                        source: CpuClock::NAME,
-                    },
-                    liveness: Liveness::Pinned,
-                    subscribe: || {
-                        snapshot_subscription::<CpuClock>(())
-                            .map(ComputeMessage::CpuClock)
-                            .map(PanelMenusMessage::from)
-                    },
-                }) as BoxedNode<'model>,
-                Box::new(SourceNode {
-                    key: NodeKey::Source {
-                        owner: Box::new(self.key()),
-                        source: CpuPower::NAME,
-                    },
-                    liveness: Liveness::Pinned,
-                    subscribe: || {
-                        snapshot_subscription::<CpuPower>(())
-                            .map(ComputeMessage::CpuPowerDraw)
-                            .map(PanelMenusMessage::from)
-                    },
-                }) as BoxedNode<'model>,
-            ])
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<CpuLoad<'model>> {
+        ErasedIndicator(CpuLoad { compute: self })
     }
 }

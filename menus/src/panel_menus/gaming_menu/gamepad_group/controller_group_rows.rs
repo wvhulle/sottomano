@@ -3,7 +3,9 @@ use sottomano_system_readings::gamepad_controller_input::{
     player_indicator_leds::PlayerIndicator,
 };
 
-use super::{GamepadGroup, connected_controller_row::ControllerMarking};
+use crate::panel_menus::gaming_menu::{
+    GamepadGroup, gamepad_group::connected_controller::ControllerMarking,
+};
 
 impl GamepadGroup {
     pub(super) fn controllers_in_player_order(

@@ -1,7 +1,6 @@
-mod tailnet_row;
 use std::path::PathBuf;
 
-use iced::{Element, Subscription, Task};
+use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
         background_work::{first_delivery, snapshot_subscription},
@@ -11,8 +10,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::network_connectivity::tailscale_cli_switches::{
     open_admin, switch_exit_offer, switch_exit_routing, switch_tailscale,
@@ -29,34 +28,29 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use self::tailnet_row::TailnetRow;
+use self::tailnet_membership::TailscaleMembership;
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorRefresh},
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::NodeIcon,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
         subscribed_snapshot::SubscribedSnapshot,
     },
-    group_menus::group_menu_state::GroupMenuState,
-    panel_menus::{
-        menu_routing::PanelMenusMessage,
-        network_menu::tailnet_group::tailnet_membership_indicator::{
-            TAILNET_MEMBERSHIP_GLYPH, tailscale_indicator,
-        },
+    panel_menus::network_menu::tailnet_group::{
+        exit_node_choice::exit_node_nodes, exit_offer::ExitOffer, inbound_access::InboundAccess,
+        own_node::OwnNode, policy_file::PolicyFile,
     },
 };
 
 const TAILSCALE_EXIT_NODES_GLYPH: Phosphor = Phosphor::SignOut(Weight::Regular);
 
-mod exit_node_choice_indicator;
-mod exit_offer_indicator;
-mod inbound_access_indicator;
-mod own_node_indicator;
+mod exit_node_choice;
+mod exit_offer;
+mod inbound_access;
+mod own_node;
+mod policy_file;
 mod policy_file_access;
-mod policy_file_indicator;
-mod tailnet_membership_indicator;
+mod tailnet_membership;
 
 use self::policy_file_access::PolicyFileAccess;
 
@@ -119,14 +113,6 @@ impl TailnetGroup {
         }
     }
 
-    fn headline_sources() -> Subscription<PanelMenusMessage> {
-        Subscription::batch([
-            snapshot_subscription::<Tailscale>(()).map(TailnetMessage::Tailscale),
-            snapshot_subscription::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodesDelivered),
-        ])
-        .map(PanelMenusMessage::from)
-    }
-
     fn refresh() -> Task<TailnetMessage> {
         Task::batch([
             first_delivery::<Tailscale>(()).map(TailnetMessage::Tailscale),
@@ -176,153 +162,54 @@ impl TailnetGroup {
             TailnetInteraction::Refresh => Self::refresh(),
         }
     }
+}
 
-    fn running_tailnet_indicators<'view>(
-        &'view self,
-        tailscale: &'view Tailscale,
-    ) -> Vec<GroupIndicator<'view>> {
-        let Tailscale::Running(tailnet) = tailscale else {
-            return Vec::new();
-        };
-        let policy_file_indicators = match self.policy_file_access {
-            PolicyFileAccess::ApiToken { .. } => vec![self.policy_file_row()],
-            PolicyFileAccess::NoApiToken => Vec::new(),
-        };
-        [self.inbound_access_row()]
-            .into_iter()
-            .chain(policy_file_indicators)
-            .chain([self.exit_offer_row(tailnet)])
-            .collect()
+impl<'model> PanelNode<'model> for &'model TailnetGroup {
+    type Message = TailnetMessage;
+    type Interaction = TailnetInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Tailnet.title())
     }
 
-    #[must_use]
-    fn tailnet_rows(&self, clock: Clock) -> Vec<GroupIndicator<'_>> {
-        let tailscale_listing = move || {
-            self.tailscale.indicator_rows(
-                |held_snapshot| {
-                    let membership_indicator = tailscale_indicator(held_snapshot, clock);
-                    let membership_indicators = self
-                        .membership_switch_indicator(membership_indicator, held_snapshot)
-                        .when_shown();
-                    let own_node_indicators = self.own_node_rows(held_snapshot);
-                    membership_indicators
-                        .into_iter()
-                        .chain(own_node_indicators)
-                        .chain(self.running_tailnet_indicators(held_snapshot))
-                        .collect()
-                },
-                TAILNET_MEMBERSHIP_GLYPH.into(),
-            )
-        };
-        let exit_node_listing = move || match self.tailscale_exit_nodes.failure() {
-            Some(failure_indicator) => self
-                .exit_node_choice_indicators()
-                .into_iter()
-                .chain(vec![
-                    failure_indicator
-                        .indicator(TAILSCALE_EXIT_NODES_GLYPH.into())
-                        .with_hover_card(Box::new(move |_| {
-                            self.tailscale_exit_nodes
-                                .sections_described_by(|_| Vec::new())
-                        })),
-                ])
-                .collect(),
-            None => self.exit_node_choice_indicators(),
-        };
-        [tailscale_listing(), exit_node_listing()]
-            .into_iter()
-            .flatten()
-            .map(|tailnet_indicator| tailnet_indicator.refreshed_by(TailnetInteraction::Refresh))
-            .collect()
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(SimpleIcon::Tailscale.into())
+    }
+
+    fn source(&self, _config: &Config) -> Subscription<TailnetMessage> {
+        Subscription::batch([
+            snapshot_subscription::<Tailscale>(()).map(TailnetMessage::Tailscale),
+            snapshot_subscription::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodesDelivered),
+        ])
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let tailnet_group = *self;
+        [
+            ErasedIndicator(TailscaleMembership { tailnet_group }).into(),
+            ErasedIndicator(OwnNode { tailnet_group }).into(),
+            ErasedIndicator(InboundAccess { tailnet_group }).into(),
+            ErasedIndicator(PolicyFile { tailnet_group }).into(),
+            ErasedIndicator(ExitOffer { tailnet_group }).into(),
+        ]
+        .into_iter()
+        .chain(exit_node_nodes(tailnet_group))
+        .collect()
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct TailnetGroupNode<'model> {
-    pub tailnet: &'model TailnetGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
+impl<'model> IndicatorGroup<'model> for &'model TailnetGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
 
-impl<'model> TailnetGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tailnet)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Tailnet.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::Tailnet,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::Tailnet.title(),
-                SimpleIcon::Tailscale.into(),
-            ),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for TailnetGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn source(&self) -> Subscription<PanelMenusMessage> {
-        TailnetGroup::headline_sources()
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let tailnet = self.tailnet;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        tailnet
-            .tailnet_rows(clock)
-            .into_iter()
-            .map(|indicator| Box::new(TailnetRow { group, indicator }) as BoxedNode<'model>)
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::Tailnet.title()),
+            status: StatusLook::default(),
+        })
     }
 }

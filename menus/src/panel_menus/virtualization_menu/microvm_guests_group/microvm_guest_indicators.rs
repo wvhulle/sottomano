@@ -1,10 +1,16 @@
+use std::borrow::Cow;
+
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
+    indicator_group_identity::NodeName,
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
@@ -16,12 +22,17 @@ use sottomano_system_readings::{
     },
     systemd_units_journal::unit_active_state::UnitActivity,
 };
+use sottomano_toml_config::Config;
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
-    process_usage_cells::{approximate_memory_text, uptime_entry},
-    unit_switch::activity_text,
+use crate::{
+    group_indicators::{
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{Held, Indicator, PanelNode},
+        process_usage_cells::{approximate_memory_text, uptime_entry},
+        unit_switch::activity_text,
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 pub(super) struct MicrovmUnitIndicator<'view> {
@@ -29,32 +40,7 @@ pub(super) struct MicrovmUnitIndicator<'view> {
     pub(super) activity: UnitActivity,
 }
 
-impl<'view> MicrovmUnitIndicator<'view> {
-    pub(super) fn indicator(self) -> GroupIndicator<'view> {
-        let state = match self.activity {
-            UnitActivity::Running => StatusLook::default(),
-            UnitActivity::Starting | UnitActivity::Stopping => StatusLook {
-                activity: Activity::Pending,
-                ..StatusLook::default()
-            },
-            UnitActivity::Stopped => StatusLook {
-                activity: Activity::Off,
-                ..StatusLook::default()
-            },
-        };
-        GroupIndicator::glyph_only(
-            self.unit.instance_name.clone(),
-            Phosphor::Lightning(Weight::Regular).into(),
-        )
-        .with_status_look(state)
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(activity_text(self.activity).to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |_| self.hover_card()))
-    }
-
+impl MicrovmUnitIndicator<'_> {
     pub(super) fn hover_card(&self) -> Vec<Section> {
         vec![Section::new(
             "Status",
@@ -70,21 +56,7 @@ pub(super) struct MicrovmGuestListingIndicator<'view> {
     pub(super) listing: &'view MicrovmGuestListing,
 }
 
-impl<'view> MicrovmGuestListingIndicator<'view> {
-    pub(super) fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            self.listing.machine_name.clone(),
-            Phosphor::Lightning(Weight::Regular).into(),
-        )
-        .with_status_look(ContainerRunState::Running.into())
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(|_| Self::hover_card()))
-    }
-
+impl MicrovmGuestListingIndicator<'_> {
     pub(super) fn hover_card() -> Vec<Section> {
         vec![Section::new(
             "Status",
@@ -131,24 +103,152 @@ impl MicrovmGuestIndicator<'_> {
     }
 }
 
-impl<'view> MicrovmGuestIndicator<'view> {
-    pub(super) fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            self.machine.listing.machine_name.clone(),
-            Phosphor::Lightning(Weight::Regular).into(),
-        )
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
-    }
-
+impl MicrovmGuestIndicator<'_> {
     pub(super) fn hover_card(&self, clock: Clock) -> Vec<Section> {
         vec![Section::new(
             "Machine",
             dictionary_table(self.detail_entries(clock)),
         )]
+    }
+}
+
+impl<'model> PanelNode<'model> for MicrovmUnitIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.unit.instance_name.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Lightning(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let state = match self.activity {
+            UnitActivity::Running => StatusLook::default(),
+            UnitActivity::Starting | UnitActivity::Stopping => StatusLook {
+                activity: Activity::Pending,
+                ..StatusLook::default()
+            },
+            UnitActivity::Stopped => StatusLook {
+                activity: Activity::Off,
+                ..StatusLook::default()
+            },
+        };
+        let status_look: StatusLook = state;
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for MicrovmUnitIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(activity_text(self.activity).to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for MicrovmGuestListingIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.listing.machine_name.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Lightning(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let status_look: StatusLook = ContainerRunState::Running.into();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        Self::hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for MicrovmGuestListingIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(ContainerRunState::Running.label().to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for MicrovmGuestIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.machine.listing.machine_name.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::Lightning(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn children(&self, _config: &'model Config, clock: Clock) -> Vec<Section> {
+        self.hover_card(clock)
+    }
+}
+
+impl<'model> Indicator<'model> for MicrovmGuestIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled(approximate_memory_text(self.machine.memory_in_use)),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
     }
 }

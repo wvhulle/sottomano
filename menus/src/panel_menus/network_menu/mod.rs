@@ -1,12 +1,5 @@
-use sottomano_toml_config::Config;
+use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode};
 
-use self::{
-    reachability_group::ReachabilityGroupNode, tailnet_group::TailnetGroupNode,
-    vpn_tunnels_group::VpnTunnelsGroupNode,
-};
-use crate::{
-    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
-};
 pub mod bluetooth_adapters_group;
 mod echo_probe_window_rows;
 pub mod ethernet_ports_group;
@@ -58,39 +51,22 @@ impl NetworkMenu {
 }
 
 impl NetworkMenu {
+    #[must_use]
     pub fn group_nodes<'model>(
         &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
         gamepad: &'model GamepadGroup,
-    ) -> Vec<BoxedNode<'model>> {
-        let fixed_groups: [BoxedNode<'model>; 3] = [
-            Box::new(ReachabilityGroupNode {
-                reachability: &self.reachability_group,
-                config,
-                node_states,
-            }),
-            Box::new(TailnetGroupNode {
-                tailnet: &self.tailnet_group,
-                config,
-                node_states,
-            }),
-            Box::new(VpnTunnelsGroupNode {
-                vpn_tunnels: &self.vpn_tunnels_group,
-                config,
-                node_states,
-            }),
-        ];
+    ) -> Vec<ErasedNode<'model>> {
         self.wifi_adapters_group
-            .group_nodes(config, node_states)
+            .group_nodes()
             .into_iter()
-            .chain(self.mobile_modems_group.group_nodes(config, node_states))
-            .chain(self.ethernet_ports_group.group_nodes(config, node_states))
-            .chain(
-                self.bluetooth_adapters_group
-                    .group_nodes(config, node_states, gamepad),
-            )
-            .chain(fixed_groups)
+            .chain(self.mobile_modems_group.group_nodes())
+            .chain(self.ethernet_ports_group.group_nodes())
+            .chain(self.bluetooth_adapters_group.group_nodes(gamepad))
+            .chain([
+                ErasedGroup(&self.reachability_group).into(),
+                ErasedGroup(&self.tailnet_group).into(),
+                ErasedGroup(&self.vpn_tunnels_group).into(),
+            ])
             .collect()
     }
 }

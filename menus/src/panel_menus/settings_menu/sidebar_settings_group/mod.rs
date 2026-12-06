@@ -1,8 +1,9 @@
 use iced::Task;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::shell_layer_appearance::ShellLayer,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::{shell_layer_appearance::ShellLayer, status_look::StatusLook},
     workspace_switcher::{
         empty_workspace_folding::EmptyWorkspaces,
         switcher_state::{WorkspaceSwitcher, WorkspaceSwitcherMessage, WorkspacesPlacement},
@@ -12,9 +13,10 @@ use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::IndicatorGroupContent,
-        toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::NodeIcon,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+        toggle_control::{IconToggle, SwitchPosition, SwitchPresses, ToggleIndicator},
     },
     panel_menus::{
         menu_update::{MenuUpdate, ShellRequest},
@@ -111,37 +113,69 @@ impl SidebarSettingsGroup {
                 .into(),
         }
     }
+}
 
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        workspace_switcher: &'view WorkspaceSwitcher,
-    ) -> IndicatorGroupContent<'view> {
-        let rows = move || {
-            let mut rows = vec![GroupIndicator::toggle(
-                workspaces_sidebar_toggle(workspace_switcher.placement),
-                SidebarSettingsMessage::ToggleWorkspacesPlacement,
-            )];
-            if workspace_switcher.placement == WorkspacesPlacement::Sidebar {
-                rows.extend(
-                    self.layer
-                        .indicators(config, SidebarSettingsMessage::Appearance),
-                );
-            }
-            rows.push(GroupIndicator::toggle(
-                auto_collapse_workspaces_toggle(workspace_switcher.empty_workspace_folding.mode),
-                SidebarSettingsMessage::ToggleEmptyWorkspaces,
-            ));
-            rows
+#[derive(Clone, Copy)]
+pub struct SidebarSettingsPanel<'model> {
+    pub sidebar_settings: &'model SidebarSettingsGroup,
+    pub workspace_switcher: &'model WorkspaceSwitcher,
+}
+
+impl<'model> PanelNode<'model> for SidebarSettingsPanel<'model> {
+    type Message = SidebarSettingsMessage;
+    type Interaction = SidebarSettingsMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::SidebarSettings.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Sidebar(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let workspace_switcher = self.workspace_switcher;
+        let layer_rows = match workspace_switcher.placement {
+            WorkspacesPlacement::Sidebar => self
+                .sidebar_settings
+                .layer
+                .nodes(SidebarSettingsMessage::Appearance)
+                .into_iter()
+                .collect(),
+            WorkspacesPlacement::BottomPanel => Vec::new(),
         };
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::SidebarSettings,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::SidebarSettings.title(),
-                Phosphor::Sidebar(Weight::Regular).into(),
+        [ErasedIndicator(ToggleIndicator {
+            toggle: workspaces_sidebar_toggle(workspace_switcher.placement),
+            interaction: SidebarSettingsMessage::ToggleWorkspacesPlacement,
+            card: Vec::new(),
+        })
+        .into()]
+        .into_iter()
+        .chain(layer_rows)
+        .chain([ErasedIndicator(ToggleIndicator {
+            toggle: auto_collapse_workspaces_toggle(
+                workspace_switcher.empty_workspace_folding.mode,
             ),
-            rows,
-        )
+            interaction: SidebarSettingsMessage::ToggleEmptyWorkspaces,
+            card: Vec::new(),
+        })
+        .into()])
+        .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for SidebarSettingsPanel<'model> {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::SidebarSettings)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::SidebarSettings.title()),
+            status: StatusLook::default(),
+        })
     }
 }

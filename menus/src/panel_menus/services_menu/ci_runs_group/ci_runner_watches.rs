@@ -19,7 +19,7 @@ use sottomano_system_readings::{
 use crate::{
     group_indicators::subscribed_snapshot::SubscribedSnapshot,
     panel_menus::services_menu::ci_runs_group::{
-        ci_task_indicator::CiRunnerKind, discovered_systemd_services::DiscoveredSystemdServices,
+        CiRunnerKind, discovered_systemd_services::DiscoveredSystemdServices,
     },
 };
 

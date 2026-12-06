@@ -1,22 +1,22 @@
-use iced::Element;
+use std::rc::Rc;
+
 use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 
-use self::{auto_brightness_row::AutoBrightnessRow, backlight_row::BacklightRow};
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
+use self::auto_brightness::AutoBrightnessSwitch;
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{
+        DynIndicator, ErasedIndicator, ErasedNode, GroupScroll, IndicatorGroup, PanelNode,
     },
-    group_menus::group_menu_state::GroupMenuState,
+    slider_control::slider_control_indicator::{SliderIndicator, SliderReadout},
 };
-mod auto_brightness_row;
-mod backlight_row;
+
+mod auto_brightness;
+mod backlight;
 
 mod output_details;
 
@@ -46,7 +46,6 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
     slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
     subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::{ToggleControl, ToggleMessage},
@@ -176,7 +175,7 @@ impl MonitorGroup {
                     SliderControl::new(
                         format!("Backlight {}", backlight.serial),
                         PERCENT,
-                        backlight_row::face(backlight),
+                        backlight::face(backlight),
                     )
                     .scroll_step(STEP)
                     .readout(|value, _| format!("{}%", as_percent(value)))
@@ -236,103 +235,75 @@ impl MonitorGroup {
 }
 
 #[derive(Clone, Copy)]
-pub struct MonitorGroupNode<'model> {
+pub struct MonitorPanel<'model> {
     pub monitor: &'model MonitorGroup,
     pub outputs: &'model HashMap<String, OutputInfo>,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
 }
 
-impl<'model> MonitorGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> PanelNode<'model> for MonitorPanel<'model> {
+    type Message = MonitorMessage;
+    type Interaction = MonitorInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Monitor.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Lightbulb(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let monitor = self.monitor;
+        let outputs = self.outputs;
+        monitor
+            .sliders
+            .iter()
+            .map(|(backlight_serial, slider)| {
+                ErasedIndicator(SliderIndicator {
+                    slider,
+                    on_control: move |control_message| {
+                        MonitorInteraction::Backlight(backlight_serial.clone(), control_message)
+                    },
+                    describe: move |brightness_slider| {
+                        monitor.backlight_hover_card(backlight_serial, brightness_slider, outputs)
+                    },
+                })
+                .into()
+            })
+            .chain([ErasedIndicator(AutoBrightnessSwitch { monitor }).into()])
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for MonitorPanel<'model> {
+    type Headline = Box<dyn DynIndicator<'model> + 'model>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Monitor)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Monitor.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
+    fn headline(&self) -> Box<dyn DynIndicator<'model> + 'model> {
         match self.monitor.sliders.values().next() {
-            Some(first_backlight) => IndicatorGroupHeader::sole(
-                IndicatorGroupFamily::Monitor,
-                first_backlight
-                    .indicator(self.config.calendar.locale)
-                    .with_headline_glyph(Phosphor::Lightbulb(Weight::Regular).into()),
-            )
-            .forwards_scroll(
-                "change every backlight",
-                MonitorInteraction::ScrollAllBacklights,
-            ),
-            None => IndicatorGroupHeader::sole(
-                IndicatorGroupFamily::Monitor,
-                GroupIndicator::glyph_only(
-                    IndicatorGroupFamily::Monitor.title(),
-                    Phosphor::Lightbulb(Weight::Regular).into(),
-                ),
-            ),
+            Some(first_backlight) => ErasedIndicator(SliderReadout {
+                slider: first_backlight,
+            })
+            .into(),
+            None => ErasedIndicator(GlyphHeadline {
+                name: NodeName::fixed(IndicatorGroupFamily::Monitor.title()),
+                status: StatusLook::default(),
+            })
+            .into(),
         }
     }
-}
 
-impl<'model> PanelNode<'model> for MonitorGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let monitor = self.monitor;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        monitor
-            .backlight_rows(group.config, group.outputs)
-            .into_iter()
-            .map(|indicator| Box::new(BacklightRow { group, indicator }) as BoxedNode<'model>)
-            .chain(monitor.auto_brightness_rows().into_iter().map(|indicator| {
-                Box::new(AutoBrightnessRow { group, indicator }) as BoxedNode<'model>
-            }))
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn scroll(&self) -> GroupScroll<'model, MonitorInteraction> {
+        if self.monitor.sliders.is_empty() {
+            return GroupScroll::NotForwarded;
+        }
+        GroupScroll::Forwarded {
+            does: "change every backlight",
+            on_scroll: Rc::new(MonitorInteraction::ScrollAllBacklights),
+        }
     }
 }

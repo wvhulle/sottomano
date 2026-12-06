@@ -10,7 +10,8 @@ use sottomano_surfaces::{
         drawable_icon_catalog::{DrawableIconSources, IconCatalog},
         pixmap_handles::PixmapHandles,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::{
     TrayCommand, activate_tray_item, activate_tray_item_with_token,
@@ -27,12 +28,14 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
+use self::tray_item::{TrayItemNode, TrayItemWindow, tray_item_icon};
 use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
-        group_indicator::GroupIndicator,
-        indicator_group_content::{GroupEvent, IndicatorGroupContent},
-        panel_node::NodeKey,
+        glyph_headline::GlyphHeadline,
+        group_events::GroupEvent,
+        indicator_drawing::NodeIcon,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, NodeKey, PanelNode},
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::menu_node_entries::{
@@ -42,9 +45,9 @@ use crate::{
     panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
 
-mod tray_item_indicator;
+mod tray_item;
 
-use self::tray_item_indicator::unidentified_tray_icon_request;
+use self::tray_item::unidentified_tray_icon_request;
 
 #[derive(Default)]
 enum TrayHostConnection {
@@ -286,20 +289,70 @@ impl TrayGroup {
             })
             .collect()
     }
+}
 
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        icon_catalog: &'view IconCatalog,
-        window_matches: impl Fn(&WindowOwner) -> bool + Copy + 'view,
-    ) -> IndicatorGroupContent<'view> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::Tray,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::Tray.title(),
-                Phosphor::DotsThreeVertical(Weight::Regular).into(),
-            ),
-            move || self.tray_item_rows(config, icon_catalog, &window_matches),
-        )
+#[derive(Clone, Copy)]
+pub struct TrayPanel<'model, WindowMatches> {
+    pub tray: &'model TrayGroup,
+    pub icon_catalog: &'model IconCatalog,
+    pub window_matches: WindowMatches,
+}
+
+impl<'model, WindowMatches> PanelNode<'model> for TrayPanel<'model, WindowMatches>
+where
+    WindowMatches: Fn(&WindowOwner) -> bool + Copy + 'model,
+{
+    type Message = TrayMessage;
+    type Interaction = TrayMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Tray.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::DotsThreeVertical(Weight::Regular).into())
+    }
+
+    fn children(&self, config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let tray = self.tray;
+        let icon_sources = DrawableIconSources {
+            icon_catalog: self.icon_catalog,
+            pixmap_handles: &tray.pixmap_handles,
+        };
+        tray.visible(config)
+            .into_iter()
+            .map(|item| {
+                let item_rule = config.panel_menus.session.tray.rule(&item.id);
+                ErasedIndicator(TrayItemNode {
+                    tray,
+                    item,
+                    icon: tray_item_icon(icon_sources, &item.icon),
+                    window: TrayItemWindow::resolve(&item_rule, item, &self.window_matches),
+                    left_click: item_rule.left_click,
+                    middle_click: item_rule.middle_click,
+                    right_click: item_rule.right_click,
+                })
+                .into()
+            })
+            .collect()
+    }
+}
+
+impl<'model, WindowMatches> IndicatorGroup<'model> for TrayPanel<'model, WindowMatches>
+where
+    WindowMatches: Fn(&WindowOwner) -> bool + Copy + 'model,
+{
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tray)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::Tray.title()),
+            status: StatusLook::default(),
+        })
     }
 }

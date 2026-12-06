@@ -1,31 +1,25 @@
-mod storage_discovery_row;
 use chrono::Locale;
-use iced::Element;
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::IndicatorGroupIdentity,
-};
+use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
 use sottomano_toml_config::Config;
 
 use self::{
-    filesystem_property_row::FilesystemPropertyRow, filesystem_usage_row::FilesystemUsageRow,
-    mounted_filesystem_group::mount_group_identity, snapshot_deletion_row::SnapshotDeletionRow,
-    storage_discovery_row::StorageDiscoveryRow, subvolume_usage_row::SubvolumeUsageRow,
+    filesystem_properties::mounted_properties,
+    filesystem_usage::FilesystemSpace,
+    mounted_filesystem_group::mount_group_identity,
+    snapshot_deletion::SnapshotDeletionState,
+    subvolume_usage::{SubvolumeUsageFailure, subvolume_spaces},
 };
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{BoxedNode, Liveness, NodeKey, NodePlacement, PanelNode},
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use super::mount_discovery::MountDiscovery;
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedGroup, ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
 };
 
-mod filesystem_property_row;
-mod filesystem_usage_row;
+mod filesystem_properties;
+mod filesystem_usage;
 mod mounted_filesystem_group;
-mod snapshot_deletion_row;
-mod subvolume_usage_row;
+mod snapshot_deletion;
+mod subvolume_usage;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -38,7 +32,7 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
@@ -49,17 +43,10 @@ use sottomano_system_readings::{
     },
 };
 
-pub use self::filesystem_property_row::FilesystemProperty;
-use super::block_filesystem_discovery_indicator::{
-    block_filesystem_discovery_hover_card, block_filesystem_discovery_indicator,
-};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, panel_node::NodeAlerts,
-    subscribed_snapshot::SubscribedSnapshot,
-};
+pub use self::filesystem_properties::FilesystemProperty;
+use crate::group_indicators::{panel_node::NodeAlerts, subscribed_snapshot::SubscribedSnapshot};
 
 const BCACHEFS_FS_TYPE: &str = "bcachefs";
-const FILESYSTEM_USAGE_GLYPH: Phosphor = Phosphor::Folders(Weight::Regular);
 const SUBVOLUME_USAGE_GLYPH: Phosphor = Phosphor::FolderSimple(Weight::Regular);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,8 +56,8 @@ pub enum StorageSource {
     SubvolumeUsage(PathBuf),
 }
 
-fn mount_group_title(primary_mount_point: &Path) -> IndicatorGroupTitle {
-    IndicatorGroupTitle::Named(format!("Filesystem {}", primary_mount_point.display()).into())
+pub(super) fn mount_group_title(primary_mount_point: &Path) -> NodeName {
+    NodeName::Named(format!("Filesystem {}", primary_mount_point.display()).into())
 }
 
 pub struct MountedFilesystem {
@@ -197,18 +184,6 @@ impl StorageSpaceGroup {
         self.refresh(source)
     }
 
-    fn discovery_indicator<'view>(
-        &'view self,
-        discovery_row: GroupIndicator<'view>,
-    ) -> GroupIndicator<'view> {
-        discovery_row
-            .with_hover_card(Box::new(move |_| {
-                self.discovery
-                    .sections_described_by(block_filesystem_discovery_hover_card)
-            }))
-            .refreshed_by(StorageInteraction::Refresh(StorageSource::MountDiscovery))
-    }
-
     #[must_use]
     pub fn handle_alerts(&self, locale: Locale, clock: Clock) -> NodeAlerts {
         self.filesystems
@@ -218,209 +193,110 @@ impl StorageSpaceGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct MountedFilesystemNode<'model> {
-    pub filesystem: &'model MountedFilesystem,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
+impl<'model> PanelNode<'model> for &'model MountedFilesystem {
+    type Message = StorageMessage;
+    type Interaction = StorageInteraction;
+    type Child = ErasedNode<'model>;
 
-impl<'model> MountedFilesystemNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
-        mount_group_identity(self.filesystem.mount.primary_mount_point())
+    fn name(&self) -> NodeName {
+        mount_group_title(self.mount.primary_mount_point())
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        mount_group_title(self.filesystem.mount.primary_mount_point())
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Archive(Weight::Regular).into())
     }
 
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::instance(
-            self.identity(),
-            self.title(),
-            StorageSpaceGroup::mount_headline(self.filesystem),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for MountedFilesystemNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let filesystem = self.filesystem;
-        let locale = self.config.calendar.locale;
-        StorageSpaceGroup::filesystem_usage_rows(filesystem)
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let filesystem = *self;
+        [ErasedIndicator(FilesystemSpace { filesystem }).into()]
             .into_iter()
-            .map(|indicator| Box::new(FilesystemUsageRow { group, indicator }) as BoxedNode<'model>)
             .chain(
-                StorageSpaceGroup::filesystem_property_rows(filesystem, locale)
+                mounted_properties(filesystem)
                     .into_iter()
-                    .map(|indicator| {
-                        Box::new(FilesystemPropertyRow { group, indicator }) as BoxedNode<'model>
-                    }),
+                    .map(|property| ErasedIndicator(property).into()),
             )
             .chain(
-                StorageSpaceGroup::subvolume_usage_rows(filesystem, locale)
+                subvolume_spaces(filesystem)
                     .into_iter()
-                    .map(|indicator| {
-                        Box::new(SubvolumeUsageRow { group, indicator }) as BoxedNode<'model>
-                    }),
+                    .map(|subvolume| ErasedIndicator(subvolume).into()),
             )
-            .chain(
-                StorageSpaceGroup::snapshot_deletion_rows(filesystem)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(SnapshotDeletionRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
+            .chain([
+                ErasedIndicator(SubvolumeUsageFailure { filesystem }).into(),
+                ErasedIndicator(SnapshotDeletionState { filesystem }).into(),
+            ])
             .collect()
     }
+}
 
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
+impl<'model> IndicatorGroup<'model> for &'model MountedFilesystem {
+    type Headline = ErasedIndicator<FilesystemSpace<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        mount_group_identity(self.mount.primary_mount_point())
     }
 
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<FilesystemSpace<'model>> {
+        ErasedIndicator(FilesystemSpace { filesystem: self })
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct StorageDiscoveryGroupNode<'model> {
+pub struct StorageDiscovery<'model> {
     pub storage_space: &'model StorageSpaceGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
 }
 
-impl<'model> StorageDiscoveryGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> StorageDiscovery<'model> {
+    fn mount_discovery(&self) -> MountDiscovery<'model> {
+        MountDiscovery {
+            discovery: &self.storage_space.discovery,
+            refresh: StorageInteraction::Refresh(StorageSource::MountDiscovery).into(),
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for StorageDiscovery<'model> {
+    type Message = StorageMessage;
+    type Interaction = StorageInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::StorageSpace.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Archive(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        vec![ErasedIndicator(self.mount_discovery()).into()]
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for StorageDiscovery<'model> {
+    type Headline = ErasedIndicator<MountDiscovery<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::StorageSpace)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::StorageSpace.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::StorageSpace,
-            self.storage_space
-                .discovery_indicator(self.storage_space.discovery.indicator(
-                    |held_snapshot| block_filesystem_discovery_indicator(held_snapshot),
-                    FILESYSTEM_USAGE_GLYPH.into(),
-                ))
-                .with_headline_glyph(Phosphor::Archive(Weight::Regular).into()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for StorageDiscoveryGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let storage_space = self.storage_space;
-        storage_space
-            .discovery
-            .indicator_rows(
-                |held_snapshot| vec![block_filesystem_discovery_indicator(held_snapshot)],
-                FILESYSTEM_USAGE_GLYPH.into(),
-            )
-            .into_iter()
-            .map(|discovery_row| storage_space.discovery_indicator(discovery_row))
-            .into_iter()
-            .map(|indicator| {
-                Box::new(StorageDiscoveryRow { group, indicator }) as BoxedNode<'model>
-            })
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<MountDiscovery<'model>> {
+        ErasedIndicator(self.mount_discovery())
     }
 }
 
 impl StorageSpaceGroup {
-    pub fn group_nodes<'model>(
-        &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
-    ) -> Vec<BoxedNode<'model>> {
+    #[must_use]
+    pub fn group_nodes(&self) -> Vec<ErasedNode<'_>> {
         if self.filesystems.is_empty() {
-            return vec![Box::new(StorageDiscoveryGroupNode {
-                storage_space: self,
-                config,
-                node_states,
-            })];
+            return vec![
+                ErasedGroup(StorageDiscovery {
+                    storage_space: self,
+                })
+                .into(),
+            ];
         }
         self.filesystems
             .values()
-            .map(|filesystem| {
-                Box::new(MountedFilesystemNode {
-                    filesystem,
-                    config,
-                    node_states,
-                }) as BoxedNode<'model>
-            })
+            .map(|filesystem| ErasedGroup(filesystem).into())
             .collect()
     }
 }

@@ -53,7 +53,7 @@ impl DesktopShell {
             }
             Message::WindowMenuBar(msg) => self.update_window_menu_bar(msg),
             Message::PanelMenus(message) => self.update_panel_menus(message),
-            Message::GroupMenuState(msg) => self.update_group_menus(msg),
+            Message::NodeStates(msg) => self.update_group_menus(msg),
             Message::Interaction(interaction) => self.interact(interaction),
             Message::ConfigFileChanged(Ok(())) => self.reload_config(),
             Message::ConfigFileChanged(Err(watch_failure)) => {

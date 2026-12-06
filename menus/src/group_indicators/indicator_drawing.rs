@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use corredo::changing_text::{LabelShape, steady_width_text};
 use iced::{
     Alignment, Element,
-    widget::{Row, row, text},
+    widget::{Row, Space, row, text},
 };
 use sottomano_surfaces::{
     glyph_icons::{
@@ -20,30 +20,51 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::f64::Ratio;
 
-use crate::group_indicators::gauge::Gauge;
+use crate::group_indicators::{gauge::Gauge, panel_node::IconPlace};
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum IndicatorIcon {
+pub enum NodeIcon {
     Glyph(IconGlyph),
     Image(IconHandle),
     Absent,
 }
 
-impl IndicatorIcon {
+impl NodeIcon {
+    pub fn placed_view<'view, Message: 'view>(
+        &self,
+        config: &Config,
+        look: StatusLook,
+        place: IconPlace,
+    ) -> Element<'view, Message> {
+        let placed_look = match place {
+            IconPlace::PanelItem => look,
+            IconPlace::MenuRow(engagement) | IconPlace::Handle(engagement) => {
+                look.engaged_as(engagement)
+            }
+        };
+        let Some(icon) = self.view(config, placed_look) else {
+            return match place {
+                IconPlace::MenuRow(_) => Space::new().into(),
+                IconPlace::PanelItem | IconPlace::Handle(_) => Row::new().into(),
+            };
+        };
+        icon
+    }
+
     pub(crate) fn view<'view, Message: 'view>(
         &self,
         config: &Config,
         look: StatusLook,
     ) -> Option<Element<'view, Message>> {
         match self {
-            IndicatorIcon::Glyph(glyph) => {
+            NodeIcon::Glyph(glyph) => {
                 Some(status_glyph(*glyph, look, config.theme.font.icon_size_px))
             }
-            IndicatorIcon::Image(handle) => Some(handle.view(
+            NodeIcon::Image(handle) => Some(handle.view(
                 config.theme.font.icon_size_px,
                 look.activity.image_opacity(),
             )),
-            IndicatorIcon::Absent => None,
+            NodeIcon::Absent => None,
         }
     }
 }
@@ -57,7 +78,7 @@ pub enum IdentityOrdinal {
 #[derive(Debug, Clone, PartialEq)]
 pub struct IndicatorFace {
     pub name: Cow<'static, str>,
-    pub icon: IndicatorIcon,
+    pub icon: NodeIcon,
     pub status_look: StatusLook,
     pub ordinal: IdentityOrdinal,
 }
@@ -85,6 +106,16 @@ pub struct IndicatorReadout {
     pub label: ReadoutLabel,
     pub gauge: ReadoutGauge,
     pub badge: ReadoutBadge,
+}
+
+impl Default for IndicatorReadout {
+    fn default() -> Self {
+        Self {
+            label: ReadoutLabel::Unlabeled,
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,15 +181,6 @@ pub fn face_icon<'view, Message: 'view>(
         ),
         IdentityOrdinal::Unnumbered => icon,
     })
-}
-
-pub(crate) fn badged_face_icon<'view, Message: 'view>(
-    config: &Config,
-    face: &IndicatorFace,
-    badge: ReadoutBadge,
-) -> Element<'view, Message> {
-    let icon = face_icon(config, face).unwrap_or_else(|| Row::new().into());
-    badged(config, icon, badge, face.status_look)
 }
 
 #[must_use]
@@ -231,7 +253,7 @@ fn failure_marker<'view, Message: 'view>(
         .view(config.theme.font.icon_size_px, look.glyph_color())
 }
 
-fn badged<'view, Message: 'view>(
+pub(crate) fn badged<'view, Message: 'view>(
     config: &Config,
     sample: Element<'view, Message>,
     badge: ReadoutBadge,

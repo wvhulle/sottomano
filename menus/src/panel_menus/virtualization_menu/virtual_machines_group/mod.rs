@@ -1,10 +1,11 @@
-mod virtual_machine_row;
-use iced::{Element, Subscription, Task};
+use std::marker::PhantomData;
+
+use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::{
     qemu_virtual_machines::libvirt_domain_shutdown::{
@@ -15,29 +16,20 @@ use sottomano_system_commands::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     desktop_windows_apps::window_edge_placement::WindowOwner,
-    qemu_virtual_machines::{
-        qemu_command_line_arguments::GuestDisplay,
-        running_virtual_machines::{
-            GuestPowerControl, RunningVirtualMachine, VirtualMachinesReadout,
-        },
-    },
+    qemu_virtual_machines::running_virtual_machines::{GuestPowerControl, VirtualMachinesReadout},
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
 use sottomano_toml_config::Config;
 
-use self::virtual_machine_row::VirtualMachineRow;
 use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
-        group_indicator::{GroupIndicator, IndicatorRefresh},
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::NodeIcon,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode, Refresh},
+        source_placeholder::SourcePlaceholder,
         subscribed_snapshot::SubscribedSnapshot,
-        toggle_control::SwitchPosition,
     },
-    group_menus::group_menu_state::GroupMenuState,
     panel_menus::menu_update::{MenuUpdate, ShellRequest},
 };
 
@@ -45,9 +37,9 @@ mod virtual_machine_indicators;
 
 use self::virtual_machine_indicators::{InactiveDomainIndicator, VirtualMachineIndicator};
 
-const FOCUS_WINDOW_HINT: &str = "Focus its window";
-const POWER_OFF_HINT: &str = "Power off";
-const POWER_ON_HINT: &str = "Power on";
+pub(super) const FOCUS_WINDOW_HINT: &str = "Focus its window";
+pub(super) const POWER_OFF_HINT: &str = "Power off";
+pub(super) const POWER_ON_HINT: &str = "Power on";
 
 #[derive(Default)]
 pub struct VirtualMachinesGroup {
@@ -161,160 +153,57 @@ impl VirtualMachinesGroup {
             VirtualMachinesInteraction::PowerOn(domain_name) => power_on_task(domain_name).into(),
         }
     }
+}
 
-    fn running_machine_indicator<'view>(
-        &'view self,
-        machine: &'view RunningVirtualMachine,
-    ) -> GroupIndicator<'view> {
-        let indicator = VirtualMachineIndicator { machine }
-            .indicator()
-            .with_hover_card(Box::new(move |clock| {
-                self.readout
-                    .hover_card_with(VirtualMachineIndicator { machine }.hover_card(clock))
-            }));
-        let indicator = match machine.launch.display {
-            GuestDisplay::Windowed => indicator.on_right_press(
-                FOCUS_WINDOW_HINT,
-                VirtualMachinesInteraction::FocusWindow(machine.pid),
-            ),
-            GuestDisplay::Headless => indicator,
+impl<'model> PanelNode<'model> for &'model VirtualMachinesGroup {
+    type Message = VirtualMachinesMessage;
+    type Interaction = VirtualMachinesInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::VirtualMachines.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Browsers(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let Some(readout) = self.readout.get() else {
+            return vec![
+                ErasedIndicator(SourcePlaceholder {
+                    snapshot: &self.readout,
+                    glyph: Phosphor::Browsers(Weight::Regular).into(),
+                    refresh: Refresh::Unrefreshable,
+                    source: PhantomData,
+                })
+                .into(),
+            ];
         };
-        match &machine.power_control {
-            GuestPowerControl::Unavailable => indicator.inert_switch(SwitchPosition::On),
-            power_control @ GuestPowerControl::LibvirtDomain(_) => indicator.on_switch_press(
-                SwitchPosition::On,
-                POWER_OFF_HINT,
-                VirtualMachinesInteraction::PowerOff(power_control.clone()),
-            ),
-            power_control @ GuestPowerControl::QmpSocket(_) => indicator.on_stop_press(
-                POWER_OFF_HINT,
-                VirtualMachinesInteraction::PowerOff(power_control.clone()),
-            ),
-        }
-    }
-
-    fn inactive_domain_indicator<'view>(
-        &'view self,
-        domain_name: &'view str,
-    ) -> GroupIndicator<'view> {
-        InactiveDomainIndicator { domain_name }
-            .indicator()
-            .with_hover_card(Box::new(|_| {
-                self.readout
-                    .hover_card_with(InactiveDomainIndicator::hover_card())
-            }))
-            .on_switch_press(
-                SwitchPosition::Off,
-                POWER_ON_HINT,
-                VirtualMachinesInteraction::PowerOn(domain_name.to_owned()),
+        readout
+            .machines
+            .iter()
+            .map(|machine| ErasedIndicator(VirtualMachineIndicator { machine }).into())
+            .chain(
+                readout.inactive_domains.iter().map(|domain_name| {
+                    ErasedIndicator(InactiveDomainIndicator { domain_name }).into()
+                }),
             )
+            .collect()
     }
 }
 
-impl VirtualMachinesGroup {
-    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
-        let group_glyph = Phosphor::Browsers(Weight::Regular);
-        self.readout.indicator_rows(
-            |readout| {
-                readout
-                    .machines
-                    .iter()
-                    .map(|machine| self.running_machine_indicator(machine))
-                    .chain(
-                        readout
-                            .inactive_domains
-                            .iter()
-                            .map(|domain_name| self.inactive_domain_indicator(domain_name)),
-                    )
-                    .collect()
-            },
-            group_glyph.into(),
-        )
-    }
-}
+impl<'model> IndicatorGroup<'model> for &'model VirtualMachinesGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
 
-#[derive(Clone, Copy)]
-pub struct VirtualMachinesGroupNode<'model> {
-    pub virtual_machines: &'model VirtualMachinesGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
-
-impl<'model> VirtualMachinesGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::VirtualMachines)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::VirtualMachines.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::VirtualMachines,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::VirtualMachines.title(),
-                Phosphor::Browsers(Weight::Regular).into(),
-            ),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for VirtualMachinesGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        group
-            .virtual_machines
-            .group_rows()
-            .into_iter()
-            .map(|indicator| Box::new(VirtualMachineRow { group, indicator }) as BoxedNode<'model>)
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::VirtualMachines.title()),
+            status: StatusLook::default(),
+        })
     }
 }

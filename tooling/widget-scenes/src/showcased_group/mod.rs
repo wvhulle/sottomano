@@ -1,11 +1,10 @@
-use std::iter::once;
-
+mod showcased_cards;
 use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::Element;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
-    group_indicators::panel_node::{BoxedNode, NodePlacement},
-    group_menus::{group_menu_state::GroupMenuState, group_menu_view::MenuHandleBadge},
+    group_indicators::panel_node::ErasedNode,
+    group_menus::{group_menu_state::NodeStates, group_menu_view::MenuHandleBadge},
     panel_menus::{
         agenda_menu::{
             caldav_group::CaldavGroup, location_group::LocationGroup,
@@ -45,13 +44,9 @@ use sottomano_menus::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{
-        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
-    },
+    background_runtime::clock::Clock, hover_cards::HoverTarget,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    shell_theme::shell_layer_appearance::LayerAppearance,
-    window_list::WindowInspection,
+    shell_theme::shell_layer_appearance::LayerAppearance, window_list::WindowInspection,
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::NotificationData,
@@ -73,7 +68,6 @@ use crate::{
 };
 
 mod group_indicator_contents;
-use self::group_indicator_contents::legacy_group_node;
 mod group_interactions;
 mod group_message_updates;
 pub mod showcased_desktop_session;
@@ -222,30 +216,23 @@ impl ShowcasedGroup {
     pub fn group_nodes<'view>(
         &'view self,
         config: &'view Config,
-        node_states: &'view GroupMenuState,
         clock: Clock,
-    ) -> Vec<BoxedNode<'view>> {
+    ) -> Vec<ErasedNode<'view>> {
         match self {
             ShowcasedGroup::AppLauncher(_) | ShowcasedGroup::WindowMenuBar(_) => Vec::new(),
             ShowcasedGroup::MenuMembers(groups) => groups
                 .iter()
-                .flat_map(|member| member.group_nodes(config, node_states, clock))
+                .flat_map(|member| member.group_nodes(config, clock))
                 .collect(),
-            ShowcasedGroup::ShellSettings(settings) => settings
-                .group_contents(config)
-                .into_iter()
-                .map(|content| legacy_group_node(content, config, node_states))
-                .collect(),
-            interactive_group => {
-                interactive_group.interactive_group_contents(config, node_states, clock)
-            }
+            ShowcasedGroup::ShellSettings(settings) => settings.group_nodes(),
+            interactive_group => interactive_group.interactive_group_nodes(config, clock),
         }
     }
 
     pub fn panel_groups<'view>(
         &'view self,
         config: &'view Config,
-        group_menus: &'view GroupMenuState,
+        group_menus: &'view NodeStates,
         clock: Clock,
     ) -> Vec<Element<'view, ShowcaseInteraction>> {
         let position = self.position();
@@ -253,10 +240,19 @@ impl ShowcasedGroup {
             ShowcasedGroup::BottomPanel(session) => session.workspaces_and_windows(config, clock),
             ShowcasedGroup::WorkspaceSidebar(session) => session.sidebar_groups(config, clock),
             _ => self
-                .group_nodes(config, group_menus, clock)
+                .group_nodes(config, clock)
                 .into_iter()
-                .map(|group| group.view(NodePlacement::OnPanel(position), clock))
-                .map(|element| element.map(ShowcaseInteraction::from))
+                .filter_map(|node| match node {
+                    ErasedNode::Group(group) => Some(
+                        group
+                            .as_ref()
+                            .panel_view(config, group_menus, position, clock)
+                            .map(ShowcaseInteraction::from),
+                    ),
+                    ErasedNode::Indicator(_) | ErasedNode::Section(_) | ErasedNode::Source(_) => {
+                        None
+                    }
+                })
                 .collect(),
         }
     }
@@ -286,40 +282,6 @@ impl ShowcasedGroup {
             .map(|indicator| &indicator.group)
             .or(target.headline_group())
             .map_or_else(Vec::new, hover_fetch_replies)
-    }
-
-    pub fn described_hover_card(
-        &self,
-        target: &HoverTarget,
-        config: &Config,
-        group_menus: &GroupMenuState,
-        clock: Clock,
-    ) -> Option<HoverCard> {
-        let indicator_card = target.node_key().and_then(|node_key| {
-            self.group_nodes(config, group_menus, clock)
-                .into_iter()
-                .flat_map(|group| {
-                    let rows = group.children(clock);
-                    once(group).chain(rows)
-                })
-                .find(|node| node.key() == node_key)?
-                .hover_card(clock)
-        });
-        if let Some(indicator_card) = indicator_card {
-            return Some(match target {
-                HoverTarget::Node(_) => HoverCard {
-                    header: CardHeader::Unheaded,
-                    ..indicator_card
-                },
-                _ => indicator_card,
-            });
-        }
-        match self {
-            ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session) => {
-                session.standalone_hover_card(target, config, clock)
-            }
-            _ => None,
-        }
     }
 
     pub fn compositor(&self) -> Option<&CompositorWindowState> {

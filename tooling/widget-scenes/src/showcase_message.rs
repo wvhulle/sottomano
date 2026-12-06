@@ -2,7 +2,7 @@ use iced_exwlshell::SurfaceRegionsCollector;
 use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
 use sottomano_menus::{
     group_indicators::{
-        indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::group_menu_state::GroupMenuMessage,
     panel_menus::{
@@ -84,7 +84,7 @@ pub enum ShowcaseMessage {
     VpnTunnels(VpnTunnelsMessage),
     LoginSession(LoginSessionMessage),
     OutputWindows(OutputWindowsMessage),
-    GroupMenuState(GroupMenuMessage),
+    NodeStates(GroupMenuMessage),
     HoverCardHideElapsed(PopupKind),
     Notification(NotificationMessage),
     SurfaceRegionsCollected(SurfaceRegionsCollector),

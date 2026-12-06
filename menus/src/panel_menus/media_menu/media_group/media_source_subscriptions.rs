@@ -14,10 +14,7 @@ use sottomano_toml_config::panel_menus::media_menu::media_lyrics::{
 };
 
 use super::{MediaGroup, MediaMessage};
-use crate::{
-    group_indicators::subscribed_snapshot::SubscribedSnapshot,
-    panel_menus::menu_routing::PanelMenusMessage,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 const PROGRESS_TICK: Duration = Duration::from_secs(1);
 const LYRICS_TICK: Duration = Duration::from_millis(250);
@@ -69,7 +66,7 @@ impl MediaGroup {
         )
     }
 
-    pub(super) fn progress_tick(&self) -> Subscription<PanelMenusMessage> {
+    pub(super) fn progress_tick(&self) -> Subscription<MediaMessage> {
         match self.playback_pace() {
             PlaybackPace::Singing => every(LYRICS_TICK).map(|_| MediaMessage::ProgressAdvanced),
             PlaybackPace::Progressing => {
@@ -77,7 +74,6 @@ impl MediaGroup {
             }
             PlaybackPace::Still => Subscription::none(),
         }
-        .map(PanelMenusMessage::from)
     }
 
     fn playing_lyrics_queries(&self) -> impl Iterator<Item = LyricsQuery> {

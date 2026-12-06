@@ -1,18 +1,20 @@
 use iced::Task;
 pub use sottomano_surfaces::notification_toasts::toast_preferences::ToastArrangement;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
-    shell_theme::shell_layer_appearance::ShellLayer,
+    shell_theme::{shell_layer_appearance::ShellLayer, status_look::StatusLook},
 };
 use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_content::IndicatorGroupContent,
-        toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::NodeIcon,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+        toggle_control::{IconToggle, SwitchPosition, SwitchPresses, ToggleIndicator},
     },
     panel_menus::{
         menu_update::{MenuUpdate, ShellRequest},
@@ -98,29 +100,53 @@ impl NotificationSettingsGroup {
             ),
         }
     }
+}
 
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        toast_arrangement: ToastArrangement,
-    ) -> IndicatorGroupContent<'view> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::NotificationSettings,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::NotificationSettings.title(),
-                Phosphor::Stack(Weight::Regular).into(),
-            ),
-            move || {
-                self.layer
-                    .indicators(config, NotificationSettingsMessage::Appearance)
-                    .into_iter()
-                    .chain([GroupIndicator::toggle(
-                        toast_spatial_layout_toggle(toast_arrangement),
-                        NotificationSettingsMessage::ToggleToastSpatialLayout,
-                    )])
-                    .collect()
-            },
-        )
+#[derive(Clone, Copy)]
+pub struct NotificationSettingsPanel<'model> {
+    pub notification_settings: &'model NotificationSettingsGroup,
+    pub toast_arrangement: ToastArrangement,
+}
+
+impl<'model> PanelNode<'model> for NotificationSettingsPanel<'model> {
+    type Message = NotificationSettingsMessage;
+    type Interaction = NotificationSettingsMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::NotificationSettings.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Stack(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        self.notification_settings
+            .layer
+            .nodes(NotificationSettingsMessage::Appearance)
+            .into_iter()
+            .chain([ErasedIndicator(ToggleIndicator {
+                toggle: toast_spatial_layout_toggle(self.toast_arrangement),
+                interaction: NotificationSettingsMessage::ToggleToastSpatialLayout,
+                card: Vec::new(),
+            })
+            .into()])
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for NotificationSettingsPanel<'model> {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::NotificationSettings)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::NotificationSettings.title()),
+            status: StatusLook::default(),
+        })
     }
 }

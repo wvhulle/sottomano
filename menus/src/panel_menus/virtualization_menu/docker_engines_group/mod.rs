@@ -1,23 +1,24 @@
-mod docker_engine_row;
-use iced::Element;
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
-};
+use std::marker::PhantomData;
+
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
 use sottomano_toml_config::Config;
 
-use self::docker_engine_row::DockerEngineRow;
 use crate::{
     group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::NodeIcon,
         panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-            source_node::SourceNode,
+            ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode, Refresh, SharedSource,
         },
+        snapshot_absence::AwaitingSource,
+        source_placeholder::SourcePlaceholder,
     },
-    group_menus::group_menu_state::GroupMenuState,
+    panel_menus::virtualization_menu::{
+        engine_containers::{ContainerSwitchRequest, nodes_ending_in_hidden_count},
+        switched_container::SwitchedContainer,
+    },
 };
+
 mod docker_engine_indicators;
 
 use std::{borrow::Cow, collections::BTreeMap, path::PathBuf};
@@ -39,24 +40,20 @@ use sottomano_system_readings::{
         DockerEngineListing, DockerEngineProbe, DockerEngineReadout, DockerEngineSocket,
         candidate_docker_sockets,
     },
-    podman_container_engine::libpod_running_containers::EngineListing,
 };
 
 use self::docker_engine_indicators::{ListedContainerIndicator, UnreadableEngineIndicator};
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        indicator_group_interaction::IndicatorGroupInteraction,
-        snapshot_absence::{AbsenceCause, awaiting_source_indicator},
+        indicator_group_interaction::IndicatorGroupInteraction, snapshot_absence::AbsenceCause,
         subscribed_snapshot::SubscribedSnapshot,
     },
     panel_menus::{
         menu_routing::PanelMenusMessage,
         virtualization_menu::{
-            engine_container_indicators::{
+            engine_containers::{
                 EngineContainerAddress, EngineContainerInteraction, EngineContainers,
-                RunningContainerIndicator, StoppedContainerIndicator, container_switch_task,
-                indicators_ending_in_hidden_count, with_container_switch,
+                container_switch_task,
             },
             menu_routing::VirtualizationMenuInteraction,
         },
@@ -183,160 +180,6 @@ impl DockerEnginesGroup {
             })
             .sum()
     }
-
-    fn running_container_indicators<'view>(
-        engine: &'view DockerEngineSocket,
-        listing: &'view EngineListing,
-        engine_readout: &'view SubscribedSnapshot<DockerEngineReadout>,
-    ) -> Vec<GroupIndicator<'view>> {
-        let engine_containers = EngineContainers {
-            socket_path: &engine.socket_path,
-            owner: &engine.owner,
-            listing,
-        };
-        engine_containers
-            .running_indicators(|request| {
-                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::DockerEngines(
-                    EngineContainerInteraction::SwitchContainer(request),
-                ))
-            })
-            .into_iter()
-            .zip(&listing.running.containers)
-            .map(|(row, container)| {
-                row.with_hover_card(Box::new(move |clock| {
-                    engine_readout.hover_card_with(
-                        RunningContainerIndicator {
-                            container,
-                            owner: &engine.owner,
-                        }
-                        .hover_card(clock),
-                    )
-                }))
-            })
-            .collect()
-    }
-
-    fn stopped_container_indicators<'view>(
-        engine: &'view DockerEngineSocket,
-        listing: &'view EngineListing,
-        engine_readout: &'view SubscribedSnapshot<DockerEngineReadout>,
-    ) -> Vec<GroupIndicator<'view>> {
-        let engine_containers = EngineContainers {
-            socket_path: &engine.socket_path,
-            owner: &engine.owner,
-            listing,
-        };
-        engine_containers
-            .stopped_indicators(|request| {
-                IndicatorGroupInteraction::from(VirtualizationMenuInteraction::DockerEngines(
-                    EngineContainerInteraction::SwitchContainer(request),
-                ))
-            })
-            .into_iter()
-            .zip(&listing.stopped)
-            .map(|(row, container)| {
-                row.with_hover_card(Box::new(move |_| {
-                    engine_readout.hover_card_with(
-                        StoppedContainerIndicator {
-                            container,
-                            owner: &engine.owner,
-                        }
-                        .hover_card(),
-                    )
-                }))
-            })
-            .collect()
-    }
-
-    fn listed_indicators<'view>(
-        engine: &'view DockerEngineSocket,
-        engine_listings: &'view SubscribedSnapshot<DockerEngineListing>,
-        listing: &'view DockerEngineListing,
-    ) -> Vec<GroupIndicator<'view>> {
-        listing
-            .listings
-            .iter()
-            .map(|listed| {
-                let target = EngineContainerAddress {
-                    socket_path: Cow::Owned(engine.socket_path.display().to_string()),
-                    container_id: Cow::Owned(listed.id.clone()),
-                };
-                with_container_switch(
-                    ListedContainerIndicator { engine, listed }.indicator(),
-                    listed.run_state,
-                    target,
-                    |request| {
-                        IndicatorGroupInteraction::from(
-                            VirtualizationMenuInteraction::DockerEngines(
-                                EngineContainerInteraction::SwitchContainer(request),
-                            ),
-                        )
-                    },
-                )
-                .with_hover_card(Box::new(move |_| {
-                    engine_listings
-                        .hover_card_with(ListedContainerIndicator { engine, listed }.hover_card())
-                }))
-            })
-            .collect()
-    }
-
-    fn indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
-        indicators_ending_in_hidden_count(
-            self.engines
-                .iter()
-                .flat_map(|engine| self.engine_indicator_rows(engine))
-                .collect(),
-        )
-    }
-
-    fn engine_indicator_rows<'view>(
-        &'view self,
-        engine: &'view DockerEngineSocket,
-    ) -> Vec<GroupIndicator<'view>> {
-        match self.readouts.get(&engine.socket_path) {
-            Some(
-                engine_readout @ SubscribedSnapshot::Available {
-                    snapshot: DockerEngineReadout { engine_listing },
-                    ..
-                },
-            ) => Self::running_container_indicators(engine, engine_listing, engine_readout)
-                .into_iter()
-                .chain(Self::stopped_container_indicators(
-                    engine,
-                    engine_listing,
-                    engine_readout,
-                ))
-                .collect(),
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::FetchFailed(read_failure),
-            }) => vec![
-                UnreadableEngineIndicator {
-                    engine,
-                    read_failure,
-                }
-                .indicator(),
-            ],
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::SourceAbsent,
-            }) => Vec::new(),
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::Awaiting,
-            })
-            | None => match self.listings.get(&engine.socket_path) {
-                _ if self.probe_availability(engine) == Some(Availability::Unavailable) => {
-                    Vec::new()
-                }
-                Some(engine_listings) => engine_listings.indicator_rows(
-                    |listing| Self::listed_indicators(engine, engine_listings, listing),
-                    docker_glyph(),
-                ),
-                None => vec![awaiting_source_indicator::<DockerEngineListing>(
-                    docker_glyph(),
-                )],
-            },
-        }
-    }
 }
 
 impl DockerEnginesGroup {
@@ -359,104 +202,143 @@ fn docker_glyph() -> IconGlyph {
     IconGlyph::SimpleIcon(SimpleIcon::Docker)
 }
 
+fn docker_switched(request: ContainerSwitchRequest) -> IndicatorGroupInteraction {
+    IndicatorGroupInteraction::from(VirtualizationMenuInteraction::DockerEngines(
+        EngineContainerInteraction::SwitchContainer(request),
+    ))
+}
+
 impl DockerEnginesGroup {
-    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
-        self.indicator_rows()
-    }
-}
-
-#[derive(Clone, Copy)]
-pub struct DockerEnginesGroupNode<'model> {
-    pub docker_engines: &'model DockerEnginesGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
-
-impl<'model> DockerEnginesGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
-        IndicatorGroupIdentity::sole(IndicatorGroupFamily::DockerEngines)
-    }
-
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::DockerEngines.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::DockerEngines,
-            GroupIndicator::glyph_only(IndicatorGroupFamily::DockerEngines.title(), docker_glyph())
-                .with_status_look(self.docker_engines.shown_status_look()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for DockerEnginesGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn source(&self) -> Subscription<PanelMenusMessage> {
-        self.docker_engines.listing_sources()
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        group
-            .docker_engines
-            .group_rows()
-            .into_iter()
-            .map(|indicator| Box::new(DockerEngineRow { group, indicator }) as BoxedNode<'model>)
-            .chain([Box::new(SourceNode {
-                key: NodeKey::Source {
-                    owner: Box::new(self.key()),
-                    source: "DockerEngines rows",
-                },
-                liveness: Liveness::Pinned,
-                subscribe: move || group.docker_engines.readout_sources(),
-            }) as BoxedNode<'model>])
-            .chain(headline_card_sources)
+    fn listed_nodes<'model>(
+        engine: &'model DockerEngineSocket,
+        listing: &'model DockerEngineListing,
+    ) -> Vec<ErasedNode<'model>> {
+        listing
+            .listings
+            .iter()
+            .map(|listed| {
+                ErasedIndicator(SwitchedContainer {
+                    row: ListedContainerIndicator { engine, listed },
+                    run_state: listed.run_state,
+                    address: EngineContainerAddress {
+                        socket_path: Cow::Owned(engine.socket_path.display().to_string()),
+                        container_id: Cow::Owned(listed.id.clone()),
+                    },
+                    switched: docker_switched,
+                })
+                .into()
+            })
             .collect()
     }
 
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
+    fn engine_nodes<'model>(
+        &'model self,
+        engine: &'model DockerEngineSocket,
+    ) -> Vec<ErasedNode<'model>> {
+        match self.readouts.get(&engine.socket_path) {
+            Some(SubscribedSnapshot::Available {
+                snapshot: DockerEngineReadout { engine_listing },
+                ..
+            }) => {
+                let engine_containers = EngineContainers {
+                    socket_path: &engine.socket_path,
+                    owner: &engine.owner,
+                    listing: engine_listing,
+                };
+                engine_containers
+                    .running_nodes(docker_switched)
+                    .into_iter()
+                    .chain(engine_containers.stopped_nodes(docker_switched))
+                    .collect()
+            }
+            Some(SubscribedSnapshot::Unavailable {
+                cause: AbsenceCause::FetchFailed(read_failure),
+            }) => vec![
+                ErasedIndicator(UnreadableEngineIndicator {
+                    engine,
+                    read_failure,
+                })
+                .into(),
+            ],
+            Some(SubscribedSnapshot::Unavailable {
+                cause: AbsenceCause::SourceAbsent,
+            }) => Vec::new(),
+            Some(SubscribedSnapshot::Unavailable {
+                cause: AbsenceCause::Awaiting,
+            })
+            | None => match self.listings.get(&engine.socket_path) {
+                _ if self.probe_availability(engine) == Some(Availability::Unavailable) => {
+                    Vec::new()
+                }
+                Some(engine_listings) => match engine_listings.get() {
+                    Some(listing) => Self::listed_nodes(engine, listing),
+                    None => vec![
+                        ErasedIndicator(SourcePlaceholder {
+                            snapshot: engine_listings,
+                            glyph: docker_glyph(),
+                            refresh: Refresh::Unrefreshable,
+                            source: PhantomData,
+                        })
+                        .into(),
+                    ],
+                },
+                None => vec![
+                    ErasedIndicator(AwaitingSource::<DockerEngineListing> {
+                        glyph: docker_glyph(),
+                        source: PhantomData,
+                    })
+                    .into(),
+                ],
+            },
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for &'model DockerEnginesGroup {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::DockerEngines.title())
     }
 
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(docker_glyph())
     }
 
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
+    fn source(&self, _config: &Config) -> Subscription<PanelMenusMessage> {
+        self.listing_sources()
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let docker_engines = *self;
+        nodes_ending_in_hidden_count(
+            docker_engines
+                .engines
+                .iter()
+                .flat_map(|engine| docker_engines.engine_nodes(engine))
+                .collect(),
         )
+        .into_iter()
+        .chain([SharedSource::listed("DockerEngines rows", move || {
+            docker_engines.readout_sources()
+        })])
+        .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model DockerEnginesGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::DockerEngines)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::DockerEngines.title()),
+            status: self.shown_status_look(),
+        })
     }
 }

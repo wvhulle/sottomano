@@ -1,27 +1,25 @@
-mod download_row;
-use iced::Element;
 use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+    hover_cards::MouseGesture,
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_toml_config::Config;
 
-use self::download_row::DownloadRow;
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use self::{
+    download_rate::{DownloadQueue, DownloadRate},
+    downloading_app::DownloadingApp,
+    waiting_app::{HiddenEntries, WaitingApp},
 };
-mod download_rate_indicator;
-mod downloading_indicator;
-mod waiting_indicator;
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{
+        DynIndicator, ErasedGroup, ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode, Press,
+    },
+};
 
-use chrono::Locale;
+mod download_rate;
+mod downloading_app;
+mod waiting_app;
+
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
@@ -37,14 +35,7 @@ use sottomano_system_readings::{
     steam_client_files::steam_content_activity::{SteamContentActivity, SteamContentEntry},
 };
 
-use self::{
-    download_rate_indicator::{download_queue_indicator, download_rate_indicator},
-    downloading_indicator::downloading_indicator,
-    waiting_indicator::{hidden_entries_indicator, waiting_indicator},
-};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 const SHOWN_WAITING_ENTRIES: usize = 4;
 const OPEN_DOWNLOADS: &str = "open Steam's downloads page";
@@ -82,10 +73,6 @@ impl From<&SteamContentActivity> for SteamDownloadActivity {
             SteamDownloadActivity::Quiet
         }
     }
-}
-
-fn opens_downloads(indicator: GroupIndicator<'_>) -> GroupIndicator<'_> {
-    indicator.on_press(OPEN_DOWNLOADS, SteamDownloadsInteraction::OpenDownloadsPage)
 }
 
 impl SteamDownloadsGroup {
@@ -127,144 +114,95 @@ impl SteamDownloadsGroup {
     }
 }
 
-fn download_rows(
-    activity: &SteamContentActivity,
-    clock: Clock,
-    locale: Locale,
-) -> Vec<GroupIndicator<'_>> {
-    let rate_rows = match SteamDownloadActivity::from(activity) {
-        SteamDownloadActivity::Downloading => vec![download_rate_indicator(activity, locale)],
-        SteamDownloadActivity::Quiet => Vec::new(),
-    };
-    let downloading = activity.entries.iter().filter_map(|entry| match entry {
-        SteamContentEntry::Downloading(installed_app) => {
-            Some(downloading_indicator(installed_app, locale))
-        }
-        SteamContentEntry::Queued { .. } | SteamContentEntry::Delayed { .. } => None,
-    });
-    let waiting_entries: Vec<&SteamContentEntry> = activity
-        .entries
-        .iter()
-        .filter(|entry| !matches!(entry, SteamContentEntry::Downloading(_)))
-        .collect();
-    let (shown_waiting, hidden_waiting) =
-        waiting_entries.split_at(waiting_entries.len().min(SHOWN_WAITING_ENTRIES));
-    let waiting = shown_waiting
-        .iter()
-        .map(|entry| waiting_indicator(entry, clock, locale));
-    let hidden =
-        (!hidden_waiting.is_empty()).then(|| hidden_entries_indicator(hidden_waiting.len()));
-    rate_rows
-        .into_iter()
-        .chain(downloading)
-        .chain(waiting)
-        .chain(hidden)
-        .collect()
+fn opens_downloads<'model>(gesture: MouseGesture) -> Press<'model, SteamDownloadsInteraction> {
+    match gesture {
+        MouseGesture::LeftClick => Press::Does {
+            does: OPEN_DOWNLOADS,
+            interaction: SteamDownloadsInteraction::OpenDownloadsPage,
+        },
+        MouseGesture::MiddleClick | MouseGesture::RightClick | MouseGesture::Scroll => Press::Inert,
+    }
 }
 
 #[derive(Clone, Copy)]
-pub struct SteamDownloadsGroupNode<'model> {
+pub struct SteamDownloads<'model> {
     pub activity: &'model SteamContentActivity,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
 }
 
-impl<'model> SteamDownloadsGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> PanelNode<'model> for SteamDownloads<'model> {
+    type Message = SteamDownloadsMessage;
+    type Interaction = SteamDownloadsInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::SteamDownloads.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::DownloadSimple(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let activity = self.activity;
+        let rate = match SteamDownloadActivity::from(activity) {
+            SteamDownloadActivity::Downloading => {
+                Some(ErasedIndicator(DownloadRate { activity }).into())
+            }
+            SteamDownloadActivity::Quiet => None,
+        };
+        let downloading = activity.entries.iter().filter_map(|entry| match entry {
+            SteamContentEntry::Downloading(installed_app) => {
+                Some(ErasedIndicator(DownloadingApp { installed_app }).into())
+            }
+            SteamContentEntry::Queued { .. } | SteamContentEntry::Delayed { .. } => None,
+        });
+        let waiting_entries: Vec<&SteamContentEntry> = activity
+            .entries
+            .iter()
+            .filter(|entry| !matches!(entry, SteamContentEntry::Downloading(_)))
+            .collect();
+        let shown_count = waiting_entries.len().min(SHOWN_WAITING_ENTRIES);
+        let hidden_count = waiting_entries.len() - shown_count;
+        let hidden =
+            (hidden_count > 0).then(|| ErasedIndicator(HiddenEntries { hidden_count }).into());
+        rate.into_iter()
+            .chain(downloading)
+            .chain(
+                waiting_entries
+                    .into_iter()
+                    .take(shown_count)
+                    .map(|entry| ErasedIndicator(WaitingApp { entry }).into()),
+            )
+            .chain(hidden)
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for SteamDownloads<'model> {
+    type Headline = Box<dyn DynIndicator<'model> + 'model>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::SteamDownloads)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::SteamDownloads.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::SteamDownloads,
-            match SteamDownloadActivity::from(self.activity) {
-                SteamDownloadActivity::Downloading => {
-                    download_rate_indicator(self.activity, self.config.calendar.locale)
-                }
-                SteamDownloadActivity::Quiet => download_queue_indicator(),
-            }
-            .with_headline_glyph(Phosphor::DownloadSimple(Weight::Regular).into()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for SteamDownloadsGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        download_rows(group.activity, clock, group.config.calendar.locale)
-            .into_iter()
-            .map(|indicator| Box::new(DownloadRow { group, indicator }) as BoxedNode<'model>)
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> Box<dyn DynIndicator<'model> + 'model> {
+        match SteamDownloadActivity::from(self.activity) {
+            SteamDownloadActivity::Downloading => ErasedIndicator(DownloadRate {
+                activity: self.activity,
+            })
+            .into(),
+            SteamDownloadActivity::Quiet => ErasedIndicator(DownloadQueue).into(),
+        }
     }
 }
 
 impl SteamDownloadsGroup {
-    pub fn group_nodes<'model>(
-        &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
-    ) -> Vec<BoxedNode<'model>> {
+    #[must_use]
+    pub fn group_nodes(&self) -> Vec<ErasedNode<'_>> {
         self.content_activity
             .get()
             .filter(|activity| !activity.entries.is_empty())
-            .map(|activity| {
-                Box::new(SteamDownloadsGroupNode {
-                    activity,
-                    config,
-                    node_states,
-                }) as BoxedNode<'model>
-            })
+            .map(|activity| ErasedGroup(SteamDownloads { activity }).into())
             .into_iter()
             .collect()
     }

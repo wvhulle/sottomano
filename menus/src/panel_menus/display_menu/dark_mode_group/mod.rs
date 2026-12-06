@@ -1,24 +1,19 @@
-mod dark_mode_row;
-use iced::Element;
 use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 
-use self::dark_mode_row::DarkModeRow;
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use self::{auto_switch::AutoSwitch, color_mode_switch::ColorModeSwitch};
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    slider_control::{SliderControl, slider_control_indicator::SliderIndicator},
 };
-mod auto_switch_indicator;
-mod dark_mode_toggle_indicator;
-mod offset_slider_indicator;
+
+mod auto_switch;
+mod color_mode_switch;
+mod offset_slider;
 mod scheduled_switch_timer;
 mod sqlite_dark_mode_schedule;
 use std::{ops::RangeInclusive, time::Duration};
@@ -48,26 +43,22 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    offset_slider_indicator::{minutes_to_time_delta, new_offset_slider, time_delta_to_minutes},
+    offset_slider::{minutes_to_time_delta, new_offset_slider, time_delta_to_minutes},
     scheduled_switch_timer::SwitchTimer,
     sqlite_dark_mode_schedule::DarkModeSchedule,
 };
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
-        slider_control::{Action, ControlMessage, SliderControl},
+        slider_control::{Action, ControlMessage},
         subscribed_snapshot::CommandOutcome,
         toggle_control::{ToggleControl, ToggleMessage},
     },
-    panel_menus::display_menu::dark_mode_group::auto_switch_indicator::{
-        AutoSwitchToggle, SwitchDecision,
-    },
+    panel_menus::display_menu::dark_mode_group::auto_switch::{AutoSwitchToggle, SwitchDecision},
 };
 
 const OFFSET_MINUTES: RangeInclusive<f32> = -120.0..=120.0;
 const OFFSET_STEP_MINUTES: f32 = 5.0;
 const SWITCH_TIMER_MARGIN: Duration = Duration::from_secs(1);
-const DARK_MODE_GLYPH: Phosphor = Phosphor::Moon(Weight::Regular);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DarkModeSource {
@@ -300,105 +291,52 @@ impl DarkModeGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct DarkModeGroupNode<'model> {
-    pub dark_mode: &'model DarkModeGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> PanelNode<'model> for &'model DarkModeGroup {
+    type Message = DarkModeMessage;
+    type Interaction = DarkModeInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::DarkMode.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::MoonStars(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let dark_mode = *self;
+        if dark_mode.mode_toggle.sample.get().is_none() {
+            return vec![ErasedIndicator(ColorModeSwitch { dark_mode }).into()];
+        }
+        [
+            ErasedIndicator(ColorModeSwitch { dark_mode }).into(),
+            ErasedIndicator(AutoSwitch { dark_mode }).into(),
+        ]
+        .into_iter()
+        .chain([ColorMode::Light, ColorMode::Dark].map(|edge| {
+            ErasedIndicator(SliderIndicator {
+                slider: dark_mode.offset_slider_for(edge),
+                on_control: move |control| DarkModeInteraction::OffsetSlider(edge, control),
+                describe: SliderControl::readout_hover_card,
+            })
+            .into()
+        }))
+        .collect()
+    }
 }
 
-impl<'model> DarkModeGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> IndicatorGroup<'model> for &'model DarkModeGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::DarkMode)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::DarkMode.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::DarkMode,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::DarkMode.title(),
-                Phosphor::MoonStars(Weight::Regular).into(),
-            ),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for DarkModeGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let dark_mode = self.dark_mode;
-        let config = self.config;
-        let locale = config.calendar.locale;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        dark_mode
-            .mode_toggle
-            .sample
-            .indicator_rows(
-                |held_snapshot| {
-                    dark_mode
-                        .mode_toggle_rows(held_snapshot)
-                        .into_iter()
-                        .chain([
-                            dark_mode.auto_switch_row(clock, locale),
-                            dark_mode.offset_slider_row(config, ColorMode::Light),
-                            dark_mode.offset_slider_row(config, ColorMode::Dark),
-                        ])
-                        .collect()
-                },
-                DARK_MODE_GLYPH.into(),
-            )
-            .into_iter()
-            .map(|indicator| Box::new(DarkModeRow { group, indicator }) as BoxedNode<'model>)
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::DarkMode.title()),
+            status: StatusLook::default(),
+        })
     }
 }

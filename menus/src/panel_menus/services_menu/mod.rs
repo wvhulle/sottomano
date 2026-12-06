@@ -11,8 +11,7 @@ pub mod spend_forecast_basis;
 pub mod spend_to_level;
 pub mod systemd_manager_group;
 
-use sottomano_surfaces::background_runtime::clock::Clock;
-use sottomano_toml_config::{Config, secrets::StoredSecret};
+use sottomano_toml_config::secrets::StoredSecret;
 
 use self::{
     ci_runs_group::CiRunsGroup, claude_usage_group::ClaudeUsageGroup,
@@ -20,7 +19,7 @@ use self::{
     llama_server_group::LlamaServerGroup, openrouter_credit_group::OpenRouterCreditGroup,
     pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
+use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode};
 
 pub struct ServicesMenu {
     pub llama_server_group: LlamaServerGroup,
@@ -53,24 +52,18 @@ impl ServicesMenu {
     }
 
     #[must_use]
-    pub fn group_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+    pub fn group_nodes(&self) -> Vec<ErasedNode<'_>> {
+        let [system_journal, user_journal] = self.journal_events_group.group_nodes();
         vec![
-            self.llama_server_group.group_content(),
-            self.ci_runs_group
-                .group_content(clock, config.calendar.locale),
-            self.claude_usage_group.group_content(clock),
-            self.copilot_usage_group.group_content(clock),
-            self.openrouter_credit_group.group_content(clock),
-            self.systemd_manager_group.group_content(config, clock),
-            self.journal_events_group
-                .system_journal_content(config, clock),
-            self.journal_events_group
-                .user_journal_content(config, clock),
-            self.pending_upgrades_group.group_content(config),
+            ErasedGroup(&self.llama_server_group).into(),
+            ErasedGroup(&self.ci_runs_group).into(),
+            ErasedGroup(&self.claude_usage_group).into(),
+            ErasedGroup(&self.copilot_usage_group).into(),
+            ErasedGroup(&self.openrouter_credit_group).into(),
+            ErasedGroup(&self.systemd_manager_group).into(),
+            system_journal,
+            user_journal,
+            ErasedGroup(&self.pending_upgrades_group).into(),
         ]
     }
 }

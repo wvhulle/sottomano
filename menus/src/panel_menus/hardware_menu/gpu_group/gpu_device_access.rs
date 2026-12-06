@@ -3,9 +3,9 @@ use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuSnapshot, GpuTemperatureReading,
 };
 
-use super::{gpu_clock_row::GpuClockLabel, gpu_temperature_row::GpuTemperatureLabel};
+use super::{gpu_clock_speed::GpuClockLabel, gpu_temperature::GpuTemperatureLabel};
 use crate::group_indicators::{
-    snapshot_absence::AbsenceCause, subscribed_snapshot::SubscribedSnapshot,
+    panel_node::Held, snapshot_absence::AbsenceCause, subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub(super) enum GpuDeviceAccess {
@@ -29,6 +29,13 @@ impl GpuDevice {
         match &self.access {
             GpuDeviceAccess::Readable { handle, .. } => Some(handle),
             GpuDeviceAccess::Unreadable { .. } => None,
+        }
+    }
+
+    pub(super) fn held_snapshot(&self) -> Held<'_, GpuSnapshot> {
+        match &self.access {
+            GpuDeviceAccess::Readable { snapshot, .. } => Held::from(snapshot),
+            GpuDeviceAccess::Unreadable { handle_failure } => Held::from(handle_failure),
         }
     }
 

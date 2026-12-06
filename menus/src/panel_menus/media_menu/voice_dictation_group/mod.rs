@@ -1,35 +1,31 @@
-use iced::Element;
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
-};
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
 use sottomano_toml_config::Config;
 
 use self::{
-    dictation_phase_row::DictationPhaseRow, inference_hardware_row::InferenceHardwareRow,
-    interface_mismatch_row::InterfaceMismatchRow, output_problems_row::OutputProblemsRow,
-    pipeline_stage_row::PipelineStageRow, runtime_configuration_row::RuntimeConfigurationRow,
-    runtime_switch_row::RuntimeSwitchRow, speech_model_row::SpeechModelRow,
+    dictation_phase::DictationPhaseSwitch,
+    inference_hardware::InferenceHardware,
+    interface_mismatch::InterfaceMismatch,
+    output_problems::OutputProblems,
+    pipeline_stage::PipelineStageNow,
+    runtime_configuration::RuntimeConfiguration,
+    runtime_switch::speech_runtime_sections::{idle_runtime_glyph, speech_runtime_glyph},
+    speech_model::SpeechModel,
 };
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    unit_switch::{ServiceReadiness, UnitSwitchNode},
 };
+
 mod dictation_notices;
-mod dictation_phase_row;
-mod inference_hardware_row;
-mod interface_mismatch_row;
-mod output_problems_row;
-mod pipeline_stage_row;
-mod runtime_configuration_row;
-mod runtime_switch_row;
-mod speech_model_row;
+mod dictation_phase;
+mod inference_hardware;
+mod interface_mismatch;
+mod output_problems;
+mod pipeline_stage;
+mod runtime_configuration;
+mod runtime_switch;
+mod speech_model;
 
 use std::borrow::Cow;
 
@@ -186,7 +182,7 @@ impl VoiceDictationGroup {
         }
     }
 
-    fn refreshed_from(source: VoiceDictationSource) -> VoiceDictationInteraction {
+    pub(super) fn refreshed_from(source: VoiceDictationSource) -> VoiceDictationInteraction {
         VoiceDictationInteraction::OnBuses(VoiceDictationBusRequest::Refresh(source))
     }
 
@@ -266,141 +262,55 @@ impl VoiceDictationGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct VoiceDictationGroupNode<'model> {
-    pub voice_dictation: &'model VoiceDictationGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> PanelNode<'model> for &'model VoiceDictationGroup {
+    type Message = VoiceDictationMessage;
+    type Interaction = VoiceDictationInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::VoiceDictation.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::ChatTeardropText(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let voice = *self;
+        let readiness = match voice.dictation.get() {
+            Some(_) => ServiceReadiness::Serving,
+            None => ServiceReadiness::NotYetServing,
+        };
+        vec![
+            ErasedIndicator(DictationPhaseSwitch { voice }).into(),
+            ErasedIndicator(InterfaceMismatch { voice }).into(),
+            ErasedIndicator(PipelineStageNow { voice }).into(),
+            ErasedIndicator(UnitSwitchNode {
+                switch: &voice.runtime,
+                readiness,
+                glyph: voice
+                    .loaded_engine()
+                    .map_or_else(idle_runtime_glyph, speech_runtime_glyph),
+                pressed: VoiceDictationInteraction::RuntimePressed,
+                describe: move || voice.runtime_hover_card(),
+            })
+            .into(),
+            ErasedIndicator(SpeechModel { voice }).into(),
+            ErasedIndicator(RuntimeConfiguration { voice }).into(),
+            ErasedIndicator(InferenceHardware { voice }).into(),
+            ErasedIndicator(OutputProblems { voice }).into(),
+        ]
+    }
 }
 
-impl<'model> VoiceDictationGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> IndicatorGroup<'model> for &'model VoiceDictationGroup {
+    type Headline = ErasedIndicator<DictationPhaseSwitch<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::VoiceDictation)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::VoiceDictation.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::VoiceDictation,
-            self.voice_dictation.dictation_headline(),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for VoiceDictationGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let voice_dictation = self.voice_dictation;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        voice_dictation
-            .dictation_rows()
-            .into_iter()
-            .map(|indicator| Box::new(DictationPhaseRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                voice_dictation
-                    .interface_mismatch_indicator_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(InterfaceMismatchRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                voice_dictation
-                    .pipeline_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(PipelineStageRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                voice_dictation
-                    .runtime_switch_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(RuntimeSwitchRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                voice_dictation
-                    .speech_model_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(SpeechModelRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                voice_dictation
-                    .runtime_configuration_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(RuntimeConfigurationRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                voice_dictation
-                    .inference_hardware_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(InferenceHardwareRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                voice_dictation
-                    .output_problems_rows()
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(OutputProblemsRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<DictationPhaseSwitch<'model>> {
+        ErasedIndicator(DictationPhaseSwitch { voice: self })
     }
 }

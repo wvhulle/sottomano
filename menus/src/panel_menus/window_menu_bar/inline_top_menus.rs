@@ -17,7 +17,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{WindowMenuBar, WindowMenuBarInteraction, menu_bar_switch::WindowMenuBarLayout};
 use crate::{
-    group_indicators::{indicator_group_content::GroupEvent, panel_node::NodeKey},
+    group_indicators::{group_events::GroupEvent, panel_node::NodeKey},
     group_menus::menu_node_entries::menu_node_entries,
 };
 

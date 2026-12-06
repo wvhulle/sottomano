@@ -40,7 +40,7 @@ impl ShowcasedGroup {
                     HardwareMenuInteraction::Compute(interaction),
                 )),
             ) => {
-                let _ = group.interact(interaction, config);
+                let _ = group.interact(interaction);
             }
             (
                 ShowcasedGroup::MemoryBoard(group),
@@ -48,7 +48,7 @@ impl ShowcasedGroup {
                     HardwareMenuInteraction::MemoryBoard(interaction),
                 )),
             ) => {
-                let _ = group.interact(interaction, config);
+                let _ = group.interact(interaction);
             }
             (
                 ShowcasedGroup::Weather(group),

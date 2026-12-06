@@ -2,20 +2,26 @@ use std::borrow::Cow;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 
 use self::{
-    failed_units_indicator::{
-        FailedUnitsScope, failed_units_alert, failed_units_panel_visibility, failed_units_rows,
-    },
-    slow_jobs_indicator::slow_jobs_rows,
+    boot_timeline::{BootDuration, StartupUnitsNode},
+    failed_units::{FailedUnitsNode, failed_units_alert},
+    last_shutdown::LastShutdownNode,
+    slow_jobs::SlowJobsNode,
+};
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
 };
 
-mod boot_timeline_indicator;
-mod failed_units_indicator;
-mod last_shutdown_indicator;
-mod slow_jobs_indicator;
+mod boot_timeline;
+mod failed_units;
+mod last_shutdown;
+mod slow_jobs;
 
 use sottomano_surfaces::{
     background_runtime::{
@@ -44,14 +50,9 @@ use sottomano_toml_config::{
     Config, panel_menus::services_menu::systemd_manager::SystemdManagerConfig,
 };
 
-use crate::group_indicators::{
-    group_indicator::{GroupIndicator, PanelVisibility},
-    indicator_group_content::IndicatorGroupContent,
-    panel_node::NodeAlerts,
-    subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::{panel_node::NodeAlerts, subscribed_snapshot::SubscribedSnapshot};
 
-fn unit_scope_icon(scope: SystemdUnitScope) -> Phosphor {
+pub(super) fn unit_scope_icon(scope: SystemdUnitScope) -> Phosphor {
     match scope {
         SystemdUnitScope::UserSession => Phosphor::User(Weight::Regular),
         SystemdUnitScope::SystemWide => Phosphor::HardDrives(Weight::Regular),
@@ -176,36 +177,6 @@ impl SystemdManagerGroup {
             SystemdManagerInteraction::CopyToClipboard(text) => copy_to_clipboard(text),
         }
     }
-
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> IndicatorGroupContent<'view> {
-        let indicator_rows = move || {
-            [
-                self.boot_timeline_rows(config.calendar.locale),
-                slow_jobs_rows(&self.slow_system_jobs, config, clock),
-                slow_jobs_rows(&self.slow_user_jobs, config, clock),
-                failed_units_rows(&self.failed_system, FailedUnitsScope::System, config, clock),
-                failed_units_rows(&self.failed_user, FailedUnitsScope::User, config, clock),
-                self.last_shutdown_rows(config),
-            ]
-            .into_iter()
-            .flatten()
-            .collect()
-        };
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::SystemdManager,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::SystemdManager.title(),
-                Phosphor::Speedometer(Weight::Regular).into(),
-            )
-            .with_status_look(self.state()),
-            indicator_rows,
-        )
-    }
 }
 
 impl SystemdManagerGroup {
@@ -214,7 +185,7 @@ impl SystemdManagerGroup {
         let failed_alerts = [&self.failed_system, &self.failed_user]
             .into_iter()
             .filter_map(SubscribedSnapshot::get)
-            .filter(|failed| failed_units_panel_visibility(failed) == PanelVisibility::Shown)
+            .filter(|failed| !failed.units.is_empty())
             .map(|failed| failed_units_alert(failed, config, clock));
         failed_alerts
             .map(|alert| {
@@ -235,5 +206,63 @@ impl SystemdManagerGroup {
             },
             Some(_) => StatusLook::default(),
         }
+    }
+}
+
+impl<'model> PanelNode<'model> for &'model SystemdManagerGroup {
+    type Message = SystemdManagerMessage;
+    type Interaction = SystemdManagerInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::SystemdManager.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Speedometer(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let systemd_manager = *self;
+        vec![
+            ErasedIndicator(BootDuration { systemd_manager }).into(),
+            ErasedIndicator(StartupUnitsNode { systemd_manager }).into(),
+            ErasedIndicator(SlowJobsNode {
+                snapshot: &systemd_manager.slow_system_jobs,
+                scope: SystemdUnitScope::SystemWide,
+            })
+            .into(),
+            ErasedIndicator(SlowJobsNode {
+                snapshot: &systemd_manager.slow_user_jobs,
+                scope: SystemdUnitScope::UserSession,
+            })
+            .into(),
+            ErasedIndicator(FailedUnitsNode {
+                snapshot: &systemd_manager.failed_system,
+                scope: SystemdUnitScope::SystemWide,
+            })
+            .into(),
+            ErasedIndicator(FailedUnitsNode {
+                snapshot: &systemd_manager.failed_user,
+                scope: SystemdUnitScope::UserSession,
+            })
+            .into(),
+            ErasedIndicator(LastShutdownNode { systemd_manager }).into(),
+        ]
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model SystemdManagerGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::SystemdManager)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::SystemdManager.title()),
+            status: self.state(),
+        })
     }
 }

@@ -26,7 +26,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{AppLauncherMenu, AppLauncherMessage, AppLauncherSubmenu, InspectedApp};
-use crate::group_indicators::{indicator_group_content::GroupEvent, panel_node::NodeKey};
+use crate::group_indicators::{group_events::GroupEvent, panel_node::NodeKey};
 
 const fn category_glyph(category: AppCategory) -> Phosphor {
     match category {

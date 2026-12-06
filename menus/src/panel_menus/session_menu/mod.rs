@@ -3,17 +3,15 @@ pub mod login_session_group;
 pub mod menu_routing;
 pub mod tray_group;
 
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, icon_catalog::drawable_icon_catalog::IconCatalog,
-};
+use sottomano_surfaces::icon_catalog::drawable_icon_catalog::IconCatalog;
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::WindowOwner;
-use sottomano_toml_config::Config;
 
 use self::{
-    idle_pause_groups::IdlePauseGroups, login_session_group::LoginSessionGroup,
-    tray_group::TrayGroup,
+    idle_pause_groups::IdlePauseGroups,
+    login_session_group::LoginSessionGroup,
+    tray_group::{TrayGroup, TrayPanel},
 };
-use crate::group_indicators::indicator_group_content::IndicatorGroupContent;
+use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode};
 
 #[derive(Default)]
 pub struct SessionMenu {
@@ -24,18 +22,20 @@ pub struct SessionMenu {
 
 impl SessionMenu {
     #[must_use]
-    pub fn group_contents<'view>(
-        &'view self,
-        config: &'view Config,
-        icon_catalog: &'view IconCatalog,
-        window_matches: impl Fn(&WindowOwner) -> bool + Copy + 'view,
-        clock: Clock,
-    ) -> Vec<IndicatorGroupContent<'view>> {
+    pub fn group_nodes<'model>(
+        &'model self,
+        icon_catalog: &'model IconCatalog,
+        window_matches: impl Fn(&WindowOwner) -> bool + Copy + 'model,
+    ) -> Vec<ErasedNode<'model>> {
         vec![
-            self.idle_pause_groups.idle_chain_group(config, clock),
-            self.login_session_group.group_content(),
-            self.tray_group
-                .group_content(config, icon_catalog, window_matches),
+            ErasedGroup(&self.idle_pause_groups).into(),
+            ErasedGroup(&self.login_session_group).into(),
+            ErasedGroup(TrayPanel {
+                tray: &self.tray_group,
+                icon_catalog,
+                window_matches,
+            })
+            .into(),
         ]
     }
 }

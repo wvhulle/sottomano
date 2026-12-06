@@ -19,10 +19,10 @@ use iced_controller_diagram::ControllerArtwork;
 use iced_exwlshell::SurfaceRegionsCollector;
 use iced_test::program::{Preset, Program};
 use sottomano_menus::{
-    group_indicators::panel_node::NodeKey,
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, GroupMenuState},
+    group_indicators::panel_node::ErasedNode,
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, NodeStates},
     panel_menus::{
-        agenda_menu::notification_group::alert_sound_row::AlertSound,
+        agenda_menu::notification_group::alert_sound::AlertSound,
         settings_menu::appearance_presets::ShellAppearance,
     },
 };
@@ -30,6 +30,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
+    indicator_group_identity::IndicatorGroupIdentity,
     notification_toasts::{
         NotificationLayer,
         toast_messages::{NotificationMessage, ToastPreferenceMessage},
@@ -137,7 +138,7 @@ pub struct ShowcaseState {
     controller_artwork: ControllerArtwork,
     theme: Theme,
     group: ShowcasedGroup,
-    group_menus: GroupMenuState,
+    group_menus: NodeStates,
     hover_card: HoverCardHost,
     notifications: NotificationLayer<ShowcaseInteraction>,
     clock: Clock,
@@ -177,7 +178,7 @@ impl ShowcaseState {
                 )))
             }),
         ));
-        let mut group_menus = GroupMenuState::default();
+        let mut group_menus = NodeStates::default();
         if let GroupShown::InMenuPresented { presentation, .. } = &scene.shown {
             let _unsaved_presentation =
                 group_menus.update(GroupMenuMessage::PresentationLoaded(*presentation));
@@ -188,17 +189,20 @@ impl ShowcaseState {
             });
         }
         if scene.shown == GroupShown::OnPanel {
-            let shown_groups: Vec<NodeKey> = group
-                .group_nodes(config, &group_menus, clock)
+            let shown_groups: Vec<IndicatorGroupIdentity> = group
+                .group_nodes(config, clock)
                 .iter()
-                .map(|group_node| group_node.key())
+                .filter_map(|group_node| match group_node {
+                    ErasedNode::Group(group) => Some(group.identity()),
+                    ErasedNode::Indicator(_) | ErasedNode::Section(_) | ErasedNode::Source(_) => {
+                        None
+                    }
+                })
                 .collect();
-            shown_groups.into_iter().for_each(|group_key| {
-                if let NodeKey::Group(group_identity) = group_key {
-                    let _unsaved_pin = group_menus.update(GroupMenuMessage::TogglePin {
-                        entry: GroupMenuPin::Group(group_identity),
-                    });
-                }
+            shown_groups.into_iter().for_each(|group_identity| {
+                let _unsaved_pin = group_menus.update(GroupMenuMessage::TogglePin {
+                    entry: GroupMenuPin::Group(group_identity),
+                });
             });
         }
         let state = ShowcaseState {
@@ -228,7 +232,7 @@ impl ShowcaseState {
     fn route_message(&mut self, message: ShowcaseMessage) -> Task<ShowcaseMessage> {
         match message {
             ShowcaseMessage::Interaction(interaction) => self.interact(interaction),
-            ShowcaseMessage::GroupMenuState(message) => self.update_group_menus(message),
+            ShowcaseMessage::NodeStates(message) => self.update_group_menus(message),
             ShowcaseMessage::HoverCardHideElapsed(kind) => {
                 self.leave_popup_after_grace(kind);
                 Task::none()

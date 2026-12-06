@@ -46,7 +46,7 @@ use self::{
     top_menu_glyphs::top_menu_glyph,
 };
 use crate::{
-    group_indicators::{indicator_group_content::GroupEvent, panel_node::NodeKey},
+    group_indicators::{group_events::GroupEvent, panel_node::NodeKey},
     group_menus::{
         group_menu_state::MenuTopicPresence,
         menu_node_entries::{

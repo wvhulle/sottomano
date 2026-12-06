@@ -7,7 +7,7 @@ use corredo::transitions::ExpansionState;
 use iced::Task;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuState,
+    group_menus::group_menu_state::NodeStates,
     panel_menus::{
         PanelMenus,
         app_launcher_menu::AppLauncherMenu,
@@ -28,7 +28,7 @@ use crate::shell_message::Message;
 
 pub struct PanelContents {
     pub panel_menus: PanelMenus,
-    pub group_menus: GroupMenuState,
+    pub group_menus: NodeStates,
     pub window_menu_bar: WindowMenuBar,
     pub output_windows: OutputWindows,
     pub app_launcher_menu: AppLauncherMenu,
@@ -43,7 +43,7 @@ impl PanelContents {
     ) -> Self {
         Self {
             panel_menus: PanelMenus::new(config, secrets, compositor_rules, clock),
-            group_menus: GroupMenuState::default(),
+            group_menus: NodeStates::default(),
             window_menu_bar: WindowMenuBar::default(),
             output_windows: OutputWindows::default(),
             app_launcher_menu: AppLauncherMenu::default(),
@@ -52,7 +52,7 @@ impl PanelContents {
 
     pub fn load(&self, clock: Clock) -> Task<Message> {
         Task::batch([
-            GroupMenuState::load().map(Message::GroupMenuState),
+            NodeStates::load().map(Message::NodeStates),
             AppLauncherMenu::load().map(Message::AppLauncher),
             OutputWindows::load().map(Message::WindowPreference),
             WindowMenuBar::load().map(Message::WindowMenuBar),

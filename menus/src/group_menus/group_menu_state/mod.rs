@@ -20,8 +20,8 @@ use sottomano_system_readings::sqlite_state_store::StoreError;
 
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorPinning},
-        indicator_group_content::{GroupExpansions, IndicatorGroupExpansionMessage},
+        group_events::{GroupExpansions, IndicatorGroupExpansionMessage},
+        indicator_controls::IndicatorPinning,
         panel_node::NodeKey,
     },
     group_menus::{
@@ -126,7 +126,7 @@ struct RecentlyOpenMenu {
     last_open_at: Instant,
 }
 
-pub struct GroupMenuState {
+pub struct NodeStates {
     pub layer: LayerAppearanceControls,
     pub expansions: GroupExpansions,
     pub presentation: NestedMenuPresentation,
@@ -138,7 +138,7 @@ pub struct GroupMenuState {
     hovered: HoveredNode,
 }
 
-impl Default for GroupMenuState {
+impl Default for NodeStates {
     fn default() -> Self {
         Self {
             layer: LayerAppearanceControls::new(ShellLayer::Menus),
@@ -154,7 +154,7 @@ impl Default for GroupMenuState {
     }
 }
 
-impl GroupMenuState {
+impl NodeStates {
     pub fn load() -> Task<GroupMenuMessage> {
         Task::batch([
             LayerAppearanceControls::load(ShellLayer::Menus).map(GroupMenuMessage::Appearance),
@@ -182,25 +182,24 @@ impl GroupMenuState {
         }))
     }
 
-    pub(crate) fn indicator_pin(
+    pub(crate) fn row_pin(
         &self,
         menu: GroupMenuTopic,
-        group: &IndicatorGroupIdentity,
-        indicator: &GroupIndicator<'_>,
+        indicator: IndicatorKey,
+        pinning: IndicatorPinning,
     ) -> IndicatorPin {
-        let Some(entry) = indicator.menu_pin(group) else {
-            return IndicatorPin::Unpinnable;
-        };
-        if let IndicatorPinning::ForcedByConfig { setting_path } = indicator.pinning {
-            return IndicatorPin::Pinned(PanelPin {
+        let entry = GroupMenuPin::Item(indicator);
+        match pinning {
+            IndicatorPinning::Unpinnable => IndicatorPin::Unpinnable,
+            IndicatorPinning::ForcedByConfig { setting_path } => IndicatorPin::Pinned(PanelPin {
                 menu,
                 entry,
                 duration: PanelPinDuration::ForcedByConfig { setting_path },
-            });
-        }
-        match self.panel_pin(menu, entry.clone()) {
-            PanelPinOrigin::Pinned(pin) => IndicatorPin::Pinned(*pin),
-            PanelPinOrigin::Unpinned => IndicatorPin::Unpinned(entry),
+            }),
+            IndicatorPinning::Pinnable => match self.panel_pin(menu, entry.clone()) {
+                PanelPinOrigin::Pinned(pin) => IndicatorPin::Pinned(*pin),
+                PanelPinOrigin::Unpinned => IndicatorPin::Unpinned(entry),
+            },
         }
     }
 

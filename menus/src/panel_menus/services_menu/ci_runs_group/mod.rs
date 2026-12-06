@@ -1,21 +1,30 @@
-use chrono::Locale;
+use sottomano_surfaces::shell_theme::status_look::StatusLook;
+use sottomano_toml_config::Config;
+
+use crate::{
+    group_indicators::{
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::NodeIcon,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    },
+    panel_menus::services_menu::ci_runs_group::ci_task::CiTaskIndicator,
+};
 
 mod ci_runner_watches;
-mod ci_task_indicator;
+mod ci_task;
 pub mod discovered_systemd_services;
-mod runner_failure_indicator;
+mod runner_failure;
 
 use std::borrow::Cow;
 
 pub use ci_runner_watches::{CiRunnerSnapshot, CiRunnerWatches};
-pub use ci_task_indicator::CiRunnerKind;
-use ci_task_indicator::WatchedCiRunner;
+pub use ci_task::CiRunnerKind;
+use ci_task::WatchedCiRunner;
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::Section,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_commands::{
     ci_runner_tasks::libpod_container_stop::stop_task_containers,
@@ -30,14 +39,9 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
 
-use self::runner_failure_indicator::CiRunnerFailureIndicator;
-use crate::{
-    group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-    },
-    panel_menus::services_menu::ci_runs_group::discovered_systemd_services::{
-        DiscoveredSystemdServices, ScopedServiceCommands,
-    },
+use self::runner_failure::CiRunnerFailureIndicator;
+use crate::panel_menus::services_menu::ci_runs_group::discovered_systemd_services::{
+    DiscoveredSystemdServices, ScopedServiceCommands,
 };
 
 const CANCEL_RUN_HINT: &str = "Cancel run";
@@ -92,27 +96,6 @@ fn cancel_run_task(run_label: String, stop_control: TaskStopControl) -> Task<CiR
             },
         ),
     }
-}
-
-fn runner_hover_card<S: CiRunnerSnapshot>(
-    watches: &CiRunnerWatches<S>,
-    runner_label: &str,
-    describe: impl FnOnce(WatchedCiRunner<'_>) -> Option<Vec<Section>>,
-) -> Vec<Section> {
-    let Some(snapshot) = watches.runners.get(runner_label) else {
-        return Vec::new();
-    };
-    let Some(held_snapshot) = snapshot.get() else {
-        return Vec::new();
-    };
-    let Some(body) = describe(WatchedCiRunner {
-        kind: S::KIND,
-        runner_label,
-        runner: held_snapshot.runner(),
-    }) else {
-        return Vec::new();
-    };
-    snapshot.hover_card_with(body)
 }
 
 fn delivered_watched_runners<S: CiRunnerSnapshot>(
@@ -181,62 +164,60 @@ impl CiRunsGroup {
             .chain(delivered_watched_runners(&self.forgejo_watches))
             .collect()
     }
-
-    fn runner_hover_card(
-        &self,
-        reference: &CiRunnerReference,
-        describe: impl FnOnce(WatchedCiRunner<'_>) -> Option<Vec<Section>>,
-    ) -> Vec<Section> {
-        match reference.kind {
-            CiRunnerKind::Woodpecker => {
-                runner_hover_card(&self.woodpecker_watches, &reference.runner_label, describe)
-            }
-            CiRunnerKind::Forgejo => {
-                runner_hover_card(&self.forgejo_watches, &reference.runner_label, describe)
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn group_content(&self, clock: Clock, locale: Locale) -> IndicatorGroupContent<'_> {
-        let watched_runners = self.watched_runners();
-        let total_runs = watched_runners
-            .iter()
-            .map(|watched| watched.runner.tasks.len())
-            .sum();
-        let rows = move || {
-            self.watched_runners()
-                .into_iter()
-                .flat_map(|watched| {
-                    let reference = CiRunnerReference::from(&watched);
-                    let kind = watched.kind;
-                    let tasks = watched.runner.tasks.iter();
-                    let failure_row = CiRunnerFailureIndicator::failing_runner(watched).map(
-                        |failure_indicator| {
-                            self.runner_failure_row(failure_indicator, reference.clone())
-                        },
-                    );
-                    failure_row.into_iter().chain(tasks.map(move |task| {
-                        self.ci_task_row(kind, task, reference.clone(), clock, locale)
-                    }))
-                })
-                .collect()
-        };
-        IndicatorGroupContent::expandable_instance(
-            IndicatorGroupIdentity::sole(IndicatorGroupFamily::CiRuns),
-            IndicatorGroupTitle::Named(ci_runs_title(total_runs).into()),
-            GroupIndicator::glyph_only(
-                IndicatorGroupTitle::Named(ci_runs_title(total_runs).into()).to_string(),
-                Phosphor::FlowArrow(Weight::Regular).into(),
-            ),
-            rows,
-        )
-    }
 }
 
 fn ci_runs_title(total_runs: usize) -> String {
     match total_runs {
         1 => "1 CI run".to_owned(),
         _ => format!("{total_runs} CI runs"),
+    }
+}
+
+impl<'model> PanelNode<'model> for &'model CiRunsGroup {
+    type Message = CiRunsMessage;
+    type Interaction = CiRunsInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        let total_runs = self
+            .watched_runners()
+            .iter()
+            .map(|watched| watched.runner.tasks.len())
+            .sum();
+        NodeName::Named(ci_runs_title(total_runs).into())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::FlowArrow(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        self.watched_runners()
+            .into_iter()
+            .flat_map(|watched| {
+                let kind = watched.kind;
+                let tasks = watched.runner.tasks.iter();
+                let failure = CiRunnerFailureIndicator::failing_runner(watched)
+                    .map(|failure_indicator| ErasedIndicator(failure_indicator).into());
+                failure.into_iter().chain(
+                    tasks.map(move |task| ErasedIndicator(CiTaskIndicator { kind, task }).into()),
+                )
+            })
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model CiRunsGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::CiRuns)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: self.name(),
+            status: StatusLook::default(),
+        })
     }
 }

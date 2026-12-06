@@ -1,8 +1,21 @@
-use crate::panel_menus::services_menu::copilot_usage_group::metered_quota_indicator::copilot_metered_indicator;
-mod cli_spend_indicator;
-mod free_quota_indicator;
-mod metered_quota_indicator;
-mod most_used_model_indicator;
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
+
+use self::{
+    cli_spend::CopilotCliSpend, free_quota::CopilotFreeQuota, metered_quota::CopilotMeteredQuota,
+};
+use crate::{
+    group_indicators::{
+        indicator_drawing::NodeIcon,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    },
+    panel_menus::services_menu::most_used_model::{MostUsedModel, MostUsedSpend},
+};
+
+mod cli_spend;
+mod free_quota;
+mod metered_quota;
+mod most_used_model;
 
 use std::path::PathBuf;
 
@@ -12,10 +25,7 @@ use sottomano_surfaces::{
         background_work::{first_delivery, snapshot_subscription},
         clock::Clock,
     },
-    glyph_icons::{
-        phosphor::{Phosphor, Weight},
-        simple_icons::SimpleIcon,
-    },
+    glyph_icons::simple_icons::SimpleIcon,
     indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
@@ -28,10 +38,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-    subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopilotAccountSource {
@@ -143,38 +150,64 @@ impl CopilotUsageGroup {
             CopilotUsageInteraction::OnBuses(_) => Task::none(),
         }
     }
-
-    #[must_use]
-    pub fn group_content(&self, clock: Clock) -> IndicatorGroupContent<'_> {
-        let headline_indicator = self.metered_headline(clock);
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::CopilotUsage,
-            headline_indicator,
-            move || {
-                [
-                    self.metered_quota_rows(clock),
-                    self.free_quota_rows(),
-                    self.cli_spend_rows(clock),
-                    self.most_used_model_rows(),
-                ]
-                .into_iter()
-                .flatten()
-                .collect()
-            },
-        )
-    }
-
-    fn metered_headline(&self, clock: Clock) -> GroupIndicator<'_> {
-        self.wired_metered_indicator(self.metered.indicator(
-            |held_snapshot| copilot_metered_indicator(held_snapshot, clock),
-            Phosphor::Gauge(Weight::Regular).into(),
-        ))
-        .with_headline_glyph(SimpleIcon::GitHubCopilot.into())
-    }
 }
 
 fn cli_budget(config: &Config) -> SpendBudget {
     SpendBudget {
         monthly_limit_usd: config.panel_menus.services.copilot_usage.monthly_budget_usd,
+    }
+}
+
+impl<'model> PanelNode<'model> for &'model CopilotUsageGroup {
+    type Message = CopilotUsageMessage;
+    type Interaction = CopilotUsageInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::CopilotUsage.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(SimpleIcon::GitHubCopilot.into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let group = *self;
+        let refresh = IndicatorGroupInteraction::from(CopilotUsageInteraction::RefreshCli);
+        [
+            ErasedIndicator(CopilotMeteredQuota { group }).into(),
+            ErasedIndicator(CopilotFreeQuota { group }).into(),
+            ErasedIndicator(CopilotCliSpend { group }).into(),
+        ]
+        .into_iter()
+        .chain(group.model_ranking().into_iter().flat_map(|ranking| {
+            [
+                ErasedIndicator(MostUsedModel {
+                    ranking,
+                    source: &group.cli,
+                    refresh: refresh.clone(),
+                })
+                .into(),
+                ErasedIndicator(MostUsedSpend {
+                    ranking,
+                    source: &group.cli,
+                    refresh: refresh.clone(),
+                })
+                .into(),
+            ]
+        }))
+        .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model CopilotUsageGroup {
+    type Headline = ErasedIndicator<CopilotMeteredQuota<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::CopilotUsage)
+    }
+
+    fn headline(&self) -> ErasedIndicator<CopilotMeteredQuota<'model>> {
+        ErasedIndicator(CopilotMeteredQuota { group: self })
     }
 }

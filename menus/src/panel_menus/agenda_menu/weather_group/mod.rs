@@ -1,30 +1,27 @@
-mod weather_row;
-use iced::{Element, Subscription, Task};
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+use std::marker::PhantomData;
+
+use iced::{Subscription, Task};
+use sottomano_surfaces::indicator_group_identity::{
+    IndicatorGroupFamily, IndicatorGroupIdentity, NodeName,
 };
-use sottomano_system_readings::SnapshotSource;
 use sottomano_toml_config::Config;
 
-use self::weather_row::WeatherRow;
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-            source_node::SourceNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
-    panel_menus::agenda_menu::weather_group::temperature_indicator::temperature_indicator,
+use self::{
+    pollen::{AllergenLevel, POLLEN_FALLBACK_GLYPH},
+    rain::rain_outlook::RainOutlook,
+    temperature::OutsideTemperature,
+    wind::WindForce,
+};
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode, Refresh},
+    source_placeholder::SourcePlaceholder,
 };
 
-mod pollen_indicator;
-mod rain_indicator;
-mod temperature_indicator;
-mod wind_indicator;
+mod pollen;
+mod rain;
+mod temperature;
+mod wind;
 
 use sottomano_surfaces::{
     background_runtime::{
@@ -46,10 +43,7 @@ use sottomano_system_readings::{
     },
 };
 
-use crate::{
-    group_indicators::{group_indicator::GroupIndicator, subscribed_snapshot::SubscribedSnapshot},
-    panel_menus::menu_routing::PanelMenusMessage,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 const WEATHER_GLYPH: Phosphor = Phosphor::CloudSun(Weight::Regular);
 
@@ -166,158 +160,91 @@ impl WeatherGroup {
                 .map(WeatherMessage::Pollen),
         }
     }
+}
 
-    fn temperature_headline(&self) -> GroupIndicator<'_> {
-        self.wired_temperature_indicator(self.temperature.indicator(
-            |held_snapshot| temperature_indicator(held_snapshot),
-            WEATHER_GLYPH.into(),
-        ))
-        .with_headline_glyph(Phosphor::Umbrella(Weight::Regular).into())
+pub(super) fn refresh_online(source: WeatherSource) -> WeatherInteraction {
+    WeatherInteraction::OnBuses(WeatherBusRequest::Refresh(source))
+}
+
+impl<'model> PanelNode<'model> for &'model WeatherGroup {
+    type Message = WeatherMessage;
+    type Interaction = WeatherInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Weather.title())
     }
 
-    fn weather_rows<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> Vec<GroupIndicator<'view>> {
-        if self.location.get().is_none() {
-            return self
-                .location
-                .indicator_rows(|_| Vec::new(), WEATHER_GLYPH.into());
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Umbrella(Weight::Regular).into())
+    }
+
+    fn source(&self, _config: &Config) -> Subscription<WeatherMessage> {
+        let Some(here) = self.location.get() else {
+            return Subscription::none();
+        };
+        let position = here.position_on(ForecastGrid::OpenMeteo);
+        Subscription::batch([
+            own_bus_snapshot_subscription::<Wind, _>(position, |buses, inputs| OnBus {
+                buses,
+                inputs,
+            })
+            .map(WeatherMessage::Wind),
+            own_bus_snapshot_subscription::<Pollen, _>(position, |buses, inputs| OnBus {
+                buses,
+                inputs,
+            })
+            .map(WeatherMessage::Pollen),
+        ])
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let weather = *self;
+        if weather.location.get().is_none() {
+            return vec![
+                ErasedIndicator(SourcePlaceholder {
+                    snapshot: &weather.location,
+                    glyph: WEATHER_GLYPH.into(),
+                    refresh: Refresh::Unrefreshable,
+                    source: PhantomData,
+                })
+                .into(),
+            ];
         }
         [
-            self.temperature_indicator_rows(),
-            self.rain_rows(config, clock),
-            self.wind_rows(),
-            self.pollen_rows(),
+            ErasedIndicator(OutsideTemperature { weather }).into(),
+            ErasedIndicator(RainOutlook { weather }).into(),
+            ErasedIndicator(WindForce { weather }).into(),
         ]
         .into_iter()
-        .flatten()
+        .chain(weather.pollen.get().into_iter().flat_map(|pollen| {
+            pollen.airborne().map(|concentration| {
+                ErasedIndicator(AllergenLevel {
+                    weather,
+                    concentration,
+                })
+                .into()
+            })
+        }))
+        .chain([ErasedIndicator(SourcePlaceholder {
+            snapshot: &weather.pollen,
+            glyph: POLLEN_FALLBACK_GLYPH,
+            refresh: Refresh::Interaction(refresh_online(WeatherSource::Pollen).into()),
+            source: PhantomData,
+        })
+        .into()])
         .collect()
     }
 }
 
-fn refresh_online(source: WeatherSource) -> WeatherInteraction {
-    WeatherInteraction::OnBuses(WeatherBusRequest::Refresh(source))
-}
+impl<'model> IndicatorGroup<'model> for &'model WeatherGroup {
+    type Headline = ErasedIndicator<OutsideTemperature<'model>>;
 
-#[derive(Clone, Copy)]
-pub struct WeatherGroupNode<'model> {
-    pub weather: &'model WeatherGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
-
-impl<'model> WeatherGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Weather.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::Weather,
-            self.weather.temperature_headline(),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for WeatherGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let weather = self.weather;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        weather
-            .weather_rows(self.config, clock)
-            .into_iter()
-            .map(|indicator| Box::new(WeatherRow { group, indicator }) as BoxedNode<'model>)
-            .chain([
-                Box::new(SourceNode {
-                    key: NodeKey::Source {
-                        owner: Box::new(self.key()),
-                        source: Wind::NAME,
-                    },
-                    liveness: Liveness::Pinned,
-                    subscribe: move || {
-                        let Some(here) = group.weather.location.get() else {
-                            return Subscription::none();
-                        };
-                        own_bus_snapshot_subscription::<Wind, _>(
-                            here.position_on(ForecastGrid::OpenMeteo),
-                            |buses, inputs| OnBus { buses, inputs },
-                        )
-                        .map(WeatherMessage::Wind)
-                        .map(PanelMenusMessage::from)
-                    },
-                }) as BoxedNode<'model>,
-                Box::new(SourceNode {
-                    key: NodeKey::Source {
-                        owner: Box::new(self.key()),
-                        source: Pollen::NAME,
-                    },
-                    liveness: Liveness::Pinned,
-                    subscribe: move || {
-                        let Some(here) = group.weather.location.get() else {
-                            return Subscription::none();
-                        };
-                        own_bus_snapshot_subscription::<Pollen, _>(
-                            here.position_on(ForecastGrid::OpenMeteo),
-                            |buses, inputs| OnBus { buses, inputs },
-                        )
-                        .map(WeatherMessage::Pollen)
-                        .map(PanelMenusMessage::from)
-                    },
-                }) as BoxedNode<'model>,
-            ])
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<OutsideTemperature<'model>> {
+        ErasedIndicator(OutsideTemperature { weather: self })
     }
 }

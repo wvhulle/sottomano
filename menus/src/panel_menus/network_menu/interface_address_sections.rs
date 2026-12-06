@@ -16,10 +16,7 @@ use sottomano_system_readings::network_connectivity::{
 use sottomano_toml_config::severity::Severity;
 use uom::si::f64::InformationRate;
 
-use crate::{
-    group_indicators::group_indicator::GroupIndicator,
-    panel_menus::network_menu::echo_probe_window_rows::probe_window_section,
-};
+use crate::panel_menus::network_menu::echo_probe_window_rows::probe_window_section;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddressFamily {
@@ -51,23 +48,20 @@ pub struct InterfaceAddressIndicator {
 }
 
 impl InterfaceAddressIndicator {
-    pub fn indicator<'indicator>(self) -> GroupIndicator<'indicator> {
-        let glyph = match self.family {
-            AddressFamily::Ipv4 => Phosphor::NumberCircleFour(Weight::Regular).into(),
-            AddressFamily::Ipv6 => Phosphor::NumberCircleSix(Weight::Regular).into(),
-        };
-        GroupIndicator::glyph_only(self.family.title(), glyph)
-            .with_hover_card(Box::new(|_| Vec::new()))
+    #[must_use]
+    pub fn glyph(&self) -> Phosphor {
+        match self.family {
+            AddressFamily::Ipv4 => Phosphor::NumberCircleFour(Weight::Regular),
+            AddressFamily::Ipv6 => Phosphor::NumberCircleSix(Weight::Regular),
+        }
     }
 }
 
 pub struct InterfaceDnsIndicator;
 
 impl InterfaceDnsIndicator {
-    pub fn indicator<'indicator>() -> GroupIndicator<'indicator> {
-        GroupIndicator::glyph_only("DNS", Phosphor::AddressBook(Weight::Regular).into())
-            .with_hover_card(Box::new(|_| Vec::new()))
-    }
+    pub const NAME: &str = "DNS";
+    pub const GLYPH: Phosphor = Phosphor::AddressBook(Weight::Regular);
 }
 
 pub fn signal_level(quality: i64) -> Severity {

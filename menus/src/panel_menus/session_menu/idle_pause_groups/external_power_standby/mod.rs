@@ -9,11 +9,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::login_session_presence::kernel_sleep_obstacles::ExternalPower;
 
-use super::{IdlePauseGroups, IdlePauseInteraction, IdlePauseMessage, StandbyArming};
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
-};
+use super::{IdlePauseGroups, IdlePauseMessage, StandbyArming};
+use crate::group_indicators::toggle_control::{IconToggle, SwitchPosition, SwitchPresses};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExternalPowerStandby {
@@ -69,18 +66,15 @@ impl IdlePauseGroups {
         Task::batch([persist, self.rearm()])
     }
 
-    pub(super) fn external_power_standby_row<'view>(&self) -> GroupIndicator<'view> {
-        GroupIndicator::toggle(
-            IconToggle::new(
-                "Standby on mains",
-                Phosphor::Plug(Weight::Regular),
-                self.external_power_standby,
-                SwitchPresses {
-                    turning_on: "let idle standby run on external power",
-                    turning_off: "skip idle standby while on external power",
-                },
-            ),
-            IdlePauseInteraction::ToggleExternalPowerStandby,
+    pub(super) fn external_power_standby_toggle(&self) -> IconToggle {
+        IconToggle::new(
+            "Standby on mains",
+            Phosphor::Plug(Weight::Regular),
+            self.external_power_standby,
+            SwitchPresses {
+                turning_on: "let idle standby run on external power",
+                turning_off: "skip idle standby while on external power",
+            },
         )
     }
 }

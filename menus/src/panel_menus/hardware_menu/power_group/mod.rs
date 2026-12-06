@@ -1,41 +1,33 @@
-use iced::Element;
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
-};
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
 
 use self::{
-    battery_charge_row::BatteryChargeRow, battery_time_indicator::battery_time_row::BatteryTimeRow,
-    power_draw_row::PowerDrawRow, power_profile_row::PowerProfileRow,
+    battery_charge::BatteryCharge, battery_time::battery_time_left::BatteryTimeLeft,
+    power_flow::PowerFlow, power_profile::PowerProfile,
 };
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{BoxedNode, Liveness, NodeAlerts, NodeKey, NodePlacement, PanelNode},
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{DynIndicator, ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
 };
-mod battery_charge_row;
-mod battery_time_indicator;
+
+mod battery_charge;
+mod battery_time;
 mod charger_connection;
 mod charger_notices;
 mod estimate_columns;
-mod power_draw_row;
-mod power_profile_row;
+mod power_flow;
+mod power_profile;
 mod sample_spacing;
 
-use battery_charge_row::{BATTERY_CHARGE_GLYPH, battery_indicator};
-use battery_time_indicator::BatteryTimeIndicator;
+use battery_time::BatteryTimeIndicator;
 use charger_connection::ChargerConnection;
 use charger_notices::charger_notices;
 use iced::{Subscription, Task};
-use power_profile_row::power_profile_control::{
+use power_profile::power_profile_control::{
     PowerProfileControl, PowerProfileInteraction, PowerProfileMessage,
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{first_delivery, own_bus_snapshot_subscription, snapshot_subscription},
+        background_work::{first_delivery, snapshot_subscription},
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -52,12 +44,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, event_sounds::PowerSounds};
 
-use crate::{
-    group_indicators::{
-        group_indicator::GroupIndicator, group_notices::GroupUpdate,
-        subscribed_snapshot::SubscribedSnapshot,
-    },
-    panel_menus::menu_routing::PanelMenusMessage,
+use crate::group_indicators::{
+    group_notices::GroupUpdate, subscribed_snapshot::SubscribedSnapshot,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,18 +81,6 @@ pub enum PowerMessage {
 pub enum PowerInteraction {
     PowerProfile(PowerProfileInteraction),
     OnBuses(PowerBusRequest),
-}
-
-fn cpu_tuning_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
-    own_bus_snapshot_subscription::<CpuTuning, ()>((), |buses, ()| buses)
-        .map(PowerMessage::CpuTuningFetched)
-        .map(PanelMenusMessage::from)
-}
-
-fn charger_card_sources(_: &Config) -> Subscription<PanelMenusMessage> {
-    snapshot_subscription::<ChargerSupply>(())
-        .map(PowerMessage::ChargerFetched)
-        .map(PanelMenusMessage::from)
 }
 
 impl PowerGroup {
@@ -204,118 +180,55 @@ impl PowerGroup {
                 .map(PowerMessage::PowerProfile),
         ])
     }
-
-    #[must_use]
-    fn headline_indicator<'view>(&'view self, config: &'view Config) -> GroupIndicator<'view> {
-        match &self.battery {
-            SubscribedSnapshot::Available { .. } => self
-                .battery
-                .indicator(battery_indicator, BATTERY_CHARGE_GLYPH.into()),
-            SubscribedSnapshot::Unavailable { .. } => match &self.power_profile.status {
-                SubscribedSnapshot::Available { .. } => self
-                    .power_profile
-                    .control
-                    .indicator(config.calendar.locale)
-                    .with_headline_glyph(Phosphor::Plug(Weight::Regular).into()),
-                SubscribedSnapshot::Unavailable { cause } => {
-                    cause.indicator(Phosphor::Plug(Weight::Regular).into())
-                }
-            },
-        }
-    }
 }
 
-fn battery_refresh() -> PowerInteraction {
+pub(super) fn battery_refresh() -> PowerInteraction {
     PowerInteraction::OnBuses(PowerBusRequest::Refresh(PowerRefreshedSource::Battery))
 }
 
-#[derive(Clone, Copy)]
-pub struct PowerGroupNode<'model> {
-    pub power: &'model PowerGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> PanelNode<'model> for &'model PowerGroup {
+    type Message = PowerMessage;
+    type Interaction = PowerInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Power.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        match self.battery {
+            SubscribedSnapshot::Available { .. } => NodeIcon::Absent,
+            SubscribedSnapshot::Unavailable { .. } => {
+                NodeIcon::Glyph(Phosphor::Plug(Weight::Regular).into())
+            }
+        }
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let power = *self;
+        vec![
+            ErasedIndicator(PowerProfile { power }).into(),
+            ErasedIndicator(BatteryCharge { power }).into(),
+            ErasedIndicator(PowerFlow { power }).into(),
+            ErasedIndicator(BatteryTimeLeft { power }).into(),
+        ]
+    }
 }
 
-impl<'model> PowerGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> IndicatorGroup<'model> for &'model PowerGroup {
+    type Headline = Box<dyn DynIndicator<'model> + 'model>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Power.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::Power,
-            self.power.headline_indicator(self.config),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for PowerGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, _clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let power = self.power;
-        let config = self.config;
-        let locale = config.calendar.locale;
-        power
-            .power_profile_rows(config)
-            .into_iter()
-            .map(|indicator| Box::new(PowerProfileRow { group, indicator }) as BoxedNode<'model>)
-            .chain(power.battery_charge_rows().into_iter().map(|indicator| {
-                Box::new(BatteryChargeRow { group, indicator }) as BoxedNode<'model>
-            }))
-            .chain(
-                power.power_draw_rows(locale).into_iter().map(|indicator| {
-                    Box::new(PowerDrawRow { group, indicator }) as BoxedNode<'model>
-                }),
-            )
-            .chain(
-                power
-                    .battery_time_rows(locale, &config.panel_menus.hardware.power.sounds)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(BatteryTimeRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> Box<dyn DynIndicator<'model> + 'model> {
+        let power = *self;
+        match power.battery {
+            SubscribedSnapshot::Available { .. } => ErasedIndicator(BatteryCharge { power }).into(),
+            SubscribedSnapshot::Unavailable { .. } => {
+                ErasedIndicator(PowerProfile { power }).into()
+            }
+        }
     }
 }

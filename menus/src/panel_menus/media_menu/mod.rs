@@ -1,18 +1,15 @@
-use self::{audio_group::AudioGroupNode, voice_dictation_group::VoiceDictationGroupNode};
-use crate::{
-    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
-};
 pub mod audio_group;
 pub mod media_group;
 pub mod menu_routing;
 pub mod voice_dictation_group;
 
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
-use sottomano_toml_config::Config;
 
 use self::{
     audio_group::AudioGroup, media_group::MediaGroup, voice_dictation_group::VoiceDictationGroup,
 };
+use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode};
 
 #[derive(Default)]
 pub struct MediaMenu {
@@ -21,31 +18,20 @@ pub struct MediaMenu {
     pub voice_dictation_group: VoiceDictationGroup,
 }
 
-impl MediaMenu {}
-
 impl MediaMenu {
+    #[must_use]
     pub fn group_nodes<'model>(
         &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
         desktop_entries: &'model DesktopEntries,
-    ) -> Vec<BoxedNode<'model>> {
-        let fixed_groups: [BoxedNode<'model>; 2] = [
-            Box::new(AudioGroupNode {
-                audio: &self.audio_group,
-                config,
-                node_states,
-            }),
-            Box::new(VoiceDictationGroupNode {
-                voice_dictation: &self.voice_dictation_group,
-                config,
-                node_states,
-            }),
-        ];
+        clock: Clock,
+    ) -> Vec<ErasedNode<'model>> {
         self.media_group
-            .group_nodes(config, node_states, desktop_entries)
+            .group_nodes(desktop_entries, clock)
             .into_iter()
-            .chain(fixed_groups)
+            .chain([
+                ErasedGroup(&self.audio_group).into(),
+                ErasedGroup(&self.voice_dictation_group).into(),
+            ])
             .collect()
     }
 }

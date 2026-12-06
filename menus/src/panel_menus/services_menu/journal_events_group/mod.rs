@@ -1,11 +1,13 @@
 use iced::{Subscription, Task};
 pub use journal_scope_group::JournalScopeGroup;
 
-mod coredump_indicator;
+use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode, Presence};
+
+mod coredump_log;
 mod journal_scope_group;
-mod kernel_error_indicator;
-mod oom_kill_indicator;
-mod service_error_indicator;
+mod kernel_log;
+mod oom_kill_log;
+mod service_errors;
 
 use sottomano_surfaces::background_runtime::{
     background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
@@ -18,25 +20,22 @@ use sottomano_system_readings::{
         journal_service_errors::ServiceErrorEntry,
     },
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::severity::Severity;
 
-use crate::group_indicators::{
-    group_indicator::PanelVisibility, indicator_group_content::IndicatorGroupContent,
-    subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 pub const MESSAGE_CAP: usize = 100;
 
 pub(super) fn shown_while_alerting(
     entry_severities: impl IntoIterator<Item = Severity>,
-) -> PanelVisibility {
+) -> Presence {
     if entry_severities
         .into_iter()
         .any(|entry_severity| entry_severity >= Severity::Warning)
     {
-        PanelVisibility::Shown
+        Presence::Listed
     } else {
-        PanelVisibility::Hidden
+        Presence::Unlisted
     }
 }
 
@@ -208,22 +207,14 @@ impl JournalEventsGroup {
         let JournalEventsInteraction::OpenLog(journal) = interaction;
         journal.open()
     }
+}
 
+impl JournalEventsGroup {
     #[must_use]
-    pub fn system_journal_content<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> IndicatorGroupContent<'view> {
-        self.system_journal.group_content(config, clock.wall)
-    }
-
-    #[must_use]
-    pub fn user_journal_content<'view>(
-        &'view self,
-        config: &'view Config,
-        clock: Clock,
-    ) -> IndicatorGroupContent<'view> {
-        self.user_journal.group_content(config, clock.wall)
+    pub fn group_nodes(&self) -> [ErasedNode<'_>; 2] {
+        [
+            ErasedGroup(&self.system_journal).into(),
+            ErasedGroup(&self.user_journal).into(),
+        ]
     }
 }

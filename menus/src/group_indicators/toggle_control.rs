@@ -7,7 +7,8 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::Section,
+    hover_cards::{MouseGesture, hover_card_body::Section},
+    indicator_group_identity::NodeName,
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
@@ -18,10 +19,16 @@ use sottomano_system_readings::{
         tailscale_status::ExitNodeUse,
     },
 };
+use sottomano_toml_config::Config;
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
+use crate::{
+    group_indicators::{
+        indicator_drawing::NodeIcon,
+        indicator_group_interaction::IndicatorGroupInteraction,
+        panel_node::{Held, Indicator, PanelNode, Press},
+        subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
+    },
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,13 +122,6 @@ impl IconToggle {
             SwitchPosition::Off => self.presses.turning_on,
         }
     }
-
-    #[must_use]
-    pub fn indicator<'indicator>(self) -> GroupIndicator<'indicator> {
-        GroupIndicator::glyph_only(self.name, self.icon.with_weight(Weight::Regular).into())
-            .with_status_look(StatusLook::from(self.switch_position))
-            .with_hover_card(Box::new(|_| Vec::new()))
-    }
 }
 
 pub trait ToggleableSource: SnapshotSource {
@@ -194,5 +194,63 @@ impl<S: ToggleableSource> ToggleControl<S> {
 
     pub fn hover_card(&self) -> Vec<Section> {
         self.sample.hover_card_with(Vec::new())
+    }
+}
+
+pub struct ToggleIndicator<Interaction> {
+    pub toggle: IconToggle,
+    pub interaction: Interaction,
+    pub card: Vec<Section>,
+}
+
+impl<'model, Interaction: Into<IndicatorGroupInteraction> + Clone + 'model> PanelNode<'model>
+    for ToggleIndicator<Interaction>
+{
+    type Message = PanelMenusMessage;
+    type Interaction = Interaction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.toggle.name.clone())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(self.toggle.icon.with_weight(Weight::Regular).into())
+    }
+
+    fn status(&self) -> StatusLook {
+        StatusLook::from(self.toggle.switch_position)
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.card.clone()
+    }
+}
+
+impl<'model, Interaction: Into<IndicatorGroupInteraction> + Clone + 'model> Indicator<'model>
+    for ToggleIndicator<Interaction>
+{
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn pressed(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        gesture: MouseGesture,
+    ) -> Press<'model, Interaction> {
+        match gesture {
+            MouseGesture::LeftClick => Press::Switches {
+                position: self.toggle.switch_position,
+                does: self.toggle.press_does(),
+                interaction: self.interaction.clone(),
+            },
+            MouseGesture::MiddleClick | MouseGesture::RightClick | MouseGesture::Scroll => {
+                Press::Inert
+            }
+        }
     }
 }

@@ -7,7 +7,7 @@ use iced::{
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_menus::{
     group_indicators::{
-        indicator_group_content::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
@@ -53,10 +53,7 @@ impl ShowcaseState {
             &self.group_menus,
             &self.config,
             self.window_assets(),
-            move |clock| {
-                self.group
-                    .group_nodes(&self.config, &self.group_menus, clock)
-            },
+            move |clock| self.group.group_nodes(&self.config, clock),
         )
         .with_handle_badge(self.group.menu_handle_badge())
     }

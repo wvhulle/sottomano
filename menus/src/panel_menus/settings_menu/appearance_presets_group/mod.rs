@@ -1,19 +1,31 @@
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::{Section, SectionWidget},
-    indicator_group_identity::IndicatorGroupFamily,
+    hover_cards::{
+        MouseGesture,
+        hover_card_body::{Section, SectionWidget},
+    },
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         shell_layer_appearance::LookComparison,
         status_look::{Activity, StatusLook},
     },
 };
+use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator, indicator_drawing::IndicatorIcon,
-        indicator_group_content::IndicatorGroupContent,
+        glyph_headline::GlyphHeadline,
+        indicator_controls::IndicatorPinning,
+        indicator_drawing::NodeIcon,
+        panel_node::{
+            ErasedIndicator, ErasedNode, Held, Indicator, IndicatorGroup, PanelNode, Press,
+        },
     },
-    panel_menus::settings_menu::appearance_presets::{AppearancePreset, ShellAppearance},
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        settings_menu::appearance_presets::{AppearancePreset, ShellAppearance},
+    },
 };
 
 #[derive(Debug, Clone)]
@@ -21,47 +33,121 @@ pub enum AppearancePresetsMessage {
     Apply(AppearancePreset),
 }
 
-fn preset_group_indicator<'view>(
-    preset: AppearancePreset,
-    current: &ShellAppearance,
-) -> GroupIndicator<'view> {
-    let status_look = match preset.applied_to(*current).look_comparison(current) {
-        LookComparison::Matching => StatusLook::default(),
-        LookComparison::Differing => StatusLook {
-            activity: Activity::Off,
-            ..StatusLook::default()
-        },
-    };
-    GroupIndicator::icon_only(preset.name(), IndicatorIcon::Glyph(preset.icon().into()))
-        .unpinnable()
-        .with_status_look(status_look)
-        .with_hover_card(Box::new(move |_| {
-            vec![Section::new(
-                "Description",
-                SectionWidget::paragraph(preset.description()),
-            )]
-        }))
-        .on_press(preset.press_does(), AppearancePresetsMessage::Apply(preset))
-}
-
 #[derive(Default)]
 pub struct AppearancePresetsGroup {}
 
-impl AppearancePresetsGroup {
-    #[must_use]
-    pub fn group_content(&self, current: ShellAppearance) -> IndicatorGroupContent<'_> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::AppearancePresets,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::AppearancePresets.title(),
-                Phosphor::Palette(Weight::Regular).into(),
-            ),
-            move || {
-                AppearancePreset::ALL
-                    .into_iter()
-                    .map(|preset| preset_group_indicator(preset, &current))
-                    .collect()
+pub struct AppearancePresetRow {
+    pub preset: AppearancePreset,
+    pub current: ShellAppearance,
+}
+
+impl<'model> PanelNode<'model> for AppearancePresetRow {
+    type Message = PanelMenusMessage;
+    type Interaction = AppearancePresetsMessage;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(self.preset.name())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(self.preset.icon().into())
+    }
+
+    fn status(&self) -> StatusLook {
+        match self
+            .preset
+            .applied_to(self.current)
+            .look_comparison(&self.current)
+        {
+            LookComparison::Matching => StatusLook::default(),
+            LookComparison::Differing => StatusLook {
+                activity: Activity::Off,
+                ..StatusLook::default()
             },
-        )
+        }
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        vec![Section::new(
+            "Description",
+            SectionWidget::paragraph(self.preset.description()),
+        )]
+    }
+}
+
+impl<'model> Indicator<'model> for AppearancePresetRow {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn pinning(&self, _config: &Config) -> IndicatorPinning {
+        IndicatorPinning::Unpinnable
+    }
+
+    fn pressed(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        gesture: MouseGesture,
+    ) -> Press<'model, AppearancePresetsMessage> {
+        match gesture {
+            MouseGesture::LeftClick => Press::Does {
+                does: self.preset.press_does(),
+                interaction: AppearancePresetsMessage::Apply(self.preset),
+            },
+            MouseGesture::MiddleClick | MouseGesture::RightClick | MouseGesture::Scroll => {
+                Press::Inert
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct AppearancePresetsPanel {
+    pub current: ShellAppearance,
+}
+
+impl<'model> PanelNode<'model> for AppearancePresetsPanel {
+    type Message = PanelMenusMessage;
+    type Interaction = AppearancePresetsMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::AppearancePresets.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Palette(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        AppearancePreset::ALL
+            .into_iter()
+            .map(|preset| {
+                ErasedIndicator(AppearancePresetRow {
+                    preset,
+                    current: self.current,
+                })
+                .into()
+            })
+            .collect()
+    }
+}
+
+impl IndicatorGroup<'_> for AppearancePresetsPanel {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::AppearancePresets)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::AppearancePresets.title()),
+            status: StatusLook::default(),
+        })
     }
 }

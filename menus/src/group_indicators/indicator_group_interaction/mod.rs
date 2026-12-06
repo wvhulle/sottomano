@@ -4,7 +4,7 @@ use sottomano_surfaces::{
 use strum::IntoStaticStr;
 
 use crate::{
-    group_indicators::indicator_group_content::IndicatorGroupExpansionMessage,
+    group_indicators::group_events::IndicatorGroupExpansionMessage,
     group_menus::group_menu_state::GroupMenuMessage,
     panel_menus::{
         app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusInteraction,

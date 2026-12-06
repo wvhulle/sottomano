@@ -71,16 +71,16 @@ impl HardwareMenu {
     pub fn interact(
         &mut self,
         interaction: HardwareMenuInteraction,
-        config: &Config,
+        _config: &Config,
         _clock: Clock,
     ) -> MenuUpdate<HardwareMenuMessage> {
         match interaction {
             HardwareMenuInteraction::Compute(interaction) => {
-                MenuUpdate::from(self.compute_group.interact(interaction, config))
+                MenuUpdate::from(self.compute_group.interact(interaction))
                     .map(HardwareMenuMessage::Compute)
             }
             HardwareMenuInteraction::MemoryBoard(interaction) => {
-                MenuUpdate::from(self.memory_board_group.interact(interaction, config))
+                MenuUpdate::from(self.memory_board_group.interact(interaction))
                     .map(HardwareMenuMessage::MemoryBoard)
             }
             HardwareMenuInteraction::Gpu(interaction) => {

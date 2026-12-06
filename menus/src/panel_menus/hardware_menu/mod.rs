@@ -4,17 +4,11 @@ pub mod memory_board_group;
 pub mod menu_routing;
 pub mod power_group;
 
-use sottomano_toml_config::Config;
-
 use self::{
-    compute_group::{ComputeGroup, ComputeGroupNode},
-    gpu_group::GpuGroup,
-    memory_board_group::{MemoryBoardGroup, MemoryBoardGroupNode},
-    power_group::{PowerGroup, PowerGroupNode},
+    compute_group::ComputeGroup, gpu_group::GpuGroup, memory_board_group::MemoryBoardGroup,
+    power_group::PowerGroup,
 };
-use crate::{
-    group_indicators::panel_node::BoxedNode, group_menus::group_menu_state::GroupMenuState,
-};
+use crate::group_indicators::panel_node::{ErasedGroup, ErasedNode};
 
 #[derive(Default)]
 pub struct HardwareMenu {
@@ -26,31 +20,14 @@ pub struct HardwareMenu {
 
 impl HardwareMenu {
     #[must_use]
-    pub fn group_nodes<'model>(
-        &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
-    ) -> Vec<BoxedNode<'model>> {
-        let fixed_groups: [BoxedNode<'model>; 3] = [
-            Box::new(PowerGroupNode {
-                power: &self.power_group,
-                config,
-                node_states,
-            }),
-            Box::new(ComputeGroupNode {
-                compute: &self.compute_group,
-                config,
-                node_states,
-            }),
-            Box::new(MemoryBoardGroupNode {
-                memory_board: &self.memory_board_group,
-                config,
-                node_states,
-            }),
-        ];
-        fixed_groups
-            .into_iter()
-            .chain(self.gpu_group.group_nodes(config, node_states))
-            .collect()
+    pub fn group_nodes(&self) -> Vec<ErasedNode<'_>> {
+        [
+            ErasedGroup(&self.power_group).into(),
+            ErasedGroup(&self.compute_group).into(),
+            ErasedGroup(&self.memory_board_group).into(),
+        ]
+        .into_iter()
+        .chain(self.gpu_group.group_nodes())
+        .collect()
     }
 }

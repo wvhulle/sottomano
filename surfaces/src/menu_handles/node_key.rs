@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::AppCategory;
 
 use crate::{
@@ -16,9 +18,9 @@ pub enum NodeKey {
     Menu(GroupMenuTopic),
     Group(IndicatorGroupIdentity),
     Row(IndicatorKey),
-    Source {
+    Section {
         owner: Box<NodeKey>,
-        source: &'static str,
+        name: Cow<'static, str>,
     },
     DbusMenuItem(i32),
     LauncherSubmenu(AppLauncherSubmenu),

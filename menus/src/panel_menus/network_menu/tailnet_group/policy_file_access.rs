@@ -10,10 +10,14 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::OnBus,
 };
 
-use super::{TailnetMessage, policy_file_indicator::tailscale_policy_file_sections};
 use crate::{
     group_indicators::subscribed_snapshot::SubscribedSnapshot,
-    panel_menus::menu_routing::PanelMenusMessage,
+    panel_menus::{
+        menu_routing::PanelMenusMessage,
+        network_menu::tailnet_group::{
+            TailnetMessage, policy_file::tailscale_policy_file_sections,
+        },
+    },
 };
 
 pub(super) enum PolicyFileAccess {

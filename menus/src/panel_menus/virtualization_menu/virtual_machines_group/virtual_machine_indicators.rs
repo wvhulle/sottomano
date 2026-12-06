@@ -2,25 +2,38 @@ use std::borrow::Cow;
 
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
+        MouseGesture,
         hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
+    indicator_group_identity::NodeName,
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::qemu_virtual_machines::{
-    qemu_command_line_arguments::{ForwardedGuestPort, NixosSystemClosure, QmpSocketAccess},
+    qemu_command_line_arguments::{
+        ForwardedGuestPort, GuestDisplay, NixosSystemClosure, QmpSocketAccess,
+    },
     qmp_monitor_events::GuestRunState,
     running_virtual_machines::{
         GuestPowerControl, LaunchContext, RunningVirtualMachine, VirtualMachineOrigin,
     },
 };
+use sottomano_toml_config::Config;
 
+use super::{
+    FOCUS_WINDOW_HINT, POWER_OFF_HINT, POWER_ON_HINT, VirtualMachinesInteraction,
+    VirtualMachinesMessage,
+};
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_drawing::{IndicatorReadout, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+    indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge, ReadoutLabel},
+    panel_node::{Held, Indicator, PanelNode, Press},
     process_usage_cells::{approximate_memory_text, cpu_share_quantity, uptime_entry},
+    toggle_control::SwitchPosition,
 };
 
 fn origin_text(origin: &VirtualMachineOrigin) -> Cow<'static, str> {
@@ -125,21 +138,7 @@ pub(super) struct InactiveDomainIndicator<'view> {
     pub(super) domain_name: &'view str,
 }
 
-impl<'view> InactiveDomainIndicator<'view> {
-    pub(super) fn indicator(self) -> GroupIndicator<'view> {
-        GroupIndicator::glyph_only(
-            self.domain_name.to_owned(),
-            Phosphor::DesktopTower(Weight::Regular).into(),
-        )
-        .with_activity(Activity::Off)
-        .with_readout(IndicatorReadout {
-            label: ReadoutLabel::Labeled("shut off".to_owned()),
-            gauge: ReadoutGauge::Ungauged,
-            badge: ReadoutBadge::Unbadged,
-        })
-        .with_hover_card(Box::new(|_| Self::hover_card()))
-    }
-
+impl InactiveDomainIndicator<'_> {
     pub(super) fn hover_card() -> Vec<Section> {
         vec![Section::new(
             "Machine",
@@ -154,8 +153,21 @@ impl<'view> InactiveDomainIndicator<'view> {
     }
 }
 
-impl<'view> VirtualMachineIndicator<'view> {
-    pub(super) fn indicator(self) -> GroupIndicator<'view> {
+impl VirtualMachineIndicator<'_> {
+    pub(super) fn hover_card(&self, clock: Clock) -> Vec<Section> {
+        vec![Section::new(
+            "Machine",
+            dictionary_table(self.configuration_entries(clock)),
+        )]
+    }
+}
+
+impl<'model> PanelNode<'model> for VirtualMachineIndicator<'model> {
+    type Message = VirtualMachinesMessage;
+    type Interaction = VirtualMachinesInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
         let machine = self.machine;
         let name = match &machine.launch_context {
             LaunchContext::Named(launch_context) => format!(
@@ -166,10 +178,16 @@ impl<'view> VirtualMachineIndicator<'view> {
                 format!("{} pid {}", machine.launch.machine_name, machine.pid)
             }
         };
-        let label = match run_state_text(machine.run_state) {
-            Some(text) => ReadoutLabel::Labeled(text.to_owned()),
-            None => ReadoutLabel::Unlabeled,
-        };
+        NodeName::Named(Cow::from(name))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::DesktopTower(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let machine = self.machine;
         let state = match machine.run_state {
             GuestRunState::Running | GuestRunState::Unreported => StatusLook::default(),
             GuestRunState::Paused => StatusLook {
@@ -181,20 +199,131 @@ impl<'view> VirtualMachineIndicator<'view> {
                 ..StatusLook::default()
             },
         };
-        GroupIndicator::glyph_only(name, Phosphor::DesktopTower(Weight::Regular).into())
-            .with_status_look(state)
-            .with_readout(IndicatorReadout {
-                label,
-                gauge: ReadoutGauge::Ungauged,
-                badge: ReadoutBadge::Unbadged,
-            })
-            .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)))
+        let status_look: StatusLook = state;
+        status_look
     }
 
-    pub(super) fn hover_card(&self, clock: Clock) -> Vec<Section> {
-        vec![Section::new(
-            "Machine",
-            dictionary_table(self.configuration_entries(clock)),
-        )]
+    fn children(&self, _config: &'model Config, clock: Clock) -> Vec<Section> {
+        self.hover_card(clock)
+    }
+}
+
+impl<'model> Indicator<'model> for VirtualMachineIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        let machine = self.machine;
+        let label = match run_state_text(machine.run_state) {
+            Some(text) => ReadoutLabel::Labeled(text.to_owned()),
+            None => ReadoutLabel::Unlabeled,
+        };
+        IndicatorReadout {
+            label,
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+
+    fn pressed(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        gesture: MouseGesture,
+    ) -> Press<'model, VirtualMachinesInteraction> {
+        let machine = self.machine;
+        match (gesture, &machine.launch.display, &machine.power_control) {
+            (MouseGesture::RightClick, GuestDisplay::Windowed, _) => Press::Does {
+                does: FOCUS_WINDOW_HINT,
+                interaction: VirtualMachinesInteraction::FocusWindow(machine.pid),
+            },
+            (MouseGesture::LeftClick, _, power_control @ GuestPowerControl::LibvirtDomain(_)) => {
+                Press::Switches {
+                    position: SwitchPosition::On,
+                    does: POWER_OFF_HINT,
+                    interaction: VirtualMachinesInteraction::PowerOff(power_control.clone()),
+                }
+            }
+            (MouseGesture::LeftClick, _, power_control @ GuestPowerControl::QmpSocket(_)) => {
+                Press::Stops {
+                    does: POWER_OFF_HINT,
+                    interaction: VirtualMachinesInteraction::PowerOff(power_control.clone()),
+                }
+            }
+            _ => Press::Inert,
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for InactiveDomainIndicator<'model> {
+    type Message = VirtualMachinesMessage;
+    type Interaction = VirtualMachinesInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.domain_name.to_owned()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::DesktopTower(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        StatusLook {
+            activity: Activity::Off,
+            ..StatusLook::default()
+        }
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        Self::hover_card()
+    }
+}
+
+impl<'model> Indicator<'model> for InactiveDomainIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            label: ReadoutLabel::Labeled("shut off".to_owned()),
+            gauge: ReadoutGauge::Ungauged,
+            badge: ReadoutBadge::Unbadged,
+        }
+    }
+
+    fn pressed(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        gesture: MouseGesture,
+    ) -> Press<'model, VirtualMachinesInteraction> {
+        match gesture {
+            MouseGesture::LeftClick => Press::Switches {
+                position: SwitchPosition::Off,
+                does: POWER_ON_HINT,
+                interaction: VirtualMachinesInteraction::PowerOn(self.domain_name.to_owned()),
+            },
+            MouseGesture::MiddleClick | MouseGesture::RightClick | MouseGesture::Scroll => {
+                Press::Inert
+            }
+        }
     }
 }

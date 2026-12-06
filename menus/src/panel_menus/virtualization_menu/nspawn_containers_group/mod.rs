@@ -1,15 +1,17 @@
-mod nspawn_container_row;
-use std::{borrow::Cow, collections::BTreeMap, mem::take, net::IpAddr};
+use std::{borrow::Cow, collections::BTreeMap, marker::PhantomData, mem::take, net::IpAddr};
 
-use iced::{Element, Subscription, Task};
+use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
-    glyph_icons::phosphor::{Phosphor, Weight},
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
@@ -21,20 +23,21 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use self::nspawn_container_row::NspawnContainerRow;
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorRefresh},
-        indicator_drawing::ReadoutLabel,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutLabel},
+        indicator_group_interaction::IndicatorGroupInteraction,
         panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
+            ErasedIndicator, ErasedNode, Held, Indicator, IndicatorGroup, PanelNode, Press, Refresh,
         },
+        pressed_row::PressedRow,
+        source_placeholder::SourcePlaceholder,
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::SwitchPresses,
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
     },
-    group_menus::group_menu_state::GroupMenuState,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 
 const CONTAINER_SWITCH_FACE: UnitSwitchFace = UnitSwitchFace {
@@ -104,7 +107,7 @@ impl NspawnContainerIndicator<'_> {
     }
 }
 
-impl<'view> NspawnContainerIndicator<'view> {
+impl NspawnContainerIndicator<'_> {
     fn label(&self) -> Option<String> {
         match self.shown_activity {
             UnitActivity::Running => self
@@ -135,20 +138,6 @@ impl<'view> NspawnContainerIndicator<'view> {
             "Container",
             dictionary_table(self.detail_entries(clock)),
         )]
-    }
-
-    fn indicator(self) -> GroupIndicator<'view> {
-        let label = match self.label() {
-            Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text),
-            Some(_) | None => ReadoutLabel::Unlabeled,
-        };
-        let base = GroupIndicator::glyph_only(
-            self.container.machine_name.clone(),
-            Phosphor::ShippingContainer(Weight::Regular).into(),
-        )
-        .with_status_look(self.state())
-        .with_hover_card(Box::new(move |card_clock| self.hover_card(card_clock)));
-        base.with_label(label)
     }
 }
 
@@ -293,114 +282,115 @@ impl NspawnContainersGroup {
     }
 }
 
-impl NspawnContainersGroup {
-    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
-        let container_indicator = move |container| {
-            let row = self
-                .container_indicator(container)
-                .indicator()
-                .with_hover_card(Box::new(move |clock| {
-                    self.listing
-                        .hover_card_with(self.container_indicator(container).hover_card(clock))
-                }));
-            match self.service_switches.get(&container.machine_name) {
-                Some(service_switch) => service_switch.unit_switch.attach_switch_press(
-                    row,
-                    NspawnContainersInteraction::SwitchPressed(container.machine_name.clone()),
-                ),
-                None => row,
-            }
-        };
-        let nspawn_glyph = Phosphor::Hexagon(Weight::Regular);
-        self.listing.indicator_rows(
-            |readout| readout.containers.iter().map(container_indicator).collect(),
-            nspawn_glyph.into(),
-        )
+impl<'model> PanelNode<'model> for NspawnContainerIndicator<'model> {
+    type Message = PanelMenusMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::from(self.container.machine_name.clone()))
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        let glyph: IconGlyph = Phosphor::ShippingContainer(Weight::Regular).into();
+        NodeIcon::Glyph(glyph)
+    }
+
+    fn status(&self) -> StatusLook {
+        let status_look: StatusLook = self.state();
+        status_look
+    }
+
+    fn children(&self, _config: &'model Config, clock: Clock) -> Vec<Section> {
+        self.hover_card(clock)
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct NspawnContainersGroupNode<'model> {
-    pub nspawn_containers: &'model NspawnContainersGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> Indicator<'model> for NspawnContainerIndicator<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        let label = match self.label() {
+            Some(text) if !text.is_empty() => ReadoutLabel::Labeled(text),
+            Some(_) | None => ReadoutLabel::Unlabeled,
+        };
+        IndicatorReadout {
+            label,
+            ..IndicatorReadout::default()
+        }
+    }
 }
 
-impl<'model> NspawnContainersGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> PanelNode<'model> for &'model NspawnContainersGroup {
+    type Message = NspawnContainersMessage;
+    type Interaction = NspawnContainersInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::NspawnContainers.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Hexagon(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let nspawn_containers = *self;
+        let Some(readout) = nspawn_containers.listing.get() else {
+            return vec![
+                ErasedIndicator(SourcePlaceholder {
+                    snapshot: &nspawn_containers.listing,
+                    glyph: Phosphor::Hexagon(Weight::Regular).into(),
+                    refresh: Refresh::Unrefreshable,
+                    source: PhantomData,
+                })
+                .into(),
+            ];
+        };
+        readout
+            .containers
+            .iter()
+            .map(|container| {
+                ErasedIndicator(PressedRow {
+                    row: nspawn_containers.container_indicator(container),
+                    left_click: match nspawn_containers
+                        .service_switches
+                        .get(&container.machine_name)
+                    {
+                        Some(service_switch) => service_switch.unit_switch.switch_press(
+                            NspawnContainersInteraction::SwitchPressed(
+                                container.machine_name.clone(),
+                            ),
+                        ),
+                        None => Press::Inert,
+                    },
+                })
+                .into()
+            })
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model NspawnContainersGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::NspawnContainers)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::NspawnContainers.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::NspawnContainers,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::NspawnContainers.title(),
-                Phosphor::Hexagon(Weight::Regular).into(),
-            ),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for NspawnContainersGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        group
-            .nspawn_containers
-            .group_rows()
-            .into_iter()
-            .map(|indicator| Box::new(NspawnContainerRow { group, indicator }) as BoxedNode<'model>)
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::NspawnContainers.title()),
+            status: StatusLook::default(),
+        })
     }
 }

@@ -1,26 +1,23 @@
-use iced::Element;
+use std::iter::once;
+
 use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_toml_config::Config;
 
-use self::{follow_schedule_row::FollowScheduleRow, quiet_slider_row::QuietSliderRow};
-use crate::{
-    group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorRefresh},
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    slider_control::slider_control_indicator::SliderIndicator,
+    toggle_control::ToggleIndicator,
 };
+
 mod clock_slider;
-mod follow_schedule_row;
+mod follow_schedule;
 mod quiet_phase_timing;
 mod quiet_schedule_rows;
-mod quiet_slider_row;
 pub mod quiet_window;
 mod sqlite_quiet_hours;
 
@@ -331,99 +328,54 @@ impl QuietScheduleGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct QuietScheduleGroupNode<'model> {
-    pub quiet_schedule: &'model QuietScheduleGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> PanelNode<'model> for &'model QuietScheduleGroup {
+    type Message = QuietScheduleMessage;
+    type Interaction = QuietScheduleMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(self.face_icon().into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let quiet_schedule = *self;
+        once(
+            ErasedIndicator(ToggleIndicator {
+                toggle: quiet_schedule.follow_schedule_toggle(),
+                interaction: QuietScheduleMessage::ToggleFollowsSchedule,
+                card: Vec::new(),
+            })
+            .into(),
+        )
+        .chain(
+            [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff].map(|slider| {
+                ErasedIndicator(SliderIndicator {
+                    slider: quiet_schedule.slider(slider),
+                    on_control: move |control| QuietScheduleMessage::Slider(slider, control),
+                    describe: SliderControl::readout_hover_card,
+                })
+                .into()
+            }),
+        )
+        .collect()
+    }
 }
 
-impl<'model> QuietScheduleGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> IndicatorGroup<'model> for &'model QuietScheduleGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::QuietSchedule)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::QuietSchedule.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::QuietSchedule,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::QuietSchedule.title(),
-                self.quiet_schedule.face_icon().into(),
-            ),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for QuietScheduleGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let quiet_schedule = self.quiet_schedule;
-        let config = self.config;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        [quiet_schedule.follow_schedule_row()]
-            .into_iter()
-            .map(|indicator| Box::new(FollowScheduleRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                [
-                    quiet_schedule.quiet_slider_row(config, QuietSlider::Start),
-                    quiet_schedule.quiet_slider_row(config, QuietSlider::End),
-                    quiet_schedule.quiet_slider_row(config, QuietSlider::ScreenOff),
-                ]
-                .into_iter()
-                .map(|indicator| {
-                    Box::new(QuietSliderRow { group, indicator }) as BoxedNode<'model>
-                }),
-            )
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title()),
+            status: StatusLook::default(),
+        })
     }
 }

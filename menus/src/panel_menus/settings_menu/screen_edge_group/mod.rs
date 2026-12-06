@@ -1,3 +1,16 @@
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
+};
+
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+    slider_control::{SliderControl, slider_control_indicator::SliderIndicator},
+    toggle_control::ToggleIndicator,
+};
 pub mod sqlite_screen_edge_shadow;
 
 use iced::Task;
@@ -13,9 +26,7 @@ use sottomano_toml_config::{Config, theme::palette::Palette};
 
 use self::sqlite_screen_edge_shadow::StoredScreenEdgeShadow;
 use crate::group_indicators::{
-    group_indicator::GroupIndicator,
-    indicator_group_content::IndicatorGroupContent,
-    slider_control::{Action as SliderAction, ControlMessage, SliderControl},
+    slider_control::{Action as SliderAction, ControlMessage},
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
 
@@ -208,36 +219,61 @@ impl ScreenEdgeGroup {
             }
         }
     }
+}
 
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> IndicatorGroupContent<'view> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::ScreenEdge,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::ScreenEdge.title(),
-                Phosphor::SquareHalfBottom(Weight::Regular).into(),
-            ),
-            move || {
-                vec![
-                    GroupIndicator::toggle(
-                        edge_shadow_toggle(self.visibility),
-                        ScreenEdgeMessage::ToggleEdgeShadow,
-                    ),
-                    GroupIndicator::slider(
-                        &self.edge_shadow_opacity,
-                        config,
-                        ScreenEdgeMessage::EdgeShadowOpacity,
-                    ),
-                    GroupIndicator::slider(
-                        &self.edge_shadow_reach,
-                        config,
-                        ScreenEdgeMessage::EdgeShadowReach,
-                    ),
-                ]
-            },
-        )
+#[derive(Clone, Copy)]
+pub struct ScreenEdgePanel<'model> {
+    pub screen_edge: &'model ScreenEdgeGroup,
+}
+
+impl<'model> PanelNode<'model> for ScreenEdgePanel<'model> {
+    type Message = ScreenEdgeMessage;
+    type Interaction = ScreenEdgeMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::ScreenEdge.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::SquareHalfBottom(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        vec![
+            ErasedIndicator(ToggleIndicator {
+                toggle: edge_shadow_toggle(self.screen_edge.visibility),
+                interaction: ScreenEdgeMessage::ToggleEdgeShadow,
+                card: Vec::new(),
+            })
+            .into(),
+            ErasedIndicator(SliderIndicator {
+                slider: &self.screen_edge.edge_shadow_opacity,
+                on_control: ScreenEdgeMessage::EdgeShadowOpacity,
+                describe: SliderControl::readout_hover_card,
+            })
+            .into(),
+            ErasedIndicator(SliderIndicator {
+                slider: &self.screen_edge.edge_shadow_reach,
+                on_control: ScreenEdgeMessage::EdgeShadowReach,
+                describe: SliderControl::readout_hover_card,
+            })
+            .into(),
+        ]
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for ScreenEdgePanel<'model> {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::ScreenEdge)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::ScreenEdge.title()),
+            status: StatusLook::default(),
+        })
     }
 }

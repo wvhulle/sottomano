@@ -8,11 +8,13 @@ use sottomano_system_readings::{
 };
 use uom::si::f64::Frequency;
 
-use super::{
+use crate::panel_menus::gaming_menu::{
     GamepadGroup,
-    controller_link_row::{WiredFallback, wifi_band},
+    gamepad_group::{
+        WiredFallback,
+        controller_link::{WifiBand, wifi_band},
+    },
 };
-use crate::panel_menus::gaming_menu::gamepad_group::controller_link_row::WifiBand;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) enum WifiBandUse {

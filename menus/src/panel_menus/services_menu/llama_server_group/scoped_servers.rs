@@ -10,34 +10,30 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
-    ai_usage_spend::{
-        gguf_header_model_card::GgufModelCard,
-        llama_server_slots::{
-            DecodeRate, LlamaModel, LlamaModelProps, LlamaServer, LlamaServerUnit,
-        },
-    },
+    ai_usage_spend::llama_server_slots::{DecodeRate, LlamaModel, LlamaServer, LlamaServerUnit},
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
     systemd_units_journal::{
         SystemdUnitScope, service_commands::ServiceCommands, unit_active_state::UnitActivity,
     },
-    voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
 };
-use uom::si::f64::Frequency;
 
 use super::{
     LlamaServerInteraction, SERVER_SWITCH,
-    context_fill_indicator::ContextFill,
-    generation_rate_indicator::GenerationRate,
-    loaded_model_indicator::{ServedModel, llama_model_status_cell},
-    slot_occupancy_indicator::SlotOccupancy,
+    context_fill::ContextFill,
+    generation_rate::GenerationRate,
+    loaded_model::{ServedModel, llama_model_status_cell},
+    slot_occupancy::SlotOccupancy,
 };
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator,
+        carded_row::CardedRow,
+        panel_node::{ErasedIndicator, ErasedNode, SharedSource},
         subscribed_snapshot::SubscribedSnapshot,
-        unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
+        unit_switch::{
+            ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage, UnitSwitchNode,
+        },
     },
-    panel_menus::menu_routing::PanelMenusMessage,
+    panel_menus::{menu_routing::PanelMenusMessage, services_menu::llama_server_group::Weight},
 };
 
 struct ServerSamples {
@@ -94,30 +90,6 @@ impl ServerSamples {
             .map_or(ServiceReadiness::NotYetServing, |_| {
                 ServiceReadiness::Serving
             })
-    }
-
-    fn generation_rate_hover_card(&self, rate: Frequency) -> Vec<Section> {
-        self.server.hover_card_with(
-            GenerationRate {
-                rate,
-                server: &self.server_label,
-            }
-            .hover_card(),
-        )
-    }
-
-    fn slot_occupancy_hover_card(&self, server: &LlamaServer) -> Vec<Section> {
-        self.server.hover_card_with(
-            SlotOccupancy {
-                slots: &server.slots,
-                server: &self.server_label,
-            }
-            .hover_card(),
-        )
-    }
-
-    fn context_fill_hover_card(&self, fill: &ContextFill) -> Vec<Section> {
-        self.server.hover_card_with(fill.hover_card())
     }
 
     fn switch_hover_card(&self) -> Vec<Section> {
@@ -271,76 +243,73 @@ impl ScopedLlamaServers {
         self.servers.get(unit)?.server.get()?.resident_model()
     }
 
-    pub fn indicators<'view>(
+    pub fn nodes<'view>(
         &'view self,
         lift: fn(ScopedServersInteraction) -> LlamaServerInteraction,
         model_sections: impl Fn() -> Vec<Section> + Copy + 'view,
         model_card_sources: impl Fn(&str) -> Subscription<PanelMenusMessage> + Copy + 'view,
-    ) -> impl Iterator<Item = GroupIndicator<'view>> + 'view {
+    ) -> impl Iterator<Item = ErasedNode<'view>> + 'view {
         self.servers.values().flat_map(move |samples| {
             let unit = &samples.discovered.unit.unit_name;
             let server_label = samples.server_label.as_str();
-            let mut rows = Vec::new();
+            let mut rows: Vec<ErasedNode<'view>> = Vec::new();
             if samples.switch.activity() == Some(UnitActivity::Running)
                 && let Some(server) = samples.server.get()
             {
                 rows.push(
-                    ServedModel {
-                        server_snapshot: server,
-                        server: server_label,
-                    }
-                    .indicator()
-                    .with_hover_card(Box::new(move |_| {
-                        samples.model_hover_card(model_sections())
-                    }))
-                    .with_section_source::<LlamaModelProps>(move |_| model_card_sources(unit))
-                    .with_section_source::<GgufModelCard>(move |_| model_card_sources(unit))
-                    .with_section_source::<HuggingFaceModelCard>(move |_| model_card_sources(unit)),
+                    ErasedIndicator(CardedRow {
+                        row: ServedModel {
+                            server_snapshot: server,
+                            server: server_label,
+                        },
+                        describe: move || {
+                            samples
+                                .model_hover_card(model_sections())
+                                .into_iter()
+                                .map(ErasedNode::from)
+                                .chain([SharedSource::listed("model cards", move || {
+                                    model_card_sources(unit)
+                                })])
+                                .collect()
+                        },
+                    })
+                    .into(),
                 );
                 let server_busy = server.busy_slots().next().is_some();
                 if server_busy && let DecodeRate::Measured(rate) = server.generation_rate {
                     rows.push(
-                        GenerationRate {
+                        ErasedIndicator(GenerationRate {
                             rate,
                             server: server_label,
-                        }
-                        .indicator()
-                        .with_hover_card(Box::new(move |_| {
-                            samples.generation_rate_hover_card(rate)
-                        })),
+                        })
+                        .into(),
                     );
                 }
                 if !server.slots.is_empty() {
                     rows.push(
-                        SlotOccupancy {
+                        ErasedIndicator(SlotOccupancy {
                             slots: &server.slots,
                             server: server_label,
-                        }
-                        .indicator()
-                        .with_hover_card(Box::new(move |_| {
-                            samples.slot_occupancy_hover_card(server)
-                        })),
+                        })
+                        .into(),
                     );
                 }
                 if server_busy
                     && let Some(fill) = ContextFill::fullest_busy_slot(&server.slots, server_label)
                 {
-                    rows.push(fill.indicator().with_hover_card(Box::new(move |_| {
-                        samples.context_fill_hover_card(&fill)
-                    })));
+                    rows.push(ErasedIndicator(fill).into());
                 }
             }
-            if let Some(switch_indicator) =
-                samples.switch.switch_indicator(samples.service_readiness())
-            {
-                rows.push(
-                    switch_indicator
-                        .wired_switch_indicator(lift(ScopedServersInteraction::SwitchPressed(
-                            unit.clone(),
-                        )))
-                        .with_hover_card(Box::new(move |_| samples.switch_hover_card())),
-                );
-            }
+            rows.push(
+                ErasedIndicator(UnitSwitchNode {
+                    switch: &samples.switch,
+                    readiness: samples.service_readiness(),
+                    glyph: samples.switch.face.icon.with_weight(Weight::Regular).into(),
+                    pressed: lift(ScopedServersInteraction::SwitchPressed(unit.clone())),
+                    describe: move || samples.switch_hover_card(),
+                })
+                .into(),
+            );
             rows
         })
     }

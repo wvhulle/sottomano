@@ -1,28 +1,20 @@
-use iced::Element;
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_toml_config::Config;
 
 use self::{
-    all_radios_row::AllRadiosRow, modem_address_row::ModemAddressRow,
-    modem_connection_row::ModemConnectionRow, modem_data_row::ModemDataRow,
-    modem_signal_row::ModemSignalRow,
+    all_radios::AllMobileRadios, modem_address::ModemAddress, modem_connection::ModemConnection,
+    modem_data::ModemData, modem_signal::ModemSignal,
 };
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use super::interface_address_sections::AddressFamily;
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedGroup, ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
 };
 
-mod all_radios_row;
-mod modem_address_row;
-mod modem_connection_row;
-mod modem_data_row;
-mod modem_signal_row;
+mod all_radios;
+mod modem_address;
+mod modem_connection;
+mod modem_data;
+mod modem_signal;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
@@ -31,7 +23,7 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::{
     toggle_mobile_modem, toggle_mobile_radio,
@@ -92,137 +84,82 @@ impl MobileModemsGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct MobileModemNode<'model> {
+pub struct MobileModem<'model> {
     pub mobile_modems: &'model MobileModemsGroup,
     pub modem: &'model Mobile,
     pub position: usize,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
 }
 
-impl<'model> MobileModemNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> PanelNode<'model> for MobileModem<'model> {
+    type Message = MobileModemsMessage;
+    type Interaction = MobileModemsInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::numbered_from_second(IndicatorGroupFamily::MobileModems.title(), self.position)
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::SimCard(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let mobile_modems = self.mobile_modems;
+        let modem = self.modem;
+        vec![
+            ErasedIndicator(ModemSignal {
+                mobile_modems,
+                modem,
+            })
+            .into(),
+            ErasedIndicator(ModemConnection {
+                mobile_modems,
+                modem,
+            })
+            .into(),
+            ErasedIndicator(ModemAddress {
+                mobile_modems,
+                modem,
+                family: AddressFamily::Ipv4,
+            })
+            .into(),
+            ErasedIndicator(ModemAddress {
+                mobile_modems,
+                modem,
+                family: AddressFamily::Ipv6,
+            })
+            .into(),
+            ErasedIndicator(ModemData {
+                mobile_modems,
+                modem,
+            })
+            .into(),
+            ErasedIndicator(AllMobileRadios { mobile_modems }).into(),
+        ]
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for MobileModem<'model> {
+    type Headline = ErasedIndicator<ModemSignal<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::MobileModems,
             self.modem.modem_path.clone(),
         )
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::numbered_from_second(
-            IndicatorGroupFamily::MobileModems.title(),
-            self.position,
-        )
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::instance(
-            self.identity(),
-            self.title(),
-            self.mobile_modems
-                .modem_signal_row(self.modem)
-                .with_headline_glyph(Phosphor::SimCard(Weight::Regular).into()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for MobileModemNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let mobile_modems = self.mobile_modems;
-        let modem = self.modem;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        [mobile_modems.modem_signal_row(modem)]
-            .into_iter()
-            .map(|indicator| Box::new(ModemSignalRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                mobile_modems
-                    .modem_connection_rows(modem)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(ModemConnectionRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                mobile_modems
-                    .modem_address_rows(modem)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(ModemAddressRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                mobile_modems
-                    .modem_data_rows(modem)
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(ModemDataRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(
-                [mobile_modems.all_radios_row()]
-                    .into_iter()
-                    .map(|indicator| {
-                        Box::new(AllRadiosRow { group, indicator }) as BoxedNode<'model>
-                    }),
-            )
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<ModemSignal<'model>> {
+        ErasedIndicator(ModemSignal {
+            mobile_modems: self.mobile_modems,
+            modem: self.modem,
+        })
     }
 }
 
 impl MobileModemsGroup {
-    pub fn group_nodes<'model>(
-        &'model self,
-        config: &'model Config,
-        node_states: &'model GroupMenuState,
-    ) -> Vec<BoxedNode<'model>> {
+    #[must_use]
+    pub fn group_nodes(&self) -> Vec<ErasedNode<'_>> {
         self.mobile_modems
             .get()
             .map(|mobile_modems| mobile_modems.modems.as_slice())
@@ -230,13 +167,12 @@ impl MobileModemsGroup {
             .iter()
             .enumerate()
             .map(|(position, modem)| {
-                Box::new(MobileModemNode {
+                ErasedGroup(MobileModem {
                     mobile_modems: self,
                     modem,
                     position,
-                    config,
-                    node_states,
-                }) as BoxedNode<'model>
+                })
+                .into()
             })
             .collect()
     }

@@ -2,7 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_menus::panel_menus::virtualization_menu::{
-    engine_container_indicators::{ContainerSwitchRequest, EngineContainerInteraction},
+    engine_containers::{ContainerSwitchRequest, EngineContainerInteraction},
     podman_engines_group::{PodmanEnginesGroup, PodmanEnginesInteraction, PodmanEnginesMessage},
 };
 use sottomano_surfaces::background_runtime::clock::Clock;

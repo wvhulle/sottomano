@@ -2,7 +2,7 @@ use corredo::transitions::ExpansionState;
 use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
 
 use super::{
-    GroupMenuPin, GroupMenuState, GroupMenuTopic, HoveredNode, PanelItems, ShownMenu,
+    GroupMenuPin, GroupMenuTopic, HoveredNode, NodeStates, PanelItems, ShownMenu,
     family_topics::stored_family_topic, stored_menu_pin,
 };
 use crate::{
@@ -10,7 +10,7 @@ use crate::{
     group_menus::group_menu_state::sqlite_panel_pins::{StoredGroupInstance, StoredGroupMenuPin},
 };
 
-impl GroupMenuState {
+impl NodeStates {
     #[must_use]
     pub fn panel_items_in(&self, topic: GroupMenuTopic) -> PanelItems {
         let holds_topic = |stored_family: &str| stored_family_topic(stored_family) == Some(topic);
@@ -71,7 +71,7 @@ impl GroupMenuState {
                 NodeKey::Menu(_)
                 | NodeKey::Group(_)
                 | NodeKey::Row(_)
-                | NodeKey::Source { .. }
+                | NodeKey::Section { .. }
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => NodeOpening::Closed,
             };
@@ -91,7 +91,7 @@ impl GroupMenuState {
             NodeKey::Menu(_)
             | NodeKey::Group(_)
             | NodeKey::Row(_)
-            | NodeKey::Source { .. }
+            | NodeKey::Section { .. }
             | NodeKey::DbusMenuItem(_)
             | NodeKey::LauncherSubmenu(_) => NodeOpening::Closed,
         }
@@ -133,7 +133,7 @@ impl GroupMenuState {
                     Liveness::Closed
                 }
             }
-            NodeKey::Source { .. } | NodeKey::DbusMenuItem(_) | NodeKey::LauncherSubmenu(_) => {
+            NodeKey::Section { .. } | NodeKey::DbusMenuItem(_) | NodeKey::LauncherSubmenu(_) => {
                 Liveness::Closed
             }
         }

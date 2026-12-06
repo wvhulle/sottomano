@@ -1,10 +1,21 @@
-mod context_fill_indicator;
-mod generation_rate_indicator;
+use sottomano_surfaces::{
+    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    shell_theme::status_look::StatusLook,
+};
+use sottomano_toml_config::Config;
+
+use crate::group_indicators::{
+    glyph_headline::GlyphHeadline,
+    indicator_drawing::NodeIcon,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
+};
+mod context_fill;
+mod generation_rate;
 mod gguf_model_card_sections;
 pub mod huggingface_hub_sections;
-mod loaded_model_indicator;
+mod loaded_model;
 mod scoped_servers;
-mod slot_occupancy_indicator;
+mod slot_occupancy;
 
 use std::borrow::Cow;
 
@@ -27,10 +38,7 @@ use sottomano_system_readings::{
     voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
 };
 
-use crate::group_indicators::{
-    group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
-    toggle_control::SwitchPresses, unit_switch::UnitSwitchFace,
-};
+use crate::group_indicators::{toggle_control::SwitchPresses, unit_switch::UnitSwitchFace};
 
 const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
     name: Cow::Borrowed("llama-server"),
@@ -49,7 +57,7 @@ use crate::{
         services_menu::llama_server_group::{
             gguf_model_card_sections::gguf_model_card_sections,
             huggingface_hub_sections::hugging_face_model_card_sections,
-            loaded_model_indicator::llama_model_props_sections,
+            loaded_model::llama_model_props_sections,
         },
     },
 };
@@ -187,29 +195,50 @@ impl LlamaServerGroup {
         .flatten()
         .collect()
     }
+}
 
-    #[must_use]
-    pub fn group_content(&self) -> IndicatorGroupContent<'_> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::LlamaServer,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::LlamaServer.title(),
-                Phosphor::Robot(Weight::Regular).into(),
-            ),
-            move || {
-                self.user
-                    .indicators(
-                        LlamaServerInteraction::User,
-                        move || self.model_sections(),
-                        move |unit| self.model_card_sources(Bus::Session, unit),
-                    )
-                    .chain(self.system.indicators(
-                        LlamaServerInteraction::System,
-                        move || self.model_sections(),
-                        move |unit| self.model_card_sources(Bus::System, unit),
-                    ))
-                    .collect()
-            },
-        )
+impl<'model> PanelNode<'model> for &'model LlamaServerGroup {
+    type Message = LlamaServerMessage;
+    type Interaction = LlamaServerInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::LlamaServer.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Robot(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let llama = *self;
+        llama
+            .user
+            .nodes(
+                LlamaServerInteraction::User,
+                move || llama.model_sections(),
+                move |unit| llama.model_card_sources(Bus::Session, unit),
+            )
+            .chain(llama.system.nodes(
+                LlamaServerInteraction::System,
+                move || llama.model_sections(),
+                move |unit| llama.model_card_sources(Bus::System, unit),
+            ))
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model LlamaServerGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::LlamaServer)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::LlamaServer.title()),
+            status: StatusLook::default(),
+        })
     }
 }

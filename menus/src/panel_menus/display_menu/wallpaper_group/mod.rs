@@ -1,27 +1,19 @@
-use iced::Element;
-use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::{IndicatorGroupIdentity, IndicatorGroupTitle},
-};
+use sottomano_surfaces::indicator_group_identity::{IndicatorGroupIdentity, NodeName};
 use sottomano_toml_config::Config;
 
 use self::{
-    article_row::ArticleRow, photo_credit_row::PhotoCreditRow, place_row::PlaceRow,
-    wallpaper_lookup::WallpaperLookupRow,
+    article::WallpaperArticleLink, photo_credit::WallpaperPhoto, place::WallpaperPlaceName,
+    wallpaper_lookup::WallpaperLookup,
 };
-use crate::{
-    group_indicators::{
-        group_indicator::IndicatorRefresh,
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
-        panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-        },
-    },
-    group_menus::group_menu_state::GroupMenuState,
+use crate::group_indicators::{
+    indicator_drawing::NodeIcon,
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
 };
-mod article_row;
-mod photo_credit_row;
-mod place_row;
+
+mod article;
+mod photo_credit;
+mod place;
 pub mod wallpaper_lookup;
 
 use iced::{Subscription, Task};
@@ -38,8 +30,6 @@ use sottomano_toml_config::{SecretPaths, secrets::StoredSecret};
 
 use self::wallpaper_lookup::Lookup;
 use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
-
-pub(super) const WALLPAPER_GLYPH: Phosphor = Phosphor::Image(Weight::Regular);
 
 pub struct WallpaperGroup {
     lookup: SubscribedSnapshot<Lookup>,
@@ -81,105 +71,38 @@ impl WallpaperGroup {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct WallpaperGroupNode<'model> {
-    pub wallpaper: &'model WallpaperGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
+impl<'model> PanelNode<'model> for &'model WallpaperGroup {
+    type Message = WallpaperMessage;
+    type Interaction = IndicatorGroupInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Wallpaper.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::Mountains(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let wallpaper = *self;
+        vec![
+            ErasedIndicator(WallpaperLookup { wallpaper }).into(),
+            ErasedIndicator(WallpaperPlaceName { wallpaper }).into(),
+            ErasedIndicator(WallpaperArticleLink { wallpaper }).into(),
+            ErasedIndicator(WallpaperPhoto { wallpaper }).into(),
+        ]
+    }
 }
 
-impl<'model> WallpaperGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
+impl<'model> IndicatorGroup<'model> for &'model WallpaperGroup {
+    type Headline = ErasedIndicator<WallpaperLookup<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
         IndicatorGroupIdentity::sole(IndicatorGroupFamily::Wallpaper)
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::Wallpaper.title())
-    }
-
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::Wallpaper,
-            self.wallpaper
-                .lookup
-                .indicator(
-                    |held_snapshot| held_snapshot.indicator(),
-                    WALLPAPER_GLYPH.into(),
-                )
-                .with_headline_glyph(Phosphor::Mountains(Weight::Regular).into()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for WallpaperGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let wallpaper = self.wallpaper;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
-        };
-        wallpaper
-            .lookup_rows()
-            .into_iter()
-            .map(|indicator| Box::new(WallpaperLookupRow { group, indicator }) as BoxedNode<'model>)
-            .chain(
-                wallpaper
-                    .place_rows()
-                    .into_iter()
-                    .map(|indicator| Box::new(PlaceRow { group, indicator }) as BoxedNode<'model>),
-            )
-            .chain(
-                wallpaper.article_rows().into_iter().map(|indicator| {
-                    Box::new(ArticleRow { group, indicator }) as BoxedNode<'model>
-                }),
-            )
-            .chain(wallpaper.photo_credit_rows().into_iter().map(|indicator| {
-                Box::new(PhotoCreditRow { group, indicator }) as BoxedNode<'model>
-            }))
-            .chain(headline_card_sources)
-            .collect()
-    }
-
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
-    }
-
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<WallpaperLookup<'model>> {
+        ErasedIndicator(WallpaperLookup { wallpaper: self })
     }
 }

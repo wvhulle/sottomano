@@ -1,5 +1,5 @@
 pub mod sqlite_compositor_styling;
-mod styling_group_indicators;
+pub mod styling_group_indicators;
 pub mod switch_heat_borders;
 
 use std::{io, sync::Arc};

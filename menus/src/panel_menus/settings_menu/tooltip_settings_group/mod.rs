@@ -1,14 +1,17 @@
 use iced::Task;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::shell_layer_appearance::ShellLayer,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    shell_theme::{shell_layer_appearance::ShellLayer, status_look::StatusLook},
 };
 use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        group_indicator::GroupIndicator, indicator_group_content::IndicatorGroupContent,
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::NodeIcon,
+        panel_node::{ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode},
     },
     panel_menus::settings_menu::layer_appearance_controls::{
         AppearanceMessage, LayerAppearanceControls,
@@ -49,24 +52,46 @@ impl TooltipSettingsGroup {
                 .map(TooltipSettingsMessage::Appearance),
         }
     }
+}
 
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> IndicatorGroupContent<'view> {
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::TooltipSettings,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::TooltipSettings.title(),
-                Phosphor::ChatCenteredText(Weight::Regular).into(),
-            ),
-            move || {
-                self.layer
-                    .indicators(config, TooltipSettingsMessage::Appearance)
-                    .into_iter()
-                    .collect()
-            },
-        )
+#[derive(Clone, Copy)]
+pub struct TooltipSettingsPanel<'model> {
+    pub tooltip_settings: &'model TooltipSettingsGroup,
+}
+
+impl<'model> PanelNode<'model> for TooltipSettingsPanel<'model> {
+    type Message = TooltipSettingsMessage;
+    type Interaction = TooltipSettingsMessage;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::ChatCenteredText(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        self.tooltip_settings
+            .layer
+            .nodes(TooltipSettingsMessage::Appearance)
+            .into_iter()
+            .collect()
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for TooltipSettingsPanel<'model> {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::TooltipSettings)
+    }
+
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title()),
+            status: StatusLook::default(),
+        })
     }
 }

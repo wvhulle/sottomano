@@ -1,7 +1,6 @@
-mod waydroid_row;
-use std::{borrow::Cow, future::Future};
+use std::{borrow::Cow, future::Future, marker::PhantomData};
 
-use iced::{Element, Subscription, Task};
+use iced::{Subscription, Task};
 use sottomano_surfaces::{
     background_runtime::{
         background_work::{own_bus_snapshot_subscription, snapshot_subscription},
@@ -12,8 +11,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupTitle},
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_commands::{
@@ -29,20 +27,19 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use self::waydroid_row::WaydroidRow;
 use crate::{
     group_indicators::{
-        group_indicator::{GroupIndicator, IndicatorRefresh},
-        indicator_group_content::{GroupEvent, IndicatorGroupHeader},
+        glyph_headline::GlyphHeadline,
+        indicator_drawing::NodeIcon,
         panel_node::{
-            BoxedNode, Liveness, NodeAlerts, NodeKey, NodeOpening, NodePlacement, PanelNode,
-            source_node::SourceNode,
+            ErasedIndicator, ErasedNode, IndicatorGroup, PanelNode, Press, Refresh, SharedSource,
         },
+        pressed_row::PressedRow,
+        source_placeholder::SourcePlaceholder,
         subscribed_snapshot::SubscribedSnapshot,
         toggle_control::{SwitchPosition, SwitchPresses},
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
     },
-    group_menus::group_menu_state::GroupMenuState,
     panel_menus::menu_routing::PanelMenusMessage,
 };
 
@@ -179,80 +176,6 @@ impl WaydroidContainerGroup {
             }
         }
     }
-
-    fn stamped_card(&self, shown: ShownWaydroid<'_>, body: Vec<Section>) -> Vec<Section> {
-        match shown {
-            ShownWaydroid::Detailed(_) => self.detail.hover_card_with(body),
-            ShownWaydroid::Listed(_) => self.listing.hover_card_with(body),
-        }
-    }
-
-    fn container_indicator<'view>(
-        &'view self,
-        shown: ShownWaydroid<'view>,
-    ) -> GroupIndicator<'view> {
-        let row = WaydroidContainerIndicator { shown }
-            .indicator()
-            .with_hover_card(Box::new(move |_| {
-                self.stamped_card(shown, WaydroidContainerIndicator { shown }.hover_card())
-            }));
-        match self.container_switch.activity() {
-            Some(_) => self
-                .container_switch
-                .attach_switch_press(row, WaydroidContainerInteraction::ContainerSwitchPressed),
-            None => row.inert_switch(match shown.container() {
-                ContainerRunState::Running => SwitchPosition::On,
-                ContainerRunState::Stopped => SwitchPosition::Off,
-            }),
-        }
-    }
-
-    fn indicator_rows(&self) -> Vec<GroupIndicator<'_>> {
-        if let Some(readout) = self.detail.get() {
-            return self.waydroid_indicators(ShownWaydroid::Detailed(readout));
-        }
-        self.listing.indicator_rows(
-            |listing| self.waydroid_indicators(ShownWaydroid::Listed(listing)),
-            IconGlyph::SimpleIcon(SimpleIcon::Android),
-        )
-    }
-
-    fn waydroid_indicators<'view>(
-        &'view self,
-        shown: ShownWaydroid<'view>,
-    ) -> Vec<GroupIndicator<'view>> {
-        let container_indicator = self.container_indicator(shown);
-        if shown.container() == ContainerRunState::Stopped {
-            return vec![container_indicator];
-        }
-        let session_indicator = WaydroidSessionIndicator {
-            state: shown.state(),
-        }
-        .indicator()
-        .with_hover_card(Box::new(move |_| {
-            self.stamped_card(
-                shown,
-                WaydroidSessionIndicator {
-                    state: shown.state(),
-                }
-                .hover_card(),
-            )
-        }));
-        let session_indicator = match shown.state() {
-            WaydroidState::Session { .. } => session_indicator.on_switch_press(
-                SwitchPosition::On,
-                STOP_SESSION_HINT,
-                WaydroidContainerInteraction::StopSession,
-            ),
-            WaydroidState::ContainerOnly | WaydroidState::Absent => session_indicator
-                .on_switch_press(
-                    SwitchPosition::Off,
-                    START_SESSION_HINT,
-                    WaydroidContainerInteraction::StartSession,
-                ),
-        };
-        vec![container_indicator, session_indicator]
-    }
 }
 
 impl WaydroidContainerGroup {
@@ -273,106 +196,98 @@ impl WaydroidContainerGroup {
 }
 
 impl WaydroidContainerGroup {
-    fn group_rows(&self) -> Vec<GroupIndicator<'_>> {
-        self.indicator_rows()
+    fn waydroid_nodes<'model>(
+        &'model self,
+        shown: ShownWaydroid<'model>,
+    ) -> Vec<ErasedNode<'model>> {
+        let container = ErasedIndicator(PressedRow {
+            row: WaydroidContainerIndicator { shown },
+            left_click: self
+                .container_switch
+                .switch_press(WaydroidContainerInteraction::ContainerSwitchPressed),
+        })
+        .into();
+        if shown.container() == ContainerRunState::Stopped {
+            return vec![container];
+        }
+        let session_press = match shown.state() {
+            WaydroidState::Session { .. } => Press::Switches {
+                position: SwitchPosition::On,
+                does: STOP_SESSION_HINT,
+                interaction: WaydroidContainerInteraction::StopSession,
+            },
+            WaydroidState::ContainerOnly | WaydroidState::Absent => Press::Switches {
+                position: SwitchPosition::Off,
+                does: START_SESSION_HINT,
+                interaction: WaydroidContainerInteraction::StartSession,
+            },
+        };
+        vec![
+            container,
+            ErasedIndicator(PressedRow {
+                row: WaydroidSessionIndicator {
+                    state: shown.state(),
+                },
+                left_click: session_press,
+            })
+            .into(),
+        ]
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct WaydroidContainerGroupNode<'model> {
-    pub waydroid_container: &'model WaydroidContainerGroup,
-    pub config: &'model Config,
-    pub node_states: &'model GroupMenuState,
-}
+impl<'model> PanelNode<'model> for &'model WaydroidContainerGroup {
+    type Message = PanelMenusMessage;
+    type Interaction = WaydroidContainerInteraction;
+    type Child = ErasedNode<'model>;
 
-impl<'model> WaydroidContainerGroupNode<'model> {
-    #[must_use]
-    pub fn identity(&self) -> IndicatorGroupIdentity {
-        IndicatorGroupIdentity::sole(IndicatorGroupFamily::WaydroidContainer)
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::WaydroidContainer.title())
     }
 
-    #[must_use]
-    pub fn title(&self) -> IndicatorGroupTitle {
-        IndicatorGroupTitle::fixed(IndicatorGroupFamily::WaydroidContainer.title())
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(IconGlyph::SimpleIcon(SimpleIcon::Android))
     }
 
-    fn header(&self, _clock: Clock) -> IndicatorGroupHeader<'model> {
-        IndicatorGroupHeader::sole(
-            IndicatorGroupFamily::WaydroidContainer,
-            GroupIndicator::glyph_only(
-                IndicatorGroupFamily::WaydroidContainer.title(),
-                IconGlyph::SimpleIcon(SimpleIcon::Android),
-            )
-            .with_status_look(self.waydroid_container.shown_status_look()),
-        )
-    }
-}
-
-impl<'model> PanelNode<'model> for WaydroidContainerGroupNode<'model> {
-    fn key(&self) -> NodeKey {
-        NodeKey::Group(self.identity())
-    }
-
-    fn liveness(&self) -> Liveness {
-        self.node_states.liveness(&self.key())
-    }
-
-    fn source(&self) -> Subscription<PanelMenusMessage> {
+    fn source(&self, _config: &Config) -> Subscription<PanelMenusMessage> {
         WaydroidContainerGroup::listing_sources()
     }
 
-    fn alerts(&self, clock: Clock) -> NodeAlerts {
-        self.header(clock).node_alerts()
-    }
-
-    fn children(&self, clock: Clock) -> Vec<BoxedNode<'model>> {
-        let group = *self;
-        let headline_card_sources = match self.node_states.hovered_headline(&self.identity()) {
-            NodeOpening::Opened => self.header(clock).headline_indicator.section_nodes(
-                &self.key(),
-                Liveness::Pinned,
-                self.config,
-                clock,
-            ),
-            NodeOpening::Closed => Vec::new(),
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let waydroid = *self;
+        let rows = if let Some(readout) = waydroid.detail.get() {
+            waydroid.waydroid_nodes(ShownWaydroid::Detailed(readout))
+        } else if let Some(listing) = waydroid.listing.get() {
+            waydroid.waydroid_nodes(ShownWaydroid::Listed(listing))
+        } else {
+            vec![
+                ErasedIndicator(SourcePlaceholder {
+                    snapshot: &waydroid.listing,
+                    glyph: IconGlyph::SimpleIcon(SimpleIcon::Android),
+                    refresh: Refresh::Unrefreshable,
+                    source: PhantomData,
+                })
+                .into(),
+            ]
         };
-        group
-            .waydroid_container
-            .group_rows()
-            .into_iter()
-            .map(|indicator| Box::new(WaydroidRow { group, indicator }) as BoxedNode<'model>)
-            .chain([Box::new(SourceNode {
-                key: NodeKey::Source {
-                    owner: Box::new(self.key()),
-                    source: "WaydroidContainer rows",
-                },
-                liveness: Liveness::Pinned,
-                subscribe: move || group.waydroid_container.container_sources(),
-            }) as BoxedNode<'model>])
-            .chain(headline_card_sources)
+        rows.into_iter()
+            .chain([SharedSource::listed("WaydroidContainer rows", move || {
+                waydroid.container_sources()
+            })])
             .collect()
     }
+}
 
-    fn hover_card(&self, clock: Clock) -> Option<HoverCard> {
-        self.header(clock).node_hover_card(self.node_states, clock)
+impl<'model> IndicatorGroup<'model> for &'model WaydroidContainerGroup {
+    type Headline = ErasedIndicator<GlyphHeadline>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::WaydroidContainer)
     }
 
-    fn refresh(&self, clock: Clock) -> IndicatorRefresh {
-        self.header(clock).headline_indicator.refresh
-    }
-
-    fn view(
-        self: Box<Self>,
-        placement: NodePlacement,
-        clock: Clock,
-    ) -> Element<'model, GroupEvent> {
-        let group = *self;
-        group.header(clock).node_view(
-            move || group.children(clock),
-            group.config,
-            group.node_states,
-            placement,
-            clock,
-        )
+    fn headline(&self) -> ErasedIndicator<GlyphHeadline> {
+        ErasedIndicator(GlyphHeadline {
+            name: NodeName::fixed(IndicatorGroupFamily::WaydroidContainer.title()),
+            status: self.shown_status_look(),
+        })
     }
 }

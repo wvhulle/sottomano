@@ -1,14 +1,18 @@
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    glyph_icons::phosphor::Weight, hover_cards::hover_card_body::dictionary_table,
-    indicator_group_identity::IndicatorGroupFamily,
+    glyph_icons::phosphor::Weight,
+    hover_cards::hover_card_body::dictionary_table,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 
-use crate::group_indicators::{group_indicator::GroupIndicator, indicator_drawing::ReadoutBadge};
+use self::firmware_upgrades::FirmwareUpgrades;
+use crate::group_indicators::{
+    indicator_drawing::{IndicatorReadout, NodeIcon, ReadoutBadge},
+    panel_node::{ErasedIndicator, ErasedNode, Held, Indicator, IndicatorGroup, PanelNode},
+};
 
-mod firmware_upgrades_indicator;
+mod firmware_upgrades;
 
-use firmware_upgrades_indicator::{firmware_upgrades_badge, firmware_upgrades_panel_visibility};
 use sottomano_surfaces::{
     background_runtime::{
         background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
@@ -23,9 +27,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use crate::group_indicators::{
-    indicator_group_content::IndicatorGroupContent, subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 #[derive(Default)]
 pub struct PendingUpgradesGroup {
@@ -66,71 +68,108 @@ impl PendingUpgradesGroup {
             PendingUpgradesInteraction::OpenTerminal(terminal) => terminal.open(),
         }
     }
+}
 
-    #[must_use]
-    pub fn group_content<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> IndicatorGroupContent<'view> {
-        let build_pending_upgrades_indicator = move || {
-            self.indicator().with_hover_card(Box::new(move |_| {
-                self.firmware.hover_card_with(self.hover_card())
-            }))
-        };
-        let headline_indicator = build_pending_upgrades_indicator()
-            .with_headline_glyph(Phosphor::ArrowFatLinesUp(Weight::Regular).into());
-        IndicatorGroupContent::expandable(
-            IndicatorGroupFamily::PendingUpgrades,
-            headline_indicator,
-            move || {
-                [
-                    vec![build_pending_upgrades_indicator()],
-                    self.firmware_upgrades_rows(config),
-                ]
-                .into_iter()
-                .flatten()
-                .collect()
-            },
-        )
-    }
+pub struct AvailableUpgrades<'model> {
+    pub pending_upgrades: &'model PendingUpgradesGroup,
+}
 
-    fn category_badges(&self) -> [Option<usize>; 1] {
-        [self
+impl AvailableUpgrades<'_> {
+    fn listed_firmware(&self) -> Option<&Vec<FirmwareUpgrade>> {
+        self.pending_upgrades
             .firmware
-            .visible_indicator(|upgrades| firmware_upgrades_panel_visibility(upgrades))
-            .map(|upgrades| firmware_upgrades_badge(upgrades))]
+            .get()
+            .filter(|upgrades| !upgrades.is_empty())
     }
 }
 
-impl PendingUpgradesGroup {
-    fn hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Count",
-            dictionary_table(
-                self.firmware
-                    .visible_indicator(|upgrades| firmware_upgrades_panel_visibility(upgrades))
-                    .map(|upgrades| {
-                        LabeledValue::new(
-                            firmware_upgrades_indicator::LABEL,
-                            Quantity::count(upgrades.len()),
-                        )
-                    }),
-            ),
-        )]
+impl<'model> PanelNode<'model> for AvailableUpgrades<'model> {
+    type Message = PendingUpgradesMessage;
+    type Interaction = PendingUpgradesInteraction;
+    type Child = Section;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed("Available upgrades")
     }
 
-    fn indicator(&self) -> GroupIndicator<'_> {
-        let base = GroupIndicator::glyph_only(
-            "Available upgrades",
-            Phosphor::ArrowCircleUp(Weight::Regular).into(),
-        )
-        .with_hover_card(Box::new(move |_| self.hover_card()));
-        let total: usize = self.category_badges().into_iter().flatten().sum();
-        let badge = if total > 0 {
-            ReadoutBadge::Counted(total)
-        } else {
-            ReadoutBadge::Unbadged
-        };
-        base.with_badge(badge)
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::ArrowCircleUp(Weight::Regular).into())
+    }
+
+    fn children(&self, _config: &'model Config, _clock: Clock) -> Vec<Section> {
+        self.pending_upgrades
+            .firmware
+            .hover_card_with(vec![Section::new(
+                "Count",
+                dictionary_table(self.listed_firmware().map(|upgrades| {
+                    LabeledValue::new(firmware_upgrades::LABEL, Quantity::count(upgrades.len()))
+                })),
+            )])
+    }
+}
+
+impl<'model> Indicator<'model> for AvailableUpgrades<'model> {
+    type Reading = ();
+
+    fn reading(&self) -> Held<'model, ()> {
+        Held::Current(&())
+    }
+
+    fn readout(
+        &self,
+        _reading: &'model (),
+        _config: &'model Config,
+        _clock: Clock,
+    ) -> IndicatorReadout {
+        IndicatorReadout {
+            badge: match self.listed_firmware().map_or(0, Vec::len) {
+                0 => ReadoutBadge::Unbadged,
+                total => ReadoutBadge::Counted(total),
+            },
+            ..IndicatorReadout::default()
+        }
+    }
+}
+
+impl<'model> PanelNode<'model> for &'model PendingUpgradesGroup {
+    type Message = PendingUpgradesMessage;
+    type Interaction = PendingUpgradesInteraction;
+    type Child = ErasedNode<'model>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::PendingUpgrades.title())
+    }
+
+    fn icon(&self, _config: &Config) -> NodeIcon {
+        NodeIcon::Glyph(Phosphor::ArrowFatLinesUp(Weight::Regular).into())
+    }
+
+    fn children(&self, config: &'model Config, _clock: Clock) -> Vec<ErasedNode<'model>> {
+        let pending_upgrades = *self;
+        vec![
+            ErasedIndicator(AvailableUpgrades { pending_upgrades }).into(),
+            ErasedIndicator(FirmwareUpgrades {
+                pending_upgrades,
+                install: PendingUpgradesInteraction::OpenTerminal(TerminalCommand::running(
+                    config,
+                    ["fwupdmgr", "update"].map(String::from),
+                )),
+            })
+            .into(),
+        ]
+    }
+}
+
+impl<'model> IndicatorGroup<'model> for &'model PendingUpgradesGroup {
+    type Headline = ErasedIndicator<AvailableUpgrades<'model>>;
+
+    fn identity(&self) -> IndicatorGroupIdentity {
+        IndicatorGroupIdentity::sole(IndicatorGroupFamily::PendingUpgrades)
+    }
+
+    fn headline(&self) -> ErasedIndicator<AvailableUpgrades<'model>> {
+        ErasedIndicator(AvailableUpgrades {
+            pending_upgrades: self,
+        })
     }
 }
