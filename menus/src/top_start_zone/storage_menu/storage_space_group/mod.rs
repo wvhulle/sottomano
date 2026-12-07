@@ -351,8 +351,11 @@ impl PanelNode for StorageSpaceGroup {
         });
         Subscription::batch(
             once(
-                NodeFeed::of::<BlockFilesystemDiscovery>((), StorageSpaceMessage::Discovered)
-                    .subscription(),
+                NodeFeed::snapshot_feed::<BlockFilesystemDiscovery>(
+                    (),
+                    StorageSpaceMessage::Discovered,
+                )
+                .subscription(),
             )
             .chain(card_feeds),
         )

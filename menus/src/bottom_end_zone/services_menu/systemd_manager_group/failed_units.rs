@@ -231,8 +231,9 @@ impl PanelNode for FailedUnitsRow {
         config: &'node Config,
         _place: NodePlace,
     ) -> NodeGestures<'node, FailedUnitsMessage> {
-        NodeGestures(
-            self.failed
+        NodeGestures {
+            gestures: self
+                .failed
                 .get()
                 .into_iter()
                 .map(|failed| NodeGesture {
@@ -243,7 +244,7 @@ impl PanelNode for FailedUnitsRow {
                     )),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(

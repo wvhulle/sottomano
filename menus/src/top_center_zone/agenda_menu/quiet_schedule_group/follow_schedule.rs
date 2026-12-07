@@ -95,19 +95,21 @@ impl PanelNode for FollowSchedule {
         _config: &'node Config,
         _input: Self::Input<'node>,
     ) -> NodeGestures<'node, FollowScheduleMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match self.schedule_adherence {
-                QuietScheduleAdherence::Followed => "stop following the daily quiet schedule",
-                QuietScheduleAdherence::Ignored => {
-                    "start and end do not disturb on the daily schedule"
-                }
-            }),
-            response: GestureResponse::Switches {
-                position: self.schedule_adherence.into(),
-                message: FollowScheduleMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(match self.schedule_adherence {
+                    QuietScheduleAdherence::Followed => "stop following the daily quiet schedule",
+                    QuietScheduleAdherence::Ignored => {
+                        "start and end do not disturb on the daily schedule"
+                    }
+                }),
+                response: GestureResponse::Switches {
+                    position: self.schedule_adherence.into(),
+                    message: FollowScheduleMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

@@ -98,18 +98,20 @@ impl PanelNode for AllMobileRadios {
         input: ModemRowInput<'node>,
     ) -> NodeGestures<'node, AllMobileRadiosMessage> {
         let readings = input.readings;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match readings.any_radio_power {
-                RadioPower::On => "turn all mobile radios off",
-                RadioPower::Off => "turn all mobile radios on",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position: readings.any_radio_power.into(),
-                message: AllMobileRadiosMessage::Toggle,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match readings.any_radio_power {
+                    RadioPower::On => "turn all mobile radios off",
+                    RadioPower::Off => "turn all mobile radios on",
+                }
+                .into(),
+                response: GestureResponse::Switches {
+                    position: readings.any_radio_power.into(),
+                    message: AllMobileRadiosMessage::Toggle,
+                },
+            }],
+        }
     }
 
     fn view<'node>(

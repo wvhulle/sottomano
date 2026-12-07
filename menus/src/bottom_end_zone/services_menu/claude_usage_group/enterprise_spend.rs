@@ -219,7 +219,7 @@ impl PanelNode for EnterpriseSpendRow {
                 let Some(spend) = self.spend.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::of_severity(enterprise_severity(spend, clock))
+                let alert = NodeAlert::from(enterprise_severity(spend, clock))
                     .with_quota_windows(spend.quotas(clock.utc()));
                 self.state.raised(alert, &self.name(), config, clock)
             }

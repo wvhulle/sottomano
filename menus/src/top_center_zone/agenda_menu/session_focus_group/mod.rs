@@ -164,6 +164,8 @@ impl SessionFocusGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+        let headline_name = self.focus_session_run.name();
+        let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         match row {
             name if *name == self.focus_session_run.name() => NodeCard::described(

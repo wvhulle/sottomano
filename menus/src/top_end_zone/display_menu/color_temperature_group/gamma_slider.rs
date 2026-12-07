@@ -132,8 +132,10 @@ impl PanelNode for GammaSlider {
         _config: &'node Config,
         _input: Self::Input<'node>,
     ) -> NodeGestures<'node, GammaSliderMessage> {
-        NodeGestures(
-            self.slider
+        NodeGestures {
+            gestures: self
+                .slider
+                .expanding_slider
                 .press_actions()
                 .into_iter()
                 .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
@@ -145,7 +147,7 @@ impl PanelNode for GammaSlider {
                     })),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(

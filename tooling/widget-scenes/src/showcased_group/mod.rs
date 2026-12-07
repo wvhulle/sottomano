@@ -1,3 +1,4 @@
+use sottomano_menus::group_indicators::node_tree::hovered_card_key;
 mod showcased_menus;
 use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::{Element, Task};
@@ -10,9 +11,7 @@ use sottomano_menus::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
-    },
+    hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::IndicatorGroupFamily,
     shell_theme::shell_layer_appearance::LayerAppearance,
@@ -211,14 +210,10 @@ impl ShowcasedGroup {
     ) -> Option<HoverCard> {
         match self {
             ShowcasedGroup::Menus(menus) => {
-                let key = target.indicator_key()?.clone();
-                let card = menus.card(&key, config, group_menus, clock);
-                HoverCard::new(
-                    card.sections,
-                    card.press_actions,
-                    Vec::new(),
-                    CardHeader::Unheaded,
-                )
+                let card_key = hovered_card_key(target)?;
+                menus
+                    .card(&card_key, config, group_menus, clock)
+                    .described_hover_card(target, &card_key, Vec::new())
             }
             ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session) => {
                 session.standalone_hover_card(target, config, clock)

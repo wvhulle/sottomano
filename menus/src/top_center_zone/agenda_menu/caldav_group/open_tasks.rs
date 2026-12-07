@@ -222,7 +222,7 @@ impl OpenTasks {
     }
 
     fn alert(&self, open_tasks: &OpenTaskList, clock: Clock) -> NodeAlert<OpenTasksMessage> {
-        NodeAlert::of_severity(self.overdue_severity(open_tasks, clock))
+        NodeAlert::from(self.overdue_severity(open_tasks, clock))
     }
 
     fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, OpenTasksMessage> {

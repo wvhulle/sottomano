@@ -214,8 +214,8 @@ impl PanelNode for OomKillLog {
         _place: NodePlace,
     ) -> NodeGestures<'node, OomKillLogMessage> {
         let journal_args = Some(OomKillEntry::follow_log_args());
-        NodeGestures(
-            journal_args
+        NodeGestures {
+            gestures: journal_args
                 .into_iter()
                 .map(|journalctl_args| NodeGesture {
                     gesture: MouseGesture::LeftClick,
@@ -225,7 +225,7 @@ impl PanelNode for OomKillLog {
                     )),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(
@@ -258,7 +258,8 @@ impl PanelNode for OomKillLog {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<Vec<OomKillEntry>>((), OomKillLogMessage::Entries).subscription()
+                NodeFeed::snapshot_feed::<Vec<OomKillEntry>>((), OomKillLogMessage::Entries)
+                    .subscription()
             }
         }
     }

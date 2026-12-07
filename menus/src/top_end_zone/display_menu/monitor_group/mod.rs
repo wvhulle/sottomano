@@ -137,7 +137,7 @@ impl MonitorGroup {
                 &backlight.gestures(config, NodePlace::PanelItem),
             ),
             None if *row == self.auto_brightness.name() => NodeCard::described(
-                self.auto_brightness.sections(),
+                self.auto_brightness.toggle.hover_card(),
                 &self.auto_brightness.gestures(config, NodePlace::PanelItem),
             ),
             None => NodeCard::described(
@@ -261,13 +261,15 @@ impl PanelNode for MonitorGroup {
     ) -> NodeGestures<'node, MonitorMessage> {
         match self.backlight_sliders.sliders.is_empty() {
             true => NodeGestures::default(),
-            false => NodeGestures(vec![NodeGesture {
-                gesture: MouseGesture::Scroll,
-                does: Cow::Borrowed("change every backlight"),
-                response: GestureResponse::Scrolls(Rc::new(|delta| {
-                    MonitorMessage::BacklightSliders(BacklightSlidersMessage::ScrollAll(delta))
-                })),
-            }]),
+            false => NodeGestures {
+                gestures: vec![NodeGesture {
+                    gesture: MouseGesture::Scroll,
+                    does: Cow::Borrowed("change every backlight"),
+                    response: GestureResponse::Scrolls(Rc::new(|delta| {
+                        MonitorMessage::BacklightSliders(BacklightSlidersMessage::ScrollAll(delta))
+                    })),
+                }],
+            },
         }
     }
 

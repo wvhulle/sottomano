@@ -63,15 +63,13 @@ fn drive_health_alert<Message>(health: &DriveHealth) -> NodeAlert<Message> {
             .noting_critical(&format!("({})", thresholds.basis.text(thresholds.critical))),
         DriveTemperature::Unreported(_) => alert,
     };
-    temperature_rule(NodeAlert::of_severity(
-        health.temperature_level().max(error_level),
-    ))
-    .critical_past(Crossing::Above, &TOLERATED_IO_ERRORS, |errors| {
-        format!("{errors} I/O errors")
-    })
-    .with_state_toast(
-        SeverityToast::new(Severity::Critical, "Drive needs attention").with_body(body),
-    )
+    temperature_rule(NodeAlert::from(health.temperature_level().max(error_level)))
+        .critical_past(Crossing::Above, &TOLERATED_IO_ERRORS, |errors| {
+            format!("{errors} I/O errors")
+        })
+        .with_state_toast(
+            SeverityToast::new(Severity::Critical, "Drive needs attention").with_body(body),
+        )
 }
 
 fn drive_health_hover_card(health: &DriveHealth) -> Vec<Section> {

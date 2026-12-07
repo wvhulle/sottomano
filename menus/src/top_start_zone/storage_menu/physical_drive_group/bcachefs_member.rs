@@ -104,7 +104,7 @@ impl BcachefsMember {
     }
 
     pub fn member_alert<Message>(&self, device: &BcachefsDeviceSpace) -> NodeAlert<Message> {
-        NodeAlert::of_severity(BcachefsMemberIndicator { device }.writable_severity())
+        NodeAlert::from(BcachefsMemberIndicator { device }.writable_severity())
     }
 
     pub fn sections(&self, readings: &DiskReadings) -> Vec<Section> {

@@ -163,11 +163,14 @@ impl DirectionThroughput {
     pub fn sections(&self, readings: &ReachabilityReadings) -> Vec<Section> {
         readings.throughput.sections_described_by(|samples| {
             let throughput = self.throughput(samples);
-            let metered = match (samples.metering, readings.metered_volume.displayed_totals()) {
-                (Metering::Metered, Some(totals)) => {
-                    vec![metered_section(&totals, throughput.direction)]
-                }
-                (Metering::Metered | Metering::Unmetered, _) => Vec::new(),
+            let metered = match samples.metering {
+                Metering::Metered => readings
+                    .metered_volume
+                    .displayed_totals()
+                    .map(|totals| metered_section(&totals, throughput.direction))
+                    .into_iter()
+                    .collect(),
+                Metering::Unmetered => Vec::new(),
             };
             [throughput_rate_section(throughput)]
                 .into_iter()

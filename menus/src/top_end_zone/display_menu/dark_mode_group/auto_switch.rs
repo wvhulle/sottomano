@@ -188,10 +188,6 @@ impl AutoSwitch {
         NodeName::fixed(AUTO_SWITCH_NAME)
     }
 
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        self.schedule.schedule_hover_card(clock)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, AutoSwitchMessage> {
         status_glyph(
             Phosphor::Clock(Weight::Regular).into(),
@@ -264,19 +260,23 @@ impl PanelNode for AutoSwitch {
         _input: Self::Input<'node>,
     ) -> NodeGestures<'node, AutoSwitchMessage> {
         let arming = self.schedule.saved_schedule.auto_switch_arming;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match arming {
-                AutoSwitchArming::Armed => {
-                    "stop switching between light and dark at sunrise and sunset"
-                }
-                AutoSwitchArming::Disarmed => "switch to light at sunrise and to dark at sunset",
-            }),
-            response: GestureResponse::Switches {
-                position: arming.into(),
-                message: AutoSwitchMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(match arming {
+                    AutoSwitchArming::Armed => {
+                        "stop switching between light and dark at sunrise and sunset"
+                    }
+                    AutoSwitchArming::Disarmed => {
+                        "switch to light at sunrise and to dark at sunset"
+                    }
+                }),
+                response: GestureResponse::Switches {
+                    position: arming.into(),
+                    message: AutoSwitchMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

@@ -172,6 +172,8 @@ impl PendingUpgradesGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.available_upgrades.name();
+        let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.available_upgrades.name() => NodeCard::described(
                 self.available_upgrades.sections(&self.firmware),

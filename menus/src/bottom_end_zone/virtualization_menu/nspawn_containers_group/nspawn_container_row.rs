@@ -106,13 +106,14 @@ impl From<NodeStateMessage> for NspawnContainerMessage {
 
 impl NspawnContainerRow {
     pub fn adopt(self, container: NspawnContainer) -> Self {
-        let service_switch = match (&self.service_switch, container.controllable_service()) {
-            (ServiceSwitch::Controlled { service_name, .. }, Some(wanted))
-                if service_name == wanted =>
-            {
-                self.service_switch
-            }
-            _ => ServiceSwitch::from(&container),
+        let service_switch = match container.controllable_service() {
+            Some(wanted) => match &self.service_switch {
+                ServiceSwitch::Controlled { service_name, .. } if service_name == wanted => {
+                    self.service_switch
+                }
+                _ => ServiceSwitch::from(&container),
+            },
+            None => ServiceSwitch::from(&container),
         };
         Self {
             container,

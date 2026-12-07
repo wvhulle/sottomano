@@ -141,7 +141,7 @@ impl VirtualMachinesGroup {
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match self.machines.get(&row.to_string()) {
             Some(machine) => NodeCard::described(
-                machine.sections(clock),
+                machine.record.sections(clock),
                 &machine.gestures(config, NodePlace::PanelItem),
             ),
             None => NodeCard::default(),

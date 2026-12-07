@@ -40,16 +40,10 @@ const FAILED_LOOK: StatusLook = StatusLook {
 };
 
 #[derive(Debug, Default)]
-pub(super) enum ControllerDiscovery {
+pub enum ControllerDiscovery {
     #[default]
     Watching,
     Failed(ChangeWatchFailure),
-}
-
-#[derive(Clone, Copy)]
-pub struct DiscoveryInput<'input> {
-    pub failure: &'input ChangeWatchFailure,
-    pub place: NodePlace,
 }
 
 pub struct DiscoveryFailureRow {

@@ -116,13 +116,15 @@ impl PanelNode for AudioGroup {
         _place: NodePlace,
     ) -> NodeGestures<'node, AudioMessage> {
         match self.speaker.presence(&self.audio) {
-            Presence::Listed => NodeGestures(vec![NodeGesture {
-                gesture: MouseGesture::Scroll,
-                does: Cow::Borrowed("change the output volume"),
-                response: GestureResponse::Scrolls(Rc::new(|delta| {
-                    channel_message(ControlKind::Sink, ControlMessage::Scroll(delta))
-                })),
-            }]),
+            Presence::Listed => NodeGestures {
+                gestures: vec![NodeGesture {
+                    gesture: MouseGesture::Scroll,
+                    does: Cow::Borrowed("change the output volume"),
+                    response: GestureResponse::Scrolls(Rc::new(|delta| {
+                        channel_message(ControlKind::Sink, ControlMessage::Scroll(delta))
+                    })),
+                }],
+            },
             Presence::Unlisted => NodeGestures::default(),
         }
     }

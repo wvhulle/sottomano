@@ -161,18 +161,20 @@ impl PanelNode for StandbyRow {
         input: IdleRowInput<'node>,
     ) -> NodeGestures<'node, StandbyMessage> {
         let position = SwitchPosition::from(input.readings.external_power_standby);
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match position {
-                SwitchPosition::On => "skip idle standby while on external power",
-                SwitchPosition::Off => "let idle standby run on external power",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position,
-                message: StandbyMessage::Toggle,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match position {
+                    SwitchPosition::On => "skip idle standby while on external power",
+                    SwitchPosition::Off => "let idle standby run on external power",
+                }
+                .into(),
+                response: GestureResponse::Switches {
+                    position,
+                    message: StandbyMessage::Toggle,
+                },
+            }],
+        }
     }
 
     fn update(

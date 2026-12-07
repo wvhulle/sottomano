@@ -289,14 +289,18 @@ impl PanelNode for CiTaskRow {
         _config: &'node Config,
         input: CiTaskInput<'node>,
     ) -> NodeGestures<'node, CiTaskMessage> {
-        NodeGestures(match &input.task.stop_control {
-            stop_control @ TaskStopControl::StopContainers { .. } => vec![NodeGesture {
-                gesture: MouseGesture::RightClick,
-                does: Cow::Borrowed(CANCEL_RUN_HINT),
-                response: GestureResponse::Sends(CiTaskMessage::CancelRun(stop_control.clone())),
-            }],
-            TaskStopControl::NoContainerNow => Vec::new(),
-        })
+        NodeGestures {
+            gestures: match &input.task.stop_control {
+                stop_control @ TaskStopControl::StopContainers { .. } => vec![NodeGesture {
+                    gesture: MouseGesture::RightClick,
+                    does: Cow::Borrowed(CANCEL_RUN_HINT),
+                    response: GestureResponse::Sends(CiTaskMessage::CancelRun(
+                        stop_control.clone(),
+                    )),
+                }],
+                TaskStopControl::NoContainerNow => Vec::new(),
+            },
+        }
     }
 
     fn update(

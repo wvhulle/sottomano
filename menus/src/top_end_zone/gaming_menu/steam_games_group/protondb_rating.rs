@@ -175,10 +175,11 @@ impl PanelNode for ProtonDbRow {
 
     fn subscription(&self, _config: &Config) -> Subscription<ProtonDbMessage> {
         match self.state.liveness() {
-            Liveness::Open => {
-                NodeFeed::of::<ProtonDbCompatibility>(self.app_id, ProtonDbMessage::Compatibility)
-                    .subscription()
-            }
+            Liveness::Open => NodeFeed::snapshot_feed::<ProtonDbCompatibility>(
+                self.app_id,
+                ProtonDbMessage::Compatibility,
+            )
+            .subscription(),
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
     }

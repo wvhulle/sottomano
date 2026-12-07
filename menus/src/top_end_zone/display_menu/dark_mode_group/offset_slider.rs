@@ -9,7 +9,6 @@ use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::weather_icons::WeatherIcon,
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     localized_text::localized_durations::signed_duration_text,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
@@ -60,10 +59,6 @@ impl From<NodeStateMessage> for OffsetSliderMessage {
 impl OffsetSlider {
     pub fn name(&self) -> NodeName {
         NodeName::Named(self.slider.name.clone())
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.slider.readout_hover_card()
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, OffsetSliderMessage> {
@@ -120,8 +115,10 @@ impl PanelNode for OffsetSlider {
         _config: &'node Config,
         _input: Self::Input<'node>,
     ) -> NodeGestures<'node, OffsetSliderMessage> {
-        NodeGestures(
-            self.slider
+        NodeGestures {
+            gestures: self
+                .slider
+                .expanding_slider
                 .press_actions()
                 .into_iter()
                 .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
@@ -133,7 +130,7 @@ impl PanelNode for OffsetSlider {
                     })),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(

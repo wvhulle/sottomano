@@ -174,7 +174,7 @@ impl PortableDeviceCard {
         match self
             .access_rows
             .iter()
-            .find(|access_row| access_row.name() == *row)
+            .find(|access_row| access_row.kind.row_name() == *row)
         {
             Some(access_row) => NodeCard::described(
                 access_row.sections(&self.device),

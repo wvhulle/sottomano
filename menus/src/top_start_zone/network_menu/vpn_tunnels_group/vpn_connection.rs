@@ -177,24 +177,26 @@ impl PanelNode for VpnConnectionRow {
         _input: VpnRowInput<'node>,
     ) -> NodeGestures<'node, VpnConnectionMessage> {
         let vpn_switch = self.connection.switch();
-        NodeGestures(vec![match vpn_switch {
-            NmConnectionSwitch::Connect(_) => NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: "connect the VPN".into(),
-                response: GestureResponse::Switches {
-                    position: SwitchPosition::Off,
-                    message: VpnConnectionMessage::Switch(vpn_switch),
+        NodeGestures {
+            gestures: vec![match vpn_switch {
+                NmConnectionSwitch::Connect(_) => NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: "connect the VPN".into(),
+                    response: GestureResponse::Switches {
+                        position: SwitchPosition::Off,
+                        message: VpnConnectionMessage::Switch(vpn_switch),
+                    },
                 },
-            },
-            NmConnectionSwitch::Disconnect(_) => NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: "disconnect the VPN".into(),
-                response: GestureResponse::Switches {
-                    position: SwitchPosition::On,
-                    message: VpnConnectionMessage::Switch(vpn_switch),
+                NmConnectionSwitch::Disconnect(_) => NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: "disconnect the VPN".into(),
+                    response: GestureResponse::Switches {
+                        position: SwitchPosition::On,
+                        message: VpnConnectionMessage::Switch(vpn_switch),
+                    },
                 },
-            },
-        }])
+            }],
+        }
     }
 
     fn view<'node>(

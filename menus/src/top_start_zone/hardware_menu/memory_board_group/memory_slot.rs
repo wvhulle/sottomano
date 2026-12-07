@@ -173,10 +173,6 @@ pub struct MemorySlot {
 }
 
 impl MemorySlot {
-    pub fn name(&self) -> NodeName {
-        self.name.clone()
-    }
-
     pub fn sections(&self, readings: &MemoryBoardReadings) -> Vec<Section> {
         let board = match &self.board {
             SlotBoard::Described(machine) => board_section(machine),
@@ -222,7 +218,7 @@ impl PanelNode for MemorySlot {
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
+                MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config, input.readings))
                     .toggles(self.state.toggles(config)),

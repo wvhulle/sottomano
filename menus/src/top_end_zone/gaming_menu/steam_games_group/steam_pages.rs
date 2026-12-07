@@ -137,11 +137,13 @@ impl PanelNode for SteamPageLinkRow {
         _config: &'node Config,
         _input: NodePlace,
     ) -> NodeGestures<'node, PageLinkMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: self.link.does.into(),
-            response: GestureResponse::Sends(PageLinkMessage::Open),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: self.link.does.into(),
+                response: GestureResponse::Sends(PageLinkMessage::Open),
+            }],
+        }
     }
 
     fn update(

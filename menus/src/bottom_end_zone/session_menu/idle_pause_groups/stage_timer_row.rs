@@ -98,17 +98,20 @@ impl PanelNode for StageTimerRow {
             .pause(self.stage)
             .timer
             .control
+            .expanding_slider
             .press_actions()
             .into_iter()
             .find(|press_action| press_action.gesture == MouseGesture::Scroll)
             .map_or_else(Cow::default, |press_action| press_action.does);
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::Scroll,
-            does,
-            response: GestureResponse::Scrolls(Rc::new(|delta| {
-                StageTimerMessage::Control(ControlMessage::Scroll(delta))
-            })),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::Scroll,
+                does,
+                response: GestureResponse::Scrolls(Rc::new(|delta| {
+                    StageTimerMessage::Control(ControlMessage::Scroll(delta))
+                })),
+            }],
+        }
     }
 
     fn update(

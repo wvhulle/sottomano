@@ -8,7 +8,6 @@ use iced::{Element, Subscription};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::Weight,
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -59,10 +58,6 @@ impl ServerSwitchRow {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
-    }
-
-    pub fn sections(&self, readiness: ServiceReadiness) -> Vec<Section> {
-        self.switch.hover_card(readiness)
     }
 
     fn icon_view<'node>(
@@ -130,17 +125,19 @@ impl PanelNode for ServerSwitchRow {
         };
         let position = SwitchPosition::from(activity);
         let presses = self.switch.face.presses;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match position {
-                SwitchPosition::On => presses.turning_off,
-                SwitchPosition::Off => presses.turning_on,
-            }),
-            response: GestureResponse::Switches {
-                position,
-                message: ServerSwitchMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(match position {
+                    SwitchPosition::On => presses.turning_off,
+                    SwitchPosition::Off => presses.turning_on,
+                }),
+                response: GestureResponse::Switches {
+                    position,
+                    message: ServerSwitchMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

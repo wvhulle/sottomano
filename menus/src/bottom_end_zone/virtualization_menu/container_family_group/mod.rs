@@ -342,15 +342,17 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                 .members_liveness()
                 .any(|liveness| liveness == Liveness::Open);
         Subscription::batch([
-            NodeFeed::of::<Family::Probe>((), ContainerFamilyMessage::Probe).subscription(),
+            NodeFeed::snapshot_feed::<Family::Probe>((), ContainerFamilyMessage::Probe)
+                .subscription(),
             if listed {
-                NodeFeed::of::<Family::Listings>((), ContainerFamilyMessage::Listings)
+                NodeFeed::snapshot_feed::<Family::Listings>((), ContainerFamilyMessage::Listings)
                     .subscription()
             } else {
                 Subscription::none()
             },
             if detailed {
-                NodeFeed::of::<Family::Detail>((), ContainerFamilyMessage::Detail).subscription()
+                NodeFeed::snapshot_feed::<Family::Detail>((), ContainerFamilyMessage::Detail)
+                    .subscription()
             } else {
                 Subscription::none()
             },

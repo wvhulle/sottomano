@@ -199,7 +199,7 @@ impl PanelNode for StrictBudget {
                 let Some(budget) = self.budget.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::of_severity(budget_severity(budget));
+                let alert = NodeAlert::from(budget_severity(budget));
                 self.state.raised(alert, &self.name(), config, clock)
             }
             StrictBudgetMessage::State(message) => self.state.update(message).into(),

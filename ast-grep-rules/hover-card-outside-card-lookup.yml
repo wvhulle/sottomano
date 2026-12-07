@@ -1,16 +1,13 @@
 id: hover-card-outside-card-lookup
 language: rust
 severity: error
-message: "`HoverCard::new` outside the card lookup bypasses the one path from a hovered target to its card."
-note: Give the row its card with with_hover_card or its ReadingRow card; the shell, the showcase and the inspection card turn a hovered target into a HoverCard only in a method named described_hover_card.
+message: "`HoverCard::new` inside the menus bypasses the one path from a hovered target to its card."
+note: Rows and groups describe their card as a NodeCard of sections and press actions. Only the shell and the showcase turn a hovered target into a HoverCard; inside the menus only described_hover_card and the menu handle's handle_card construct one.
 ignores:
   - "**/*_tests.rs"
 files:
   - menus/src/**/*.rs
   - surfaces/src/**/*.rs
-  - sottomano/src/**/*.rs
-  - tooling/widget-scenes/src/**/*.rs
-  - tooling/tour-recordings/src/**/*.rs
 rule:
   any:
     - pattern: HoverCard::new($$$)
@@ -27,3 +24,4 @@ rule:
             field: name
             any:
             - pattern: described_hover_card
+            - pattern: handle_card

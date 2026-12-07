@@ -26,7 +26,7 @@ use sottomano_system_readings::{
     },
 };
 
-use crate::showcased_group::{MenuSeed, ShowcasedGroup};
+use crate::showcased_group::MenuSeed;
 
 pub const HOVERED_INSTANCE_NAME: &str = "build-box";
 
@@ -99,8 +99,4 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         })
         .collect(),
     }
-}
-
-pub fn group(config: &sottomano_toml_config::Config, clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

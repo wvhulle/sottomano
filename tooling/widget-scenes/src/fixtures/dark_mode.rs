@@ -18,9 +18,9 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::DeliveryCadence,
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::screen_edges::Position;
 
-use crate::showcased_group::{MenuSeed, ShowcasedGroup};
+use crate::showcased_group::MenuSeed;
 
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
@@ -41,8 +41,4 @@ pub fn seed(_clock: Clock) -> MenuSeed {
             )),
         ))],
     }
-}
-
-pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

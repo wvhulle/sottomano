@@ -27,9 +27,9 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::screen_edges::Position;
 
-use crate::showcased_group::{MenuSeed, ShowcasedGroup};
+use crate::showcased_group::MenuSeed;
 
 pub const SPOTIFY_BUS: &str = "org.mpris.MediaPlayer2.spotify";
 
@@ -76,10 +76,6 @@ pub fn seed(clock: Clock) -> MenuSeed {
             .map(media_message)
             .collect(),
     }
-}
-
-pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 fn low_tide_lyrics() -> TrackLyrics {

@@ -368,7 +368,9 @@ impl PanelNode for LocationGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         match readers_live {
-            true => NodeFeed::of::<Location>((), LocationMessage::Location).subscription(),
+            true => {
+                NodeFeed::snapshot_feed::<Location>((), LocationMessage::Location).subscription()
+            }
             false => Subscription::none(),
         }
     }

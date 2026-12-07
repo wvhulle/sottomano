@@ -221,14 +221,16 @@ impl PanelNode for X3dCacheMode {
         let Some(preference) = self.preference.sample.get() else {
             return NodeGestures::default();
         };
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(preference.press_action_text()),
-            response: GestureResponse::Switches {
-                position: preference.switch_position(),
-                message: X3dCacheModeMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(preference.press_action_text()),
+                response: GestureResponse::Switches {
+                    position: preference.switch_position(),
+                    message: X3dCacheModeMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(
@@ -256,7 +258,7 @@ impl PanelNode for X3dCacheMode {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<X3dCachePreference>((), |delivery| {
+                NodeFeed::snapshot_feed::<X3dCachePreference>((), |delivery| {
                     X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery))
                 })
                 .subscription()

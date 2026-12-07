@@ -215,7 +215,7 @@ impl PanelNode for IdlePauseGroups {
                 |delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery)),
             )
             .subscription(),
-            NodeFeed::of::<HibernateDelay>((), |delivery| {
+            NodeFeed::snapshot_feed::<HibernateDelay>((), |delivery| {
                 IdlePauseMessage::HibernateDelay(Box::new(delivery))
             })
             .subscription(),

@@ -132,14 +132,16 @@ impl PanelNode for SunFollow {
             activity,
             SUN_FOLLOW.presses,
         );
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(toggle.press_does()),
-            response: GestureResponse::Switches {
-                position: toggle.switch_position,
-                message: SunFollowMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(toggle.press_does()),
+                response: GestureResponse::Switches {
+                    position: toggle.switch_position,
+                    message: SunFollowMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

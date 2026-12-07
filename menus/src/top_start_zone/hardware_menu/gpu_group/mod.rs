@@ -294,8 +294,10 @@ impl PanelNode for GpuGroup {
 
     fn subscription(&self, _config: &Config) -> Subscription<GpuMessage> {
         Subscription::batch(
-            once(NodeFeed::of::<GpuDiscovery>((), GpuMessage::Discovered).subscription())
-                .chain(self.cards.values().map(card_feeds)),
+            once(
+                NodeFeed::snapshot_feed::<GpuDiscovery>((), GpuMessage::Discovered).subscription(),
+            )
+            .chain(self.cards.values().map(card_feeds)),
         )
     }
 }

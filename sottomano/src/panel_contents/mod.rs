@@ -96,7 +96,7 @@ impl PanelContents {
         {
             return;
         }
-        let expanded_before = self.group_menus.expansions.expanded().clone();
+        let expanded_before = self.group_menus.expansions.expanded.clone();
         self.group_menus.collapse_groups();
         self.close_collapsed_groups(&expanded_before);
     }
@@ -108,7 +108,9 @@ impl PanelContents {
         let group_menus = &mut self.group_menus;
         expanded_before
             .iter()
-            .filter(|group| group_menus.expansions.state_of(group) == ExpansionState::Collapsed)
+            .filter(|group| {
+                group_menus.expansions.group_expansion(group) == ExpansionState::Collapsed
+            })
             .filter(|group| group.family == IndicatorGroupFamily::GroupMenuSettings)
             .for_each(|_group| group_menus.layer.close());
     }

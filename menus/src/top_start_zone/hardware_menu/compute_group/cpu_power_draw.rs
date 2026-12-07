@@ -155,7 +155,7 @@ impl PanelNode for CpuPowerDraw {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<CpuPower>((), CpuPowerDrawMessage::Power).subscription()
+                NodeFeed::snapshot_feed::<CpuPower>((), CpuPowerDrawMessage::Power).subscription()
             }
         }
     }

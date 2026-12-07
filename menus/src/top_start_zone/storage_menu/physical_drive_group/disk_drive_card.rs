@@ -250,6 +250,8 @@ impl DiskDriveCard {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.disk_space.name();
+        let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         match row {
             name if *name == self.disk_space.name() => NodeCard::described(

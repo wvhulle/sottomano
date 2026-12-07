@@ -260,7 +260,8 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                 .values()
                 .any(|cgroup| cgroup.state.liveness() != Liveness::Closed);
         if listed {
-            NodeFeed::of::<LimitedCgroups>((), CgroupMemoryLimitsMessage::Cgroups).subscription()
+            NodeFeed::snapshot_feed::<LimitedCgroups>((), CgroupMemoryLimitsMessage::Cgroups)
+                .subscription()
         } else {
             Subscription::none()
         }

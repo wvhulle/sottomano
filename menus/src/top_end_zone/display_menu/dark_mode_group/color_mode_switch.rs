@@ -12,7 +12,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -83,10 +82,6 @@ impl ColorModeSwitch {
         NodeName::fixed(DarkMode::NAME)
     }
 
-    pub fn sections(&self) -> Vec<Section> {
-        self.mode_toggle.hover_card()
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, ColorModeSwitchMessage> {
         let glyph = match self.mode_toggle.sample.get().map(|mode| mode.color_mode) {
             Some(ColorMode::Light) => Phosphor::Sun(Weight::Regular),
@@ -139,14 +134,16 @@ impl PanelNode for ColorModeSwitch {
         let Some(mode) = self.mode_toggle.sample.get() else {
             return NodeGestures::default();
         };
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(mode.press_action_text()),
-            response: GestureResponse::Switches {
-                position: mode.switch_position(),
-                message: ColorModeSwitchMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(mode.press_action_text()),
+                response: GestureResponse::Switches {
+                    position: mode.switch_position(),
+                    message: ColorModeSwitchMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(
@@ -171,7 +168,7 @@ impl PanelNode for ColorModeSwitch {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<ColorModeSwitchMessage> {
-        NodeFeed::of::<DarkMode>((), |delivery| {
+        NodeFeed::snapshot_feed::<DarkMode>((), |delivery| {
             ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(delivery))
         })
         .subscription()

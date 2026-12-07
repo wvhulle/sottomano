@@ -199,11 +199,13 @@ impl PanelNode for LimitedCgroupRow {
         _config: &'node Config,
         _place: NodePlace,
     ) -> NodeGestures<'node, LimitedCgroupMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed("watch it in systemd-cgtop"),
-            response: GestureResponse::Sends(LimitedCgroupMessage::Pressed),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed("watch it in systemd-cgtop"),
+                response: GestureResponse::Sends(LimitedCgroupMessage::Pressed),
+            }],
+        }
     }
 
     fn update(

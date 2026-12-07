@@ -32,7 +32,7 @@ use sottomano_system_readings::{
 };
 use uom::si::{f64::Ratio, ratio::percent};
 
-use crate::showcased_group::{MenuSeed, ShowcasedGroup};
+use crate::showcased_group::MenuSeed;
 
 pub const INTERACTIVE_VM_PID: i32 = 4100;
 
@@ -139,8 +139,4 @@ pub fn seed(clock: Clock) -> MenuSeed {
         })
         .collect(),
     }
-}
-
-pub fn group(config: &sottomano_toml_config::Config, clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

@@ -382,7 +382,7 @@ impl PanelNode for CpuTemperature {
 
     fn subscription(&self, config: &Config) -> Subscription<CpuTemperatureMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::of::<CpuCoreTemperatures>(
+            Liveness::Open => NodeFeed::snapshot_feed::<CpuCoreTemperatures>(
                 config
                     .panel_menus
                     .hardware

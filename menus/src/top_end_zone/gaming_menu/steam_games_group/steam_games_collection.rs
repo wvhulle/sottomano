@@ -256,9 +256,9 @@ impl PanelNode for SteamGamesGroup {
     fn subscription(&self, config: &Config) -> Subscription<SteamGamesMessage> {
         Subscription::batch(
             [
-                NodeFeed::of::<RunningSteamGames>((), SteamGamesMessage::RunningGames)
+                NodeFeed::snapshot_feed::<RunningSteamGames>((), SteamGamesMessage::RunningGames)
                     .subscription(),
-                NodeFeed::of::<SteamLibraryUsage>((), SteamGamesMessage::LibraryUsage)
+                NodeFeed::snapshot_feed::<SteamLibraryUsage>((), SteamGamesMessage::LibraryUsage)
                     .subscription(),
             ]
             .into_iter()

@@ -239,11 +239,13 @@ impl PanelNode for TransportControl {
         else {
             return NodeGestures::default();
         };
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(button.does),
-            response: GestureResponse::Sends(TransportMessage::Pressed(button.command)),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(button.does),
+                response: GestureResponse::Sends(TransportMessage::Pressed(button.command)),
+            }],
+        }
     }
 
     fn update(

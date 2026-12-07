@@ -16,7 +16,7 @@ pub mod restored_states;
 pub use self::{
     cascade_entries::CascadeGroup,
     node_action::{NodeAction, NodeAlerts},
-    node_card::NodeCard,
+    node_card::{NodeCard, hovered_card_key},
     node_feed::NodeFeed,
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{

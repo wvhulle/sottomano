@@ -179,7 +179,7 @@ impl DailyTotalsGauge {
     #[must_use]
     pub fn alert(&self) -> NodeAlert<NodeStateMessage> {
         let quotas = self.quotas();
-        NodeAlert::of_severity(Quota::worst_severity(&quotas).unwrap_or_default())
+        NodeAlert::from(Quota::worst_severity(&quotas).unwrap_or_default())
             .with_quota_windows(quotas)
     }
 

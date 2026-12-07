@@ -246,13 +246,13 @@ impl ScreenEdgeGroup {
                 ),
             ),
             name if *name == self.edge_shadow_opacity.name() => NodeCard::described(
-                self.edge_shadow_opacity.sections(),
+                self.edge_shadow_opacity.slider.readout_hover_card(),
                 &self
                     .edge_shadow_opacity
                     .gestures(config, NodePlace::PanelItem),
             ),
             name if *name == self.edge_shadow_reach.name() => NodeCard::described(
-                self.edge_shadow_reach.sections(),
+                self.edge_shadow_reach.slider.readout_hover_card(),
                 &self
                     .edge_shadow_reach
                     .gestures(config, NodePlace::PanelItem),

@@ -8,7 +8,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -57,10 +56,6 @@ impl From<NodeStateMessage> for EngineContainerMessage {
 impl EngineContainerRow {
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.record.name()))
-    }
-
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        self.record.sections(clock)
     }
 
     fn glyph() -> IconGlyph {

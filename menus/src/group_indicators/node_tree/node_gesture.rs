@@ -58,17 +58,21 @@ impl PowerGlyph {
     }
 }
 
-pub struct NodeGestures<'node, Message>(pub Vec<NodeGesture<'node, Message>>);
+pub struct NodeGestures<'node, Message> {
+    pub gestures: Vec<NodeGesture<'node, Message>>,
+}
 
 impl<Message> Default for NodeGestures<'_, Message> {
     fn default() -> Self {
-        Self(Vec::new())
+        Self {
+            gestures: Vec::new(),
+        }
     }
 }
 
 impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
     fn presses(&self) -> Vec<Gesture<Message>> {
-        self.0
+        self.gestures
             .iter()
             .filter_map(|node_gesture| match &node_gesture.response {
                 GestureResponse::Sends(message)
@@ -85,7 +89,7 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
 
     #[must_use]
     pub fn press_actions(&self) -> Vec<PressAction> {
-        self.0
+        self.gestures
             .iter()
             .map(|node_gesture| PressAction {
                 gesture: node_gesture.gesture,
@@ -96,7 +100,7 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
 
     #[must_use]
     pub fn power_glyph(&self) -> PowerGlyph {
-        self.0
+        self.gestures
             .iter()
             .find_map(
                 |node_gesture| match (&node_gesture.gesture, &node_gesture.response) {
@@ -112,7 +116,7 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
 
     #[must_use]
     fn scroll_response(&self) -> Option<Rc<dyn Fn(ScrollDelta) -> Message + 'node>> {
-        self.0
+        self.gestures
             .iter()
             .find_map(|node_gesture| match &node_gesture.response {
                 GestureResponse::Scrolls(on_scroll) => Some(Rc::clone(on_scroll)),

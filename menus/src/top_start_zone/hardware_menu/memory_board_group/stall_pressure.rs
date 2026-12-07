@@ -177,7 +177,7 @@ impl PanelNode for StallPressure {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    NodeAlert::of_severity(stall_level(pressure)),
+                    NodeAlert::from(stall_level(pressure)),
                     &self.name(),
                     config,
                     clock,
@@ -191,7 +191,7 @@ impl PanelNode for StallPressure {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<MemoryStallPressure>((), StallPressureMessage::Pressure)
+                NodeFeed::snapshot_feed::<MemoryStallPressure>((), StallPressureMessage::Pressure)
                     .subscription()
             }
         }

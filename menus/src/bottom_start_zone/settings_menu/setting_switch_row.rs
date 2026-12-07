@@ -120,17 +120,19 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
         input: SwitchRowInput<Setting>,
     ) -> NodeGestures<'node, SwitchRowMessage> {
         let position: SwitchPosition = input.setting.into();
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match position {
-                SwitchPosition::On => self.presses.turning_off,
-                SwitchPosition::Off => self.presses.turning_on,
-            }),
-            response: GestureResponse::Switches {
-                position,
-                message: SwitchRowMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(match position {
+                    SwitchPosition::On => self.presses.turning_off,
+                    SwitchPosition::Off => self.presses.turning_on,
+                }),
+                response: GestureResponse::Switches {
+                    position,
+                    message: SwitchRowMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

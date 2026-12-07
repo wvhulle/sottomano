@@ -165,13 +165,15 @@ impl PanelNode for PowerProfile {
         _config: &'node Config,
         _place: NodePlace,
     ) -> NodeGestures<'node, PowerProfileMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::Scroll,
-            does: Cow::Borrowed("change the value"),
-            response: GestureResponse::Scrolls(Rc::new(|delta| {
-                PowerProfileMessage::Slider(ControlMessage::Scroll(delta))
-            })),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::Scroll,
+                does: Cow::Borrowed("change the value"),
+                response: GestureResponse::Scrolls(Rc::new(|delta| {
+                    PowerProfileMessage::Slider(ControlMessage::Scroll(delta))
+                })),
+            }],
+        }
     }
 
     fn update(

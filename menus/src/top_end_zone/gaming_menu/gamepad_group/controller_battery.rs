@@ -56,7 +56,7 @@ impl ControllerBattery {
 impl ControllerBattery {
     #[must_use]
     pub fn alert<Message>(&self) -> NodeAlert<Message> {
-        NodeAlert::of_severity(match self.battery_level() {
+        NodeAlert::from(match self.battery_level() {
             BatteryLevel::Low => Severity::Warning,
             BatteryLevel::Comfortable => Severity::Normal,
         })

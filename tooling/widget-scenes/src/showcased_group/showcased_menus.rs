@@ -11,8 +11,8 @@ use sottomano_menus::{
         group_events::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
         node_tree::{
-            CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateChange, NodeStateMessage,
-            NodeTarget, PanelNode,
+            CascadeGroup, MenuFocus, NodeAction, NodeCard, NodePlace, NodeStateChange,
+            NodeStateMessage, NodeTarget, PanelNode,
         },
     },
     group_menus::{
@@ -138,6 +138,11 @@ impl ShowcasedMenus {
         config: &Config,
         clock: Clock,
     ) {
+        let _armed_timers = self.menus.update(
+            PanelMenusMessage::Shared(NodeStateMessage::Focus(MenuFocus::Closed)),
+            config,
+            clock,
+        );
         pinned_groups.into_iter().for_each(|pinned_group| {
             let _unsaved_pin = self.menus.update(
                 PanelMenusMessage::Shared(NodeStateMessage::Addressed(

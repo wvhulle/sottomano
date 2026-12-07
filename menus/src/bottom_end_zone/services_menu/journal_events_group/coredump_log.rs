@@ -220,8 +220,8 @@ impl PanelNode for CoredumpLog {
         _place: NodePlace,
     ) -> NodeGestures<'node, CoredumpLogMessage> {
         let journal_args = Some(CoredumpEntry::follow_log_args());
-        NodeGestures(
-            journal_args
+        NodeGestures {
+            gestures: journal_args
                 .into_iter()
                 .map(|journalctl_args| NodeGesture {
                     gesture: MouseGesture::LeftClick,
@@ -231,7 +231,7 @@ impl PanelNode for CoredumpLog {
                     )),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(
@@ -264,7 +264,8 @@ impl PanelNode for CoredumpLog {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<Vec<CoredumpEntry>>((), CoredumpLogMessage::Entries).subscription()
+                NodeFeed::snapshot_feed::<Vec<CoredumpEntry>>((), CoredumpLogMessage::Entries)
+                    .subscription()
             }
         }
     }

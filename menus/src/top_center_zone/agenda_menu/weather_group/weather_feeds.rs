@@ -30,7 +30,8 @@ fn while_live(
 
 impl WeatherGroup {
     pub(super) fn feeds(&self) -> Subscription<WeatherMessage> {
-        let location_feed = NodeFeed::of::<Location>((), WeatherMessage::Location).subscription();
+        let location_feed =
+            NodeFeed::snapshot_feed::<Location>((), WeatherMessage::Location).subscription();
         let Some(here) = self.location.get() else {
             return location_feed;
         };

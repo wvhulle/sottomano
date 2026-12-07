@@ -33,7 +33,7 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::{
-    Config, panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
+    panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
     screen_edges::Position, severity::SeverityLimits,
 };
 use uom::si::{
@@ -45,7 +45,7 @@ use uom::si::{
 use crate::{
     fixtures::{cycled, host_hardware, sample},
     showcase_message::ShowcaseMessage,
-    showcased_group::{MenuSeed, ShowcasedGroup},
+    showcased_group::MenuSeed,
 };
 
 const MEMORY_USED_MEBIBYTES: &[u64] = &[21_500, 21_900, 22_300, 21_800];
@@ -74,10 +74,6 @@ pub fn seed(_clock: Clock) -> MenuSeed {
             .map(hardware_message)
             .collect(),
     }
-}
-
-pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {

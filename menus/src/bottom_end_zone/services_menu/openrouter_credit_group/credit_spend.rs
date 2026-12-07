@@ -57,8 +57,7 @@ fn spend_severity(spend: &OpenRouterSpend, clock: Clock) -> Severity {
 }
 
 pub(crate) fn spend_alert(spend: &OpenRouterSpend, clock: Clock) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::of_severity(spend_severity(spend, clock))
-        .with_quota_windows(spend.quotas(clock.utc()))
+    NodeAlert::from(spend_severity(spend, clock)).with_quota_windows(spend.quotas(clock.utc()))
 }
 
 pub(crate) fn spend_hover_card(spend: &OpenRouterSpend, clock: Clock) -> Vec<Section> {

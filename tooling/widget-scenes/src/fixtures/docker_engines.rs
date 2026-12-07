@@ -23,10 +23,10 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::screen_edges::Position;
 use uom::si::{f64::Ratio, ratio::percent};
 
-use crate::showcased_group::{MenuSeed, ShowcasedGroup};
+use crate::showcased_group::MenuSeed;
 
 pub const ROOTFUL_DOCKER_SOCKET: &str = "/run/docker.sock";
 pub const HOVERED_CONTAINER_ID: &str = "postgres";
@@ -119,8 +119,4 @@ pub fn seed(clock: Clock) -> MenuSeed {
             })
             .collect(),
     }
-}
-
-pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::seeded(seed(clock), config, clock)
 }

@@ -214,13 +214,14 @@ impl PanelNode for MemoryUsage {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<MemoryUsageMessage> {
-        let memory = || NodeFeed::of::<Memory>((), MemoryUsageMessage::Memory).subscription();
+        let memory =
+            || NodeFeed::snapshot_feed::<Memory>((), MemoryUsageMessage::Memory).subscription();
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Pinned | Liveness::Watched => memory(),
             Liveness::Open => Subscription::batch([
                 memory(),
-                NodeFeed::of::<MemoryProcesses>((), MemoryUsageMessage::MemoryProcesses)
+                NodeFeed::snapshot_feed::<MemoryProcesses>((), MemoryUsageMessage::MemoryProcesses)
                     .subscription(),
             ]),
         }

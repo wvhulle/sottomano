@@ -254,6 +254,8 @@ impl CopilotUsageGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.metered_quota.name();
+        let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.metered_quota.name() => NodeCard::described(
                 self.metered_quota.sections(),
@@ -444,7 +446,7 @@ impl PanelNode for CopilotUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            NodeFeed::of::<CopilotCcusage>(cli_budget(config), CopilotUsageMessage::Cli)
+            NodeFeed::snapshot_feed::<CopilotCcusage>(cli_budget(config), CopilotUsageMessage::Cli)
                 .subscription()
         } else {
             Subscription::none()

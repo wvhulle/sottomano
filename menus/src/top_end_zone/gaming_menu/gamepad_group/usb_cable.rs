@@ -204,11 +204,13 @@ impl PanelNode for UsbCableRow {
         input: ControllerRowInput<'node>,
     ) -> NodeGestures<'node, UsbCableMessage> {
         match usb_cable_role(input.link.transport) {
-            Some(UsbCableRole::ChargingOnly) => NodeGestures(vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: "disconnect Bluetooth so the cable can take over".into(),
-                response: GestureResponse::Sends(UsbCableMessage::DisconnectBluetooth),
-            }]),
+            Some(UsbCableRole::ChargingOnly) => NodeGestures {
+                gestures: vec![NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: "disconnect Bluetooth so the cable can take over".into(),
+                    response: GestureResponse::Sends(UsbCableMessage::DisconnectBluetooth),
+                }],
+            },
             Some(UsbCableRole::InputAndCharging) | None => NodeGestures::default(),
         }
     }

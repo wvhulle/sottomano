@@ -8,7 +8,6 @@ use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -83,10 +82,6 @@ impl AutoBrightnessSwitch {
         NodeName::fixed(AutoBrightness::NAME)
     }
 
-    pub fn sections(&self) -> Vec<Section> {
-        self.toggle.hover_card()
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, AutoBrightnessMessage> {
         let calibration = self
             .toggle
@@ -150,14 +145,16 @@ impl PanelNode for AutoBrightnessSwitch {
         let Some(brightness) = self.toggle.sample.get() else {
             return NodeGestures::default();
         };
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(brightness.press_action_text()),
-            response: GestureResponse::Switches {
-                position: brightness.switch_position(),
-                message: AutoBrightnessMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(brightness.press_action_text()),
+                response: GestureResponse::Switches {
+                    position: brightness.switch_position(),
+                    message: AutoBrightnessMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

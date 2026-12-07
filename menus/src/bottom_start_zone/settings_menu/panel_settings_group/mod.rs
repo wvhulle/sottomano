@@ -303,7 +303,7 @@ impl PanelSettingsGroup {
         }
         match row {
             name if *name == self.float_offset.name() => NodeCard::described(
-                self.float_offset.sections(),
+                self.float_offset.slider.readout_hover_card(),
                 &self.float_offset.gestures(config, NodePlace::PanelItem),
             ),
             name if *name == self.disconnected_groups.name() => NodeCard::described(

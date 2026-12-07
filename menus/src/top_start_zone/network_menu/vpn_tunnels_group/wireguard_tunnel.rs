@@ -107,25 +107,27 @@ impl PanelNode for WireguardTunnel {
         _config: &'node Config,
         _input: VpnRowInput<'node>,
     ) -> NodeGestures<'node, WireguardTunnelMessage> {
-        NodeGestures(match self.tunnel.switch() {
-            Some(tunnel_switch @ NmConnectionSwitch::Connect(_)) => vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: "connect the tunnel".into(),
-                response: GestureResponse::Switches {
-                    position: SwitchPosition::Off,
-                    message: WireguardTunnelMessage::Switch(tunnel_switch),
-                },
-            }],
-            Some(tunnel_switch @ NmConnectionSwitch::Disconnect(_)) => vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: "disconnect the tunnel".into(),
-                response: GestureResponse::Switches {
-                    position: SwitchPosition::On,
-                    message: WireguardTunnelMessage::Switch(tunnel_switch),
-                },
-            }],
-            None => Vec::new(),
-        })
+        NodeGestures {
+            gestures: match self.tunnel.switch() {
+                Some(tunnel_switch @ NmConnectionSwitch::Connect(_)) => vec![NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: "connect the tunnel".into(),
+                    response: GestureResponse::Switches {
+                        position: SwitchPosition::Off,
+                        message: WireguardTunnelMessage::Switch(tunnel_switch),
+                    },
+                }],
+                Some(tunnel_switch @ NmConnectionSwitch::Disconnect(_)) => vec![NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: "disconnect the tunnel".into(),
+                    response: GestureResponse::Switches {
+                        position: SwitchPosition::On,
+                        message: WireguardTunnelMessage::Switch(tunnel_switch),
+                    },
+                }],
+                None => Vec::new(),
+            },
+        }
     }
 
     fn view<'node>(

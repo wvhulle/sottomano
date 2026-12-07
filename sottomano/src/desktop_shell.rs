@@ -197,6 +197,7 @@ impl DesktopShell {
         self.clock = Clock::real();
         let menu_target_before = self.hover_card.menu.target().cloned();
         let hovered_before = self.hovered_indicator_target();
+        let focus_before = self.panel_contents.group_menus.focus();
         let heat_effect = switch_heat_effect(&message);
         let alert_rescan = alert_rescan_need(&message);
         let edge_shadow_shape_before = self.edge_shadow_look().shape;
@@ -233,7 +234,6 @@ impl DesktopShell {
                 .map(|group| group.identity.family)
                 .collect(),
         });
-        let focus_before = self.panel_contents.group_menus.focus();
         let widget_toasts = match alert_rescan {
             AlertRescanNeed::Rescans => self.rescan_group_alerts(open_menu),
             AlertRescanNeed::Skips => {

@@ -327,7 +327,8 @@ impl PanelNode for WaydroidContainerGroup {
             .any(|liveness| *liveness != Liveness::Closed);
         let detailed = rows_liveness.contains(&Liveness::Open);
         Subscription::batch([
-            NodeFeed::of::<WaydroidProbe>((), WaydroidGroupMessage::Probe).subscription(),
+            NodeFeed::snapshot_feed::<WaydroidProbe>((), WaydroidGroupMessage::Probe)
+                .subscription(),
             if listed {
                 NodeFeed::own_bus::<WaydroidListing>(
                     |buses, ()| buses,

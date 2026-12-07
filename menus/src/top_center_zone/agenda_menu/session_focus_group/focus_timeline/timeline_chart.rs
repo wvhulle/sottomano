@@ -69,7 +69,7 @@ impl FocusTimelineChart {
         let focus_session = readings.focus_session(config);
         let now = clock.utc();
         let severity = focus_session.severity(now);
-        NodeAlert::of_severity(severity)
+        NodeAlert::from(severity)
             .with_state_toast(focus_session.long_session_toast(
                 severity,
                 now,

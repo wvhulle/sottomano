@@ -207,6 +207,8 @@ impl GpuCard {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.gpu_load.name();
+        let row = self.state.headline_row(row, &headline_name);
         let device = &self.device;
         match row {
             name if *name == self.gpu_load.name() => NodeCard::described(

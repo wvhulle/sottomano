@@ -106,17 +106,19 @@ impl PanelNode for DoNotDisturb {
         input: Self::Input<'node>,
     ) -> NodeGestures<'node, DoNotDisturbMessage> {
         let quiet_phase = input.status.quiet_phase;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match quiet_phase {
-                QuietPhase::Active => "end do not disturb now",
-                QuietPhase::Inactive => "start do not disturb now",
-            }),
-            response: GestureResponse::Switches {
-                position: quiet_phase.into(),
-                message: DoNotDisturbMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(match quiet_phase {
+                    QuietPhase::Active => "end do not disturb now",
+                    QuietPhase::Inactive => "start do not disturb now",
+                }),
+                response: GestureResponse::Switches {
+                    position: quiet_phase.into(),
+                    message: DoNotDisturbMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

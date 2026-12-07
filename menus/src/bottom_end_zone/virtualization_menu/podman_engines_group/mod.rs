@@ -181,7 +181,7 @@ impl PodmanEnginesGroup {
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match self.containers.get(&row.to_string()) {
             Some(container) => NodeCard::described(
-                container.sections(clock),
+                container.record.sections(clock),
                 &container.gestures(config, NodePlace::PanelItem),
             ),
             None => NodeCard::default(),

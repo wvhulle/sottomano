@@ -69,7 +69,7 @@ fn growing_process_row(process: &GrowingMemoryProcess, locale: Locale) -> (Strin
 }
 
 fn memory_growth_alert<Message>(growth: &MemoryGrowth, locale: Locale) -> NodeAlert<Message> {
-    NodeAlert::of_severity(growth.filling_severity())
+    NodeAlert::from(growth.filling_severity())
         .limited_by(Crossing::Below, &growth.filling_limits, |remaining| {
             format!("{} until full", duration_text(*remaining, locale))
         })
@@ -230,16 +230,18 @@ impl PanelNode for MemoryGrowthTrend {
     fn subscription(&self, config: &Config) -> Subscription<MemoryGrowthMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => NodeFeed::of::<MemoryGrowth>(
-                config
-                    .panel_menus
-                    .hardware
-                    .memory_board
-                    .growth_trend
-                    .clone(),
-                MemoryGrowthMessage::Growth,
-            )
-            .subscription(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::snapshot_feed::<MemoryGrowth>(
+                    config
+                        .panel_menus
+                        .hardware
+                        .memory_board
+                        .growth_trend
+                        .clone(),
+                    MemoryGrowthMessage::Growth,
+                )
+                .subscription()
+            }
         }
     }
 }

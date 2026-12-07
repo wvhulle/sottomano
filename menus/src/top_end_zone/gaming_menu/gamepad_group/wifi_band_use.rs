@@ -14,7 +14,7 @@ use crate::top_end_zone::gaming_menu::gamepad_group::{
 };
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(super) enum WifiBandUse {
+pub enum WifiBandUse {
     #[default]
     ClearOfBluetooth,
     SharingBluetoothBand {

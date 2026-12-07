@@ -248,6 +248,8 @@ impl FilesystemCard {
     }
 
     pub fn card(&self, row_name: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.filesystem_space.name();
+        let row_name = self.state.headline_row(row_name, &headline_name);
         let readings = &self.readings;
         match row_name {
             name if *name == self.filesystem_space.name() => NodeCard::described(

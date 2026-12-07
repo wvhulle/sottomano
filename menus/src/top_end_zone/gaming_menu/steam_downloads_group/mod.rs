@@ -205,11 +205,13 @@ impl SteamDownloadsGroup {
 const OPEN_DOWNLOADS: &str = "open Steam's downloads page";
 
 fn opens_downloads<'node>() -> NodeGestures<'node, DownloadRowMessage> {
-    NodeGestures(vec![NodeGesture {
-        gesture: MouseGesture::LeftClick,
-        does: OPEN_DOWNLOADS.into(),
-        response: GestureResponse::Sends(DownloadRowMessage::OpenDownloads),
-    }])
+    NodeGestures {
+        gestures: vec![NodeGesture {
+            gesture: MouseGesture::LeftClick,
+            does: OPEN_DOWNLOADS.into(),
+            response: GestureResponse::Sends(DownloadRowMessage::OpenDownloads),
+        }],
+    }
 }
 
 fn opened_downloads() -> NodeAction<SteamDownloadsMessage> {
@@ -279,13 +281,15 @@ impl PanelNode for SteamDownloadsGroup {
         _config: &'node Config,
         _input: NodePlace,
     ) -> NodeGestures<'node, SteamDownloadsMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: OPEN_DOWNLOADS.into(),
-            response: GestureResponse::Sends(SteamDownloadsMessage::Rate(
-                DownloadRowMessage::OpenDownloads,
-            )),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: OPEN_DOWNLOADS.into(),
+                response: GestureResponse::Sends(SteamDownloadsMessage::Rate(
+                    DownloadRowMessage::OpenDownloads,
+                )),
+            }],
+        }
     }
 
     fn update(
@@ -339,7 +343,7 @@ impl PanelNode for SteamDownloadsGroup {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<SteamDownloadsMessage> {
-        NodeFeed::of::<SteamContentActivity>((), SteamDownloadsMessage::ContentActivity)
+        NodeFeed::snapshot_feed::<SteamContentActivity>((), SteamDownloadsMessage::ContentActivity)
             .subscription()
     }
 }

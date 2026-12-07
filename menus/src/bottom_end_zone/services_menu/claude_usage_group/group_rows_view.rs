@@ -127,6 +127,8 @@ impl ClaudeUsageGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+        let headline_name = self.usage_windows.name();
+        let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.usage_windows.name() => NodeCard::described(
                 self.usage_windows.sections(clock),

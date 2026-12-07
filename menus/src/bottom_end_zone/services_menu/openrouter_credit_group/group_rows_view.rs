@@ -108,6 +108,8 @@ impl OpenRouterCreditGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+        let headline_name = self.credit_spend.name();
+        let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.credit_spend.name() => NodeCard::described(
                 self.credit_spend.sections(&self.spend, clock),

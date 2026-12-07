@@ -234,6 +234,8 @@ impl ControllerGroup {
         input: ControllerRowInput<'_>,
         row: &NodeName,
     ) -> NodeCard {
+        let headline_name = self.connected.name();
+        let row = self.state.headline_row(row, &headline_name);
         let row_input = ControllerRowInput {
             place: NodePlace::PanelItem,
             ..input

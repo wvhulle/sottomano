@@ -106,8 +106,8 @@ pub fn running_presence(tailscale: &SubscribedSnapshot<Tailscale>) -> Presence {
 
 fn refreshed_feeds() -> Task<TailnetMessage> {
     Task::batch([
-        NodeFeed::of::<Tailscale>((), TailnetMessage::Tailscale).refresh(),
-        NodeFeed::of::<TailscaleExitNodes>((), TailnetMessage::ExitNodes).refresh(),
+        NodeFeed::snapshot_feed::<Tailscale>((), TailnetMessage::Tailscale).refresh(),
+        NodeFeed::snapshot_feed::<TailscaleExitNodes>((), TailnetMessage::ExitNodes).refresh(),
     ])
 }
 
@@ -313,8 +313,9 @@ impl PanelNode for TailnetGroup {
         .any(|liveness| liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                NodeFeed::of::<Tailscale>((), TailnetMessage::Tailscale).subscription(),
-                NodeFeed::of::<TailscaleExitNodes>((), TailnetMessage::ExitNodes).subscription(),
+                NodeFeed::snapshot_feed::<Tailscale>((), TailnetMessage::Tailscale).subscription(),
+                NodeFeed::snapshot_feed::<TailscaleExitNodes>((), TailnetMessage::ExitNodes)
+                    .subscription(),
             ])
         } else {
             Subscription::none()

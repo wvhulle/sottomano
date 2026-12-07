@@ -346,7 +346,7 @@ impl PanelNode for MicrovmGuestsGroup {
             Subscription::batch([
                 NodeFeed::own_bus::<MicrovmUnits>(|buses, ()| buses, MicrovmGuestsMessage::Units)
                     .subscription(),
-                NodeFeed::of::<FamilyListings<MicrovmGuestListing>>(
+                NodeFeed::snapshot_feed::<FamilyListings<MicrovmGuestListing>>(
                     (),
                     MicrovmGuestsMessage::Listings,
                 )
@@ -356,14 +356,18 @@ impl PanelNode for MicrovmGuestsGroup {
             Subscription::none()
         };
         let detail_feed = if detailed {
-            NodeFeed::of::<FamilyDetails<MicrovmGuest>>((), MicrovmGuestsMessage::Machines)
-                .subscription()
+            NodeFeed::snapshot_feed::<FamilyDetails<MicrovmGuest>>(
+                (),
+                MicrovmGuestsMessage::Machines,
+            )
+            .subscription()
         } else {
             Subscription::none()
         };
         Subscription::batch(
             [
-                NodeFeed::of::<MicrovmProbe>((), MicrovmGuestsMessage::Probe).subscription(),
+                NodeFeed::snapshot_feed::<MicrovmProbe>((), MicrovmGuestsMessage::Probe)
+                    .subscription(),
                 listing_feeds,
                 detail_feed,
             ]

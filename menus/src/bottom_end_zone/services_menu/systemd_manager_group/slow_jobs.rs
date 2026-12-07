@@ -109,7 +109,7 @@ pub(super) fn slow_jobs_alert(
             ("Scope", scope_name.to_owned()),
         ]))
     });
-    NodeAlert::of_severity(Severity::Warning)
+    NodeAlert::from(Severity::Warning)
         .warning_past(
             Crossing::Above,
             &config.panel_menus.services.systemd_manager.slow_job,
@@ -253,8 +253,9 @@ impl PanelNode for SlowJobsRow {
         config: &'node Config,
         _place: NodePlace,
     ) -> NodeGestures<'node, SlowJobsMessage> {
-        NodeGestures(
-            self.jobs
+        NodeGestures {
+            gestures: self
+                .jobs
                 .get()
                 .into_iter()
                 .map(|jobs| NodeGesture {
@@ -265,7 +266,7 @@ impl PanelNode for SlowJobsRow {
                     )),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(

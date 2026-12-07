@@ -132,7 +132,7 @@ impl CompositorStylingGroup {
                             config,
                             clock,
                             SwitchRowInput {
-                                setting: self.switch_heat.visibility(),
+                                setting: self.switch_heat.heat_visibility,
                                 place,
                             },
                         )
@@ -146,11 +146,11 @@ impl CompositorStylingGroup {
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         match row {
             name if *name == self.corner_radius.name() => NodeCard::described(
-                self.styling_card(self.corner_radius.sections()),
+                self.styling_card(self.corner_radius.slider.readout_hover_card()),
                 &self.corner_radius.gestures(config, NodePlace::PanelItem),
             ),
             name if *name == self.gaps.name() => NodeCard::described(
-                self.styling_card(self.gaps.sections()),
+                self.styling_card(self.gaps.slider.readout_hover_card()),
                 &self.gaps.gestures(config, NodePlace::PanelItem),
             ),
             name if *name == self.xray.name() => NodeCard::described(
@@ -168,7 +168,7 @@ impl CompositorStylingGroup {
                 &self.switch_heat_row.gestures(
                     config,
                     SwitchRowInput {
-                        setting: self.switch_heat.visibility(),
+                        setting: self.switch_heat.heat_visibility,
                         place: NodePlace::PanelItem,
                     },
                 ),
@@ -238,7 +238,7 @@ impl CompositorStylingGroup {
                         config,
                         clock,
                         SwitchRowInput {
-                            setting: self.switch_heat.visibility(),
+                            setting: self.switch_heat.heat_visibility,
                             place,
                         },
                     )

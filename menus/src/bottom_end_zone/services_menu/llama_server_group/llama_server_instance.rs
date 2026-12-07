@@ -317,7 +317,7 @@ impl LlamaServerInstance {
             name if *name == self.server_switch.name() => {
                 let readiness = self.readiness();
                 Some(NodeCard::described(
-                    self.server_switch.sections(readiness),
+                    self.server_switch.switch.hover_card(readiness),
                     &self
                         .server_switch
                         .gestures(config, ServerSwitchInput { readiness, place }),

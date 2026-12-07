@@ -206,7 +206,7 @@ impl FocusSession<'_> {
     #[must_use]
     pub fn alert(&self, clock: Clock, locale: Locale) -> NodeAlert<FocusAlertMessage> {
         let severity = self.severity(clock.utc());
-        NodeAlert::of_severity(severity)
+        NodeAlert::from(severity)
             .limited_by(Crossing::AtOrAbove, &self.session_limits(), |run| {
                 format!("active for {}", duration_text(*run, locale))
             })

@@ -129,6 +129,8 @@ impl ClockGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.time_of_day.name();
+        let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.time_of_day.name() => NodeCard::described(
                 self.time_of_day.sections(),

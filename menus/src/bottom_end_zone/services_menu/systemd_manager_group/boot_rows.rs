@@ -51,7 +51,7 @@ fn boot_duration_severity(timeline: &BootTimeline) -> Severity {
 }
 
 pub fn boot_duration_alert(timeline: &BootTimeline) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::of_severity(boot_duration_severity(timeline))
+    NodeAlert::from(boot_duration_severity(timeline))
 }
 
 pub fn startup_units_alert(timeline: &BootTimeline) -> NodeAlert<NodeStateMessage> {

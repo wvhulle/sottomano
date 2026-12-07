@@ -20,7 +20,10 @@ use sottomano_surfaces::{
         hover_card_body::hover_card_source_delivery::AlertWatch, hoverable,
     },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
-    menu_handles::menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
+    menu_handles::{
+        menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
+        node_key::NodeKey,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -55,6 +58,7 @@ pub enum WatchSetting {
 pub enum NodeStateChange {
     TogglePin,
     SetWatch(AlertWatch),
+    TogglePanelExpansion,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +67,8 @@ pub struct GroupSetting {
     pub watch: WatchSetting,
     pub opening: NodeOpening,
     pub open_row: OpenRow,
+    pub carded_row: OpenRow,
+    pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
 }
 
@@ -83,6 +89,8 @@ impl Default for GroupSetting {
             watch: WatchSetting::Unset,
             opening: NodeOpening::Closed,
             open_row: OpenRow::Closed,
+            carded_row: OpenRow::Closed,
+            panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
         }
     }
@@ -95,6 +103,8 @@ pub enum NodeStateMessage {
     Inherit(GroupSetting),
     Opening(NodeOpening),
     Focus(MenuFocus),
+    CardShown(MenuFocus),
+    CollapsePanelGroups,
     Addressed(NodeTarget, NodeStateChange),
     Hovered(HoverCardMessage),
     Inspected(IndicatorKey),
@@ -126,6 +136,7 @@ pub struct IndicatorState {
     pub watch: WatchSetting,
     pub inherited: GroupSetting,
     pub opening: NodeOpening,
+    pub card: NodeOpening,
     pub pinning: IndicatorPinning,
     pub default_watch: AlertWatch,
     pub alerting: AlertDeclaration,
@@ -139,6 +150,7 @@ impl From<IndicatorKey> for IndicatorState {
             watch: WatchSetting::Unset,
             inherited: GroupSetting::default(),
             opening: NodeOpening::Closed,
+            card: NodeOpening::Closed,
             pinning: IndicatorPinning::Pinnable,
             default_watch: AlertWatch::Unwatched,
             alerting: AlertDeclaration::Undeclared,
@@ -160,6 +172,8 @@ pub struct GroupState {
     pub watch: WatchSetting,
     pub expansion: ExpansionState,
     pub open_row: OpenRow,
+    pub carded: MenuFocus,
+    pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
     pub alerting: AlertDeclaration,
 }
@@ -172,6 +186,8 @@ impl From<IndicatorGroupIdentity> for GroupState {
             watch: WatchSetting::Unset,
             expansion: ExpansionState::default(),
             open_row: OpenRow::Closed,
+            carded: MenuFocus::Closed,
+            panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
             alerting: AlertDeclaration::Undeclared,
         }
@@ -279,6 +295,10 @@ impl IndicatorState {
                     OpenRow::Open(key) if *key == self.key => NodeOpening::Opened,
                     OpenRow::Open(_) | OpenRow::Closed => NodeOpening::Closed,
                 };
+                self.card = match &setting.carded_row {
+                    OpenRow::Open(key) if *key == self.key => NodeOpening::Opened,
+                    OpenRow::Open(_) | OpenRow::Closed => NodeOpening::Closed,
+                };
                 let addressed_change = match &setting.addressed {
                     AddressedChange::Row { key, change } if *key == self.key => {
                         self.updated(NodeStateMessage::Change(*change))
@@ -302,9 +322,20 @@ impl IndicatorState {
             NodeStateMessage::Addressed(NodeTarget::Row(key), change) if key == self.key => {
                 self.updated(NodeStateMessage::Change(change))
             }
-            NodeStateMessage::Addressed(..)
+            NodeStateMessage::Change(NodeStateChange::TogglePanelExpansion)
+            | NodeStateMessage::CollapsePanelGroups
+            | NodeStateMessage::Addressed(..)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_) => Task::none(),
+            NodeStateMessage::CardShown(carded) => {
+                self.card = match carded {
+                    MenuFocus::Row(key) if key == self.key => NodeOpening::Opened,
+                    MenuFocus::Row(_) | MenuFocus::Group(_) | MenuFocus::Closed => {
+                        NodeOpening::Closed
+                    }
+                };
+                Task::none()
+            }
             NodeStateMessage::Focus(focus) => {
                 self.opening = match focus {
                     MenuFocus::Row(key) if key == self.key => NodeOpening::Opened,
@@ -324,6 +355,13 @@ impl IndicatorState {
 
     #[must_use]
     pub fn effective_pin(&self) -> PinState {
+        match self.inherited.panel_expansion {
+            ExpansionState::Expanded => PinState::Pinned,
+            ExpansionState::Collapsed => self.configured_pin(),
+        }
+    }
+
+    fn configured_pin(&self) -> PinState {
         match self.pinning {
             IndicatorPinning::ForcedByConfig { .. } => PinState::Pinned,
             IndicatorPinning::Pinnable | IndicatorPinning::Unpinnable => self.pin,
@@ -332,7 +370,7 @@ impl IndicatorState {
 
     #[must_use]
     pub fn effective_watch(&self) -> AlertWatch {
-        let forced_pin = self.effective_pin();
+        let forced_pin = self.configured_pin();
         match (self.watch, self.inherited.watch) {
             (WatchSetting::Set(watch), _) | (WatchSetting::Unset, WatchSetting::Set(watch)) => {
                 watch
@@ -348,6 +386,9 @@ impl IndicatorState {
 
     #[must_use]
     pub fn liveness(&self) -> Liveness {
+        if self.card == NodeOpening::Opened {
+            return Liveness::Open;
+        }
         match (
             self.opening,
             self.inherited.opening,
@@ -374,16 +415,17 @@ impl IndicatorState {
                 PanelPinDuration::Permanent
             }
         };
-        hoverable(
-            NestedMenuOpenTrigger::Hover,
-            element,
-            HoverTarget::PinnedOnPanel(Box::new(PanelPin {
+        let target = match self.configured_pin() {
+            PinState::Pinned => HoverTarget::PinnedOnPanel(Box::new(PanelPin {
                 menu: family_topic(self.key.group.family),
                 entry: GroupMenuPin::Item(self.key.clone()),
                 duration,
             })),
-            |hover| Message::from(NodeStateMessage::Hovered(hover)),
-        )
+            PinState::Unpinned => HoverTarget::Node(NodeKey::Row(self.key.clone())),
+        };
+        hoverable(NestedMenuOpenTrigger::Hover, element, target, |hover| {
+            Message::from(NodeStateMessage::Hovered(hover))
+        })
     }
 
     #[must_use]
@@ -494,6 +536,17 @@ impl GroupState {
                 self.pin = self.pin.toggled();
                 persisted(NodeStateSave::group_pin(self.identity.clone(), self.pin))
             }
+            NodeStateMessage::Change(NodeStateChange::TogglePanelExpansion) => {
+                self.panel_expansion = match self.panel_expansion {
+                    ExpansionState::Expanded => ExpansionState::Collapsed,
+                    ExpansionState::Collapsed => ExpansionState::Expanded,
+                };
+                Task::none()
+            }
+            NodeStateMessage::CollapsePanelGroups => {
+                self.panel_expansion = ExpansionState::Collapsed;
+                Task::none()
+            }
             NodeStateMessage::Change(NodeStateChange::SetWatch(watch)) => {
                 self.watch = WatchSetting::Set(watch);
                 persisted(NodeStateSave::group_watch(self.identity.clone(), watch))
@@ -524,6 +577,18 @@ impl GroupState {
                 };
                 Task::none()
             }
+            NodeStateMessage::CardShown(carded) => {
+                self.carded = match carded {
+                    MenuFocus::Group(identity) if identity == self.identity => {
+                        MenuFocus::Group(identity)
+                    }
+                    MenuFocus::Row(key) if key.group == self.identity => MenuFocus::Row(key),
+                    MenuFocus::Group(_) | MenuFocus::Row(_) | MenuFocus::Closed => {
+                        MenuFocus::Closed
+                    }
+                };
+                Task::none()
+            }
             NodeStateMessage::Inherit(_) => Task::none(),
         }
     }
@@ -538,6 +603,9 @@ impl GroupState {
 
     #[must_use]
     pub fn liveness(&self) -> Liveness {
+        if matches!(self.carded, MenuFocus::Group(_)) {
+            return Liveness::Open;
+        }
         match (self.opening(), self.pin) {
             (NodeOpening::Opened, _) => Liveness::Open,
             (NodeOpening::Closed, PinState::Pinned) => Liveness::Pinned,
@@ -552,6 +620,11 @@ impl GroupState {
             watch: self.watch,
             opening: self.opening(),
             open_row: self.open_row.clone(),
+            carded_row: match &self.carded {
+                MenuFocus::Row(key) => OpenRow::Open(key.clone()),
+                MenuFocus::Group(_) | MenuFocus::Closed => OpenRow::Closed,
+            },
+            panel_expansion: self.panel_expansion,
             addressed: self.addressed.clone(),
         }
     }
@@ -592,6 +665,19 @@ impl GroupState {
             self.pin,
             GroupMenuPin::Group(self.identity.clone()),
         )
+    }
+
+    #[must_use]
+    pub fn headline_row<'name>(
+        &self,
+        row: &'name NodeName,
+        headline: &'name NodeName,
+    ) -> &'name NodeName {
+        if row.to_string() == self.identity.family.title() {
+            headline
+        } else {
+            row
+        }
     }
 
     #[must_use]

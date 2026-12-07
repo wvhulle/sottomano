@@ -20,7 +20,6 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        PressAction,
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, SliderReadout, ValueCell},
     },
@@ -270,11 +269,6 @@ impl SliderControl {
 
     pub fn close(&mut self) {
         self.expanding_slider.close();
-    }
-
-    #[must_use]
-    pub fn press_actions(&self) -> Vec<PressAction> {
-        self.expanding_slider.press_actions()
     }
 
     pub fn set_icon(&mut self, icon: impl Into<IconGlyph>) {

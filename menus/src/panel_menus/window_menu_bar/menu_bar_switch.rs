@@ -142,17 +142,19 @@ fn switch_gestures<'node, Message>(
     presses: SwitchPresses,
     pressed: Message,
 ) -> NodeGestures<'node, Message> {
-    NodeGestures(vec![NodeGesture {
-        gesture: MouseGesture::LeftClick,
-        does: Cow::Borrowed(match position {
-            SwitchPosition::On => presses.turning_off,
-            SwitchPosition::Off => presses.turning_on,
-        }),
-        response: GestureResponse::Switches {
-            position,
-            message: pressed,
-        },
-    }])
+    NodeGestures {
+        gestures: vec![NodeGesture {
+            gesture: MouseGesture::LeftClick,
+            does: Cow::Borrowed(match position {
+                SwitchPosition::On => presses.turning_off,
+                SwitchPosition::Off => presses.turning_on,
+            }),
+            response: GestureResponse::Switches {
+                position,
+                message: pressed,
+            },
+        }],
+    }
 }
 
 const MENU_BAR_USE_PRESSES: SwitchPresses = SwitchPresses {

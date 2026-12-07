@@ -313,11 +313,13 @@ impl PanelNode for MicrovmGuestRow {
             (GuestSwitch::Unswitched, MicrovmRecord::Guest(machine))
                 if power_button_socket(machine).is_some() =>
             {
-                NodeGestures(vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed("press the guest's power button"),
-                    response: GestureResponse::Stops(MicrovmGuestMessage::Pressed),
-                }])
+                NodeGestures {
+                    gestures: vec![NodeGesture {
+                        gesture: MouseGesture::LeftClick,
+                        does: Cow::Borrowed("press the guest's power button"),
+                        response: GestureResponse::Stops(MicrovmGuestMessage::Pressed),
+                    }],
+                }
             }
             (GuestSwitch::Unswitched, _) => NodeGestures::default(),
         }

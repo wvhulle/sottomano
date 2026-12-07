@@ -248,6 +248,8 @@ impl EthernetPortGroup {
     }
 
     pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
+        let headline_name = self.link.name();
+        let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);
         match row {

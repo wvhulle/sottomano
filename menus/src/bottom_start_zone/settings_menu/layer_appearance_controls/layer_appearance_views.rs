@@ -160,7 +160,7 @@ impl LayerAppearanceControls {
         .find(|slider_row| slider_row.name() == *row)
         .map(|slider_row| {
             NodeCard::described(
-                slider_row.sections(),
+                slider_row.slider.readout_hover_card(),
                 &slider_row.gestures(config, NodePlace::PanelItem),
             )
         }) {

@@ -133,20 +133,24 @@ impl PanelNode for AdapterPowerControl {
     ) -> NodeGestures<'node, AdapterPowerMessage> {
         let readings = input.readings;
         let power = &readings.adapter.power;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match power {
-                AdapterPower::On(_) | AdapterPower::SwitchingOn => {
-                    "turn this Bluetooth adapter off"
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match power {
+                    AdapterPower::On(_) | AdapterPower::SwitchingOn => {
+                        "turn this Bluetooth adapter off"
+                    }
+                    AdapterPower::Off | AdapterPower::SwitchingOff => {
+                        "turn this Bluetooth adapter on"
+                    }
                 }
-                AdapterPower::Off | AdapterPower::SwitchingOff => "turn this Bluetooth adapter on",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position: SwitchPosition::from(power),
-                message: AdapterPowerMessage::Toggle(readings.adapter.object_path.clone()),
-            },
-        }])
+                .into(),
+                response: GestureResponse::Switches {
+                    position: SwitchPosition::from(power),
+                    message: AdapterPowerMessage::Toggle(readings.adapter.object_path.clone()),
+                },
+            }],
+        }
     }
 
     fn view<'node>(

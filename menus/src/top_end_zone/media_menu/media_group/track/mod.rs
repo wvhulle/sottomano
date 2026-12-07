@@ -215,11 +215,13 @@ impl PanelNode for PlayingTrack {
         {
             return NodeGestures::default();
         }
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(RAISE_PLAYER_HINT),
-            response: GestureResponse::Sends(PlayingTrackMessage::Raise),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(RAISE_PLAYER_HINT),
+                response: GestureResponse::Sends(PlayingTrackMessage::Raise),
+            }],
+        }
     }
 
     fn update(

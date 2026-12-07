@@ -139,15 +139,16 @@ impl<Message> From<StatusLook> for NodeAlert<Message> {
     }
 }
 
-impl<Message> NodeAlert<Message> {
-    #[must_use]
-    pub fn of_severity(severity: Severity) -> Self {
+impl<Message> From<Severity> for NodeAlert<Message> {
+    fn from(severity: Severity) -> Self {
         Self::from(StatusLook {
             severity,
             ..StatusLook::default()
         })
     }
+}
 
+impl<Message> NodeAlert<Message> {
     #[must_use]
     pub fn crossing<Measure: PartialOrd>(
         crossing: Crossing,
@@ -155,7 +156,7 @@ impl<Message> NodeAlert<Message> {
         limits: &SeverityLimits<Measure>,
         show: impl Fn(&Measure) -> String,
     ) -> Self {
-        Self::of_severity(crossing.severity(measured, limits)).limited_by(crossing, limits, show)
+        Self::from(crossing.severity(measured, limits)).limited_by(crossing, limits, show)
     }
 
     #[must_use]

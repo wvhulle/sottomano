@@ -126,6 +126,8 @@ impl NotificationGroup {
         alert_sound: AlertSound,
         quiet_schedule: &QuietScheduleGroup,
     ) -> NodeCard {
+        let headline_name = self.pending_notifications.name();
+        let row = self.state.headline_row(row, &headline_name);
         let input = NotificationInput {
             status,
             alert_sound,

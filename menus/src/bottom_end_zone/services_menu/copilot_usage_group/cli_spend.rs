@@ -56,7 +56,7 @@ pub fn copilot_ccusage_alert(
     ccusage: &CopilotCcusage,
     clock: Clock,
 ) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::of_severity(ccusage_severity(ccusage, clock))
+    NodeAlert::from(ccusage_severity(ccusage, clock))
         .with_quota_windows(ccusage.quotas(clock.utc()))
 }
 

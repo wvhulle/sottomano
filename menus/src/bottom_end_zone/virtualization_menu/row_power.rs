@@ -36,26 +36,28 @@ impl<PowerRequest> RowPower<PowerRequest> {
             does: Cow::Borrowed(does),
             response,
         };
-        NodeGestures(match self {
-            RowPower::SwitchedOn(_) => vec![gesture(
-                hints.stopping,
-                GestureResponse::Switches {
-                    position: SwitchPosition::On,
-                    message: pressed,
-                },
-            )],
-            RowPower::SwitchedOff(_) => vec![gesture(
-                hints.starting,
-                GestureResponse::Switches {
-                    position: SwitchPosition::Off,
-                    message: pressed,
-                },
-            )],
-            RowPower::Stoppable(_) => {
-                vec![gesture(hints.stopping, GestureResponse::Stops(pressed))]
-            }
-            RowPower::Unpowered => Vec::new(),
-        })
+        NodeGestures {
+            gestures: match self {
+                RowPower::SwitchedOn(_) => vec![gesture(
+                    hints.stopping,
+                    GestureResponse::Switches {
+                        position: SwitchPosition::On,
+                        message: pressed,
+                    },
+                )],
+                RowPower::SwitchedOff(_) => vec![gesture(
+                    hints.starting,
+                    GestureResponse::Switches {
+                        position: SwitchPosition::Off,
+                        message: pressed,
+                    },
+                )],
+                RowPower::Stoppable(_) => {
+                    vec![gesture(hints.stopping, GestureResponse::Stops(pressed))]
+                }
+                RowPower::Unpowered => Vec::new(),
+            },
+        }
     }
 }
 
@@ -90,15 +92,17 @@ pub fn unit_switch_gestures<'node, Message: 'node>(
     };
     let position = SwitchPosition::from(activity);
     let presses = unit_switch.face.presses;
-    NodeGestures(vec![NodeGesture {
-        gesture: MouseGesture::LeftClick,
-        does: Cow::Borrowed(match position {
-            SwitchPosition::On => presses.turning_off,
-            SwitchPosition::Off => presses.turning_on,
-        }),
-        response: GestureResponse::Switches {
-            position,
-            message: pressed,
-        },
-    }])
+    NodeGestures {
+        gestures: vec![NodeGesture {
+            gesture: MouseGesture::LeftClick,
+            does: Cow::Borrowed(match position {
+                SwitchPosition::On => presses.turning_off,
+                SwitchPosition::Off => presses.turning_on,
+            }),
+            response: GestureResponse::Switches {
+                position,
+                message: pressed,
+            },
+        }],
+    }
 }

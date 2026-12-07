@@ -279,7 +279,7 @@ impl PanelNode for InboundAccess {
     fn subscription(&self, _config: &Config) -> Subscription<InboundAccessMessage> {
         match self.state.liveness() {
             Liveness::Open => {
-                NodeFeed::of::<TailscaleInboundAccess>((), InboundAccessMessage::Fetched)
+                NodeFeed::snapshot_feed::<TailscaleInboundAccess>((), InboundAccessMessage::Fetched)
                     .subscription()
             }
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),

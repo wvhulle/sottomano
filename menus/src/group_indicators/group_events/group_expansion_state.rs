@@ -12,12 +12,12 @@ pub enum IndicatorGroupExpansionMessage {
 
 #[derive(Default)]
 pub struct GroupExpansions {
-    expanded: HashSet<IndicatorGroupIdentity>,
+    pub expanded: HashSet<IndicatorGroupIdentity>,
 }
 
 impl GroupExpansions {
     #[must_use]
-    pub fn state_of(&self, group: &IndicatorGroupIdentity) -> ExpansionState {
+    pub fn group_expansion(&self, group: &IndicatorGroupIdentity) -> ExpansionState {
         if self.expanded.contains(group) {
             ExpansionState::Expanded
         } else {
@@ -25,17 +25,12 @@ impl GroupExpansions {
         }
     }
 
-    #[must_use]
-    pub fn expanded(&self) -> &HashSet<IndicatorGroupIdentity> {
-        &self.expanded
-    }
-
     pub fn update(
         &mut self,
         group: IndicatorGroupIdentity,
         message: IndicatorGroupExpansionMessage,
     ) {
-        match (message, self.state_of(&group)) {
+        match (message, self.group_expansion(&group)) {
             (
                 IndicatorGroupExpansionMessage::Expand | IndicatorGroupExpansionMessage::Toggle,
                 ExpansionState::Collapsed,

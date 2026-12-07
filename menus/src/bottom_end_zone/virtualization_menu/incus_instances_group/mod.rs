@@ -205,7 +205,7 @@ impl IncusInstancesGroup {
     pub fn card(&self, row: &NodeName, config: &Config, _clock: Clock) -> NodeCard {
         match self.instances.get(&row.to_string()) {
             Some(instance) => NodeCard::described(
-                instance.sections(),
+                instance.record.sections(),
                 &instance.gestures(config, NodePlace::PanelItem),
             ),
             None => NodeCard::default(),

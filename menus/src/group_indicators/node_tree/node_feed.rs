@@ -18,7 +18,7 @@ pub enum NodeFeed<Message> {
 
 impl<Message: Send + 'static> NodeFeed<Message> {
     #[must_use]
-    pub fn of<Source: SnapshotSource>(
+    pub fn snapshot_feed<Source: SnapshotSource>(
         inputs: Source::StreamInputs,
         delivered: fn(SnapshotDelivery<Source>) -> Message,
     ) -> Self {

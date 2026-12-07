@@ -246,13 +246,15 @@ impl PanelNode for FirmwareUpgrades {
         config: &'node Config,
         _input: UpgradesInput<'node>,
     ) -> NodeGestures<'node, FirmwareUpgradesMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed("run fwupdmgr update in a terminal"),
-            response: GestureResponse::Sends(FirmwareUpgradesMessage::Install(install_command(
-                config,
-            ))),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed("run fwupdmgr update in a terminal"),
+                response: GestureResponse::Sends(FirmwareUpgradesMessage::Install(
+                    install_command(config),
+                )),
+            }],
+        }
     }
 
     fn update(

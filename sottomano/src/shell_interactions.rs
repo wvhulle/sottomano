@@ -1,6 +1,7 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_menus::{
+    bottom_start_zone::settings_menu::panel_settings_group::GroupCollapsing,
     group_indicators::{
         indicator_group_interaction::IndicatorGroupInteraction,
         node_tree::{NodeAction, NodeStateChange, NodeStateMessage, NodeTarget},
@@ -32,10 +33,7 @@ impl DesktopShell {
             }
             ShellInteraction::Popup(popup_message) => self.update_popup(popup_message),
             ShellInteraction::Notification(notification) => self.update_notification(notification),
-            ShellInteraction::DismissPressed => {
-                self.panel_contents.collapse_when_auto_collapsing();
-                Task::none()
-            }
+            ShellInteraction::DismissPressed => self.collapse_groups_when_auto_collapsing(),
             ShellInteraction::SidebarWidthChanged { window, width } => {
                 self.update_sidebar_width(window, width)
             }
@@ -117,6 +115,23 @@ impl DesktopShell {
             .map(Message::WorkspaceSwitcher)
     }
 
+    pub(crate) fn collapse_groups_when_auto_collapsing(&mut self) -> Task<Message> {
+        self.panel_contents.collapse_when_auto_collapsing();
+        match self
+            .panel_contents
+            .panel_menus
+            .bottom_start
+            .settings
+            .panel_settings_group
+            .group_collapsing
+        {
+            GroupCollapsing::StayExpanded => Task::none(),
+            GroupCollapsing::OnFocusLoss => self.update_panel_menus(PanelMenusMessage::Shared(
+                NodeStateMessage::CollapsePanelGroups,
+            )),
+        }
+    }
+
     fn interact_group(&mut self, group_interaction: IndicatorGroupInteraction) -> Task<Message> {
         match group_interaction {
             IndicatorGroupInteraction::OutputWindows(interaction) => {
@@ -133,7 +148,7 @@ impl DesktopShell {
 
     pub(crate) fn update_group_menus(&mut self, message: GroupMenuMessage) -> Task<Message> {
         let group_menus = &self.panel_contents.group_menus;
-        let expanded_before = group_menus.expansions.expanded().clone();
+        let expanded_before = group_menus.expansions.expanded.clone();
         let cascade_before = group_menus.inspection.cascade.open_submenus.clone();
         let action = self
             .panel_contents

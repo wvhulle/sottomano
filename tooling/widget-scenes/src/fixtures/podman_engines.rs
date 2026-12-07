@@ -25,12 +25,12 @@ use sottomano_system_readings::{
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceAccount},
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::screen_edges::Position;
 use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{
     fixtures::systemd_service_units::{ShownService, services_delivered},
-    showcased_group::{MenuSeed, ShowcasedGroup},
+    showcased_group::MenuSeed,
 };
 
 const ROOTLESS_SOCKET: &str = "/run/user/1000/podman/podman.sock";
@@ -158,10 +158,6 @@ fn virtualization_message(message: PodmanEnginesMessage) -> PanelMenusMessage {
     PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
         VirtualizationMenuMessage::PodmanEngines(message),
     ))
-}
-
-pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 #[derive(Clone, Copy)]

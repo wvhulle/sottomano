@@ -117,11 +117,13 @@ impl PanelNode for StopButton {
             return NodeGestures::default();
         };
         match self.presence(media) {
-            Presence::Listed => NodeGestures(vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed("stop playback"),
-                response: GestureResponse::Sends(StopMessage::Pressed),
-            }]),
+            Presence::Listed => NodeGestures {
+                gestures: vec![NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: Cow::Borrowed("stop playback"),
+                    response: GestureResponse::Sends(StopMessage::Pressed),
+                }],
+            },
             Presence::Unlisted => NodeGestures::default(),
         }
     }
@@ -222,14 +224,16 @@ impl PanelNode for QuitButton {
             return NodeGestures::default();
         };
         match self.presence(media) {
-            Presence::Listed => NodeGestures(vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(match self.quit_button.stage {
-                    ConfirmStage::Armed => "confirm quitting the player",
-                    ConfirmStage::Idle => "quit the player",
-                }),
-                response: GestureResponse::Sends(QuitMessage::Quit),
-            }]),
+            Presence::Listed => NodeGestures {
+                gestures: vec![NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: Cow::Borrowed(match self.quit_button.stage {
+                        ConfirmStage::Armed => "confirm quitting the player",
+                        ConfirmStage::Idle => "quit the player",
+                    }),
+                    response: GestureResponse::Sends(QuitMessage::Quit),
+                }],
+            },
             Presence::Unlisted => NodeGestures::default(),
         }
     }

@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy)]
-pub(super) enum SampleSpacing {
+pub enum SampleSpacing {
     Interrupted,
     LastSampledAt(Instant),
 }

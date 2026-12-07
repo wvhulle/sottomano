@@ -105,14 +105,16 @@ fn toggle_item<'model>(
     switch: PresentationSwitch,
 ) -> MenuItem<'model, GroupMenuMessage> {
     let PresentationSwitch { toggle, message } = switch;
-    let gestures = NodeGestures(vec![NodeGesture {
-        gesture: MouseGesture::LeftClick,
-        does: Cow::Borrowed(toggle.press_does()),
-        response: GestureResponse::Switches {
-            position: toggle.switch_position,
-            message,
-        },
-    }]);
+    let gestures = NodeGestures {
+        gestures: vec![NodeGesture {
+            gesture: MouseGesture::LeftClick,
+            does: Cow::Borrowed(toggle.press_does()),
+            response: GestureResponse::Switches {
+                position: toggle.switch_position,
+                message,
+            },
+        }],
+    };
     let icon = toggle.icon.with_weight(Weight::Regular);
     let row = MenuRow::new(
         MenuRowContent::new(toggle.name.to_string())

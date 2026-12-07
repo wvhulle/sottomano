@@ -164,7 +164,7 @@ impl PanelNode for TimeOfDay {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<LocalTime>((), TimeOfDayMessage::Time).subscription()
+                NodeFeed::snapshot_feed::<LocalTime>((), TimeOfDayMessage::Time).subscription()
             }
         }
     }

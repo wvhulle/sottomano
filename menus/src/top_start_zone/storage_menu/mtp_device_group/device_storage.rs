@@ -124,10 +124,6 @@ pub struct DeviceAccessRow {
 }
 
 impl DeviceAccessRow {
-    pub fn name(&self) -> NodeName {
-        self.kind.row_name()
-    }
-
     fn storage<'node>(&self, device: &'node PortableMediaDevice) -> Option<&'node DeviceStorage> {
         let (AccessKind::Storage(description), DeviceStorageAccess::Unlocked(storages)) =
             (&self.kind, &device.storage_access)
@@ -215,7 +211,7 @@ impl PanelNode for DeviceAccessRow {
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
+                MenuRowContent::new(self.kind.row_name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config, input.device))
                     .toggles(self.state.toggles(config)),

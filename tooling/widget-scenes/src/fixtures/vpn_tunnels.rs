@@ -26,10 +26,10 @@ use sottomano_system_readings::{
         },
     },
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::screen_edges::Position;
 use zbus::zvariant::OwnedObjectPath;
 
-use crate::showcased_group::{MenuSeed, ShowcasedGroup};
+use crate::showcased_group::MenuSeed;
 
 pub const HOME_SERVER_TUNNEL_NAME: &str = "wg-home";
 const LAB_TUNNEL_NAME: &str = "wg-lab";
@@ -50,10 +50,6 @@ pub fn seed(_clock: Clock) -> MenuSeed {
             LabTunnelLink::Disconnected,
         ))],
     }
-}
-
-pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
-    ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
 #[derive(Clone, Copy)]

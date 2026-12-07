@@ -125,18 +125,20 @@ impl PanelNode for AdapterConnection {
     ) -> NodeGestures<'node, AdapterConnectionMessage> {
         let readings = input.readings;
         let link_state = readings.adapter.link_state;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match link_state {
-                LinkPhase::Up => "disconnect this Wi-Fi adapter",
-                LinkPhase::Switching | LinkPhase::Down => "connect this Wi-Fi adapter",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position: link_state.into(),
-                message: AdapterConnectionMessage::Toggle(readings.adapter.device.clone()),
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match link_state {
+                    LinkPhase::Up => "disconnect this Wi-Fi adapter",
+                    LinkPhase::Switching | LinkPhase::Down => "connect this Wi-Fi adapter",
+                }
+                .into(),
+                response: GestureResponse::Switches {
+                    position: link_state.into(),
+                    message: AdapterConnectionMessage::Toggle(readings.adapter.device.clone()),
+                },
+            }],
+        }
     }
 
     fn view<'node>(

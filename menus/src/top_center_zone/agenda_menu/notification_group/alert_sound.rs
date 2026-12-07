@@ -116,17 +116,19 @@ impl PanelNode for AlertSoundSwitch {
         _config: &'node Config,
         input: Self::Input<'node>,
     ) -> NodeGestures<'node, AlertSoundMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match input.alert_sound {
-                AlertSound::Audible => "show notifications silently",
-                AlertSound::Silent => "play a sound with each notification",
-            }),
-            response: GestureResponse::Switches {
-                position: input.alert_sound.into(),
-                message: AlertSoundMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(match input.alert_sound {
+                    AlertSound::Audible => "show notifications silently",
+                    AlertSound::Silent => "play a sound with each notification",
+                }),
+                response: GestureResponse::Switches {
+                    position: input.alert_sound.into(),
+                    message: AlertSoundMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

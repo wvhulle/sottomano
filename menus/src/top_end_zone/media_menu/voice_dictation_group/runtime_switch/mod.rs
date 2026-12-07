@@ -152,17 +152,19 @@ impl PanelNode for SpeechRuntime {
         };
         let position = SwitchPosition::from(activity);
         let presses = self.runtime.face.presses;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match position {
-                SwitchPosition::On => presses.turning_off,
-                SwitchPosition::Off => presses.turning_on,
-            }),
-            response: GestureResponse::Switches {
-                position,
-                message: SpeechRuntimeMessage::Pressed,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(match position {
+                    SwitchPosition::On => presses.turning_off,
+                    SwitchPosition::Off => presses.turning_on,
+                }),
+                response: GestureResponse::Switches {
+                    position,
+                    message: SpeechRuntimeMessage::Pressed,
+                },
+            }],
+        }
     }
 
     fn update(

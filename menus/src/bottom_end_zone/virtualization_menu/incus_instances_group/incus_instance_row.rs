@@ -170,7 +170,7 @@ impl IncusRecord {
         }
     }
 
-    fn sections(&self) -> Vec<Section> {
+    pub(super) fn sections(&self) -> Vec<Section> {
         match self {
             IncusRecord::Detailed {
                 instance_daemon,
@@ -257,10 +257,6 @@ impl From<NodeStateMessage> for IncusInstanceMessage {
 impl IncusInstanceRow {
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.record.name()))
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.record.sections()
     }
 
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, IncusInstanceMessage> {

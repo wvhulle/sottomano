@@ -11,7 +11,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -82,10 +81,6 @@ impl VirtualMachineRow {
         NodeName::Named(Cow::Owned(self.record.name()))
     }
 
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        self.record.sections(clock)
-    }
-
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, VirtualMachineMessage> {
         status_glyph(
             machine_glyph(),
@@ -152,7 +147,9 @@ impl PanelNode for VirtualMachineRow {
         _config: &'node Config,
         _place: NodePlace,
     ) -> NodeGestures<'node, VirtualMachineMessage> {
-        let NodeGestures(power_gestures) = self
+        let NodeGestures {
+            gestures: power_gestures,
+        } = self
             .record
             .power()
             .gestures(MACHINE_POWER_HINTS, VirtualMachineMessage::Pressed);
@@ -170,7 +167,9 @@ impl PanelNode for VirtualMachineRow {
             }
             MachineRecord::Running(_) | MachineRecord::Inactive(_) => Vec::new(),
         };
-        NodeGestures(power_gestures.into_iter().chain(focus_gestures).collect())
+        NodeGestures {
+            gestures: power_gestures.into_iter().chain(focus_gestures).collect(),
+        }
     }
 
     fn update(

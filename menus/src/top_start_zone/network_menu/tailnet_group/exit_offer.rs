@@ -132,33 +132,37 @@ impl PanelNode for ExitOffer {
         let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
             return NodeGestures::default();
         };
-        NodeGestures(match tailnet.offer_control() {
-            ExitOfferControl::Switchable(exit_offer_switch @ ExitOfferSwitch::StopOffering) => {
-                vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: "stop offering this machine as an exit node".into(),
-                    response: GestureResponse::Switches {
-                        position: SwitchPosition::On,
-                        message: TailnetRowMessage::Press(TailnetPress::SwitchExitOffer(
-                            exit_offer_switch,
-                        )),
-                    },
-                }]
-            }
-            ExitOfferControl::Switchable(exit_offer_switch @ ExitOfferSwitch::StartOffering) => {
-                vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: "offer this machine as an exit node".into(),
-                    response: GestureResponse::Switches {
-                        position: SwitchPosition::Off,
-                        message: TailnetRowMessage::Press(TailnetPress::SwitchExitOffer(
-                            exit_offer_switch,
-                        )),
-                    },
-                }]
-            }
-            ExitOfferControl::BlockedByExitNodeInUse => Vec::new(),
-        })
+        NodeGestures {
+            gestures: match tailnet.offer_control() {
+                ExitOfferControl::Switchable(exit_offer_switch @ ExitOfferSwitch::StopOffering) => {
+                    vec![NodeGesture {
+                        gesture: MouseGesture::LeftClick,
+                        does: "stop offering this machine as an exit node".into(),
+                        response: GestureResponse::Switches {
+                            position: SwitchPosition::On,
+                            message: TailnetRowMessage::Press(TailnetPress::SwitchExitOffer(
+                                exit_offer_switch,
+                            )),
+                        },
+                    }]
+                }
+                ExitOfferControl::Switchable(
+                    exit_offer_switch @ ExitOfferSwitch::StartOffering,
+                ) => {
+                    vec![NodeGesture {
+                        gesture: MouseGesture::LeftClick,
+                        does: "offer this machine as an exit node".into(),
+                        response: GestureResponse::Switches {
+                            position: SwitchPosition::Off,
+                            message: TailnetRowMessage::Press(TailnetPress::SwitchExitOffer(
+                                exit_offer_switch,
+                            )),
+                        },
+                    }]
+                }
+                ExitOfferControl::BlockedByExitNodeInUse => Vec::new(),
+            },
+        }
     }
 
     fn view<'node>(

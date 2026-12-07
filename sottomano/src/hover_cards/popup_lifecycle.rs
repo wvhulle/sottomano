@@ -1,6 +1,6 @@
 use iced::{Task, window::Id};
 use sottomano_menus::{
-    group_indicators::node_tree::NodeStateMessage,
+    group_indicators::node_tree::{MenuFocus, NodeStateMessage},
     group_menus::group_menu_state::{GroupMenuPin, HoveredNode},
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -320,8 +320,23 @@ impl DesktopShell {
             },
             Some(_) | None => HoveredNode::Nothing,
         };
+        let carded = match &hovered_node {
+            HoveredNode::Node(NodeKey::Row(indicator)) => MenuFocus::Row(indicator.clone()),
+            HoveredNode::Node(NodeKey::Group(group)) => MenuFocus::Group(group.clone()),
+            HoveredNode::Node(
+                NodeKey::Menu(_)
+                | NodeKey::Section { .. }
+                | NodeKey::DbusMenuItem(_)
+                | NodeKey::LauncherSubmenu(_),
+            )
+            | HoveredNode::Nothing => MenuFocus::Closed,
+        };
         self.panel_contents.group_menus.track_hovered(hovered_node);
-        self.panel_contents
+        let card_readings = self.update_panel_menus(PanelMenusMessage::Shared(
+            NodeStateMessage::CardShown(carded),
+        ));
+        let window_inspection = self
+            .panel_contents
             .output_windows
             .follow_window_inspection(
                 &self.compositor,
@@ -329,6 +344,7 @@ impl DesktopShell {
                 &self.config,
                 self.clock,
             )
-            .map(Message::OutputWindows)
+            .map(Message::OutputWindows);
+        Task::batch([card_readings, window_inspection])
     }
 }

@@ -177,19 +177,19 @@ impl DarkModeGroup {
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match row {
             name if *name == self.color_mode.name() => NodeCard::described(
-                self.color_mode.sections(),
+                self.color_mode.mode_toggle.hover_card(),
                 &self.color_mode.gestures(config, NodePlace::PanelItem),
             ),
             name if *name == self.auto_switch.name() => NodeCard::described(
-                self.auto_switch.sections(clock),
+                self.auto_switch.schedule.schedule_hover_card(clock),
                 &self.auto_switch.gestures(config, NodePlace::PanelItem),
             ),
             name if *name == self.sunrise_offset.name() => NodeCard::described(
-                self.sunrise_offset.sections(),
+                self.sunrise_offset.slider.readout_hover_card(),
                 &self.sunrise_offset.gestures(config, NodePlace::PanelItem),
             ),
             name if *name == self.sunset_offset.name() => NodeCard::described(
-                self.sunset_offset.sections(),
+                self.sunset_offset.slider.readout_hover_card(),
                 &self.sunset_offset.gestures(config, NodePlace::PanelItem),
             ),
             _ => NodeCard::default(),
@@ -372,7 +372,7 @@ impl PanelNode for DarkModeGroup {
 
     fn subscription(&self, config: &Config) -> Subscription<DarkModeMessage> {
         Subscription::batch([
-            NodeFeed::of::<Location>((), DarkModeMessage::LocationFix).subscription(),
+            NodeFeed::snapshot_feed::<Location>((), DarkModeMessage::LocationFix).subscription(),
             self.color_mode
                 .subscription(config)
                 .map(DarkModeMessage::ColorMode),

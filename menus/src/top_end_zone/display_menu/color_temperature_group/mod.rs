@@ -291,15 +291,17 @@ impl PanelNode for ColorTemperatureGroup {
         _input: Self::Input<'node>,
     ) -> NodeGestures<'node, ColorTemperatureMessage> {
         match self.warmth.presence(&self.gamma) {
-            Presence::Listed => NodeGestures(vec![NodeGesture {
-                gesture: MouseGesture::Scroll,
-                does: Cow::Borrowed("change the screen warmth"),
-                response: GestureResponse::Scrolls(Rc::new(|delta| {
-                    ColorTemperatureMessage::Warmth(GammaSliderMessage::Control(
-                        ControlMessage::Scroll(delta),
-                    ))
-                })),
-            }]),
+            Presence::Listed => NodeGestures {
+                gestures: vec![NodeGesture {
+                    gesture: MouseGesture::Scroll,
+                    does: Cow::Borrowed("change the screen warmth"),
+                    response: GestureResponse::Scrolls(Rc::new(|delta| {
+                        ColorTemperatureMessage::Warmth(GammaSliderMessage::Control(
+                            ControlMessage::Scroll(delta),
+                        ))
+                    })),
+                }],
+            },
             Presence::Unlisted => NodeGestures::default(),
         }
     }

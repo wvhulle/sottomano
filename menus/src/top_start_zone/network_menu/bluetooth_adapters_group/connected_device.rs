@@ -335,11 +335,13 @@ impl PanelNode for ConnectedPeripheral {
         _config: &'node Config,
         _input: PeripheralRowInput<'node>,
     ) -> NodeGestures<'node, ConnectedPeripheralMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: "disconnect this device".into(),
-            response: GestureResponse::Sends(ConnectedPeripheralMessage::Disconnect),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: "disconnect this device".into(),
+                response: GestureResponse::Sends(ConnectedPeripheralMessage::Disconnect),
+            }],
+        }
     }
 
     fn view<'node>(

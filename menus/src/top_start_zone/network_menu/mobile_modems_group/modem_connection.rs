@@ -113,18 +113,20 @@ impl PanelNode for ModemConnection {
     ) -> NodeGestures<'node, ModemConnectionMessage> {
         let readings = input.readings;
         let link_state = readings.modem.link_state();
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match link_state {
-                LinkPhase::Up => "disconnect this modem",
-                LinkPhase::Switching | LinkPhase::Down => "connect this modem",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position: link_state.into(),
-                message: ModemConnectionMessage::Toggle(readings.modem.modem_path.clone()),
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match link_state {
+                    LinkPhase::Up => "disconnect this modem",
+                    LinkPhase::Switching | LinkPhase::Down => "connect this modem",
+                }
+                .into(),
+                response: GestureResponse::Switches {
+                    position: link_state.into(),
+                    message: ModemConnectionMessage::Toggle(readings.modem.modem_path.clone()),
+                },
+            }],
+        }
     }
 
     fn view<'node>(

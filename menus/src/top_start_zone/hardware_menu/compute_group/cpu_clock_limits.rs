@@ -102,7 +102,7 @@ impl CpuClockLimits {
     }
 
     pub fn limits_alert(&self, cpu_clock: &CpuClock) -> NodeAlert<NodeStateMessage> {
-        NodeAlert::of_severity(match cpu_clock.limit_kind() {
+        NodeAlert::from(match cpu_clock.limit_kind() {
             ClockLimitKind::Thermal => Severity::Critical,
             ClockLimitKind::NonThermal => Severity::Warning,
         })

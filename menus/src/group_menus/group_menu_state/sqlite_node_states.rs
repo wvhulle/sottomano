@@ -30,7 +30,7 @@ impl StoredNodeStates {
         }
     }
 
-    fn pin_of(&self, target: &StoredGroupMenuPin) -> PinState {
+    fn stored_pin(&self, target: &StoredGroupMenuPin) -> PinState {
         if self.pins.contains(target) {
             PinState::Pinned
         } else {
@@ -38,7 +38,7 @@ impl StoredNodeStates {
         }
     }
 
-    fn watch_of(&self, target: &StoredGroupMenuPin) -> WatchSetting {
+    fn stored_watch(&self, target: &StoredGroupMenuPin) -> WatchSetting {
         self.watches
             .get(target)
             .map_or(WatchSetting::Unset, |watch| WatchSetting::Set(*watch))
@@ -46,22 +46,22 @@ impl StoredNodeStates {
 
     #[must_use]
     pub fn row_pin(&self, key: &IndicatorKey) -> PinState {
-        self.pin_of(&stored_menu_pin(GroupMenuPin::Item(key.clone())))
+        self.stored_pin(&stored_menu_pin(GroupMenuPin::Item(key.clone())))
     }
 
     #[must_use]
     pub fn row_watch(&self, key: &IndicatorKey) -> WatchSetting {
-        self.watch_of(&stored_menu_pin(GroupMenuPin::Item(key.clone())))
+        self.stored_watch(&stored_menu_pin(GroupMenuPin::Item(key.clone())))
     }
 
     #[must_use]
     pub fn group_pin(&self, identity: &IndicatorGroupIdentity) -> PinState {
-        self.pin_of(&stored_menu_pin(GroupMenuPin::Group(identity.clone())))
+        self.stored_pin(&stored_menu_pin(GroupMenuPin::Group(identity.clone())))
     }
 
     #[must_use]
     pub fn group_watch(&self, identity: &IndicatorGroupIdentity) -> WatchSetting {
-        self.watch_of(&stored_menu_pin(GroupMenuPin::Group(identity.clone())))
+        self.stored_watch(&stored_menu_pin(GroupMenuPin::Group(identity.clone())))
     }
 }
 

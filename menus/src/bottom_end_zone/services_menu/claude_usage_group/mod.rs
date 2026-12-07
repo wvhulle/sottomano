@@ -280,7 +280,7 @@ impl PanelNode for ClaudeUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            NodeFeed::of::<ClaudeCcusageModels>(
+            NodeFeed::snapshot_feed::<ClaudeCcusageModels>(
                 self.credentials.clone(),
                 ClaudeUsageMessage::Models,
             )

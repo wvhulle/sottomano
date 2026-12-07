@@ -205,17 +205,19 @@ impl LlamaServerGroup {
             return Subscription::none();
         };
         let props = match &resident_model.instance {
-            ChildInstance::Listening(listening) => {
-                NodeFeed::of::<LlamaModelProps>(listening.clone(), LlamaServerMessage::ModelProps)
-                    .subscription()
-            }
+            ChildInstance::Listening(listening) => NodeFeed::snapshot_feed::<LlamaModelProps>(
+                listening.clone(),
+                LlamaServerMessage::ModelProps,
+            )
+            .subscription(),
             ChildInstance::NotListening => Subscription::none(),
         };
         let gguf = match &resident_model.model_file {
-            ModelFileArgument::Given(model_file) => {
-                NodeFeed::of::<GgufModelCard>(model_file.clone(), LlamaServerMessage::GgufCard)
-                    .subscription()
-            }
+            ModelFileArgument::Given(model_file) => NodeFeed::snapshot_feed::<GgufModelCard>(
+                model_file.clone(),
+                LlamaServerMessage::GgufCard,
+            )
+            .subscription(),
             ModelFileArgument::NotGiven => Subscription::none(),
         };
         let base_model = match self
@@ -223,7 +225,7 @@ impl LlamaServerGroup {
             .get()
             .and_then(GgufModelCard::base_model_repository)
         {
-            Some(repository) => NodeFeed::of::<HuggingFaceModelCard>(
+            Some(repository) => NodeFeed::snapshot_feed::<HuggingFaceModelCard>(
                 repository.to_owned(),
                 LlamaServerMessage::BaseModelCard,
             )

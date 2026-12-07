@@ -272,14 +272,16 @@ impl PanelNode for DictationPhaseSwitch {
         let Some(dictation) = input.readings.dictation.get() else {
             return NodeGestures::default();
         };
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(press_does(dictation)),
-            response: GestureResponse::Switches {
-                position: SwitchPosition::from(dictation),
-                message: DictationPhaseMessage::ToggleRecording,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(press_does(dictation)),
+                response: GestureResponse::Switches {
+                    position: SwitchPosition::from(dictation),
+                    message: DictationPhaseMessage::ToggleRecording,
+                },
+            }],
+        }
     }
 
     fn update(

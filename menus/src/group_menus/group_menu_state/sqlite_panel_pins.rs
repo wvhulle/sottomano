@@ -143,21 +143,4 @@ fn write_pin(
     Ok(())
 }
 
-impl StoredGroupMenuPin {
-    pub(super) fn belongs_to(&self, group: &StoredGroupMenuPin) -> bool {
-        match (self, group) {
-            (
-                StoredGroupMenuPin::Item {
-                    group_family,
-                    group_instance,
-                    ..
-                },
-                StoredGroupMenuPin::Group {
-                    group_family: wanted_family,
-                    group_instance: wanted_instance,
-                },
-            ) => group_family == wanted_family && group_instance == wanted_instance,
-            _ => false,
-        }
-    }
-}
+impl StoredGroupMenuPin {}

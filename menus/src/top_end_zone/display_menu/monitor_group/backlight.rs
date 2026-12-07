@@ -183,8 +183,10 @@ impl PanelNode for BacklightSlider {
         _config: &'node Config,
         _input: Self::Input<'node>,
     ) -> NodeGestures<'node, BacklightMessage> {
-        NodeGestures(
-            self.slider
+        NodeGestures {
+            gestures: self
+                .slider
+                .expanding_slider
                 .press_actions()
                 .into_iter()
                 .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
@@ -196,7 +198,7 @@ impl PanelNode for BacklightSlider {
                     })),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(

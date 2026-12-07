@@ -200,7 +200,7 @@ impl NodeStates {
         self.hovered = hovered;
     }
 
-    pub fn close_cascade_of(&mut self, menu: GroupMenuTopic) {
+    pub fn close_topic_cascade(&mut self, menu: GroupMenuTopic) {
         self.inspection.close_topic(menu);
     }
 

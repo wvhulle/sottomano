@@ -1,10 +1,16 @@
+use std::borrow::Cow;
+
+use corredo::{press_actions::MouseGesture, transitions::ExpansionState};
 use iced::{
     Alignment, Element,
     widget::{Row, Space, row},
 };
 use sottomano_toml_config::Config;
 
-use super::{GroupState, IndicatorState, NodeGestures, NodeStateMessage, PinState};
+use super::{
+    GestureResponse, GroupState, IndicatorState, NodeGesture, NodeGestures, NodeStateChange,
+    NodeStateMessage, PinState,
+};
 
 pub struct PanelItem<'node, Message> {
     members: Vec<Element<'node, Message>>,
@@ -44,9 +50,26 @@ impl<'node, Message: From<NodeStateMessage> + Clone + 'static> PanelItem<'node, 
     }
 
     #[must_use]
-    pub fn group_view(self, state: &GroupState, config: &Config) -> Element<'node, Message> {
+    pub fn group_view(mut self, state: &GroupState, config: &Config) -> Element<'node, Message> {
         match state.pin {
             PinState::Pinned => {
+                if self
+                    .gestures
+                    .gestures
+                    .iter()
+                    .all(|node_gesture| node_gesture.gesture != MouseGesture::LeftClick)
+                {
+                    self.gestures.gestures.push(NodeGesture {
+                        gesture: MouseGesture::LeftClick,
+                        does: Cow::Borrowed(match state.panel_expansion {
+                            ExpansionState::Collapsed => "expand the group",
+                            ExpansionState::Expanded => "collapse the group",
+                        }),
+                        response: GestureResponse::Sends(Message::from(NodeStateMessage::Change(
+                            NodeStateChange::TogglePanelExpansion,
+                        ))),
+                    });
+                }
                 let pressed = self.pressed(config);
                 after_item_gap(config, state.panel_item(pressed))
             }

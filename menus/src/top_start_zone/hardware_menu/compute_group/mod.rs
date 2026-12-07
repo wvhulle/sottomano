@@ -286,6 +286,8 @@ impl ComputeGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.cpu_load.name();
+        let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         match row {
             name if *name == self.cpu_load.name() => NodeCard::described(
@@ -511,8 +513,8 @@ impl PanelNode for ComputeGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                NodeFeed::of::<CpuClock>((), ComputeMessage::CpuClock).subscription(),
-                NodeFeed::of::<Temperature>(
+                NodeFeed::snapshot_feed::<CpuClock>((), ComputeMessage::CpuClock).subscription(),
+                NodeFeed::snapshot_feed::<Temperature>(
                     config
                         .panel_menus
                         .hardware
@@ -522,8 +524,10 @@ impl PanelNode for ComputeGroup {
                     ComputeMessage::CpuTemperature,
                 )
                 .subscription(),
-                NodeFeed::of::<CpuCoreLoads>((), ComputeMessage::CoreLoads).subscription(),
-                NodeFeed::of::<L3CacheTraffic>((), ComputeMessage::CacheTraffic).subscription(),
+                NodeFeed::snapshot_feed::<CpuCoreLoads>((), ComputeMessage::CoreLoads)
+                    .subscription(),
+                NodeFeed::snapshot_feed::<L3CacheTraffic>((), ComputeMessage::CacheTraffic)
+                    .subscription(),
             ])
         } else {
             Subscription::none()

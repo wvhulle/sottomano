@@ -220,7 +220,7 @@ impl PanelNode for CcusagePeriodsRow {
                     return NodeAction::None;
                 };
                 let alert = {
-                    NodeAlert::of_severity(periods_severity(reading, clock))
+                    NodeAlert::from(periods_severity(reading, clock))
                         .with_quota_windows(reading.quotas(clock.utc()))
                 };
                 self.state.raised(alert, &self.name(), config, clock)
@@ -233,7 +233,7 @@ impl PanelNode for CcusagePeriodsRow {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<ClaudeCcusagePeriods>(
+                NodeFeed::snapshot_feed::<ClaudeCcusagePeriods>(
                     claude_local_logs(config, &self.credentials),
                     CcusagePeriodsMessage::Delivered,
                 )

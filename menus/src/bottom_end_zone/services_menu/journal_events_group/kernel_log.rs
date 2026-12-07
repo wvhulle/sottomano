@@ -245,8 +245,8 @@ impl PanelNode for KernelLog {
         _place: NodePlace,
     ) -> NodeGestures<'node, KernelLogMessage> {
         let journal_args = Some(KernelOccurrence::follow_log_args());
-        NodeGestures(
-            journal_args
+        NodeGestures {
+            gestures: journal_args
                 .into_iter()
                 .map(|journalctl_args| NodeGesture {
                     gesture: MouseGesture::LeftClick,
@@ -256,7 +256,7 @@ impl PanelNode for KernelLog {
                     )),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(
@@ -288,8 +288,10 @@ impl PanelNode for KernelLog {
             (
                 SystemdUnitScope::SystemWide,
                 Liveness::Open | Liveness::Pinned | Liveness::Watched,
-            ) => NodeFeed::of::<Vec<RepeatedKernelMessage>>((), KernelLogMessage::Entries)
-                .subscription(),
+            ) => {
+                NodeFeed::snapshot_feed::<Vec<RepeatedKernelMessage>>((), KernelLogMessage::Entries)
+                    .subscription()
+            }
         }
     }
 }

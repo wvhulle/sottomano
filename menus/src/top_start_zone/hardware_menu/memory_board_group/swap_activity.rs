@@ -231,7 +231,7 @@ impl PanelNode for SwapPaging {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    NodeAlert::of_severity(match swap_share(activity) {
+                    NodeAlert::from(match swap_share(activity) {
                         Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => {
                             Severity::Warning
                         }
@@ -251,15 +251,19 @@ impl PanelNode for SwapPaging {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<SwapPagingMessage> {
-        let activity =
-            || NodeFeed::of::<SwapActivity>((), SwapPagingMessage::Activity).subscription();
+        let activity = || {
+            NodeFeed::snapshot_feed::<SwapActivity>((), SwapPagingMessage::Activity).subscription()
+        };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Pinned | Liveness::Watched => activity(),
             Liveness::Open => Subscription::batch([
                 activity(),
-                NodeFeed::of::<SwappedProcesses>((), SwapPagingMessage::SwappedProcesses)
-                    .subscription(),
+                NodeFeed::snapshot_feed::<SwappedProcesses>(
+                    (),
+                    SwapPagingMessage::SwappedProcesses,
+                )
+                .subscription(),
             ]),
         }
     }

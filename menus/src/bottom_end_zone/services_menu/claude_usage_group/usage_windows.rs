@@ -243,7 +243,7 @@ impl PanelNode for UsageWindowsRow {
                 let Some(windows) = self.windows.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::of_severity(usage_windows_severity(windows, clock))
+                let alert = NodeAlert::from(usage_windows_severity(windows, clock))
                     .with_quota_windows(windows.quotas(clock.utc()));
                 self.state.raised(alert, &self.name(), config, clock)
             }

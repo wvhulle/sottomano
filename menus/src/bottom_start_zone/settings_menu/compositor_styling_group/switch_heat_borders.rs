@@ -49,8 +49,8 @@ impl From<SwitchHeatVisibility> for SwitchPosition {
 }
 
 #[derive(Debug, Default)]
-pub(super) struct SwitchHeatBorders {
-    heat_visibility: SwitchHeatVisibility,
+pub struct SwitchHeatBorders {
+    pub(super) heat_visibility: SwitchHeatVisibility,
 }
 
 impl SwitchHeatBorders {
@@ -59,10 +59,6 @@ impl SwitchHeatBorders {
             sqlite_singleton_flag::load(SwitchHeatVisibility::default()),
             CompositorStylingMessage::SwitchHeatLoaded,
         )
-    }
-
-    pub(super) fn visibility(&self) -> SwitchHeatVisibility {
-        self.heat_visibility
     }
 
     pub(super) fn flip<Message: Send + 'static>(&mut self) -> Task<Message> {

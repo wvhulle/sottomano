@@ -294,8 +294,8 @@ impl PanelNode for TailscaleMembership {
                     },
                 },
             });
-        NodeGestures(
-            switch
+        NodeGestures {
+            gestures: switch
                 .into_iter()
                 .chain([NodeGesture {
                     gesture: MouseGesture::RightClick,
@@ -305,7 +305,7 @@ impl PanelNode for TailscaleMembership {
                     )),
                 }])
                 .collect(),
-        )
+        }
     }
 
     fn view<'node>(

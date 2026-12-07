@@ -191,8 +191,9 @@ impl PanelNode for LastShutdownRow {
         config: &'node Config,
         _place: NodePlace,
     ) -> NodeGestures<'node, LastShutdownMessage> {
-        NodeGestures(
-            self.shutdown
+        NodeGestures {
+            gestures: self
+                .shutdown
                 .get()
                 .into_iter()
                 .map(|shutdown| NodeGesture {
@@ -203,7 +204,7 @@ impl PanelNode for LastShutdownRow {
                     )),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(
@@ -218,7 +219,7 @@ impl PanelNode for LastShutdownRow {
                 let Some(shutdown) = self.shutdown.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::of_severity(shutdown_severity(shutdown));
+                let alert = NodeAlert::from(shutdown_severity(shutdown));
                 self.state.raised(alert, &self.name(), config, clock)
             }
             LastShutdownMessage::OpenLog(command) => command.open().into(),
@@ -229,15 +230,17 @@ impl PanelNode for LastShutdownRow {
     fn subscription(&self, config: &Config) -> Subscription<LastShutdownMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => NodeFeed::of::<LastShutdown>(
-                config
-                    .panel_menus
-                    .services
-                    .systemd_manager
-                    .slow_shutdown_stop,
-                LastShutdownMessage::Shutdown,
-            )
-            .subscription(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::snapshot_feed::<LastShutdown>(
+                    config
+                        .panel_menus
+                        .services
+                        .systemd_manager
+                        .slow_shutdown_stop,
+                    LastShutdownMessage::Shutdown,
+                )
+                .subscription()
+            }
         }
     }
 }

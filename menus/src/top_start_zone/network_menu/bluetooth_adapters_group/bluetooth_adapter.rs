@@ -261,6 +261,8 @@ impl BluetoothAdapterGroup {
         gamepad: &GamepadGroup,
         reconnects: &ReconnectHistory,
     ) -> NodeCard {
+        let headline_name = self.radio.name();
+        let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);
         match row {

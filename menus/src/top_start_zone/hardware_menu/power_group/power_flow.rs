@@ -290,7 +290,8 @@ impl PanelNode for PowerFlow {
     fn subscription(&self, _config: &Config) -> Subscription<PowerFlowMessage> {
         match self.state.liveness() {
             Liveness::Open => {
-                NodeFeed::of::<ChargerSupply>((), PowerFlowMessage::Charger).subscription()
+                NodeFeed::snapshot_feed::<ChargerSupply>((), PowerFlowMessage::Charger)
+                    .subscription()
             }
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }

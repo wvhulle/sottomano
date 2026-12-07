@@ -290,6 +290,8 @@ impl VoiceDictationGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.dictation_phase.name();
+        let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         match row {
             name if *name == self.dictation_phase.name() => NodeCard::described(

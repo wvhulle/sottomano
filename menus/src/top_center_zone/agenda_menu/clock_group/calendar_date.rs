@@ -197,7 +197,7 @@ impl PanelNode for CalendarDate {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<LocalDate>((), CalendarDateMessage::Date).subscription()
+                NodeFeed::snapshot_feed::<LocalDate>((), CalendarDateMessage::Date).subscription()
             }
         }
     }

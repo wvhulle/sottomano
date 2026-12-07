@@ -40,7 +40,7 @@ impl InodeUsageIndicator {
 }
 
 impl InodeUsageIndicator {
-    fn free_label(self, locale: Locale) -> String {
+    pub(super) fn label(self, locale: Locale) -> String {
         format!(
             "{} free",
             Quantity::compact_count(self.inodes.free).localized_text(locale)
@@ -52,7 +52,7 @@ impl InodeUsageIndicator {
     }
 
     pub(super) fn alert<Message>(self, locale: Locale) -> NodeAlert<Message> {
-        let label = self.free_label(locale);
+        let label = self.label(locale);
         NodeAlert::crossing(
             Crossing::Below,
             &self.free_share(),
@@ -66,10 +66,6 @@ impl InodeUsageIndicator {
                     self.used_percent(),
                 ))),
         )
-    }
-
-    pub(super) fn label(&self, locale: Locale) -> String {
-        self.free_label(locale)
     }
 
     pub(super) fn fill(&self) -> Ratio {

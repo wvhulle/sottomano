@@ -144,7 +144,7 @@ impl PanelNode for InternetRoundTrip {
                 let Some(latency) = self.latency.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::of_severity(probe_window_severity(&latency.window));
+                let alert = NodeAlert::from(probe_window_severity(&latency.window));
                 self.state.raised(alert, &self.name(), config, clock)
             }
             InternetRoundTripMessage::State(message) => self.state.update(message).into(),
@@ -155,7 +155,7 @@ impl PanelNode for InternetRoundTrip {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<InternetLatency>(
+                NodeFeed::snapshot_feed::<InternetLatency>(
                     config.panel_menus.network.reachability.latency_target,
                     InternetRoundTripMessage::Latency,
                 )

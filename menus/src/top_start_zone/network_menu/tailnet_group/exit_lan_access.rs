@@ -116,20 +116,22 @@ impl PanelNode for ExitLanAccess {
         let Some(exit_node_choices) = running_exit_node_choices(readings) else {
             return NodeGestures::default();
         };
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match exit_node_choices.lan_access {
-                ExitNodeLanAccess::Allowed => "cut local network access through exit nodes",
-                ExitNodeLanAccess::Blocked => "keep local network access through exit nodes",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position: exit_node_choices.lan_access.into(),
-                message: TailnetRowMessage::Press(TailnetPress::SwitchExitRouting(
-                    exit_node_choices.lan_access_switch(),
-                )),
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match exit_node_choices.lan_access {
+                    ExitNodeLanAccess::Allowed => "cut local network access through exit nodes",
+                    ExitNodeLanAccess::Blocked => "keep local network access through exit nodes",
+                }
+                .into(),
+                response: GestureResponse::Switches {
+                    position: exit_node_choices.lan_access.into(),
+                    message: TailnetRowMessage::Press(TailnetPress::SwitchExitRouting(
+                        exit_node_choices.lan_access_switch(),
+                    )),
+                },
+            }],
+        }
     }
 
     fn view<'node>(

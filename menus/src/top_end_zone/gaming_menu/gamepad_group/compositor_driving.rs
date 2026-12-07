@@ -132,18 +132,22 @@ impl PanelNode for CompositorDrivingRow {
     ) -> NodeGestures<'node, CompositorDrivingMessage> {
         let custody = input.readings.controller_custody(input.gamepad.slot);
         let position = SwitchPosition::from(custody);
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match custody {
-                ControllerCustody::Compositor => "hand this controller to the focused window",
-                ControllerCustody::HandedOver => "let this controller drive the compositor again",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position,
-                message: CompositorDrivingMessage::Toggle,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match custody {
+                    ControllerCustody::Compositor => "hand this controller to the focused window",
+                    ControllerCustody::HandedOver => {
+                        "let this controller drive the compositor again"
+                    }
+                }
+                .into(),
+                response: GestureResponse::Switches {
+                    position,
+                    message: CompositorDrivingMessage::Toggle,
+                },
+            }],
+        }
     }
 
     fn update(

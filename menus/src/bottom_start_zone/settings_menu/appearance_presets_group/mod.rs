@@ -128,11 +128,13 @@ impl PanelNode for AppearancePresetRow {
         _config: &'node Config,
         _input: AppearancePresetInput,
     ) -> NodeGestures<'node, AppearancePresetMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(self.preset.press_does()),
-            response: GestureResponse::Sends(AppearancePresetMessage::Pressed),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(self.preset.press_does()),
+                response: GestureResponse::Sends(AppearancePresetMessage::Pressed),
+            }],
+        }
     }
 
     fn update(

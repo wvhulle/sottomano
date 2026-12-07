@@ -256,6 +256,8 @@ impl MemoryBoardGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+        let headline_name = self.memory_usage.name();
+        let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         match row {
             name if *name == self.memory_usage.name() => NodeCard::described(
@@ -277,7 +279,7 @@ impl MemoryBoardGroup {
             name => self
                 .memory_slots
                 .values()
-                .find(|slot| slot.name() == *name)
+                .find(|slot| slot.name == *name)
                 .map(|slot| {
                     NodeCard::described(
                         slot.sections(readings),
@@ -472,8 +474,11 @@ impl PanelNode for MemoryBoardGroup {
                     .map(|module| module.state.liveness()),
             ),
         ) {
-            NodeFeed::of::<MemoryModuleTemperatures>((), MemoryBoardMessage::ModuleTemperatures)
-                .subscription()
+            NodeFeed::snapshot_feed::<MemoryModuleTemperatures>(
+                (),
+                MemoryBoardMessage::ModuleTemperatures,
+            )
+            .subscription()
         } else {
             Subscription::none()
         };

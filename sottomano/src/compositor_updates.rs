@@ -95,10 +95,10 @@ impl DesktopShell {
             );
         tasks.push(self.refocus_session());
         if focus_changed {
-            self.panel_contents.collapse_when_auto_collapsing();
+            tasks.push(self.collapse_groups_when_auto_collapsing());
             self.panel_contents
                 .group_menus
-                .close_cascade_of(GroupMenuTopic::WindowMenuBar);
+                .close_topic_cascade(GroupMenuTopic::WindowMenuBar);
         }
         self.panel_contents
             .window_menu_bar

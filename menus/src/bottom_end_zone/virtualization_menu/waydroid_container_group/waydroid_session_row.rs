@@ -184,17 +184,19 @@ impl PanelNode for WaydroidSessionRow {
             return NodeGestures::default();
         };
         let position = session_position(state);
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match position {
-                SwitchPosition::On => "stop the Android session",
-                SwitchPosition::Off => "start the Android session",
-            }),
-            response: GestureResponse::Switches {
-                position,
-                message: WaydroidSessionMessage::Pressed(position),
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed(match position {
+                    SwitchPosition::On => "stop the Android session",
+                    SwitchPosition::Off => "start the Android session",
+                }),
+                response: GestureResponse::Switches {
+                    position,
+                    message: WaydroidSessionMessage::Pressed(position),
+                },
+            }],
+        }
     }
 
     fn update(

@@ -98,18 +98,20 @@ impl PanelNode for AllWifiRadios {
         input: WifiRowInput<'node>,
     ) -> NodeGestures<'node, AllWifiRadiosMessage> {
         let readings = input.readings;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match readings.radio_power {
-                RadioPower::On => "turn all Wi-Fi radios off",
-                RadioPower::Off => "turn all Wi-Fi radios on",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position: readings.radio_power.into(),
-                message: AllWifiRadiosMessage::Toggle,
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match readings.radio_power {
+                    RadioPower::On => "turn all Wi-Fi radios off",
+                    RadioPower::Off => "turn all Wi-Fi radios on",
+                }
+                .into(),
+                response: GestureResponse::Switches {
+                    position: readings.radio_power.into(),
+                    message: AllWifiRadiosMessage::Toggle,
+                },
+            }],
+        }
     }
 
     fn view<'node>(

@@ -263,7 +263,7 @@ impl PanelNode for CpuLoad {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    NodeAlert::of_severity(busy_level(usage.busy)),
+                    NodeAlert::from(busy_level(usage.busy)),
                     &self.name(),
                     config,
                     clock,
@@ -281,11 +281,12 @@ impl PanelNode for CpuLoad {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<CpuUsage>((), CpuLoadMessage::Usage).subscription()
+                NodeFeed::snapshot_feed::<CpuUsage>((), CpuLoadMessage::Usage).subscription()
             }
             Liveness::Open => Subscription::batch([
-                NodeFeed::of::<CpuUsage>((), CpuLoadMessage::Usage).subscription(),
-                NodeFeed::of::<CpuBusyProcesses>((), CpuLoadMessage::BusyProcesses).subscription(),
+                NodeFeed::snapshot_feed::<CpuUsage>((), CpuLoadMessage::Usage).subscription(),
+                NodeFeed::snapshot_feed::<CpuBusyProcesses>((), CpuLoadMessage::BusyProcesses)
+                    .subscription(),
             ]),
         }
     }

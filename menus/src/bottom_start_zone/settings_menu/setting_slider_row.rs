@@ -7,7 +7,6 @@ use corredo::{
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -44,10 +43,6 @@ impl From<NodeStateMessage> for SliderRowMessage {
 impl SettingSliderRow {
     pub fn name(&self) -> NodeName {
         NodeName::Named(self.slider.name.clone())
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.slider.readout_hover_card()
     }
 
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, SliderRowMessage> {
@@ -110,13 +105,15 @@ impl PanelNode for SettingSliderRow {
         _config: &'node Config,
         _place: NodePlace,
     ) -> NodeGestures<'node, SliderRowMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::Scroll,
-            does: Cow::Borrowed("adjust the value"),
-            response: GestureResponse::Scrolls(Rc::new(|delta| {
-                SliderRowMessage::Control(ControlMessage::Scroll(delta))
-            })),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::Scroll,
+                does: Cow::Borrowed("adjust the value"),
+                response: GestureResponse::Scrolls(Rc::new(|delta| {
+                    SliderRowMessage::Control(ControlMessage::Scroll(delta))
+                })),
+            }],
+        }
     }
 
     fn update(

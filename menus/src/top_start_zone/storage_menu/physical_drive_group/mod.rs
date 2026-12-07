@@ -383,8 +383,11 @@ impl PanelNode for PhysicalDriveGroup {
         });
         Subscription::batch(
             once(
-                NodeFeed::of::<BlockFilesystemDiscovery>((), PhysicalDriveMessage::Discovered)
-                    .subscription(),
+                NodeFeed::snapshot_feed::<BlockFilesystemDiscovery>(
+                    (),
+                    PhysicalDriveMessage::Discovered,
+                )
+                .subscription(),
             )
             .chain(card_feeds),
         )

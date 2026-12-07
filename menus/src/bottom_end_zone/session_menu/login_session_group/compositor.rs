@@ -207,7 +207,8 @@ impl PanelNode for CompositorRow {
     fn subscription(&self, _config: &Config) -> Subscription<CompositorMessage> {
         match self.state.liveness() {
             Liveness::Open => {
-                NodeFeed::of::<GraphicalSession>((), CompositorMessage::Graphical).subscription()
+                NodeFeed::snapshot_feed::<GraphicalSession>((), CompositorMessage::Graphical)
+                    .subscription()
             }
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }

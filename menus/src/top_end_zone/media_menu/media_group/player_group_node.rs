@@ -238,15 +238,17 @@ impl PanelNode for PlayerGroup {
         input: PlayerHeaderInput,
     ) -> NodeGestures<'node, PlayerMessage> {
         match input.seek {
-            SeekAvailability::Seekable => NodeGestures(vec![NodeGesture {
-                gesture: MouseGesture::Scroll,
-                does: Cow::Borrowed("seek in the track"),
-                response: GestureResponse::Scrolls(Rc::new(|delta| {
-                    PlayerMessage::SeekPosition(SeekPositionMessage::Seek(SeekMessage::Scroll(
-                        delta,
-                    )))
-                })),
-            }]),
+            SeekAvailability::Seekable => NodeGestures {
+                gestures: vec![NodeGesture {
+                    gesture: MouseGesture::Scroll,
+                    does: Cow::Borrowed("seek in the track"),
+                    response: GestureResponse::Scrolls(Rc::new(|delta| {
+                        PlayerMessage::SeekPosition(SeekPositionMessage::Seek(SeekMessage::Scroll(
+                            delta,
+                        )))
+                    })),
+                }],
+            },
             SeekAvailability::Fixed => NodeGestures::default(),
         }
     }

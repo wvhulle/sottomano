@@ -246,9 +246,7 @@ impl FilesystemPropertyIndicator<'_> {
         match self {
             FilesystemPropertyIndicator::Inodes(row) => Some(row.alert(locale)),
             FilesystemPropertyIndicator::MetadataRoom(row) => Some(row.alert(locale)),
-            FilesystemPropertyIndicator::Ext4Errors(row) => {
-                Some(NodeAlert::of_severity(row.severity()))
-            }
+            FilesystemPropertyIndicator::Ext4Errors(row) => Some(NodeAlert::from(row.severity())),
             FilesystemPropertyIndicator::Mount(_)
             | FilesystemPropertyIndicator::Volume(_)
             | FilesystemPropertyIndicator::Compression(_)

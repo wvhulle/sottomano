@@ -205,7 +205,7 @@ impl PanelNode for CcusageBlockRow {
                 let Some(reading) = self.block.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::of_severity(block_severity(reading));
+                let alert = NodeAlert::from(block_severity(reading));
                 self.state.raised(alert, &self.name(), config, clock)
             }
             CcusageBlockMessage::State(message) => self.state.update(message).into(),
@@ -216,7 +216,7 @@ impl PanelNode for CcusageBlockRow {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<ClaudeCcusageBlock>(
+                NodeFeed::snapshot_feed::<ClaudeCcusageBlock>(
                     claude_local_logs(config, &self.credentials),
                     CcusageBlockMessage::Delivered,
                 )

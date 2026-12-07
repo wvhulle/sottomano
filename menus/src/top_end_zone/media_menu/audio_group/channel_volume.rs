@@ -151,16 +151,18 @@ impl PanelNode for ChannelVolume {
         _config: &'node Config,
         _place: NodePlace,
     ) -> NodeGestures<'node, ChannelVolumeMessage> {
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::Scroll,
-            does: Cow::Borrowed(match self.kind {
-                ControlKind::Sink => "change the output volume",
-                ControlKind::Source => "change the input volume",
-            }),
-            response: GestureResponse::Scrolls(Rc::new(|delta| {
-                ChannelVolumeMessage::Control(ControlMessage::Scroll(delta))
-            })),
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::Scroll,
+                does: Cow::Borrowed(match self.kind {
+                    ControlKind::Sink => "change the output volume",
+                    ControlKind::Source => "change the input volume",
+                }),
+                response: GestureResponse::Scrolls(Rc::new(|delta| {
+                    ChannelVolumeMessage::Control(ControlMessage::Scroll(delta))
+                })),
+            }],
+        }
     }
 
     fn update(

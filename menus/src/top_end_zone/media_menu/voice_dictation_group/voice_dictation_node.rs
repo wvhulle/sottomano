@@ -302,16 +302,16 @@ impl PanelNode for VoiceDictationGroup {
         } else {
             Subscription::none()
         };
-        let model_card_feed = match (
-            self.speech_model.state.liveness(),
-            self.readings.model_repository(),
-        ) {
-            (Liveness::Open, Some(repository)) => {
-                NodeFeed::of::<HuggingFaceModelCard>(repository, VoiceDictationMessage::ModelCard)
-                    .subscription()
-            }
-            (Liveness::Open, None)
-            | (Liveness::Pinned | Liveness::Watched | Liveness::Closed, _) => Subscription::none(),
+        let model_card_feed = match self.speech_model.state.liveness() {
+            Liveness::Open => match self.readings.model_repository() {
+                Some(repository) => NodeFeed::snapshot_feed::<HuggingFaceModelCard>(
+                    repository,
+                    VoiceDictationMessage::ModelCard,
+                )
+                .subscription(),
+                None => Subscription::none(),
+            },
+            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         };
         Subscription::batch([
             NodeFeed::own_bus::<NotulistDictation>(

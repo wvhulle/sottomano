@@ -141,23 +141,25 @@ impl PanelNode for ExitNodeChoice {
         let Some(exit_node_choices) = running_exit_node_choices(readings) else {
             return NodeGestures::default();
         };
-        NodeGestures(match exit_node_choices.control_for_option(&self.option) {
-            ExitNodeControl::Switchable(exit_routing_switch) => vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: match self.option.node_use {
-                    ExitNodeUse::InUse => "stop using the exit node",
-                    ExitNodeUse::Unused => "use the exit node",
-                }
-                .into(),
-                response: GestureResponse::Switches {
-                    position: self.option.node_use.into(),
-                    message: TailnetRowMessage::Press(TailnetPress::SwitchExitRouting(
-                        exit_routing_switch,
-                    )),
-                },
-            }],
-            ExitNodeControl::BlockedByOffering | ExitNodeControl::Offline => Vec::new(),
-        })
+        NodeGestures {
+            gestures: match exit_node_choices.control_for_option(&self.option) {
+                ExitNodeControl::Switchable(exit_routing_switch) => vec![NodeGesture {
+                    gesture: MouseGesture::LeftClick,
+                    does: match self.option.node_use {
+                        ExitNodeUse::InUse => "stop using the exit node",
+                        ExitNodeUse::Unused => "use the exit node",
+                    }
+                    .into(),
+                    response: GestureResponse::Switches {
+                        position: self.option.node_use.into(),
+                        message: TailnetRowMessage::Press(TailnetPress::SwitchExitRouting(
+                            exit_routing_switch,
+                        )),
+                    },
+                }],
+                ExitNodeControl::BlockedByOffering | ExitNodeControl::Offline => Vec::new(),
+            },
+        }
     }
 
     fn view<'node>(

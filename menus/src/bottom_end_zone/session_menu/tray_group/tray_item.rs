@@ -1,4 +1,5 @@
 use corredo::{
+    engagement::Engagement,
     popovers::{MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
@@ -13,9 +14,7 @@ use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
     indicator_group_identity::NodeName,
     shell_theme::{
-        engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
-        status_look::{Activity, StatusLook},
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
 };
 use sottomano_system_readings::{
@@ -169,13 +168,10 @@ impl TrayItemRow {
     }
 
     fn status_look(item: &TrayItem) -> StatusLook {
-        StatusLook {
-            activity: match item.status {
-                Status::NeedsAttention => Activity::Engaged,
-                _ => Activity::On,
-            },
-            ..StatusLook::default()
-        }
+        StatusLook::default().engaged_as(match item.status {
+            Status::NeedsAttention => Engagement::Engaged,
+            _ => Engagement::AtRest,
+        })
     }
 
     pub fn icon_view<'node>(
@@ -236,8 +232,8 @@ impl PanelNode for TrayItemRow {
     ) -> NodeGestures<'node, TrayItemMessage> {
         let rule = config.panel_menus.session.tray.rule(&input.item.id);
         let window = TrayItemWindow::resolve(&rule, input.item, input.window_placement);
-        NodeGestures(
-            [
+        NodeGestures {
+            gestures: [
                 tray_gesture(MouseGesture::LeftClick, rule.left_click, &window),
                 tray_gesture(MouseGesture::MiddleClick, rule.middle_click, &window),
                 tray_gesture(MouseGesture::RightClick, rule.right_click, &window),
@@ -245,7 +241,7 @@ impl PanelNode for TrayItemRow {
             .into_iter()
             .flatten()
             .collect(),
-        )
+        }
     }
 
     fn update(

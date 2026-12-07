@@ -75,6 +75,8 @@ impl WeatherGroup {
     }
 
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+        let headline_name = self.outside_temperature.name();
+        let row = self.state.headline_row(row, &headline_name);
         let pollen_input = PollenRowInput {
             pollen: &self.pollen,
             place: NodePlace::PanelItem,

@@ -1,12 +1,9 @@
-use std::borrow::Cow;
-
-use sottomano_menus::group_indicators::node_tree::NodeCard;
+use sottomano_menus::group_indicators::node_tree::hovered_card_key;
 use sottomano_surfaces::{
     hover_cards::{
-        CardHeader, HoverTarget, IndicatorKey, PressAction,
+        CardHeader, HoverTarget, PressAction,
         hover_card_body::hover_card_source_delivery::HoverCard,
     },
-    indicator_group_identity::NodeName,
     menu_handles::node_key::NodeKey,
     window_list::{OutputWindows, WindowTarget},
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
@@ -16,38 +13,14 @@ use crate::desktop_shell::DesktopShell;
 
 impl DesktopShell {
     fn indicator_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
-        let key = target.node_key()?;
-        let row_key = match key {
-            NodeKey::Menu(topic) => return self.topic_menu(topic).handle_card(),
-            NodeKey::Row(indicator) => indicator,
-            NodeKey::Group(identity) => IndicatorKey {
-                name: Cow::Borrowed(identity.family.title()),
-                group: identity,
-            },
-            NodeKey::Section { .. } | NodeKey::DbusMenuItem(_) | NodeKey::LauncherSubmenu(_) => {
-                return None;
-            }
-        };
-        let header = match target {
-            HoverTarget::PinnedOnPanel(panel_pin) => CardHeader::Pinned {
-                group_title: NodeName::fixed(row_key.group.family.title()),
-                pin: panel_pin.clone(),
-            },
-            HoverTarget::Node(_)
-            | HoverTarget::Window(_)
-            | HoverTarget::Workspace(_)
-            | HoverTarget::WorkspaceOrder
-            | HoverTarget::WorkspaceFolding => CardHeader::Unheaded,
-        };
-        let NodeCard {
-            sections,
-            press_actions,
-        } = self.row_card(&row_key);
-        HoverCard::new(
-            sections,
-            press_actions,
-            self.panel_alerts.row_lines(&row_key),
-            header,
+        if let Some(NodeKey::Menu(topic)) = target.node_key() {
+            return self.topic_menu(topic).handle_card();
+        }
+        let card_key = hovered_card_key(target)?;
+        self.row_card(&card_key).described_hover_card(
+            target,
+            &card_key,
+            self.panel_alerts.row_lines(&card_key),
         )
     }
 

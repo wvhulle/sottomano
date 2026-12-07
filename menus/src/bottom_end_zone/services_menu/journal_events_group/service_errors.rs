@@ -241,8 +241,9 @@ impl PanelNode for ServiceErrorLog {
         config: &'node Config,
         input: ServiceErrorsInput,
     ) -> NodeGestures<'node, ServiceErrorLogMessage> {
-        NodeGestures(
-            self.entries
+        NodeGestures {
+            gestures: self
+                .entries
                 .get()
                 .into_iter()
                 .map(|entries| NodeGesture {
@@ -256,7 +257,7 @@ impl PanelNode for ServiceErrorLog {
                     )),
                 })
                 .collect(),
-        )
+        }
     }
 
     fn update(
@@ -290,8 +291,11 @@ impl PanelNode for ServiceErrorLog {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::of::<Vec<ServiceErrorEntry>>((), ServiceErrorLogMessage::Entries)
-                    .subscription()
+                NodeFeed::snapshot_feed::<Vec<ServiceErrorEntry>>(
+                    (),
+                    ServiceErrorLogMessage::Entries,
+                )
+                .subscription()
             }
         }
     }

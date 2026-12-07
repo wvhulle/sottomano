@@ -128,18 +128,20 @@ impl PanelNode for PortConnection {
     ) -> NodeGestures<'node, PortConnectionMessage> {
         let readings = input.readings;
         let link_state = readings.port.link_state;
-        NodeGestures(vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: match link_state {
-                LinkPhase::Up => "disconnect this Ethernet port",
-                LinkPhase::Switching | LinkPhase::Down => "connect this Ethernet port",
-            }
-            .into(),
-            response: GestureResponse::Switches {
-                position: link_state.into(),
-                message: PortConnectionMessage::Toggle(readings.port.name.clone()),
-            },
-        }])
+        NodeGestures {
+            gestures: vec![NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: match link_state {
+                    LinkPhase::Up => "disconnect this Ethernet port",
+                    LinkPhase::Switching | LinkPhase::Down => "connect this Ethernet port",
+                }
+                .into(),
+                response: GestureResponse::Switches {
+                    position: link_state.into(),
+                    message: PortConnectionMessage::Toggle(readings.port.name.clone()),
+                },
+            }],
+        }
     }
 
     fn view<'node>(
