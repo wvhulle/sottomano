@@ -61,6 +61,7 @@ impl SessionMenu {
             }
             IndicatorGroupFamily::Tray => self.tray_group.card(
                 config,
+                clock,
                 TrayInput {
                     icon_catalog,
                     window_placement,

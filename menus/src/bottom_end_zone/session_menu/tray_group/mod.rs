@@ -29,15 +29,15 @@ use sottomano_system_readings::desktop_windows_apps::{
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
-use self::tray_item::{TrayItemMessage, TrayItemRow, TrayRowInput, tray_item_sections};
+use self::tray_item::{TrayItemMessage, TrayItemRow, TrayRowInput};
 use super::RowSelection;
 use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         indicator_controls::IndicatorPinning,
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-            PanelNode, PinState, RestoredStates,
+            CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+            PanelItem, PanelNode, PinState, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -163,6 +163,7 @@ impl TrayGroup {
                             clock,
                             TrayRowInput {
                                 item,
+                                items: &self.items,
                                 icon_sources,
                                 window_placement: input.window_placement,
                                 place: input.place,
@@ -176,35 +177,39 @@ impl TrayGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, input: TrayInput<'_>, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        config: &Config,
+        clock: Clock,
+        input: TrayInput<'_>,
+        row: &NodeName,
+    ) -> Option<HoverCard> {
         let Some(item) = self
             .items
             .get()
             .into_iter()
             .flatten()
-            .find(|item| TrayItemRow::name(item) == *row)
+            .find(|item| TrayItemRow::item_row_name(item) == *row)
         else {
             return None;
         };
         let Some(item_row) = self.rows.get(&item.address) else {
             return None;
         };
-        Some(
-            item_row
-                .gestures(
-                    config,
-                    TrayRowInput {
-                        item,
-                        icon_sources: DrawableIconSources {
-                            icon_catalog: input.icon_catalog,
-                            pixmap_handles: &self.pixmap_handles,
-                        },
-                        window_placement: input.window_placement,
-                        place: NodePlace::PanelItem,
-                    },
-                )
-                .hover_card(self.items.hover_card_with(tray_item_sections(item))),
-        )
+        Some(item_row.hover_card(
+            config,
+            clock,
+            TrayRowInput {
+                item,
+                items: &self.items,
+                icon_sources: DrawableIconSources {
+                    icon_catalog: input.icon_catalog,
+                    pixmap_handles: &self.pixmap_handles,
+                },
+                window_placement: input.window_placement,
+                place: NodePlace::PanelItem,
+            },
+        ))
     }
 
     fn reconcile_rows(&mut self, items: &[TrayItem]) {
@@ -217,7 +222,7 @@ impl TrayGroup {
         added_items.into_iter().for_each(|item| {
             let mut state = IndicatorState {
                 pinning: IndicatorPinning::Unpinnable,
-                ..IndicatorState::from(self.state.row_key(TrayItemRow::name(item)))
+                ..IndicatorState::from(self.state.row_key(TrayItemRow::item_row_name(item)))
             };
             self.stored.prepare(&mut state, &self.state.setting());
             self.rows

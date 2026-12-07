@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget},
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
     icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
     indicator_group_identity::NodeName,
     shell_theme::{
@@ -30,9 +30,12 @@ use sottomano_toml_config::{
     panel_menus::session_menu::tray::{ClickAction, TrayRule},
 };
 
-use crate::group_indicators::node_tree::{
-    GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode,
+use crate::group_indicators::{
+    node_tree::{
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
 };
 
 const UNIDENTIFIED_APP_ICON: &str = "application-x-executable";
@@ -140,6 +143,7 @@ pub(super) fn tray_item_sections(item: &TrayItem) -> Vec<Section> {
 #[derive(Clone, Copy)]
 pub struct TrayRowInput<'input> {
     pub item: &'input TrayItem,
+    pub items: &'input SubscribedSnapshot<Vec<TrayItem>>,
     pub icon_sources: DrawableIconSources<'input>,
     pub window_placement: &'input Placement,
     pub place: NodePlace,
@@ -164,7 +168,7 @@ impl From<NodeStateMessage> for TrayItemMessage {
 }
 
 impl TrayItemRow {
-    pub fn name(item: &TrayItem) -> NodeName {
+    pub fn item_row_name(item: &TrayItem) -> NodeName {
         NodeName::Named(item.name.clone().into())
     }
 
@@ -209,7 +213,7 @@ impl PanelNode for TrayItemRow {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
-                    MenuRowContent::new(Self::name(input.item).to_string())
+                    MenuRowContent::new(Self::item_row_name(input.item).to_string())
                         .icon(move |engagement| {
                             icon_view(config, input, look.engaged_as(engagement))
                         })
@@ -254,5 +258,21 @@ impl PanelNode for TrayItemRow {
             | TrayItemMessage::Secondary
             | TrayItemMessage::FocusWindow(_) => NodeAction::None,
         }
+    }
+}
+
+impl CardedNode for TrayItemRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.state.key.name.clone())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: TrayRowInput<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(input.items.hover_card_with(tray_item_sections(input.item)))
     }
 }
