@@ -43,6 +43,7 @@ use crate::group_indicators::{
     subscribed_snapshot::SubscribedSnapshot,
 };
 
+mod filesystem_card_lookup;
 mod filesystem_properties;
 mod filesystem_row_updates;
 mod filesystem_usage;

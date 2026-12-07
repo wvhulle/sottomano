@@ -22,10 +22,12 @@ use sottomano_system_readings::desktop_windows_apps::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::menu_bar_switch::{
-    MENU_BAR_LAYOUT_NAME, MENU_BAR_USE_NAME, MENU_LOOKUP_NAME, MenuBarLayoutMessage,
-    MenuBarLayoutRow, MenuBarUseMessage, MenuBarUseRow, MenuLookupFailureRow, WindowMenuBarLayout,
-    WindowMenuBarUse,
+use super::{
+    menu_bar_switch::{
+        MENU_BAR_LAYOUT_NAME, MENU_BAR_USE_NAME, MenuBarLayoutMessage, MenuBarLayoutRow,
+        MenuBarUseMessage, MenuBarUseRow, WindowMenuBarLayout, WindowMenuBarUse,
+    },
+    menu_lookup_failure::{MENU_LOOKUP_NAME, MenuLookupFailureRow},
 };
 use crate::{
     bottom_end_zone::services_menu::row_shown,

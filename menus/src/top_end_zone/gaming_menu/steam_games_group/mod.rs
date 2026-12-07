@@ -6,6 +6,7 @@ mod running_game;
 mod steam_game_card;
 mod steam_games_collection;
 mod steam_pages;
+mod steam_tool_row;
 mod steam_tools;
 
 use std::{cmp::Reverse, collections::BTreeMap};

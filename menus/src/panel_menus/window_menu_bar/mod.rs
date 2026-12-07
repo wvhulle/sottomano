@@ -7,6 +7,7 @@ use crate::group_indicators::node_tree::PlacedReading;
 pub mod inline_top_menus;
 pub mod menu_bar_switch;
 pub mod menu_bar_switch_group;
+pub mod menu_lookup_failure;
 pub mod top_menu_glyphs;
 
 use corredo::popovers::{

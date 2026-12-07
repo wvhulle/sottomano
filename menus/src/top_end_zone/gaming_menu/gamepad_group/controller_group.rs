@@ -12,7 +12,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -34,8 +33,8 @@ use super::{
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        AlertDeclaration, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
+        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
 };
 
@@ -221,46 +220,6 @@ impl ControllerGroup {
             .chain(firmware)
             .chain(usb_cable)
             .collect()
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        config: &Config,
-        clock: Clock,
-        input: ControllerRowInput<'_>,
-        row: &NodeName,
-    ) -> Option<HoverCard> {
-        let headline_name = self.connected.name();
-        let row = self.state.headline_row(row, &headline_name);
-        let row_input = ControllerRowInput {
-            place: NodePlace::PanelItem,
-            ..input
-        };
-        match row {
-            name if *name == self.connected.name() => {
-                Some(self.connected.hover_card(config, clock, row_input))
-            }
-            name if *name == self.compositor_driving.name() => {
-                Some(self.compositor_driving.hover_card(config, clock, row_input))
-            }
-            name if *name == self.link.name() => {
-                Some(self.link.hover_card(config, clock, row_input))
-            }
-            name if *name == self.radio.name() => {
-                Some(self.radio.hover_card(config, clock, row_input))
-            }
-            name if *name == self.battery.name() => {
-                Some(self.battery.hover_card(config, clock, row_input))
-            }
-            name if *name == self.firmware.name() => {
-                Some(self.firmware.hover_card(config, clock, row_input))
-            }
-            name if *name == self.usb_cable.name() => {
-                Some(self.usb_cable.hover_card(config, clock, row_input))
-            }
-            _ => None,
-        }
     }
 
     fn forward_to_rows(

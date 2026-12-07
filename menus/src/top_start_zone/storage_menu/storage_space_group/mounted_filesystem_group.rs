@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
+    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -39,8 +39,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
+        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -130,7 +130,7 @@ impl FilesystemCard {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, FilesystemReadings> {
+    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, FilesystemReadings> {
         PlacedReading {
             reading: &self.readings,
             place,
@@ -343,59 +343,6 @@ impl PanelNode for FilesystemCard {
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
-        }
-    }
-}
-
-impl FilesystemCard {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(format!("Filesystem {}", self.mount.primary_mount_point().display()).into())
-    }
-
-    pub fn card(&self, config: &Config, clock: Clock, row_name: &NodeName) -> Option<HoverCard> {
-        let headline_name = self.filesystem_space.name();
-        let row_name = self.state.headline_row(row_name, &headline_name);
-        match row_name {
-            name if *name == self.filesystem_space.name() => {
-                Some(self.filesystem_space.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
-            name if *name == self.subvolume_failure.name() => {
-                Some(self.subvolume_failure.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
-            name if *name == self.snapshot_deletion.name() => {
-                Some(self.snapshot_deletion.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
-            name => self
-                .properties
-                .iter()
-                .find(|mounted_property| mounted_property.name() == *name)
-                .map(|mounted_property| {
-                    mounted_property.hover_card(config, clock, self.row_input(NodePlace::PanelItem))
-                })
-                .or_else(|| {
-                    self.subvolumes
-                        .values()
-                        .find(|subvolume| subvolume.name() == *name)
-                        .map(|subvolume| {
-                            subvolume.hover_card(
-                                config,
-                                clock,
-                                self.row_input(NodePlace::PanelItem),
-                            )
-                        })
-                }),
         }
     }
 }

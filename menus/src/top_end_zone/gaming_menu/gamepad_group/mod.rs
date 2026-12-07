@@ -11,6 +11,7 @@ mod controller_battery;
 pub mod controller_button_labels;
 mod controller_discovery_failure;
 mod controller_group;
+mod controller_group_card;
 mod controller_group_rows;
 mod controller_link;
 mod diagram_anchor_mapping;

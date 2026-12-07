@@ -1,7 +1,8 @@
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, PlacedReading};
+mod color_temperature_card;
+mod color_temperature_rows;
 mod gamma_slider;
 mod gamma_writes;
 mod sun_follow;
@@ -9,7 +10,7 @@ mod sun_follow;
 use std::{borrow::Cow, ops::RangeInclusive, rc::Rc};
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
     press_actions::MouseGesture,
     theming::text_color,
 };
@@ -134,56 +135,6 @@ impl ColorTemperatureGroup {
             Presence::Listed => self.warmth.readout_view(config),
             Presence::Unlisted => Space::new().into(),
         }
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, ColorTemperatureMessage>> {
-        let place = NodePlace::MenuRow(layout);
-        [
-            (self.warmth.presence(&self.gamma) == Presence::Listed).then(|| {
-                self.warmth.state.menu_item(
-                    self.warmth
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: &self.gamma,
-                                place,
-                            },
-                        )
-                        .map(ColorTemperatureMessage::Warmth),
-                )
-            }),
-            (self.dimming.presence(&self.gamma) == Presence::Listed).then(|| {
-                self.dimming.state.menu_item(
-                    self.dimming
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: &self.gamma,
-                                place,
-                            },
-                        )
-                        .map(ColorTemperatureMessage::Dimming),
-                )
-            }),
-            (self.sun_follow.presence() == Presence::Listed).then(|| {
-                self.sun_follow.state.menu_item(
-                    self.sun_follow
-                        .view(config, clock, place)
-                        .map(ColorTemperatureMessage::SunFollow),
-                )
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
     }
 
     fn forward_to_rows(
@@ -396,40 +347,5 @@ impl PanelNode for ColorTemperatureGroup {
                 .subscription(config)
                 .map(ColorTemperatureMessage::SunFollow),
         ])
-    }
-}
-
-impl ColorTemperatureGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::ColorTemperature.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match row {
-            name if *name == self.warmth.name() => Some(self.warmth.hover_card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: &self.gamma,
-                    place: NodePlace::PanelItem,
-                },
-            )),
-            name if *name == self.dimming.name() => Some(self.dimming.hover_card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: &self.gamma,
-                    place: NodePlace::PanelItem,
-                },
-            )),
-            name if *name == self.sun_follow.name() => Some(self.sun_follow.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            _ => None,
-        }
     }
 }

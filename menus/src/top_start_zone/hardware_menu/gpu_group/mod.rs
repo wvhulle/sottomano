@@ -33,6 +33,7 @@ use crate::group_indicators::{
 };
 
 mod gpu_card;
+mod gpu_card_lookup;
 mod gpu_clock_speed;
 mod gpu_device_access;
 mod gpu_load;
