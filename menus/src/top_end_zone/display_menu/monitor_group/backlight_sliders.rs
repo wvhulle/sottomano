@@ -18,7 +18,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::backlight::{self, BacklightMessage, BacklightSlider};
+use super::backlight::{self, BacklightInput, BacklightMessage, BacklightSlider};
 use crate::group_indicators::{
     node_tree::{
         AlertDeclaration, BusLink, GroupSetting, IndicatorState, NodeAction, NodePlace,
@@ -181,6 +181,7 @@ impl BacklightSliders {
         &'node self,
         config: &'node Config,
         clock: Clock,
+        input: BacklightInput<'node>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, BacklightSlidersMessage>> {
         self.sliders
@@ -188,7 +189,14 @@ impl BacklightSliders {
             .map(|(serial, backlight)| {
                 backlight.state.menu_item(
                     backlight
-                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .view(
+                            config,
+                            clock,
+                            BacklightInput {
+                                place: NodePlace::MenuRow(layout),
+                                ..input
+                            },
+                        )
                         .map(instance_message(serial.clone())),
                 )
             })
@@ -198,19 +206,26 @@ impl BacklightSliders {
 
 impl PanelNode for BacklightSliders {
     type Message = BacklightSlidersMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = BacklightInput<'input>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        input: BacklightInput<'node>,
     ) -> Element<'node, BacklightSlidersMessage> {
-        match place {
+        match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
                 Column::with_children(self.sliders.iter().map(|(serial, backlight)| {
                     backlight
-                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .view(
+                            config,
+                            clock,
+                            BacklightInput {
+                                place: NodePlace::MenuRow(layout),
+                                ..input
+                            },
+                        )
                         .map(instance_message(serial.clone()))
                 }))
                 .into()
@@ -221,7 +236,14 @@ impl PanelNode for BacklightSliders {
                 .filter(|(_, backlight)| backlight.state.effective_pin() == PinState::Pinned)
                 .map(|(serial, backlight)| {
                     backlight
-                        .view(config, clock, NodePlace::PanelItem)
+                        .view(
+                            config,
+                            clock,
+                            BacklightInput {
+                                place: NodePlace::PanelItem,
+                                ..input
+                            },
+                        )
                         .map(instance_message(serial.clone()))
                 }))
             .align_y(Alignment::Center)

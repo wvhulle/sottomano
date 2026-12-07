@@ -80,7 +80,14 @@ impl PanelNode for AudioGroup {
                 )
                 .then(|| {
                     self.speaker
-                        .view(config, clock, place)
+                        .view(
+                            config,
+                            clock,
+                            PlacedReading {
+                                reading: &self.audio,
+                                place,
+                            },
+                        )
                         .map(AudioMessage::Speaker)
                 });
                 let microphone = pinned_and_listed(
@@ -89,7 +96,14 @@ impl PanelNode for AudioGroup {
                 )
                 .then(|| {
                     self.microphone
-                        .view(config, clock, place)
+                        .view(
+                            config,
+                            clock,
+                            PlacedReading {
+                                reading: &self.audio,
+                                place,
+                            },
+                        )
                         .map(AudioMessage::Microphone)
                 });
                 Row::with_children(

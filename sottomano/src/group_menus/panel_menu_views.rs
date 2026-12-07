@@ -152,7 +152,10 @@ impl DesktopShell {
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Display => lifted_groups(
-                menus.top_end.display.cascade_groups(config, clock, layout),
+                menus
+                    .top_end
+                    .display
+                    .cascade_groups(config, clock, &self.outputs, layout),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Virtualization => lifted_groups(

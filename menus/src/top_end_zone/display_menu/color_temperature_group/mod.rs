@@ -1,7 +1,7 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::{BusLink, CardedNode};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
 mod gamma_slider;
 mod gamma_writes;
 mod sun_follow;
@@ -148,14 +148,28 @@ impl ColorTemperatureGroup {
             (self.warmth.presence(&self.gamma) == Presence::Listed).then(|| {
                 self.warmth.state.menu_item(
                     self.warmth
-                        .view(config, clock, place)
+                        .view(
+                            config,
+                            clock,
+                            PlacedReading {
+                                reading: &self.gamma,
+                                place,
+                            },
+                        )
                         .map(ColorTemperatureMessage::Warmth),
                 )
             }),
             (self.dimming.presence(&self.gamma) == Presence::Listed).then(|| {
                 self.dimming.state.menu_item(
                     self.dimming
-                        .view(config, clock, place)
+                        .view(
+                            config,
+                            clock,
+                            PlacedReading {
+                                reading: &self.gamma,
+                                place,
+                            },
+                        )
                         .map(ColorTemperatureMessage::Dimming),
                 )
             }),
@@ -244,14 +258,28 @@ impl PanelNode for ColorTemperatureGroup {
                             && self.warmth.presence(&self.gamma) == Presence::Listed)
                             .then(|| {
                                 self.warmth
-                                    .view(config, clock, NodePlace::PanelItem)
+                                    .view(
+                                        config,
+                                        clock,
+                                        PlacedReading {
+                                            reading: &self.gamma,
+                                            place: NodePlace::PanelItem,
+                                        },
+                                    )
                                     .map(ColorTemperatureMessage::Warmth)
                             }),
                         (self.dimming.state.effective_pin() == PinState::Pinned
                             && self.dimming.presence(&self.gamma) == Presence::Listed)
                             .then(|| {
                                 self.dimming
-                                    .view(config, clock, NodePlace::PanelItem)
+                                    .view(
+                                        config,
+                                        clock,
+                                        PlacedReading {
+                                            reading: &self.gamma,
+                                            place: NodePlace::PanelItem,
+                                        },
+                                    )
                                     .map(ColorTemperatureMessage::Dimming)
                             }),
                         (self.sun_follow.state.effective_pin() == PinState::Pinned
@@ -380,16 +408,22 @@ impl ColorTemperatureGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.warmth.name() => Some(
-                self.warmth
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.warmth.sections(&self.gamma)),
-            ),
-            name if *name == self.dimming.name() => Some(
-                self.dimming
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.dimming.sections(&self.gamma)),
-            ),
+            name if *name == self.warmth.name() => Some(self.warmth.hover_card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: &self.gamma,
+                    place: NodePlace::PanelItem,
+                },
+            )),
+            name if *name == self.dimming.name() => Some(self.dimming.hover_card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: &self.gamma,
+                    place: NodePlace::PanelItem,
+                },
+            )),
             name if *name == self.sun_follow.name() => Some(self.sun_follow.hover_card(
                 config,
                 clock,

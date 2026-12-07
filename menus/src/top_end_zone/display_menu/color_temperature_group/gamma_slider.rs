@@ -8,7 +8,7 @@ use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -20,8 +20,8 @@ use sottomano_toml_config::Config;
 use crate::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -46,10 +46,6 @@ impl From<NodeStateMessage> for GammaSliderMessage {
 }
 
 impl GammaSlider {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.slider.name.clone())
-    }
-
     pub fn presence(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Presence {
         match NodeValue::from(gamma) {
             NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
@@ -89,17 +85,17 @@ impl GammaSlider {
 
 impl PanelNode for GammaSlider {
     type Message = GammaSliderMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<ColorTemperature>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        input: Self::Input<'node>,
     ) -> Element<'node, GammaSliderMessage> {
-        match place {
+        match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+                .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -163,5 +159,21 @@ impl PanelNode for GammaSlider {
             }
             GammaSliderMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for GammaSlider {
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.slider.name.clone())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(input.reading))
     }
 }

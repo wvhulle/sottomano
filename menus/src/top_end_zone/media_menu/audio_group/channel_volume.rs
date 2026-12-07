@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -22,8 +22,8 @@ use super::resolved_levels;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, Presence,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -48,11 +48,6 @@ impl From<NodeStateMessage> for ChannelVolumeMessage {
 }
 
 impl ChannelVolume {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.slider.name.clone())
-    }
-
     #[must_use]
     pub fn presence(&self, audio: &SubscribedSnapshot<AudioState>) -> Presence {
         let Some(audio_state) = audio.get() else {
@@ -113,17 +108,17 @@ impl ChannelVolume {
 
 impl PanelNode for ChannelVolume {
     type Message = ChannelVolumeMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<AudioState>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        input: Self::Input<'node>,
     ) -> Element<'node, ChannelVolumeMessage> {
-        match place {
+        match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+                .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -154,7 +149,7 @@ impl PanelNode for ChannelVolume {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _input: Self::Input<'node>,
     ) -> NodeGestures<'node, ChannelVolumeMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -183,5 +178,21 @@ impl PanelNode for ChannelVolume {
             }
             ChannelVolumeMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for ChannelVolume {
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.slider.name.clone())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(input.reading))
     }
 }

@@ -224,14 +224,28 @@ impl AudioGroup {
         let speaker = (self.speaker.presence(&self.audio) == Presence::Listed).then(|| {
             self.speaker.state.menu_item(
                 self.speaker
-                    .view(config, clock, place)
+                    .view(
+                        config,
+                        clock,
+                        PlacedReading {
+                            reading: &self.audio,
+                            place,
+                        },
+                    )
                     .map(AudioMessage::Speaker),
             )
         });
         let microphone = (self.microphone.presence(&self.audio) == Presence::Listed).then(|| {
             self.microphone.state.menu_item(
                 self.microphone
-                    .view(config, clock, place)
+                    .view(
+                        config,
+                        clock,
+                        PlacedReading {
+                            reading: &self.audio,
+                            place,
+                        },
+                    )
                     .map(AudioMessage::Microphone),
             )
         });
@@ -343,16 +357,22 @@ impl AudioGroup {
                     },
                 ))
             }
-            name if *name == self.speaker.name() => Some(
-                self.speaker
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.speaker.sections(&self.audio)),
-            ),
-            name if *name == self.microphone.name() => Some(
-                self.microphone
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.microphone.sections(&self.audio)),
-            ),
+            name if *name == self.speaker.name() => Some(self.speaker.hover_card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: &self.audio,
+                    place: NodePlace::PanelItem,
+                },
+            )),
+            name if *name == self.microphone.name() => Some(self.microphone.hover_card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: &self.audio,
+                    place: NodePlace::PanelItem,
+                },
+            )),
             _ => Some(
                 self.gestures(config, NodePlace::PanelItem)
                     .hover_card(Vec::new()),

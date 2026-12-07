@@ -22,7 +22,7 @@ use super::{
     wallpaper_group::WallpaperMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
 };
 
 #[derive(Clone, Copy)]
@@ -83,7 +83,14 @@ impl PanelNode for DisplayMenu {
         let groups_at = |place| {
             [
                 self.monitor_group
-                    .view(config, clock, place)
+                    .view(
+                        config,
+                        clock,
+                        PlacedReading {
+                            reading: input.outputs,
+                            place,
+                        },
+                    )
                     .map(DisplayMenuMessage::Monitor),
                 self.dark_mode_group
                     .view(config, clock, place)
@@ -177,15 +184,21 @@ impl DisplayMenu {
         &'node self,
         config: &'node Config,
         clock: Clock,
+        outputs: &'node HashMap<String, OutputInfo>,
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, DisplayMenuMessage>> {
         iter::once(
             CascadeGroup {
                 identity: self.monitor_group.state.identity.clone(),
-                header: self
-                    .monitor_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
-                rows: self.monitor_group.rows_view(config, clock, layout),
+                header: self.monitor_group.view(
+                    config,
+                    clock,
+                    PlacedReading {
+                        reading: outputs,
+                        place: NodePlace::MenuHeader(layout),
+                    },
+                ),
+                rows: self.monitor_group.rows_view(config, clock, outputs, layout),
             }
             .map(DisplayMenuMessage::Monitor),
         )

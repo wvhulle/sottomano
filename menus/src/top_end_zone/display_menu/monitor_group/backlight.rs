@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -27,8 +27,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::readout_view,
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -87,11 +87,14 @@ impl From<NodeStateMessage> for BacklightMessage {
     }
 }
 
-impl BacklightSlider {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.slider.name.clone())
-    }
+#[derive(Clone, Copy)]
+pub struct BacklightInput<'input> {
+    pub backlights: &'input SubscribedSnapshot<Vec<Backlight>>,
+    pub outputs: &'input HashMap<String, OutputInfo>,
+    pub place: NodePlace,
+}
 
+impl BacklightSlider {
     pub fn sections(
         &self,
         backlights: &SubscribedSnapshot<Vec<Backlight>>,
@@ -158,17 +161,17 @@ impl BacklightSlider {
 
 impl PanelNode for BacklightSlider {
     type Message = BacklightMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = BacklightInput<'input>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        input: BacklightInput<'node>,
     ) -> Element<'node, BacklightMessage> {
-        match place {
+        match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+                .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -219,5 +222,21 @@ impl PanelNode for BacklightSlider {
             }
             BacklightMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for BacklightSlider {
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.slider.name.clone())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: BacklightInput<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(input.backlights, input.outputs))
     }
 }
