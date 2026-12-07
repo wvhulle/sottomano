@@ -25,7 +25,7 @@ This recording is drawn over a photo by Anastase Maragos on Unsplash; the showca
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Disconnected groups, Stay expanded, Group windows by directory, Cap window titles | switch | |
+| Disconnected groups, Stay expanded | switch | |
 | Blur background, Drop shadow, Outline | switch | |
 | Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity, Float offset | slider | |
 
@@ -39,6 +39,12 @@ Opening the panel settings.
 <img src="https://sottomano.work/recordings/group_menu_settings.webp" srcset="https://sottomano.work/recordings/group_menu_settings.webp 2x" alt="Opening the Settings menu and the panel settings">
 
 </div>
+
+## Window list
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Group windows by directory, Cap window titles | switch | |
 
 ## Workspace sidebar
 
@@ -77,8 +83,13 @@ The shadow along the top and bottom screen edges, behind the panels. It is darke
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Accordion menus, Click to open menus, Keep one group open, Submenu connector | switch | |
 | Blur, drop shadow, outline and opacity controls | switch or slider | |
+
+## Menu behaviour
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Accordion menus, Click to open menus, Keep one group open, Submenu connector, Show empty groups | switch | |
 
 ## Hover tooltips
 

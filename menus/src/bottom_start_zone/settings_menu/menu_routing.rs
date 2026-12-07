@@ -20,6 +20,7 @@ use super::{
     screen_edge_group::{ScreenEdgeGroup, ScreenEdgeMessage},
     sidebar_settings_group::{SidebarSettingsGroup, SidebarSettingsMessage},
     tooltip_settings_group::{TooltipSettingsGroup, TooltipSettingsMessage},
+    window_list_settings_group::WindowListSettingsMessage,
 };
 use crate::group_indicators::node_tree::{
     CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
@@ -29,6 +30,7 @@ use crate::group_indicators::node_tree::{
 pub enum SettingsMenuMessage {
     AppearancePresets(AppearancePresetsMessage),
     PanelSettings(PanelSettingsMessage),
+    WindowListSettings(WindowListSettingsMessage),
     SidebarSettings(SidebarSettingsMessage),
     NotificationSettings(NotificationSettingsMessage),
     TooltipSettings(TooltipSettingsMessage),
@@ -76,6 +78,10 @@ impl PanelNode for SettingsMenu {
                 .panel_settings_group
                 .update(message, config, clock)
                 .map(SettingsMenuMessage::PanelSettings),
+            SettingsMenuMessage::WindowListSettings(message) => self
+                .window_list_settings_group
+                .update(message, config, clock)
+                .map(SettingsMenuMessage::WindowListSettings),
             SettingsMenuMessage::SidebarSettings(message) => self
                 .sidebar_settings_group
                 .update(message, config, clock)
@@ -108,6 +114,9 @@ impl PanelNode for SettingsMenu {
                             restore(),
                         )),
                         SettingsMenuMessage::PanelSettings(PanelSettingsMessage::State(restore())),
+                        SettingsMenuMessage::WindowListSettings(WindowListSettingsMessage::State(
+                            restore(),
+                        )),
                         SettingsMenuMessage::SidebarSettings(SidebarSettingsMessage::State(
                             restore(),
                         )),
@@ -141,6 +150,9 @@ impl PanelNode for SettingsMenu {
             self.panel_settings_group
                 .subscription(config)
                 .map(SettingsMenuMessage::PanelSettings),
+            self.window_list_settings_group
+                .subscription(config)
+                .map(SettingsMenuMessage::WindowListSettings),
             self.sidebar_settings_group
                 .subscription(config)
                 .map(SettingsMenuMessage::SidebarSettings),
@@ -212,16 +224,31 @@ impl SettingsMenu {
                 header: self.panel_settings_group.view(
                     config,
                     clock,
+                    NodePlace::MenuHeader(layout),
+                ),
+                rows: self.panel_settings_group.rows_view(config, clock, layout),
+            }
+            .map(SettingsMenuMessage::PanelSettings),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.window_list_settings_group.state.identity.clone(),
+                header: self.window_list_settings_group.view(
+                    config,
+                    clock,
                     PlacedReading {
                         reading: input.window_list,
                         place: NodePlace::MenuHeader(layout),
                     },
                 ),
-                rows: self
-                    .panel_settings_group
-                    .rows_view(config, clock, layout, input.window_list),
+                rows: self.window_list_settings_group.rows_view(
+                    config,
+                    clock,
+                    layout,
+                    input.window_list,
+                ),
             }
-            .map(SettingsMenuMessage::PanelSettings),
+            .map(SettingsMenuMessage::WindowListSettings),
         ))
         .chain(iter::once(
             CascadeGroup {

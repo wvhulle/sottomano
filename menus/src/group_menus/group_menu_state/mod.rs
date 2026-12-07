@@ -73,6 +73,7 @@ pub enum GroupMenuMessage {
     },
     Appearance(AppearanceMessage),
     SettingsState(NodeStateMessage),
+    BehaviourState(NodeStateMessage),
     PresentationLoaded(NestedMenuPresentation),
     SwitchPresentation(NestedMenuPresentation),
     EmptyGroupListingLoaded(EmptyGroupListing),
@@ -118,6 +119,7 @@ struct RecentlyOpenMenu {
 
 pub struct NodeStates {
     pub settings_state: GroupState,
+    pub behaviour_state: GroupState,
     pub layer: LayerAppearanceControls,
     pub expansions: GroupExpansions,
     pub presentation: NestedMenuPresentation,
@@ -136,6 +138,9 @@ impl Default for NodeStates {
         Self {
             layer: LayerAppearanceControls::new(ShellLayer::Menus, &settings_state),
             settings_state,
+            behaviour_state: GroupState::from(IndicatorGroupIdentity::sole(
+                IndicatorGroupFamily::GroupMenuBehaviour,
+            )),
             expansions: GroupExpansions::default(),
             presentation: NestedMenuPresentation::default(),
             empty_group_listing: EmptyGroupListing::default(),
@@ -232,6 +237,10 @@ impl NodeStates {
                 .settings_state
                 .update(state_message)
                 .map(GroupMenuMessage::SettingsState),
+            GroupMenuMessage::BehaviourState(state_message) => self
+                .behaviour_state
+                .update(state_message)
+                .map(GroupMenuMessage::BehaviourState),
             GroupMenuMessage::Appearance(appearance) => self
                 .layer
                 .update(appearance, config, clock)

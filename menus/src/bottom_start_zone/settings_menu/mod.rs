@@ -15,6 +15,7 @@ pub mod setting_switch_row;
 pub mod settings_group_header;
 pub mod sidebar_settings_group;
 pub mod tooltip_settings_group;
+pub mod window_list_settings_group;
 
 use iced::Element;
 use sottomano_surfaces::{
@@ -40,6 +41,7 @@ use self::{
     screen_edge_group::ScreenEdgeGroup,
     sidebar_settings_group::SidebarSettingsGroup,
     tooltip_settings_group::TooltipSettingsGroup,
+    window_list_settings_group::WindowListSettingsGroup,
 };
 use crate::{
     group_indicators::node_tree::{NodePlace, PanelNode},
@@ -49,6 +51,7 @@ use crate::{
 pub struct SettingsMenu {
     pub appearance_presets_group: AppearancePresetsGroup,
     pub panel_settings_group: PanelSettingsGroup,
+    pub window_list_settings_group: WindowListSettingsGroup,
     pub sidebar_settings_group: SidebarSettingsGroup,
     pub notification_settings_group: NotificationSettingsGroup,
     pub tooltip_settings_group: TooltipSettingsGroup,
@@ -63,6 +66,7 @@ impl SettingsMenu {
         Self {
             appearance_presets_group: AppearancePresetsGroup::default(),
             panel_settings_group: PanelSettingsGroup::default(),
+            window_list_settings_group: WindowListSettingsGroup::default(),
             sidebar_settings_group: SidebarSettingsGroup::default(),
             notification_settings_group: NotificationSettingsGroup::default(),
             tooltip_settings_group: TooltipSettingsGroup::default(),
@@ -91,6 +95,9 @@ impl SettingsMenu {
                 )
                 .map(SettingsMenuMessage::AppearancePresets),
             self.panel_settings_group
+                .view(config, clock, place)
+                .map(SettingsMenuMessage::PanelSettings),
+            self.window_list_settings_group
                 .view(
                     config,
                     clock,
@@ -99,7 +106,7 @@ impl SettingsMenu {
                         place,
                     },
                 )
-                .map(SettingsMenuMessage::PanelSettings),
+                .map(SettingsMenuMessage::WindowListSettings),
             self.sidebar_settings_group
                 .view(
                     config,
@@ -156,8 +163,9 @@ impl SettingsMenu {
                 self.appearance_presets_group
                     .card(row, config, input.shell_appearance, clock)
             }
-            IndicatorGroupFamily::PanelSettings => {
-                self.panel_settings_group
+            IndicatorGroupFamily::PanelSettings => self.panel_settings_group.card(row, config, clock),
+            IndicatorGroupFamily::WindowListSettings => {
+                self.window_list_settings_group
                     .card(row, config, input.window_list, clock)
             }
             IndicatorGroupFamily::SidebarSettings => {

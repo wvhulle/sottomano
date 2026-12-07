@@ -13,10 +13,12 @@ pub fn surface_settings(config: &Config, clock: Clock) -> ShowcasedGroup {
             position: Position::Bottom,
             families: vec![
                 IndicatorGroupFamily::PanelSettings,
+                IndicatorGroupFamily::WindowListSettings,
                 IndicatorGroupFamily::SidebarSettings,
                 IndicatorGroupFamily::NotificationSettings,
                 IndicatorGroupFamily::CompositorStyling,
                 IndicatorGroupFamily::GroupMenuSettings,
+                IndicatorGroupFamily::GroupMenuBehaviour,
             ],
             messages: Vec::new(),
         },

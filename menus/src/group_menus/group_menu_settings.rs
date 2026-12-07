@@ -7,6 +7,7 @@ use corredo::{
     },
     theming::text_color,
 };
+use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -21,7 +22,7 @@ use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::{
-        node_tree::{CascadeGroup, GestureResponse, NodeGesture, NodeGestures},
+        node_tree::{CascadeGroup, GestureResponse, NodeGesture, NodeGestures, NodeStateMessage},
         toggle_control::{IconToggle, SwitchPresses},
     },
     group_menus::{
@@ -129,14 +130,31 @@ fn toggle_item(
     )
 }
 
+fn settings_group_header<'model>(
+    config: &'model Config,
+    layout: MenuRowLayout,
+    family: IndicatorGroupFamily,
+    glyph: Phosphor,
+    toggles: [Element<'model, NodeStateMessage>; 2],
+) -> Element<'model, NodeStateMessage> {
+    MenuRow::new(
+        MenuRowContent::new(family.title().to_string())
+            .icon(move |_engagement| {
+                IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color)
+            })
+            .toggles(toggles),
+    )
+    .view(layout, menu_metrics(config))
+}
+
 impl<'model> GroupMenuSettingsPanel<'model> {
     #[must_use]
-    pub fn cascade_group(
+    pub fn cascade_groups(
         &self,
         config: &'model Config,
         clock: Clock,
         layout: MenuRowLayout,
-    ) -> CascadeGroup<'model, GroupMenuMessage> {
+    ) -> [CascadeGroup<'model, GroupMenuMessage>; 2] {
         let node_states = self.node_states;
         let presentation = node_states.presentation;
         let accordion_only =
@@ -146,59 +164,66 @@ impl<'model> GroupMenuSettingsPanel<'model> {
                     presentation.with_open_limit_toggled(),
                 ),
             });
-        let title = IndicatorGroupFamily::GroupMenuSettings.title();
-        let header = MenuRow::new(
-            MenuRowContent::new(title.to_string())
-                .icon(move |_engagement| {
-                    IconGlyph::from(Phosphor::ListDashes(Weight::Regular))
-                        .view(config.theme.font.icon_size_px, text_color)
-                })
-                .toggles(
-                    node_states
-                        .settings_state
-                        .toggles(config, MenuRowEmphasis::Plain),
-                ),
-        )
-        .view(layout, menu_metrics(config))
-        .map(GroupMenuMessage::SettingsState);
-        CascadeGroup {
+        let look_group = CascadeGroup {
             identity: IndicatorGroupIdentity::sole(IndicatorGroupFamily::GroupMenuSettings),
-            header,
+            header: settings_group_header(
+                config,
+                layout,
+                IndicatorGroupFamily::GroupMenuSettings,
+                Phosphor::ListDashes(Weight::Regular),
+                node_states
+                    .settings_state
+                    .toggles(config, MenuRowEmphasis::Plain),
+            )
+            .map(GroupMenuMessage::SettingsState),
             rows: node_states
                 .layer
                 .rows_view(config, clock, layout)
                 .into_iter()
                 .map(|row| row.map(GroupMenuMessage::Appearance))
-                .chain(
-                    [
-                        PresentationSwitch {
-                            toggle: accordion_layout_toggle(presentation),
-                            message: GroupMenuMessage::SwitchPresentation(
-                                presentation.with_layout_toggled(),
-                            ),
-                        },
-                        PresentationSwitch {
-                            toggle: click_to_open_menus_toggle(presentation),
-                            message: GroupMenuMessage::SwitchPresentation(
-                                presentation.with_open_trigger_toggled(),
-                            ),
-                        },
-                        PresentationSwitch {
-                            toggle: submenu_connector_toggle(presentation),
-                            message: GroupMenuMessage::SwitchPresentation(
-                                presentation.with_submenu_connector_toggled(),
-                            ),
-                        },
-                        PresentationSwitch {
-                            toggle: empty_groups_toggle(node_states.empty_group_listing),
-                            message: GroupMenuMessage::ToggleEmptyGroupListing,
-                        },
-                    ]
-                    .into_iter()
-                    .chain(accordion_only)
-                    .map(|switch| toggle_item(config, layout, switch)),
-                )
                 .collect(),
-        }
+        };
+        let behaviour_group = CascadeGroup {
+            identity: IndicatorGroupIdentity::sole(IndicatorGroupFamily::GroupMenuBehaviour),
+            header: settings_group_header(
+                config,
+                layout,
+                IndicatorGroupFamily::GroupMenuBehaviour,
+                Phosphor::CursorClick(Weight::Regular),
+                node_states
+                    .behaviour_state
+                    .toggles(config, MenuRowEmphasis::Plain),
+            )
+            .map(GroupMenuMessage::BehaviourState),
+            rows: [
+                PresentationSwitch {
+                    toggle: accordion_layout_toggle(presentation),
+                    message: GroupMenuMessage::SwitchPresentation(
+                        presentation.with_layout_toggled(),
+                    ),
+                },
+                PresentationSwitch {
+                    toggle: click_to_open_menus_toggle(presentation),
+                    message: GroupMenuMessage::SwitchPresentation(
+                        presentation.with_open_trigger_toggled(),
+                    ),
+                },
+                PresentationSwitch {
+                    toggle: submenu_connector_toggle(presentation),
+                    message: GroupMenuMessage::SwitchPresentation(
+                        presentation.with_submenu_connector_toggled(),
+                    ),
+                },
+                PresentationSwitch {
+                    toggle: empty_groups_toggle(node_states.empty_group_listing),
+                    message: GroupMenuMessage::ToggleEmptyGroupListing,
+                },
+            ]
+            .into_iter()
+            .chain(accordion_only)
+            .map(|switch| toggle_item(config, layout, switch))
+            .collect(),
+        };
+        [look_group, behaviour_group]
     }
 }

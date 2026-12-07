@@ -195,11 +195,14 @@ impl DesktopShell {
                 PanelMenusMessage::from,
             )
             .into_iter()
-            .chain([GroupMenuSettingsPanel {
+            .chain(GroupMenuSettingsPanel {
                 node_states: &contents.group_menus,
             }
-            .cascade_group(config, clock, layout)
-            .map(|message| GroupEvent::from(IndicatorGroupInteraction::GroupMenus(message)))])
+            .cascade_groups(config, clock, layout)
+            .map(|cascade_group| {
+                cascade_group
+                    .map(|message| GroupEvent::from(IndicatorGroupInteraction::GroupMenus(message)))
+            }))
             .chain([contents
                 .window_menu_bar
                 .switch_cascade_group(config, clock, layout)

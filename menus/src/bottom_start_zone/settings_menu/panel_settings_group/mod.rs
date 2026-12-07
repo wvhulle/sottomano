@@ -10,7 +10,6 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::shell_layer_appearance::ShellLayer,
-    window_list::{WindowRowLayout, WindowTitleLength, workspace_window_rows::WindowList},
 };
 use sottomano_toml_config::Config;
 
@@ -81,15 +80,11 @@ impl Default for PanelLayout {
 
 const DISCONNECTED_GROUPS_NAME: &str = "Disconnected groups";
 const STAY_EXPANDED_NAME: &str = "Stay expanded";
-const WINDOW_ROW_LAYOUT_NAME: &str = "Group windows by directory";
-const WINDOW_TITLE_LENGTH_NAME: &str = "Cap window titles";
 
 #[derive(Debug, Clone)]
 pub enum PanelSettingsMessage {
     DisconnectedGroups(SwitchRowMessage),
     StayExpanded(SwitchRowMessage),
-    WindowRowLayout(SwitchRowMessage),
-    WindowTitleLength(SwitchRowMessage),
     FloatOffset(SliderRowMessage),
     Appearance(AppearanceMessage),
     LayoutAdopted(PanelLayout),
@@ -108,8 +103,6 @@ pub struct PanelSettingsGroup {
     pub float_offset: SettingSliderRow,
     pub disconnected_groups: SettingSwitchRow<PanelGroupFraming>,
     pub stay_expanded: SettingSwitchRow<GroupCollapsing>,
-    pub window_row_layout: SettingSwitchRow<WindowRowLayout>,
-    pub window_title_length: SettingSwitchRow<WindowTitleLength>,
     pub layer: LayerAppearanceControls,
     pub state: GroupState,
 }
@@ -154,24 +147,6 @@ impl Default for PanelSettingsGroup {
                     turning_off: "collapse groups when another window takes focus",
                 },
                 state: row_state(STAY_EXPANDED_NAME),
-            },
-            window_row_layout: SettingSwitchRow {
-                name: WINDOW_ROW_LAYOUT_NAME,
-                glyph: |_| Phosphor::Folders(Weight::Regular),
-                presses: SwitchPresses {
-                    turning_on: "enclose neighbouring windows from one directory under one heading",
-                    turning_off: "show every window on its own with its directory",
-                },
-                state: row_state(WINDOW_ROW_LAYOUT_NAME),
-            },
-            window_title_length: SettingSwitchRow {
-                name: WINDOW_TITLE_LENGTH_NAME,
-                glyph: |_| Phosphor::Scissors(Weight::Regular),
-                presses: SwitchPresses {
-                    turning_on: "cut long window titles off at the configured width",
-                    turning_off: "show every window title in full",
-                },
-                state: row_state(WINDOW_TITLE_LENGTH_NAME),
             },
             layer: LayerAppearanceControls::new(ShellLayer::Panels, &state),
             state,
@@ -228,7 +203,6 @@ impl PanelSettingsGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        window_list: &WindowList,
     ) -> Vec<MenuItem<'node, PanelSettingsMessage>> {
         let place = NodePlace::MenuRow(layout);
         self.layer
@@ -265,30 +239,6 @@ impl PanelSettingsGroup {
                         )
                         .map(PanelSettingsMessage::StayExpanded),
                 ),
-                self.window_row_layout.state.menu_item(
-                    self.window_row_layout
-                        .view(
-                            config,
-                            clock,
-                            SwitchRowInput {
-                                setting: window_list.row_layout,
-                                place,
-                            },
-                        )
-                        .map(PanelSettingsMessage::WindowRowLayout),
-                ),
-                self.window_title_length.state.menu_item(
-                    self.window_title_length
-                        .view(
-                            config,
-                            clock,
-                            SwitchRowInput {
-                                setting: window_list.title_length,
-                                place,
-                            },
-                        )
-                        .map(PanelSettingsMessage::WindowTitleLength),
-                ),
             ])
             .collect()
     }
@@ -298,7 +248,6 @@ impl PanelSettingsGroup {
         &self,
         row: &NodeName,
         config: &Config,
-        window_list: &WindowList,
         clock: Clock,
     ) -> Option<HoverCard> {
         if let Some(card) = self.layer.card(row, config, clock) {
@@ -328,26 +277,6 @@ impl PanelSettingsGroup {
                     place: NodePlace::PanelItem,
                 },
             )),
-            name if *name == self.window_row_layout.name() => {
-                Some(self.window_row_layout.hover_card(
-                    config,
-                    clock,
-                    SwitchRowInput {
-                        setting: window_list.row_layout,
-                        place: NodePlace::PanelItem,
-                    },
-                ))
-            }
-            name if *name == self.window_title_length.name() => {
-                Some(self.window_title_length.hover_card(
-                    config,
-                    clock,
-                    SwitchRowInput {
-                        setting: window_list.title_length,
-                        place: NodePlace::PanelItem,
-                    },
-                ))
-            }
             _ => None,
         }
     }
@@ -372,12 +301,6 @@ impl PanelSettingsGroup {
             self.stay_expanded
                 .update(switch_state(), config, clock)
                 .map(PanelSettingsMessage::StayExpanded),
-            self.window_row_layout
-                .update(switch_state(), config, clock)
-                .map(PanelSettingsMessage::WindowRowLayout),
-            self.window_title_length
-                .update(switch_state(), config, clock)
-                .map(PanelSettingsMessage::WindowTitleLength),
         ])
     }
 }

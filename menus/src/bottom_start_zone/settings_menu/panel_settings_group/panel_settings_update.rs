@@ -6,7 +6,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    window_list::{window_preferences::WindowPreferenceMessage, workspace_window_rows::WindowList},
 };
 use sottomano_toml_config::Config;
 
@@ -19,7 +18,7 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
+            NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode,
         },
         slider_control::{Action as SliderAction, ControlMessage},
     },
@@ -71,7 +70,6 @@ impl PanelSettingsGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        window_list: &'node WindowList,
     ) -> Vec<Element<'node, PanelSettingsMessage>> {
         let place = NodePlace::PanelItem;
         self.layer
@@ -113,51 +111,21 @@ impl PanelSettingsGroup {
                         .map(PanelSettingsMessage::StayExpanded)
                 },
             ))
-            .chain(pinned_view(
-                self.window_row_layout.state.effective_pin(),
-                || {
-                    self.window_row_layout
-                        .view(
-                            config,
-                            clock,
-                            SwitchRowInput {
-                                setting: window_list.row_layout,
-                                place,
-                            },
-                        )
-                        .map(PanelSettingsMessage::WindowRowLayout)
-                },
-            ))
-            .chain(pinned_view(
-                self.window_title_length.state.effective_pin(),
-                || {
-                    self.window_title_length
-                        .view(
-                            config,
-                            clock,
-                            SwitchRowInput {
-                                setting: window_list.title_length,
-                                place,
-                            },
-                        )
-                        .map(PanelSettingsMessage::WindowTitleLength)
-                },
-            ))
             .collect()
     }
 }
 
 impl PanelNode for PanelSettingsGroup {
     type Message = PanelSettingsMessage;
-    type Input<'input> = PlacedReading<'input, WindowList>;
+    type Input<'input> = NodePlace;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, WindowList>,
+        place: NodePlace,
     ) -> Element<'node, PanelSettingsMessage> {
-        match input.place {
+        match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
                 config,
                 layout,
@@ -169,7 +137,7 @@ impl PanelNode for PanelSettingsGroup {
                 config,
                 Phosphor::Rows(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.reading),
+                self.pinned_rows_view(config, clock),
             ),
             NodePlace::Handle(_) => IconGlyph::from(Phosphor::Rows(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
@@ -191,14 +159,6 @@ impl PanelNode for PanelSettingsGroup {
                 self.group_collapsing = self.group_collapsing.toggled();
                 self.saved_layout()
             }
-            PanelSettingsMessage::WindowRowLayout(SwitchRowMessage::Pressed) => NodeAction::Shell(
-                ShellRequest::WindowPreference(WindowPreferenceMessage::ToggleRowLayout),
-            ),
-            PanelSettingsMessage::WindowTitleLength(SwitchRowMessage::Pressed) => {
-                NodeAction::Shell(ShellRequest::WindowPreference(
-                    WindowPreferenceMessage::ToggleTitleLength,
-                ))
-            }
             PanelSettingsMessage::DisconnectedGroups(message) => self
                 .disconnected_groups
                 .update(message, config, clock)
@@ -207,14 +167,6 @@ impl PanelNode for PanelSettingsGroup {
                 .stay_expanded
                 .update(message, config, clock)
                 .map(PanelSettingsMessage::StayExpanded),
-            PanelSettingsMessage::WindowRowLayout(message) => self
-                .window_row_layout
-                .update(message, config, clock)
-                .map(PanelSettingsMessage::WindowRowLayout),
-            PanelSettingsMessage::WindowTitleLength(message) => self
-                .window_title_length
-                .update(message, config, clock)
-                .map(PanelSettingsMessage::WindowTitleLength),
             PanelSettingsMessage::FloatOffset(SliderRowMessage::Control(control)) => {
                 self.update_float_offset(control)
             }

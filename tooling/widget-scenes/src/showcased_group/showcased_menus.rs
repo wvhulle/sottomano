@@ -465,13 +465,15 @@ impl ShowcasedMenus {
                 PanelMenusMessage::from,
             )
             .into_iter()
-            .chain([GroupMenuSettingsPanel {
+            .chain(GroupMenuSettingsPanel {
                 node_states: group_menus,
             }
-            .cascade_group(config, clock, layout)
-            .map(|message| {
-                GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(message))
-            })])
+            .cascade_groups(config, clock, layout)
+            .map(|cascade_group| {
+                cascade_group.map(|message| {
+                    GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(message))
+                })
+            }))
             .collect(),
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar

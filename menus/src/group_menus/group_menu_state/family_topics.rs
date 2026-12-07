@@ -24,12 +24,14 @@ pub fn stored_family_topic(stored_family: &str) -> Option<GroupMenuTopic> {
         "idle_timeouts" | "login_session" | "tray" => Some(GroupMenuTopic::Session),
         "appearance_presets"
         | "group_menu_settings"
+        | "group_menu_behaviour"
         | "launcher_settings"
         | "compositor_styling"
         | "notification_settings"
         | "panel_settings"
         | "screen_edge"
         | "tooltip_settings"
+        | "window_list_settings"
         | "sidebar_settings" => Some(GroupMenuTopic::Settings),
         "physical_drive" | "portable_device" | "storage_space" => Some(GroupMenuTopic::Storage),
         "apptainer_containers"
