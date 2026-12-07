@@ -132,7 +132,7 @@ impl SteamGamesGroup {
             return None;
         };
         if key.group == self.tools.state.identity {
-            return self.tools.card(config, library_usage, &row);
+            return self.tools.card(config, clock, library_usage, &row);
         }
         game_activities(&self.running_games, library_usage)
             .into_iter()

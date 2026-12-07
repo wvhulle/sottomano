@@ -15,7 +15,6 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        CardHeader,
         hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
@@ -23,8 +22,9 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::steam_client_files::{
-    steam_app_kinds::SteamLibraryRole, steam_app_manifests::InstalledSteamApp,
-    steam_library_usage::SteamLibraryUsage,
+    steam_app_kinds::SteamLibraryRole,
+    steam_app_manifests::InstalledSteamApp,
+    steam_library_usage::{SteamLibraryFolderUsage, SteamLibraryUsage},
 };
 use sottomano_toml_config::Config;
 
@@ -32,8 +32,8 @@ use super::{LibraryEntry, entries_in_role, install_size::size_text};
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PinState, PlacedReading, RestoredStates,
+        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, PlacedReading, RestoredStates,
     },
 };
 
@@ -44,9 +44,12 @@ pub(super) fn sorted_tools(library_usage: &SteamLibraryUsage) -> Vec<LibraryEntr
     tools
 }
 
-fn tool_sections(entry: &LibraryEntry<'_>, config: &Config) -> Vec<Section> {
+fn tool_sections(
+    installed_app: &InstalledSteamApp,
+    folder_usage: &SteamLibraryFolderUsage,
+    config: &Config,
+) -> Vec<Section> {
     let locale = config.calendar.locale;
-    let installed_app = entry.installed_app;
     vec![Section::new(
         "Installed",
         dictionary_table([
@@ -56,7 +59,7 @@ fn tool_sections(entry: &LibraryEntry<'_>, config: &Config) -> Vec<Section> {
             ),
             LabeledValue::new(
                 "Free on its drive",
-                size_text(entry.folder_usage.free_bytes, locale),
+                size_text(folder_usage.free_bytes, locale),
             ),
             LabeledValue::new("App id", installed_app.app_id.number.to_string()),
         ]),
@@ -73,21 +76,22 @@ pub struct SteamToolRow {
     pub state: IndicatorState,
 }
 
-impl SteamToolRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.app_name.clone().into())
-    }
+#[derive(Clone, Copy)]
+pub struct ToolRowInput<'input> {
+    pub installed_app: &'input InstalledSteamApp,
+    pub folder_usage: &'input SteamLibraryFolderUsage,
+    pub place: NodePlace,
 }
 
 impl PanelNode for SteamToolRow {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, InstalledSteamApp>;
+    type Input<'input> = ToolRowInput<'input>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, InstalledSteamApp>,
+        input: ToolRowInput<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -104,14 +108,14 @@ impl PanelNode for SteamToolRow {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| wrench_view(config))
-                    .value(value_view(config, input.reading))
+                    .value(value_view(config, input.installed_app))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(wrench_view(config))
-                .value(value_view(config, input.reading))
+                .value(value_view(config, input.installed_app))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            NodePlace::Handle(_) => value_view(config, input.installed_app),
         }
     }
 
@@ -122,6 +126,25 @@ impl PanelNode for SteamToolRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for SteamToolRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.app_name.clone().into())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: ToolRowInput<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(tool_sections(
+            input.installed_app,
+            input.folder_usage,
+            config,
+        ))
     }
 }
 
@@ -214,8 +237,9 @@ impl SteamTools {
                         .view(
                             config,
                             clock,
-                            PlacedReading {
-                                reading: entry.installed_app,
+                            ToolRowInput {
+                                installed_app: entry.installed_app,
+                                folder_usage: entry.folder_usage,
                                 place,
                             },
                         )
@@ -229,6 +253,7 @@ impl SteamTools {
     pub fn card(
         &self,
         config: &Config,
+        clock: Clock,
         library_usage: &SteamLibraryUsage,
         row: &NodeName,
     ) -> Option<HoverCard> {
@@ -239,29 +264,19 @@ impl SteamTools {
         else {
             return None;
         };
-        let Some(tool_row) = self
+        let tool_row = self
             .tool_rows
             .iter()
-            .find(|tool_row| tool_row.app_name == entry.installed_app.name)
-        else {
-            return Some(HoverCard::new(
-                tool_sections(entry, config),
-                Vec::new(),
-                Vec::new(),
-                CardHeader::Unheaded,
-            ));
-        };
-        Some(
-            tool_row
-                .gestures(
-                    config,
-                    PlacedReading {
-                        reading: entry.installed_app,
-                        place: NodePlace::PanelItem,
-                    },
-                )
-                .hover_card(tool_sections(entry, config)),
-        )
+            .find(|tool_row| tool_row.app_name == entry.installed_app.name)?;
+        Some(tool_row.hover_card(
+            config,
+            clock,
+            ToolRowInput {
+                installed_app: entry.installed_app,
+                folder_usage: entry.folder_usage,
+                place: NodePlace::PanelItem,
+            },
+        ))
     }
 
     pub fn reconcile_rows(&mut self, library_usage: &SteamLibraryUsage) {
