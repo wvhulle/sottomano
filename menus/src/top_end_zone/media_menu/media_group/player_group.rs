@@ -319,7 +319,7 @@ impl PlayerGroup {
             name if *name == self.stop.name() => Some(self.stop.hover_card(config, clock, lent)),
             name if *name == self.quit.name() => Some(self.quit.hover_card(config, clock, lent)),
             _ => match transport {
-                Some(control) => Some(control.gestures(config, lent).hover_card(Vec::new())),
+                Some(control) => Some(control.hover_card(config, clock, lent)),
                 None => Some(
                     self.gestures(config, self.header_input(NodePlace::PanelItem, clock))
                         .hover_card(match readings.media.get() {

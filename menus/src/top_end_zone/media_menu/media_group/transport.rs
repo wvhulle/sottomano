@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::MouseGesture,
+    hover_cards::{MouseGesture, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -21,8 +21,8 @@ use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
     },
     top_end_zone::media_menu::media_group::player_group::PlayerReadings,
 };
@@ -168,10 +168,6 @@ impl From<NodeStateMessage> for TransportMessage {
 }
 
 impl TransportControl {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(self.kind.name())
-    }
-
     pub fn presence(&self, media: &Media) -> Presence {
         match transport_button(self.kind, media) {
             Some(_) => Presence::Listed,
@@ -260,5 +256,20 @@ impl PanelNode for TransportControl {
             TransportMessage::Pressed(_) => NodeAction::None,
             TransportMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for TransportControl {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(self.kind.name())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
     }
 }

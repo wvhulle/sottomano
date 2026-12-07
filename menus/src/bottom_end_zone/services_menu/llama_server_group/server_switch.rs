@@ -8,6 +8,7 @@ use iced::{Element, Subscription};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::Weight,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -17,8 +18,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, Presence,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     toggle_control::SwitchPosition,
     unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchMessage},
@@ -49,10 +50,6 @@ impl From<NodeStateMessage> for ServerSwitchMessage {
 }
 
 impl ServerSwitchRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.switch.face.name.clone())
-    }
-
     pub fn presence(&self) -> Presence {
         match self.switch.activity() {
             Some(_) => Presence::Listed,
@@ -164,5 +161,21 @@ impl PanelNode for ServerSwitchRow {
 
     fn subscription(&self, _config: &Config) -> Subscription<ServerSwitchMessage> {
         self.switch.subscription().map(ServerSwitchMessage::Switch)
+    }
+}
+
+impl CardedNode for ServerSwitchRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.switch.face.name.clone())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.switch.hover_card(input.readiness))
     }
 }

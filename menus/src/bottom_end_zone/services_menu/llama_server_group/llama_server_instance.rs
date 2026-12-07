@@ -326,11 +326,11 @@ impl LlamaServerInstance {
             }),
             name if *name == self.server_switch.name() => {
                 let readiness = self.readiness();
-                Some(
-                    self.server_switch
-                        .gestures(config, ServerSwitchInput { readiness, place })
-                        .hover_card(self.server_switch.switch.hover_card(readiness)),
-                )
+                Some(self.server_switch.hover_card(
+                    config,
+                    clock,
+                    ServerSwitchInput { readiness, place },
+                ))
             }
             _ => None,
         };
