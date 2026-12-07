@@ -4,11 +4,7 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        IndicatorKey,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
-        value_cells::{LabeledValue, ValueCell},
-    },
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
@@ -23,7 +19,7 @@ use super::{
     SERVER_SWITCH,
     context_fill::{ContextFillRow, fullest_busy_slot},
     generation_rate::GenerationRateRow,
-    loaded_model::{ServedModelRow, llama_model_status_cell},
+    loaded_model::{LoadedModelCards, ServedModelInput, ServedModelRow},
     server_switch::{ServerSwitchInput, ServerSwitchMessage, ServerSwitchRow},
     slot_occupancy::SlotOccupancyRow,
 };
@@ -162,12 +158,14 @@ impl LlamaServerInstance {
         &'node self,
         config: &'node Config,
         clock: Clock,
+        model_cards: &'node LoadedModelCards,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, LlamaInstanceMessage>> {
         self.placed_rows(
             config,
             clock,
             NodePlace::MenuRow(layout),
+            model_cards,
             IndicatorState::menu_item,
         )
     }
@@ -177,6 +175,7 @@ impl LlamaServerInstance {
         config: &'node Config,
         clock: Clock,
         place: NodePlace,
+        model_cards: &'node LoadedModelCards,
         placed: impl Fn(&IndicatorState, Element<'node, LlamaInstanceMessage>) -> Placed,
     ) -> Vec<Placed> {
         let shown = |pin| row_shown(place, Presence::Listed, pin);
@@ -222,7 +221,17 @@ impl LlamaServerInstance {
                 placed(
                     &self.served_model.state,
                     self.served_model
-                        .view(config, clock, input)
+                        .view(
+                            config,
+                            clock,
+                            ServedModelInput {
+                                server,
+                                server_snapshot: &self.server,
+                                endpoint: &self.discovered.endpoint,
+                                model_cards,
+                                place,
+                            },
+                        )
                         .map(LlamaInstanceMessage::ServedModel),
                 )
             })]
@@ -253,52 +262,11 @@ impl LlamaServerInstance {
         server_rows.chain(switch_row).collect()
     }
 
-    fn model_hover_card(&self, model_sections: Vec<Section>) -> Vec<Section> {
-        let Some(server) = self.server.get() else {
-            return Vec::new();
-        };
-        let resident = server.resident_model();
-        let endpoint = &self.discovered.endpoint;
-        let status_and_web_ui = Section::new(
-            "Status",
-            dictionary_table(
-                resident
-                    .map(|model| LabeledValue::new("Status", llama_model_status_cell(model.status)))
-                    .into_iter()
-                    .chain([LabeledValue::new(
-                        "Web UI",
-                        ValueCell::Link {
-                            label: endpoint.clone(),
-                            url: endpoint.clone(),
-                        },
-                    )]),
-            ),
-        );
-        let available_rows: Vec<LabeledValue> = server
-            .models
-            .iter()
-            .filter(|model| Some(*model) != resident)
-            .map(|model| LabeledValue::new(model.id.clone(), llama_model_status_cell(model.status)))
-            .collect();
-        let mut sections = vec![status_and_web_ui];
-        if !available_rows.is_empty() {
-            sections.push(Section::new(
-                "Available models",
-                dictionary_table(available_rows),
-            ));
-        }
-        self.server
-            .hover_card_with(sections)
-            .into_iter()
-            .chain(model_sections)
-            .collect()
-    }
-
     pub fn card(
         &self,
         row: &NodeName,
         config: &Config,
-        model_sections: Vec<Section>,
+        model_cards: &LoadedModelCards,
         clock: Clock,
     ) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
@@ -308,9 +276,17 @@ impl LlamaServerInstance {
         };
         let card = match row {
             name if *name == self.served_model.name() => self.server.get().map(|server| {
-                self.served_model
-                    .gestures(config, server_input(server))
-                    .hover_card(self.model_hover_card(model_sections))
+                self.served_model.hover_card(
+                    config,
+                    clock,
+                    ServedModelInput {
+                        server,
+                        server_snapshot: &self.server,
+                        endpoint: &self.discovered.endpoint,
+                        model_cards,
+                        place,
+                    },
+                )
             }),
             name if *name == self.generation_rate.name() => self.server.get().map(|server| {
                 self.generation_rate

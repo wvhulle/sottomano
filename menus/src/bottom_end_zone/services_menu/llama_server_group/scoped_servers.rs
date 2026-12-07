@@ -6,7 +6,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
@@ -17,11 +17,14 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::llama_server_instance::{LlamaInstanceMessage, LlamaServerInstance};
+use super::{
+    llama_server_instance::{LlamaInstanceMessage, LlamaServerInstance},
+    loaded_model::LoadedModelCards,
+};
 use crate::group_indicators::{
     node_tree::{
         BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
-        PanelNode, RestoredStates,
+        PanelNode, PlacedReading, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -100,14 +103,14 @@ impl ScopedLlamaServers {
         &self,
         row: &NodeName,
         config: &Config,
-        model_sections: impl FnOnce() -> Vec<Section>,
+        model_cards: &LoadedModelCards,
         clock: Clock,
     ) -> Option<HoverCard> {
         let instance = self
             .servers
             .values()
             .find(|instance| instance.row_names().contains(row))?;
-        instance.card(row, config, model_sections(), clock)
+        instance.card(row, config, model_cards, clock)
     }
 }
 
@@ -117,12 +120,13 @@ impl ScopedLlamaServers {
         config: &'node Config,
         clock: Clock,
         place: NodePlace,
+        model_cards: &'node LoadedModelCards,
         placed: impl Fn(&IndicatorState, Element<'node, ScopedServersMessage>) -> Placed,
     ) -> Vec<Placed> {
         self.servers
             .iter()
             .flat_map(|(unit_name, instance)| {
-                instance.placed_rows(config, clock, place, |row_state, element| {
+                instance.placed_rows(config, clock, place, model_cards, |row_state, element| {
                     let unit_name = unit_name.clone();
                     placed(
                         row_state,
@@ -138,17 +142,24 @@ impl ScopedLlamaServers {
 
 impl PanelNode for ScopedLlamaServers {
     type Message = ScopedServersMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = PlacedReading<'input, LoadedModelCards>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        input: PlacedReading<'node, LoadedModelCards>,
     ) -> Element<'node, ScopedServersMessage> {
+        let place = input.place;
         let rows = self.servers.iter().flat_map(|(unit_name, instance)| {
             instance
-                .placed_rows(config, clock, place, |_row_state, element| element)
+                .placed_rows(
+                    config,
+                    clock,
+                    place,
+                    input.reading,
+                    |_row_state, element| element,
+                )
                 .into_iter()
                 .map(move |row_element| {
                     let unit_name = unit_name.clone();

@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -18,13 +18,24 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
-use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
-    LlamaModel, LlamaModelProps, LlamaModelStatus, LlamaServer,
+use sottomano_system_readings::{
+    ai_usage_spend::{
+        gguf_header_model_card::GgufModelCard,
+        llama_server_slots::{LlamaModel, LlamaModelProps, LlamaModelStatus, LlamaServer},
+    },
+    voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
 };
 use sottomano_toml_config::Config;
 
-use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+use super::{
+    gguf_model_card_sections::gguf_model_card_sections,
+    huggingface_hub_sections::hugging_face_model_card_sections,
+};
+use crate::group_indicators::{
+    node_tree::{
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    },
+    subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub(super) fn llama_model_status_cell(status: LlamaModelStatus) -> ValueCell {
@@ -81,21 +92,47 @@ pub struct ServedModelRow {
     pub state: IndicatorState,
 }
 
-impl ServedModelRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.title.clone()))
+#[derive(Default)]
+pub struct LoadedModelCards {
+    pub model_props: SubscribedSnapshot<LlamaModelProps>,
+    pub gguf_card: SubscribedSnapshot<GgufModelCard>,
+    pub base_model_card: SubscribedSnapshot<HuggingFaceModelCard>,
+}
+
+impl LoadedModelCards {
+    pub fn sections(&self) -> Vec<Section> {
+        [
+            self.model_props
+                .sections_described_by(llama_model_props_sections),
+            self.gguf_card
+                .sections_described_by(gguf_model_card_sections),
+            self.base_model_card
+                .sections_described_by(hugging_face_model_card_sections),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct ServedModelInput<'input> {
+    pub server: &'input LlamaServer,
+    pub server_snapshot: &'input SubscribedSnapshot<LlamaServer>,
+    pub endpoint: &'input str,
+    pub model_cards: &'input LoadedModelCards,
+    pub place: NodePlace,
 }
 
 impl PanelNode for ServedModelRow {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, LlamaServer>;
+    type Input<'input> = ServedModelInput<'input>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, LlamaServer>,
+        input: ServedModelInput<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -132,15 +169,15 @@ impl PanelNode for ServedModelRow {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| icon_view(config, input.reading))
-                    .value(value_view(config, input.reading))
+                    .icon(move |_engagement| icon_view(config, input.server))
+                    .value(value_view(config, input.server))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
-                .value(value_view(config, input.reading))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.server))
+                .value(value_view(config, input.server))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            NodePlace::Handle(_) => value_view(config, input.server),
         }
     }
 
@@ -151,5 +188,56 @@ impl PanelNode for ServedModelRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for ServedModelRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.title.clone()))
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: ServedModelInput<'node>,
+    ) -> HoverCard {
+        let resident = input.server.resident_model();
+        let status_and_web_ui = Section::new(
+            "Status",
+            dictionary_table(
+                resident
+                    .map(|model| LabeledValue::new("Status", llama_model_status_cell(model.status)))
+                    .into_iter()
+                    .chain([LabeledValue::new(
+                        "Web UI",
+                        ValueCell::Link {
+                            label: input.endpoint.to_owned(),
+                            url: input.endpoint.to_owned(),
+                        },
+                    )]),
+            ),
+        );
+        let available_rows: Vec<LabeledValue> = input
+            .server
+            .models
+            .iter()
+            .filter(|model| Some(*model) != resident)
+            .map(|model| LabeledValue::new(model.id.clone(), llama_model_status_cell(model.status)))
+            .collect();
+        let mut sections = vec![status_and_web_ui];
+        if !available_rows.is_empty() {
+            sections.push(Section::new(
+                "Available models",
+                dictionary_table(available_rows),
+            ));
+        }
+        self.gestures(config, input).hover_card(
+            input
+                .server_snapshot
+                .hover_card_with(sections)
+                .into_iter()
+                .chain(input.model_cards.sections()),
+        )
     }
 }

@@ -30,7 +30,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -46,10 +45,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    gguf_model_card_sections::gguf_model_card_sections,
-    huggingface_hub_sections::hugging_face_model_card_sections,
     llama_server_instance::LlamaServerInstance,
-    loaded_model::llama_model_props_sections,
+    loaded_model::LoadedModelCards,
     scoped_servers::{ScopedLlamaServers, ScopedServersMessage},
 };
 use crate::group_indicators::{
@@ -57,7 +54,6 @@ use crate::group_indicators::{
         GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
         PanelNode, PinState,
     },
-    subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPresses,
     unit_switch::UnitSwitchFace,
 };
@@ -74,9 +70,7 @@ const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
 pub struct LlamaServerGroup {
     pub user: ScopedLlamaServers,
     pub system: ScopedLlamaServers,
-    pub model_props: SubscribedSnapshot<LlamaModelProps>,
-    pub gguf_card: SubscribedSnapshot<GgufModelCard>,
-    pub base_model_card: SubscribedSnapshot<HuggingFaceModelCard>,
+    pub model_cards: LoadedModelCards,
     pub state: GroupState,
 }
 
@@ -107,9 +101,7 @@ impl Default for LlamaServerGroup {
                 SystemdUnitScope::SystemWide,
                 IndicatorGroupIdentity::sole(IndicatorGroupFamily::LlamaServer),
             ),
-            model_props: SubscribedSnapshot::default(),
-            gguf_card: SubscribedSnapshot::default(),
-            base_model_card: SubscribedSnapshot::default(),
+            model_cards: LoadedModelCards::default(),
             state: GroupState::from(IndicatorGroupIdentity::sole(
                 IndicatorGroupFamily::LlamaServer,
             )),
@@ -118,20 +110,6 @@ impl Default for LlamaServerGroup {
 }
 
 impl LlamaServerGroup {
-    fn model_sections(&self) -> Vec<Section> {
-        [
-            self.model_props
-                .sections_described_by(llama_model_props_sections),
-            self.gguf_card
-                .sections_described_by(gguf_model_card_sections),
-            self.base_model_card
-                .sections_described_by(hugging_face_model_card_sections),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
-    }
-
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -154,16 +132,21 @@ impl LlamaServerGroup {
         placed: impl Fn(&IndicatorState, Element<'node, LlamaServerMessage>) -> Placed,
     ) -> Vec<Placed> {
         self.user
-            .placed_rows(config, clock, place, |row_state, element| {
-                placed(row_state, element.map(LlamaServerMessage::User))
-            })
-            .into_iter()
-            .chain(
-                self.system
-                    .placed_rows(config, clock, place, |row_state, element| {
-                        placed(row_state, element.map(LlamaServerMessage::System))
-                    }),
+            .placed_rows(
+                config,
+                clock,
+                place,
+                &self.model_cards,
+                |row_state, element| placed(row_state, element.map(LlamaServerMessage::User)),
             )
+            .into_iter()
+            .chain(self.system.placed_rows(
+                config,
+                clock,
+                place,
+                &self.model_cards,
+                |row_state, element| placed(row_state, element.map(LlamaServerMessage::System)),
+            ))
             .collect()
     }
 
@@ -203,6 +186,7 @@ impl LlamaServerGroup {
             ModelFileArgument::NotGiven => Subscription::none(),
         };
         let base_model = match self
+            .model_cards
             .gguf_card
             .get()
             .and_then(GgufModelCard::base_model_repository)
@@ -280,15 +264,15 @@ impl PanelNode for LlamaServerGroup {
                 .update(message, config, clock)
                 .map(LlamaServerMessage::System),
             LlamaServerMessage::ModelProps(delivery) => {
-                self.model_props.receive(delivery, clock);
+                self.model_cards.model_props.receive(delivery, clock);
                 NodeAction::None
             }
             LlamaServerMessage::GgufCard(delivery) => {
-                self.gguf_card.receive(delivery, clock);
+                self.model_cards.gguf_card.receive(delivery, clock);
                 NodeAction::None
             }
             LlamaServerMessage::BaseModelCard(delivery) => {
-                self.base_model_card.receive(delivery, clock);
+                self.model_cards.base_model_card.receive(delivery, clock);
                 NodeAction::None
             }
             LlamaServerMessage::State(
@@ -347,10 +331,7 @@ impl LlamaServerGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.user
-            .card(row, config, || self.model_sections(), clock)
-            .or_else(|| {
-                self.system
-                    .card(row, config, || self.model_sections(), clock)
-            })
+            .card(row, config, &self.model_cards, clock)
+            .or_else(|| self.system.card(row, config, &self.model_cards, clock))
     }
 }
