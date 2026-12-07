@@ -238,11 +238,9 @@ impl ControllerGroup {
             ..input
         };
         match row {
-            name if *name == self.connected.name() => Some(
-                self.connected
-                    .gestures(config, row_input)
-                    .hover_card(self.connected.sections(&input.connected_controller(config))),
-            ),
+            name if *name == self.connected.name() => {
+                Some(self.connected.hover_card(config, clock, row_input))
+            }
             name if *name == self.compositor_driving.name() => {
                 Some(self.compositor_driving.hover_card(config, clock, row_input))
             }

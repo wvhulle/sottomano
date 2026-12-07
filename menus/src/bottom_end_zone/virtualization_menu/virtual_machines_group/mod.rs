@@ -1,7 +1,7 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 mod machine_record;
 mod virtual_machine_rows;
 
@@ -282,11 +282,7 @@ impl VirtualMachinesGroup {
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.machines.get(&row.to_string()) {
-            Some(machine) => Some(
-                machine
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(machine.record.sections(clock)),
-            ),
+            Some(machine) => Some(machine.hover_card(config, clock, NodePlace::PanelItem)),
             None => None,
         }
     }

@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::Section,
+    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -20,7 +20,9 @@ use sottomano_toml_config::Config;
 use super::{super::ControllerRowInput, ConnectedController};
 use crate::group_indicators::{
     indicator_drawing::superscripted,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    },
 };
 
 pub const CONNECTED_CONTROLLER_NAME: &str = "Game controller";
@@ -30,10 +32,6 @@ pub struct ConnectedControllerRow {
 }
 
 impl ConnectedControllerRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CONNECTED_CONTROLLER_NAME)
-    }
-
     pub fn sections(&self, connected: &ConnectedController<'_>) -> Vec<Section> {
         connected.hover_card()
     }
@@ -113,5 +111,21 @@ impl PanelNode for ConnectedControllerRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for ConnectedControllerRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CONNECTED_CONTROLLER_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(&input.connected_controller(config)))
     }
 }

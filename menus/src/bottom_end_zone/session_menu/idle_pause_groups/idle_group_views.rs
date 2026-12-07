@@ -225,29 +225,23 @@ impl IdlePauseGroups {
             );
         }
         match row {
-            name if *name == self.timeline.name() => Some(
-                self.timeline
-                    .gestures(config, row_input)
-                    .hover_card(readings.timeline_sections(config, clock)),
-            ),
+            name if *name == self.timeline.name() => {
+                Some(self.timeline.hover_card(config, clock, row_input))
+            }
             name if *name == self.standby.name() => {
                 Some(self.standby.hover_card(config, clock, row_input))
             }
             name if *name == self.system_hibernate_delay.name() => Some(
                 self.system_hibernate_delay
-                    .gestures(config, row_input)
-                    .hover_card(readings.pause_sections(IdleAction::Hibernate, clock)),
+                    .hover_card(config, clock, row_input),
             ),
             name if *name == self.hibernate_delay_failure.name() => Some(
                 self.hibernate_delay_failure
-                    .gestures(config, row_input)
-                    .hover_card(readings.pause_sections(IdleAction::Hibernate, clock)),
+                    .hover_card(config, clock, row_input),
             ),
-            name if *name == self.scheduled_shutdown.name() => Some(
-                self.scheduled_shutdown
-                    .gestures(config, row_input)
-                    .hover_card(readings.pause_sections(IdleAction::PowerOff, clock)),
-            ),
+            name if *name == self.scheduled_shutdown.name() => {
+                Some(self.scheduled_shutdown.hover_card(config, clock, row_input))
+            }
             _ => None,
         }
     }

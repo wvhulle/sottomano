@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, hover_card_figure_payloads::timeline_widget},
+    hover_cards::hover_card_body::{
+        Section, hover_card_figure_payloads::timeline_widget, hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{
         menu_row_metrics::menu_metrics,
@@ -32,7 +34,7 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         PlacedReading,
     },
     slider_control::SliderActivity,
@@ -155,11 +157,7 @@ pub struct IdleTimelineRow {
     pub state: IndicatorState,
 }
 
-impl IdleTimelineRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(TIMELINE_NAME)
-    }
-}
+impl IdleTimelineRow {}
 
 impl PanelNode for IdleTimelineRow {
     type Message = NodeStateMessage;
@@ -212,5 +210,21 @@ impl PanelNode for IdleTimelineRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for IdleTimelineRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(TIMELINE_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(input.reading.timeline_sections(config, clock))
     }
 }

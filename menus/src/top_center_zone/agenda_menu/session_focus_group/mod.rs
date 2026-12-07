@@ -325,7 +325,6 @@ impl SessionFocusGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.focus_session_run.name();
         let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
         match row {
             name if *name == self.focus_session_run.name() => {
                 Some(self.focus_session_run.hover_card(
@@ -339,11 +338,11 @@ impl SessionFocusGroup {
                 clock,
                 self.row_input(NodePlace::PanelItem),
             )),
-            name if *name == self.daily_totals.name() => Some(
-                self.daily_totals
-                    .gestures(config, self.row_input(NodePlace::PanelItem))
-                    .hover_card(self.daily_totals.sections(&readings.daily_totals)),
-            ),
+            name if *name == self.daily_totals.name() => Some(self.daily_totals.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
             name if *name == self.context_switches.name() => {
                 Some(self.context_switches.hover_card(
                     config,

@@ -26,8 +26,8 @@ use super::device_storage::{
     AccessKind, DeviceAccessRow, access_kinds, used_gauge, whole_device_used_percent,
 };
 use crate::group_indicators::node_tree::{
-    GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-    PinState, PlacedReading, RestoredStates,
+    CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+    PanelNode, PinState, PlacedReading, RestoredStates,
 };
 
 pub struct PortableDeviceCard {
@@ -253,23 +253,20 @@ impl PortableDeviceCard {
         NodeName::Named(self.device.name.clone().into())
     }
 
-    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self
             .access_rows
             .iter()
             .find(|access_row| access_row.kind.row_name() == *row)
         {
-            Some(access_row) => Some(
-                access_row
-                    .gestures(
-                        config,
-                        PlacedReading {
-                            reading: &self.device,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(access_row.sections(&self.device)),
-            ),
+            Some(access_row) => Some(access_row.hover_card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: &self.device,
+                    place: NodePlace::PanelItem,
+                },
+            )),
             None => None,
         }
     }

@@ -3,6 +3,8 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
 };
 
+use crate::group_indicators::node_tree::CardedNode;
+
 mod incus_instance_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -367,13 +369,9 @@ impl IncusInstancesGroup {
         NodeName::fixed(IndicatorGroupFamily::IncusInstances.title())
     }
 
-    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.instances.get(&row.to_string()) {
-            Some(instance) => Some(
-                instance
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(instance.record.sections()),
-            ),
+            Some(instance) => Some(instance.hover_card(config, clock, NodePlace::PanelItem)),
             None => None,
         }
     }

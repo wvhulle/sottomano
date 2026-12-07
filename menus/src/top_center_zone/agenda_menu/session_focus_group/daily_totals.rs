@@ -7,7 +7,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, headed_table,
+            hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -31,8 +34,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-            PlacedReading,
+            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+            PanelNode, PlacedReading,
         },
     },
     top_center_zone::agenda_menu::session_focus_group::SessionFocusReadings,
@@ -201,10 +204,6 @@ pub struct DailyTotals {
 }
 
 impl DailyTotals {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(DAILY_BUDGET_NAME)
-    }
-
     pub fn sections(&self, totals: &DailyTotalsGauge) -> Vec<Section> {
         totals.sections()
     }
@@ -282,5 +281,21 @@ impl PanelNode for DailyTotals {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for DailyTotals {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(DAILY_BUDGET_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(&input.reading.daily_totals))
     }
 }

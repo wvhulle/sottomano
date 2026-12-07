@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -25,7 +25,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     gauge::{Gauge, percent_fill},
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         PlacedReading,
     },
 };
@@ -228,5 +228,21 @@ impl PanelNode for DeviceAccessRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for DeviceAccessRow {
+    fn name(&self) -> NodeName {
+        self.kind.row_name()
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(input.reading))
     }
 }

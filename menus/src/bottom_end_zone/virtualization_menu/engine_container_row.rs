@@ -8,6 +8,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -27,7 +28,8 @@ use super::{
     row_power::{PowerHints, RowPower, power_change_task, power_switched},
 };
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 
 pub struct EngineContainerRow {
@@ -54,11 +56,6 @@ impl From<NodeStateMessage> for EngineContainerMessage {
 }
 
 impl EngineContainerRow {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.record.name()))
-    }
-
     fn glyph() -> IconGlyph {
         Phosphor::Package(Weight::Regular).into()
     }
@@ -177,5 +174,21 @@ impl PanelNode for EngineContainerRow {
             }
             EngineContainerMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for EngineContainerRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.record.name()))
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.record.sections(clock))
     }
 }

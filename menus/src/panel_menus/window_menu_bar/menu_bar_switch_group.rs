@@ -202,17 +202,14 @@ impl WindowMenuBarSwitch {
                 Some(self.menu_bar_layout.hover_card(config, clock, place))
             }
             name if *name == NodeName::fixed(MENU_LOOKUP_NAME) => match lookup_failure {
-                Some(lookup_failure) => Some(
-                    self.lookup_failure
-                        .gestures(
-                            config,
-                            PlacedReading {
-                                reading: lookup_failure,
-                                place,
-                            },
-                        )
-                        .hover_card(self.lookup_failure.sections(lookup_failure)),
-                ),
+                Some(lookup_failure) => Some(self.lookup_failure.hover_card(
+                    config,
+                    clock,
+                    PlacedReading {
+                        reading: lookup_failure,
+                        place,
+                    },
+                )),
                 None => None,
             },
             _ => None,

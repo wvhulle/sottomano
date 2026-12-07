@@ -41,8 +41,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            BusLink, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-            PanelNode, PinState, RestoredStates,
+            BusLink, CardedNode, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+            PanelItem, PanelNode, PinState, RestoredStates,
         },
         snapshot_absence::AbsenceCause,
         subscribed_snapshot::SubscribedSnapshot,
@@ -334,11 +334,7 @@ impl PodmanEnginesGroup {
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
-            Some(container) => Some(
-                container
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(container.record.sections(clock)),
-            ),
+            Some(container) => Some(container.hover_card(config, clock, NodePlace::PanelItem)),
             None => None,
         }
     }

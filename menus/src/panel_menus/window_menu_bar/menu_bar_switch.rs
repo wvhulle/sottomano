@@ -407,3 +407,19 @@ impl PanelNode for MenuLookupFailureRow {
         self.state.update(message)
     }
 }
+
+impl CardedNode for MenuLookupFailureRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(MENU_LOOKUP_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(input.reading))
+    }
+}

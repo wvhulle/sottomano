@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -39,8 +39,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            IndicatorState, NodeAction, NodeGestures, NodePlace, NodeStateMessage, PanelItem,
-            PanelNode,
+            CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, NodeStateMessage,
+            PanelItem, PanelNode,
         },
         process_usage_cells::approximate_memory_text,
     },
@@ -257,11 +257,6 @@ impl From<NodeStateMessage> for IncusInstanceMessage {
 
 impl IncusInstanceRow {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.record.name()))
-    }
-
-    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, IncusInstanceMessage> {
         status_glyph(
             self.record.glyph(),
@@ -376,5 +371,21 @@ impl PanelNode for IncusInstanceRow {
             }
             IncusInstanceMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for IncusInstanceRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.record.name()))
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.record.sections())
     }
 }

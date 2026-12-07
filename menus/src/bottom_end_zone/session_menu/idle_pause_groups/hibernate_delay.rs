@@ -9,6 +9,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{
@@ -27,7 +28,7 @@ use super::{IdleReadings, StageSchedule};
 use crate::group_indicators::{
     indicator_drawing::failure_marker,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         PlacedReading,
     },
 };
@@ -140,10 +141,6 @@ pub struct SystemHibernateDelayRow {
 }
 
 impl SystemHibernateDelayRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SYSTEM_HIBERNATE_DELAY_NAME)
-    }
-
     fn shown_face(readings: &IdleReadings, locale: Locale) -> HibernateDelayFace {
         match readings.system_delay_shown() {
             SystemDelayShown::Shown {
@@ -217,6 +214,22 @@ impl PanelNode for SystemHibernateDelayRow {
     }
 }
 
+impl CardedNode for SystemHibernateDelayRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SYSTEM_HIBERNATE_DELAY_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(input.reading.pause_sections(IdleAction::Hibernate, clock))
+    }
+}
+
 pub struct HibernateDelayFailureRow {
     pub state: IndicatorState,
 }
@@ -226,11 +239,7 @@ const FAILED_LOOK: StatusLook = StatusLook {
     severity: Severity::Critical,
 };
 
-impl HibernateDelayFailureRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(HIBERNATE_DELAY_FAILURE_NAME)
-    }
-}
+impl HibernateDelayFailureRow {}
 
 impl PanelNode for HibernateDelayFailureRow {
     type Message = NodeStateMessage;
@@ -282,5 +291,21 @@ impl PanelNode for HibernateDelayFailureRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for HibernateDelayFailureRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(HIBERNATE_DELAY_FAILURE_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(input.reading.pause_sections(IdleAction::Hibernate, clock))
     }
 }

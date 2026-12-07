@@ -455,7 +455,6 @@ impl MemoryBoardGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.memory_usage.name();
         let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
         match row {
             name if *name == self.memory_usage.name() => Some(self.memory_usage.hover_card(
                 config,
@@ -481,10 +480,7 @@ impl MemoryBoardGroup {
                 .memory_slots
                 .values()
                 .find(|slot| slot.name == *name)
-                .map(|slot| {
-                    slot.gestures(config, self.row_input(NodePlace::PanelItem))
-                        .hover_card(slot.sections(readings))
-                })
+                .map(|slot| slot.hover_card(config, clock, self.row_input(NodePlace::PanelItem)))
                 .or_else(|| {
                     self.module_temperatures
                         .values()

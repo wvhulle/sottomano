@@ -36,8 +36,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PinState, RestoredStates,
+        CardedNode, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, RestoredStates,
     },
     snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
@@ -392,11 +392,7 @@ impl DockerEnginesGroup {
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
-            Some(container) => Some(
-                container
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(container.record.sections(clock)),
-            ),
+            Some(container) => Some(container.hover_card(config, clock, NodePlace::PanelItem)),
             None => None,
         }
     }

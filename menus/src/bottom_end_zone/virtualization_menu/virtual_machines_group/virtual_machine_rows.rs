@@ -11,6 +11,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -40,8 +41,8 @@ use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         node_tree::{
-            GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
     },
     panel_menus::menu_update::ShellRequest,
@@ -77,11 +78,6 @@ fn machine_glyph() -> IconGlyph {
 }
 
 impl VirtualMachineRow {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.record.name()))
-    }
-
     #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, VirtualMachineMessage> {
         status_glyph(
@@ -204,6 +200,22 @@ impl PanelNode for VirtualMachineRow {
             }
             VirtualMachineMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for VirtualMachineRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.record.name()))
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.record.sections(clock))
     }
 }
 

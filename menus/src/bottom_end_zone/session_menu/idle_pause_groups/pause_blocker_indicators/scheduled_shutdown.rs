@@ -6,6 +6,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     notification_toasts::ongoing_toast::moment_text,
     shell_theme::{
@@ -15,14 +16,16 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
-use sottomano_system_readings::login_session_presence::kernel_sleep_obstacles::{
-    ScheduledShutdown, ShutdownMoment, ShutdownSchedule,
+use sottomano_system_readings::login_session_presence::{
+    idle_session_actions::IdleAction,
+    kernel_sleep_obstacles::{ScheduledShutdown, ShutdownMoment, ShutdownSchedule},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::super::IdleReadings;
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    PlacedReading,
 };
 
 pub(in super::super) const SCHEDULED_SHUTDOWN_NAME: &str = "Shutdown scheduled";
@@ -47,10 +50,6 @@ pub struct ScheduledShutdownRow {
 }
 
 impl ScheduledShutdownRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SCHEDULED_SHUTDOWN_NAME)
-    }
-
     fn shown_title(shutdown: &ScheduledShutdown) -> &'static str {
         match shutdown.kind.as_str() {
             "poweroff" | "dry-poweroff" => "Power off scheduled",
@@ -126,5 +125,21 @@ impl PanelNode for ScheduledShutdownRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for ScheduledShutdownRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SCHEDULED_SHUTDOWN_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(input.reading.pause_sections(IdleAction::PowerOff, clock))
     }
 }
