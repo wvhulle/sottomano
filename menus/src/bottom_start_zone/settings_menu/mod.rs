@@ -177,7 +177,7 @@ impl SettingsMenu {
             IndicatorGroupFamily::ScreenEdge => self.screen_edge_group.card(config, clock, row),
             IndicatorGroupFamily::LauncherSettings => {
                 self.launcher_settings_group
-                    .card(row, config, input.app_launcher_menu)
+                    .card(row, config, input.app_launcher_menu, clock)
             }
             _ => None,
         }

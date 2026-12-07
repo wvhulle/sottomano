@@ -161,7 +161,7 @@ impl TooltipSettingsGroup {
         NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
     }
 
-    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        self.layer.card(row, config)
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
+        self.layer.card(row, config, clock)
     }
 }

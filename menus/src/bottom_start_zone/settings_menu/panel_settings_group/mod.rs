@@ -301,7 +301,7 @@ impl PanelSettingsGroup {
         window_list: &WindowList,
         clock: Clock,
     ) -> Option<HoverCard> {
-        if let Some(card) = self.layer.card(row, config) {
+        if let Some(card) = self.layer.card(row, config, clock) {
             return Some(card);
         }
         match row {
@@ -310,50 +310,44 @@ impl PanelSettingsGroup {
                 clock,
                 NodePlace::PanelItem,
             )),
-            name if *name == self.disconnected_groups.name() => Some(
-                self.disconnected_groups
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: self.group_framing,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
-            name if *name == self.stay_expanded.name() => Some(
-                self.stay_expanded
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: self.group_collapsing,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
-            name if *name == self.window_row_layout.name() => Some(
-                self.window_row_layout
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: window_list.row_layout,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
-            name if *name == self.window_title_length.name() => Some(
-                self.window_title_length
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: window_list.title_length,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == self.disconnected_groups.name() => {
+                Some(self.disconnected_groups.hover_card(
+                    config,
+                    clock,
+                    SwitchRowInput {
+                        setting: self.group_framing,
+                        place: NodePlace::PanelItem,
+                    },
+                ))
+            }
+            name if *name == self.stay_expanded.name() => Some(self.stay_expanded.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: self.group_collapsing,
+                    place: NodePlace::PanelItem,
+                },
+            )),
+            name if *name == self.window_row_layout.name() => {
+                Some(self.window_row_layout.hover_card(
+                    config,
+                    clock,
+                    SwitchRowInput {
+                        setting: window_list.row_layout,
+                        place: NodePlace::PanelItem,
+                    },
+                ))
+            }
+            name if *name == self.window_title_length.name() => {
+                Some(self.window_title_length.hover_card(
+                    config,
+                    clock,
+                    SwitchRowInput {
+                        setting: window_list.title_length,
+                        place: NodePlace::PanelItem,
+                    },
+                ))
+            }
             _ => None,
         }
     }

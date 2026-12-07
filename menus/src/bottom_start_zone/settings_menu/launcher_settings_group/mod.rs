@@ -21,8 +21,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelNode,
-            PlacedReading,
+            CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+            PanelNode, PlacedReading,
         },
         toggle_control::SwitchPresses,
     },
@@ -135,30 +135,25 @@ impl LauncherSettingsGroup {
         row: &NodeName,
         config: &Config,
         app_launcher_menu: &AppLauncherMenu,
+        clock: Clock,
     ) -> Option<HoverCard> {
         match row {
-            name if *name == self.hide_open_apps.name() => Some(
-                self.hide_open_apps
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: app_launcher_menu.open_app_listing,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
-            name if *name == self.sort_by_usage.name() => Some(
-                self.sort_by_usage
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: app_launcher_menu.category_app_order,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == self.hide_open_apps.name() => Some(self.hide_open_apps.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: app_launcher_menu.open_app_listing,
+                    place: NodePlace::PanelItem,
+                },
+            )),
+            name if *name == self.sort_by_usage.name() => Some(self.sort_by_usage.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: app_launcher_menu.category_app_order,
+                    place: NodePlace::PanelItem,
+                },
+            )),
             _ => None,
         }
     }

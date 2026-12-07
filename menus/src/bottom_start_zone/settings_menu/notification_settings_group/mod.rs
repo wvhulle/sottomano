@@ -25,8 +25,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace, NodeStateMessage,
-            PanelNode,
+            CardedNode, GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace,
+            NodeStateMessage, PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -140,21 +140,18 @@ impl NotificationSettingsGroup {
         row: &NodeName,
         config: &Config,
         toast_arrangement: ToastArrangement,
-        _clock: Clock,
+        clock: Clock,
     ) -> Option<HoverCard> {
-        match self.layer.card(row, config) {
+        match self.layer.card(row, config, clock) {
             Some(card) => Some(card),
-            None if *row == self.toast_layout.name() => Some(
-                self.toast_layout
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: toast_arrangement,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
+            None if *row == self.toast_layout.name() => Some(self.toast_layout.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: toast_arrangement,
+                    place: NodePlace::PanelItem,
+                },
+            )),
             None => None,
         }
     }

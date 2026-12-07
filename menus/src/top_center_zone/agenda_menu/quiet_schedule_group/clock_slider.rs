@@ -9,6 +9,7 @@ use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::weather_icons::WeatherIcon,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
@@ -21,8 +22,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
         slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     },
@@ -82,10 +83,6 @@ impl From<NodeStateMessage> for ScheduleSliderMessage {
 }
 
 impl ScheduleSlider {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.slider.name.clone())
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, ScheduleSliderMessage> {
         status_glyph(
             self.slider.effective_icon(),
@@ -171,5 +168,21 @@ impl PanelNode for ScheduleSlider {
             }
             ScheduleSliderMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for ScheduleSlider {
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.slider.name.clone())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.slider.readout_hover_card())
     }
 }

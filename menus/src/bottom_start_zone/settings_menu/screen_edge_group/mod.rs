@@ -259,17 +259,14 @@ impl ScreenEdgeGroup {
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.edge_shadow.name() => Some(
-                self.edge_shadow
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: self.visibility,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == self.edge_shadow.name() => Some(self.edge_shadow.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: self.visibility,
+                    place: NodePlace::PanelItem,
+                },
+            )),
             name if *name == self.edge_shadow_opacity.name() => Some(
                 self.edge_shadow_opacity
                     .hover_card(config, clock, NodePlace::PanelItem),

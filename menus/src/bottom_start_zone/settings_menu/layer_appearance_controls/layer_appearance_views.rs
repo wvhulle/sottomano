@@ -153,7 +153,7 @@ impl LayerAppearanceControls {
     }
 
     #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> Option<HoverCard> {
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
         if let Some(slider_card) = [
             &self.opacity,
             &self.corner_radius,
@@ -163,47 +163,35 @@ impl LayerAppearanceControls {
         ]
         .into_iter()
         .find(|slider_row| slider_row.name() == *row)
-        .map(|slider_row| {
-            slider_row
-                .gestures(config, NodePlace::PanelItem)
-                .hover_card(slider_row.slider.readout_hover_card())
-        }) {
+        .map(|slider_row| slider_row.hover_card(config, clock, NodePlace::PanelItem))
+        {
             return Some(slider_card);
         }
         match row {
-            name if *name == self.blur.name() => Some(
-                self.blur
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: self.backdrop_blur,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
-            name if *name == self.shadow.name() => Some(
-                self.shadow
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: self.shadow_casting,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
-            name if *name == self.outline.name() => Some(
-                self.outline
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: self.outline_tracing,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == self.blur.name() => Some(self.blur.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: self.backdrop_blur,
+                    place: NodePlace::PanelItem,
+                },
+            )),
+            name if *name == self.shadow.name() => Some(self.shadow.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: self.shadow_casting,
+                    place: NodePlace::PanelItem,
+                },
+            )),
+            name if *name == self.outline.name() => Some(self.outline.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: self.outline_tracing,
+                    place: NodePlace::PanelItem,
+                },
+            )),
             _ => None,
         }
     }

@@ -27,8 +27,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace, NodeStateMessage,
-            PanelNode, PlacedReading,
+            CardedNode, GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace,
+            NodeStateMessage, PanelNode, PlacedReading,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -169,32 +169,28 @@ impl SidebarSettingsGroup {
         row: &NodeName,
         config: &Config,
         workspace_switcher: &WorkspaceSwitcher,
-        _clock: Clock,
+        clock: Clock,
     ) -> Option<HoverCard> {
-        match self.layer.card(row, config) {
+        match self.layer.card(row, config, clock) {
             Some(card) => Some(card),
-            None if *row == self.workspaces_sidebar.name() => Some(
-                self.workspaces_sidebar
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: workspace_switcher.placement,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
-            None if *row == self.auto_collapse.name() => Some(
-                self.auto_collapse
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: workspace_switcher.empty_workspace_folding.mode,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            ),
+            None if *row == self.workspaces_sidebar.name() => {
+                Some(self.workspaces_sidebar.hover_card(
+                    config,
+                    clock,
+                    SwitchRowInput {
+                        setting: workspace_switcher.placement,
+                        place: NodePlace::PanelItem,
+                    },
+                ))
+            }
+            None if *row == self.auto_collapse.name() => Some(self.auto_collapse.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: workspace_switcher.empty_workspace_folding.mode,
+                    place: NodePlace::PanelItem,
+                },
+            )),
             None => None,
         }
     }
