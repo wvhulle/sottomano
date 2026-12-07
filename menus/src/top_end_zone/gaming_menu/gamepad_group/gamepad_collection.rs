@@ -32,7 +32,7 @@ use super::{
 use crate::{
     group_indicators::node_tree::{
         BusLink, CardedNode, CascadeGroup, Liveness, NodeAction, NodePlace, NodeStateMessage,
-        PanelNode, RestoredStates,
+        PanelNode, PlacedReading, RestoredStates,
     },
     panel_menus::menu_update::ShellRequest,
 };
@@ -45,13 +45,18 @@ impl GamepadGroup {
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, GamepadMessage>> {
         let discovery = match &self.readings.controller_discovery {
-            ControllerDiscovery::Failed(_) => vec![
+            ControllerDiscovery::Failed(failure) => vec![
                 CascadeGroup {
                     identity: self.discovery.state.identity.clone(),
-                    header: self
-                        .discovery
-                        .view(config, clock, NodePlace::MenuHeader(layout)),
-                    rows: self.discovery.rows_view(config, clock, layout),
+                    header: self.discovery.view(
+                        config,
+                        clock,
+                        PlacedReading {
+                            reading: failure,
+                            place: NodePlace::MenuHeader(layout),
+                        },
+                    ),
+                    rows: self.discovery.rows_view(config, clock, failure, layout),
                 }
                 .map(GamepadMessage::Discovery),
             ],
@@ -147,12 +152,14 @@ impl GamepadGroup {
         if let ControllerDiscovery::Failed(failure) = &self.readings.controller_discovery
             && key.group == self.discovery.state.identity
         {
-            return Some(
-                self.discovery
-                    .failure_row
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.discovery.failure_row.sections(failure)),
-            );
+            return Some(self.discovery.failure_row.hover_card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: failure,
+                    place: NodePlace::PanelItem,
+                },
+            ));
         }
         self.readings
             .controllers_in_player_order()
@@ -188,9 +195,16 @@ impl PanelNode for GamepadGroup {
         place: NodePlace,
     ) -> Element<'node, GamepadMessage> {
         let discovery = match &self.readings.controller_discovery {
-            ControllerDiscovery::Failed(_) => vec![
+            ControllerDiscovery::Failed(failure) => vec![
                 self.discovery
-                    .view(config, clock, place)
+                    .view(
+                        config,
+                        clock,
+                        PlacedReading {
+                            reading: failure,
+                            place,
+                        },
+                    )
                     .map(GamepadMessage::Discovery),
             ],
             ControllerDiscovery::Watching => Vec::new(),

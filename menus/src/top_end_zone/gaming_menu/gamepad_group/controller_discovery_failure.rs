@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget},
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::status_glyph,
@@ -26,8 +26,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     indicator_drawing::failure_marker,
     node_tree::{
-        GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PinState,
+        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, PlacedReading,
     },
 };
 
@@ -51,10 +51,6 @@ pub struct DiscoveryFailureRow {
 }
 
 impl DiscoveryFailureRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CONTROLLER_DISCOVERY_NAME)
-    }
-
     pub fn sections(&self, failure: &ChangeWatchFailure) -> Vec<Section> {
         vec![
             Section::new("Error", SectionWidget::paragraph(failure.to_string())),
@@ -70,13 +66,13 @@ impl DiscoveryFailureRow {
 
 impl PanelNode for DiscoveryFailureRow {
     type Message = NodeStateMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = PlacedReading<'input, ChangeWatchFailure>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        input: Self::Input<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
@@ -86,7 +82,7 @@ impl PanelNode for DiscoveryFailureRow {
             )
         }
 
-        match place {
+        match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
@@ -108,6 +104,22 @@ impl PanelNode for DiscoveryFailureRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for DiscoveryFailureRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CONTROLLER_DISCOVERY_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(input.reading))
     }
 }
 
@@ -157,12 +169,20 @@ impl DiscoveryGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
+        failure: &'node ChangeWatchFailure,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, DiscoveryMessage>> {
         vec![
             self.failure_row.state.menu_item(
                 self.failure_row
-                    .view(config, clock, NodePlace::MenuRow(layout))
+                    .view(
+                        config,
+                        clock,
+                        PlacedReading {
+                            reading: failure,
+                            place: NodePlace::MenuRow(layout),
+                        },
+                    )
                     .map(DiscoveryMessage::FailureRow),
             ),
         ]
@@ -171,14 +191,15 @@ impl DiscoveryGroup {
 
 impl PanelNode for DiscoveryGroup {
     type Message = DiscoveryMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = PlacedReading<'input, ChangeWatchFailure>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        input: PlacedReading<'node, ChangeWatchFailure>,
     ) -> Element<'node, DiscoveryMessage> {
+        let place = input.place;
         fn icon_view<'node>(config: &Config) -> Element<'node, DiscoveryMessage> {
             IconGlyph::from(Phosphor::Joystick(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
@@ -201,7 +222,7 @@ impl PanelNode for DiscoveryGroup {
                 let failure_row = (self.failure_row.state.effective_pin() == PinState::Pinned)
                     .then(|| {
                         self.failure_row
-                            .view(config, clock, place)
+                            .view(config, clock, input)
                             .map(DiscoveryMessage::FailureRow)
                     });
                 Row::with_children(headline.into_iter().chain(failure_row))
