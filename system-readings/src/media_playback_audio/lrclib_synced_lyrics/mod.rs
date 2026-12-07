@@ -7,7 +7,7 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus,
+        dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::{self, HttpJsonClient},
     },
 };
@@ -250,17 +250,17 @@ async fn search_track_lyrics(
 
 impl SnapshotSource for TrackLyrics {
     type Error = http_json_client::Error;
-    type StreamInputs = OnBus<LyricsQuery>;
+    type StreamInputs = OnBus<SystemBus, LyricsQuery>;
 
     const NAME: &'static str = "Lyrics";
 
     fn delivery_stream(
         OnBus {
-            buses,
+            bus: system_bus,
             inputs: query,
         }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        internet_connectivity_gate::while_online(buses, move || {
+        internet_connectivity_gate::while_online(system_bus, move || {
             let query = query.clone();
             SnapshotDelivery::single_read_deliveries(
                 async move { fetch_track_lyrics(&query).await },

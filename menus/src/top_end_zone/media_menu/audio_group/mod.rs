@@ -168,6 +168,7 @@ impl AudioGroup {
         self.command_link.toggle_mute(Target::AppStreams(pid))
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Audio.title())
     }
@@ -200,6 +201,7 @@ impl AudioGroup {
         })
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -243,6 +245,7 @@ impl AudioGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         match row {
             name if *name == self.audio_connection.name() => NodeCard::described(

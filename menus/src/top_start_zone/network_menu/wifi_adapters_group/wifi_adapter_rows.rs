@@ -98,6 +98,7 @@ impl WifiAdapterGroup {
         )
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);

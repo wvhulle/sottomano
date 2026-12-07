@@ -187,6 +187,6 @@ impl PanelNode for CopilotCliSpend {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

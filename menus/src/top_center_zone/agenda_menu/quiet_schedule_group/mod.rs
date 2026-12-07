@@ -1,3 +1,4 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 mod clock_slider;
 mod follow_schedule;
 mod quiet_phase_timing;
@@ -154,7 +155,7 @@ impl QuietScheduleGroup {
     }
 
     pub fn resume_subscription(buses: &DesktopBuses) -> Subscription<QuietScheduleMessage> {
-        Subscription::run_with(buses.clone(), logind_manager::resumes)
+        Subscription::run_with(SystemBus::from(buses), logind_manager::resumes)
             .map(|()| QuietScheduleMessage::EdgeDue)
     }
 
@@ -214,9 +215,11 @@ impl QuietScheduleGroup {
                 .screen_off
                 .update(message, config, clock)
                 .map(QuietScheduleMessage::ScreenOff),
-            QuietScheduleMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            QuietScheduleMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             QuietScheduleMessage::State(message) => {
                 let changed = self.state.update(message);
@@ -226,11 +229,12 @@ impl QuietScheduleGroup {
                     self.screen_off.slider.close();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title())
     }

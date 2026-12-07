@@ -156,7 +156,7 @@ impl PanelNode for TimeOfDay {
                 self.time.receive(delivery, clock);
                 NodeAction::None
             }
-            TimeOfDayMessage::State(message) => self.state.update(message).into(),
+            TimeOfDayMessage::State(message) => self.state.update(message),
         }
     }
 

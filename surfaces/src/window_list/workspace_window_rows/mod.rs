@@ -1,3 +1,4 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 mod slot_extras;
 mod window_process_hover;
 mod window_slot;
@@ -121,8 +122,11 @@ impl WindowList {
     }
 
     pub fn launcher_entry_subscription(buses: &DesktopBuses) -> Subscription<WindowListMessage> {
-        Subscription::run_with(buses.clone(), unity_launcher_badges::entry_updates)
-            .map(WindowListMessage::LauncherEntriesChanged)
+        Subscription::run_with(
+            SessionBus::from(buses),
+            unity_launcher_badges::entry_updates,
+        )
+        .map(WindowListMessage::LauncherEntriesChanged)
     }
 
     pub fn update(&mut self, msg: WindowListMessage, clock: Clock) -> Action {

@@ -197,6 +197,7 @@ impl PanelSettingsGroup {
         ])
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::PanelSettings.title())
     }
@@ -297,6 +298,7 @@ impl PanelSettingsGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, window_list: &WindowList) -> NodeCard {
         if let Some(card) = self.layer.card(row, config) {
             return card;

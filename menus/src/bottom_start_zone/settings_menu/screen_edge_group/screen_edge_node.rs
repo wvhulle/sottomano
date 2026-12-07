@@ -139,9 +139,11 @@ impl PanelNode for ScreenEdgeGroup {
                 self.adopt_stored(stored);
                 self.persisted_stored()
             }
-            ScreenEdgeMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            ScreenEdgeMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             ScreenEdgeMessage::State(message) => {
                 let changed = self.state.update(message);
@@ -150,7 +152,7 @@ impl PanelNode for ScreenEdgeGroup {
                     self.edge_shadow_reach.slider.close();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

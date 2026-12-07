@@ -1,4 +1,7 @@
-use crate::delivery_cadence_drivers::ChangeWatchFailure;
+use crate::{
+    delivery_cadence_drivers::ChangeWatchFailure,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 mod ccusage_monthly_usage;
 mod free_quota;
 mod metered_quota;
@@ -113,12 +116,12 @@ impl UserInfo {
 }
 
 fn plan_polls<S, F>(
-    account: OnBus<PathBuf>,
+    account: OnBus<SystemBus, PathBuf>,
     wanted_plan: CopilotPlan,
-    poll: impl Fn(HttpJsonClient, OnBus<PathBuf>) -> F + Send + Sync + Clone + 'static,
+    poll: impl Fn(HttpJsonClient, OnBus<SystemBus, PathBuf>) -> F + Send + Sync + Clone + 'static,
 ) -> impl Stream<Item = SnapshotDelivery<S>> + Send
 where
-    S: SnapshotSource<StreamInputs = OnBus<PathBuf>, Error = Error> + PartialEq,
+    S: SnapshotSource<StreamInputs = OnBus<SystemBus, PathBuf>, Error = Error> + PartialEq,
     F: Future<Output = Result<S, Error>> + Send + 'static,
 {
     let http_client = HttpJsonClient::default();
@@ -127,7 +130,7 @@ where
             let account = account.clone();
             let poll = poll.clone();
             let http_client = http_client.clone();
-            internet_connectivity_gate::while_online(account.buses.clone(), move || {
+            internet_connectivity_gate::while_online(account.bus.clone(), move || {
                 let checked = account.inputs.clone();
                 let polled = account.clone();
                 let poll = poll.clone();

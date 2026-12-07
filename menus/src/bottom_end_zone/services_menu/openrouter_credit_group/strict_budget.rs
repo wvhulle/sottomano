@@ -22,15 +22,15 @@ use sottomano_system_readings::{
         openrouter_credits::{CreditStanding, KeyLimit, LimitReset, OpenRouterStrictBudget},
         spend_money::Money,
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -93,6 +93,7 @@ pub struct StrictBudget {
     pub budget: SubscribedSnapshot<OpenRouterStrictBudget>,
     pub management_key: StoredSecret,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -202,7 +203,10 @@ impl PanelNode for StrictBudget {
                 let alert = NodeAlert::from(budget_severity(budget));
                 self.state.raised(alert, &self.name(), config, clock)
             }
-            StrictBudgetMessage::State(message) => self.state.update(message).into(),
+            StrictBudgetMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -213,9 +217,10 @@ impl PanelNode for StrictBudget {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_own_bus::<OpenRouterStrictBudget, PathBuf>(
+                NodeFeed::keyed_on_bus::<OpenRouterStrictBudget, _, PathBuf>(
+                    &self.system_bus,
                     management_key.clone(),
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_management_key, delivery| StrictBudgetMessage::Budget(delivery),
                 )
                 .subscription()

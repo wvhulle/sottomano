@@ -193,6 +193,7 @@ impl GpuGroup {
             .filter(|card| card.device.runtime_power == GpuRuntimePower::Awake)
     }
 
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -212,6 +213,7 @@ impl GpuGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         identity: &IndicatorGroupIdentity,

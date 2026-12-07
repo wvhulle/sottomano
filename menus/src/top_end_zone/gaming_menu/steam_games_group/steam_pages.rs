@@ -153,7 +153,7 @@ impl PanelNode for SteamPageLinkRow {
         _clock: Clock,
     ) -> NodeAction<PageLinkMessage> {
         match message {
-            PageLinkMessage::State(message) => self.state.update(message).into(),
+            PageLinkMessage::State(message) => self.state.update(message),
             PageLinkMessage::Open => NodeAction::None,
         }
     }

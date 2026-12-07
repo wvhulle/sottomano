@@ -296,7 +296,7 @@ impl PanelNode for DictationPhaseSwitch {
                 send_dictation_command(DictationCommand::Toggle),
             )
             .into(),
-            DictationPhaseMessage::State(message) => self.state.update(message).into(),
+            DictationPhaseMessage::State(message) => self.state.update(message),
         }
     }
 }

@@ -201,7 +201,7 @@ impl PanelNode for GpuMemoryUse {
                 self.processes.receive(delivery, clock);
                 NodeAction::None
             }
-            GpuMemoryUseMessage::State(message) => self.state.update(message).into(),
+            GpuMemoryUseMessage::State(message) => self.state.update(message),
         }
     }
 }

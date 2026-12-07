@@ -338,14 +338,20 @@ impl PanelNode for PlayerGroup {
                 .quit
                 .update(message, config, clock)
                 .map(PlayerMessage::Quit),
-            PlayerMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            PlayerMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             PlayerMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -364,12 +370,10 @@ impl PanelNode for PlayerGroup {
                     && lookup_enabled
                     && media.status == Status::Playing =>
             {
-                NodeFeed::keyed_own_bus::<TrackLyrics, LyricsQuery>(
+                NodeFeed::keyed_on_bus::<TrackLyrics, _, LyricsQuery>(
+                    &self.system_bus,
                     query.clone(),
-                    |buses, query| OnBus {
-                        buses,
-                        inputs: query,
-                    },
+                    |bus, query| OnBus { bus, inputs: query },
                     PlayerMessage::Lyrics,
                 )
                 .subscription()

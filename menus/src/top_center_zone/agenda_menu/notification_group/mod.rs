@@ -83,6 +83,7 @@ impl Default for NotificationGroup {
 }
 
 impl NotificationGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Notification.title())
     }
@@ -117,6 +118,7 @@ impl NotificationGroup {
         ]
     }
 
+    #[must_use]
     pub fn card(
         &self,
         row: &NodeName,
@@ -271,14 +273,16 @@ impl PanelNode for NotificationGroup {
                 .alert_sound
                 .update(message, config, clock)
                 .map(NotificationGroupMessage::AlertSound),
-            NotificationGroupMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            NotificationGroupMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             NotificationGroupMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

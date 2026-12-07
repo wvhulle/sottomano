@@ -6,7 +6,7 @@ use crate::{
     delivery_cadence_drivers::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
-        dbus_desktop_buses::{BusReadError, DesktopBuses},
+        dbus_desktop_buses::{BusReadError, SessionBus},
     },
     systemd_units_journal::{
         ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, manager_signal, realtime_usec_timestamp,
@@ -23,20 +23,22 @@ pub struct UserServiceManager {
 
 impl SnapshotSource for UserServiceManager {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Your systemd instance right now";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(buses, manager_state_changes)
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        SnapshotDelivery::live_push_deliveries(session_bus, manager_state_changes)
             .map(SnapshotDelivery::unavailable_when_absent)
     }
 }
 
 async fn manager_state_changes(
-    buses: DesktopBuses,
+    session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<UserServiceManager, BusReadError>> + Send, BusReadError> {
-    let manager = ManagerProxy::builder(&buses.session)
+    let manager = ManagerProxy::builder(&session_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
@@ -47,7 +49,7 @@ async fn manager_state_changes(
         started_at: realtime_usec_timestamp(manager.userspace_timestamp().await?),
     };
     let state_triggers = change_triggers(
-        &buses.session,
+        &session_bus.connection,
         [
             manager_signal("StartupFinished")?,
             manager_signal("JobRemoved")?,

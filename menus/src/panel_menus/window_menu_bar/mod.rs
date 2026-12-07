@@ -1,6 +1,7 @@
 use sottomano_surfaces::shell_theme::{
     engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
 };
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 pub mod inline_top_menus;
 pub mod menu_bar_switch;
 pub mod menu_bar_switch_group;
@@ -211,7 +212,7 @@ impl WindowMenuBar {
         let registrar = Subscription::run(appmenu_registrar_server::registrations)
             .map(WindowMenuBarMessage::RegistrationsChanged);
         let menu_bar_query = MenuBarQuery {
-            buses: buses.clone(),
+            session_bus: SessionBus::from(buses),
             focused_window: self.focused_window.clone(),
             registered_menu_bars: self.registered_menu_bars.clone(),
         };

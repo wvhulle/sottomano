@@ -23,7 +23,7 @@ use sottomano_system_readings::{
     network_connectivity::tailscale_policy_file::{
         ACCESS_CONTROLS_URL, PolicyRule, PolicySshAction, PolicySshRule, TailscalePolicyFile,
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
@@ -31,8 +31,8 @@ use super::{
     TailnetReadings, TailnetRowInput, policy_file_access::PolicyFileAccess, running_presence,
 };
 use crate::group_indicators::node_tree::{
-    IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode, Presence,
+    BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+    PanelItem, PanelNode, Presence,
 };
 
 fn policy_rule_table_row(policy_rule: &PolicyRule) -> TableRecord<3> {
@@ -132,6 +132,7 @@ fn tailscale_policy_file_sections(tailscale_policy_file: &TailscalePolicyFile) -
 pub struct PolicyFile {
     pub access: PolicyFileAccess,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -212,16 +213,20 @@ impl PanelNode for PolicyFile {
                 }
                 NodeAction::None
             }
-            PolicyFileMessage::State(message) => self.state.update(message).into(),
+            PolicyFileMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<PolicyFileMessage> {
         match (self.state.liveness(), &self.access) {
             (Liveness::Open, PolicyFileAccess::ApiToken { token_path, .. }) => {
-                NodeFeed::keyed_own_bus::<TailscalePolicyFile, _>(
+                NodeFeed::keyed_on_bus::<TailscalePolicyFile, _, _>(
+                    &self.system_bus,
                     token_path.clone(),
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_, delivery| PolicyFileMessage::Fetched(delivery),
                 )
                 .subscription()

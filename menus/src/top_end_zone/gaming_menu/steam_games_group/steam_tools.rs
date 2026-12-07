@@ -127,7 +127,7 @@ impl PanelNode for SteamToolRow {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }
 
@@ -168,6 +168,7 @@ impl Default for SteamTools {
 }
 
 impl SteamTools {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SteamTools.title())
     }
@@ -236,6 +237,7 @@ impl SteamTools {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         config: &Config,
@@ -375,15 +377,17 @@ impl PanelNode for SteamTools {
                     .update(message, config, clock)
                     .map(move |message| SteamToolsMessage::Tool(app_name.clone(), message))
             }
-            SteamToolsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            SteamToolsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 self.stored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             SteamToolsMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

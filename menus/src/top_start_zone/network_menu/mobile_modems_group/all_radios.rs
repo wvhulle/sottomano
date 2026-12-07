@@ -156,7 +156,7 @@ impl PanelNode for AllMobileRadios {
                 logged_failure_task("toggle all mobile radios".to_owned(), toggle_mobile_radio())
                     .into()
             }
-            AllMobileRadiosMessage::State(message) => self.state.update(message).into(),
+            AllMobileRadiosMessage::State(message) => self.state.update(message),
         }
     }
 }

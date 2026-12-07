@@ -12,7 +12,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     ai_usage_spend::llama_server_slots::LlamaServerUnit,
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceCommands},
 };
 use sottomano_toml_config::Config;
@@ -20,7 +20,7 @@ use sottomano_toml_config::Config;
 use super::llama_server_instance::{LlamaInstanceMessage, LlamaServerInstance};
 use crate::group_indicators::{
     node_tree::{
-        GroupSetting, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+        BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
         NodeStateMessage, PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -33,6 +33,7 @@ pub struct ScopedLlamaServers {
     pub servers: BTreeMap<String, LlamaServerInstance>,
     pub restored: RestoredStates,
     pub inherited: GroupSetting,
+    pub scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -46,6 +47,7 @@ impl ScopedLlamaServers {
     #[must_use]
     pub fn new(scope: SystemdUnitScope, identity: IndicatorGroupIdentity) -> Self {
         Self {
+            scope_bus: BusLink::Disconnected,
             scope,
             inherited: GroupSetting::default(),
             identity,
@@ -61,6 +63,7 @@ impl ScopedLlamaServers {
         let identity = &self.identity;
         let restored = &self.restored;
         let inherited = &self.inherited;
+        let scope_bus = &self.scope_bus;
         self.servers = self
             .services
             .get()
@@ -79,6 +82,7 @@ impl ScopedLlamaServers {
                             identity,
                             restored,
                             inherited.clone(),
+                            scope_bus.clone(),
                         )
                     });
                 servers.insert(unit_name, instance);
@@ -181,6 +185,8 @@ impl PanelNode for ScopedLlamaServers {
                     .map(move |message| ScopedServersMessage::Instance(unit_name.clone(), message))
             }
             ScopedServersMessage::State(message) => {
+                self.scope_bus.adopt_for_scope(self.scope, &message);
+
                 self.restored.update(&message);
                 if let NodeStateMessage::Inherit(setting) = &message {
                     self.inherited = setting.clone();
@@ -205,9 +211,10 @@ impl PanelNode for ScopedLlamaServers {
     fn subscription(&self, config: &Config) -> Subscription<ScopedServersMessage> {
         Subscription::batch(
             [
-                NodeFeed::keyed_own_bus::<ServiceCommands, SystemdUnitScope>(
+                NodeFeed::keyed_on_bus::<ServiceCommands, _, SystemdUnitScope>(
+                    &self.scope_bus,
                     self.scope,
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_scope, delivery| ScopedServersMessage::Services(delivery),
                 )
                 .subscription(),

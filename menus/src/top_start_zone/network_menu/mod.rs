@@ -62,6 +62,7 @@ impl NetworkMenu {
         }
     }
 
+    #[must_use]
     pub fn card(
         &self,
         key: &IndicatorKey,

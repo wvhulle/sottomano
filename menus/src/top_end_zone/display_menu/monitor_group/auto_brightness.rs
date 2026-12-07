@@ -19,14 +19,14 @@ use sottomano_system_commands::screen_brightness_color::clight_calibration_write
 use sottomano_system_readings::{
     SnapshotSource,
     screen_brightness_color::clight_auto_brightness::{AutoBrightness, BrightnessCalibration},
-    system_protocol_clients::dbus_desktop_buses::BusReadError,
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
 };
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -62,6 +62,7 @@ impl ToggleableSource for AutoBrightness {
 pub struct AutoBrightnessSwitch {
     pub toggle: ToggleControl<AutoBrightness>,
     pub state: IndicatorState,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -174,7 +175,10 @@ impl PanelNode for AutoBrightnessSwitch {
                 .press()
                 .map(AutoBrightnessMessage::Toggle)
                 .into(),
-            AutoBrightnessMessage::State(message) => self.state.update(message).into(),
+            AutoBrightnessMessage::State(message) => {
+                self.session_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -182,8 +186,9 @@ impl PanelNode for AutoBrightnessSwitch {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::own_bus::<AutoBrightness>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<AutoBrightness, _>(
+                    &self.session_bus,
+                    |bus, ()| bus,
                     |delivery| AutoBrightnessMessage::Toggle(ToggleMessage::Sample(delivery)),
                 )
                 .subscription()

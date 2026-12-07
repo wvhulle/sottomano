@@ -54,6 +54,7 @@ impl From<NodeStateMessage> for EngineContainerMessage {
 }
 
 impl EngineContainerRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.record.name()))
     }
@@ -62,6 +63,7 @@ impl EngineContainerRow {
         Phosphor::Package(Weight::Regular).into()
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, EngineContainerMessage> {
         status_glyph(
             Self::glyph(),
@@ -70,6 +72,7 @@ impl EngineContainerRow {
         )
     }
 
+    #[must_use]
     pub fn value_view<'node>(
         &self,
         config: &Config,
@@ -172,7 +175,7 @@ impl PanelNode for EngineContainerRow {
                 tracing::warn!(error = %refusal, "container power change refused");
                 NodeAction::None
             }
-            EngineContainerMessage::State(message) => self.state.update(message).into(),
+            EngineContainerMessage::State(message) => self.state.update(message),
         }
     }
 }

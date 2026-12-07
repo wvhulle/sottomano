@@ -42,6 +42,7 @@ impl SessionMenu {
         IdlePauseGroups::load().map(SessionMenuMessage::IdlePause)
     }
 
+    #[must_use]
     pub fn card(
         &self,
         key: &IndicatorKey,

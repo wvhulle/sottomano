@@ -250,7 +250,7 @@ impl PanelNode for OomKillLog {
                 self.state.raised(alert, &self.name(), config, clock)
             }
             OomKillLogMessage::OpenLog(terminal) => terminal.open().into(),
-            OomKillLogMessage::State(message) => self.state.update(message).into(),
+            OomKillLogMessage::State(message) => self.state.update(message),
         }
     }
 

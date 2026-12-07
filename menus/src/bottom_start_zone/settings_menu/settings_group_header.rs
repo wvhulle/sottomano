@@ -16,6 +16,7 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::node_tree::{GroupState, NodeStateMessage, PanelItem, PinState};
 
+#[must_use]
 pub fn settings_group_header<'node, Message: Clone + 'node>(
     config: &'node Config,
     layout: MenuRowLayout,

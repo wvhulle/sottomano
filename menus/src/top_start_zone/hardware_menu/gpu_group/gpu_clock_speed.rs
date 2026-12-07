@@ -212,7 +212,7 @@ impl PanelNode for GpuCoreClock {
                 self.clocks.receive(delivery, clock);
                 NodeAction::None
             }
-            GpuCoreClockMessage::State(message) => self.state.update(message).into(),
+            GpuCoreClockMessage::State(message) => self.state.update(message),
         }
     }
 }

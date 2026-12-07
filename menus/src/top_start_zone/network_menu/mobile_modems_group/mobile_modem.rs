@@ -234,6 +234,7 @@ impl MobileModemGroup {
         )
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -393,14 +394,16 @@ impl PanelNode for MobileModemGroup {
                 .all_radios
                 .update(message, config, clock)
                 .map(MobileModemMessage::AllRadios),
-            MobileModemMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            MobileModemMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             MobileModemMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

@@ -20,6 +20,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
     systemd_units_journal::{SystemdTimestamp, user_service_manager::UserServiceManager},
 };
 use sottomano_toml_config::Config;
@@ -27,8 +28,8 @@ use sottomano_toml_config::Config;
 use super::{LoginRowInput, LoginSessionReadings};
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -81,6 +82,7 @@ fn user_service_manager_sections(user_service_manager: &UserServiceManager) -> V
 pub struct ServiceManagerRow {
     pub service_manager: SubscribedSnapshot<UserServiceManager>,
     pub state: IndicatorState,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -162,14 +164,18 @@ impl PanelNode for ServiceManagerRow {
                 self.service_manager.receive(delivery, clock);
                 NodeAction::None
             }
-            ServiceManagerMessage::State(message) => self.state.update(message).into(),
+            ServiceManagerMessage::State(message) => {
+                self.session_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<ServiceManagerMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::own_bus::<UserServiceManager>(
-                |buses, ()| buses,
+            Liveness::Open => NodeFeed::on_bus::<UserServiceManager, _>(
+                &self.session_bus,
+                |bus, ()| bus,
                 ServiceManagerMessage::ServiceManager,
             )
             .subscription(),

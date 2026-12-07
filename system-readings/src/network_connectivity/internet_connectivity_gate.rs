@@ -12,7 +12,7 @@ use crate::{
         self, ActiveConnectionUplink, ConnectedScope, Connectivity, ManagerState, UplinkIdentity,
     },
     system_protocol_clients::{
-        dbus_desktop_buses::DesktopBuses, protocol_peer_reconnects::subscribed,
+        dbus_desktop_buses::SystemBus, protocol_peer_reconnects::subscribed,
     },
 };
 
@@ -149,14 +149,14 @@ async fn read_internet_access(system: Connection) -> zbus::Result<Result<(), Int
 }
 
 pub fn while_online<S, R>(
-    buses: DesktopBuses,
+    system_bus: SystemBus,
     start: impl FnMut() -> R + Send,
 ) -> impl Stream<Item = SnapshotDelivery<S>> + Send
 where
     S: SnapshotSource,
     R: Stream<Item = SnapshotDelivery<S>> + Send,
 {
-    held_while_reachable(internet_access_states(buses), start)
+    held_while_reachable(internet_access_states(system_bus), start)
 }
 
 fn held_while_reachable<S, R>(
@@ -179,9 +179,9 @@ where
 }
 
 fn internet_access_states(
-    buses: DesktopBuses,
+    system_bus: SystemBus,
 ) -> impl Stream<Item = Result<(), InternetUnreachable>> + Send {
-    subscribed(buses, watched_internet_access).map(|access| {
+    subscribed(system_bus, watched_internet_access).map(|access| {
         access.unwrap_or_else(|failure| {
             tracing::warn!("network connectivity watch, assuming online: {failure}");
             Ok(())
@@ -190,13 +190,13 @@ fn internet_access_states(
 }
 
 async fn watched_internet_access(
-    buses: DesktopBuses,
+    system_bus: SystemBus,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<Result<(), InternetUnreachable>>> + Send> {
     let signals = network_manager_proxies::changes(
-        &buses.system,
+        &system_bus.connection,
         network_manager_proxies::INTERNET_ACCESS_PROPERTIES,
     )
     .await?;
-    let triggers = stream::select(signals, resumes(&buses).map(Ok));
-    Ok(triggers.triggered_rereads(move || read_internet_access(buses.system.clone())))
+    let triggers = stream::select(signals, resumes(&system_bus).map(Ok));
+    Ok(triggers.triggered_rereads(move || read_internet_access(system_bus.connection.clone())))
 }

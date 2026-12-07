@@ -224,6 +224,7 @@ pub(crate) fn label_text<'view, Message: 'view>(
     )
 }
 
+#[must_use]
 pub fn failure_marker<'view, Message: 'view>(
     config: &Config,
     look: StatusLook,

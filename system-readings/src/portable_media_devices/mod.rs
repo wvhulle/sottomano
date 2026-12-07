@@ -10,7 +10,7 @@ pub use self::mtp_device_failures::MtpDeviceFailure;
 use crate::{
     SnapshotDelivery, SnapshotSource,
     backing_service_availability::Availability,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses, name_owned},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
 };
 
 const KIO_DAEMON_SERVICE: &str = "org.kde.kiod6";
@@ -97,12 +97,14 @@ impl From<zbus::Error> for PortableDeviceReadError {
 
 impl SnapshotSource for PortableMediaDevices {
     type Error = PortableDeviceReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Portable devices";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let session = buses.session;
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let session = session_bus.connection;
         name_owned(session.clone(), KIO_DAEMON_SERVICE)
             .distinct_until_changed()
             .switch_map(move |availability| {

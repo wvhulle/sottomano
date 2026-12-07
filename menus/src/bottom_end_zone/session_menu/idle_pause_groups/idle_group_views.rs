@@ -187,6 +187,7 @@ impl IdlePauseGroups {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> NodeCard {
         let readings = &self.readings;
         let row_input = self.row_input(NodePlace::PanelItem);

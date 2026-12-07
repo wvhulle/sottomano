@@ -14,7 +14,7 @@ use crate::{
         self, ActivationState, ActiveWireguard, WireguardProfile,
     },
     system_protocol_clients::{
-        dbus_desktop_buses::{DesktopBuses, SERVICE_ABSENT_ERRORS},
+        dbus_desktop_buses::{SERVICE_ABSENT_ERRORS, SystemBus},
         protocol_peer_reconnects::subscribed,
     },
 };
@@ -94,13 +94,13 @@ const WATCHED_WIREGUARD_PROPERTIES: &[&str] = &[
 
 impl SnapshotSource for Wireguard {
     type Error = zbus::Error;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "WireGuard tunnel list";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let signal_connection = buses.system.clone();
-        let read_connection = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let signal_connection = system_bus.connection.clone();
+        let read_connection = system_bus.connection;
         PeriodicPolling::every(STATISTICS_RECHECK).triggered_deliveries(
             subscribed(signal_connection, |signal_connection| async move {
                 network_manager_proxies::changes(&signal_connection, WATCHED_WIREGUARD_PROPERTIES)

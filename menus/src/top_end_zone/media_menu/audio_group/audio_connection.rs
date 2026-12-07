@@ -37,10 +37,12 @@ pub struct AudioConnection {
 }
 
 impl AudioConnection {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(AudioState::NAME)
     }
 
+    #[must_use]
     pub fn presence(&self, audio: &SubscribedSnapshot<AudioState>) -> Presence {
         match NodeValue::from(audio) {
             NodeValue::Missing(cause) => cause.presence,
@@ -48,6 +50,7 @@ impl AudioConnection {
         }
     }
 
+    #[must_use]
     pub fn sections(&self, audio: &SubscribedSnapshot<AudioState>) -> Vec<Section> {
         audio.sections_described_by(|_| Vec::new())
     }
@@ -109,6 +112,6 @@ impl PanelNode for AudioConnection {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

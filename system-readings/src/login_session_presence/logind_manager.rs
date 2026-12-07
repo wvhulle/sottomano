@@ -10,7 +10,7 @@ use zbus::{
 };
 
 use crate::system_protocol_clients::{
-    dbus_desktop_buses::DesktopBuses, protocol_peer_reconnects::subscribed,
+    dbus_desktop_buses::SystemBus, protocol_peer_reconnects::subscribed,
 };
 
 #[derive(Debug, Deserialize, Type)]
@@ -82,8 +82,8 @@ pub enum SleepEdge {
     Resumed,
 }
 
-pub fn sleep_edges(buses: &DesktopBuses) -> impl Stream<Item = SleepEdge> + Send + use<> {
-    subscribed(buses.system.clone(), sleep_signals)
+pub fn sleep_edges(system_bus: &SystemBus) -> impl Stream<Item = SleepEdge> + Send + use<> {
+    subscribed(system_bus.connection.clone(), sleep_signals)
         .filter_map(|edge| {
             ready(
                 edge.inspect_err(|sleep_failure| {
@@ -95,8 +95,8 @@ pub fn sleep_edges(buses: &DesktopBuses) -> impl Stream<Item = SleepEdge> + Send
         .distinct_until_changed()
 }
 
-pub fn resumes(buses: &DesktopBuses) -> impl Stream<Item = ()> + Send + use<> {
-    sleep_edges(buses).filter_map(|edge| ready((edge == SleepEdge::Resumed).then_some(())))
+pub fn resumes(system_bus: &SystemBus) -> impl Stream<Item = ()> + Send + use<> {
+    sleep_edges(system_bus).filter_map(|edge| ready((edge == SleepEdge::Resumed).then_some(())))
 }
 
 async fn sleep_signals(

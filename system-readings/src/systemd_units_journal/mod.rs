@@ -33,7 +33,9 @@ use zbus::{
 
 use crate::{
     host_machine_identity::hostname1_os_identity::at_micros,
-    system_protocol_clients::dbus_desktop_buses::{Bus, OnBus},
+    system_protocol_clients::dbus_desktop_buses::{
+        Bus, DesktopBuses, OnBus, ScopeBus, SessionBus, SystemBus,
+    },
     systemd_units_journal::journal_record_fields::disjunctive_journal_matches,
 };
 
@@ -48,15 +50,9 @@ pub struct ScopedSystemdUnit {
     pub unit_name: String,
 }
 
-impl OnBus<SystemdUnitScope> {
+impl<Inputs> OnBus<ScopeBus, Inputs> {
     pub fn connection(&self) -> zbus::Connection {
-        self.buses.on(self.inputs.bus()).clone()
-    }
-}
-
-impl OnBus<ScopedSystemdUnit> {
-    pub fn connection(&self) -> zbus::Connection {
-        self.buses.on(self.inputs.scope.bus()).clone()
+        self.bus.connection().clone()
     }
 }
 
@@ -72,6 +68,14 @@ impl SystemdUnitScope {
         match self {
             SystemdUnitScope::UserSession => Bus::Session,
             SystemdUnitScope::SystemWide => Bus::System,
+        }
+    }
+
+    #[must_use]
+    pub fn scope_bus(self, buses: &DesktopBuses) -> ScopeBus {
+        match self {
+            SystemdUnitScope::UserSession => ScopeBus::UserSession(SessionBus::from(buses)),
+            SystemdUnitScope::SystemWide => ScopeBus::SystemWide(SystemBus::from(buses)),
         }
     }
 

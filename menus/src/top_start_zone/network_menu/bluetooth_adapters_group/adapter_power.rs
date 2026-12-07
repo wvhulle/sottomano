@@ -196,7 +196,7 @@ impl PanelNode for AdapterPowerControl {
                 toggle_adapter_power(adapter),
             )
             .into(),
-            AdapterPowerMessage::State(message) => self.state.update(message).into(),
+            AdapterPowerMessage::State(message) => self.state.update(message),
         }
     }
 }

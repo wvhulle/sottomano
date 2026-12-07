@@ -41,10 +41,12 @@ impl From<NodeStateMessage> for SliderRowMessage {
 }
 
 impl SettingSliderRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::Named(self.slider.name.clone())
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, SliderRowMessage> {
         status_glyph(
             self.slider.effective_icon(),
@@ -130,7 +132,7 @@ impl PanelNode for SettingSliderRow {
                 | SliderAction::Adjust(_)
                 | SliderAction::Right => NodeAction::None,
             },
-            SliderRowMessage::State(message) => self.state.update(message).into(),
+            SliderRowMessage::State(message) => self.state.update(message),
         }
     }
 }

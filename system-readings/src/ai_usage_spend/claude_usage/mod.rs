@@ -1,4 +1,7 @@
-use crate::delivery_cadence_drivers::ChangeWatchFailure;
+use crate::{
+    delivery_cadence_drivers::ChangeWatchFailure,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 mod ccusage_billing_blocks;
 mod ccusage_model_ranking;
 mod enterprise_spend;
@@ -186,9 +189,9 @@ fn logged_out_kinds(credentials: &StoredSecret) -> Vec<LoginKind> {
 fn login_polls<S, F>(
     polling: PeriodicPolling,
     OnBus {
-        buses,
+        bus: system_bus,
         inputs: credentials,
-    }: OnBus<PathBuf>,
+    }: OnBus<SystemBus, PathBuf>,
     wanted: LoginKind,
     poll: impl Fn(HttpJsonClient, PathBuf) -> F + Send + Clone + 'static,
 ) -> impl Stream<Item = SnapshotDelivery<S>> + Send
@@ -211,7 +214,7 @@ where
                 let credentials = credentials.clone();
                 let poll = poll.clone();
                 let http_client = http_client.clone();
-                internet_connectivity_gate::while_online(buses.clone(), move || {
+                internet_connectivity_gate::while_online(system_bus.clone(), move || {
                     let credentials = credentials.clone();
                     let poll = poll.clone();
                     let http_client = http_client.clone();

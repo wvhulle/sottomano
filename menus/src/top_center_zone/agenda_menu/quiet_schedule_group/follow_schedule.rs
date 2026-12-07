@@ -123,7 +123,7 @@ impl PanelNode for FollowSchedule {
                 self.schedule_adherence = self.schedule_adherence.toggled();
                 NodeAction::None
             }
-            FollowScheduleMessage::State(message) => self.state.update(message).into(),
+            FollowScheduleMessage::State(message) => self.state.update(message),
         }
     }
 }

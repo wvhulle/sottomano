@@ -220,7 +220,7 @@ impl PanelNode for WaydroidSessionRow {
                 tracing::warn!(error = %refusal, "waydroid session change refused");
                 NodeAction::None
             }
-            WaydroidSessionMessage::State(message) => self.state.update(message).into(),
+            WaydroidSessionMessage::State(message) => self.state.update(message),
         }
     }
 }

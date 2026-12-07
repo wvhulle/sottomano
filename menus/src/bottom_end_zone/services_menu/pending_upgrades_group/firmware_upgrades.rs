@@ -265,7 +265,7 @@ impl PanelNode for FirmwareUpgrades {
     ) -> NodeAction<FirmwareUpgradesMessage> {
         match message {
             FirmwareUpgradesMessage::Install(terminal) => terminal.open().into(),
-            FirmwareUpgradesMessage::State(message) => self.state.update(message).into(),
+            FirmwareUpgradesMessage::State(message) => self.state.update(message),
         }
     }
 }

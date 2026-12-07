@@ -31,7 +31,10 @@ use sottomano_system_readings::{
     backing_service_availability::AvailabilityStreams,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::AuthenticatedFetchError,
-    system_protocol_clients::{dbus_desktop_buses::OnBus, shell_command_output},
+    system_protocol_clients::{
+        dbus_desktop_buses::{OnBus, SystemBus},
+        shell_command_output,
+    },
     wallpaper_place_article::{
         self, DisplayedWallpaper,
         unsplash_photo_article::{self, Wallpaper},
@@ -89,20 +92,20 @@ impl Display for Failure {
 
 impl SnapshotSource for Lookup {
     type Error = Failure;
-    type StreamInputs = OnBus<PathBuf>;
+    type StreamInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Wallpaper lookup";
 
     fn delivery_stream(
         OnBus {
-            buses,
+            bus: system_bus,
             inputs: unsplash_key,
         }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         stream::once(wallpaper_place_article::daemon_availability()).while_available(
             move || {
                 let unsplash_key = unsplash_key.clone();
-                internet_connectivity_gate::while_online(buses.clone(), move || {
+                internet_connectivity_gate::while_online(system_bus.clone(), move || {
                     let unsplash_key = unsplash_key.clone();
                     wallpaper_place_article::displayed()
                         .distinct_until_changed()
@@ -160,10 +163,12 @@ pub struct WallpaperLookup {
 }
 
 impl WallpaperLookup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(WALLPAPER_LOOKUP_NAME)
     }
 
+    #[must_use]
     pub fn presence(&self, lookup: &SubscribedSnapshot<Lookup>) -> Presence {
         match NodeValue::from(lookup) {
             NodeValue::Missing(cause) => cause.presence,
@@ -220,6 +225,6 @@ impl PanelNode for WallpaperLookup {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

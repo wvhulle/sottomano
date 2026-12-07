@@ -26,7 +26,7 @@ use sottomano_system_readings::{
         subscription_plan::SubscriptionPlan,
         usage_quota::{Pace, Quota},
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -39,8 +39,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, Presence,
+            BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -51,6 +51,7 @@ fn usage_windows_severity(windows: &ClaudeUsageWindows, clock: Clock) -> Severit
         .unwrap_or_else(|| level_from_used(windows.fullest_window_used()))
 }
 
+#[must_use]
 pub fn claude_usage_windows_hover_card(windows: &ClaudeUsageWindows, clock: Clock) -> Vec<Section> {
     let now = clock.utc();
     let mut subscription_rows = Vec::new();
@@ -139,6 +140,7 @@ pub struct UsageWindowsRow {
     pub windows: SubscribedSnapshot<ClaudeUsageWindows>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -154,10 +156,12 @@ impl From<NodeStateMessage> for UsageWindowsMessage {
 }
 
 impl UsageWindowsRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(ClaudeUsageWindows::NAME)
     }
 
+    #[must_use]
     pub fn sections(&self, clock: Clock) -> Vec<Section> {
         self.windows
             .sections_described_by(|windows| claude_usage_windows_hover_card(windows, clock))
@@ -184,6 +188,7 @@ impl UsageWindowsRow {
         }
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         snapshot_presence(&self.windows, |_windows| Presence::Listed)
     }
@@ -247,7 +252,10 @@ impl PanelNode for UsageWindowsRow {
                     .with_quota_windows(windows.quotas(clock.utc()));
                 self.state.raised(alert, &self.name(), config, clock)
             }
-            UsageWindowsMessage::State(message) => self.state.update(message).into(),
+            UsageWindowsMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -258,9 +266,10 @@ impl PanelNode for UsageWindowsRow {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_own_bus::<ClaudeUsageWindows, PathBuf>(
+                NodeFeed::keyed_on_bus::<ClaudeUsageWindows, _, PathBuf>(
+                    &self.system_bus,
                     credentials.clone(),
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_credentials, delivery| UsageWindowsMessage::Windows(Box::new(delivery)),
                 )
                 .subscription()

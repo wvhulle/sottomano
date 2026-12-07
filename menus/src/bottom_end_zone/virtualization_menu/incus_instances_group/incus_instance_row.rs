@@ -101,6 +101,7 @@ impl IncusRecord {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> String {
         match self {
             IncusRecord::Detailed {
@@ -255,10 +256,12 @@ impl From<NodeStateMessage> for IncusInstanceMessage {
 }
 
 impl IncusInstanceRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.record.name()))
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, IncusInstanceMessage> {
         status_glyph(
             self.record.glyph(),
@@ -267,6 +270,7 @@ impl IncusInstanceRow {
         )
     }
 
+    #[must_use]
     pub fn value_view<'node>(
         &self,
         config: &Config,
@@ -370,7 +374,7 @@ impl PanelNode for IncusInstanceRow {
                 tracing::warn!(error = %refusal, "incus instance state change refused");
                 NodeAction::None
             }
-            IncusInstanceMessage::State(message) => self.state.update(message).into(),
+            IncusInstanceMessage::State(message) => self.state.update(message),
         }
     }
 }

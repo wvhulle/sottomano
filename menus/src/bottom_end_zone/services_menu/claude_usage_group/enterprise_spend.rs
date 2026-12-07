@@ -22,7 +22,7 @@ use sottomano_system_readings::{
         claude_usage::{ClaudeEnterpriseSpend, ClaudeOrganization, ExtraStatus, SpendLimit},
         usage_quota::Quota,
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -32,8 +32,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, Presence,
+            BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -98,6 +98,7 @@ pub struct EnterpriseSpendRow {
     pub organization: SubscribedSnapshot<ClaudeOrganization>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -227,7 +228,10 @@ impl PanelNode for EnterpriseSpendRow {
                 self.organization.receive(delivery, clock);
                 NodeAction::None
             }
-            EnterpriseSpendMessage::State(message) => self.state.update(message).into(),
+            EnterpriseSpendMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -236,9 +240,10 @@ impl PanelNode for EnterpriseSpendRow {
             return Subscription::none();
         };
         let spend_feed = || {
-            NodeFeed::keyed_own_bus::<ClaudeEnterpriseSpend, PathBuf>(
+            NodeFeed::keyed_on_bus::<ClaudeEnterpriseSpend, _, PathBuf>(
+                &self.system_bus,
                 credentials.clone(),
-                |buses, inputs| OnBus { buses, inputs },
+                |bus, inputs| OnBus { bus, inputs },
                 |_credentials, delivery| EnterpriseSpendMessage::Spend(delivery),
             )
             .subscription()
@@ -248,9 +253,10 @@ impl PanelNode for EnterpriseSpendRow {
             Liveness::Pinned | Liveness::Watched => spend_feed(),
             Liveness::Open => Subscription::batch([
                 spend_feed(),
-                NodeFeed::keyed_own_bus::<ClaudeOrganization, PathBuf>(
+                NodeFeed::keyed_on_bus::<ClaudeOrganization, _, PathBuf>(
+                    &self.system_bus,
                     credentials.clone(),
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_credentials, delivery| EnterpriseSpendMessage::Organization(delivery),
                 )
                 .subscription(),

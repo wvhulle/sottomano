@@ -10,7 +10,7 @@ use crate::{
         network_manager_proxies, nm_samples,
         sysfs_interface_faults::InterfaceFaultCounters,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 #[derive(Debug, Clone)]
@@ -169,12 +169,12 @@ async fn read_details(connection: Connection) -> Result<WifiDetails, BusReadErro
 
 impl SnapshotSource for Wifi {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Wi-Fi";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         device_or_absent(
             system.clone(),
             network_manager_proxies::SERVICE,
@@ -196,12 +196,12 @@ impl SnapshotSource for Wifi {
 
 impl SnapshotSource for WifiDetails {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Wi-Fi details";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         device_or_absent(
             system.clone(),
             network_manager_proxies::SERVICE,

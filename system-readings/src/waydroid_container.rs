@@ -17,7 +17,7 @@ use crate::{
     container_runtime_facts::ContainerMemoryUse,
     delivery_cadence_drivers::PeriodicPolling,
     system_protocol_clients::{
-        dbus_desktop_buses::DesktopBuses,
+        dbus_desktop_buses::SystemBus,
         inotify_file_presence::path_present,
         sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
     },
@@ -110,13 +110,13 @@ pub struct WaydroidListing {
 
 impl SnapshotSource for WaydroidListing {
     type Error = Infallible;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Waydroid state";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         PeriodicPolling::every(SESSION_POLL_PERIOD).poll_deliveries(move || {
-            let system_bus = buses.system.clone();
+            let system_bus = system_bus.connection.clone();
             async move { Ok(read_waydroid_listing(&system_bus).await) }
         })
     }
@@ -205,13 +205,13 @@ async fn read_waydroid(system_bus: &zbus::Connection) -> WaydroidReadout {
 
 impl SnapshotSource for WaydroidReadout {
     type Error = Infallible;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Waydroid";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         PeriodicPolling::every(SESSION_POLL_PERIOD).poll_deliveries(move || {
-            let system_bus = buses.system.clone();
+            let system_bus = system_bus.connection.clone();
             async move { Ok(read_waydroid(&system_bus).await) }
         })
     }

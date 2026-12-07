@@ -82,20 +82,16 @@ impl ExitNodeRows {
         self.choices = options
             .iter()
             .map(|option| {
-                let choice = match previous.remove(&option.name) {
-                    Some(mut kept) => {
-                        kept.option = option.clone();
-                        kept
-                    }
-                    None => {
-                        let mut state = IndicatorState::from(
-                            group_state.row_key(ExitNodeChoice::row_name(option)),
-                        );
-                        self.restored.prepare(&mut state, &group_state.setting());
-                        ExitNodeChoice {
-                            state,
-                            option: option.clone(),
-                        }
+                let choice = if let Some(mut kept) = previous.remove(&option.name) {
+                    kept.option = option.clone();
+                    kept
+                } else {
+                    let mut state =
+                        IndicatorState::from(group_state.row_key(ExitNodeChoice::row_name(option)));
+                    self.restored.prepare(&mut state, &group_state.setting());
+                    ExitNodeChoice {
+                        state,
+                        option: option.clone(),
                     }
                 };
                 (option.name.clone(), choice)
@@ -103,6 +99,7 @@ impl ExitNodeRows {
             .collect();
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, row: &NodeName, readings: &TailnetReadings) -> NodeCard {
         let input = TailnetRowInput {
             readings,
@@ -121,13 +118,18 @@ impl ExitNodeRows {
                 .choices
                 .values()
                 .find(|choice| choice.name() == *name)
-                .map(|choice| {
-                    NodeCard::described(choice.sections(readings), &choice.gestures(config, input))
-                })
-                .unwrap_or_else(|| NodeCard {
-                    sections: Vec::new(),
-                    press_actions: Vec::new(),
-                }),
+                .map_or_else(
+                    || NodeCard {
+                        sections: Vec::new(),
+                        press_actions: Vec::new(),
+                    },
+                    |choice| {
+                        NodeCard::described(
+                            choice.sections(readings),
+                            &choice.gestures(config, input),
+                        )
+                    },
+                ),
         }
     }
 }

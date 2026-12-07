@@ -78,10 +78,11 @@ fn driven_inputs(driver: GamepadDriver) -> impl Stream<Item = GamepadInput> + Se
 
 pub fn gamepad_inputs(settings: GamepadStreamSettings) -> impl Stream<Item = GamepadInput> + Send {
     stream::once(async move {
+        let alias_bus = settings.alias_bus.clone();
         let pointer = connected_pointer(&settings).await;
         GamepadDriver {
             machine: GamepadMachine::new(settings),
-            raw: raw_gamepad_events().boxed(),
+            raw: raw_gamepad_events(alias_bus).boxed(),
             pointer,
         }
     })

@@ -118,6 +118,7 @@ impl Default for LlamaServerGroup {
 }
 
 impl LlamaServerGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::LlamaServer.title())
     }
@@ -176,6 +177,7 @@ impl LlamaServerGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         self.user
             .card(row, config, || self.model_sections())
@@ -307,14 +309,16 @@ impl PanelNode for LlamaServerGroup {
                 self.base_model_card.receive(delivery, clock);
                 NodeAction::None
             }
-            LlamaServerMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            LlamaServerMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             LlamaServerMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

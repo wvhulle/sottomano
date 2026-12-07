@@ -17,7 +17,7 @@ use crate::{
     non_empty_text::non_empty,
     system_protocol_clients::{
         dbus_change_signals::signal_messages,
-        dbus_desktop_buses::{DesktopBuses, prop},
+        dbus_desktop_buses::{SessionBus, prop},
         protocol_peer_reconnects::subscribed,
     },
 };
@@ -170,8 +170,10 @@ enum Signal {
     OwnerLost(String),
 }
 
-pub fn entry_updates(buses: &DesktopBuses) -> impl Stream<Item = LauncherEntries> + Send + use<> {
-    let session = buses.session.clone();
+pub fn entry_updates(
+    session_bus: &SessionBus,
+) -> impl Stream<Item = LauncherEntries> + Send + use<> {
+    let session = session_bus.connection.clone();
     subscribed(session, connect).filter_map(|entries| {
         ready(
             entries

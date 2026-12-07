@@ -177,6 +177,7 @@ impl PhysicalDriveGroup {
         }
     }
 
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -204,6 +205,7 @@ impl PhysicalDriveGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         identity: &IndicatorGroupIdentity,
@@ -295,16 +297,14 @@ impl PanelNode for PhysicalDriveGroup {
                 Some(card) => instance_action(&disk, card.update(message, config, clock)),
                 None => NodeAction::None,
             },
-            PhysicalDriveMessage::DiscoveryState(message) => self
-                .discovery_state
-                .update::<PhysicalDriveMessage>(message)
-                .into(),
+            PhysicalDriveMessage::DiscoveryState(message) => {
+                self.discovery_state.update::<PhysicalDriveMessage>(message)
+            }
             PhysicalDriveMessage::Shared(shared) => {
                 self.stored.update(&shared);
                 let discovery_restored = self
                     .discovery_state
-                    .update::<PhysicalDriveMessage>(shared.clone())
-                    .into();
+                    .update::<PhysicalDriveMessage>(shared.clone());
                 let restore = DiskDriveMessage::State(shared);
                 NodeAction::Batch(
                     once(discovery_restored)

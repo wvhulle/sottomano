@@ -10,7 +10,7 @@ use crate::{
         network_manager_proxies::{self, ApInfo, DeviceInfo, NetworkName, WirelessProfile},
         nm_samples,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,12 +140,12 @@ async fn read_nearby_networks(connection: Connection) -> Result<NearbyWifiNetwor
 
 impl SnapshotSource for NearbyWifiNetworks {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "nearby Wi-Fi networks";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         device_or_absent(
             system.clone(),
             network_manager_proxies::SERVICE,

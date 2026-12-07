@@ -246,6 +246,7 @@ impl RainForecast<'_> {
             .with_state_toast(self.state_toast(clock, locale))
     }
 
+    #[must_use]
     pub fn glyph(&self) -> IconGlyph {
         match self.radar_forecast() {
             Some(radar) => radar.glyph(),
@@ -261,6 +262,7 @@ impl RainForecast<'_> {
         }
     }
 
+    #[must_use]
     pub fn label_text(&self, clock: Clock, locale: Locale) -> Option<String> {
         if let Some(radar) = self.radar_forecast() {
             return rain_label_text(radar.rain, clock, locale);
@@ -270,6 +272,7 @@ impl RainForecast<'_> {
             .then(|| model.current.condition.to_string())
     }
 
+    #[must_use]
     pub fn status_look(&self, clock: Clock) -> StatusLook {
         match self.radar_forecast() {
             Some(radar) => radar.status_look(clock),
@@ -300,6 +303,7 @@ impl RainForecast<'_> {
         }
     }
 
+    #[must_use]
     pub fn hover_card(&self, clock: Clock) -> Vec<Section> {
         let timeline = self.timeline(clock);
         let timeline_section = timeline
@@ -323,10 +327,12 @@ impl<'forecast> RainForecast<'forecast> {
 
 pub(crate) const RAIN_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::Raindrop);
 
+#[must_use]
 pub fn rain_hover_card(rain: &Rain, clock: Clock) -> Vec<Section> {
     RadarRainForecast::with_default_alerts(rain).hover_card(clock)
 }
 
+#[must_use]
 pub fn precipitation_model_hover_card(model: &PrecipitationModel, clock: Clock) -> Vec<Section> {
     RainForecast::modelled_with_default_alerts(model).hover_card(clock)
 }

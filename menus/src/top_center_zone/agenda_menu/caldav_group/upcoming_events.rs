@@ -264,10 +264,12 @@ impl From<NodeStateMessage> for UpcomingEventsMessage {
 }
 
 impl UpcomingEvents {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(UpcomingEventList::NAME)
     }
 
+    #[must_use]
     pub fn presence(&self, configured: Presence) -> Presence {
         match (NodeValue::from(&self.events), configured) {
             (NodeValue::Missing(_), Presence::Unlisted) => Presence::Unlisted,
@@ -278,6 +280,7 @@ impl UpcomingEvents {
         }
     }
 
+    #[must_use]
     pub fn sections(&self, clock: Clock) -> Vec<Section> {
         self.events
             .sections_described_by(|events| upcoming_events_hover_card(events, clock))
@@ -360,7 +363,7 @@ impl PanelNode for UpcomingEvents {
                     None => NodeAction::None,
                 }
             }
-            UpcomingEventsMessage::State(message) => self.state.update(message).into(),
+            UpcomingEventsMessage::State(message) => self.state.update(message),
         }
     }
 }

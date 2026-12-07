@@ -20,7 +20,7 @@ use crate::{
     },
     system_protocol_clients::{
         dbus_change_signals::object_manager_changes,
-        dbus_desktop_buses::{DesktopBuses, Properties, name_owned, prop},
+        dbus_desktop_buses::{Properties, SystemBus, name_owned, prop},
         protocol_peer_reconnects::subscribed,
         sysfs_attribute_reads::read_trimmed,
     },
@@ -291,12 +291,12 @@ async fn bluez_object_signals(
 
 impl SnapshotSource for Bluetooth {
     type Error = zbus::Error;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Bluetooth";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         name_owned(system.clone(), SERVICE).while_available(
             move || {
                 let signal_connection = system.clone();

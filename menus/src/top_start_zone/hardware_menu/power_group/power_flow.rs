@@ -283,7 +283,7 @@ impl PanelNode for PowerFlow {
                 self.charger.receive(delivery, clock);
                 NodeAction::None
             }
-            PowerFlowMessage::State(message) => self.state.update(message).into(),
+            PowerFlowMessage::State(message) => self.state.update(message),
         }
     }
 

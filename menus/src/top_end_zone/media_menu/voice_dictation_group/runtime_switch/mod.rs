@@ -58,10 +58,12 @@ fn readiness(dictation: &SubscribedSnapshot<NotulistDictation>) -> ServiceReadin
 }
 
 impl SpeechRuntime {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(SPEECH_RUNTIME_NAME)
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.runtime.activity() {
             Some(_) => Presence::Listed,
@@ -69,6 +71,7 @@ impl SpeechRuntime {
         }
     }
 
+    #[must_use]
     pub fn sections(&self, readings: &VoiceReadings) -> Vec<Section> {
         let runtime_sections =
             readings
@@ -182,17 +185,19 @@ impl PanelNode for SpeechRuntime {
             SpeechRuntimeMessage::Pressed => {
                 self.runtime.press().map(SpeechRuntimeMessage::Unit).into()
             }
-            SpeechRuntimeMessage::State(message) => self.state.update(message).into(),
+            SpeechRuntimeMessage::State(message) => {
+                self.runtime.adopt_buses(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<SpeechRuntimeMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
-                .runtime
-                .own_bus_subscription()
-                .map(SpeechRuntimeMessage::Unit),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                self.runtime.subscription().map(SpeechRuntimeMessage::Unit)
+            }
         }
     }
 }

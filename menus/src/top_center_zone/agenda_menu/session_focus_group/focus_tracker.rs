@@ -11,7 +11,7 @@ use sottomano_system_readings::{
         logind_manager,
         wayland_idle_notify::input_idle_edges,
     },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, SystemBus},
 };
 use sottomano_toml_config::panel_menus::agenda_menu::session_focus::SessionFocusConfig;
 
@@ -59,7 +59,7 @@ impl FocusTracker {
     pub fn sleep_messages(
         buses: &DesktopBuses,
     ) -> impl Stream<Item = TrackerMessage> + Send + use<> {
-        logind_manager::sleep_edges(buses)
+        logind_manager::sleep_edges(&SystemBus::from(buses))
             .map(|edge| TrackerMessage::Signal(FocusSignal::Sleep(edge)))
     }
 

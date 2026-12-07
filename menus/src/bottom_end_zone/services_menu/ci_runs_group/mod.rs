@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+
+use crate::group_indicators::node_tree::BusLink;
 mod ci_runner_watches;
 mod ci_task;
 pub mod discovered_systemd_services;
@@ -54,6 +57,7 @@ pub struct CiRunsGroup {
     pub failure_rows: BTreeMap<String, CiRunnerFailureRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
+    pub desktop_buses: BusLink<DesktopBuses>,
 }
 
 #[derive(Debug, Clone)]
@@ -75,6 +79,7 @@ impl From<NodeStateMessage> for CiRunsMessage {
 impl Default for CiRunsGroup {
     fn default() -> Self {
         Self {
+            desktop_buses: BusLink::Disconnected,
             services: DiscoveredSystemdServices::default(),
             woodpecker_watches: CiRunnerWatches::default(),
             forgejo_watches: CiRunnerWatches::default(),
@@ -93,6 +98,7 @@ impl CiRunsGroup {
             .chain(self.forgejo_watches.delivered_runners())
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         let total_runs: usize = self
             .watched_runners()
@@ -212,6 +218,7 @@ impl CiRunsGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let place = NodePlace::PanelItem;
         let failure_card = self.watched_runners().find_map(|watched| {
@@ -351,15 +358,21 @@ impl PanelNode for CiRunsGroup {
                     .update(message, config, clock)
                     .map(move |message| CiRunsMessage::RunnerFailure(runner_label.clone(), message))
             }
-            CiRunsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            CiRunsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.desktop_buses.adopt(&message);
+
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             CiRunsMessage::State(message) => {
+                self.desktop_buses.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -380,7 +393,8 @@ impl PanelNode for CiRunsGroup {
             return Subscription::none();
         }
         Subscription::batch([
-            DiscoveredSystemdServices::subscription().map(CiRunsMessage::Services),
+            DiscoveredSystemdServices::subscription(&self.desktop_buses)
+                .map(CiRunsMessage::Services),
             self.woodpecker_watches
                 .subscription(CiRunsMessage::WoodpeckerRunner),
             self.forgejo_watches

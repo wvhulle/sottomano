@@ -24,7 +24,7 @@ use crate::{
     network_connectivity::{
         network_manager_proxies, network_manager_proxies::Metering, nm_samples,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 const SAMPLE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(2));
@@ -99,13 +99,13 @@ pub struct InterfaceThroughput {
 
 impl SnapshotSource for InterfaceThroughput {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Network throughput";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         let uplink_changes = nm_samples(
-            buses.system,
+            system_bus.connection,
             network_manager_proxies::UPLINK_PROPERTIES,
             network_manager_proxies::uplink,
         )

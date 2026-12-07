@@ -99,11 +99,11 @@ pub struct GroupMenuSettingsPanel<'model> {
     pub node_states: &'model NodeStates,
 }
 
-fn toggle_item<'model>(
-    config: &'model Config,
+fn toggle_item(
+    config: &Config,
     layout: MenuRowLayout,
     switch: PresentationSwitch,
-) -> MenuItem<'model, GroupMenuMessage> {
+) -> MenuItem<'_, GroupMenuMessage> {
     let PresentationSwitch { toggle, message } = switch;
     let gestures = NodeGestures {
         gestures: vec![NodeGesture {

@@ -185,6 +185,6 @@ impl PanelNode for CpuFrequency {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

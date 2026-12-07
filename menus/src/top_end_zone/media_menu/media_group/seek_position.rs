@@ -222,7 +222,7 @@ impl PanelNode for SeekPosition {
     ) -> NodeAction<SeekPositionMessage> {
         match message {
             SeekPositionMessage::Seek(_) => NodeAction::None,
-            SeekPositionMessage::State(message) => self.state.update(message).into(),
+            SeekPositionMessage::State(message) => self.state.update(message),
         }
     }
 }

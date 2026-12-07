@@ -2,11 +2,11 @@ use std::hash::Hash;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::background_runtime::background_work::{
-    first_delivery, own_bus_snapshot_subscription, snapshot_subscription,
+    first_delivery, snapshot_subscription,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource, system_protocol_clients::dbus_desktop_buses::DesktopBuses,
-};
+use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
+
+use super::BusLink;
 
 pub enum NodeFeed<Message> {
     Fed {
@@ -47,29 +47,35 @@ impl<Message: Send + 'static> NodeFeed<Message> {
     }
 
     #[must_use]
-    pub fn own_bus<Source: SnapshotSource>(
-        bus_inputs: fn(DesktopBuses, ()) -> Source::StreamInputs,
+    pub fn on_bus<Source: SnapshotSource, Bus: Clone>(
+        link: &BusLink<Bus>,
+        bus_inputs: fn(Bus, ()) -> Source::StreamInputs,
         delivered: fn(SnapshotDelivery<Source>) -> Message,
     ) -> Self {
-        NodeFeed::Fed {
-            subscription: own_bus_snapshot_subscription::<Source, ()>((), bus_inputs)
-                .with(delivered)
-                .map(|(delivered, delivery)| delivered(delivery)),
-            refresh: Task::none(),
+        match link {
+            BusLink::Connected(bus) => {
+                Self::snapshot_feed::<Source>(bus_inputs(bus.clone(), ()), delivered)
+            }
+            BusLink::Disconnected => NodeFeed::Unfed,
         }
     }
 
     #[must_use]
-    pub fn keyed_own_bus<Source: SnapshotSource, Key: Clone + Hash + Send + Sync + 'static>(
+    pub fn keyed_on_bus<
+        Source: SnapshotSource,
+        Bus: Clone,
+        Key: Clone + Hash + Send + Sync + 'static,
+    >(
+        link: &BusLink<Bus>,
         key: Key,
-        bus_inputs: fn(DesktopBuses, Key) -> Source::StreamInputs,
+        bus_inputs: fn(Bus, Key) -> Source::StreamInputs,
         delivered: fn(Key, SnapshotDelivery<Source>) -> Message,
     ) -> Self {
-        NodeFeed::Fed {
-            subscription: own_bus_snapshot_subscription::<Source, Key>(key.clone(), bus_inputs)
-                .with((key, delivered))
-                .map(|((key, delivered), delivery)| delivered(key, delivery)),
-            refresh: Task::none(),
+        match link {
+            BusLink::Connected(bus) => {
+                Self::keyed::<Source, Key>(bus_inputs(bus.clone(), key.clone()), key, delivered)
+            }
+            BusLink::Disconnected => NodeFeed::Unfed,
         }
     }
 

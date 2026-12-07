@@ -78,6 +78,7 @@ impl From<NodeStateMessage> for ColorModeSwitchMessage {
 }
 
 impl ColorModeSwitch {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(DarkMode::NAME)
     }
@@ -163,7 +164,7 @@ impl PanelNode for ColorModeSwitch {
                 .press()
                 .map(ColorModeSwitchMessage::Toggle)
                 .into(),
-            ColorModeSwitchMessage::State(message) => self.state.update(message).into(),
+            ColorModeSwitchMessage::State(message) => self.state.update(message),
         }
     }
 

@@ -77,10 +77,12 @@ fn machine_glyph() -> IconGlyph {
 }
 
 impl VirtualMachineRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.record.name()))
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, VirtualMachineMessage> {
         status_glyph(
             machine_glyph(),
@@ -89,6 +91,7 @@ impl VirtualMachineRow {
         )
     }
 
+    #[must_use]
     pub fn value_view<'node>(
         &self,
         config: &Config,
@@ -199,7 +202,7 @@ impl PanelNode for VirtualMachineRow {
                 tracing::warn!(error = %refusal, "virtual machine power change refused");
                 NodeAction::None
             }
-            VirtualMachineMessage::State(message) => self.state.update(message).into(),
+            VirtualMachineMessage::State(message) => self.state.update(message),
         }
     }
 }

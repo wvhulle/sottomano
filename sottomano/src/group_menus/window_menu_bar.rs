@@ -11,11 +11,9 @@ use sottomano_menus::{
     },
 };
 use sottomano_surfaces::background_runtime::background_work::logged_failure_task;
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBusLink;
 
-use crate::{
-    desktop_shell::{DesktopBusLink, DesktopShell},
-    shell_message::Message,
-};
+use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 impl DesktopShell {
     pub(crate) fn update_window_menu_bar(&mut self, msg: WindowMenuBarMessage) -> Task<Message> {

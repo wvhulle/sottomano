@@ -222,7 +222,7 @@ impl PanelNode for UsbCableRow {
         _clock: Clock,
     ) -> NodeAction<UsbCableMessage> {
         match message {
-            UsbCableMessage::State(message) => self.state.update(message).into(),
+            UsbCableMessage::State(message) => self.state.update(message),
             UsbCableMessage::DisconnectBluetooth => NodeAction::None,
         }
     }

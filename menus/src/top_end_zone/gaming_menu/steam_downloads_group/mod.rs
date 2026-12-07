@@ -134,10 +134,12 @@ fn waiting_entries(activity: &SteamContentActivity) -> impl Iterator<Item = &Ste
 }
 
 impl SteamDownloadsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SteamDownloads.title())
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.content_activity.get() {
             Some(activity) if !activity.entries.is_empty() => Presence::Listed,
@@ -160,6 +162,7 @@ impl SteamDownloadsGroup {
         .view(config.theme.font.icon_size_px, text_color)
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
         let place = NodePlace::PanelItem;
         let Some(activity) = self.content_activity.get() else {
@@ -329,15 +332,17 @@ impl PanelNode for SteamDownloadsGroup {
                     .update(message, config, clock)
                     .map(move |message| SteamDownloadsMessage::Entry(app_name.clone(), message))
             }
-            SteamDownloadsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            SteamDownloadsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 self.stored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             SteamDownloadsMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

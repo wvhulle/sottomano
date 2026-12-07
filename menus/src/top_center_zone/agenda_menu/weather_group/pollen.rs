@@ -256,7 +256,7 @@ impl PanelNode for AllergenLevel {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }
 
@@ -324,6 +324,6 @@ impl PanelNode for PollenSource {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

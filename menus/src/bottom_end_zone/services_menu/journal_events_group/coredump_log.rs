@@ -256,7 +256,7 @@ impl PanelNode for CoredumpLog {
                 self.state.raised(alert, &self.name(), config, clock)
             }
             CoredumpLogMessage::OpenLog(terminal) => terminal.open().into(),
-            CoredumpLogMessage::State(message) => self.state.update(message).into(),
+            CoredumpLogMessage::State(message) => self.state.update(message),
         }
     }
 

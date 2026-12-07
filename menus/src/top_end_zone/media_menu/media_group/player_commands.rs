@@ -19,9 +19,9 @@ pub(super) fn send(bus: &str, command: Command) -> Task<PlayerMessage> {
     Task::future(mpris_player_commands::control(bus.to_owned(), command)).then(|dispatched| {
         match dispatched {
             Ok(()) => Task::none(),
-            Err(bus_failure) => Task::done(PlayerMessage::CommandRefused(
-                command_refusal(bus_failure).into(),
-            )),
+            Err(bus_failure) => {
+                Task::done(PlayerMessage::CommandRefused(command_refusal(bus_failure)))
+            }
         }
     })
 }

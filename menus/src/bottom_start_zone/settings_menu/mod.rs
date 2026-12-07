@@ -139,6 +139,7 @@ impl SettingsMenu {
         ]
     }
 
+    #[must_use]
     pub fn card(
         &self,
         key: &IndicatorKey,

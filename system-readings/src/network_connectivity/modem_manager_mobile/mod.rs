@@ -18,7 +18,7 @@ use crate::{
         device_or_absent, interface, interface_bus_attachment::AdapterIdentity,
         managed_objects_samples, network_manager_proxies,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses, Properties, prop},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, Properties, SystemBus, prop},
 };
 
 const SERVICE: &str = "org.freedesktop.ModemManager1";
@@ -258,12 +258,12 @@ fn modem_sample(
 
 impl SnapshotSource for MobileModems {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Mobile broadband";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         device_or_absent(system.clone(), SERVICE, move || {
             managed_objects_samples(system.clone(), SERVICE, ROOT, sample)
         })

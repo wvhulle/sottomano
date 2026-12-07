@@ -1,3 +1,9 @@
+use sottomano_system_readings::{
+    gamepad_controller_input::evdev_gamepad_devices::gamepad_node_discovery::BluetoothAliasBus,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
+
+use crate::group_indicators::node_tree::BusLink;
 mod button_role_actions;
 mod compositor_driving;
 mod connected_controller;
@@ -82,6 +88,7 @@ pub struct ControllerRowInput<'input> {
 }
 
 impl<'input> ControllerRowInput<'input> {
+    #[must_use]
     pub fn connected_controller(self, config: &'input Config) -> ConnectedController<'input> {
         ConnectedController {
             gamepad: self.gamepad,
@@ -149,10 +156,15 @@ impl GamepadReadings {
     }
 
     #[must_use]
-    pub fn stream_settings(&self, bindings: &GamepadBindingsConfig) -> GamepadStreamSettings {
+    pub fn stream_settings(
+        &self,
+        bindings: &GamepadBindingsConfig,
+        alias_bus: BluetoothAliasBus,
+    ) -> GamepadStreamSettings {
         GamepadStreamSettings {
             steering: bindings.pointer_steering(),
             gate: PointerGate::driving_slots(self.compositor_driving_slots()),
+            alias_bus,
         }
     }
 
@@ -254,11 +266,13 @@ pub struct GamepadGroup {
     pub controller_groups: BTreeMap<String, ControllerGroup>,
     pub discovery: DiscoveryGroup,
     pub stored: RestoredStates,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 impl Default for GamepadGroup {
     fn default() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
             readings: GamepadReadings::default(),
             controller_groups: BTreeMap::new(),
             discovery: DiscoveryGroup::default(),

@@ -13,7 +13,7 @@ use sottomano_system_readings::{
         network_manager_proxies::NmConnectionSwitch,
         wireguard_tunnels::{Tunnel, TunnelAddress},
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
@@ -26,8 +26,8 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPosition,
@@ -37,6 +37,7 @@ pub struct WireguardTunnel {
     pub tunnel: Tunnel,
     pub tunnel_address: SubscribedSnapshot<TunnelAddress>,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -53,10 +54,12 @@ impl From<NodeStateMessage> for WireguardTunnelMessage {
 }
 
 impl WireguardTunnel {
+    #[must_use]
     pub fn row_name(tunnel: &Tunnel) -> NodeName {
         NodeName::Named(tunnel.name.clone().into())
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         Self::row_name(&self.tunnel)
     }
@@ -177,15 +180,19 @@ impl PanelNode for WireguardTunnel {
                 self.tunnel_address.receive(delivery, clock);
                 NodeAction::None
             }
-            WireguardTunnelMessage::State(message) => self.state.update(message).into(),
+            WireguardTunnelMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<WireguardTunnelMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::keyed_own_bus::<TunnelAddress, _>(
+            Liveness::Open => NodeFeed::keyed_on_bus::<TunnelAddress, _, _>(
+                &self.system_bus,
                 self.tunnel.interface.clone(),
-                |buses, inputs| OnBus { buses, inputs },
+                |bus, inputs| OnBus { bus, inputs },
                 |_, delivery| WireguardTunnelMessage::Address(delivery),
             )
             .subscription(),

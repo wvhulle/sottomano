@@ -20,6 +20,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     battery_power_profiles::{battery_time_forecast::ChargeCurve, upower_battery_state::Battery},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -37,8 +38,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
+        NodeFeed, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -73,6 +74,7 @@ pub struct PowerGroup {
     pub power_flow: PowerFlow,
     pub battery_time_left: BatteryTimeLeft,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -104,8 +106,10 @@ impl PowerGroup {
             ..IndicatorState::from(state.row_key(NodeName::fixed(name)))
         };
         Self {
+            system_bus: BusLink::Disconnected,
             readings: PowerReadings::default(),
             power_profile: PowerProfile {
+                system_bus: BusLink::Disconnected,
                 profile: PowerProfileControl::default(),
                 cpu_tuning: SubscribedSnapshot::default(),
                 state: alerting_state(POWER_PROFILE_NAME),
@@ -127,6 +131,7 @@ impl PowerGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Power.title())
     }
@@ -237,6 +242,7 @@ impl PowerGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let readings = &self.readings;
         let profile = &self.power_profile.profile;
@@ -372,14 +378,20 @@ impl PanelNode for PowerGroup {
                 .battery_time_left
                 .update(message, config, clock)
                 .map(PowerMessage::BatteryTimeLeft),
-            PowerMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            PowerMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             PowerMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -399,12 +411,13 @@ impl PanelNode for PowerGroup {
             .iter()
             .any(|liveness| *liveness != Liveness::Closed);
         let battery = if battery_readers_live {
-            NodeFeed::own_bus::<Battery>(|buses, ()| buses, PowerMessage::Battery).subscription()
+            NodeFeed::on_bus::<Battery, _>(&self.system_bus, |bus, ()| bus, PowerMessage::Battery)
+                .subscription()
         } else {
             Subscription::none()
         };
         let profile_estimates = if estimate_readers_live {
-            PowerProfile::status_feeds().map(PowerMessage::PowerProfile)
+            PowerProfile::status_feeds(&self.system_bus).map(PowerMessage::PowerProfile)
         } else {
             Subscription::none()
         };

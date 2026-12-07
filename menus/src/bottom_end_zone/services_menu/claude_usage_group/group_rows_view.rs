@@ -126,6 +126,7 @@ impl ClaudeUsageGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         let headline_name = self.usage_windows.name();
         let row = self.state.headline_row(row, &headline_name);

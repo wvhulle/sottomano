@@ -318,7 +318,7 @@ impl PanelNode for FocusSessionRun {
         _clock: Clock,
     ) -> NodeAction<FocusAlertMessage> {
         match message {
-            FocusAlertMessage::State(message) => self.state.update(message).into(),
+            FocusAlertMessage::State(message) => self.state.update(message),
             FocusAlertMessage::BreakStarted(_) | FocusAlertMessage::WarningSnoozed => {
                 NodeAction::None
             }

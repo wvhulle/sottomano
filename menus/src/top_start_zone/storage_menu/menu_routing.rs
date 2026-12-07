@@ -106,6 +106,7 @@ impl PanelNode for StorageMenu {
 }
 
 impl StorageMenu {
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,

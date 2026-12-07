@@ -118,10 +118,12 @@ impl From<NodeStateMessage> for ProtonDbMessage {
 }
 
 impl ProtonDbRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(PROTONDB_NAME)
     }
 
+    #[must_use]
     pub fn sections(&self) -> Vec<Section> {
         let app_id = self.app_id;
         self.compatibility
@@ -169,7 +171,7 @@ impl PanelNode for ProtonDbRow {
                 self.compatibility.receive(delivery, clock);
                 NodeAction::None
             }
-            ProtonDbMessage::State(message) => self.state.update(message).into(),
+            ProtonDbMessage::State(message) => self.state.update(message),
         }
     }
 

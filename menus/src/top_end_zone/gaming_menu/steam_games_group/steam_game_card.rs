@@ -5,6 +5,7 @@ use super::{GameActivity, GameRowInput, SteamGame};
 use crate::group_indicators::node_tree::{NodeCard, NodePlace, PanelNode};
 
 impl SteamGame {
+    #[must_use]
     pub fn card(&self, config: &Config, activity: GameActivity<'_>, row: &NodeName) -> NodeCard {
         let place = NodePlace::PanelItem;
         let row_input = GameRowInput { activity, place };

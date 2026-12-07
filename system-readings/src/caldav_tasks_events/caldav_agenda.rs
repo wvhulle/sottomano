@@ -31,7 +31,7 @@ use crate::{
     },
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{SecretUnreadable, read_secret},
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -146,12 +146,12 @@ pub(super) trait AgendaSnapshotPolling: Send + 'static {
 
 pub(super) fn push_or_poll_deliveries<Poller: AgendaSnapshotPolling>(
     OnBus {
-        buses,
+        bus: system_bus,
         inputs: account,
-    }: OnBus<CaldavAccount>,
+    }: OnBus<SystemBus, CaldavAccount>,
     new_poller: impl Fn(CaldavAccount) -> Poller + Send + 'static,
 ) -> impl Stream<Item = SnapshotDelivery<Poller::Snapshot>> + Send {
-    internet_connectivity_gate::while_online(buses, move || {
+    internet_connectivity_gate::while_online(system_bus, move || {
         push_or_poll_session(&account, new_poller(account.clone()))
     })
 }

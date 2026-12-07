@@ -15,6 +15,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotDelivery, network_connectivity::ethernet_connection::Ethernet,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -25,8 +26,8 @@ use self::{
 use super::{discovery_freshness::DiscoveryFreshness, interface_group_titles::AttachmentTitles};
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage, PanelNode,
-        RestoredStates,
+        BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -46,6 +47,7 @@ pub struct EthernetPorts {
     pub discovery: SubscribedSnapshot<Ethernet>,
     pub ports: BTreeMap<String, EthernetPortGroup>,
     pub restored: RestoredStates,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -58,6 +60,7 @@ pub enum EthernetPortsMessage {
 impl Default for EthernetPorts {
     fn default() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
             discovery: SubscribedSnapshot::default(),
             ports: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
@@ -92,6 +95,26 @@ impl EthernetPorts {
         )
     }
 
+    fn forwarded_to_instances(
+        &mut self,
+        shared: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<EthernetPortsMessage> {
+        NodeAction::Batch(
+            self.ports
+                .iter_mut()
+                .map(|(port_name, port)| {
+                    let port_name = port_name.clone();
+                    port.update(EthernetPortMessage::State(shared.clone()), config, clock)
+                        .map(move |message| {
+                            EthernetPortsMessage::Instance(port_name.clone(), message)
+                        })
+                })
+                .collect(),
+        )
+    }
+
     fn reconcile(&mut self) {
         let Some(ethernet) = self.discovery.get() else {
             self.ports.clear();
@@ -118,6 +141,7 @@ impl EthernetPorts {
                         port.clone(),
                         port_marking(&ethernet.ports, port),
                         freshness,
+                        self.system_bus.clone(),
                     ),
                 };
                 (port.name.clone(), group)
@@ -125,6 +149,7 @@ impl EthernetPorts {
             .collect();
     }
 
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -145,6 +170,7 @@ impl EthernetPorts {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         config: &Config,
@@ -154,11 +180,13 @@ impl EthernetPorts {
         self.ports
             .values()
             .find(|port| port.state.identity == *identity)
-            .map(|port| port.card(config, row))
-            .unwrap_or_else(|| NodeCard {
-                sections: Vec::new(),
-                press_actions: Vec::new(),
-            })
+            .map_or_else(
+                || NodeCard {
+                    sections: Vec::new(),
+                    press_actions: Vec::new(),
+                },
+                |port| port.card(config, row),
+            )
     }
 }
 
@@ -217,8 +245,10 @@ impl PanelNode for EthernetPorts {
                     .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
             }
             EthernetPortsMessage::Shared(shared) => {
+                self.system_bus.adopt(&shared);
+
                 self.restored.update(&shared);
-                self.restored_instances(|_| true, config, clock)
+                self.forwarded_to_instances(&shared, config, clock)
             }
         }
     }
@@ -226,8 +256,12 @@ impl PanelNode for EthernetPorts {
     fn subscription(&self, config: &Config) -> Subscription<EthernetPortsMessage> {
         Subscription::batch(
             once(
-                NodeFeed::own_bus::<Ethernet>(|buses, ()| buses, EthernetPortsMessage::Discovered)
-                    .subscription(),
+                NodeFeed::on_bus::<Ethernet, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
+                    EthernetPortsMessage::Discovered,
+                )
+                .subscription(),
             )
             .chain(self.ports.iter().map(|(port_name, port)| {
                 port.subscription(config)

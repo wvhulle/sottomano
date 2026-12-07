@@ -134,10 +134,12 @@ impl From<NodeStateMessage> for SwapPagingMessage {
 }
 
 impl SwapPaging {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(SwapActivity::NAME)
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.activity.get().map(|activity| &activity.swap) {
             Some(Swap::Configured { .. }) => Presence::Listed,
@@ -246,7 +248,7 @@ impl PanelNode for SwapPaging {
                 self.swapped_processes.receive(delivery, clock);
                 NodeAction::None
             }
-            SwapPagingMessage::State(message) => self.state.update(message).into(),
+            SwapPagingMessage::State(message) => self.state.update(message),
         }
     }
 

@@ -251,7 +251,7 @@ impl PanelNode for TrayItemRow {
         _clock: Clock,
     ) -> NodeAction<TrayItemMessage> {
         match message {
-            TrayItemMessage::State(message) => self.state.update(message).into(),
+            TrayItemMessage::State(message) => self.state.update(message),
             TrayItemMessage::Activate
             | TrayItemMessage::Secondary
             | TrayItemMessage::FocusWindow(_) => NodeAction::None,

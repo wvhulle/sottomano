@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod gamma_slider;
 mod gamma_writes;
 mod sun_follow;
@@ -54,6 +57,7 @@ pub struct ColorTemperatureGroup {
     pub dimming: GammaSlider,
     pub sun_follow: SunFollow,
     pub state: GroupState,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -100,6 +104,7 @@ impl ColorTemperatureGroup {
         .readout(|value, _| format!("{}%", as_percent(value)));
         let service_unit = user_service(config.launched_programs.color_temperature_service.clone());
         Self {
+            session_bus: BusLink::Disconnected,
             gamma: SubscribedSnapshot::default(),
             warmth: GammaSlider {
                 setting_label: "Temperature",
@@ -116,13 +121,14 @@ impl ColorTemperatureGroup {
                 slider: dimming_slider,
             },
             sun_follow: SunFollow {
-                switch: UnitSwitch::new(service_unit, SUN_FOLLOW),
+                switch: UnitSwitch::new(service_unit, SUN_FOLLOW, BusLink::Disconnected),
                 state: IndicatorState::from(state.row_key(NodeName::Named(SUN_FOLLOW.name))),
             },
             state,
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::ColorTemperature.title())
     }
@@ -139,6 +145,7 @@ impl ColorTemperatureGroup {
         }
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -174,6 +181,7 @@ impl ColorTemperatureGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         match row {
             name if *name == self.warmth.name() => NodeCard::described(
@@ -343,16 +351,22 @@ impl PanelNode for ColorTemperatureGroup {
                 .sun_follow
                 .update(message, config, clock)
                 .map(ColorTemperatureMessage::SunFollow),
-            ColorTemperatureMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            ColorTemperatureMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.session_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             ColorTemperatureMessage::State(message) => {
+                self.session_bus.adopt(&message);
+
                 let opening_before = self.state.opening();
                 let changed = self.state.update(message);
                 self.closed_controls(opening_before);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -361,13 +375,15 @@ impl PanelNode for ColorTemperatureGroup {
         let readers_live = [self.warmth.state.liveness(), self.dimming.state.liveness()]
             .iter()
             .any(|liveness| *liveness != Liveness::Closed);
-        let gamma_feed = match readers_live {
-            true => NodeFeed::own_bus::<ColorTemperature>(
-                |buses, ()| buses,
+        let gamma_feed = if readers_live {
+            NodeFeed::on_bus::<ColorTemperature, _>(
+                &self.session_bus,
+                |bus, ()| bus,
                 ColorTemperatureMessage::Gamma,
             )
-            .subscription(),
-            false => Subscription::none(),
+            .subscription()
+        } else {
+            Subscription::none()
         };
         Subscription::batch([
             gamma_feed,

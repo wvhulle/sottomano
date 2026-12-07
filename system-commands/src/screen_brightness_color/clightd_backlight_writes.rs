@@ -1,6 +1,7 @@
 use futures::{StreamExt, stream};
-use sottomano_system_readings::screen_brightness_color::clightd_backlight::{
-    self, Backlight, Smooth, poll_all,
+use sottomano_system_readings::{
+    screen_brightness_color::clightd_backlight::{self, Backlight, Smooth, poll_all},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 use crate::{screen_brightness_color::clight_calibration_writes, sink_write_errors::BusWriteError};
@@ -12,7 +13,14 @@ pub async fn set(serial: String, percent: i64) -> Result<(), BusWriteError> {
 }
 
 pub async fn halt_ramp() {
-    stream::iter(poll_all().await)
+    let system_bus = match zbus::Connection::system().await {
+        Ok(connection) => SystemBus { connection },
+        Err(connect_failure) => {
+            tracing::warn!("backlight: no system bus to halt the ramp: {connect_failure}");
+            return;
+        }
+    };
+    stream::iter(poll_all(system_bus).await)
         .for_each(
             async |Backlight {
                        serial, percent, ..

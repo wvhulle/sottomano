@@ -173,6 +173,7 @@ impl StorageSpaceGroup {
         }
     }
 
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -200,6 +201,7 @@ impl StorageSpaceGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         identity: &IndicatorGroupIdentity,
@@ -289,16 +291,14 @@ impl PanelNode for StorageSpaceGroup {
                     None => NodeAction::None,
                 }
             }
-            StorageSpaceMessage::DiscoveryState(message) => self
-                .discovery_state
-                .update::<StorageSpaceMessage>(message)
-                .into(),
+            StorageSpaceMessage::DiscoveryState(message) => {
+                self.discovery_state.update::<StorageSpaceMessage>(message)
+            }
             StorageSpaceMessage::Shared(shared) => {
                 self.stored.update(&shared);
                 let discovery_restored = self
                     .discovery_state
-                    .update::<StorageSpaceMessage>(shared.clone())
-                    .into();
+                    .update::<StorageSpaceMessage>(shared.clone());
                 let restore = FilesystemMessage::State(shared);
                 NodeAction::Batch(
                     once(discovery_restored)

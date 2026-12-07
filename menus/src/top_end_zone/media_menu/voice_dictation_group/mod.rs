@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod dictation_notices;
 mod dictation_phase;
 mod inference_hardware;
@@ -100,6 +103,7 @@ pub struct VoiceDictationGroup {
     pub inference_hardware: InferenceHardware,
     pub output_problems: OutputProblems,
     pub state: GroupState,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -138,15 +142,18 @@ impl Default for VoiceDictationGroup {
             ..row_state(name)
         };
         Self {
+            session_bus: BusLink::Disconnected,
             readings: VoiceReadings::default(),
             dictation_phase: DictationPhaseSwitch {
                 state: alerting_state(NotulistDictation::NAME),
             },
             interface_mismatch: InterfaceMismatch {
+                session_bus: BusLink::Disconnected,
                 mismatch: SubscribedSnapshot::default(),
                 state: alerting_state(NotulistInterfaceMismatch::NAME),
             },
             pipeline_stage: PipelineStageNow {
+                session_bus: BusLink::Disconnected,
                 pipeline: SubscribedSnapshot::default(),
                 state: row_state(NotulistPipeline::NAME),
             },
@@ -165,6 +172,7 @@ impl Default for VoiceDictationGroup {
                             turning_off: "stop dictation, unload the speech model and free the GPU",
                         },
                     },
+                    BusLink::Disconnected,
                 ),
                 state: row_state(SPEECH_RUNTIME_NAME),
             },
@@ -178,6 +186,7 @@ impl Default for VoiceDictationGroup {
                 state: row_state(INFERENCE_HARDWARE_NAME),
             },
             output_problems: OutputProblems {
+                session_bus: BusLink::Disconnected,
                 problems: SubscribedSnapshot::default(),
                 state: alerting_state(NotulistOutputProblems::NAME),
             },
@@ -187,6 +196,7 @@ impl Default for VoiceDictationGroup {
 }
 
 impl VoiceDictationGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::VoiceDictation.title())
     }
@@ -289,6 +299,7 @@ impl VoiceDictationGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let headline_name = self.dictation_phase.name();
         let row = self.state.headline_row(row, &headline_name);

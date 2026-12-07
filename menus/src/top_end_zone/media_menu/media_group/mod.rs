@@ -1,3 +1,8 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::{
+    SessionBus, SystemBus,
+};
+
+use crate::group_indicators::node_tree::BusLink;
 mod lyrics;
 mod player_commands;
 mod player_group;
@@ -43,6 +48,8 @@ pub struct MediaPlayers {
     pub player_owners: SubscribedSnapshot<PlayerBusOwners>,
     pub players: BTreeMap<String, PlayerGroup>,
     pub stored: RestoredStates,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -106,7 +113,11 @@ impl MediaPlayers {
             | SnapshotDelivery::SourceUnavailable
             | SnapshotDelivery::SnapshotUnchanged => mpris_player_name(&bus).to_owned(),
         };
-        let mut player = PlayerGroup::new(bus.clone(), player_identity(&bus, durable));
+        let mut player = PlayerGroup::new(
+            bus.clone(),
+            player_identity(&bus, durable),
+            self.system_bus.clone(),
+        );
         let restored = match &self.stored {
             RestoredStates::Restored(stored) => player.update(
                 PlayerMessage::State(NodeStateMessage::Restore(stored.clone())),
@@ -120,6 +131,7 @@ impl MediaPlayers {
         NodeAction::Batch(vec![restored, sampled]).map(instance_message(bus))
     }
 
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -144,6 +156,7 @@ impl MediaPlayers {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         identity: &IndicatorGroupIdentity,
@@ -224,6 +237,9 @@ impl PanelNode for MediaPlayers {
                 },
             },
             MediaPlayersMessage::Shared(shared) => {
+                self.session_bus.adopt(&shared);
+                self.system_bus.adopt(&shared);
+
                 let restore = shared;
                 self.stored.update(&restore);
                 NodeAction::Batch(
@@ -244,12 +260,10 @@ impl PanelNode for MediaPlayers {
 
     fn subscription(&self, config: &Config) -> Subscription<MediaPlayersMessage> {
         let player_samples = self.listed_player_owners().map(|owner| {
-            NodeFeed::keyed_own_bus::<Media, PlayerBusOwner>(
+            NodeFeed::keyed_on_bus::<Media, _, PlayerBusOwner>(
+                &self.session_bus,
                 owner.clone(),
-                |buses, owner| OnBus {
-                    buses,
-                    inputs: owner,
-                },
+                |bus, owner| OnBus { bus, inputs: owner },
                 |owner, delivery| {
                     MediaPlayersMessage::Instance(owner.bus, PlayerMessage::Sampled(delivery))
                 },
@@ -263,8 +277,9 @@ impl PanelNode for MediaPlayers {
                 .map(|(bus, message)| MediaPlayersMessage::Instance(bus, message))
         });
         Subscription::batch(
-            [NodeFeed::own_bus::<PlayerBusOwners>(
-                |buses, ()| buses,
+            [NodeFeed::on_bus::<PlayerBusOwners, _>(
+                &self.session_bus,
+                |bus, ()| bus,
                 MediaPlayersMessage::Discovered,
             )
             .subscription()]

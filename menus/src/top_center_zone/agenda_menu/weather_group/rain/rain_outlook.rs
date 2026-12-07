@@ -47,6 +47,7 @@ impl From<NodeStateMessage> for RainOutlookMessage {
 }
 
 impl RainOutlook {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(RAIN_INDICATOR_NAME)
     }
@@ -76,11 +77,11 @@ impl RainOutlook {
         let failure_look = self
             .rain
             .failure()
-            .map(|failure| failure.shown_status_look())
+            .map(crate::group_indicators::snapshot_absence::AbsenceCause::shown_status_look)
             .or_else(|| {
                 self.precipitation_model
                     .failure()
-                    .map(|failure| failure.shown_status_look())
+                    .map(crate::group_indicators::snapshot_absence::AbsenceCause::shown_status_look)
             });
         match failure_look {
             Some(status_look) => NodeValue::Missing(MissingCause {
@@ -94,6 +95,7 @@ impl RainOutlook {
         }
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.value() {
             NodeValue::Missing(cause) => cause.presence,
@@ -101,6 +103,7 @@ impl RainOutlook {
         }
     }
 
+    #[must_use]
     pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
         let Some(forecast) = self.rain_forecast(config) else {
             let radar_sections = self
@@ -218,7 +221,7 @@ impl PanelNode for RainOutlook {
                 self.precipitation_model.receive(delivery, clock);
                 self.raised_alert(config, clock)
             }
-            RainOutlookMessage::State(message) => self.state.update(message).into(),
+            RainOutlookMessage::State(message) => self.state.update(message),
         }
     }
 }

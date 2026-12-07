@@ -48,10 +48,12 @@ impl From<NodeStateMessage> for ChannelVolumeMessage {
 }
 
 impl ChannelVolume {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::Named(self.slider.name.clone())
     }
 
+    #[must_use]
     pub fn presence(&self, audio: &SubscribedSnapshot<AudioState>) -> Presence {
         let Some(audio_state) = audio.get() else {
             return Presence::Unlisted;
@@ -66,6 +68,7 @@ impl ChannelVolume {
         }
     }
 
+    #[must_use]
     pub fn sections(&self, audio: &SubscribedSnapshot<AudioState>) -> Vec<Section> {
         let Some(levels) = audio.get().and_then(|audio_state| match self.kind {
             ControlKind::Sink => resolved_levels(&audio_state.sink),
@@ -92,11 +95,13 @@ impl ChannelVolume {
         )])
     }
 
+    #[must_use]
     pub fn alert(&self, config: &Config) -> NodeAlert<ChannelVolumeMessage> {
         NodeAlert::from(self.slider.shown_status_look())
             .with_change_notice(self.slider.change_notice(config.calendar.locale))
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, ChannelVolumeMessage> {
         status_glyph(
             self.slider.effective_icon(),
@@ -176,7 +181,7 @@ impl PanelNode for ChannelVolume {
                 self.slider.update(control_message);
                 NodeAction::None
             }
-            ChannelVolumeMessage::State(message) => self.state.update(message).into(),
+            ChannelVolumeMessage::State(message) => self.state.update(message),
         }
     }
 }

@@ -61,6 +61,7 @@ impl<PowerRequest> RowPower<PowerRequest> {
     }
 }
 
+#[must_use]
 pub fn power_switched<'node, Message: 'node>(
     config: &Config,
     value: Element<'node, Message>,

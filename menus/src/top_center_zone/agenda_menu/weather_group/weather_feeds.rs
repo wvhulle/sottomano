@@ -30,8 +30,12 @@ fn while_live(
 
 impl WeatherGroup {
     pub(super) fn feeds(&self) -> Subscription<WeatherMessage> {
-        let location_feed =
-            NodeFeed::snapshot_feed::<Location>((), WeatherMessage::Location).subscription();
+        let location_feed = NodeFeed::on_bus::<Location, _>(
+            &self.system_bus,
+            |bus, ()| bus,
+            WeatherMessage::Location,
+        )
+        .subscription();
         let Some(here) = self.location.get() else {
             return location_feed;
         };
@@ -48,9 +52,10 @@ impl WeatherGroup {
         Subscription::batch([
             location_feed,
             while_live(self.outside_temperature.state.liveness(), || {
-                NodeFeed::keyed_own_bus::<Temperature, GeoCoordinates>(
+                NodeFeed::keyed_on_bus::<Temperature, _, GeoCoordinates>(
+                    &self.system_bus,
                     open_meteo,
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_position, delivery| {
                         WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(
                             delivery,
@@ -61,17 +66,19 @@ impl WeatherGroup {
             }),
             while_live(self.rain_outlook.state.liveness(), || {
                 Subscription::batch([
-                    NodeFeed::keyed_own_bus::<Rain, GeoCoordinates>(
+                    NodeFeed::keyed_on_bus::<Rain, _, GeoCoordinates>(
+                        &self.system_bus,
                         buienradar,
-                        |buses, inputs| OnBus { buses, inputs },
+                        |bus, inputs| OnBus { bus, inputs },
                         |_position, delivery| {
                             WeatherMessage::RainOutlook(RainOutlookMessage::Rain(delivery))
                         },
                     )
                     .subscription(),
-                    NodeFeed::keyed_own_bus::<PrecipitationModel, GeoCoordinates>(
+                    NodeFeed::keyed_on_bus::<PrecipitationModel, _, GeoCoordinates>(
+                        &self.system_bus,
                         open_meteo,
-                        |buses, inputs| OnBus { buses, inputs },
+                        |bus, inputs| OnBus { bus, inputs },
                         |_position, delivery| {
                             WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(
                                 delivery,
@@ -82,9 +89,10 @@ impl WeatherGroup {
                 ])
             }),
             while_live(self.wind_force.state.liveness(), || {
-                NodeFeed::keyed_own_bus::<Wind, GeoCoordinates>(
+                NodeFeed::keyed_on_bus::<Wind, _, GeoCoordinates>(
+                    &self.system_bus,
                     open_meteo,
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_position, delivery| {
                         WeatherMessage::WindForce(WindForceMessage::Wind(delivery))
                     },
@@ -92,9 +100,10 @@ impl WeatherGroup {
                 .subscription()
             }),
             while_live(pollen_liveness, || {
-                NodeFeed::keyed_own_bus::<Pollen, GeoCoordinates>(
+                NodeFeed::keyed_on_bus::<Pollen, _, GeoCoordinates>(
+                    &self.system_bus,
                     open_meteo,
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_position, delivery| WeatherMessage::Pollen(delivery),
                 )
                 .subscription()

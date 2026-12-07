@@ -23,6 +23,7 @@ use sottomano_system_readings::{
         libpod_running_containers::EngineListing,
         systemd_service_engine_discovery::DiscoveredPodmanEngine,
     },
+    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
 use sottomano_toml_config::Config;
 
@@ -39,8 +40,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-            PanelItem, PanelNode, PinState, RestoredStates,
+            BusLink, GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
         },
         snapshot_absence::AbsenceCause,
         subscribed_snapshot::SubscribedSnapshot,
@@ -54,6 +55,7 @@ pub struct PodmanEnginesGroup {
     pub containers: BTreeMap<String, EngineContainerRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
+    pub desktop_buses: BusLink<DesktopBuses>,
 }
 
 #[derive(Debug, Clone)]
@@ -77,6 +79,7 @@ fn podman_glyph() -> IconGlyph {
 impl Default for PodmanEnginesGroup {
     fn default() -> Self {
         Self {
+            desktop_buses: BusLink::Disconnected,
             services: DiscoveredSystemdServices::default(),
             engines: Vec::new(),
             readouts: BTreeMap::new(),
@@ -90,6 +93,7 @@ impl Default for PodmanEnginesGroup {
 }
 
 impl PodmanEnginesGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::PodmanEngines.title())
     }
@@ -154,6 +158,7 @@ impl PodmanEnginesGroup {
         NodeAction::None
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -178,6 +183,7 @@ impl PodmanEnginesGroup {
         )
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match self.containers.get(&row.to_string()) {
             Some(container) => NodeCard::described(
@@ -288,21 +294,21 @@ impl PanelNode for PodmanEnginesGroup {
                     .update(message, config, clock)
                     .map(move |message| PodmanEnginesMessage::Container(name.clone(), message))
             }
-            PodmanEnginesMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            PodmanEnginesMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.desktop_buses.adopt(&message);
+
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored.into(),
-                    self.to_containers(&message, config, clock),
-                ])
+                NodeAction::Batch(vec![restored, self.to_containers(&message, config, clock)])
             }
             PodmanEnginesMessage::State(message) => {
+                self.desktop_buses.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![
-                    changed.into(),
-                    self.to_containers(&inherit, config, clock),
-                ])
+                NodeAction::Batch(vec![changed, self.to_containers(&inherit, config, clock)])
             }
         }
     }
@@ -326,7 +332,8 @@ impl PanelNode for PodmanEnginesGroup {
             Subscription::none()
         };
         Subscription::batch([
-            DiscoveredSystemdServices::subscription().map(PodmanEnginesMessage::Services),
+            DiscoveredSystemdServices::subscription(&self.desktop_buses)
+                .map(PodmanEnginesMessage::Services),
             engine_feeds,
         ])
     }

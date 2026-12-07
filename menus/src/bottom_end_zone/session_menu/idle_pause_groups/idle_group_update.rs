@@ -186,32 +186,42 @@ impl PanelNode for IdlePauseGroups {
                 .scheduled_shutdown
                 .update(row_message, config, clock)
                 .map(IdlePauseMessage::ScheduledShutdown),
-            IdlePauseMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            IdlePauseMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+                self.session_bus.adopt(&message);
+
                 self.stored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             IdlePauseMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.session_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 if self.state.opening() == NodeOpening::Closed {
                     self.readings.close_all_timers();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
 
     fn subscription(&self, config: &Config) -> Subscription<IdlePauseMessage> {
         Subscription::batch([
-            NodeFeed::keyed_own_bus::<SleepObstacles, _>(
+            NodeFeed::keyed_on_bus::<SleepObstacles, _, _>(
+                &self.system_bus,
                 config.panel_menus.agenda.session_focus.idle_detection_delay,
-                |buses, inputs| OnBus { buses, inputs },
+                |bus, inputs| OnBus { bus, inputs },
                 |_, delivery| IdlePauseMessage::SleepObstacles(Box::new(delivery)),
             )
             .subscription(),
-            NodeFeed::own_bus::<ScreenSaverInhibitors>(
-                |buses, ()| buses,
+            NodeFeed::on_bus::<ScreenSaverInhibitors, _>(
+                &self.session_bus,
+                |bus, ()| bus,
                 |delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery)),
             )
             .subscription(),

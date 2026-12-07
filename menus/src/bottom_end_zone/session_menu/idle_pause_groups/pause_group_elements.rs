@@ -98,6 +98,7 @@ impl IdleReadings {
         )
     }
 
+    #[must_use]
     pub fn pause_sections(&self, kind: IdleAction, clock: Clock) -> Vec<Section> {
         [self.stage_schedule_section(STAGE_SCHEDULE_TITLE, kind, clock)]
             .into_iter()
@@ -124,6 +125,7 @@ impl IdleReadings {
         )
     }
 
+    #[must_use]
     pub fn timeline_sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
         vec![Section::new(
             TIMELINE_SECTION_TITLE,
@@ -131,6 +133,7 @@ impl IdleReadings {
         )]
     }
 
+    #[must_use]
     pub fn blocker_group_sections(&self, pause: IdleAction) -> Vec<Section> {
         self.sleep_obstacles
             .hover_card_with(blocker_sections(self.pause_blockers_for(pause)))
@@ -206,6 +209,6 @@ impl PanelNode for IdleTimelineRow {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

@@ -25,6 +25,7 @@ use crate::group_indicators::{
     subscribed_snapshot::SubscribedSnapshot,
 };
 
+#[must_use]
 pub fn wind_hover_card(wind: &Wind) -> Vec<Section> {
     vec![Section::new(
         "Now",
@@ -64,6 +65,7 @@ impl From<NodeStateMessage> for WindForceMessage {
 }
 
 impl WindForce {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(Wind::NAME)
     }
@@ -142,7 +144,7 @@ impl PanelNode for WindForce {
                     None => NodeAction::None,
                 }
             }
-            WindForceMessage::State(message) => self.state.update(message).into(),
+            WindForceMessage::State(message) => self.state.update(message),
         }
     }
 }

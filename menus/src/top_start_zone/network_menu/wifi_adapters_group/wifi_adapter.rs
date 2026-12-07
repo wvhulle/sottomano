@@ -23,6 +23,7 @@ use sottomano_system_readings::{
         network_manager_proxies::RadioPower,
         wifi_connection::{WifiAdapter, WifiAdapterDetails, WifiDetails},
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -36,7 +37,7 @@ use super::{
 use crate::{
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace,
+            BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace,
             NodeStateMessage, PanelItem, PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -87,6 +88,7 @@ pub struct WifiAdapterGroup {
     pub dns: AdapterDns,
     pub all_radios: AllWifiRadios,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -115,6 +117,7 @@ impl WifiAdapterGroup {
         adapter: WifiAdapter,
         radio_power: RadioPower,
         freshness: DiscoveryFreshness,
+        system_bus: BusLink<SystemBus>,
     ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::WifiAdapters,
@@ -122,6 +125,7 @@ impl WifiAdapterGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus,
             name,
             readings: WifiAdapterReadings {
                 adapter,
@@ -303,14 +307,20 @@ impl PanelNode for WifiAdapterGroup {
                 .all_radios
                 .update(message, config, clock)
                 .map(WifiAdapterMessage::AllRadios),
-            WifiAdapterMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            WifiAdapterMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             WifiAdapterMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -326,13 +336,15 @@ impl PanelNode for WifiAdapterGroup {
         .contains(&Liveness::Open);
         if card_open {
             Subscription::batch([
-                NodeFeed::own_bus::<WifiDetails>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<WifiDetails, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     |delivery| WifiAdapterMessage::Details(Box::new(delivery)),
                 )
                 .subscription(),
-                NodeFeed::own_bus::<GatewayLatencies>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<GatewayLatencies, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     WifiAdapterMessage::GatewayLatencies,
                 )
                 .subscription(),

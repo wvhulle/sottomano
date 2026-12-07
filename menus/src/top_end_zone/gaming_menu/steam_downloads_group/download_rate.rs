@@ -120,7 +120,7 @@ impl PanelNode for DownloadRateRow {
         _clock: Clock,
     ) -> NodeAction<DownloadRowMessage> {
         match message {
-            DownloadRowMessage::State(message) => self.state.update(message).into(),
+            DownloadRowMessage::State(message) => self.state.update(message),
             DownloadRowMessage::OpenDownloads => NodeAction::None,
         }
     }
@@ -185,7 +185,7 @@ impl PanelNode for HiddenEntriesRow {
         _clock: Clock,
     ) -> NodeAction<DownloadRowMessage> {
         match message {
-            DownloadRowMessage::State(message) => self.state.update(message).into(),
+            DownloadRowMessage::State(message) => self.state.update(message),
             DownloadRowMessage::OpenDownloads => NodeAction::None,
         }
     }

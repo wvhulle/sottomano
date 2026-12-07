@@ -3,6 +3,7 @@ use iced::{Element, Subscription};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
+pub mod bus_link;
 pub mod cascade_entries;
 pub mod node_action;
 pub mod node_card;
@@ -14,6 +15,7 @@ pub mod panel_item;
 pub mod restored_states;
 
 pub use self::{
+    bus_link::BusLink,
     cascade_entries::CascadeGroup,
     node_action::{NodeAction, NodeAlerts},
     node_card::{NodeCard, hovered_card_key},

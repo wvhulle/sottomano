@@ -13,7 +13,10 @@ use crate::{
     },
     delivery_cadence_drivers::ChangeTriggerStreams,
     podman_container_engine::systemd_service_engine_discovery::PODMAN_PROGRAM,
-    system_protocol_clients::{dbus_desktop_buses::OnBus, protocol_peer_reconnects::subscribed},
+    system_protocol_clients::{
+        dbus_desktop_buses::{OnBus, ScopeBus},
+        protocol_peer_reconnects::subscribed,
+    },
 };
 
 const SERVICE_SUFFIX: &str = ".service";
@@ -114,12 +117,12 @@ pub struct ServiceCommands {
 
 impl SnapshotSource for ServiceCommands {
     type Error = zbus::Error;
-    type StreamInputs = OnBus<SystemdUnitScope>;
+    type StreamInputs = OnBus<ScopeBus, SystemdUnitScope>;
 
     const NAME: &'static str = "Systemd service commands";
 
     fn delivery_stream(
-        systemd: OnBus<SystemdUnitScope>,
+        systemd: OnBus<ScopeBus, SystemdUnitScope>,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         subscribed(systemd.connection(), watch_service_commands)
             .map(|listed| listed.map(|services| Self { services }))

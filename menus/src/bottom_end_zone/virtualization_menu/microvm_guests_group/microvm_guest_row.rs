@@ -34,6 +34,7 @@ use sottomano_system_readings::{
         hypervisor_command_lines::{GuestKernelImage, HypervisorApiSocket},
         power_button_socket,
     },
+    system_protocol_clients::dbus_desktop_buses::{ScopeBus, SystemBus},
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
 use sottomano_toml_config::Config;
@@ -44,8 +45,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
         process_usage_cells::{approximate_memory_text, uptime_entry},
         toggle_control::SwitchPresses,
@@ -83,6 +84,7 @@ pub enum MicrovmRecord {
 }
 
 impl MicrovmRecord {
+    #[must_use]
     pub fn name(&self) -> String {
         match self {
             MicrovmRecord::Unit { unit, .. } => unit.instance_name.clone(),
@@ -97,8 +99,8 @@ pub enum GuestSwitch {
     Unswitched,
 }
 
-impl From<&MicrovmRecord> for GuestSwitch {
-    fn from(record: &MicrovmRecord) -> Self {
+impl GuestSwitch {
+    pub(super) fn for_record(record: &MicrovmRecord, system_bus: &BusLink<SystemBus>) -> Self {
         match record {
             MicrovmRecord::Unit { unit, .. } => GuestSwitch::Unit(UnitSwitch::new(
                 ScopedSystemdUnit {
@@ -106,6 +108,7 @@ impl From<&MicrovmRecord> for GuestSwitch {
                     unit_name: unit.unit_name.clone(),
                 },
                 MICROVM_SWITCH_FACE,
+                system_bus.map(ScopeBus::SystemWide),
             )),
             MicrovmRecord::Guest(_) | MicrovmRecord::Listed(_) => GuestSwitch::Unswitched,
         }
@@ -161,10 +164,11 @@ impl From<NodeStateMessage> for MicrovmGuestMessage {
 }
 
 impl MicrovmGuestRow {
-    pub fn adopt(self, record: MicrovmRecord) -> Self {
+    #[must_use]
+    pub fn adopt(self, record: MicrovmRecord, system_bus: &BusLink<SystemBus>) -> Self {
         let guest_switch = match (&self.guest_switch, &record) {
             (GuestSwitch::Unit(_), MicrovmRecord::Unit { .. }) => self.guest_switch,
-            _ => GuestSwitch::from(&record),
+            _ => GuestSwitch::for_record(&record, system_bus),
         };
         Self {
             record,
@@ -173,6 +177,7 @@ impl MicrovmGuestRow {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.record.name()))
     }
@@ -222,6 +227,7 @@ impl MicrovmGuestRow {
         }
     }
 
+    #[must_use]
     pub fn sections(&self, clock: Clock) -> Vec<Section> {
         match &self.record {
             MicrovmRecord::Unit {
@@ -252,10 +258,12 @@ impl MicrovmGuestRow {
         }
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, MicrovmGuestMessage> {
         status_glyph(guest_glyph(), self.look(), config.theme.font.icon_size_px)
     }
 
+    #[must_use]
     pub fn value_view<'node>(
         &self,
         config: &Config,
@@ -332,7 +340,12 @@ impl PanelNode for MicrovmGuestRow {
         clock: Clock,
     ) -> NodeAction<MicrovmGuestMessage> {
         match (message, &mut self.guest_switch) {
-            (MicrovmGuestMessage::State(message), _) => self.state.update(message).into(),
+            (MicrovmGuestMessage::State(message), guest_switch) => {
+                if let GuestSwitch::Unit(unit_switch) = guest_switch {
+                    unit_switch.adopt_buses(&message);
+                }
+                self.state.update(message)
+            }
             (MicrovmGuestMessage::Pressed, GuestSwitch::Unit(unit_switch)) => {
                 unit_switch.press().map(MicrovmGuestMessage::Switch).into()
             }
@@ -366,9 +379,9 @@ impl PanelNode for MicrovmGuestRow {
     fn subscription(&self, _config: &Config) -> Subscription<MicrovmGuestMessage> {
         match (&self.guest_switch, self.state.liveness()) {
             (GuestSwitch::Unswitched, _) | (_, Liveness::Closed) => Subscription::none(),
-            (GuestSwitch::Unit(unit_switch), _) => unit_switch
-                .own_bus_subscription()
-                .map(MicrovmGuestMessage::Switch),
+            (GuestSwitch::Unit(unit_switch), _) => {
+                unit_switch.subscription().map(MicrovmGuestMessage::Switch)
+            }
         }
     }
 }

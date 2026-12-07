@@ -184,7 +184,7 @@ impl PanelNode for AdapterConnection {
                 async move { toggle_wifi_adapter(&adapter_device).await },
             )
             .into(),
-            AdapterConnectionMessage::State(message) => self.state.update(message).into(),
+            AdapterConnectionMessage::State(message) => self.state.update(message),
         }
     }
 }

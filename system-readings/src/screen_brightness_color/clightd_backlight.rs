@@ -9,7 +9,7 @@ use crate::{
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::{PeriodicPolling, SnapshotDeliveryStreams},
     system_protocol_clients::{
-        dbus_desktop_buses::{DesktopBuses, name_owned},
+        dbus_desktop_buses::{SystemBus, name_owned},
         sysfs_attribute_reads::{list_dir, read_i64},
     },
 };
@@ -59,12 +59,12 @@ const BACKLIGHT_RECHECK: PeriodicPolling = PeriodicPolling::every(Duration::from
 
 impl SnapshotSource for Vec<Backlight> {
     type Error = zbus::Error;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Backlight";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         name_owned(system.clone(), CLIGHTD_SERVICE).while_available(
             move || backlight_deliveries(system.clone()).repeats_as_unchanged(),
             || SnapshotDelivery::SourceUnavailable,
@@ -114,11 +114,16 @@ pub async fn system_backlight_proxy() -> zbus::Result<ClightdBacklightProxy<'sta
         .await
 }
 
-pub async fn poll_all() -> Vec<Backlight> {
-    let listed_backlights = match system_backlight_proxy().await {
-        Ok(proxy) => proxy.get_all("").await.map(backlights),
-        Err(proxy_failure) => Err(proxy_failure),
-    };
+pub async fn poll_all(system_bus: SystemBus) -> Vec<Backlight> {
+    let listed_backlights =
+        match proxy::Builder::<ClightdBacklightProxy<'static>>::new(&system_bus.connection)
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await
+        {
+            Ok(proxy) => proxy.get_all("").await.map(backlights),
+            Err(proxy_failure) => Err(proxy_failure),
+        };
     listed_backlights.unwrap_or_else(|backlight_failure| {
         tracing::warn!("backlight: clightd listing failed: {backlight_failure}");
         Vec::new()

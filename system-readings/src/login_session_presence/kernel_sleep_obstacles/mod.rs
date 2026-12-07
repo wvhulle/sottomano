@@ -17,7 +17,7 @@ use crate::{
     non_empty_text::non_empty,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule, signal_rule},
-        dbus_desktop_buses::{BusReadError, DesktopBuses, OnBus},
+        dbus_desktop_buses::{BusReadError, OnBus, SystemBus},
     },
 };
 
@@ -222,12 +222,12 @@ struct ObstacleReaders {
 
 impl SnapshotSource for SleepObstacles {
     type Error = BusReadError;
-    type StreamInputs = OnBus<Duration>;
+    type StreamInputs = OnBus<SystemBus, Duration>;
 
     const NAME: &'static str = "Sleep obstacles";
 
     fn delivery_stream(
-        watch: OnBus<Duration>,
+        watch: OnBus<SystemBus, Duration>,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         SnapshotDelivery::live_push_deliveries(watch, obstacle_changes)
             .map(SnapshotDelivery::unavailable_when_absent)
@@ -235,14 +235,14 @@ impl SnapshotSource for SleepObstacles {
 }
 
 async fn obstacle_changes(
-    watch: OnBus<Duration>,
+    watch: OnBus<SystemBus, Duration>,
 ) -> Result<impl Stream<Item = Result<SleepObstacles, BusReadError>> + Send, BusReadError> {
     let OnBus {
-        buses,
+        bus: system_bus,
         inputs: idle_onset_after,
     } = watch;
     let logind_changes = change_triggers(
-        &buses.system,
+        &system_bus.connection,
         [
             properties_changed_rule(LOGIND_SERVICE, LOGIND_MANAGER_INTERFACE)?,
             properties_changed_rule(UPOWER_SERVICE, UPOWER_INTERFACE)?,
@@ -257,14 +257,14 @@ async fn obstacle_changes(
     let idle_onsets = input_idle_edges(idle_onset_after)
         .filter(|edge| ready(*edge == IdleEdge::Idled))
         .map(|_| Ok(()));
-    let readers = prepare_readers(buses).await?;
+    let readers = prepare_readers(system_bus).await?;
     Ok(stream::select(logind_changes, idle_onsets)
         .triggered_rereads(move || read_obstacles(readers.clone())))
 }
 
-async fn prepare_readers(buses: DesktopBuses) -> Result<ObstacleReaders, BusReadError> {
+async fn prepare_readers(system_bus: SystemBus) -> Result<ObstacleReaders, BusReadError> {
     Ok(ObstacleReaders {
-        manager: ManagerProxy::builder(&buses.system)
+        manager: ManagerProxy::builder(&system_bus.connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?,

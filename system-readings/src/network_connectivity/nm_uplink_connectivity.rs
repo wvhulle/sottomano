@@ -7,7 +7,7 @@ use crate::{
         network_manager_proxies::{self, Connectivity},
         nm_samples,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,13 +17,13 @@ pub struct UplinkConnectivity {
 
 impl SnapshotSource for UplinkConnectivity {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Connectivity";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         nm_samples(
-            buses.system,
+            system_bus.connection,
             network_manager_proxies::CONNECTIVITY_PROPERTIES,
             network_manager_proxies::manager_connectivity,
         )

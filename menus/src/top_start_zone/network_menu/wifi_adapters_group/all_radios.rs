@@ -156,7 +156,7 @@ impl PanelNode for AllWifiRadios {
                 logged_failure_task("toggle all Wi-Fi radios".to_owned(), toggle_wifi_radio())
                     .into()
             }
-            AllWifiRadiosMessage::State(message) => self.state.update(message).into(),
+            AllWifiRadiosMessage::State(message) => self.state.update(message),
         }
     }
 }

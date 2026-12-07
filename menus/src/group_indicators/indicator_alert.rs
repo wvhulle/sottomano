@@ -44,6 +44,7 @@ pub struct ToastMessages<Message> {
 }
 
 impl<Message: Clone> DeclaredToasts<Message> {
+    #[must_use]
     pub fn alert_lines(
         &self,
         name: &str,

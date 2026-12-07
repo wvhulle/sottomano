@@ -3,7 +3,7 @@ use futures::{Stream, StreamExt};
 use crate::{
     SnapshotDelivery, SnapshotSource,
     delivery_cadence_drivers::SnapshotDeliveryStreams,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses, InterfaceOffer},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, InterfaceOffer, SessionBus},
     voice_dictation_input::notulist_interface_offers,
 };
 
@@ -15,12 +15,14 @@ pub struct NotulistInterfaceMismatch {
 
 impl SnapshotSource for NotulistInterfaceMismatch {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Interface mismatch";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        notulist_interface_offers(buses.session)
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        notulist_interface_offers(session_bus.connection)
             .map(|offer| match offer {
                 Some(Ok(InterfaceOffer::OtherVersionsOffered {
                     expected_interface,

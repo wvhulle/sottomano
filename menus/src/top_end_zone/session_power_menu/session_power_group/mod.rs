@@ -21,16 +21,19 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
-use sottomano_system_readings::login_session_presence::{
-    logind_action_permissions::{self, ActionAuthorisation, Permissions},
-    session_power_actions::SessionAction,
+use sottomano_system_readings::{
+    login_session_presence::{
+        logind_action_permissions::{self, ActionAuthorisation, Permissions},
+        session_power_actions::SessionAction,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
 use crate::{
     bottom_end_zone::session_menu::idle_pause_groups::{ResolvedIdleChain, ScheduledAfterIdle},
-    group_indicators::node_tree::NodeAction,
+    group_indicators::node_tree::{BusLink, NodeAction, NodeStateMessage},
     panel_menus::menu_update::ShellRequest,
 };
 
@@ -122,24 +125,31 @@ pub fn session_action_icon(action: SessionAction) -> Phosphor {
 #[derive(Default)]
 pub struct SessionPowerGroup {
     permissions: Permissions,
+    system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum SessionMessage {
+    State(NodeStateMessage),
     PermissionsLoaded(Permissions),
     Press(SessionAction),
 }
 
 impl SessionPowerGroup {
-    pub fn load() -> Task<SessionMessage> {
-        Task::perform(
-            logind_action_permissions::read(),
-            SessionMessage::PermissionsLoaded,
-        )
-    }
-
     pub fn update(&mut self, message: SessionMessage) -> NodeAction<SessionMessage> {
         match message {
+            SessionMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                match (&message, &self.system_bus) {
+                    (NodeStateMessage::Buses(_), BusLink::Connected(system_bus)) => {
+                        NodeAction::Run(Task::perform(
+                            logind_action_permissions::read(system_bus.clone()),
+                            SessionMessage::PermissionsLoaded,
+                        ))
+                    }
+                    _ => NodeAction::None,
+                }
+            }
             SessionMessage::PermissionsLoaded(permissions) => {
                 self.permissions = permissions;
                 NodeAction::None

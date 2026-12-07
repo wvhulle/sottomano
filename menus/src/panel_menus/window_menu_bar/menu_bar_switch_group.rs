@@ -82,10 +82,12 @@ impl Default for WindowMenuBarSwitch {
 }
 
 impl WindowMenuBarSwitch {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::WindowMenuBarSwitch.title())
     }
 
+    #[must_use]
     pub fn lookup_failure<'input>(
         &self,
         focused_menu_bar: &'input FocusedMenuBar,
@@ -184,6 +186,7 @@ impl WindowMenuBarSwitch {
         .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         row: &NodeName,
@@ -303,14 +306,16 @@ impl PanelNode for WindowMenuBarSwitch {
                 .lookup_failure
                 .update(message, config, clock)
                 .map(WindowMenuBarSwitchMessage::LookupFailure),
-            WindowMenuBarSwitchMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            WindowMenuBarSwitchMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             WindowMenuBarSwitchMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

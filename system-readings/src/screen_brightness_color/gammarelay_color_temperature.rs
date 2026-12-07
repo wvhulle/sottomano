@@ -10,7 +10,7 @@ use crate::{
     delivery_cadence_drivers::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
-        dbus_desktop_buses::{BusReadError, DesktopBuses, name_owned},
+        dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
     },
 };
 
@@ -44,15 +44,17 @@ pub struct ColorTemperature {
 
 impl SnapshotSource for ColorTemperature {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Screen dimming";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        name_owned(buses.session.clone(), RELAY_SERVICE).while_available(
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        name_owned(session_bus.connection.clone(), RELAY_SERVICE).while_available(
             move || {
-                let buses = buses.clone();
-                SnapshotDelivery::live_push_deliveries(buses, relay_changes)
+                let session_bus = session_bus.clone();
+                SnapshotDelivery::live_push_deliveries(session_bus, relay_changes)
                     .map(SnapshotDelivery::unavailable_when_absent)
             },
             || SnapshotDelivery::SourceUnavailable,
@@ -61,14 +63,14 @@ impl SnapshotSource for ColorTemperature {
 }
 
 async fn relay_changes(
-    buses: DesktopBuses,
+    session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<ColorTemperature, BusReadError>> + Send, BusReadError> {
-    let relay = GammaRelayProxy::builder(&buses.session)
+    let relay = GammaRelayProxy::builder(&session_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
     let changes = change_triggers(
-        &buses.session,
+        &session_bus.connection,
         [properties_changed_rule(RELAY_SERVICE, RELAY_INTERFACE)?],
     )
     .await?;

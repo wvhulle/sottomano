@@ -124,10 +124,12 @@ impl From<NodeStateMessage> for X3dCacheModeMessage {
 }
 
 impl X3dCacheMode {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(X3dCachePreference::NAME)
     }
 
+    #[must_use]
     pub fn sections(&self, readings: &ComputeReadings) -> Vec<Section> {
         let chiplet_roles = readings.cpu_clock.sections_described_by(|cpu_clock| {
             vec![
@@ -250,7 +252,7 @@ impl PanelNode for X3dCacheMode {
                 .press()
                 .map(X3dCacheModeMessage::Toggle)
                 .into(),
-            X3dCacheModeMessage::State(message) => self.state.update(message).into(),
+            X3dCacheModeMessage::State(message) => self.state.update(message),
         }
     }
 

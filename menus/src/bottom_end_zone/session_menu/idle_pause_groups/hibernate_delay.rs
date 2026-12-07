@@ -93,6 +93,7 @@ pub enum DelayFailureShown<'readings> {
 }
 
 impl IdleReadings {
+    #[must_use]
     pub fn system_delay_shown(&self) -> SystemDelayShown {
         let StageSchedule::AsleepAfterStandby { asleep_for } =
             self.idle_chain().stage(IdleAction::Hibernate).schedule
@@ -115,6 +116,7 @@ impl IdleReadings {
         }
     }
 
+    #[must_use]
     pub fn delay_failure_shown(&self) -> DelayFailureShown<'_> {
         let StageSchedule::AsleepAfterStandby { .. } =
             self.idle_chain().stage(IdleAction::Hibernate).schedule
@@ -213,7 +215,7 @@ impl PanelNode for SystemHibernateDelayRow {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }
 
@@ -288,6 +290,6 @@ impl PanelNode for HibernateDelayFailureRow {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

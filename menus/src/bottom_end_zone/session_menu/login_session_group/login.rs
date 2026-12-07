@@ -23,14 +23,15 @@ use sottomano_system_readings::{
     login_session_presence::logind_session_facts::{
         GreeterProgram, LeaderName, SessionIdentity, SessionIdleness, SessionInfo,
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
 use super::{LoginRowInput, LoginSessionReadings};
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -120,6 +121,7 @@ fn session_info_sections(session_info: &SessionInfo) -> Vec<Section> {
 pub struct LoginRow {
     pub session: SubscribedSnapshot<SessionInfo>,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -204,14 +206,18 @@ impl PanelNode for LoginRow {
                 self.session.receive(*delivery, clock);
                 NodeAction::None
             }
-            LoginMessage::State(message) => self.state.update(message).into(),
+            LoginMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<LoginMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::own_bus::<SessionInfo>(
-                |buses, ()| buses,
+            Liveness::Open => NodeFeed::on_bus::<SessionInfo, _>(
+                &self.system_bus,
+                |bus, ()| bus,
                 |delivery| LoginMessage::Session(Box::new(delivery)),
             )
             .subscription(),

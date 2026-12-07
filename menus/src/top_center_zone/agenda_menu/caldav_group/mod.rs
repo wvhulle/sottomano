@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 pub mod open_tasks;
 pub mod upcoming_events;
 
@@ -46,6 +49,7 @@ pub struct CaldavGroup {
     pub upcoming_events: UpcomingEvents,
     pub open_tasks: OpenTasks,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -73,6 +77,7 @@ impl CaldavGroup {
             ..IndicatorState::from(state.row_key(NodeName::fixed(name)))
         };
         Self {
+            system_bus: BusLink::Disconnected,
             password: secrets.caldav_password.clone(),
             upcoming_events: UpcomingEvents {
                 events: SubscribedSnapshot::default(),
@@ -108,6 +113,7 @@ impl CaldavGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Caldav.title())
     }
@@ -135,6 +141,7 @@ impl CaldavGroup {
         glyph.view(config.theme.font.icon_size_px, text_color)
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -164,6 +171,7 @@ impl CaldavGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match row {
             name if *name == self.upcoming_events.name() => NodeCard::described(
@@ -258,14 +266,20 @@ impl PanelNode for CaldavGroup {
                 .open_tasks
                 .update(message, config, clock)
                 .map(CaldavMessage::OpenTasks),
-            CaldavMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            CaldavMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             CaldavMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -276,28 +290,31 @@ impl PanelNode for CaldavGroup {
         };
         let events_feed = match self.upcoming_events.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => NodeFeed::keyed_own_bus::<
-                UpcomingEventList,
-                CaldavAccount,
-            >(
-                account.clone(),
-                |buses, account| OnBus {
-                    buses,
-                    inputs: account,
-                },
-                |_account, delivery| {
-                    CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(delivery)))
-                },
-            )
-            .subscription(),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                NodeFeed::keyed_on_bus::<UpcomingEventList, _, CaldavAccount>(
+                    &self.system_bus,
+                    account.clone(),
+                    |bus, account| OnBus {
+                        bus,
+                        inputs: account,
+                    },
+                    |_account, delivery| {
+                        CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(
+                            delivery,
+                        )))
+                    },
+                )
+                .subscription()
+            }
         };
         let tasks_feed = match self.open_tasks.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_own_bus::<OpenTaskList, CaldavAccount>(
+                NodeFeed::keyed_on_bus::<OpenTaskList, _, CaldavAccount>(
+                    &self.system_bus,
                     account,
-                    |buses, account| OnBus {
-                        buses,
+                    |bus, account| OnBus {
+                        bus,
                         inputs: account,
                     },
                     |_account, delivery| {

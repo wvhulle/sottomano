@@ -15,7 +15,10 @@ use super::{
         FlickTracker, PointerDisplacement, StickPosition, pointer_displacement,
     },
 };
-use crate::delivery_cadence_drivers::ChangeWatchFailure;
+use crate::{
+    delivery_cadence_drivers::ChangeWatchFailure,
+    gamepad_controller_input::evdev_gamepad_devices::gamepad_node_discovery::BluetoothAliasBus,
+};
 
 const POINTER_TICK: Duration = Duration::from_millis(8);
 const LONGEST_POINTER_STEP: Duration = Duration::from_millis(32);
@@ -53,6 +56,7 @@ impl PointerGate {
 pub struct GamepadStreamSettings {
     pub steering: PointerSteeringSettings,
     pub gate: PointerGate,
+    pub alias_bus: BluetoothAliasBus,
 }
 
 #[derive(Debug, Clone, PartialEq)]

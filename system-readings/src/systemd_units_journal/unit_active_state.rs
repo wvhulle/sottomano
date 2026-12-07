@@ -13,7 +13,8 @@ use crate::{
     container_run_state::RunChange,
     delivery_cadence_drivers::ChangeTriggerStreams,
     system_protocol_clients::{
-        dbus_change_signals::change_triggers, dbus_desktop_buses::OnBus,
+        dbus_change_signals::change_triggers,
+        dbus_desktop_buses::{OnBus, ScopeBus},
         protocol_peer_reconnects::subscribed,
     },
     systemd_units_journal::SystemdUnitScope,
@@ -75,12 +76,12 @@ pub struct UnitActiveState {
 
 impl SnapshotSource for UnitActiveState {
     type Error = zbus::Error;
-    type StreamInputs = OnBus<ScopedSystemdUnit>;
+    type StreamInputs = OnBus<ScopeBus, ScopedSystemdUnit>;
 
     const NAME: &'static str = "Systemd unit activity";
 
     fn delivery_stream(
-        unit: OnBus<ScopedSystemdUnit>,
+        unit: OnBus<ScopeBus, ScopedSystemdUnit>,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         unit_activity(unit).map(|activity| {
             SnapshotDelivery::live_push(activity.map(|activity| UnitActiveState { activity }))
@@ -88,7 +89,9 @@ impl SnapshotSource for UnitActiveState {
     }
 }
 
-pub fn unit_running(unit: OnBus<ScopedSystemdUnit>) -> impl Stream<Item = Availability> + Send {
+pub fn unit_running(
+    unit: OnBus<ScopeBus, ScopedSystemdUnit>,
+) -> impl Stream<Item = Availability> + Send {
     unit_activity(unit).map(|activity| match activity {
         Ok(UnitActivity::Running) => Availability::Available,
         Ok(_) => Availability::Unavailable,
@@ -100,7 +103,7 @@ pub fn unit_running(unit: OnBus<ScopedSystemdUnit>) -> impl Stream<Item = Availa
 }
 
 fn unit_activity(
-    unit: OnBus<ScopedSystemdUnit>,
+    unit: OnBus<ScopeBus, ScopedSystemdUnit>,
 ) -> impl Stream<Item = zbus::Result<UnitActivity>> + Send {
     subscribed(unit, |unit| {
         activity_changes(unit.connection(), unit.inputs.unit_name)

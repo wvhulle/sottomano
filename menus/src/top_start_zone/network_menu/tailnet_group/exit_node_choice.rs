@@ -201,7 +201,7 @@ impl PanelNode for ExitNodeChoice {
     ) -> NodeAction<TailnetRowMessage> {
         match message {
             TailnetRowMessage::Press(_) => NodeAction::None,
-            TailnetRowMessage::State(message) => self.state.update(message).into(),
+            TailnetRowMessage::State(message) => self.state.update(message),
         }
     }
 }

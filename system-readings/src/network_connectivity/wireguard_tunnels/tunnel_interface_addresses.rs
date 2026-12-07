@@ -7,34 +7,35 @@ use crate::{
     delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure},
     network_connectivity::network_manager_proxies,
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus,
+        dbus_desktop_buses::{OnBus, SystemBus},
         shell_command_output::{self, WatchedCommandError},
     },
 };
 
 impl SnapshotSource for TunnelAddress {
     type Error = WatchedCommandError;
-    type StreamInputs = OnBus<String>;
+    type StreamInputs = OnBus<SystemBus, String>;
 
     const NAME: &'static str = "Tunnel address";
 
     fn delivery_stream(
-        watched: OnBus<String>,
+        watched: OnBus<SystemBus, String>,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         SnapshotDelivery::live_push_deliveries(watched, address_changes)
     }
 }
 
 async fn address_changes(
-    watched: OnBus<String>,
+    watched: OnBus<SystemBus, String>,
 ) -> Result<
     impl Stream<Item = Result<TunnelAddress, WatchedCommandError>> + Send,
     WatchedCommandError,
 > {
-    let addressing = network_manager_proxies::changes(&watched.buses.system, ADDRESSING_PROPERTIES)
-        .await
-        .map_err(ChangeWatchFailure::from)?
-        .map_err(ChangeWatchFailure::from);
+    let addressing =
+        network_manager_proxies::changes(&watched.bus.connection, ADDRESSING_PROPERTIES)
+            .await
+            .map_err(ChangeWatchFailure::from)?
+            .map_err(ChangeWatchFailure::from);
     Ok(addressing.triggered_rereads(move || {
         let tunnel = watched.inputs.clone();
         async move { Ok(interface_ip(&tunnel).await) }

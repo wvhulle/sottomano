@@ -232,7 +232,7 @@ impl PanelNode for PlayingTrack {
     ) -> NodeAction<PlayingTrackMessage> {
         match message {
             PlayingTrackMessage::Raise => NodeAction::None,
-            PlayingTrackMessage::State(message) => self.state.update(message).into(),
+            PlayingTrackMessage::State(message) => self.state.update(message),
         }
     }
 }

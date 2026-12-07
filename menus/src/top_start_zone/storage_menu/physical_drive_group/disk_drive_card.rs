@@ -280,13 +280,12 @@ impl DiskDriveCard {
                 .bcachefs_members
                 .values()
                 .find(|member| member.name() == *name)
-                .map(|member| {
+                .map_or_else(NodeCard::default, |member| {
                     NodeCard::described(
                         member.sections(readings),
                         &member.gestures(config, self.row_input(NodePlace::PanelItem)),
                     )
-                })
-                .unwrap_or_else(|| NodeCard::default()),
+                }),
         }
     }
 
@@ -471,12 +470,12 @@ impl PanelNode for DiskDriveCard {
                 self.stored = RestoredStates::Restored(stored.clone());
                 let message = NodeStateMessage::Restore(stored);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             DiskDriveMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

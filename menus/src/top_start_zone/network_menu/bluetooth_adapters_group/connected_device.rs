@@ -387,7 +387,7 @@ impl PanelNode for ConnectedPeripheral {
                 disconnect_bluetooth_device(self.device.object_path.clone()),
             )
             .into(),
-            ConnectedPeripheralMessage::State(message) => self.state.update(message).into(),
+            ConnectedPeripheralMessage::State(message) => self.state.update(message),
         }
     }
 }

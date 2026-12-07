@@ -72,6 +72,7 @@ impl CompositorStylingGroup {
         )]
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::CompositorStyling.title())
     }
@@ -143,6 +144,7 @@ impl CompositorStylingGroup {
         rows
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         match row {
             name if *name == self.corner_radius.name() => NodeCard::described(
@@ -336,9 +338,11 @@ impl PanelNode for CompositorStylingGroup {
             CompositorStylingMessage::RulesWritten(written) => {
                 NodeAction::Run(self.finish_rules_write(written))
             }
-            CompositorStylingMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            CompositorStylingMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             CompositorStylingMessage::State(message) => {
                 let changed = self.state.update(message);
@@ -347,7 +351,7 @@ impl PanelNode for CompositorStylingGroup {
                     self.gaps.slider.close();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

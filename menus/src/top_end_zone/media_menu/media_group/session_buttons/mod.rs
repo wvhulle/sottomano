@@ -136,7 +136,7 @@ impl PanelNode for StopButton {
     ) -> NodeAction<StopMessage> {
         match message {
             StopMessage::Pressed => NodeAction::None,
-            StopMessage::State(message) => self.state.update(message).into(),
+            StopMessage::State(message) => self.state.update(message),
         }
     }
 }
@@ -250,7 +250,7 @@ impl PanelNode for QuitButton {
                 self.quit_button.disarm();
                 NodeAction::None
             }
-            QuitMessage::State(message) => self.state.update(message).into(),
+            QuitMessage::State(message) => self.state.update(message),
         }
     }
 }

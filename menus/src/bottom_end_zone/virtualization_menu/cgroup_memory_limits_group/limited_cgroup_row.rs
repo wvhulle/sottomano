@@ -66,10 +66,12 @@ impl From<NodeStateMessage> for LimitedCgroupMessage {
 }
 
 impl LimitedCgroupRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.cgroup.unit_name.clone()))
     }
 
+    #[must_use]
     pub fn sections(&self) -> Vec<Section> {
         vec![Section::new(
             "Memory",
@@ -149,10 +151,12 @@ impl LimitedCgroupRow {
         }
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, LimitedCgroupMessage> {
         status_glyph(cgroup_glyph(), self.look(), config.theme.font.icon_size_px)
     }
 
+    #[must_use]
     pub fn value_view<'node>(
         &self,
         config: &Config,
@@ -226,7 +230,7 @@ impl PanelNode for LimitedCgroupRow {
                 )
                 .open(),
             ),
-            LimitedCgroupMessage::State(message) => self.state.update(message).into(),
+            LimitedCgroupMessage::State(message) => self.state.update(message),
         }
     }
 }

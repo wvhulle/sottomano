@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod machine_record;
 mod virtual_machine_rows;
 
@@ -43,6 +46,7 @@ pub struct VirtualMachinesGroup {
     pub machines: BTreeMap<String, VirtualMachineRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -65,6 +69,7 @@ fn machines_glyph() -> IconGlyph {
 impl Default for VirtualMachinesGroup {
     fn default() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
             readout: SubscribedSnapshot::default(),
             machines: BTreeMap::new(),
             restored: RestoredStates::default(),
@@ -76,6 +81,7 @@ impl Default for VirtualMachinesGroup {
 }
 
 impl VirtualMachinesGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::VirtualMachines.title())
     }
@@ -120,6 +126,7 @@ impl VirtualMachinesGroup {
         NodeAction::None
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -138,6 +145,7 @@ impl VirtualMachinesGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match self.machines.get(&row.to_string()) {
             Some(machine) => NodeCard::described(
@@ -241,21 +249,21 @@ impl PanelNode for VirtualMachinesGroup {
                     .update(message, config, clock)
                     .map(move |message| VirtualMachinesMessage::Machine(name.clone(), message))
             }
-            VirtualMachinesMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            VirtualMachinesMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored.into(),
-                    self.to_machines(&message, config, clock),
-                ])
+                NodeAction::Batch(vec![restored, self.to_machines(&message, config, clock)])
             }
             VirtualMachinesMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![
-                    changed.into(),
-                    self.to_machines(&inherit, config, clock),
-                ])
+                NodeAction::Batch(vec![changed, self.to_machines(&inherit, config, clock)])
             }
         }
     }
@@ -267,8 +275,9 @@ impl PanelNode for VirtualMachinesGroup {
                 .values()
                 .any(|machine| machine.state.liveness() != Liveness::Closed);
         if listed {
-            NodeFeed::own_bus::<VirtualMachinesReadout>(
-                |buses, ()| buses,
+            NodeFeed::on_bus::<VirtualMachinesReadout, _>(
+                &self.system_bus,
+                |bus, ()| bus,
                 VirtualMachinesMessage::Machines,
             )
             .subscription()

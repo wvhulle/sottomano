@@ -202,7 +202,7 @@ impl PanelNode for DriveHealthState {
                 self.state
                     .raised(drive_health_alert(health), &self.name(), config, clock)
             }
-            DriveHealthMessage::State(message) => self.state.update(message).into(),
+            DriveHealthMessage::State(message) => self.state.update(message),
         }
     }
 }

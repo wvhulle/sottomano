@@ -168,7 +168,7 @@ impl PanelNode for BatteryTimeLeft {
     ) -> NodeAction<BatteryTimeLeftMessage> {
         match message {
             BatteryTimeLeftMessage::SwitchToProfile(_) => NodeAction::None,
-            BatteryTimeLeftMessage::State(message) => self.state.update(message).into(),
+            BatteryTimeLeftMessage::State(message) => self.state.update(message),
         }
     }
 }

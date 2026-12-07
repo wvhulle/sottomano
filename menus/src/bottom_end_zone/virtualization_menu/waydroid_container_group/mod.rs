@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod waydroid_rows;
 mod waydroid_session_row;
 
@@ -70,6 +73,7 @@ pub struct WaydroidContainerGroup {
     pub container: WaydroidContainerRow,
     pub session: WaydroidSessionRow,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -99,6 +103,7 @@ impl Default for WaydroidContainerGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus: BusLink::Disconnected,
             readings: WaydroidReadings::default(),
             container: WaydroidContainerRow {
                 container_switch: UnitSwitch::new(
@@ -107,6 +112,7 @@ impl Default for WaydroidContainerGroup {
                         unit_name: WAYDROID_CONTAINER_UNIT.to_owned(),
                     },
                     CONTAINER_SWITCH_FACE,
+                    BusLink::Disconnected,
                 ),
                 state: row_state(CONTAINER_ROW_NAME),
             },
@@ -119,6 +125,7 @@ impl Default for WaydroidContainerGroup {
 }
 
 impl WaydroidContainerGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::WaydroidContainer.title())
     }
@@ -135,6 +142,7 @@ impl WaydroidContainerGroup {
         }
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, WaydroidGroupMessage> {
         status_glyph(
             android_glyph(),
@@ -175,6 +183,7 @@ impl WaydroidContainerGroup {
         }
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         match row {
             name if *name == self.container.name() => NodeCard::described(
@@ -304,14 +313,20 @@ impl PanelNode for WaydroidContainerGroup {
                 .session
                 .update(message, config, clock)
                 .map(WaydroidGroupMessage::Session),
-            WaydroidGroupMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            WaydroidGroupMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             WaydroidGroupMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -330,8 +345,9 @@ impl PanelNode for WaydroidContainerGroup {
             NodeFeed::snapshot_feed::<WaydroidProbe>((), WaydroidGroupMessage::Probe)
                 .subscription(),
             if listed {
-                NodeFeed::own_bus::<WaydroidListing>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<WaydroidListing, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     WaydroidGroupMessage::Listing,
                 )
                 .subscription()
@@ -339,8 +355,9 @@ impl PanelNode for WaydroidContainerGroup {
                 Subscription::none()
             },
             if detailed {
-                NodeFeed::own_bus::<WaydroidReadout>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<WaydroidReadout, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     WaydroidGroupMessage::Readout,
                 )
                 .subscription()

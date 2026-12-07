@@ -57,6 +57,7 @@ impl From<NodeStateMessage> for AlertSoundMessage {
 }
 
 impl AlertSoundSwitch {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(ALERT_SOUND_NAME)
     }
@@ -141,7 +142,7 @@ impl PanelNode for AlertSoundSwitch {
             AlertSoundMessage::Pressed => NodeAction::Shell(ShellRequest::Notification(
                 NotificationMessage::Preference(ToastPreferenceMessage::ToggleAlertSound),
             )),
-            AlertSoundMessage::State(message) => self.state.update(message).into(),
+            AlertSoundMessage::State(message) => self.state.update(message),
         }
     }
 }

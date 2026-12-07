@@ -16,7 +16,7 @@ use crate::{
         network_manager_proxies::{self, DeviceGateway},
         nm_samples,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 const GATEWAY_PROBES_IN_FLIGHT: usize = 8;
@@ -34,13 +34,13 @@ pub struct GatewayLatencies {
 
 impl SnapshotSource for GatewayLatencies {
     type Error = LatencyProbeError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Router latency";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         let gateway_changes = nm_samples(
-            buses.system,
+            system_bus.connection,
             network_manager_proxies::GATEWAY_PROPERTIES,
             network_manager_proxies::device_gateways,
         )

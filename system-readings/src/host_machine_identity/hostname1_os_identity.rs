@@ -13,7 +13,7 @@ use crate::{
     },
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
-        dbus_desktop_buses::{BusReadError, DesktopBuses},
+        dbus_desktop_buses::{BusReadError, SystemBus},
     },
 };
 
@@ -92,21 +92,21 @@ fn current_distribution_ids() -> Vec<String> {
 
 impl SnapshotSource for OperatingSystemIdentity {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Operating system";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(buses, identity_changes)
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        SnapshotDelivery::live_push_deliveries(system_bus, identity_changes)
             .map(SnapshotDelivery::unavailable_when_absent)
     }
 }
 
 async fn identity_changes(
-    buses: DesktopBuses,
+    system_bus: SystemBus,
 ) -> Result<impl Stream<Item = Result<OperatingSystemIdentity, BusReadError>> + Send, BusReadError>
 {
-    let hostname = HostnameProxy::builder(&buses.system)
+    let hostname = HostnameProxy::builder(&system_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
@@ -114,7 +114,7 @@ async fn identity_changes(
     let operating_system = hostname.operating_system_pretty_name().await?;
     let distribution_ids = current_distribution_ids();
     let changes = change_triggers(
-        &buses.system,
+        &system_bus.connection,
         [properties_changed_rule(HOSTNAME_SERVICE, HOSTNAME_SERVICE)?],
     )
     .await?;

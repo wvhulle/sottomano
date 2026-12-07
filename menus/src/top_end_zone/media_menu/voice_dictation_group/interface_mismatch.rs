@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotDelivery, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::notulist_dbus_interface_mismatch::NotulistInterfaceMismatch,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -26,8 +26,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -65,6 +65,7 @@ fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValu
 pub struct InterfaceMismatch {
     pub mismatch: SubscribedSnapshot<NotulistInterfaceMismatch>,
     pub state: IndicatorState,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -156,7 +157,10 @@ impl PanelNode for InterfaceMismatch {
                     None => NodeAction::None,
                 }
             }
-            InterfaceMismatchMessage::State(message) => self.state.update(message).into(),
+            InterfaceMismatchMessage::State(message) => {
+                self.session_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -164,8 +168,9 @@ impl PanelNode for InterfaceMismatch {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::own_bus::<NotulistInterfaceMismatch>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<NotulistInterfaceMismatch, _>(
+                    &self.session_bus,
+                    |bus, ()| bus,
                     InterfaceMismatchMessage::Mismatch,
                 )
                 .subscription()

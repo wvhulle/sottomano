@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod best_models;
 mod credit_spend;
 mod group_rows_view;
@@ -62,6 +65,7 @@ pub struct OpenRouterCreditGroup {
     pub most_used_model: MostUsedModel<3>,
     pub most_used_spend: MostUsedSpend<3>,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -92,6 +96,7 @@ impl OpenRouterCreditGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus: BusLink::Disconnected,
             spend: SubscribedSnapshot::default(),
             credit_spend: CreditSpend {
                 state: IndicatorState {
@@ -100,11 +105,13 @@ impl OpenRouterCreditGroup {
                 },
             },
             strict_budget: StrictBudget {
+                system_bus: BusLink::Disconnected,
                 budget: SubscribedSnapshot::default(),
                 management_key: management_key.clone(),
                 state: row_state(OpenRouterStrictBudget::NAME),
             },
             best_models: BestModels {
+                system_bus: BusLink::Disconnected,
                 rankings: SubscribedSnapshot::default(),
                 management_key: management_key.clone(),
                 state: row_state(OpenRouterModelRankings::NAME),
@@ -120,6 +127,7 @@ impl OpenRouterCreditGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::OpenRouterCredit.title())
     }
@@ -262,14 +270,20 @@ impl PanelNode for OpenRouterCreditGroup {
                 .most_used_spend
                 .update(message, config, clock)
                 .map(OpenRouterCreditMessage::MostUsedSpend),
-            OpenRouterCreditMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            OpenRouterCreditMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             OpenRouterCreditMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -285,7 +299,8 @@ impl PanelNode for OpenRouterCreditGroup {
         let shared_readings = match (readers_live, &self.management_key) {
             (true, StoredSecret::Present(management_key)) => {
                 let budget = &config.panel_menus.services.openrouter_credit;
-                NodeFeed::keyed_own_bus::<OpenRouterSpend, OpenRouterAccount>(
+                NodeFeed::keyed_on_bus::<OpenRouterSpend, _, OpenRouterAccount>(
+                    &self.system_bus,
                     OpenRouterAccount {
                         management_key: management_key.clone(),
                         budget: SpendBudget {
@@ -293,7 +308,7 @@ impl PanelNode for OpenRouterCreditGroup {
                         },
                         daily_warning_usd: budget.daily_warning_usd,
                     },
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_account, delivery| OpenRouterCreditMessage::Spend(delivery),
                 )
                 .subscription()

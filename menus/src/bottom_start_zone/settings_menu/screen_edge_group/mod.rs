@@ -119,6 +119,7 @@ impl ScreenEdgeGroup {
         )
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::ScreenEdge.title())
     }
@@ -233,6 +234,7 @@ impl ScreenEdgeGroup {
         ]
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         match row {
             name if *name == self.edge_shadow.name() => NodeCard::described(

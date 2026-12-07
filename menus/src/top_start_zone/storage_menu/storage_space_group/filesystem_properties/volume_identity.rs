@@ -32,11 +32,11 @@ impl VolumeIdentityIndicator<'_> {
             Some(named_version) => named_version.to_owned(),
             None => fs_type.clone(),
         };
-        let label = match volume.property_value(VolumePropertyKind::Label) {
+
+        match volume.property_value(VolumePropertyKind::Label) {
             Some(volume_label) => format!("{format_text}  “{volume_label}”"),
             None => format_text,
-        };
-        label
+        }
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

@@ -17,6 +17,7 @@ use sottomano_system_readings::{
     network_connectivity::{
         network_manager_proxies::Connectivity, nm_uplink_connectivity::UplinkConnectivity,
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{
     Config,
@@ -26,8 +27,8 @@ use sottomano_toml_config::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -44,6 +45,7 @@ fn severity(connectivity: Connectivity) -> Severity {
 pub struct UplinkState {
     pub connectivity: SubscribedSnapshot<UplinkConnectivity>,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -149,7 +151,10 @@ impl PanelNode for UplinkState {
                 );
                 self.state.raised(alert, &self.name(), config, clock)
             }
-            UplinkStateMessage::State(message) => self.state.update(message).into(),
+            UplinkStateMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -157,8 +162,9 @@ impl PanelNode for UplinkState {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::own_bus::<UplinkConnectivity>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<UplinkConnectivity, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     UplinkStateMessage::Connectivity,
                 )
                 .subscription()

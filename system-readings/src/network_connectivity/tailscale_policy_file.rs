@@ -9,7 +9,10 @@ use crate::{
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
+    system_protocol_clients::{
+        dbus_desktop_buses::{OnBus, SystemBus},
+        http_json_client::HttpJsonClient,
+    },
 };
 
 const POLICY_FILE_URL: &str = "https://api.tailscale.com/api/v2/tailnet/-/acl";
@@ -178,18 +181,18 @@ impl From<PolicyFileJson> for TailscalePolicyFile {
 
 impl SnapshotSource for TailscalePolicyFile {
     type Error = AuthenticatedFetchError;
-    type StreamInputs = OnBus<PathBuf>;
+    type StreamInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Tailscale policy file";
 
     fn delivery_stream(
         OnBus {
-            buses,
+            bus: system_bus,
             inputs: token_path,
         }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         let http_client = HttpJsonClient::default();
-        internet_connectivity_gate::while_online(buses, move || {
+        internet_connectivity_gate::while_online(system_bus, move || {
             let token_path = token_path.clone();
             let http_client = http_client.clone();
             PeriodicPolling::every(Duration::from_mins(5)).poll_deliveries(move || {

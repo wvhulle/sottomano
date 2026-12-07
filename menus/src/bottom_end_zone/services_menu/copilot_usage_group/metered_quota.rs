@@ -25,7 +25,7 @@ use sottomano_system_readings::{
         subscription_plan::SubscriptionPlan,
         usage_quota::Quota,
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -35,8 +35,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, Presence,
+            BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -94,6 +94,7 @@ pub struct CopilotMeteredQuota {
     pub metered: SubscribedSnapshot<CopilotMetered>,
     pub gh_auth_token: StoredSecret,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -203,7 +204,10 @@ impl PanelNode for CopilotMeteredQuota {
                     .with_quota_windows(metered.quotas(clock.utc()));
                 self.state.raised(alert, &self.name(), config, clock)
             }
-            CopilotMeteredMessage::State(message) => self.state.update(message).into(),
+            CopilotMeteredMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -214,9 +218,10 @@ impl PanelNode for CopilotMeteredQuota {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_own_bus::<CopilotMetered, PathBuf>(
+                NodeFeed::keyed_on_bus::<CopilotMetered, _, PathBuf>(
+                    &self.system_bus,
                     gh_auth_token.clone(),
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_gh_auth_token, delivery| CopilotMeteredMessage::Metered(delivery),
                 )
                 .subscription()

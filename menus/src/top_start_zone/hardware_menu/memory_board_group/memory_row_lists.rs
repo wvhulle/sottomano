@@ -58,14 +58,12 @@ impl MemoryBoardGroup {
                 } else {
                     SlotBoard::Undescribed
                 };
-                let state = match previous_slots.remove(&key) {
-                    Some(slot) => slot.state,
-                    None => {
-                        let mut fresh_state =
-                            IndicatorState::from(group_state.row_key(name.clone()));
-                        stored.prepare(&mut fresh_state, &group_state.setting());
-                        fresh_state
-                    }
+                let state = if let Some(slot) = previous_slots.remove(&key) {
+                    slot.state
+                } else {
+                    let mut fresh_state = IndicatorState::from(group_state.row_key(name.clone()));
+                    stored.prepare(&mut fresh_state, &group_state.setting());
+                    fresh_state
                 };
                 let slot = MemorySlot {
                     name,

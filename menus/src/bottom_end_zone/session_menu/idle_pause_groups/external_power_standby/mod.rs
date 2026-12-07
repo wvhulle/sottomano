@@ -184,7 +184,7 @@ impl PanelNode for StandbyRow {
         _clock: Clock,
     ) -> NodeAction<StandbyMessage> {
         match message {
-            StandbyMessage::State(message) => self.state.update(message).into(),
+            StandbyMessage::State(message) => self.state.update(message),
             StandbyMessage::Toggle => NodeAction::None,
         }
     }

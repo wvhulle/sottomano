@@ -168,6 +168,9 @@ impl PanelNode for TopEndZone {
                 self.gaming
                     .update(GamingMenuMessage::Shared(shared.clone()), config, clock)
                     .map(TopEndMessage::Gaming),
+                self.session_power
+                    .update(SessionPowerMenuMessage::Shared(shared))
+                    .map(TopEndMessage::SessionPower),
             ]),
         }
     }

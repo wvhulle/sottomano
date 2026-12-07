@@ -200,7 +200,7 @@ impl PanelNode for DownloadEntryRow {
         _clock: Clock,
     ) -> NodeAction<DownloadRowMessage> {
         match message {
-            DownloadRowMessage::State(message) => self.state.update(message).into(),
+            DownloadRowMessage::State(message) => self.state.update(message),
             DownloadRowMessage::OpenDownloads => NodeAction::None,
         }
     }

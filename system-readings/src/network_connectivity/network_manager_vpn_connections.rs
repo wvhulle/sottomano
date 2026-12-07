@@ -11,7 +11,7 @@ use crate::{
         nm_samples,
     },
     non_empty_text::non_empty,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 const PLUGIN_SERVICE_PREFIX: &str = "org.freedesktop.NetworkManager.";
@@ -218,12 +218,12 @@ async fn read(connection: Connection) -> Result<NetworkManagerVpns, BusReadError
 
 impl SnapshotSource for NetworkManagerVpns {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "NetworkManager VPNs";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         device_or_absent(
             system.clone(),
             network_manager_proxies::SERVICE,

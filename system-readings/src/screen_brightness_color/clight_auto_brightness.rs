@@ -8,8 +8,7 @@ use crate::{
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::ChangeTriggerStreams,
     system_protocol_clients::{
-        dbus_desktop_buses,
-        dbus_desktop_buses::{BusReadError, DesktopBuses, name_owned},
+        dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
         inotify_directory_changes::{WatchTarget, changes},
     },
 };
@@ -62,15 +61,17 @@ impl BrightnessCalibration {
 
 impl SnapshotSource for AutoBrightness {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Auto-brightness";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        name_owned(buses.session.clone(), CLIGHT_SERVICE).while_available(
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        name_owned(session_bus.connection.clone(), CLIGHT_SERVICE).while_available(
             move || {
-                let buses = buses.clone();
-                SnapshotDelivery::live_push_deliveries(buses, calibration_changes)
+                let session_bus = session_bus.clone();
+                SnapshotDelivery::live_push_deliveries(session_bus, calibration_changes)
                     .map(SnapshotDelivery::unavailable_when_absent)
             },
             || SnapshotDelivery::SourceUnavailable,
@@ -79,9 +80,9 @@ impl SnapshotSource for AutoBrightness {
 }
 
 async fn calibration_changes(
-    buses: DesktopBuses,
+    session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<AutoBrightness, BusReadError>> + Send, BusReadError> {
-    let conf = ConfBacklightProxy::builder(buses.on(dbus_desktop_buses::Bus::Session))
+    let conf = ConfBacklightProxy::builder(&session_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;

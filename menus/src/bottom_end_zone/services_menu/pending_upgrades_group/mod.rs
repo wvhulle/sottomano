@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod available_upgrades;
 mod firmware_upgrades;
 
@@ -50,6 +53,7 @@ pub struct PendingUpgradesGroup {
     pub available_upgrades: AvailableUpgrades,
     pub firmware_upgrades: FirmwareUpgrades,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -76,6 +80,7 @@ impl Default for PendingUpgradesGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus: BusLink::Disconnected,
             firmware: SubscribedSnapshot::default(),
             available_upgrades: AvailableUpgrades {
                 state: row_state(available_upgrades::AVAILABLE_UPGRADES_NAME),
@@ -92,6 +97,7 @@ impl Default for PendingUpgradesGroup {
 }
 
 impl PendingUpgradesGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::PendingUpgrades.title())
     }
@@ -171,6 +177,7 @@ impl PendingUpgradesGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let headline_name = self.available_upgrades.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -295,14 +302,20 @@ impl PanelNode for PendingUpgradesGroup {
                 .firmware_upgrades
                 .update(message, config, clock)
                 .map(PendingUpgradesMessage::FirmwareUpgrades),
-            PendingUpgradesMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            PendingUpgradesMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             PendingUpgradesMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -316,7 +329,8 @@ impl PanelNode for PendingUpgradesGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         if readers_live {
-            NodeFeed::own_bus::<Vec<FirmwareUpgrade>>(
+            NodeFeed::on_bus::<Vec<FirmwareUpgrade>, _>(
+                &self.system_bus,
                 |buses, _unit| buses,
                 PendingUpgradesMessage::Firmware,
             )

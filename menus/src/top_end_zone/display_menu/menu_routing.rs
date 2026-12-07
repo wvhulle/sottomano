@@ -49,6 +49,7 @@ impl DisplayMenu {
         DarkModeGroup::resume_subscription(buses).map(DisplayMenuMessage::DarkMode)
     }
 
+    #[must_use]
     pub fn card(
         &self,
         key: &IndicatorKey,

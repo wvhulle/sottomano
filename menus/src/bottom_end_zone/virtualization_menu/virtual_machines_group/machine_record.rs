@@ -123,6 +123,7 @@ pub enum MachineRecord {
 }
 
 impl MachineRecord {
+    #[must_use]
     pub fn name(&self) -> String {
         match self {
             MachineRecord::Running(machine) => match &machine.launch_context {

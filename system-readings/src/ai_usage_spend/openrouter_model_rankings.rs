@@ -10,7 +10,10 @@ use crate::{
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
+    system_protocol_clients::{
+        dbus_desktop_buses::{OnBus, SystemBus},
+        http_json_client::HttpJsonClient,
+    },
 };
 
 const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
@@ -162,14 +165,17 @@ impl OpenRouterModelRankings {
 
 impl SnapshotSource for OpenRouterModelRankings {
     type Error = AuthenticatedFetchError;
-    type StreamInputs = OnBus<ModelRankingInputs>;
+    type StreamInputs = OnBus<SystemBus, ModelRankingInputs>;
 
     const NAME: &'static str = "Best models within price cap";
 
     fn delivery_stream(
-        OnBus { buses, inputs }: Self::StreamInputs,
+        OnBus {
+            bus: system_bus,
+            inputs,
+        }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        internet_connectivity_gate::while_online(buses, move || {
+        internet_connectivity_gate::while_online(system_bus, move || {
             let inputs = inputs.clone();
             PeriodicPolling::every(Duration::from_hours(6))
                 .poll_deliveries(move || Self::poll(inputs.clone()))

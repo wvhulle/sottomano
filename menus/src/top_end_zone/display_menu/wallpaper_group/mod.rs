@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod article;
 mod photo_credit;
 mod place;
@@ -52,6 +55,7 @@ pub struct WallpaperGroup {
     pub wallpaper_article: WallpaperArticleLink,
     pub wallpaper_photo: WallpaperPhoto,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -78,6 +82,7 @@ impl WallpaperGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus: BusLink::Disconnected,
             lookup: SubscribedSnapshot::default(),
             unsplash_key: secrets.unsplash_access_key.clone(),
             wallpaper_lookup: WallpaperLookup {
@@ -96,6 +101,7 @@ impl WallpaperGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Wallpaper.title())
     }
@@ -123,6 +129,7 @@ impl WallpaperGroup {
             .map(WallpaperMessage::WallpaperLookup)
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -166,6 +173,7 @@ impl WallpaperGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let headline_name = self.wallpaper_lookup.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -320,14 +328,20 @@ impl PanelNode for WallpaperGroup {
                 .wallpaper_photo
                 .update(message, config, clock)
                 .map(WallpaperMessage::WallpaperPhoto),
-            WallpaperMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            WallpaperMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             WallpaperMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -344,17 +358,19 @@ impl PanelNode for WallpaperGroup {
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
-        match readers_live {
-            true => NodeFeed::keyed_own_bus::<Lookup, PathBuf>(
+        if readers_live {
+            NodeFeed::keyed_on_bus::<Lookup, _, PathBuf>(
+                &self.system_bus,
                 unsplash_key.clone(),
-                |buses, unsplash_key| OnBus {
-                    buses,
+                |bus, unsplash_key| OnBus {
+                    bus,
                     inputs: unsplash_key,
                 },
                 |_unsplash_key, delivery| WallpaperMessage::Lookup(Box::new(delivery)),
             )
-            .subscription(),
-            false => Subscription::none(),
+            .subscription()
+        } else {
+            Subscription::none()
         }
     }
 }

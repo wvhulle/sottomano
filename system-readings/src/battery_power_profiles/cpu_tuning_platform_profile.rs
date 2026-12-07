@@ -9,7 +9,7 @@ use crate::{
     cpu_memory_compute::CPU_FREQ,
     delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure, SnapshotDeliveryStreams},
     system_protocol_clients::{
-        dbus_desktop_buses::DesktopBuses,
+        dbus_desktop_buses::SystemBus,
         sysfs_attribute_reads::{FileReadError, read_field, read_trimmed},
     },
 };
@@ -83,12 +83,12 @@ fn read_cpu_tuning() -> Result<CpuTuning, FileReadError> {
 
 impl SnapshotSource for CpuTuning {
     type Error = FileReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "CPU tuning";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        active_profile_changes(buses.system)
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        active_profile_changes(system_bus.connection)
             .map_err(ChangeWatchFailure::from)
             .triggered_rereads(|| blocking_poll(read_cpu_tuning))
             .map(SnapshotDelivery::live_push)

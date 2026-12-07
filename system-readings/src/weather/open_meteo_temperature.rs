@@ -18,7 +18,7 @@ use crate::{
     delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus,
+        dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::{HttpJsonClient, deserialize_percent_ratio},
     },
 };
@@ -157,15 +157,18 @@ pub struct HourlyTemperature {
 
 impl SnapshotSource for Temperature {
     type Error = Error;
-    type StreamInputs = OnBus<GeoCoordinates>;
+    type StreamInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Temperature forecast";
 
     fn delivery_stream(
-        OnBus { buses, inputs }: Self::StreamInputs,
+        OnBus {
+            bus: system_bus,
+            inputs,
+        }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         let http_client = HttpJsonClient::default();
-        internet_connectivity_gate::while_online(buses, move || {
+        internet_connectivity_gate::while_online(system_bus, move || {
             let http_client = http_client.clone();
             PeriodicPolling::every(Duration::from_secs(300)).poll_deliveries(move || {
                 let http_client = http_client.clone();

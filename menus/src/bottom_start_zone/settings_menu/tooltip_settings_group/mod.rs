@@ -58,10 +58,12 @@ impl TooltipSettingsGroup {
         LayerAppearanceControls::load(ShellLayer::Tooltips).map(TooltipSettingsMessage::Appearance)
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -75,11 +77,9 @@ impl TooltipSettingsGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        match self.layer.card(row, config) {
-            Some(card) => card,
-            None => NodeCard::default(),
-        }
+        self.layer.card(row, config).unwrap_or_default()
     }
 }
 
@@ -137,10 +137,12 @@ impl PanelNode for TooltipSettingsGroup {
                 .layer
                 .update(appearance, config, clock)
                 .map(TooltipSettingsMessage::Appearance),
-            TooltipSettingsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            TooltipSettingsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![
-                    restored.into(),
+                    restored,
                     self.layer
                         .to_rows(&message, config, clock)
                         .map(TooltipSettingsMessage::Appearance),
@@ -153,7 +155,7 @@ impl PanelNode for TooltipSettingsGroup {
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
-                    changed.into(),
+                    changed,
                     self.layer
                         .to_rows(&inherit, config, clock)
                         .map(TooltipSettingsMessage::Appearance),

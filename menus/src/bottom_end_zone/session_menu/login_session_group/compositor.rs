@@ -122,6 +122,7 @@ impl From<NodeStateMessage> for CompositorMessage {
 }
 
 impl CompositorRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(COMPOSITOR_NAME)
     }
@@ -150,6 +151,7 @@ impl CompositorRow {
         .view(config.theme.font.icon_size_px, text_color)
     }
 
+    #[must_use]
     pub fn value_view<'node>(
         &self,
         config: &'node Config,
@@ -200,7 +202,7 @@ impl PanelNode for CompositorRow {
                 self.graphical.receive(delivery, clock);
                 NodeAction::None
             }
-            CompositorMessage::State(message) => self.state.update(message).into(),
+            CompositorMessage::State(message) => self.state.update(message),
         }
     }
 

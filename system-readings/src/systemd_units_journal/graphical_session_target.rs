@@ -10,7 +10,7 @@ use crate::{
     non_empty_text::non_empty,
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
-        dbus_desktop_buses::{BusReadError, DesktopBuses},
+        dbus_desktop_buses::{BusReadError, SessionBus},
     },
     systemd_units_journal::{
         ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, UnitProxy, realtime_usec_timestamp,
@@ -88,31 +88,33 @@ fn session_environment_variable(variable_name: &str) -> Option<String> {
 
 impl SnapshotSource for GraphicalSessionTarget {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Desktop startup progress";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(buses, target_changes)
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        SnapshotDelivery::live_push_deliveries(session_bus, target_changes)
             .map(SnapshotDelivery::unavailable_when_absent)
     }
 }
 
 async fn target_changes(
-    buses: DesktopBuses,
+    session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<GraphicalSessionTarget, BusReadError>> + Send, BusReadError> {
-    let manager = ManagerProxy::builder(&buses.session)
+    let manager = ManagerProxy::builder(&session_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
     manager.ensure_subscribed().await?;
-    let unit = UnitProxy::builder(&buses.session)
+    let unit = UnitProxy::builder(&session_bus.connection)
         .path(manager.load_unit(GRAPHICAL_TARGET).await?)?
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
     let changes = change_triggers(
-        &buses.session,
+        &session_bus.connection,
         [systemd_signal()?
             .interface("org.freedesktop.DBus.Properties")?
             .member("PropertiesChanged")?

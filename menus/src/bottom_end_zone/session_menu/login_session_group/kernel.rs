@@ -21,13 +21,14 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     host_machine_identity::hostname1_os_identity::{Chassis, OperatingSystemIdentity},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -70,6 +71,7 @@ fn kernel_sections(system: &OperatingSystemIdentity) -> Vec<Section> {
 pub struct KernelRow {
     pub system: SubscribedSnapshot<OperatingSystemIdentity>,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -85,10 +87,12 @@ impl From<NodeStateMessage> for KernelMessage {
 }
 
 impl KernelRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(KERNEL_NAME)
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.system.get() {
             Some(_) => Presence::Listed,
@@ -115,6 +119,7 @@ impl KernelRow {
         glyph.view(config.theme.font.icon_size_px, text_color)
     }
 
+    #[must_use]
     pub fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, KernelMessage> {
         NodeValue::from(&self.system).view(config, |system| {
             if system.kernel.is_empty() {
@@ -162,7 +167,10 @@ impl PanelNode for KernelRow {
                 self.system.receive(delivery, clock);
                 NodeAction::None
             }
-            KernelMessage::State(message) => self.state.update(message).into(),
+            KernelMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -170,8 +178,9 @@ impl PanelNode for KernelRow {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::own_bus::<OperatingSystemIdentity>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<OperatingSystemIdentity, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     KernelMessage::System,
                 )
                 .subscription()

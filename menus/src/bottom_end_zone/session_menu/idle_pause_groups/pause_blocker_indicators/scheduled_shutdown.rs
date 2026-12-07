@@ -33,6 +33,7 @@ const SCHEDULED_SHUTDOWN_LOOK: StatusLook = StatusLook {
 };
 
 impl IdleReadings {
+    #[must_use]
     pub fn scheduled_shutdown(&self) -> Option<&ScheduledShutdown> {
         match &self.sleep_obstacles.get()?.shutdown_schedule {
             ShutdownSchedule::Scheduled(shutdown) => Some(shutdown),
@@ -129,6 +130,6 @@ impl PanelNode for ScheduledShutdownRow {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

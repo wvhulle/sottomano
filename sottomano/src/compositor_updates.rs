@@ -188,18 +188,8 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
                 SettingsMenuMessage::CompositorStyling(_) | SettingsMenuMessage::ScreenEdge(_),
             )),
         )
-        | Message::Interaction(ShellInteraction::Group(IndicatorGroupInteraction::PanelMenus(
-            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
-                AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
-            ))
-            | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
-                SettingsMenuMessage::CompositorStyling(_)
-                | SettingsMenuMessage::ScreenEdge(_)
-                | SettingsMenuMessage::AppearancePresets(_),
-            )),
-        )))
-        | Message::Interaction(ShellInteraction::PanelMenusOnSurface {
-            message:
+        | Message::Interaction(
+            ShellInteraction::Group(IndicatorGroupInteraction::PanelMenus(
                 PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
                     AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
                 ))
@@ -208,8 +198,20 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
                     | SettingsMenuMessage::ScreenEdge(_)
                     | SettingsMenuMessage::AppearancePresets(_),
                 )),
-            ..
-        }) => SwitchHeatEffect::Reheats,
+            ))
+            | ShellInteraction::PanelMenusOnSurface {
+                message:
+                    PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+                        AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
+                    ))
+                    | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
+                        SettingsMenuMessage::CompositorStyling(_)
+                        | SettingsMenuMessage::ScreenEdge(_)
+                        | SettingsMenuMessage::AppearancePresets(_),
+                    )),
+                ..
+            },
+        ) => SwitchHeatEffect::Reheats,
         _ => SwitchHeatEffect::Unaffected,
     }
 }

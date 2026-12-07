@@ -223,7 +223,7 @@ impl PanelNode for LastShutdownRow {
                 self.state.raised(alert, &self.name(), config, clock)
             }
             LastShutdownMessage::OpenLog(command) => command.open().into(),
-            LastShutdownMessage::State(message) => self.state.update(message).into(),
+            LastShutdownMessage::State(message) => self.state.update(message),
         }
     }
 

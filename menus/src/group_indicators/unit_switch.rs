@@ -2,10 +2,7 @@ use std::borrow::Cow;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{own_bus_snapshot_subscription, snapshot_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::Phosphor,
     hover_cards::{
         hover_card_body::{Section, dictionary_table},
@@ -16,7 +13,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     container_run_state::RunChange,
-    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
         ScopedSystemdUnit,
         unit_active_state::{UnitActiveState, UnitActivity, UnitChangeFailure, UnitControl},
@@ -24,6 +21,7 @@ use sottomano_system_readings::{
 };
 
 use crate::group_indicators::{
+    node_tree::{BusLink, NodeStateMessage},
     subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
 };
@@ -99,6 +97,7 @@ pub struct UnitSwitch {
     unit: ScopedSystemdUnit,
     pub(crate) face: UnitSwitchFace,
     active_state: SubscribedSnapshot<UnitActiveState>,
+    scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -126,12 +125,21 @@ impl UnitSwitch {
     }
 
     #[must_use]
-    pub fn new(unit: ScopedSystemdUnit, face: UnitSwitchFace) -> Self {
+    pub fn new(
+        unit: ScopedSystemdUnit,
+        face: UnitSwitchFace,
+        scope_bus: BusLink<ScopeBus>,
+    ) -> Self {
         Self {
+            scope_bus,
             unit,
             face,
             active_state: SubscribedSnapshot::default(),
         }
+    }
+
+    pub fn adopt_buses(&mut self, message: &NodeStateMessage) {
+        self.scope_bus.adopt_for_scope(self.unit.scope, message);
     }
 
     #[must_use]
@@ -146,22 +154,15 @@ impl UnitSwitch {
         }
     }
 
-    pub fn subscription(&self, buses: &DesktopBuses) -> Subscription<UnitSwitchMessage> {
-        snapshot_subscription::<UnitActiveState>(OnBus {
-            buses: buses.clone(),
-            inputs: self.unit.clone(),
-        })
-        .map(UnitSwitchMessage::ActiveState)
-    }
-
-    pub fn own_bus_subscription(&self) -> Subscription<UnitSwitchMessage> {
-        own_bus_snapshot_subscription::<UnitActiveState, _>(self.unit.clone(), |buses, unit| {
-            OnBus {
-                buses,
-                inputs: unit,
-            }
-        })
-        .map(UnitSwitchMessage::ActiveState)
+    pub fn subscription(&self) -> Subscription<UnitSwitchMessage> {
+        match &self.scope_bus {
+            BusLink::Connected(scope_bus) => snapshot_subscription::<UnitActiveState>(OnBus {
+                bus: scope_bus.clone(),
+                inputs: self.unit.clone(),
+            })
+            .map(UnitSwitchMessage::ActiveState),
+            BusLink::Disconnected => Subscription::none(),
+        }
     }
 
     pub fn update(&mut self, message: UnitSwitchMessage, clock: Clock) -> Task<UnitSwitchMessage> {

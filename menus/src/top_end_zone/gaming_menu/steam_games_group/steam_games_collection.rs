@@ -26,6 +26,7 @@ use crate::{
 };
 
 impl SteamGamesGroup {
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -97,12 +98,11 @@ impl SteamGamesGroup {
         let game_actions = app_ids
             .into_iter()
             .zip(names)
-            .map(|(app_id, name)| match self.games.get_mut(&app_id) {
-                Some(game) => {
+            .map(|(app_id, name)| {
+                if let Some(game) = self.games.get_mut(&app_id) {
                     game.name = name;
                     NodeAction::None
-                }
-                None => {
+                } else {
                     let mut game = SteamGame::new(app_id, name);
                     let restored = match &self.stored {
                         RestoredStates::Restored(stored) => game.update(
@@ -123,6 +123,7 @@ impl SteamGamesGroup {
         ])
     }
 
+    #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config) -> NodeCard {
         let row = NodeName::Named(key.name.clone());
         let Some(library_usage) = self.library_usage.get() else {

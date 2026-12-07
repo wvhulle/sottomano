@@ -210,7 +210,7 @@ impl PanelNode for SubvolumeSpace {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }
 
@@ -283,6 +283,6 @@ impl PanelNode for SubvolumeUsageFailure {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

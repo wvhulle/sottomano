@@ -231,10 +231,6 @@ impl PanelMenus {
                 .load(clock)
                 .map(PanelMenusMessage::from),
             self.bottom_end.session.load().map(PanelMenusMessage::from),
-            self.top_end
-                .session_power
-                .load()
-                .map(PanelMenusMessage::from),
         ])
     }
 }

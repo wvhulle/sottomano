@@ -157,7 +157,7 @@ impl PanelNode for CompositorDrivingRow {
         _clock: Clock,
     ) -> NodeAction<CompositorDrivingMessage> {
         match message {
-            CompositorDrivingMessage::State(message) => self.state.update(message).into(),
+            CompositorDrivingMessage::State(message) => self.state.update(message),
             CompositorDrivingMessage::Toggle => NodeAction::None,
         }
     }

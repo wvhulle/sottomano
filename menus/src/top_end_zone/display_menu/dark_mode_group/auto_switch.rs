@@ -64,6 +64,7 @@ pub enum SwitchDecision {
 }
 
 impl AutoSwitchToggle {
+    #[must_use]
     pub fn new(clock: Clock) -> Self {
         Self {
             saved_schedule: DarkModeSchedule::default(),
@@ -72,6 +73,7 @@ impl AutoSwitchToggle {
         }
     }
 
+    #[must_use]
     pub fn schedule_hover_card(&self, clock: Clock) -> Vec<Section> {
         let upcoming = match self.status_at(clock.utc()) {
             ScheduleStatus::Disarmed => return vec![],
@@ -131,6 +133,7 @@ impl AutoSwitchToggle {
         self.last_switch_check = now;
     }
 
+    #[must_use]
     pub fn status_at(&self, now: DateTime<Utc>) -> ScheduleStatus {
         let saved = self.saved_schedule;
         if saved.auto_switch_arming == AutoSwitchArming::Disarmed {
@@ -151,6 +154,7 @@ impl AutoSwitchToggle {
         }
     }
 
+    #[must_use]
     pub fn switch_decision_at(&self, now: DateTime<Utc>) -> SwitchDecision {
         match self.status_at(now) {
             ScheduleStatus::Following { latest, .. }
@@ -294,7 +298,7 @@ impl PanelNode for AutoSwitch {
                 )
                 .into()
             }
-            AutoSwitchMessage::State(message) => self.state.update(message).into(),
+            AutoSwitchMessage::State(message) => self.state.update(message),
         }
     }
 }

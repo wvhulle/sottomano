@@ -275,14 +275,20 @@ impl PanelNode for VoiceDictationGroup {
                 .output_problems
                 .update(message, config, clock)
                 .map(VoiceDictationMessage::OutputProblems),
-            VoiceDictationMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            VoiceDictationMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.session_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             VoiceDictationMessage::State(message) => {
+                self.session_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -297,8 +303,12 @@ impl PanelNode for VoiceDictationGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let engine_feed = if engine_readers_live {
-            NodeFeed::own_bus::<NotulistEngine>(|buses, ()| buses, VoiceDictationMessage::Engine)
-                .subscription()
+            NodeFeed::on_bus::<NotulistEngine, _>(
+                &self.session_bus,
+                |bus, ()| bus,
+                VoiceDictationMessage::Engine,
+            )
+            .subscription()
         } else {
             Subscription::none()
         };
@@ -314,8 +324,9 @@ impl PanelNode for VoiceDictationGroup {
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         };
         Subscription::batch([
-            NodeFeed::own_bus::<NotulistDictation>(
-                |buses, ()| buses,
+            NodeFeed::on_bus::<NotulistDictation, _>(
+                &self.session_bus,
+                |bus, ()| bus,
                 VoiceDictationMessage::Dictation,
             )
             .subscription(),

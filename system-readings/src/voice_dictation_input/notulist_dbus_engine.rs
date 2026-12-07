@@ -3,7 +3,7 @@ use notulist_client::{EngineState, followed_engine_state};
 
 use crate::{
     SnapshotDelivery, SnapshotSource,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
     voice_dictation_input::notulist_followed_deliveries,
 };
 
@@ -14,13 +14,15 @@ pub struct NotulistEngine {
 
 impl SnapshotSource for NotulistEngine {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Speech model";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         notulist_followed_deliveries(
-            buses,
+            session_bus,
             |session| async move { followed_engine_state(&session).await },
             |engine| NotulistEngine { engine },
         )

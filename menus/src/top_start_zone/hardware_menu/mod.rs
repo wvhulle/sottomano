@@ -35,6 +35,7 @@ impl HardwareMenu {
         }
     }
 
+    #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, _clock: Clock) -> NodeCard {
         let identity = &key.group;
         let row = &NodeName::Named(key.name.clone());

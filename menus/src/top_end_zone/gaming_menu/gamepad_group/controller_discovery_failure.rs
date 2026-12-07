@@ -113,7 +113,7 @@ impl PanelNode for DiscoveryFailureRow {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }
 
@@ -152,6 +152,7 @@ impl Default for DiscoveryGroup {
 }
 
 impl DiscoveryGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(CONTROLLER_DISCOVERY_NAME)
     }
@@ -233,10 +234,12 @@ impl PanelNode for DiscoveryGroup {
                 .failure_row
                 .update(message, config, clock)
                 .map(DiscoveryMessage::FailureRow),
-            DiscoveryMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            DiscoveryMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![
-                    restored.into(),
+                    restored,
                     self.failure_row
                         .update(message, config, clock)
                         .map(DiscoveryMessage::FailureRow),
@@ -246,7 +249,7 @@ impl PanelNode for DiscoveryGroup {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
-                    changed.into(),
+                    changed,
                     self.failure_row
                         .update(inherit, config, clock)
                         .map(DiscoveryMessage::FailureRow),

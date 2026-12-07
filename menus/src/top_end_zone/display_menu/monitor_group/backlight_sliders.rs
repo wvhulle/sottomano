@@ -12,16 +12,17 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_commands::screen_brightness_color::clightd_backlight_writes;
-use sottomano_system_readings::screen_brightness_color::{
-    clightd_backlight, clightd_backlight::Backlight,
+use sottomano_system_readings::{
+    screen_brightness_color::{clightd_backlight, clightd_backlight::Backlight},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
 use super::backlight::{self, BacklightMessage, BacklightSlider};
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupSetting, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
-        PanelNode, PinState, RestoredStates,
+        AlertDeclaration, BusLink, GroupSetting, IndicatorState, NodeAction, NodePlace,
+        NodeStateMessage, PanelNode, PinState, RestoredStates,
     },
     slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
 };
@@ -34,6 +35,7 @@ pub struct BacklightSliders {
     pub sliders: BTreeMap<String, BacklightSlider>,
     pub restored: RestoredStates,
     pub inherited: GroupSetting,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -65,6 +67,7 @@ impl BacklightSliders {
             sliders: BTreeMap::new(),
             restored: RestoredStates::default(),
             inherited: GroupSetting::default(),
+            system_bus: BusLink::Disconnected,
         }
     }
 
@@ -105,7 +108,7 @@ impl BacklightSliders {
                                     name: (&NodeName::Named(slider.name.clone())).into(),
                                 })
                             };
-                            restored.prepare(&mut row_state, &inherited);
+                            restored.prepare(&mut row_state, inherited);
                             BacklightSlider {
                                 serial: serial.clone(),
                                 slider,
@@ -158,11 +161,16 @@ impl BacklightSliders {
                 )
             })
             .into(),
-            Action::None | Action::Right | Action::Adjust(_) if write_settled => Task::perform(
-                clightd_backlight::poll_all(),
-                BacklightSlidersMessage::Reread,
-            )
-            .into(),
+            Action::None | Action::Right | Action::Adjust(_) if write_settled => {
+                match &self.system_bus {
+                    BusLink::Connected(system_bus) => Task::perform(
+                        clightd_backlight::poll_all(system_bus.clone()),
+                        BacklightSlidersMessage::Reread,
+                    )
+                    .into(),
+                    BusLink::Disconnected => NodeAction::None,
+                }
+            }
             Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,
         }
     }
@@ -254,6 +262,7 @@ impl PanelNode for BacklightSliders {
                 )
             }
             BacklightSlidersMessage::State(message) => {
+                self.system_bus.adopt(&message);
                 self.restored.update(&message);
                 if let NodeStateMessage::Inherit(setting) = &message {
                     self.inherited = setting.clone();

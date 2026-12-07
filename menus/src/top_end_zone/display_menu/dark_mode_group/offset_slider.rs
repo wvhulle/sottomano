@@ -144,7 +144,7 @@ impl PanelNode for OffsetSlider {
                 self.slider.update(control);
                 NodeAction::None
             }
-            OffsetSliderMessage::State(message) => self.state.update(message).into(),
+            OffsetSliderMessage::State(message) => self.state.update(message),
         }
     }
 }

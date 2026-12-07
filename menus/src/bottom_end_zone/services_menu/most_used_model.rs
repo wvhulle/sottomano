@@ -169,6 +169,7 @@ pub struct MostUsedModel<const SPANS: usize> {
 }
 
 impl<const SPANS: usize> MostUsedModel<SPANS> {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(MOST_USED_MODEL_NAME)
     }
@@ -229,7 +230,7 @@ impl<const SPANS: usize> PanelNode for MostUsedModel<SPANS> {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }
 
@@ -238,6 +239,7 @@ pub struct MostUsedSpend<const SPANS: usize> {
 }
 
 impl<const SPANS: usize> MostUsedSpend<SPANS> {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(MOST_USED_SPEND_NAME)
     }
@@ -298,6 +300,6 @@ impl<const SPANS: usize> PanelNode for MostUsedSpend<SPANS> {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

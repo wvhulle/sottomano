@@ -17,7 +17,7 @@ use crate::{
     delivery_cadence_drivers::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::signal_messages,
-        dbus_desktop_buses::{DesktopBuses, OnBus, OwnerProcess, Properties, prop, text_prop},
+        dbus_desktop_buses::{OnBus, OwnerProcess, Properties, SessionBus, prop, text_prop},
         protocol_peer_reconnects::subscribed,
     },
 };
@@ -113,12 +113,14 @@ async fn listed_player_owners(dbus: &DBusProxy<'_>) -> zbus::Result<PlayerBusOwn
 
 impl SnapshotSource for PlayerBusOwners {
     type Error = zbus::Error;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Media players";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        subscribed(buses.session, connect_player_owners).map(SnapshotDelivery::live_push)
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        subscribed(session_bus.connection, connect_player_owners).map(SnapshotDelivery::live_push)
     }
 }
 
@@ -145,17 +147,17 @@ async fn connect_player_owners(
 
 impl SnapshotSource for Media {
     type Error = zbus::Error;
-    type StreamInputs = OnBus<PlayerBusOwner>;
+    type StreamInputs = OnBus<SessionBus, PlayerBusOwner>;
 
     const NAME: &'static str = "Media player";
 
     fn delivery_stream(
         OnBus {
-            buses,
+            bus: session_bus,
             inputs: player,
         }: Self::StreamInputs,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        subscribed(buses.session, move |connection| {
+        subscribed(session_bus.connection, move |connection| {
             connect_player(connection, player.clone())
         })
         .map(SnapshotDelivery::live_push)

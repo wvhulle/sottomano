@@ -104,10 +104,12 @@ impl From<SystemdUnitScope> for JournalScopeGroup {
 }
 
 impl JournalScopeGroup {
+    #[must_use]
     pub fn family(&self) -> IndicatorGroupFamily {
         self.state.identity.family
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(self.family().title())
     }
@@ -207,6 +209,7 @@ impl JournalScopeGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match row {
             name if *name == self.kernel_log.name() => NodeCard::described(
@@ -329,14 +332,16 @@ impl PanelNode for JournalScopeGroup {
                 .oom_kills
                 .update(message, config, clock)
                 .map(JournalScopeMessage::OomKills),
-            JournalScopeMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            JournalScopeMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             JournalScopeMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

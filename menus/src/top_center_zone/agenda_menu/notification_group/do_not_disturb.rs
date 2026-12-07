@@ -129,7 +129,7 @@ impl PanelNode for DoNotDisturb {
     ) -> NodeAction<DoNotDisturbMessage> {
         match message {
             DoNotDisturbMessage::Pressed => NodeAction::None,
-            DoNotDisturbMessage::State(message) => self.state.update(message).into(),
+            DoNotDisturbMessage::State(message) => self.state.update(message),
         }
     }
 }

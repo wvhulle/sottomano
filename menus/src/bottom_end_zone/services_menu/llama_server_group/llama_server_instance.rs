@@ -14,7 +14,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     ai_usage_spend::llama_server_slots::{DecodeRate, LlamaServer, LlamaServerUnit},
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{SystemdUnitScope, unit_active_state::UnitActivity},
 };
 use sottomano_toml_config::Config;
@@ -31,8 +31,8 @@ use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            GroupSetting, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
-            NodeStateMessage, PanelNode, Presence, RestoredStates,
+            BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
+            NodePlace, NodeStateMessage, PanelNode, Presence, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
         unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace},
@@ -47,6 +47,7 @@ pub struct LlamaServerInstance {
     pub slot_occupancy: SlotOccupancyRow,
     pub context_fill: ContextFillRow,
     pub server_switch: ServerSwitchRow,
+    pub scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -72,6 +73,7 @@ impl LlamaServerInstance {
         identity: &IndicatorGroupIdentity,
         restored: &RestoredStates,
         inherited: GroupSetting,
+        scope_bus: BusLink<ScopeBus>,
     ) -> Self {
         let unit_stem = discovered.unit.unit_name.trim_end_matches(".service");
         let server_label = match scope {
@@ -88,6 +90,7 @@ impl LlamaServerInstance {
         };
         let titled = |suffix: &str| format!("{server_label} {suffix}");
         Self {
+            scope_bus: scope_bus.clone(),
             served_model: ServedModelRow {
                 state: row_state(&titled("loaded model")),
                 title: titled("loaded model"),
@@ -112,6 +115,7 @@ impl LlamaServerInstance {
                         name: server_label.clone().into(),
                         ..SERVER_SWITCH
                     },
+                    scope_bus,
                 ),
             },
             discovered,
@@ -334,6 +338,8 @@ impl LlamaServerInstance {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<LlamaInstanceMessage> {
+        self.scope_bus
+            .adopt_for_scope(self.discovered.unit.scope, message);
         NodeAction::Batch(vec![
             self.served_model
                 .update(message.clone(), config, clock)
@@ -392,9 +398,10 @@ impl LlamaServerInstance {
             self.server_switch
                 .subscription(config)
                 .map(LlamaInstanceMessage::ServerSwitch),
-            NodeFeed::keyed_own_bus::<LlamaServer, LlamaServerUnit>(
+            NodeFeed::keyed_on_bus::<LlamaServer, _, LlamaServerUnit>(
+                &self.scope_bus,
                 self.discovered.clone(),
-                |buses, inputs| OnBus { buses, inputs },
+                |bus, inputs| OnBus { bus, inputs },
                 |_discovered, delivery| LlamaInstanceMessage::Server(delivery),
             )
             .subscription(),

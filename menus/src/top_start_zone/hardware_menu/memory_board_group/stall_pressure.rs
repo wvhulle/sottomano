@@ -104,6 +104,7 @@ impl From<NodeStateMessage> for StallPressureMessage {
 }
 
 impl StallPressure {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(MemoryStallPressure::NAME)
     }
@@ -183,7 +184,7 @@ impl PanelNode for StallPressure {
                     clock,
                 )
             }
-            StallPressureMessage::State(message) => self.state.update(message).into(),
+            StallPressureMessage::State(message) => self.state.update(message),
         }
     }
 

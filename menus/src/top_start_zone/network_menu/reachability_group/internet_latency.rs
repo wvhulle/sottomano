@@ -147,7 +147,7 @@ impl PanelNode for InternetRoundTrip {
                 let alert = NodeAlert::from(probe_window_severity(&latency.window));
                 self.state.raised(alert, &self.name(), config, clock)
             }
-            InternetRoundTripMessage::State(message) => self.state.update(message).into(),
+            InternetRoundTripMessage::State(message) => self.state.update(message),
         }
     }
 

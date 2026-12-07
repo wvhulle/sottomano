@@ -221,28 +221,27 @@ impl DailyTotals {
         config: &Config,
         totals: &DailyTotalsGauge,
     ) -> Element<'node, NodeStateMessage> {
-        match totals.worst() {
-            Some(quota) => Gauge::new(
+        if let Some(quota) = totals.worst() {
+            Gauge::new(
                 quota.used,
                 totals.look(),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
-            .into(),
-            None => {
-                let coarse = |length| duration_text(length, config.calendar.locale);
-                let spent = coarse(totals.screen_spent);
-                panel_text(
-                    &config.theme.font,
-                    match &totals.screen_budget {
-                        BudgetStanding::Budgeted(status) => {
-                            format!("{spent} / {}", coarse(status.budget))
-                        }
-                        BudgetStanding::Unbudgeted => spent,
-                    },
-                )
-                .into()
-            }
+            .into()
+        } else {
+            let coarse = |length| duration_text(length, config.calendar.locale);
+            let spent = coarse(totals.screen_spent);
+            panel_text(
+                &config.theme.font,
+                match &totals.screen_budget {
+                    BudgetStanding::Budgeted(status) => {
+                        format!("{spent} / {}", coarse(status.budget))
+                    }
+                    BudgetStanding::Unbudgeted => spent,
+                },
+            )
+            .into()
         }
     }
 }
@@ -279,6 +278,6 @@ impl PanelNode for DailyTotals {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

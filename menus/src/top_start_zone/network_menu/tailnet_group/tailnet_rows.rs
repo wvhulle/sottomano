@@ -97,6 +97,7 @@ impl TailnetGroup {
         )
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> NodeCard {
         let readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);

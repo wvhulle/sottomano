@@ -17,6 +17,7 @@ use sottomano_system_readings::{
         power_profiles_daemon::{Conditions, Profile, ProfileStatus},
         upower_battery_state::Battery,
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -27,8 +28,9 @@ use self::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        GestureResponse, GroupSetting, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
-        NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, GestureResponse, GroupSetting, IndicatorState, Liveness, NodeAction, NodeFeed,
+        NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -44,6 +46,7 @@ pub struct PowerProfile {
     pub profile: PowerProfileControl,
     pub cpu_tuning: SubscribedSnapshot<CpuTuning>,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -75,15 +78,17 @@ impl PowerProfile {
             .collect()
     }
 
-    pub fn status_feeds() -> Subscription<PowerProfileMessage> {
+    pub fn status_feeds(system_bus: &BusLink<SystemBus>) -> Subscription<PowerProfileMessage> {
         Subscription::batch([
-            NodeFeed::own_bus::<ProfileStatus>(
-                |buses, ()| buses,
+            NodeFeed::on_bus::<ProfileStatus, _>(
+                system_bus,
+                |bus, ()| bus,
                 |delivery| PowerProfileMessage::Control(ProfileControlMessage::Status(delivery)),
             )
             .subscription(),
-            NodeFeed::own_bus::<Conditions>(
-                |buses, ()| buses,
+            NodeFeed::on_bus::<Conditions, _>(
+                system_bus,
+                |bus, ()| bus,
                 |delivery| {
                     PowerProfileMessage::Control(ProfileControlMessage::Conditions(delivery))
                 },
@@ -218,20 +223,27 @@ impl PanelNode for PowerProfile {
                 }),
             ) => {
                 self.profile.close();
-                self.state.update(message).into()
+                self.state.update(message)
             }
-            PowerProfileMessage::State(message) => self.state.update(message).into(),
+            PowerProfileMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<PowerProfileMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Pinned | Liveness::Watched => Self::status_feeds(),
+            Liveness::Pinned | Liveness::Watched => Self::status_feeds(&self.system_bus),
             Liveness::Open => Subscription::batch([
-                Self::status_feeds(),
-                NodeFeed::own_bus::<CpuTuning>(|buses, ()| buses, PowerProfileMessage::CpuTuning)
-                    .subscription(),
+                Self::status_feeds(&self.system_bus),
+                NodeFeed::on_bus::<CpuTuning, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
+                    PowerProfileMessage::CpuTuning,
+                )
+                .subscription(),
             ]),
         }
     }

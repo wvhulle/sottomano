@@ -93,6 +93,7 @@ impl Default for LauncherSettingsGroup {
 }
 
 impl LauncherSettingsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::LauncherSettings.title())
     }
@@ -133,6 +134,7 @@ impl LauncherSettingsGroup {
         ]
     }
 
+    #[must_use]
     pub fn card(
         &self,
         row: &NodeName,
@@ -271,14 +273,16 @@ impl PanelNode for LauncherSettingsGroup {
                 .sort_by_usage
                 .update(message, config, clock)
                 .map(LauncherSettingsMessage::SortByUsage),
-            LauncherSettingsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            LauncherSettingsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             LauncherSettingsMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

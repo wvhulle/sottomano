@@ -12,7 +12,7 @@ use crate::{
     screen_brightness_color::clightd_backlight,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
-        dbus_desktop_buses::{BusReadError, DesktopBuses, Properties, name_owned, prop, text_prop},
+        dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop, text_prop},
         protocol_peer_reconnects::subscribed,
         sysfs_attribute_reads,
     },
@@ -147,14 +147,14 @@ impl Conditions {
 
 impl SnapshotSource for Conditions {
     type Error = sysfs_attribute_reads::FileReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Power conditions";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        name_owned(buses.system.clone(), DAEMON_SERVICE).while_available(
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        name_owned(system_bus.connection.clone(), DAEMON_SERVICE).while_available(
             move || {
-                let _buses = buses.clone();
+                let _buses = system_bus.clone();
                 PeriodicPolling::every(Duration::from_secs(5))
                     .blocking_poll_deliveries(|| Ok(Conditions::current()))
             },
@@ -211,12 +211,12 @@ pub struct ProfileStatus {
 
 impl SnapshotSource for ProfileStatus {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Power profile";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         name_owned(system.clone(), DAEMON_SERVICE).while_available(
             move || {
                 let system = system.clone();

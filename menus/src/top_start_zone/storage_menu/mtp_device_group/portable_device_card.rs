@@ -69,19 +69,18 @@ impl PortableDeviceCard {
         self.access_rows = access_kinds(&self.device)
             .into_iter()
             .map(|kind| {
-                match previous_rows
+                if let Some(position) = previous_rows
                     .iter()
                     .position(|access_row| access_row.kind == kind)
                 {
-                    Some(position) => previous_rows.swap_remove(position),
-                    None => {
-                        let mut fresh_state =
-                            IndicatorState::from(group_state.row_key(kind.row_name()));
-                        stored.prepare(&mut fresh_state, &group_state.setting());
-                        DeviceAccessRow {
-                            state: fresh_state,
-                            kind,
-                        }
+                    previous_rows.swap_remove(position)
+                } else {
+                    let mut fresh_state =
+                        IndicatorState::from(group_state.row_key(kind.row_name()));
+                    stored.prepare(&mut fresh_state, &group_state.setting());
+                    DeviceAccessRow {
+                        state: fresh_state,
+                        kind,
                     }
                 }
             })
@@ -253,7 +252,7 @@ impl PanelNode for PortableDeviceCard {
                 let restored = self.state.update(message.clone());
                 let kinds = access_kinds(&self.device);
                 NodeAction::Batch(vec![
-                    restored.into(),
+                    restored,
                     self.rows_update(&kinds, &message, config, clock),
                 ])
             }
@@ -262,7 +261,7 @@ impl PanelNode for PortableDeviceCard {
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
                 let kinds = access_kinds(&self.device);
                 NodeAction::Batch(vec![
-                    changed.into(),
+                    changed,
                     self.rows_update(&kinds, &inherit, config, clock),
                 ])
             }

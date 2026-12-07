@@ -22,6 +22,7 @@ use sottomano_system_readings::{
         ethernet_connection::{EthernetDetails, Port, PortState},
         icmp_gateway_latency::GatewayLatencies,
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -34,8 +35,8 @@ use super::{
 use crate::{
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+            BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -84,6 +85,7 @@ pub struct EthernetPortGroup {
     pub ipv6_address: PortAddress,
     pub dns: PortDns,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -111,6 +113,7 @@ impl EthernetPortGroup {
         port: PortState,
         marking: PortMarking,
         freshness: DiscoveryFreshness,
+        system_bus: BusLink<SystemBus>,
     ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::EthernetPorts,
@@ -118,6 +121,7 @@ impl EthernetPortGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus,
             name,
             readings: EthernetPortReadings {
                 port,
@@ -247,6 +251,7 @@ impl EthernetPortGroup {
         )
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
         let headline_name = self.link.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -390,14 +395,20 @@ impl PanelNode for EthernetPortGroup {
                 .dns
                 .update(message, config, clock)
                 .map(EthernetPortMessage::Dns),
-            EthernetPortMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            EthernetPortMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             EthernetPortMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -413,13 +424,15 @@ impl PanelNode for EthernetPortGroup {
         .contains(&Liveness::Open);
         if card_open {
             Subscription::batch([
-                NodeFeed::own_bus::<EthernetDetails>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<EthernetDetails, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     EthernetPortMessage::Details,
                 )
                 .subscription(),
-                NodeFeed::own_bus::<GatewayLatencies>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<GatewayLatencies, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     EthernetPortMessage::GatewayLatencies,
                 )
                 .subscription(),

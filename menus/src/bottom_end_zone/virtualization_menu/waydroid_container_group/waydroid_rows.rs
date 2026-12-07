@@ -202,7 +202,10 @@ impl PanelNode for WaydroidContainerRow {
                 .update(switch_message, clock)
                 .map(WaydroidContainerMessage::Switch)
                 .into(),
-            WaydroidContainerMessage::State(message) => self.state.update(message).into(),
+            WaydroidContainerMessage::State(message) => {
+                self.container_switch.adopt_buses(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -211,7 +214,7 @@ impl PanelNode for WaydroidContainerRow {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => self
                 .container_switch
-                .own_bus_subscription()
+                .subscription()
                 .map(WaydroidContainerMessage::Switch),
         }
     }

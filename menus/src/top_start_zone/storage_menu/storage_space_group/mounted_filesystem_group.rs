@@ -291,7 +291,7 @@ impl FilesystemCard {
                             )
                         })
                 })
-                .unwrap_or_else(|| NodeCard::default()),
+                .unwrap_or_else(NodeCard::default),
         }
     }
 }
@@ -383,12 +383,12 @@ impl PanelNode for FilesystemCard {
                 self.stored = RestoredStates::Restored(stored.clone());
                 let message = NodeStateMessage::Restore(stored);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             FilesystemMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

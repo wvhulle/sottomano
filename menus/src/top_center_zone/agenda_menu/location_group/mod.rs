@@ -19,7 +19,8 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource, weather::situo_location_fix::Location,
+    SnapshotDelivery, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SystemBus,
+    weather::situo_location_fix::Location,
 };
 use sottomano_toml_config::Config;
 
@@ -33,8 +34,8 @@ use self::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
+        NodeFeed, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -55,6 +56,7 @@ pub struct LocationGroup {
     pub radio_estimate: RadioEstimate,
     pub location_updates: LocationUpdates,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -82,6 +84,7 @@ impl Default for LocationGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus: BusLink::Disconnected,
             location: SubscribedSnapshot::default(),
             location_source: LocationSource {
                 state: row_state(Location::NAME),
@@ -107,6 +110,7 @@ impl Default for LocationGroup {
 }
 
 impl LocationGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Location.title())
     }
@@ -122,6 +126,7 @@ impl LocationGroup {
         LOCATION_GLYPH.view(config.theme.font.icon_size_px, text_color)
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -172,6 +177,7 @@ impl LocationGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let location = &self.location;
         match row {
@@ -345,14 +351,17 @@ impl PanelNode for LocationGroup {
                 .location_updates
                 .update(message, config, clock)
                 .map(LocationMessage::LocationUpdates),
-            LocationMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            LocationMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             LocationMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -367,11 +376,15 @@ impl PanelNode for LocationGroup {
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
-        match readers_live {
-            true => {
-                NodeFeed::snapshot_feed::<Location>((), LocationMessage::Location).subscription()
-            }
-            false => Subscription::none(),
+        if readers_live {
+            NodeFeed::on_bus::<Location, _>(
+                &self.system_bus,
+                |bus, ()| bus,
+                LocationMessage::Location,
+            )
+            .subscription()
+        } else {
+            Subscription::none()
         }
     }
 }

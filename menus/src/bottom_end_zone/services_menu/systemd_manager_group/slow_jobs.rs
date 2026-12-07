@@ -30,7 +30,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
         SystemdUnitScope,
         slow_running_jobs::{SlowJob, SlowJobs, SlowJobsWatch},
@@ -46,8 +46,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -145,6 +145,7 @@ pub struct SlowJobsRow {
     pub scope: SystemdUnitScope,
     pub jobs: SubscribedSnapshot<SlowJobs>,
     pub state: IndicatorState,
+    pub scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -289,7 +290,10 @@ impl PanelNode for SlowJobsRow {
                 )
             }
             SlowJobsMessage::OpenLog(command) => command.open().into(),
-            SlowJobsMessage::State(message) => self.state.update(message).into(),
+            SlowJobsMessage::State(message) => {
+                self.scope_bus.adopt_for_scope(self.scope, &message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -297,14 +301,15 @@ impl PanelNode for SlowJobsRow {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_own_bus::<SlowJobs, SlowJobsSettings>(
+                NodeFeed::keyed_on_bus::<SlowJobs, _, SlowJobsSettings>(
+                    &self.scope_bus,
                     SlowJobsSettings {
                         scope: self.scope,
                         slow_after: config.panel_menus.services.systemd_manager.slow_job,
                     },
-                    |buses, settings| SlowJobsWatch {
+                    |bus, settings| SlowJobsWatch {
                         systemd: OnBus {
-                            buses,
+                            bus,
                             inputs: settings.scope,
                         },
                         slow_after: settings.slow_after,

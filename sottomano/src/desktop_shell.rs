@@ -46,7 +46,7 @@ use sottomano_system_readings::{
         terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
         workspace_window_snapshot,
     },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    system_protocol_clients::dbus_desktop_buses::DesktopBusLink,
 };
 use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_edges::Position};
 
@@ -66,21 +66,6 @@ use crate::{
 pub enum WaylandLink {
     Unconnected,
     Connected(wayland_client::Connection),
-}
-
-pub enum DesktopBusLink {
-    Disconnected,
-    Connected(DesktopBuses),
-}
-
-impl DesktopBusLink {
-    #[must_use]
-    pub fn connected_buses(&self) -> Option<&DesktopBuses> {
-        match self {
-            Self::Connected(buses) => Some(buses),
-            Self::Disconnected => None,
-        }
-    }
 }
 
 pub enum SpringLoad {

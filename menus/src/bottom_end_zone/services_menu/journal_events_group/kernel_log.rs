@@ -277,7 +277,7 @@ impl PanelNode for KernelLog {
                 self.state.raised(alert, &self.name(), config, clock)
             }
             KernelLogMessage::OpenLog(terminal) => terminal.open().into(),
-            KernelLogMessage::State(message) => self.state.update(message).into(),
+            KernelLogMessage::State(message) => self.state.update(message),
         }
     }
 

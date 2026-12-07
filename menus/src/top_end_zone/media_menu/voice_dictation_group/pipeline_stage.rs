@@ -25,6 +25,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::{
         notulist_dbus_dictation::NotulistDictation,
         notulist_dbus_pipeline_activity::NotulistPipeline,
@@ -34,8 +35,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -83,6 +84,7 @@ fn stage_rows(activity: &PipelineActivity) -> impl Iterator<Item = LabeledValue>
     .flatten()
 }
 
+#[must_use]
 pub fn notulist_pipeline_hover_card(pipeline: &NotulistPipeline) -> Vec<Section> {
     vec![Section::new(
         "Activity",
@@ -137,6 +139,7 @@ fn seconds_cell(seconds: f64) -> Option<ValueCell> {
 pub struct PipelineStageNow {
     pub pipeline: SubscribedSnapshot<NotulistPipeline>,
     pub state: IndicatorState,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -152,10 +155,12 @@ impl From<NodeStateMessage> for PipelineStageMessage {
 }
 
 impl PipelineStageNow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(NotulistPipeline::NAME)
     }
 
+    #[must_use]
     pub fn presence(&self, dictation: &SubscribedSnapshot<NotulistDictation>) -> Presence {
         let pipeline_active = dictation.get().is_some_and(|dictation| {
             matches!(
@@ -231,7 +236,10 @@ impl PanelNode for PipelineStageNow {
                 self.pipeline.receive(delivery, clock);
                 NodeAction::None
             }
-            PipelineStageMessage::State(message) => self.state.update(message).into(),
+            PipelineStageMessage::State(message) => {
+                self.session_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -239,8 +247,9 @@ impl PanelNode for PipelineStageNow {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::own_bus::<NotulistPipeline>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<NotulistPipeline, _>(
+                    &self.session_bus,
+                    |bus, ()| bus,
                     PipelineStageMessage::Pipeline,
                 )
                 .subscription()

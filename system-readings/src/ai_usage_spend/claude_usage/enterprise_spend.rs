@@ -20,7 +20,10 @@ use crate::{
         usage_quota::Quota,
     },
     delivery_cadence_drivers::PeriodicPolling,
-    system_protocol_clients::{dbus_desktop_buses::OnBus, http_json_client::HttpJsonClient},
+    system_protocol_clients::{
+        dbus_desktop_buses::{OnBus, SystemBus},
+        http_json_client::HttpJsonClient,
+    },
 };
 
 #[derive(Deserialize)]
@@ -104,7 +107,7 @@ impl From<Organization> for ClaudeOrganization {
 
 impl SnapshotSource for ClaudeOrganization {
     type Error = Error;
-    type StreamInputs = OnBus<PathBuf>;
+    type StreamInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Claude organization";
 
@@ -131,7 +134,7 @@ impl ClaudeOrganization {
 
 impl SnapshotSource for ClaudeEnterpriseSpend {
     type Error = Error;
-    type StreamInputs = OnBus<PathBuf>;
+    type StreamInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Enterprise credit spend";
 

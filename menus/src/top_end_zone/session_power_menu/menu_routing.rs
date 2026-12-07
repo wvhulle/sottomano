@@ -1,14 +1,10 @@
-use iced::Task;
-
-use super::{
-    SessionPowerMenu,
-    session_power_group::{SessionMessage, SessionPowerGroup},
-};
-use crate::group_indicators::node_tree::NodeAction;
+use super::{SessionPowerMenu, session_power_group::SessionMessage};
+use crate::group_indicators::node_tree::{NodeAction, NodeStateMessage};
 
 #[derive(Debug, Clone)]
 pub enum SessionPowerMenuMessage {
     SessionPower(SessionMessage),
+    Shared(NodeStateMessage),
 }
 
 impl SessionPowerMenu {
@@ -21,10 +17,10 @@ impl SessionPowerMenu {
                 .session_power_group
                 .update(message)
                 .map(SessionPowerMenuMessage::SessionPower),
+            SessionPowerMenuMessage::Shared(shared) => self
+                .session_power_group
+                .update(SessionMessage::State(shared))
+                .map(SessionPowerMenuMessage::SessionPower),
         }
-    }
-
-    pub fn load(&self) -> Task<SessionPowerMenuMessage> {
-        SessionPowerGroup::load().map(SessionPowerMenuMessage::SessionPower)
     }
 }

@@ -197,10 +197,12 @@ impl From<NodeStateMessage> for CpuTemperatureMessage {
 }
 
 impl CpuTemperature {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(Temperature::NAME)
     }
 
+    #[must_use]
     pub fn temperature_alert<Message>(
         &self,
         temperature: &Temperature,
@@ -376,7 +378,7 @@ impl PanelNode for CpuTemperature {
                 self.core_temperatures.receive(delivery, clock);
                 NodeAction::None
             }
-            CpuTemperatureMessage::State(message) => self.state.update(message).into(),
+            CpuTemperatureMessage::State(message) => self.state.update(message),
         }
     }
 

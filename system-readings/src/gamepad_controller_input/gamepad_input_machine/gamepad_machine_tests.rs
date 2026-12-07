@@ -6,6 +6,7 @@ fn machine_with(gate: PointerGate) -> GamepadMachine {
     GamepadMachine::new(GamepadStreamSettings {
         steering: GamepadBindingsConfig::default().pointer_steering(),
         gate,
+        alias_bus: BluetoothAliasBus::Disconnected,
     })
 }
 

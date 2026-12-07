@@ -129,6 +129,7 @@ impl SystemdManagerGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         match row {
             name if *name == self.boot_duration.name() => NodeCard::described(

@@ -30,7 +30,7 @@ use sottomano_surfaces::{
 use sottomano_system_commands::systemd_units_journal::systemd_unit_restarts::restart_failed_unit;
 use sottomano_system_readings::{
     SnapshotDelivery,
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
         SystemdUnitScope, UnitStateChange,
         failed_units::{
@@ -44,8 +44,8 @@ use super::failed_unit_toasts::{failed_units_alert, service_outcome_reason};
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -110,6 +110,7 @@ pub struct FailedUnitsRow {
     pub scope: SystemdUnitScope,
     pub failed: SubscribedSnapshot<FailedUnits>,
     pub state: IndicatorState,
+    pub scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -275,7 +276,10 @@ impl PanelNode for FailedUnitsRow {
             )
             .into(),
             FailedUnitsMessage::CopyToClipboard(copied) => copy_to_clipboard(copied).into(),
-            FailedUnitsMessage::State(message) => self.state.update(message).into(),
+            FailedUnitsMessage::State(message) => {
+                self.scope_bus.adopt_for_scope(self.scope, &message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -283,9 +287,10 @@ impl PanelNode for FailedUnitsRow {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_own_bus::<FailedUnits, SystemdUnitScope>(
+                NodeFeed::keyed_on_bus::<FailedUnits, _, SystemdUnitScope>(
+                    &self.scope_bus,
                     self.scope,
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_scope, delivery| FailedUnitsMessage::Failed(delivery),
                 )
                 .subscription()

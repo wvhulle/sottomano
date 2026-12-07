@@ -18,7 +18,7 @@ use crate::{
         MicrovmHypervisor, launched_hypervisor, parsed_launch, with_firecracker_config,
     },
     system_protocol_clients::{
-        dbus_desktop_buses::DesktopBuses,
+        dbus_desktop_buses::SystemBus,
         procfs_process_scan::scan_processes,
         procfs_process_tree::ProcessTable,
         sysfs_attribute_reads::FileReadError,
@@ -310,12 +310,12 @@ pub struct MicrovmUnits {
 
 impl SnapshotSource for MicrovmUnits {
     type Error = ChangeWatchFailure;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "MicroVM units";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system_bus = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system_bus = system_bus.connection;
         PeriodicPolling::every(MACHINE_POLL_PERIOD).poll_deliveries(move || {
             let system_bus = system_bus.clone();
             async move {

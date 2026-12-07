@@ -222,6 +222,7 @@ impl PanelNode for ServicesMenu {
 }
 
 impl ServicesMenu {
+    #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {

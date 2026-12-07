@@ -27,6 +27,7 @@ use sottomano_system_readings::{
         swap_paging_activity::SwapActivity,
     },
     host_machine_identity::udev_hardware_identity::HostHardware,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -41,8 +42,9 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
+        AlertDeclaration, BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
+        NodeFeed, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -77,6 +79,7 @@ pub struct MemoryBoardGroup {
     pub module_temperatures: BTreeMap<String, ModuleTemperature>,
     pub stored: RestoredStates,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -118,6 +121,7 @@ impl MemoryBoardGroup {
             ..IndicatorState::from(state.row_key(NodeName::fixed(name)))
         };
         Self {
+            system_bus: BusLink::Disconnected,
             readings: MemoryBoardReadings::default(),
             memory_usage: MemoryUsage {
                 memory: SubscribedSnapshot::default(),
@@ -147,6 +151,7 @@ impl MemoryBoardGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::MemoryBoard.title())
     }
@@ -255,6 +260,7 @@ impl MemoryBoardGroup {
         fixed_rows.chain(slot_rows).chain(module_rows).collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let headline_name = self.memory_usage.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -297,7 +303,7 @@ impl MemoryBoardGroup {
                             )
                         })
                 })
-                .unwrap_or_else(|| NodeCard::default()),
+                .unwrap_or_else(NodeCard::default),
         }
     }
 
@@ -443,12 +449,14 @@ impl PanelNode for MemoryBoardGroup {
                 self.stored = RestoredStates::Restored(stored.clone());
                 let message = NodeStateMessage::Restore(stored);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             MemoryBoardMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -459,8 +467,9 @@ impl PanelNode for MemoryBoardGroup {
             std::iter::once(group_liveness)
                 .chain(self.memory_slots.values().map(|slot| slot.state.liveness())),
         ) {
-            NodeFeed::own_bus::<HostHardware>(
-                |buses, ()| buses,
+            NodeFeed::on_bus::<HostHardware, _>(
+                &self.system_bus,
+                |bus, ()| bus,
                 |delivery| MemoryBoardMessage::Hardware(Box::new(delivery)),
             )
             .subscription()

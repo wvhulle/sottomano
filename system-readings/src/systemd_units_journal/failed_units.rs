@@ -10,7 +10,8 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     delivery_cadence_drivers::ChangeTriggerStreams,
     system_protocol_clients::{
-        dbus_change_signals::change_triggers, dbus_desktop_buses::OnBus,
+        dbus_change_signals::change_triggers,
+        dbus_desktop_buses::{OnBus, ScopeBus},
         protocol_peer_reconnects::subscribed,
     },
     systemd_units_journal::{
@@ -68,12 +69,12 @@ pub struct FailedUnitRestart {
 
 impl SnapshotSource for FailedUnits {
     type Error = zbus::Error;
-    type StreamInputs = OnBus<SystemdUnitScope>;
+    type StreamInputs = OnBus<ScopeBus, SystemdUnitScope>;
 
     const NAME: &'static str = "Failed systemd units";
 
     fn delivery_stream(
-        systemd: OnBus<SystemdUnitScope>,
+        systemd: OnBus<ScopeBus, SystemdUnitScope>,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         let scope = systemd.inputs;
         subscribed(systemd.connection(), move |connection| {

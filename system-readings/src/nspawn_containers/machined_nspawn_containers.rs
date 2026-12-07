@@ -15,7 +15,7 @@ use crate::{
         triggered_deliveries_with_recheck,
     },
     system_protocol_clients::{
-        dbus_desktop_buses::DesktopBuses, sysfs_cgroup_memory::unit_memory_of_process,
+        dbus_desktop_buses::SystemBus, sysfs_cgroup_memory::unit_memory_of_process,
     },
     systemd_units_journal::{
         machined_machine_registry::{
@@ -246,12 +246,12 @@ async fn read_container_listing(system_bus: &zbus::Connection) -> NspawnContaine
 
 impl SnapshotSource for NspawnContainersReadout {
     type Error = ChangeWatchFailure;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Nspawn containers";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system_bus = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system_bus = system_bus.connection;
         triggered_deliveries_with_recheck(
             machine_set_changes(system_bus.clone()),
             TRIGGER_BURST_GAP,

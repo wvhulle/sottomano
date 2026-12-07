@@ -147,6 +147,7 @@ impl From<NodeStateMessage> for MemoryGrowthMessage {
 }
 
 impl MemoryGrowthTrend {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(MemoryGrowth::NAME)
     }
@@ -223,7 +224,7 @@ impl PanelNode for MemoryGrowthTrend {
                     clock,
                 )
             }
-            MemoryGrowthMessage::State(message) => self.state.update(message).into(),
+            MemoryGrowthMessage::State(message) => self.state.update(message),
         }
     }
 

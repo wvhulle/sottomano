@@ -256,7 +256,7 @@ impl PanelNode for TransportControl {
     ) -> NodeAction<TransportMessage> {
         match message {
             TransportMessage::Pressed(_) => NodeAction::None,
-            TransportMessage::State(message) => self.state.update(message).into(),
+            TransportMessage::State(message) => self.state.update(message),
         }
     }
 }

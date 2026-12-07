@@ -74,6 +74,7 @@ impl WeatherGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         let headline_name = self.outside_temperature.name();
         let row = self.state.headline_row(row, &headline_name);

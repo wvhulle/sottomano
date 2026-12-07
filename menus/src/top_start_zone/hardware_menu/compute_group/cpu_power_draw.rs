@@ -61,6 +61,7 @@ impl From<NodeStateMessage> for CpuPowerDrawMessage {
 }
 
 impl CpuPowerDraw {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(CPU_POWER_DRAW_NAME)
     }
@@ -72,6 +73,7 @@ impl CpuPowerDraw {
         }
     }
 
+    #[must_use]
     pub fn sections(&self) -> Vec<Section> {
         self.power.sections_described_by(|power| {
             vec![Section::new(
@@ -147,7 +149,7 @@ impl PanelNode for CpuPowerDraw {
                 self.power.receive(delivery, clock);
                 NodeAction::None
             }
-            CpuPowerDrawMessage::State(message) => self.state.update(message).into(),
+            CpuPowerDrawMessage::State(message) => self.state.update(message),
         }
     }
 

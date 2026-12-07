@@ -19,6 +19,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotDelivery,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
     systemd_units_journal::{SystemdTimestamp, graphical_session_target::GraphicalSessionTarget},
 };
 use sottomano_toml_config::Config;
@@ -26,8 +27,8 @@ use sottomano_toml_config::Config;
 use super::{LoginRowInput, LoginSessionReadings};
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -72,6 +73,7 @@ fn graphical_session_target_sections(
 pub struct DesktopServicesRow {
     pub graphical_target: SubscribedSnapshot<GraphicalSessionTarget>,
     pub state: IndicatorState,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -153,14 +155,18 @@ impl PanelNode for DesktopServicesRow {
                 self.graphical_target.receive(delivery, clock);
                 NodeAction::None
             }
-            DesktopServicesMessage::State(message) => self.state.update(message).into(),
+            DesktopServicesMessage::State(message) => {
+                self.session_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<DesktopServicesMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::own_bus::<GraphicalSessionTarget>(
-                |buses, ()| buses,
+            Liveness::Open => NodeFeed::on_bus::<GraphicalSessionTarget, _>(
+                &self.session_bus,
+                |bus, ()| bus,
                 DesktopServicesMessage::GraphicalTarget,
             )
             .subscription(),

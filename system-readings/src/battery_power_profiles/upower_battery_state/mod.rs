@@ -32,7 +32,7 @@ use crate::{
     },
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
-        dbus_desktop_buses::DesktopBuses,
+        dbus_desktop_buses::SystemBus,
         protocol_peer_reconnects::subscribed,
         sysfs_attribute_reads::{
             FileReadError, list_dir, parse_field, read_field, read_i64, read_trimmed,
@@ -211,12 +211,12 @@ impl Battery {
 
 impl SnapshotSource for Battery {
     type Error = FileReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Battery";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         present(system.clone()).while_available(
             move || {
                 PeriodicPolling::every(BATTERY_POLL_INTERVAL).triggered_deliveries(

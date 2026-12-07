@@ -155,13 +155,14 @@ impl PanelNode for ServerSwitchRow {
             ServerSwitchMessage::Pressed => {
                 self.switch.press().map(ServerSwitchMessage::Switch).into()
             }
-            ServerSwitchMessage::State(message) => self.state.update(message).into(),
+            ServerSwitchMessage::State(message) => {
+                self.switch.adopt_buses(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<ServerSwitchMessage> {
-        self.switch
-            .own_bus_subscription()
-            .map(ServerSwitchMessage::Switch)
+        self.switch.subscription().map(ServerSwitchMessage::Switch)
     }
 }

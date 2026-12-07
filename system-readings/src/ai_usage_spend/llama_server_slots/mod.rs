@@ -1,3 +1,4 @@
+use crate::system_protocol_clients::dbus_desktop_buses::ScopeBus;
 mod llama_server_listings;
 
 use std::{
@@ -208,19 +209,19 @@ impl LlamaServer {
 
 impl SnapshotSource for LlamaServer {
     type Error = http_json_client::Error;
-    type StreamInputs = OnBus<LlamaServerUnit>;
+    type StreamInputs = OnBus<ScopeBus, LlamaServerUnit>;
 
     const NAME: &'static str = "Llama server";
 
     fn delivery_stream(
-        watch: OnBus<LlamaServerUnit>,
+        watch: OnBus<ScopeBus, LlamaServerUnit>,
     ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         let OnBus {
-            buses,
+            bus: scope_bus,
             inputs: server,
         } = watch;
         let running = unit_running(OnBus {
-            buses,
+            bus: scope_bus,
             inputs: server.unit.clone(),
         });
         running.while_available(

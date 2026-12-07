@@ -14,6 +14,7 @@ use sottomano_system_commands::{
 };
 use sottomano_system_readings::{
     gamepad_controller_input::{
+        evdev_gamepad_devices::gamepad_node_discovery::BluetoothAliasBus,
         gamepad_input_machine::GamepadInput, gamepad_input_stream::gamepad_inputs,
     },
     network_connectivity::{ethernet_connection::Ethernet, wifi_connection::Wifi},
@@ -30,8 +31,8 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        CascadeGroup, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        PanelNode, RestoredStates,
+        BusLink, CascadeGroup, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+        NodeStateMessage, PanelNode, RestoredStates,
     },
     panel_menus::menu_update::ShellRequest,
 };
@@ -103,24 +104,21 @@ impl GamepadGroup {
             .zip(names)
             .map(|((gamepad, link), name)| {
                 let custody_key = controller_custody_key(link).to_owned();
-                let created = match self.controller_groups.get_mut(&custody_key) {
-                    Some(group) => {
-                        group.name = name;
-                        NodeAction::None
-                    }
-                    None => {
-                        let mut group = ControllerGroup::new(custody_key.clone(), name);
-                        let restored = match &self.stored {
-                            RestoredStates::Restored(stored) => group.update(
-                                ControllerMessage::State(NodeStateMessage::Restore(stored.clone())),
-                                config,
-                                clock,
-                            ),
-                            RestoredStates::Unrestored => NodeAction::None,
-                        };
-                        self.controller_groups.insert(custody_key.clone(), group);
-                        restored
-                    }
+                let created = if let Some(group) = self.controller_groups.get_mut(&custody_key) {
+                    group.name = name;
+                    NodeAction::None
+                } else {
+                    let mut group = ControllerGroup::new(custody_key.clone(), name);
+                    let restored = match &self.stored {
+                        RestoredStates::Restored(stored) => group.update(
+                            ControllerMessage::State(NodeStateMessage::Restore(stored.clone())),
+                            config,
+                            clock,
+                        ),
+                        RestoredStates::Unrestored => NodeAction::None,
+                    };
+                    self.controller_groups.insert(custody_key.clone(), group);
+                    restored
                 };
                 let raised = match ControllerBattery::shown_battery(gamepad, link) {
                     Some(battery) => {
@@ -143,6 +141,7 @@ impl GamepadGroup {
         NodeAction::Batch(actions)
     }
 
+    #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         let row = NodeName::Named(key.name.clone());
         if let ControllerDiscovery::Failed(failure) = &self.readings.controller_discovery
@@ -324,6 +323,8 @@ impl PanelNode for GamepadGroup {
                 .update(message, config, clock)
                 .map(GamepadMessage::Discovery),
             GamepadMessage::Shared(shared) => {
+                self.system_bus.adopt(&shared);
+
                 self.stored.update(&shared);
                 let discovery = self
                     .discovery
@@ -353,13 +354,15 @@ impl PanelNode for GamepadGroup {
             .any(|group| group.state.liveness() == Liveness::Open);
         let link_sources = if link_cards_open {
             Subscription::batch([
-                NodeFeed::own_bus::<Wifi>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<Wifi, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     |delivery| GamepadMessage::Wifi(Box::new(delivery)),
                 )
                 .subscription(),
-                NodeFeed::own_bus::<Ethernet>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<Ethernet, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     |delivery| GamepadMessage::Ethernet(Box::new(delivery)),
                 )
                 .subscription(),
@@ -369,8 +372,15 @@ impl PanelNode for GamepadGroup {
         };
         Subscription::batch([
             Subscription::run_with(
-                self.readings
-                    .stream_settings(&config.panel_menus.gaming.gamepad),
+                self.readings.stream_settings(
+                    &config.panel_menus.gaming.gamepad,
+                    match &self.system_bus {
+                        BusLink::Connected(system_bus) => {
+                            BluetoothAliasBus::Connected(system_bus.clone())
+                        }
+                        BusLink::Disconnected => BluetoothAliasBus::Disconnected,
+                    },
+                ),
                 |settings| gamepad_inputs(settings.clone()),
             )
             .map(GamepadMessage::Input),

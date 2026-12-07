@@ -32,8 +32,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, Presence,
+        BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -92,6 +92,7 @@ impl From<NodeStateMessage> for TailnetMessage {
     }
 }
 
+#[must_use]
 pub fn running_presence(tailscale: &SubscribedSnapshot<Tailscale>) -> Presence {
     match NodeValue::from(tailscale).unlisted_while_missing() {
         NodeValue::Fresh(Tailscale::Running(_)) | NodeValue::Stale(Tailscale::Running(_)) => {
@@ -144,6 +145,7 @@ impl TailnetGroup {
                 state: row_state(InboundAccess::NAME),
             },
             policy_file: PolicyFile {
+                system_bus: BusLink::Disconnected,
                 access: policy_file_access,
                 state: row_state(PolicyFile::NAME),
             },
@@ -155,6 +157,7 @@ impl TailnetGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Tailnet.title())
     }
@@ -257,13 +260,10 @@ impl PanelNode for TailnetGroup {
             }
             TailnetMessage::Membership(TailnetRowMessage::Press(press))
             | TailnetMessage::ExitOffer(TailnetRowMessage::Press(press))
-            | TailnetMessage::ExitNodeRows(ExitNodeRowsMessage::Choice(
-                _,
-                TailnetRowMessage::Press(press),
-            ))
-            | TailnetMessage::ExitNodeRows(ExitNodeRowsMessage::LanAccess(
-                TailnetRowMessage::Press(press),
-            )) => pressed_then_refreshed(press, refreshed_feeds).into(),
+            | TailnetMessage::ExitNodeRows(
+                ExitNodeRowsMessage::Choice(_, TailnetRowMessage::Press(press))
+                | ExitNodeRowsMessage::LanAccess(TailnetRowMessage::Press(press)),
+            ) => pressed_then_refreshed(press, refreshed_feeds).into(),
             TailnetMessage::Membership(message) => self
                 .membership
                 .update(message, config, clock)
@@ -288,14 +288,16 @@ impl PanelNode for TailnetGroup {
                 .exit_node_rows
                 .update(message, config, clock)
                 .map(TailnetMessage::ExitNodeRows),
-            TailnetMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            TailnetMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             TailnetMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

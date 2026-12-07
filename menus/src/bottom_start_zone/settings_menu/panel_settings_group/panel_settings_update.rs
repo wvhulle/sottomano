@@ -233,9 +233,11 @@ impl PanelNode for PanelSettingsGroup {
                     sqlite_panel_layout::save(panel_layout),
                 ))
             }
-            PanelSettingsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            PanelSettingsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             PanelSettingsMessage::State(message) => {
                 let changed = self.state.update(message);
@@ -244,7 +246,7 @@ impl PanelNode for PanelSettingsGroup {
                     self.layer.close();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

@@ -13,7 +13,7 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
     system_protocol_clients::dbus_desktop_buses::{
-        BusReadError, DesktopBuses, InterfaceOffer, introspected_interface_offer, name_owned,
+        BusReadError, InterfaceOffer, SessionBus, introspected_interface_offer, name_owned,
     },
 };
 
@@ -40,7 +40,7 @@ fn notulist_interface_offers(
 }
 
 fn notulist_followed_deliveries<S, Value, Followed, FollowedValues>(
-    buses: DesktopBuses,
+    session_bus: SessionBus,
     follow: impl Fn(zbus::Connection) -> Followed + Clone + Send + 'static,
     snapshot_of: fn(Value) -> S,
 ) -> impl Stream<Item = SnapshotDelivery<S>> + Send
@@ -50,7 +50,7 @@ where
     FollowedValues: Stream<Item = zbus::Result<Value>> + Send,
     Value: 'static,
 {
-    let session = buses.session;
+    let session = session_bus.connection;
     notulist_interface_offers(session.clone())
         .map(|offer| match offer {
             Some(Ok(InterfaceOffer::ExpectedInterfaceOffered) | Err(_)) => Availability::Available,

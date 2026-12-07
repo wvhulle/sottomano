@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotDelivery, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::notulist_dbus_output_problems::NotulistOutputProblems,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -31,8 +31,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -78,6 +78,7 @@ fn output_problem_section(problem: &OutputProblem) -> Section {
 pub struct OutputProblems {
     pub problems: SubscribedSnapshot<NotulistOutputProblems>,
     pub state: IndicatorState,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -93,10 +94,12 @@ impl From<NodeStateMessage> for OutputProblemsMessage {
 }
 
 impl OutputProblems {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(NotulistOutputProblems::NAME)
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.problems) {
             NodeValue::Fresh(output) | NodeValue::Stale(output) if output.problems.is_empty() => {
@@ -178,7 +181,10 @@ impl PanelNode for OutputProblems {
                     clock,
                 )
             }
-            OutputProblemsMessage::State(message) => self.state.update(message).into(),
+            OutputProblemsMessage::State(message) => {
+                self.session_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -186,8 +192,9 @@ impl PanelNode for OutputProblems {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::own_bus::<NotulistOutputProblems>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<NotulistOutputProblems, _>(
+                    &self.session_bus,
+                    |bus, ()| bus,
                     OutputProblemsMessage::Problems,
                 )
                 .subscription()

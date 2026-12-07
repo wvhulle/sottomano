@@ -25,6 +25,7 @@ use sottomano_surfaces::{
         node_key::NodeKey,
     },
 };
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBusLink;
 use sottomano_toml_config::Config;
 
 use super::{Liveness, NodeAction, NodeAlerts, NodeOpening, node_value::AlertDeclaration};
@@ -105,6 +106,7 @@ pub enum NodeStateMessage {
     Focus(MenuFocus),
     CardShown(MenuFocus),
     CollapsePanelGroups,
+    Buses(DesktopBusLink),
     Addressed(NodeTarget, NodeStateChange),
     Hovered(HoverCardMessage),
     Inspected(IndicatorKey),
@@ -324,6 +326,7 @@ impl IndicatorState {
             }
             NodeStateMessage::Change(NodeStateChange::TogglePanelExpansion)
             | NodeStateMessage::CollapsePanelGroups
+            | NodeStateMessage::Buses(_)
             | NodeStateMessage::Addressed(..)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_) => Task::none(),
@@ -530,6 +533,7 @@ impl GroupState {
                 Task::none()
             }
             NodeStateMessage::Addressed(..)
+            | NodeStateMessage::Buses(_)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_) => Task::none(),
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {

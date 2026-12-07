@@ -77,6 +77,7 @@ impl SliderControl {
         }
     }
 
+    #[must_use]
     pub fn change_notice(&self, locale: Locale) -> ChangeNotice {
         let SliderLevelAnnouncing::Announcing(announcement) = &self.level_announcing else {
             return ChangeNotice::Unannounced;
@@ -92,6 +93,7 @@ impl SliderControl {
         }
     }
 
+    #[must_use]
     pub fn indicator_face(&self) -> IndicatorFace {
         IndicatorFace {
             name: self.name.clone(),
@@ -101,6 +103,7 @@ impl SliderControl {
         }
     }
 
+    #[must_use]
     pub fn indicator_readout(&self, locale: Locale) -> IndicatorReadout {
         IndicatorReadout {
             label: self.shown_label(locale),
@@ -109,6 +112,7 @@ impl SliderControl {
         }
     }
 
+    #[must_use]
     pub fn effective_icon(&self) -> IconGlyph {
         match self.glyph_source {
             SliderGlyphSource::ValueDriven(glyph) => glyph(

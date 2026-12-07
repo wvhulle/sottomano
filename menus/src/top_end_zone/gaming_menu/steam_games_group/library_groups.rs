@@ -115,6 +115,7 @@ impl SteamGame {
         }
     }
 
+    #[must_use]
     pub fn icon_view<'node>(
         &self,
         config: &Config,
@@ -384,14 +385,16 @@ impl PanelNode for SteamGame {
                 .store_page
                 .update(message, config, clock)
                 .map(SteamGameMessage::StorePage),
-            SteamGameMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            SteamGameMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             SteamGameMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

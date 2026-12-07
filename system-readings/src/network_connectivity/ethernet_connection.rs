@@ -10,7 +10,7 @@ use crate::{
         network_manager_proxies, nm_samples,
         sysfs_interface_faults::InterfaceFaultCounters,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,12 +153,12 @@ async fn read_details(connection: Connection) -> Result<EthernetDetails, BusRead
 
 impl SnapshotSource for Ethernet {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Ethernet";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         device_or_absent(
             system.clone(),
             network_manager_proxies::SERVICE,
@@ -175,12 +175,12 @@ impl SnapshotSource for Ethernet {
 
 impl SnapshotSource for EthernetDetails {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Ethernet details";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         device_or_absent(
             system.clone(),
             network_manager_proxies::SERVICE,

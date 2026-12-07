@@ -134,14 +134,17 @@ impl From<NodeStateMessage> for VpnConnectionMessage {
 }
 
 impl VpnConnectionRow {
+    #[must_use]
     pub fn row_name(connection: &VpnConnection) -> NodeName {
         NodeName::Named(connection.name.clone().into())
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         Self::row_name(&self.connection)
     }
 
+    #[must_use]
     pub fn sections(&self, readings: &VpnReadings) -> Vec<Section> {
         readings
             .network_manager_vpns
@@ -242,7 +245,7 @@ impl PanelNode for VpnConnectionRow {
                 switch_nm_connection(connection_switch),
             )
             .into(),
-            VpnConnectionMessage::State(message) => self.state.update(message).into(),
+            VpnConnectionMessage::State(message) => self.state.update(message),
         }
     }
 }

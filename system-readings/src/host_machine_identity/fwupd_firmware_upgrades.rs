@@ -12,7 +12,7 @@ use crate::{
     host_machine_identity::udev_hardware_identity::{HardwareText, reported},
     system_protocol_clients::{
         dbus_desktop_buses::{
-            BusReadError, DesktopBuses, Properties, SERVICE_ABSENT_ERRORS, name_owned, prop,
+            BusReadError, Properties, SERVICE_ABSENT_ERRORS, SystemBus, name_owned, prop,
         },
         protocol_peer_reconnects::subscribed,
     },
@@ -134,12 +134,12 @@ impl FirmwareUpgrade {
 
 impl SnapshotSource for Vec<FirmwareUpgrade> {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Firmware upgrades";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system = system_bus.connection;
         name_owned(system.clone(), FWUPD_SERVICE).while_available(
             move || {
                 signalled_upgrades(system.clone())

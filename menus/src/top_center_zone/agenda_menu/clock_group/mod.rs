@@ -79,6 +79,7 @@ impl ClockGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Clock.title())
     }
@@ -128,6 +129,7 @@ impl ClockGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let headline_name = self.time_of_day.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -257,14 +259,16 @@ impl PanelNode for ClockGroup {
                 .zone_clocks
                 .update(message, config, clock)
                 .map(ClockMessage::ZoneClocks),
-            ClockMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            ClockMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             ClockMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

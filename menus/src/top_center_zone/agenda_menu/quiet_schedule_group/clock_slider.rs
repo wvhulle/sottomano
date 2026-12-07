@@ -169,7 +169,7 @@ impl PanelNode for ScheduleSlider {
                 self.slider.update(control);
                 NodeAction::None
             }
-            ScheduleSliderMessage::State(message) => self.state.update(message).into(),
+            ScheduleSliderMessage::State(message) => self.state.update(message),
         }
     }
 }

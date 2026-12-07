@@ -17,7 +17,7 @@ use crate::{
         webcal_feed_expansion::download_feed_events,
     },
     delivery_cadence_drivers::PeriodicPolling,
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -230,7 +230,7 @@ impl AgendaSnapshotPolling for UpcomingEventPoller {
 
 impl SnapshotSource for UpcomingEventList {
     type Error = Error;
-    type StreamInputs = OnBus<CaldavAccount>;
+    type StreamInputs = OnBus<SystemBus, CaldavAccount>;
 
     const NAME: &'static str = "Upcoming events";
 

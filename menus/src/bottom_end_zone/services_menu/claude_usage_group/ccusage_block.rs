@@ -59,6 +59,7 @@ fn block_severity(block: &ClaudeCcusageBlock) -> Severity {
     }
 }
 
+#[must_use]
 pub fn claude_ccusage_block_hover_card(block: &ClaudeCcusageBlock, clock: Clock) -> Vec<Section> {
     let source = Section::new(
         "Cost Estimate",
@@ -111,10 +112,12 @@ impl From<NodeStateMessage> for CcusageBlockMessage {
 }
 
 impl CcusageBlockRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(ClaudeCcusageBlock::NAME)
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.block) {
             NodeValue::Fresh(reading) | NodeValue::Stale(reading) => block_presence(reading),
@@ -123,6 +126,7 @@ impl CcusageBlockRow {
         }
     }
 
+    #[must_use]
     pub fn sections(&self, clock: Clock) -> Vec<Section> {
         self.block
             .sections_described_by(|block| claude_ccusage_block_hover_card(block, clock))
@@ -142,10 +146,7 @@ impl CcusageBlockRow {
 
     fn status_look(&self, _clock: Clock) -> StatusLook {
         StatusLook {
-            severity: self
-                .block
-                .get()
-                .map_or(Severity::Normal, |reading| block_severity(reading)),
+            severity: self.block.get().map_or(Severity::Normal, block_severity),
             ..StatusLook::default()
         }
     }
@@ -208,7 +209,7 @@ impl PanelNode for CcusageBlockRow {
                 let alert = NodeAlert::from(block_severity(reading));
                 self.state.raised(alert, &self.name(), config, clock)
             }
-            CcusageBlockMessage::State(message) => self.state.update(message).into(),
+            CcusageBlockMessage::State(message) => self.state.update(message),
         }
     }
 

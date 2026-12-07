@@ -87,6 +87,22 @@ impl<Source: SnapshotSource<Error = BusReadError>> SnapshotDelivery<Source> {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DesktopBusLink {
+    Disconnected,
+    Connected(DesktopBuses),
+}
+
+impl DesktopBusLink {
+    #[must_use]
+    pub fn connected_buses(&self) -> Option<&DesktopBuses> {
+        match self {
+            Self::Connected(buses) => Some(buses),
+            Self::Disconnected => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DesktopBuses {
     pub session: zbus::Connection,
@@ -134,9 +150,90 @@ impl Hash for DesktopBuses {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct SessionBus {
+    pub connection: zbus::Connection,
+}
+
+#[derive(Debug, Clone)]
+pub struct SystemBus {
+    pub connection: zbus::Connection,
+}
+
+impl From<&DesktopBuses> for SessionBus {
+    fn from(buses: &DesktopBuses) -> Self {
+        Self {
+            connection: buses.session.clone(),
+        }
+    }
+}
+
+impl From<&DesktopBuses> for SystemBus {
+    fn from(buses: &DesktopBuses) -> Self {
+        Self {
+            connection: buses.system.clone(),
+        }
+    }
+}
+
+impl From<&DesktopBuses> for DesktopBuses {
+    fn from(buses: &DesktopBuses) -> Self {
+        buses.clone()
+    }
+}
+
+impl PartialEq for SessionBus {
+    fn eq(&self, other: &Self) -> bool {
+        self.connection.unique_name() == other.connection.unique_name()
+    }
+}
+
+impl Eq for SessionBus {}
+
+impl Hash for SessionBus {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.connection
+            .unique_name()
+            .map(|name| name.as_str())
+            .hash(state);
+    }
+}
+
+impl PartialEq for SystemBus {
+    fn eq(&self, other: &Self) -> bool {
+        self.connection.unique_name() == other.connection.unique_name()
+    }
+}
+
+impl Eq for SystemBus {}
+
+impl Hash for SystemBus {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.connection
+            .unique_name()
+            .map(|name| name.as_str())
+            .hash(state);
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct OnBus<BusInputs> {
-    pub buses: DesktopBuses,
+pub enum ScopeBus {
+    UserSession(SessionBus),
+    SystemWide(SystemBus),
+}
+
+impl ScopeBus {
+    pub const fn connection(&self) -> &zbus::Connection {
+        match self {
+            ScopeBus::UserSession(session_bus) => &session_bus.connection,
+            ScopeBus::SystemWide(system_bus) => &system_bus.connection,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct OnBus<Bus, BusInputs> {
+    pub bus: Bus,
     pub inputs: BusInputs,
 }
 

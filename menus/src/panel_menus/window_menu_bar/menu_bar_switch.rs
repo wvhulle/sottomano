@@ -237,7 +237,7 @@ impl PanelNode for MenuBarUseRow {
                 )
                 .into()
             }
-            MenuBarUseMessage::State(message) => self.state.update(message).into(),
+            MenuBarUseMessage::State(message) => self.state.update(message),
         }
     }
 }
@@ -311,7 +311,7 @@ impl PanelNode for MenuBarLayoutRow {
                 )
                 .into()
             }
-            MenuBarLayoutMessage::State(message) => self.state.update(message).into(),
+            MenuBarLayoutMessage::State(message) => self.state.update(message),
         }
     }
 }
@@ -327,6 +327,7 @@ pub struct MenuLookupFailureRow {
 }
 
 impl MenuLookupFailureRow {
+    #[must_use]
     pub fn sections(&self, lookup_failure: &X11MenuLookupError) -> Vec<Section> {
         vec![Section::new(
             "Error",
@@ -378,6 +379,6 @@ impl PanelNode for MenuLookupFailureRow {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

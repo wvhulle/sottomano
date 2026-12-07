@@ -16,6 +16,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
     systemd_units_journal::journal_device_kernel_errors::{
         DeviceKernelError, device_kernel_error_windows,
     },
@@ -35,8 +36,8 @@ use super::discovery_freshness::DiscoveryFreshness;
 use crate::{
     group_indicators::{
         node_tree::{
-            CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage, PanelNode,
-            RestoredStates,
+            BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+            PanelNode, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -62,6 +63,7 @@ pub struct BluetoothAdapters {
     pub kernel_errors: Vec<DeviceKernelError>,
     pub adapters: BTreeMap<String, BluetoothAdapterGroup>,
     pub restored: RestoredStates,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -75,6 +77,7 @@ pub enum BluetoothAdaptersMessage {
 impl Default for BluetoothAdapters {
     fn default() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
             discovery: SubscribedSnapshot::default(),
             reconnects: ReconnectHistory::default(),
             kernel_errors: Vec::new(),
@@ -139,6 +142,29 @@ impl BluetoothAdapters {
         )
     }
 
+    fn forwarded_to_instances(
+        &mut self,
+        shared: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<BluetoothAdaptersMessage> {
+        NodeAction::Batch(
+            self.adapters
+                .iter_mut()
+                .map(|(controller_name, adapter)| {
+                    instance_action(
+                        controller_name,
+                        adapter.update(
+                            BluetoothAdapterMessage::State(shared.clone()),
+                            config,
+                            clock,
+                        ),
+                    )
+                })
+                .collect(),
+        )
+    }
+
     fn reconcile(&mut self) {
         let Some(bluetooth) = self.discovery.get() else {
             self.adapters.clear();
@@ -166,6 +192,7 @@ impl BluetoothAdapters {
             .collect();
     }
 
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -197,6 +224,7 @@ impl BluetoothAdapters {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         config: &Config,
@@ -208,11 +236,13 @@ impl BluetoothAdapters {
         self.adapters
             .values()
             .find(|adapter| adapter.state.identity == *identity)
-            .map(|adapter| adapter.card(config, clock, row, gamepad, &self.reconnects))
-            .unwrap_or_else(|| NodeCard {
-                sections: Vec::new(),
-                press_actions: Vec::new(),
-            })
+            .map_or_else(
+                || NodeCard {
+                    sections: Vec::new(),
+                    press_actions: Vec::new(),
+                },
+                |adapter| adapter.card(config, clock, row, gamepad, &self.reconnects),
+            )
     }
 }
 
@@ -304,8 +334,10 @@ impl PanelNode for BluetoothAdapters {
                 instance_action(&controller_name, adapter.update(message, config, clock))
             }
             BluetoothAdaptersMessage::Shared(shared) => {
+                self.system_bus.adopt(&shared);
+
                 self.restored.update(&shared);
-                self.restored_instances(|_| true, config, clock)
+                self.forwarded_to_instances(&shared, config, clock)
             }
         }
     }
@@ -313,8 +345,9 @@ impl PanelNode for BluetoothAdapters {
     fn subscription(&self, config: &Config) -> Subscription<BluetoothAdaptersMessage> {
         Subscription::batch(
             [
-                NodeFeed::own_bus::<Bluetooth>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<Bluetooth, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     |delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery)),
                 )
                 .subscription(),

@@ -43,10 +43,12 @@ pub struct PendingNotifications {
 }
 
 impl PendingNotifications {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(PENDING_NOTIFICATIONS_NAME)
     }
 
+    #[must_use]
     pub fn sections(&self, status: NotificationStatus) -> Vec<Section> {
         match status.held {
             0 => Vec::new(),
@@ -60,6 +62,7 @@ impl PendingNotifications {
         }
     }
 
+    #[must_use]
     pub fn icon_view<'node, Message: 'node>(
         &self,
         config: &Config,
@@ -79,6 +82,7 @@ impl PendingNotifications {
         status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
     }
 
+    #[must_use]
     pub fn value_view<'node, Message: 'node>(
         &self,
         config: &Config,
@@ -129,6 +133,6 @@ impl PanelNode for PendingNotifications {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

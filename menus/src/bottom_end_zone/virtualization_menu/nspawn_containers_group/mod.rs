@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 pub mod nspawn_container_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -40,6 +43,7 @@ pub struct NspawnContainersGroup {
     pub containers: BTreeMap<String, NspawnContainerRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -62,6 +66,7 @@ fn nspawn_glyph() -> IconGlyph {
 impl Default for NspawnContainersGroup {
     fn default() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
             readout: SubscribedSnapshot::default(),
             containers: BTreeMap::new(),
             restored: RestoredStates::default(),
@@ -73,6 +78,7 @@ impl Default for NspawnContainersGroup {
 }
 
 impl NspawnContainersGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::NspawnContainers.title())
     }
@@ -93,15 +99,16 @@ impl NspawnContainersGroup {
             return NodeAction::None;
         };
         let records = readout.containers.clone();
+        let system_bus = self.system_bus.clone();
         self.containers = reconciled_rows(
             take(&mut self.containers),
             records,
             &self.state,
             &self.restored,
             |container: &NspawnContainer| container.machine_name.clone(),
-            NspawnContainerRow::adopt,
+            |row: NspawnContainerRow, container| row.adopt(container, &system_bus),
             |container: NspawnContainer, state| NspawnContainerRow {
-                service_switch: ServiceSwitch::from(&container),
+                service_switch: ServiceSwitch::for_container(&container, &system_bus),
                 container,
                 state,
             },
@@ -109,6 +116,7 @@ impl NspawnContainersGroup {
         NodeAction::None
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -129,6 +137,7 @@ impl NspawnContainersGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match self.containers.get(&row.to_string()) {
             Some(container) => NodeCard::described(
@@ -238,21 +247,21 @@ impl PanelNode for NspawnContainersGroup {
                     .update(message, config, clock)
                     .map(move |message| NspawnContainersMessage::Container(name.clone(), message))
             }
-            NspawnContainersMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            NspawnContainersMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored.into(),
-                    self.to_containers(&message, config, clock),
-                ])
+                NodeAction::Batch(vec![restored, self.to_containers(&message, config, clock)])
             }
             NspawnContainersMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![
-                    changed.into(),
-                    self.to_containers(&inherit, config, clock),
-                ])
+                NodeAction::Batch(vec![changed, self.to_containers(&inherit, config, clock)])
             }
         }
     }
@@ -265,8 +274,9 @@ impl PanelNode for NspawnContainersGroup {
                 .any(|container| container.state.liveness() != Liveness::Closed);
         Subscription::batch(
             [if listed {
-                NodeFeed::own_bus::<NspawnContainersReadout>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<NspawnContainersReadout, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     NspawnContainersMessage::Containers,
                 )
                 .subscription()

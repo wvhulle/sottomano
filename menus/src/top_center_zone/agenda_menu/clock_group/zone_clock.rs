@@ -188,7 +188,7 @@ impl PanelNode for ZoneClock {
                 self.time.receive(delivery, clock);
                 NodeAction::None
             }
-            ZoneClockMessage::State(message) => self.state.update(message).into(),
+            ZoneClockMessage::State(message) => self.state.update(message),
         }
     }
 }

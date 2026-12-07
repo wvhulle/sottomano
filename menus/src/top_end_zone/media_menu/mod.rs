@@ -28,6 +28,7 @@ pub struct MediaMenu {
 }
 
 impl MediaMenu {
+    #[must_use]
     pub fn card(
         &self,
         key: &IndicatorKey,

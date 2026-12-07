@@ -150,6 +150,7 @@ impl IdleReadings {
         }
     }
 
+    #[must_use]
     pub fn pause(&self, kind: IdleAction) -> &IdlePause {
         match kind {
             IdleAction::Lock => &self.lock,

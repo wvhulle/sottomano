@@ -88,6 +88,7 @@ impl Default for DockerEnginesGroup {
 }
 
 impl DockerEnginesGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::DockerEngines.title())
     }
@@ -114,6 +115,7 @@ impl DockerEnginesGroup {
         }
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, DockerEnginesMessage> {
         status_glyph(
             docker_glyph(),
@@ -190,6 +192,7 @@ impl DockerEnginesGroup {
         NodeAction::None
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -214,6 +217,7 @@ impl DockerEnginesGroup {
         )
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match self.containers.get(&row.to_string()) {
             Some(container) => NodeCard::described(
@@ -340,21 +344,17 @@ impl PanelNode for DockerEnginesGroup {
                     .update(message, config, clock)
                     .map(move |message| DockerEnginesMessage::Container(name.clone(), message))
             }
-            DockerEnginesMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            DockerEnginesMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored.into(),
-                    self.to_containers(&message, config, clock),
-                ])
+                NodeAction::Batch(vec![restored, self.to_containers(&message, config, clock)])
             }
             DockerEnginesMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![
-                    changed.into(),
-                    self.to_containers(&inherit, config, clock),
-                ])
+                NodeAction::Batch(vec![changed, self.to_containers(&inherit, config, clock)])
             }
         }
     }

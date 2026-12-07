@@ -15,6 +15,7 @@ use sottomano_system_readings::{
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
         system_hibernate_delay::HibernateDelay,
     },
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
     systemd_units_journal::unit_active_state::UnitChangeFailure,
 };
 use sottomano_toml_config::Config;
@@ -36,7 +37,9 @@ use super::{
     stage_timer_row::{StageTimerMessage, StageTimerRow},
 };
 use crate::group_indicators::{
-    node_tree::{GroupState, IndicatorState, NodeAction, NodeStateMessage, RestoredStates},
+    node_tree::{
+        BusLink, GroupState, IndicatorState, NodeAction, NodeStateMessage, RestoredStates,
+    },
     slider_control::ControlMessage,
 };
 
@@ -55,6 +58,8 @@ pub struct IdlePauseGroups {
     pub scheduled_shutdown: ScheduledShutdownRow,
     pub stored: RestoredStates,
     pub state: GroupState,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -96,6 +101,8 @@ impl Default for IdlePauseGroups {
             state: row_state(pause_title(stage)),
         };
         Self {
+            session_bus: BusLink::Disconnected,
+            system_bus: BusLink::Disconnected,
             readings: IdleReadings::default(),
             timeline: IdleTimelineRow {
                 state: row_state(TIMELINE_NAME),
@@ -129,10 +136,12 @@ impl IdlePauseGroups {
         IdleReadings::load()
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IDLE_CHAIN_TITLE)
     }
 
+    #[must_use]
     pub fn icon_view<'node>(
         &self,
         config: &Config,
@@ -173,19 +182,18 @@ impl IdlePauseGroups {
         let blockers = self.readings.pause_blockers.clone();
         blockers.into_iter().for_each(|blocker| {
             let key = BlockerKey::from(&blocker);
-            let state = match previous_rows
+            let state = if let Some(position) = previous_rows
                 .iter()
                 .position(|row| BlockerKey::from(&row.blocker) == key)
             {
-                Some(position) => previous_rows.swap_remove(position).state,
-                None => {
-                    let mut state = IndicatorState::from(
-                        self.state
-                            .row_key(NodeName::Named(blocker.holder.clone().into())),
-                    );
-                    self.stored.prepare(&mut state, &self.state.setting());
-                    state
-                }
+                previous_rows.swap_remove(position).state
+            } else {
+                let mut state = IndicatorState::from(
+                    self.state
+                        .row_key(NodeName::Named(blocker.holder.clone().into())),
+                );
+                self.stored.prepare(&mut state, &self.state.setting());
+                state
             };
             self.blocker_rows.push(PauseBlockerRow { blocker, state });
         });

@@ -173,7 +173,7 @@ impl PanelNode for ModemConnection {
                 })
                 .into()
             }
-            ModemConnectionMessage::State(message) => self.state.update(message).into(),
+            ModemConnectionMessage::State(message) => self.state.update(message),
         }
     }
 }

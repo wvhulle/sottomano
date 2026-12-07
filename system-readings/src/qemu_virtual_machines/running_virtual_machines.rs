@@ -30,7 +30,7 @@ use crate::{
         qmp_monitor_events::{GuestRunState, query_qmp_run_state},
     },
     system_protocol_clients::{
-        dbus_desktop_buses::DesktopBuses,
+        dbus_desktop_buses::SystemBus,
         procfs_process_tree::{CpuTickCheckpoints, ProcessTreeCpuLoad},
     },
     systemd_units_journal::machined_machine_registry::machine_set_changes,
@@ -317,12 +317,12 @@ impl VirtualMachineSampler {
 
 impl SnapshotSource for VirtualMachinesReadout {
     type Error = ChangeWatchFailure;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Virtual machines";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        let system_bus = buses.system;
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        let system_bus = system_bus.connection;
         triggered_deliveries_with_recheck(
             machine_set_changes(system_bus.clone()),
             TRIGGER_BURST_GAP,

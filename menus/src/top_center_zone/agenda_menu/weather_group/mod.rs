@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod allergen_levels;
 mod pollen;
 pub mod rain;
@@ -56,6 +59,7 @@ pub struct WeatherGroup {
     pub allergen_levels: AllergenLevels,
     pub pollen_source: PollenSource,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -89,6 +93,7 @@ impl Default for WeatherGroup {
             ..row_state(name)
         };
         Self {
+            system_bus: BusLink::Disconnected,
             location: SubscribedSnapshot::default(),
             pollen: SubscribedSnapshot::default(),
             weather_location: WeatherLocation {
@@ -117,6 +122,7 @@ impl Default for WeatherGroup {
 }
 
 impl WeatherGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Weather.title())
     }
@@ -328,14 +334,20 @@ impl PanelNode for WeatherGroup {
                 .pollen_source
                 .update(message, config, clock)
                 .map(WeatherMessage::PollenSource),
-            WeatherMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            WeatherMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             WeatherMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

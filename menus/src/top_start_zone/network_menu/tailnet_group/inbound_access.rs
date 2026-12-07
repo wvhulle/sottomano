@@ -218,10 +218,12 @@ impl From<NodeStateMessage> for InboundAccessMessage {
 impl InboundAccess {
     pub const NAME: &str = "Reachable from";
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
+    #[must_use]
     pub fn presence(&self, readings: &TailnetReadings) -> Presence {
         running_presence(&readings.tailscale)
     }
@@ -272,7 +274,7 @@ impl PanelNode for InboundAccess {
                 self.inbound_access.receive(delivery, clock);
                 NodeAction::None
             }
-            InboundAccessMessage::State(message) => self.state.update(message).into(),
+            InboundAccessMessage::State(message) => self.state.update(message),
         }
     }
 

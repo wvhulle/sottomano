@@ -17,15 +17,13 @@ pub fn reconciled_rows<Row, Record>(
         .into_iter()
         .fold(BTreeMap::new(), |mut rows, record| {
             let name = record_name(&record);
-            let row = match previous.remove(&name) {
-                Some(kept_row) => kept(kept_row, record),
-                None => {
-                    let mut state = IndicatorState::from(
-                        group.row_key(NodeName::Named(Cow::Owned(name.clone()))),
-                    );
-                    restored.prepare(&mut state, &group.setting());
-                    created(record, state)
-                }
+            let row = if let Some(kept_row) = previous.remove(&name) {
+                kept(kept_row, record)
+            } else {
+                let mut state =
+                    IndicatorState::from(group.row_key(NodeName::Named(Cow::Owned(name.clone()))));
+                restored.prepare(&mut state, &group.setting());
+                created(record, state)
             };
             rows.insert(name, row);
             rows

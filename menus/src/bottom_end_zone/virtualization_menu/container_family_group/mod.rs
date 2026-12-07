@@ -313,21 +313,17 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                     .update(message, config, clock)
                     .map(move |message| ContainerFamilyMessage::Member(name.clone(), message))
             }
-            ContainerFamilyMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            ContainerFamilyMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored.into(),
-                    self.to_members(&message, config, clock),
-                ])
+                NodeAction::Batch(vec![restored, self.to_members(&message, config, clock)])
             }
             ContainerFamilyMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![
-                    changed.into(),
-                    self.to_members(&inherit, config, clock),
-                ])
+                NodeAction::Batch(vec![changed, self.to_members(&inherit, config, clock)])
             }
         }
     }

@@ -16,6 +16,7 @@ use sottomano_system_readings::{
     SnapshotDelivery,
     desktop_notifications::spec_categories::NotificationCategory,
     portable_media_devices::{PortableMediaDevice, PortableMediaDevices},
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
 use sottomano_toml_config::Config;
 
@@ -24,8 +25,8 @@ use crate::group_indicators::{
     group_notices::ShellNotice,
     indicator_group_interaction::IndicatorGroupInteraction,
     node_tree::{
-        CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage, PanelNode,
-        RestoredStates,
+        BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -67,6 +68,7 @@ pub struct MtpDeviceGroup {
     pub portable_devices: SubscribedSnapshot<PortableMediaDevices>,
     pub cards: BTreeMap<String, PortableDeviceCard>,
     pub stored: RestoredStates,
+    pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -80,6 +82,7 @@ impl MtpDeviceGroup {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            session_bus: BusLink::Disconnected,
             portable_devices: SubscribedSnapshot::default(),
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
@@ -153,6 +156,7 @@ impl MtpDeviceGroup {
         appeared.chain(disappeared).collect()
     }
 
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -173,6 +177,7 @@ impl MtpDeviceGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         identity: &IndicatorGroupIdentity,
@@ -254,6 +259,8 @@ impl PanelNode for MtpDeviceGroup {
                 }
             }
             MtpDeviceMessage::Shared(shared) => {
+                self.session_bus.adopt(&shared);
+
                 self.stored.update(&shared);
                 let restore = PortableDeviceMessage::State(shared);
                 NodeAction::Batch(
@@ -273,7 +280,11 @@ impl PanelNode for MtpDeviceGroup {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<MtpDeviceMessage> {
-        NodeFeed::own_bus::<PortableMediaDevices>(|buses, ()| buses, MtpDeviceMessage::Discovered)
-            .subscription()
+        NodeFeed::on_bus::<PortableMediaDevices, _>(
+            &self.session_bus,
+            |bus, ()| bus,
+            MtpDeviceMessage::Discovered,
+        )
+        .subscription()
     }
 }

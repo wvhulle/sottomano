@@ -23,6 +23,7 @@ use sottomano_system_readings::{
         network_manager_vpn_connections::NetworkManagerVpns,
         wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard},
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -32,8 +33,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        BusLink, GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -59,6 +60,7 @@ pub struct VpnTunnelsGroup {
     pub connections: BTreeMap<String, VpnConnectionRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -95,6 +97,7 @@ fn connection_action(
 impl Default for VpnTunnelsGroup {
     fn default() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
             readings: VpnReadings {
                 wireguard: SubscribedSnapshot::default(),
                 network_manager_vpns: SubscribedSnapshot::default(),
@@ -110,6 +113,7 @@ impl Default for VpnTunnelsGroup {
 }
 
 impl VpnTunnelsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::VpnTunnels.title())
     }
@@ -137,6 +141,7 @@ impl VpnTunnelsGroup {
                         kept
                     }
                     None => WireguardTunnel {
+                        system_bus: self.system_bus.clone(),
                         state: self.new_row_state(WireguardTunnel::row_name(&tunnel)),
                         tunnel_address: SubscribedSnapshot::default(),
                         tunnel: tunnel.clone(),
@@ -232,6 +237,7 @@ impl VpnTunnelsGroup {
         )
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
         let readings = &self.readings;
         let input = VpnRowInput {
@@ -364,15 +370,21 @@ impl PanelNode for VpnTunnelsGroup {
                 };
                 connection_action(&connection_name, connection.update(message, config, clock))
             }
-            VpnTunnelsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            VpnTunnelsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             VpnTunnelsMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -380,10 +392,15 @@ impl PanelNode for VpnTunnelsGroup {
     fn subscription(&self, config: &Config) -> Subscription<VpnTunnelsMessage> {
         Subscription::batch(
             [
-                NodeFeed::own_bus::<Wireguard>(|buses, ()| buses, VpnTunnelsMessage::Wireguard)
-                    .subscription(),
-                NodeFeed::own_bus::<NetworkManagerVpns>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<Wireguard, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
+                    VpnTunnelsMessage::Wireguard,
+                )
+                .subscription(),
+                NodeFeed::on_bus::<NetworkManagerVpns, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     VpnTunnelsMessage::NetworkManagerVpns,
                 )
                 .subscription(),

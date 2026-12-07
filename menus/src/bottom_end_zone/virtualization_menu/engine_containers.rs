@@ -116,6 +116,7 @@ pub(crate) fn listing_records(
 }
 
 impl EngineRowRecord {
+    #[must_use]
     pub fn name(&self) -> String {
         match self {
             EngineRowRecord::Container {

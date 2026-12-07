@@ -136,20 +136,17 @@ impl BluetoothAdapterGroup {
         self.peripherals = connected
             .iter()
             .map(|device| {
-                let peripheral = match previous.remove(&device.address) {
-                    Some(mut kept) => {
-                        kept.device = device.clone();
-                        kept
-                    }
-                    None => {
-                        let mut state = IndicatorState::from(
-                            self.state.row_key(ConnectedPeripheral::row_name(device)),
-                        );
-                        self.restored.prepare(&mut state, &self.state.setting());
-                        ConnectedPeripheral {
-                            state,
-                            device: device.clone(),
-                        }
+                let peripheral = if let Some(mut kept) = previous.remove(&device.address) {
+                    kept.device = device.clone();
+                    kept
+                } else {
+                    let mut state = IndicatorState::from(
+                        self.state.row_key(ConnectedPeripheral::row_name(device)),
+                    );
+                    self.restored.prepare(&mut state, &self.state.setting());
+                    ConnectedPeripheral {
+                        state,
+                        device: device.clone(),
                     }
                 };
                 (device.address.clone(), peripheral)
@@ -253,6 +250,7 @@ impl BluetoothAdapterGroup {
         )
     }
 
+    #[must_use]
     pub fn card(
         &self,
         config: &Config,
@@ -278,22 +276,24 @@ impl BluetoothAdapterGroup {
                 .peripherals
                 .values()
                 .find(|peripheral| peripheral.name() == *name)
-                .map(|peripheral| {
-                    let peripheral_input = PeripheralRowInput {
-                        readings,
-                        gamepad,
-                        reconnects,
-                        place: NodePlace::PanelItem,
-                    };
-                    NodeCard::described(
-                        peripheral.sections(peripheral_input, clock),
-                        &peripheral.gestures(config, peripheral_input),
-                    )
-                })
-                .unwrap_or_else(|| NodeCard {
-                    sections: Vec::new(),
-                    press_actions: Vec::new(),
-                }),
+                .map_or_else(
+                    || NodeCard {
+                        sections: Vec::new(),
+                        press_actions: Vec::new(),
+                    },
+                    |peripheral| {
+                        let peripheral_input = PeripheralRowInput {
+                            readings,
+                            gamepad,
+                            reconnects,
+                            place: NodePlace::PanelItem,
+                        };
+                        NodeCard::described(
+                            peripheral.sections(peripheral_input, clock),
+                            &peripheral.gestures(config, peripheral_input),
+                        )
+                    },
+                ),
         }
     }
 
@@ -407,12 +407,12 @@ impl PanelNode for BluetoothAdapterGroup {
                 self.restored = RestoredStates::Restored(stored.clone());
                 let message = NodeStateMessage::Restore(stored);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             BluetoothAdapterMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

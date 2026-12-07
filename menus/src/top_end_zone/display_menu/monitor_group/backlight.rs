@@ -212,7 +212,7 @@ impl PanelNode for BacklightSlider {
                 self.slider.update(control);
                 NodeAction::None
             }
-            BacklightMessage::State(message) => self.state.update(message).into(),
+            BacklightMessage::State(message) => self.state.update(message),
         }
     }
 }

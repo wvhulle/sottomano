@@ -16,7 +16,7 @@ use crate::{
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames, inhibit_reason_text::InhibitReason,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
 };
 
 const SCREENSAVER_SERVICE: &str = "org.freedesktop.ScreenSaver";
@@ -38,20 +38,22 @@ pub struct ScreenSaverInhibitors {
 
 impl SnapshotSource for ScreenSaverInhibitors {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Idle inhibitors";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(buses, inhibitor_changes)
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        SnapshotDelivery::live_push_deliveries(session_bus, inhibitor_changes)
             .map(SnapshotDelivery::unavailable_when_absent)
     }
 }
 
 async fn inhibitor_changes(
-    buses: DesktopBuses,
+    session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<ScreenSaverInhibitors, BusReadError>> + Send, BusReadError> {
-    let bus_driver = DBusProxy::new(&buses.session).await?;
+    let bus_driver = DBusProxy::new(&session_bus.connection).await?;
     let service_owner = screensaver_service_owner(&bus_driver).await?;
     let monitor = zbus::connection::Builder::session()?.build().await?;
     let messages = MessageStream::from(&monitor);

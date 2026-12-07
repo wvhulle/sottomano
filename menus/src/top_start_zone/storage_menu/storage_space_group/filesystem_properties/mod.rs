@@ -71,6 +71,7 @@ pub enum FilesystemProperty {
 }
 
 impl FilesystemProperty {
+    #[must_use]
     pub fn title(self) -> &'static str {
         match self {
             FilesystemProperty::Mount => "Mount",
@@ -83,6 +84,7 @@ impl FilesystemProperty {
         }
     }
 
+    #[must_use]
     pub fn watched_by_default(self) -> AlertWatch {
         match self {
             FilesystemProperty::Inodes | FilesystemProperty::MetadataRoom => AlertWatch::Watched,
@@ -94,6 +96,7 @@ impl FilesystemProperty {
         }
     }
 
+    #[must_use]
     pub fn alerting(self) -> AlertDeclaration {
         match self {
             FilesystemProperty::Inodes
@@ -372,6 +375,6 @@ impl PanelNode for MountedProperty {
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message).into()
+        self.state.update(message)
     }
 }

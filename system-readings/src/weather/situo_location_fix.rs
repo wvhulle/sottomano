@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use futures::{Stream, StreamExt};
 use situo_client::{
-    FixOrigin, GeoCoordinates, LocationFix, LocationUpdate, LocationUpdates, UpdateSchedule,
-    UpdateStatus,
+    FixOrigin, GeoCoordinates, LocationFix, LocationUpdate, UpdateSchedule, UpdateStatus,
+    location_updates,
 };
 use uom::si::time::second;
 
@@ -11,6 +11,7 @@ use super::Error;
 use crate::{
     SnapshotDelivery, SnapshotSource,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -99,12 +100,12 @@ impl From<LocationUpdate> for Location {
 
 impl SnapshotSource for Location {
     type Error = Error;
-    type StreamInputs = ();
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Location";
 
-    fn delivery_stream(_key: ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        LocationUpdates::default()
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        location_updates(system_bus.connection)
             .map(|location_fetch| match location_fetch {
                 Ok(location_update) => SnapshotDelivery::from(Location::from(location_update)),
                 Err(fetch_error) => SnapshotDelivery::live_push(Err(Error::from(fetch_error))),

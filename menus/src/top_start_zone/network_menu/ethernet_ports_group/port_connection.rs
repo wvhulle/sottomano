@@ -188,7 +188,7 @@ impl PanelNode for PortConnection {
                 })
                 .into()
             }
-            PortConnectionMessage::State(message) => self.state.update(message).into(),
+            PortConnectionMessage::State(message) => self.state.update(message),
         }
     }
 }

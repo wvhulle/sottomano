@@ -160,17 +160,19 @@ impl PanelNode for SunFollow {
                 .map(SunFollowMessage::Switch)
                 .into(),
             SunFollowMessage::Pressed => self.switch.press().map(SunFollowMessage::Switch).into(),
-            SunFollowMessage::State(message) => self.state.update(message).into(),
+            SunFollowMessage::State(message) => {
+                self.switch.adopt_buses(&message);
+                self.state.update(message)
+            }
         }
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<SunFollowMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
-                .switch
-                .own_bus_subscription()
-                .map(SunFollowMessage::Switch),
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+                self.switch.subscription().map(SunFollowMessage::Switch)
+            }
         }
     }
 }

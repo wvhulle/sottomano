@@ -115,6 +115,7 @@ impl From<NodeStateMessage> for MemoryUsageMessage {
 }
 
 impl MemoryUsage {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(Memory::NAME)
     }
@@ -142,6 +143,7 @@ impl MemoryUsage {
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
+    #[must_use]
     pub fn value_view<'node, Message: 'node>(
         &'node self,
         config: &'node Config,
@@ -209,7 +211,7 @@ impl PanelNode for MemoryUsage {
                 self.memory_processes.receive(delivery, clock);
                 NodeAction::None
             }
-            MemoryUsageMessage::State(message) => self.state.update(message).into(),
+            MemoryUsageMessage::State(message) => self.state.update(message),
         }
     }
 

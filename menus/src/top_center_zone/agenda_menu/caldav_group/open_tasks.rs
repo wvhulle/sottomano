@@ -190,10 +190,12 @@ impl From<NodeStateMessage> for OpenTasksMessage {
 }
 
 impl OpenTasks {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(OpenTaskList::NAME)
     }
 
+    #[must_use]
     pub fn presence(&self, configured: Presence) -> Presence {
         match (NodeValue::from(&self.tasks), configured) {
             (NodeValue::Missing(_), Presence::Unlisted) => Presence::Unlisted,
@@ -209,6 +211,7 @@ impl OpenTasks {
         }
     }
 
+    #[must_use]
     pub fn sections(&self, clock: Clock) -> Vec<Section> {
         self.tasks
             .sections_described_by(|open_tasks| open_tasks_hover_card(open_tasks, clock))
@@ -296,7 +299,7 @@ impl PanelNode for OpenTasks {
                     None => NodeAction::None,
                 }
             }
-            OpenTasksMessage::State(message) => self.state.update(message).into(),
+            OpenTasksMessage::State(message) => self.state.update(message),
         }
     }
 }

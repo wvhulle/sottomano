@@ -16,13 +16,14 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     host_machine_identity::udev_hardware_identity::{HardwareText, HostHardware},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -32,6 +33,7 @@ pub const CPU_IDENTITY_NAME: &str = "CPU model";
 pub struct CpuIdentity {
     pub hardware: SubscribedSnapshot<HostHardware>,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -47,10 +49,12 @@ impl From<NodeStateMessage> for CpuIdentityMessage {
 }
 
 impl CpuIdentity {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(CPU_IDENTITY_NAME)
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         match self
             .hardware
@@ -62,6 +66,7 @@ impl CpuIdentity {
         }
     }
 
+    #[must_use]
     pub fn sections(&self) -> Vec<Section> {
         self.hardware
             .sections_described_by(|hardware| vec![Section::from(&hardware.cpu)])
@@ -128,7 +133,10 @@ impl PanelNode for CpuIdentity {
                 self.hardware.receive(*delivery, clock);
                 NodeAction::None
             }
-            CpuIdentityMessage::State(message) => self.state.update(message).into(),
+            CpuIdentityMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -136,8 +144,9 @@ impl PanelNode for CpuIdentity {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::own_bus::<HostHardware>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<HostHardware, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     |delivery| CpuIdentityMessage::Hardware(Box::new(delivery)),
                 )
                 .subscription()

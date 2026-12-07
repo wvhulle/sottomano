@@ -190,9 +190,11 @@ impl PanelNode for AudioGroup {
                 .microphone
                 .update(message, config, clock)
                 .map(AudioMessage::Microphone),
-            AudioMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            AudioMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             AudioMessage::State(message) => {
                 let opening_before = self.state.opening();
@@ -204,7 +206,7 @@ impl PanelNode for AudioGroup {
                     self.microphone.slider.close();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

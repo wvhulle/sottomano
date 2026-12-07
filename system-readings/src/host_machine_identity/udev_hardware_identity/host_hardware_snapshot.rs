@@ -11,7 +11,7 @@ use crate::{
             CpuModel, MemorySlotModule, UdevProperties, memory_slot_modules::memory_modules,
         },
     },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -52,18 +52,18 @@ impl Display for HostHardwareError {
 
 impl SnapshotSource for HostHardware {
     type Error = HostHardwareError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Host hardware";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        stream::once(Self::read(buses)).map(SnapshotDelivery::single_read)
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        stream::once(Self::read(system_bus)).map(SnapshotDelivery::single_read)
     }
 }
 
 impl HostHardware {
-    async fn read(buses: DesktopBuses) -> Result<Self, HostHardwareError> {
-        let machine = MachineInfo::read(&buses.system).await?;
+    async fn read(system_bus: SystemBus) -> Result<Self, HostHardwareError> {
+        let machine = MachineInfo::read(&system_bus.connection).await?;
         blocking_poll(move || {
             Ok(HostHardware {
                 cpu: CpuModel::current(),

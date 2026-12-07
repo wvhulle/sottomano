@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::BusLink;
 pub mod ccusage_block;
 pub mod ccusage_periods;
 mod enterprise_spend;
@@ -94,11 +95,13 @@ impl ClaudeUsageGroup {
         Self {
             models: SubscribedSnapshot::default(),
             usage_windows: UsageWindowsRow {
+                system_bus: BusLink::Disconnected,
                 windows: SubscribedSnapshot::default(),
                 credentials: credentials.clone(),
                 state: alerting_state(ClaudeUsageWindows::NAME),
             },
             enterprise_spend: EnterpriseSpendRow {
+                system_bus: BusLink::Disconnected,
                 spend: SubscribedSnapshot::default(),
                 organization: SubscribedSnapshot::default(),
                 credentials: credentials.clone(),
@@ -125,6 +128,7 @@ impl ClaudeUsageGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::ClaudeUsage.title())
     }
@@ -260,14 +264,16 @@ impl PanelNode for ClaudeUsageGroup {
                 .most_used_spend
                 .update(message, config, clock)
                 .map(ClaudeUsageMessage::MostUsedSpend),
-            ClaudeUsageMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            ClaudeUsageMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             ClaudeUsageMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

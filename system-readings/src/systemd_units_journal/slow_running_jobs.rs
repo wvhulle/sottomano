@@ -11,7 +11,8 @@ use crate::{
     SnapshotDelivery, SnapshotSource,
     delivery_cadence_drivers::{ChangeTriggerStreams, RereadSchedule, SnapshotDeliveryStreams},
     system_protocol_clients::{
-        dbus_change_signals::change_triggers, dbus_desktop_buses::OnBus,
+        dbus_change_signals::change_triggers,
+        dbus_desktop_buses::{OnBus, ScopeBus},
         protocol_peer_reconnects::subscribed,
     },
 };
@@ -43,7 +44,7 @@ impl SlowJobs {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SlowJobsWatch {
-    pub systemd: OnBus<SystemdUnitScope>,
+    pub systemd: OnBus<ScopeBus, SystemdUnitScope>,
     pub slow_after: Duration,
 }
 

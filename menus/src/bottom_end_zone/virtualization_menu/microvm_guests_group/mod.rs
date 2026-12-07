@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod microvm_guest_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -49,6 +52,7 @@ pub struct MicrovmGuestsGroup {
     pub guests: BTreeMap<String, MicrovmGuestRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -78,6 +82,7 @@ fn microvm_glyph() -> IconGlyph {
 impl Default for MicrovmGuestsGroup {
     fn default() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
             probe: SubscribedSnapshot::default(),
             listings: SubscribedSnapshot::default(),
             detail: SubscribedSnapshot::default(),
@@ -92,6 +97,7 @@ impl Default for MicrovmGuestsGroup {
 }
 
 impl MicrovmGuestsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::MicrovmGuests.title())
     }
@@ -106,6 +112,7 @@ impl MicrovmGuestsGroup {
         }
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, MicrovmGuestsMessage> {
         status_glyph(
             microvm_glyph(),
@@ -164,15 +171,16 @@ impl MicrovmGuestsGroup {
             },
         };
         let records: Vec<MicrovmRecord> = unit_records.chain(unmanaged_records).collect();
+        let system_bus = self.system_bus.clone();
         self.guests = reconciled_rows(
             take(&mut self.guests),
             records,
             &self.state,
             &self.restored,
             MicrovmRecord::name,
-            MicrovmGuestRow::adopt,
+            |row: MicrovmGuestRow, record| row.adopt(record, &system_bus),
             |record: MicrovmRecord, state| MicrovmGuestRow {
-                guest_switch: GuestSwitch::from(&record),
+                guest_switch: GuestSwitch::for_record(&record, &system_bus),
                 record,
                 state,
             },
@@ -180,6 +188,7 @@ impl MicrovmGuestsGroup {
         NodeAction::None
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -198,6 +207,7 @@ impl MicrovmGuestsGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match self.guests.get(&row.to_string()) {
             Some(guest) => NodeCard::described(
@@ -317,21 +327,21 @@ impl PanelNode for MicrovmGuestsGroup {
                     .update(message, config, clock)
                     .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message))
             }
-            MicrovmGuestsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            MicrovmGuestsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored.into(),
-                    self.to_guests(&message, config, clock),
-                ])
+                NodeAction::Batch(vec![restored, self.to_guests(&message, config, clock)])
             }
             MicrovmGuestsMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![
-                    changed.into(),
-                    self.to_guests(&inherit, config, clock),
-                ])
+                NodeAction::Batch(vec![changed, self.to_guests(&inherit, config, clock)])
             }
         }
     }
@@ -344,8 +354,12 @@ impl PanelNode for MicrovmGuestsGroup {
             || rows_liveness().any(|liveness| liveness == Liveness::Open);
         let listing_feeds = if listed {
             Subscription::batch([
-                NodeFeed::own_bus::<MicrovmUnits>(|buses, ()| buses, MicrovmGuestsMessage::Units)
-                    .subscription(),
+                NodeFeed::on_bus::<MicrovmUnits, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
+                    MicrovmGuestsMessage::Units,
+                )
+                .subscription(),
                 NodeFeed::snapshot_feed::<FamilyListings<MicrovmGuestListing>>(
                     (),
                     MicrovmGuestsMessage::Listings,

@@ -163,10 +163,12 @@ impl From<NodeStateMessage> for CpuLoadMessage {
 }
 
 impl CpuLoad {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(CpuUsage::NAME)
     }
 
+    #[must_use]
     pub fn sections(&self, readings: &ComputeReadings) -> Vec<Section> {
         let live = readings.live();
         let usage_sections = self.usage.sections_described_by(|usage| {
@@ -273,7 +275,7 @@ impl PanelNode for CpuLoad {
                 self.busy_processes.receive(delivery, clock);
                 NodeAction::None
             }
-            CpuLoadMessage::State(message) => self.state.update(message).into(),
+            CpuLoadMessage::State(message) => self.state.update(message),
         }
     }
 

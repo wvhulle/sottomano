@@ -38,6 +38,7 @@ use self::{
 };
 use crate::group_indicators::node_tree::{NodeCard, NodePlace, PanelNode};
 
+#[derive(Default)]
 pub struct VirtualizationMenu {
     pub virtual_machines_group: VirtualMachinesGroup,
     pub virtualbox_machines_group: VirtualBoxMachinesGroup,
@@ -52,26 +53,6 @@ pub struct VirtualizationMenu {
     pub waydroid_container_group: WaydroidContainerGroup,
     pub flatpak_sandboxes_group: FlatpakSandboxesGroup,
     pub cgroup_memory_limits_group: CgroupMemoryLimitsGroup,
-}
-
-impl Default for VirtualizationMenu {
-    fn default() -> Self {
-        Self {
-            virtual_machines_group: VirtualMachinesGroup::default(),
-            virtualbox_machines_group: VirtualBoxMachinesGroup::default(),
-            vmware_machines_group: VmwareMachinesGroup::default(),
-            microvm_guests_group: MicrovmGuestsGroup::default(),
-            incus_instances_group: IncusInstancesGroup::default(),
-            nspawn_containers_group: NspawnContainersGroup::default(),
-            lxc_containers_group: LxcContainersGroup::default(),
-            podman_engines_group: PodmanEnginesGroup::default(),
-            docker_engines_group: DockerEnginesGroup::default(),
-            apptainer_containers_group: ApptainerContainersGroup::default(),
-            waydroid_container_group: WaydroidContainerGroup::default(),
-            flatpak_sandboxes_group: FlatpakSandboxesGroup::default(),
-            cgroup_memory_limits_group: CgroupMemoryLimitsGroup::default(),
-        }
-    }
 }
 
 impl VirtualizationMenu {
@@ -124,6 +105,7 @@ impl VirtualizationMenu {
         ]
     }
 
+    #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         let row = &NodeName::Named(key.name.clone());
         match key.group.family {

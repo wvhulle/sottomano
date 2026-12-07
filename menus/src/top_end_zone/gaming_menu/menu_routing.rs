@@ -40,6 +40,7 @@ impl GamingMenu {
         GamepadGroup::load().map(GamingMenuMessage::Gamepad)
     }
 
+    #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         match key.group.family {
             IndicatorGroupFamily::Gamepad => self.gamepad_group.card(key, config, clock),

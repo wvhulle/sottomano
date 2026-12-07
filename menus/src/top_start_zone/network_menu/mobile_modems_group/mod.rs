@@ -16,6 +16,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotDelivery,
     network_connectivity::{modem_manager_mobile, network_manager_proxies::RadioPower},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -23,8 +24,8 @@ use self::mobile_modem::{MobileModemGroup, MobileModemMessage};
 use super::discovery_freshness::DiscoveryFreshness;
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage, PanelNode,
-        RestoredStates,
+        BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -40,6 +41,7 @@ pub struct MobileModems {
     pub discovery: SubscribedSnapshot<modem_manager_mobile::MobileModems>,
     pub modems: BTreeMap<String, MobileModemGroup>,
     pub restored: RestoredStates,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -52,6 +54,7 @@ pub enum MobileModemsMessage {
 impl Default for MobileModems {
     fn default() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
             discovery: SubscribedSnapshot::default(),
             modems: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
@@ -81,6 +84,27 @@ impl MobileModems {
                             config,
                             clock,
                         )
+                        .map(move |message| {
+                            MobileModemsMessage::Instance(modem_path.clone(), message)
+                        })
+                })
+                .collect(),
+        )
+    }
+
+    fn forwarded_to_instances(
+        &mut self,
+        shared: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<MobileModemsMessage> {
+        NodeAction::Batch(
+            self.modems
+                .iter_mut()
+                .map(|(modem_path, modem)| {
+                    let modem_path = modem_path.clone();
+                    modem
+                        .update(MobileModemMessage::State(shared.clone()), config, clock)
                         .map(move |message| {
                             MobileModemsMessage::Instance(modem_path.clone(), message)
                         })
@@ -129,6 +153,7 @@ impl MobileModems {
             .collect();
     }
 
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -149,6 +174,7 @@ impl MobileModems {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         config: &Config,
@@ -158,11 +184,13 @@ impl MobileModems {
         self.modems
             .values()
             .find(|modem| modem.state.identity == *identity)
-            .map(|modem| modem.card(config, row))
-            .unwrap_or_else(|| NodeCard {
-                sections: Vec::new(),
-                press_actions: Vec::new(),
-            })
+            .map_or_else(
+                || NodeCard {
+                    sections: Vec::new(),
+                    press_actions: Vec::new(),
+                },
+                |modem| modem.card(config, row),
+            )
     }
 }
 
@@ -226,8 +254,10 @@ impl PanelNode for MobileModems {
                     .map(move |message| MobileModemsMessage::Instance(modem_path.clone(), message))
             }
             MobileModemsMessage::Shared(shared) => {
+                self.system_bus.adopt(&shared);
+
                 self.restored.update(&shared);
-                self.restored_instances(|_| true, config, clock)
+                self.forwarded_to_instances(&shared, config, clock)
             }
         }
     }
@@ -235,8 +265,9 @@ impl PanelNode for MobileModems {
     fn subscription(&self, config: &Config) -> Subscription<MobileModemsMessage> {
         Subscription::batch(
             once(
-                NodeFeed::own_bus::<modem_manager_mobile::MobileModems>(
-                    |buses, ()| buses,
+                NodeFeed::on_bus::<modem_manager_mobile::MobileModems, _>(
+                    &self.system_bus,
+                    |bus, ()| bus,
                     MobileModemsMessage::Discovered,
                 )
                 .subscription(),

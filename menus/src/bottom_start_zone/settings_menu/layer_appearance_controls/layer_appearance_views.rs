@@ -148,6 +148,7 @@ impl LayerAppearanceControls {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> Option<NodeCard> {
         if let Some(slider_card) = [
             &self.opacity,

@@ -20,7 +20,7 @@ use crate::{
     },
     delivery_cadence_drivers::PeriodicPolling,
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus,
+        dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::{HttpJsonClient, deserialize_percent_ratio},
     },
 };
@@ -200,7 +200,7 @@ impl ClaudeUsageWindows {
 
 impl SnapshotSource for ClaudeUsageWindows {
     type Error = Error;
-    type StreamInputs = OnBus<PathBuf>;
+    type StreamInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Subscription windows";
 

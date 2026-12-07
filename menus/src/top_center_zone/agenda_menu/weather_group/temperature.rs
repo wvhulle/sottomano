@@ -136,6 +136,7 @@ impl From<NodeStateMessage> for OutsideTemperatureMessage {
 }
 
 impl OutsideTemperature {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(Temperature::NAME)
     }
@@ -204,7 +205,7 @@ impl PanelNode for OutsideTemperature {
                 self.temperature.receive(delivery, clock);
                 NodeAction::None
             }
-            OutsideTemperatureMessage::State(message) => self.state.update(message).into(),
+            OutsideTemperatureMessage::State(message) => self.state.update(message),
         }
     }
 }

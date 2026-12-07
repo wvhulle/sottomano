@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::BusLink;
 mod cli_spend;
 mod free_quota;
 mod metered_quota;
@@ -100,6 +101,7 @@ impl CopilotUsageGroup {
         Self {
             cli: SubscribedSnapshot::default(),
             metered_quota: CopilotMeteredQuota {
+                system_bus: BusLink::Disconnected,
                 metered: SubscribedSnapshot::default(),
                 gh_auth_token: gh_auth_token.clone(),
                 state: IndicatorState {
@@ -108,6 +110,7 @@ impl CopilotUsageGroup {
                 },
             },
             free_quota: CopilotFreeQuota {
+                system_bus: BusLink::Disconnected,
                 free: SubscribedSnapshot::default(),
                 gh_auth_token,
                 state: row_state(CopilotFree::NAME),
@@ -128,6 +131,7 @@ impl CopilotUsageGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::CopilotUsage.title())
     }
@@ -253,6 +257,7 @@ impl CopilotUsageGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let headline_name = self.metered_quota.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -425,14 +430,16 @@ impl PanelNode for CopilotUsageGroup {
                 .most_used_spend
                 .update(message, config, clock)
                 .map(CopilotUsageMessage::MostUsedSpend),
-            CopilotUsageMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            CopilotUsageMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             CopilotUsageMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

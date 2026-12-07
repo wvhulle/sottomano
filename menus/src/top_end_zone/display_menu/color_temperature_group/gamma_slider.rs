@@ -161,7 +161,7 @@ impl PanelNode for GammaSlider {
                 self.slider.update(control);
                 NodeAction::None
             }
-            GammaSliderMessage::State(message) => self.state.update(message).into(),
+            GammaSliderMessage::State(message) => self.state.update(message),
         }
     }
 }

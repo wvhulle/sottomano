@@ -52,6 +52,7 @@ impl From<NodeStateMessage> for SwitchRowMessage {
 }
 
 impl<Setting: Copy + Into<SwitchPosition>> SettingSwitchRow<Setting> {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(self.name)
     }
@@ -143,7 +144,7 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
     ) -> NodeAction<SwitchRowMessage> {
         match message {
             SwitchRowMessage::Pressed => NodeAction::None,
-            SwitchRowMessage::State(message) => self.state.update(message).into(),
+            SwitchRowMessage::State(message) => self.state.update(message),
         }
     }
 }

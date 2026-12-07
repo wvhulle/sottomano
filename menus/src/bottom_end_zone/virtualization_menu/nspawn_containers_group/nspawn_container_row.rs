@@ -23,6 +23,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     nspawn_containers::machined_nspawn_containers::NspawnContainer,
+    system_protocol_clients::dbus_desktop_buses::{ScopeBus, SystemBus},
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
 use sottomano_toml_config::Config;
@@ -31,8 +32,8 @@ use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_switched, unit_switch_gestures},
     group_indicators::{
         node_tree::{
-            IndicatorState, Liveness, NodeAction, NodeGestures, NodePlace, NodeStateMessage,
-            PanelItem, PanelNode,
+            BusLink, IndicatorState, Liveness, NodeAction, NodeGestures, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode,
         },
         toggle_control::SwitchPresses,
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
@@ -67,8 +68,11 @@ pub enum ServiceSwitch {
     Uncontrolled,
 }
 
-impl From<&NspawnContainer> for ServiceSwitch {
-    fn from(container: &NspawnContainer) -> Self {
+impl ServiceSwitch {
+    pub(super) fn for_container(
+        container: &NspawnContainer,
+        system_bus: &BusLink<SystemBus>,
+    ) -> Self {
         match container.controllable_service() {
             Some(service_name) => ServiceSwitch::Controlled {
                 service_name: service_name.to_owned(),
@@ -78,6 +82,7 @@ impl From<&NspawnContainer> for ServiceSwitch {
                         unit_name: service_name.to_owned(),
                     },
                     CONTAINER_SWITCH_FACE,
+                    system_bus.map(ScopeBus::SystemWide),
                 ),
             },
             None => ServiceSwitch::Uncontrolled,
@@ -105,15 +110,16 @@ impl From<NodeStateMessage> for NspawnContainerMessage {
 }
 
 impl NspawnContainerRow {
-    pub fn adopt(self, container: NspawnContainer) -> Self {
+    #[must_use]
+    pub fn adopt(self, container: NspawnContainer, system_bus: &BusLink<SystemBus>) -> Self {
         let service_switch = match container.controllable_service() {
             Some(wanted) => match &self.service_switch {
                 ServiceSwitch::Controlled { service_name, .. } if service_name == wanted => {
                     self.service_switch
                 }
-                _ => ServiceSwitch::from(&container),
+                _ => ServiceSwitch::for_container(&container, system_bus),
             },
-            None => ServiceSwitch::from(&container),
+            None => ServiceSwitch::for_container(&container, system_bus),
         };
         Self {
             container,
@@ -122,6 +128,7 @@ impl NspawnContainerRow {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.container.machine_name.clone()))
     }
@@ -205,6 +212,7 @@ impl NspawnContainerRow {
         vec![Section::new("Container", dictionary_table(detail_entries))]
     }
 
+    #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, NspawnContainerMessage> {
         status_glyph(
             container_glyph(),
@@ -213,6 +221,7 @@ impl NspawnContainerRow {
         )
     }
 
+    #[must_use]
     pub fn value_view<'node>(
         &self,
         config: &Config,
@@ -278,7 +287,12 @@ impl PanelNode for NspawnContainerRow {
         clock: Clock,
     ) -> NodeAction<NspawnContainerMessage> {
         match (message, &mut self.service_switch) {
-            (NspawnContainerMessage::State(message), _) => self.state.update(message).into(),
+            (NspawnContainerMessage::State(message), service_switch) => {
+                if let ServiceSwitch::Controlled { unit_switch, .. } = service_switch {
+                    unit_switch.adopt_buses(&message);
+                }
+                self.state.update(message)
+            }
             (NspawnContainerMessage::Pressed, ServiceSwitch::Controlled { unit_switch, .. }) => {
                 unit_switch
                     .press()
@@ -303,7 +317,7 @@ impl PanelNode for NspawnContainerRow {
         match (&self.service_switch, self.state.liveness()) {
             (ServiceSwitch::Uncontrolled, _) | (_, Liveness::Closed) => Subscription::none(),
             (ServiceSwitch::Controlled { unit_switch, .. }, _) => unit_switch
-                .own_bus_subscription()
+                .subscription()
                 .map(NspawnContainerMessage::Switch),
         }
     }

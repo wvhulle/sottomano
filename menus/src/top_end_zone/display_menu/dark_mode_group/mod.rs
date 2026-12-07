@@ -26,7 +26,7 @@ use sottomano_system_readings::{
     SnapshotDelivery, SnapshotSource,
     login_session_presence::logind_manager,
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, SystemBus},
     weather::situo_location_fix::Location,
 };
 use sottomano_toml_config::Config;
@@ -41,8 +41,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed, NodeOpening, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
+        BusLink, GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed, NodeOpening,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
     },
     slider_control::ControlMessage,
     toggle_control::ToggleControl,
@@ -59,6 +59,7 @@ pub struct DarkModeGroup {
     pub sunset_offset: OffsetSlider,
     switch_timer: SwitchTimer,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -105,6 +106,7 @@ impl DarkModeGroup {
                 slider: sunset_slider,
             },
             switch_timer: SwitchTimer::Unarmed,
+            system_bus: BusLink::Disconnected,
             state,
         }
     }
@@ -117,7 +119,7 @@ impl DarkModeGroup {
     }
 
     pub fn resume_subscription(buses: &DesktopBuses) -> Subscription<DarkModeMessage> {
-        Subscription::run_with(buses.clone(), logind_manager::resumes)
+        Subscription::run_with(SystemBus::from(buses), logind_manager::resumes)
             .map(|()| DarkModeMessage::SwitchDue)
     }
 
@@ -130,6 +132,7 @@ impl DarkModeGroup {
             .map_or(ColorMode::Dark, |dark_mode| dark_mode.color_mode)
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::DarkMode.title())
     }
@@ -174,6 +177,7 @@ impl DarkModeGroup {
         }
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         match row {
             name if *name == self.color_mode.name() => NodeCard::described(
@@ -260,9 +264,12 @@ impl DarkModeGroup {
                 .sunset_offset
                 .update(message, config, clock)
                 .map(DarkModeMessage::SunsetOffset),
-            DarkModeMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            DarkModeMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             DarkModeMessage::State(message) => {
                 let opening_before = self.state.opening();
@@ -274,7 +281,7 @@ impl DarkModeGroup {
                     self.sunset_offset.slider.close();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -372,7 +379,12 @@ impl PanelNode for DarkModeGroup {
 
     fn subscription(&self, config: &Config) -> Subscription<DarkModeMessage> {
         Subscription::batch([
-            NodeFeed::snapshot_feed::<Location>((), DarkModeMessage::LocationFix).subscription(),
+            NodeFeed::on_bus::<Location, _>(
+                &self.system_bus,
+                |bus, ()| bus,
+                DarkModeMessage::LocationFix,
+            )
+            .subscription(),
             self.color_mode
                 .subscription(config)
                 .map(DarkModeMessage::ColorMode),

@@ -118,6 +118,7 @@ impl SidebarSettingsGroup {
         LayerAppearanceControls::load(ShellLayer::Sidebar).map(SidebarSettingsMessage::Appearance)
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SidebarSettings.title())
     }
@@ -167,6 +168,7 @@ impl SidebarSettingsGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         row: &NodeName,
@@ -323,9 +325,11 @@ impl PanelNode for SidebarSettingsGroup {
                 .layer
                 .update(appearance, config, clock)
                 .map(SidebarSettingsMessage::Appearance),
-            SidebarSettingsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            SidebarSettingsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             SidebarSettingsMessage::State(message) => {
                 let changed = self.state.update(message);
@@ -333,7 +337,7 @@ impl PanelNode for SidebarSettingsGroup {
                     self.layer.close();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

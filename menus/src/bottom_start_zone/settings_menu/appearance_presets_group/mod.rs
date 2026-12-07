@@ -62,10 +62,12 @@ impl From<NodeStateMessage> for AppearancePresetMessage {
 }
 
 impl AppearancePresetRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(self.preset.name())
     }
 
+    #[must_use]
     pub fn sections(&self) -> Vec<Section> {
         vec![Section::new(
             "Description",
@@ -145,7 +147,7 @@ impl PanelNode for AppearancePresetRow {
     ) -> NodeAction<AppearancePresetMessage> {
         match message {
             AppearancePresetMessage::Pressed => NodeAction::None,
-            AppearancePresetMessage::State(message) => self.state.update(message).into(),
+            AppearancePresetMessage::State(message) => self.state.update(message),
         }
     }
 }
@@ -195,10 +197,12 @@ impl Default for AppearancePresetsGroup {
 }
 
 impl AppearancePresetsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::AppearancePresets.title())
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -225,6 +229,7 @@ impl AppearancePresetsGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, current: ShellAppearance) -> NodeCard {
         match self.presets.iter().find(|preset| preset.name() == *row) {
             Some(preset) => NodeCard::described(
@@ -337,14 +342,16 @@ impl PanelNode for AppearancePresetsGroup {
                 row.update(message, config, clock)
                     .map(move |message| AppearancePresetsMessage::Preset(preset, message))
             }
-            AppearancePresetsMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            AppearancePresetsMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             AppearancePresetsMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

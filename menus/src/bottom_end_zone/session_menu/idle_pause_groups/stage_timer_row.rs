@@ -121,7 +121,7 @@ impl PanelNode for StageTimerRow {
         _clock: Clock,
     ) -> NodeAction<StageTimerMessage> {
         match message {
-            StageTimerMessage::State(message) => self.state.update(message).into(),
+            StageTimerMessage::State(message) => self.state.update(message),
             StageTimerMessage::Control(_) => NodeAction::None,
         }
     }

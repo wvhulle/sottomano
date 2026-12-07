@@ -47,6 +47,7 @@ fn periods_severity(periods: &ClaudeCcusagePeriods, clock: Clock) -> Severity {
         .unwrap_or_else(|| level_from_cost(&periods.recent.today.usage.cost))
 }
 
+#[must_use]
 pub fn claude_ccusage_periods_hover_card(
     periods: &ClaudeCcusagePeriods,
     clock: Clock,
@@ -130,10 +131,12 @@ impl From<NodeStateMessage> for CcusagePeriodsMessage {
 }
 
 impl CcusagePeriodsRow {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(ClaudeCcusagePeriods::NAME)
     }
 
+    #[must_use]
     pub fn sections(&self, clock: Clock) -> Vec<Section> {
         self.periods
             .sections_described_by(|periods| claude_ccusage_periods_hover_card(periods, clock))
@@ -161,6 +164,7 @@ impl CcusagePeriodsRow {
         }
     }
 
+    #[must_use]
     pub fn presence(&self) -> Presence {
         snapshot_presence(&self.periods, |_periods| Presence::Listed)
     }
@@ -225,7 +229,7 @@ impl PanelNode for CcusagePeriodsRow {
                 };
                 self.state.raised(alert, &self.name(), config, clock)
             }
-            CcusagePeriodsMessage::State(message) => self.state.update(message).into(),
+            CcusagePeriodsMessage::State(message) => self.state.update(message),
         }
     }
 

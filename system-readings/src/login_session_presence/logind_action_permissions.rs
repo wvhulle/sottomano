@@ -4,6 +4,7 @@ use futures::{StreamExt, future, stream};
 use zbus::proxy::CacheProperties;
 
 use super::{logind_manager::ManagerProxy, session_power_actions::SessionAction};
+use crate::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Allowed {
@@ -98,11 +99,8 @@ async fn allowed(proxy: &ManagerProxy<'static>, action: SessionAction) -> Option
     }
 }
 
-pub async fn read() -> Permissions {
-    let Ok(system) = zbus::Connection::system().await else {
-        return Permissions::default();
-    };
-    let Ok(proxy) = ManagerProxy::builder(&system)
+pub async fn read(system_bus: SystemBus) -> Permissions {
+    let Ok(proxy) = ManagerProxy::builder(&system_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await

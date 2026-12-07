@@ -40,8 +40,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
+        NodeFeed, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::ToggleControl,
@@ -156,6 +156,7 @@ impl ComputeGroup {
                 state: row_state(cpu_power_draw::CPU_POWER_DRAW_NAME),
             },
             cpu_identity: CpuIdentity {
+                system_bus: BusLink::Disconnected,
                 hardware: SubscribedSnapshot::default(),
                 state: row_state(cpu_identity::CPU_IDENTITY_NAME),
             },
@@ -167,6 +168,7 @@ impl ComputeGroup {
         }
     }
 
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Compute.title())
     }
@@ -285,6 +287,7 @@ impl ComputeGroup {
         .collect()
     }
 
+    #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
         let headline_name = self.cpu_load.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -489,14 +492,16 @@ impl PanelNode for ComputeGroup {
                 .x3d_cache_mode
                 .update(message, config, clock)
                 .map(ComputeMessage::X3dCacheMode),
-            ComputeMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            ComputeMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             ComputeMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }

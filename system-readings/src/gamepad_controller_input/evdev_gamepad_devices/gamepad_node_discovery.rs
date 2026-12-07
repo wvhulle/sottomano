@@ -25,7 +25,10 @@ use crate::{
     steam_client_files::{
         steam_controller_facts::steam_controller_facts, steam_root_location::SteamRoot,
     },
-    system_protocol_clients::inotify_directory_changes::{self, WatchTarget},
+    system_protocol_clients::{
+        dbus_desktop_buses::SystemBus,
+        inotify_directory_changes::{self, WatchTarget},
+    },
 };
 
 const INPUT_DEVICE_DIRECTORY: &str = "/dev/input";
@@ -158,43 +161,43 @@ struct OpenedGamepad {
     events: EventStream,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub enum BluetoothAliasBus {
+    Connected(SystemBus),
+    #[default]
+    Disconnected,
+}
+
 fn roster_with_refresh(
     gamepads: Vec<DiscoveredGamepad>,
+    alias_bus: BluetoothAliasBus,
 ) -> impl Stream<Item = RawGamepadEvent> + Send {
-    stream::once(async {
-        zbus::Connection::system()
-            .await
-            .inspect_err(|error| {
-                tracing::warn!("gamepad: no system bus for Bluetooth aliases: {error}");
-            })
-            .ok()
-    })
-    .flat_map(move |system_bus| {
-        let gamepads = gamepads.clone();
-        PeriodicPolling::every(ROSTER_REFRESH)
-            .poll_ticks()
-            .map(move |_| {
-                let system_bus = system_bus.clone();
-                let gamepads = gamepads.clone();
-                async move {
-                    let aliases = match &system_bus {
-                        Some(connection) => bluetooth_aliases(connection).await,
-                        None => HashMap::new(),
-                    };
-                    RawGamepadEvent::Roster(
-                        gamepads
-                            .iter()
-                            .map(|gamepad| gamepad.connected(&aliases))
-                            .collect(),
-                    )
-                }
-            })
-            .buffered(1)
-    })
+    PeriodicPolling::every(ROSTER_REFRESH)
+        .poll_ticks()
+        .map(move |_| {
+            let alias_bus = alias_bus.clone();
+            let gamepads = gamepads.clone();
+            async move {
+                let aliases = match &alias_bus {
+                    BluetoothAliasBus::Connected(system_bus) => {
+                        bluetooth_aliases(&system_bus.connection).await
+                    }
+                    BluetoothAliasBus::Disconnected => HashMap::new(),
+                };
+                RawGamepadEvent::Roster(
+                    gamepads
+                        .iter()
+                        .map(|gamepad| gamepad.connected(&aliases))
+                        .collect(),
+                )
+            }
+        })
+        .buffered(1)
 }
 
 fn connected_gamepad_events(
     gamepads: Vec<DiscoveredGamepad>,
+    alias_bus: BluetoothAliasBus,
 ) -> impl Stream<Item = RawGamepadEvent> + Send {
     let physical_gamepads = gamepads
         .iter()
@@ -247,8 +250,8 @@ fn connected_gamepad_events(
         .chain(button_change_signals)
         .chain(steam_fact_signals);
     let device_events = stream::select_all(button_events.chain(report_rate_events));
-    let raw_signals =
-        stream::select(roster_with_refresh(gamepads), device_events).map(DeviceSignal::Raw);
+    let raw_signals = stream::select(roster_with_refresh(gamepads, alias_bus), device_events)
+        .map(DeviceSignal::Raw);
     stream::select(raw_signals, stream::select_all(dongle_signals))
         .scan(SteamInputPairing::default(), |pairing, signal| {
             ready(Some(stream::iter(pairing.absorb(signal))))
@@ -256,7 +259,9 @@ fn connected_gamepad_events(
         .flatten()
 }
 
-pub fn raw_gamepad_events() -> impl Stream<Item = RawGamepadEvent> + Send {
+pub fn raw_gamepad_events(
+    alias_bus: BluetoothAliasBus,
+) -> impl Stream<Item = RawGamepadEvent> + Send {
     let device_changes = inotify_directory_changes::changes(vec![WatchTarget::NamesIn(
         PathBuf::from(INPUT_DEVICE_DIRECTORY),
     )]);
@@ -285,9 +290,11 @@ pub fn raw_gamepad_events() -> impl Stream<Item = RawGamepadEvent> + Send {
             },
         )
         .filter_map(ready)
-        .switch_map(|discovery| {
-            stream::iter(discovery.failure_events)
-                .chain(connected_gamepad_events(discovery.gamepads))
+        .switch_map(move |discovery| {
+            stream::iter(discovery.failure_events).chain(connected_gamepad_events(
+                discovery.gamepads,
+                alias_bus.clone(),
+            ))
         })
 }
 

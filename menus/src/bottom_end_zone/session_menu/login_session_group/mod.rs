@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod account;
 pub mod compositor;
 mod desktop_services;
@@ -65,6 +68,7 @@ pub struct LoginSessionGroup {
     pub compositor: CompositorRow,
     pub desktop_services: DesktopServicesRow,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -93,8 +97,10 @@ impl Default for LoginSessionGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus: BusLink::Disconnected,
             readings: LoginSessionReadings::default(),
             kernel: KernelRow {
+                system_bus: BusLink::Disconnected,
                 system: SubscribedSnapshot::default(),
                 state: row_state(KERNEL_NAME),
             },
@@ -102,6 +108,7 @@ impl Default for LoginSessionGroup {
                 state: row_state(SEAT_NAME),
             },
             login: LoginRow {
+                system_bus: BusLink::Disconnected,
                 session: SubscribedSnapshot::default(),
                 state: row_state(LOGIN_NAME),
             },
@@ -109,6 +116,7 @@ impl Default for LoginSessionGroup {
                 state: row_state(ACCOUNT_NAME),
             },
             service_manager: ServiceManagerRow {
+                session_bus: BusLink::Disconnected,
                 service_manager: SubscribedSnapshot::default(),
                 state: row_state(SERVICE_MANAGER_NAME),
             },
@@ -117,6 +125,7 @@ impl Default for LoginSessionGroup {
                 state: row_state(COMPOSITOR_NAME),
             },
             desktop_services: DesktopServicesRow {
+                session_bus: BusLink::Disconnected,
                 graphical_target: SubscribedSnapshot::default(),
                 state: row_state(DESKTOP_SERVICES_NAME),
             },
@@ -126,6 +135,7 @@ impl Default for LoginSessionGroup {
 }
 
 impl LoginSessionGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::LoginSession.title())
     }
@@ -142,6 +152,7 @@ impl LoginSessionGroup {
         }
     }
 
+    #[must_use]
     pub fn identity_presence(&self) -> Presence {
         match self.readings.identity.get() {
             Some(_) => Presence::Listed,
@@ -360,14 +371,20 @@ impl PanelNode for LoginSessionGroup {
                 .desktop_services
                 .update(message, config, clock)
                 .map(LoginSessionMessage::DesktopServices),
-            LoginSessionMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            LoginSessionMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             LoginSessionMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -384,8 +401,12 @@ impl PanelNode for LoginSessionGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            NodeFeed::own_bus::<SessionIdentity>(|buses, ()| buses, LoginSessionMessage::Identity)
-                .subscription()
+            NodeFeed::on_bus::<SessionIdentity, _>(
+                &self.system_bus,
+                |bus, ()| bus,
+                LoginSessionMessage::Identity,
+            )
+            .subscription()
         } else {
             Subscription::none()
         };

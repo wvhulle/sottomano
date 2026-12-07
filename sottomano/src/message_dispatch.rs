@@ -1,18 +1,19 @@
 use iced::Task;
+use sottomano_menus::{
+    group_indicators::node_tree::NodeStateMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_surfaces::{
     hover_cards::hover_card_transition::CardRetention,
     notification_toasts::toast_updates::StoppedChangeWatch,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entry_changes,
-    system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
+    system_protocol_clients::dbus_desktop_buses::{DesktopBusEvent, DesktopBusLink},
 };
 
 use crate::{
-    desktop_panels::panel_slot_drag::ShellDrag,
-    desktop_shell::{DesktopBusLink, DesktopShell},
-    screen_outputs::monitor_surfaces::SurfaceRole,
-    shell_message::Message,
+    desktop_panels::panel_slot_drag::ShellDrag, desktop_shell::DesktopShell,
+    screen_outputs::monitor_surfaces::SurfaceRole, shell_message::Message,
 };
 
 impl DesktopShell {
@@ -88,12 +89,16 @@ impl DesktopShell {
             Message::CompositorRequestFailed(failure) => self.show_compositor_failure(&failure),
             Message::DesktopBus(Ok(DesktopBusEvent::Connected(buses))) => {
                 self.desktop_buses = DesktopBusLink::Connected(buses);
-                Task::none()
+                self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Buses(
+                    self.desktop_buses.clone(),
+                )))
             }
             Message::DesktopBus(Ok(DesktopBusEvent::Disconnected)) => {
                 tracing::warn!("desktop buses: connection closed, reconnecting");
                 self.desktop_buses = DesktopBusLink::Disconnected;
-                Task::none()
+                self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Buses(
+                    DesktopBusLink::Disconnected,
+                )))
             }
             Message::DesktopBus(Err(failure)) => {
                 tracing::error!("desktop buses: {failure}");

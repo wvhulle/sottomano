@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+
+use crate::group_indicators::node_tree::BusLink;
 mod boot_rows;
 mod boot_timeline;
 mod failed_unit_toasts;
@@ -83,6 +86,7 @@ pub struct SystemdManagerGroup {
     pub failed_user: FailedUnitsRow,
     pub last_shutdown: LastShutdownRow,
     pub state: GroupState,
+    pub desktop_buses: BusLink<DesktopBuses>,
 }
 
 #[derive(Debug, Clone)]
@@ -114,6 +118,7 @@ impl Default for SystemdManagerGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         let failed_units = |scope, name| FailedUnitsRow {
+            scope_bus: BusLink::Disconnected,
             scope,
             failed: SubscribedSnapshot::default(),
             state: IndicatorState {
@@ -123,6 +128,7 @@ impl Default for SystemdManagerGroup {
             },
         };
         let slow_jobs = |scope, name| SlowJobsRow {
+            scope_bus: BusLink::Disconnected,
             scope,
             jobs: SubscribedSnapshot::default(),
             state: IndicatorState {
@@ -131,6 +137,7 @@ impl Default for SystemdManagerGroup {
             },
         };
         Self {
+            desktop_buses: BusLink::Disconnected,
             boot: SubscribedSnapshot::default(),
             boot_duration: BootDuration {
                 state: IndicatorState {
@@ -161,6 +168,7 @@ impl Default for SystemdManagerGroup {
 }
 
 impl SystemdManagerGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SystemdManager.title())
     }
@@ -324,14 +332,20 @@ impl PanelNode for SystemdManagerGroup {
                 .last_shutdown
                 .update(message, config, clock)
                 .map(SystemdManagerMessage::LastShutdown),
-            SystemdManagerMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            SystemdManagerMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.desktop_buses.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             SystemdManagerMessage::State(message) => {
+                self.desktop_buses.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -346,7 +360,8 @@ impl PanelNode for SystemdManagerGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let systemd_manager = &config.panel_menus.services.systemd_manager;
         let shared_readings = if readers_live {
-            NodeFeed::keyed_own_bus::<BootTimeline, BootWatchSettings>(
+            NodeFeed::keyed_on_bus::<BootTimeline, _, BootWatchSettings>(
+                &self.desktop_buses,
                 BootWatchSettings {
                     slow_unit: systemd_manager.slow_boot_unit,
                     slowdown_thresholds: StartupSlowdownThresholds {

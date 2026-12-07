@@ -5,6 +5,7 @@ use super::LoginSessionGroup;
 use crate::group_indicators::node_tree::{NodeCard, NodePlace, PanelNode};
 
 impl LoginSessionGroup {
+    #[must_use]
     pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
         let readings = &self.readings;
         let place = NodePlace::PanelItem;

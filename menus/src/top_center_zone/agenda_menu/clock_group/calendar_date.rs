@@ -189,7 +189,7 @@ impl PanelNode for CalendarDate {
                 self.date.receive(delivery, clock);
                 NodeAction::None
             }
-            CalendarDateMessage::State(message) => self.state.update(message).into(),
+            CalendarDateMessage::State(message) => self.state.update(message),
         }
     }
 

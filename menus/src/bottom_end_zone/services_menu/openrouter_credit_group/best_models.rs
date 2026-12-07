@@ -28,14 +28,14 @@ use sottomano_system_readings::{
     ai_usage_spend::openrouter_model_rankings::{
         ModelRankingInputs, OpenRouterModelRankings, ScoredModel,
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -134,6 +134,7 @@ pub struct BestModels {
     pub rankings: SubscribedSnapshot<OpenRouterModelRankings>,
     pub management_key: StoredSecret,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -216,7 +217,10 @@ impl PanelNode for BestModels {
                 self.rankings.receive(delivery, clock);
                 NodeAction::None
             }
-            BestModelsMessage::State(message) => self.state.update(message).into(),
+            BestModelsMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -227,7 +231,8 @@ impl PanelNode for BestModels {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_own_bus::<OpenRouterModelRankings, ModelRankingInputs>(
+                NodeFeed::keyed_on_bus::<OpenRouterModelRankings, _, ModelRankingInputs>(
+                    &self.system_bus,
                     ModelRankingInputs {
                         management_key: management_key.clone(),
                         max_blended_per_million: config
@@ -236,7 +241,7 @@ impl PanelNode for BestModels {
                             .openrouter_credit
                             .max_blended_usd_per_million,
                     },
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_inputs, delivery| BestModelsMessage::Rankings(delivery),
                 )
                 .subscription()

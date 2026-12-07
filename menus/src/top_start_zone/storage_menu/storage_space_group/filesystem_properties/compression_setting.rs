@@ -61,15 +61,15 @@ impl CompressionSettingIndicator<'_> {
             CompressionSettingIndicator::Bcachefs(space) => compression_ratio(space),
             CompressionSettingIndicator::Btrfs(_) => None,
         };
-        let label = match ratio {
+
+        match ratio {
             Some(ratio) => format!(
                 "{}  {}×",
                 self.algorithm_text(),
                 localized_decimal(ratio, 1, locale)
             ),
             None => self.algorithm_text(),
-        };
-        label
+        }
     }
 
     pub(super) fn hover_card(&self) -> Vec<Section> {

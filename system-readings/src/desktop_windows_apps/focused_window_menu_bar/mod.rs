@@ -24,7 +24,7 @@ use crate::{
         },
         x11_window_menu_properties::{X11MenuLookupError, active_x11_window_changes},
     },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -82,7 +82,7 @@ impl From<Option<&CompositorWindow>> for FocusedWindowIdentity {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MenuBarQuery {
-    pub buses: DesktopBuses,
+    pub session_bus: SessionBus,
     pub focused_window: FocusedWindowIdentity,
     pub registered_menu_bars: Vec<RegisteredMenuBar>,
 }
@@ -290,7 +290,7 @@ pub fn focused_menu_bar_updates(
 ) -> impl Stream<Item = FocusedMenuBar> + Send + use<> {
     let query = query.clone();
     stream::once(async move {
-        let connection = query.buses.session.clone();
+        let connection = query.session_bus.connection.clone();
         let FocusedWindowIdentity::Window { owner, .. } = &query.focused_window else {
             return stream::iter([FocusedMenuBar::NoFocusedWindow]).boxed();
         };

@@ -2,14 +2,17 @@ use iced::Subscription;
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     SnapshotDelivery,
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
     systemd_units_journal::{
         SystemdUnitScope,
         service_commands::{ServiceCommand, ServiceCommands},
     },
 };
 
-use crate::group_indicators::{node_tree::NodeFeed, subscribed_snapshot::SubscribedSnapshot};
+use crate::group_indicators::{
+    node_tree::{BusLink, NodeFeed},
+    subscribed_snapshot::SubscribedSnapshot,
+};
 
 const DISCOVERED_SCOPES: [SystemdUnitScope; 2] =
     [SystemdUnitScope::UserSession, SystemdUnitScope::SystemWide];
@@ -27,11 +30,17 @@ pub struct DiscoveredSystemdServices {
 }
 
 impl DiscoveredSystemdServices {
-    pub fn subscription() -> Subscription<ScopedServiceCommands> {
+    pub fn subscription(
+        desktop_buses: &BusLink<DesktopBuses>,
+    ) -> Subscription<ScopedServiceCommands> {
         Subscription::batch(DISCOVERED_SCOPES.map(|scope| {
-            NodeFeed::keyed_own_bus::<ServiceCommands, SystemdUnitScope>(
+            NodeFeed::keyed_on_bus::<ServiceCommands, _, SystemdUnitScope>(
+                desktop_buses,
                 scope,
-                |buses, inputs| OnBus { buses, inputs },
+                |buses, scope| OnBus {
+                    bus: scope.scope_bus(&buses),
+                    inputs: scope,
+                },
                 |scope, delivery| ScopedServiceCommands { scope, delivery },
             )
             .subscription()

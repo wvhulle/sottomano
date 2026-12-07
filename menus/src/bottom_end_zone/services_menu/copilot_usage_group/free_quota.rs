@@ -22,7 +22,7 @@ use sottomano_system_readings::{
         copilot_usage::{CopilotFree, QuotaReset, USER_ENDPOINT},
         subscription_plan::SubscriptionPlan,
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -31,8 +31,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, Presence,
+            BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -84,6 +84,7 @@ pub struct CopilotFreeQuota {
     pub free: SubscribedSnapshot<CopilotFree>,
     pub gh_auth_token: StoredSecret,
     pub state: IndicatorState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -188,7 +189,10 @@ impl PanelNode for CopilotFreeQuota {
                     clock,
                 )
             }
-            CopilotFreeMessage::State(message) => self.state.update(message).into(),
+            CopilotFreeMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message)
+            }
         }
     }
 
@@ -199,9 +203,10 @@ impl PanelNode for CopilotFreeQuota {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_own_bus::<CopilotFree, PathBuf>(
+                NodeFeed::keyed_on_bus::<CopilotFree, _, PathBuf>(
+                    &self.system_bus,
                     gh_auth_token.clone(),
-                    |buses, inputs| OnBus { buses, inputs },
+                    |bus, inputs| OnBus { bus, inputs },
                     |_gh_auth_token, delivery| CopilotFreeMessage::Free(delivery),
                 )
                 .subscription()

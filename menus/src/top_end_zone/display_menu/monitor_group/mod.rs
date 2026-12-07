@@ -1,3 +1,6 @@
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::BusLink;
 mod auto_brightness;
 mod backlight;
 mod backlight_sliders;
@@ -51,6 +54,7 @@ pub struct MonitorGroup {
     pub backlight_sliders: BacklightSliders,
     pub auto_brightness: AutoBrightnessSwitch,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -74,9 +78,11 @@ impl Default for MonitorGroup {
             ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Monitor))
         };
         Self {
+            system_bus: BusLink::Disconnected,
             backlights: SubscribedSnapshot::default(),
             backlight_sliders: BacklightSliders::new(state.identity.clone()),
             auto_brightness: AutoBrightnessSwitch {
+                session_bus: BusLink::Disconnected,
                 toggle: ToggleControl::default(),
                 state: IndicatorState::from(state.row_key(NodeName::fixed(AutoBrightness::NAME))),
             },
@@ -86,6 +92,7 @@ impl Default for MonitorGroup {
 }
 
 impl MonitorGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Monitor.title())
     }
@@ -120,6 +127,7 @@ impl MonitorGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn card(
         &self,
         row: &NodeName,
@@ -259,9 +267,10 @@ impl PanelNode for MonitorGroup {
         _config: &'node Config,
         _input: Self::Input<'node>,
     ) -> NodeGestures<'node, MonitorMessage> {
-        match self.backlight_sliders.sliders.is_empty() {
-            true => NodeGestures::default(),
-            false => NodeGestures {
+        if self.backlight_sliders.sliders.is_empty() {
+            NodeGestures::default()
+        } else {
+            NodeGestures {
                 gestures: vec![NodeGesture {
                     gesture: MouseGesture::Scroll,
                     does: Cow::Borrowed("change every backlight"),
@@ -269,7 +278,7 @@ impl PanelNode for MonitorGroup {
                         MonitorMessage::BacklightSliders(BacklightSlidersMessage::ScrollAll(delta))
                     })),
                 }],
-            },
+            }
         }
     }
 
@@ -300,11 +309,17 @@ impl PanelNode for MonitorGroup {
                 .auto_brightness
                 .update(message, config, clock)
                 .map(MonitorMessage::AutoBrightness),
-            MonitorMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            MonitorMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             MonitorMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let opening_before = self.state.opening();
                 let changed = self.state.update(message);
                 if opening_before == NodeOpening::Opened
@@ -316,15 +331,19 @@ impl PanelNode for MonitorGroup {
                         .for_each(|backlight| backlight.slider.close());
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
 
     fn subscription(&self, config: &Config) -> Subscription<MonitorMessage> {
         Subscription::batch([
-            NodeFeed::own_bus::<Vec<Backlight>>(|buses, ()| buses, MonitorMessage::Backlights)
-                .subscription(),
+            NodeFeed::on_bus::<Vec<Backlight>, _>(
+                &self.system_bus,
+                |bus, ()| bus,
+                MonitorMessage::Backlights,
+            )
+            .subscription(),
             self.backlight_sliders
                 .subscription(config)
                 .map(MonitorMessage::BacklightSliders),

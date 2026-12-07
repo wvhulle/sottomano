@@ -3,7 +3,7 @@ use notulist_client::{OutputProblem, followed_output_problems};
 
 use crate::{
     SnapshotDelivery, SnapshotSource,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, DesktopBuses},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
     voice_dictation_input::notulist_followed_deliveries,
 };
 
@@ -14,13 +14,15 @@ pub struct NotulistOutputProblems {
 
 impl SnapshotSource for NotulistOutputProblems {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SessionBus;
 
     const NAME: &'static str = "Typing output";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn delivery_stream(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
         notulist_followed_deliveries(
-            buses,
+            session_bus,
             |session| async move { followed_output_problems(&session).await },
             |problems| NotulistOutputProblems { problems },
         )

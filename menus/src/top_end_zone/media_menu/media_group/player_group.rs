@@ -23,6 +23,7 @@ use sottomano_system_readings::{
         lrclib_synced_lyrics::{LyricsQuery, TrackLyrics},
         mpris_players::{Media, TrackTitle, mpris_player_name},
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -39,8 +40,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_controls::IndicatorPinning,
     node_tree::{
-        GroupState, IndicatorState, NodeCard, NodePlace, NodeStateMessage, NodeValue, PanelNode,
-        Presence,
+        BusLink, GroupState, IndicatorState, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -85,6 +86,7 @@ pub struct PlayerGroup {
     pub stop: StopButton,
     pub quit: QuitButton,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -121,7 +123,11 @@ pub(super) fn player_identity(bus: &str, durable: String) -> IndicatorGroupIdent
 
 impl PlayerGroup {
     #[must_use]
-    pub fn new(bus: String, identity: IndicatorGroupIdentity) -> Self {
+    pub fn new(
+        bus: String,
+        identity: IndicatorGroupIdentity,
+        system_bus: BusLink<SystemBus>,
+    ) -> Self {
         let state = GroupState::from(identity);
         let row_state =
             |name: &'static str| IndicatorState::from(state.row_key(NodeName::fixed(name)));
@@ -130,6 +136,7 @@ impl PlayerGroup {
             ..row_state(name)
         };
         Self {
+            system_bus,
             name: NodeName::Named(mpris_player_name(&bus).to_owned().into()),
             bus,
             readings: PlayerReadings {

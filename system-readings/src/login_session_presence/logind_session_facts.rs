@@ -16,7 +16,7 @@ use crate::{
     non_empty_text::non_empty,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
-        dbus_desktop_buses::{BusReadError, DesktopBuses},
+        dbus_desktop_buses::{BusReadError, SystemBus},
     },
     systemd_units_journal::graphical_session_target::DesktopName,
 };
@@ -99,20 +99,20 @@ pub enum SessionIdleness {
 
 impl SnapshotSource for SessionIdentity {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Session identity";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(buses, identity_changes)
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        SnapshotDelivery::live_push_deliveries(system_bus, identity_changes)
             .map(SnapshotDelivery::unavailable_when_absent)
     }
 }
 
 async fn identity_changes(
-    buses: DesktopBuses,
+    system_bus: SystemBus,
 ) -> Result<impl Stream<Item = Result<SessionIdentity, BusReadError>> + Send, BusReadError> {
-    let session = own_session(&buses.system).await?;
+    let session = own_session(&system_bus.connection).await?;
     let identity = SessionIdentity {
         user: non_empty(session.name().await?).ok_or_else(|| {
             BusReadError::UnexpectedReply("logind session has no user name".to_owned())
@@ -137,7 +137,7 @@ async fn identity_changes(
         session_type: String::new(),
     };
     let changes = change_triggers(
-        &buses.system,
+        &system_bus.connection,
         [properties_changed_rule(LOGIN_SERVICE, SESSION_INTERFACE)?],
     )
     .await?;
@@ -179,20 +179,20 @@ pub struct SessionInfo {
 
 impl SnapshotSource for SessionInfo {
     type Error = BusReadError;
-    type StreamInputs = DesktopBuses;
+    type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Login session";
 
-    fn delivery_stream(buses: DesktopBuses) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(buses, session_changes)
+    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+        SnapshotDelivery::live_push_deliveries(system_bus, session_changes)
             .map(SnapshotDelivery::unavailable_when_absent)
     }
 }
 
 async fn session_changes(
-    buses: DesktopBuses,
+    system_bus: SystemBus,
 ) -> Result<impl Stream<Item = Result<SessionInfo, BusReadError>> + Send, BusReadError> {
-    let session = own_session(&buses.system).await?;
+    let session = own_session(&system_bus.connection).await?;
     let leader = session.leader().await?;
     let info = SessionInfo {
         id: session.id().await?,
@@ -208,7 +208,7 @@ async fn session_changes(
         idleness: SessionIdleness::Active,
     };
     let changes = change_triggers(
-        &buses.system,
+        &system_bus.connection,
         [properties_changed_rule(LOGIN_SERVICE, SESSION_INTERFACE)?],
     )
     .await?;

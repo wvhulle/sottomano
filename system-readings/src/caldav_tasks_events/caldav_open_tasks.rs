@@ -13,7 +13,7 @@ use crate::{
         caldav_server_provider::CaldavProvider,
         caldav_task_query::{OpenTask, TaskDueStatus, query_open_tasks},
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,7 +68,7 @@ impl AgendaSnapshotPolling for OpenTaskPoller {
 
 impl SnapshotSource for OpenTaskList {
     type Error = Error;
-    type StreamInputs = OnBus<CaldavAccount>;
+    type StreamInputs = OnBus<SystemBus, CaldavAccount>;
 
     const NAME: &'static str = "Open tasks";
 

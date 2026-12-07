@@ -329,7 +329,7 @@ impl PanelNode for CiTaskRow {
                 tracing::warn!(run = %self.run_label, error = %error, "could not cancel a CI run");
                 NodeAction::None
             }
-            CiTaskMessage::State(message) => self.state.update(message).into(),
+            CiTaskMessage::State(message) => self.state.update(message),
         }
     }
 }

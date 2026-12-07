@@ -23,6 +23,7 @@ use sottomano_system_readings::{
         interface_throughput::{InterfaceThroughput, NetworkTrafficDirection},
         nm_uplink_connectivity::UplinkConnectivity,
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -35,8 +36,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -65,6 +66,7 @@ pub struct ReachabilityGroup {
     pub upload: DirectionThroughput,
     pub internet_round_trip: InternetRoundTrip,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -94,11 +96,13 @@ impl Default for ReachabilityGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
+            system_bus: BusLink::Disconnected,
             readings: ReachabilityReadings {
                 throughput: SubscribedSnapshot::default(),
                 metered_volume: MeteredVolumeTally::default(),
             },
             uplink_state: UplinkState {
+                system_bus: BusLink::Disconnected,
                 connectivity: SubscribedSnapshot::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
@@ -127,6 +131,7 @@ impl Default for ReachabilityGroup {
 }
 
 impl ReachabilityGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Reachability.title())
     }
@@ -220,6 +225,7 @@ impl ReachabilityGroup {
         )
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
         let headline_name = self.uplink_state.name();
         let row = self.state.headline_row(row, &headline_name);
@@ -388,22 +394,29 @@ impl PanelNode for ReachabilityGroup {
                 .internet_round_trip
                 .update(message, config, clock)
                 .map(ReachabilityMessage::InternetRoundTrip),
-            ReachabilityMessage::State(message @ NodeStateMessage::Restore(_)) => {
+            ReachabilityMessage::State(
+                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+            ) => {
+                self.system_bus.adopt(&message);
+
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored.into(), self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
             }
             ReachabilityMessage::State(message) => {
+                self.system_bus.adopt(&message);
+
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed.into(), self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
     }
 
     fn subscription(&self, config: &Config) -> Subscription<ReachabilityMessage> {
         Subscription::batch([
-            NodeFeed::own_bus::<InterfaceThroughput>(
-                |buses, ()| buses,
+            NodeFeed::on_bus::<InterfaceThroughput, _>(
+                &self.system_bus,
+                |bus, ()| bus,
                 ReachabilityMessage::Throughput,
             )
             .subscription(),
