@@ -8,7 +8,7 @@ use corredo::{
     width_layout::equal_width_column,
 };
 use iced::{
-    Background, Border, Color, Element, Theme,
+    Background, Border, Color, Element, Padding, Theme,
     alignment::Vertical,
     border::Radius,
     widget::{Column, container, row, rule, text},
@@ -45,6 +45,7 @@ impl HoverCardContent<'_> {
     pub(super) fn alerts_block(&self, alerts: &[AlertLine]) -> Element<'static, PopupMessage> {
         let icon_size_px = self.config.theme.font.icon_size_px;
         let item_gap = self.config.theme.spacing.item_gap;
+        let limit_indent_px = icon_size_px + item_gap;
         let alert_views = alerts.iter().map(|alert| {
             let watch_header = match alert.watch {
                 AlertWatch::Watched => row([
@@ -57,7 +58,7 @@ impl HoverCardContent<'_> {
                             current: alert.watch,
                         },
                     ),
-                    self.small_text("Alerts on".to_owned()).into(),
+                    self.small_text(alert.title.clone()).into(),
                 ]),
                 AlertWatch::Unwatched => row([
                     glyph_button(
@@ -69,7 +70,7 @@ impl HoverCardContent<'_> {
                             current: alert.watch,
                         },
                     ),
-                    self.small_dim_text("Alerts off".to_owned()).into(),
+                    self.small_dim_text(alert.title.clone()).into(),
                 ]),
             }
             .spacing(item_gap)
@@ -99,14 +100,23 @@ impl HoverCardContent<'_> {
                 .align_y(Vertical::Center)
                 .into()
             });
-            Column::with_children(once(watch_header.into()).chain(limit_rows))
+            if alert.limits.is_empty() {
+                return watch_header.into();
+            }
+            let indented_limits = container(Column::with_children(limit_rows).spacing(item_gap))
+                .padding(Padding::ZERO.left(limit_indent_px));
+            Column::with_children([watch_header.into(), indented_limits.into()])
                 .spacing(item_gap)
                 .into()
         });
         self.inset(
-            container(Column::with_children(alert_views).spacing(item_gap))
-                .padding(self.title_padding())
-                .into(),
+            Column::with_children(
+                self.title_rows(&SectionTitle::from("Alerts"), SectionSource::Local)
+                    .into_iter()
+                    .chain(alert_views),
+            )
+            .spacing(item_gap)
+            .into(),
         )
     }
 
