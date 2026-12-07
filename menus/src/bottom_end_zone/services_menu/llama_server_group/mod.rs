@@ -339,10 +339,12 @@ impl PanelNode for LlamaServerGroup {
 }
 
 impl LlamaServerGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::LlamaServer.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.user
             .card(row, config, || self.model_sections(), clock)

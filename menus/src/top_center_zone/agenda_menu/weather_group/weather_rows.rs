@@ -80,10 +80,12 @@ impl WeatherGroup {
 }
 
 impl WeatherGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Weather.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.outside_temperature.name();
         let row = self.state.headline_row(row, &headline_name);

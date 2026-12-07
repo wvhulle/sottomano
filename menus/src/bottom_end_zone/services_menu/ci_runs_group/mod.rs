@@ -372,6 +372,7 @@ impl PanelNode for CiRunsGroup {
 }
 
 impl CiRunsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         let total_runs: usize = self
             .watched_runners()
@@ -383,6 +384,7 @@ impl CiRunsGroup {
         }))
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let failure_card = self.watched_runners().find_map(|watched| {

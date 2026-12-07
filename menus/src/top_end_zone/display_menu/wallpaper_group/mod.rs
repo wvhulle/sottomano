@@ -382,10 +382,12 @@ impl PanelNode for WallpaperGroup {
 }
 
 impl WallpaperGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Wallpaper.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.wallpaper_lookup.name();
         let row = self.state.headline_row(row, &headline_name);

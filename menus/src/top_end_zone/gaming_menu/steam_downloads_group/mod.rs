@@ -313,10 +313,12 @@ impl PanelNode for SteamDownloadsGroup {
 }
 
 impl SteamDownloadsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SteamDownloads.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let Some(activity) = self.content_activity.get() else {

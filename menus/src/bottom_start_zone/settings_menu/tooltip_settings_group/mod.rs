@@ -157,10 +157,12 @@ impl PanelNode for TooltipSettingsGroup {
 }
 
 impl TooltipSettingsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.layer.card(row, config, clock)
     }

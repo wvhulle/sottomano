@@ -103,10 +103,12 @@ impl TailnetGroup {
 }
 
 impl TailnetGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Tailnet.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);

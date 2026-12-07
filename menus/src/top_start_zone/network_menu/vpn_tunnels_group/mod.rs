@@ -374,10 +374,12 @@ impl PanelNode for VpnTunnelsGroup {
 }
 
 impl VpnTunnelsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::VpnTunnels.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let readings = &self.readings;
         let input = PlacedReading {

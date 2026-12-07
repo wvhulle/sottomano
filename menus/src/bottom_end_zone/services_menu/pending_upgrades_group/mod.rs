@@ -327,10 +327,12 @@ impl PanelNode for PendingUpgradesGroup {
 }
 
 impl PendingUpgradesGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::PendingUpgrades.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.available_upgrades.name();
         let row = self.state.headline_row(row, &headline_name);

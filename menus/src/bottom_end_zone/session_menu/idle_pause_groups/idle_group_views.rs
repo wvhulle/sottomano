@@ -196,10 +196,12 @@ impl IdlePauseGroups {
 }
 
 impl IdlePauseGroups {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IDLE_CHAIN_TITLE)
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let readings = &self.readings;
         let row_input = self.row_input(NodePlace::PanelItem);

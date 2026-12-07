@@ -263,10 +263,12 @@ impl PanelNode for CgroupMemoryLimitsGroup {
 }
 
 impl CgroupMemoryLimitsGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::CgroupMemoryLimits.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.cgroups.get(&row.to_string()) {
             Some(cgroup) => Some(cgroup.hover_card(config, clock, NodePlace::PanelItem)),

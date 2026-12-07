@@ -410,10 +410,12 @@ impl PanelNode for PowerGroup {
 }
 
 impl PowerGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Power.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.power_profile.name() => Some(self.power_profile.hover_card(

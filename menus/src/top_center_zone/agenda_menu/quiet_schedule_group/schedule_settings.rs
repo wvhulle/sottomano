@@ -117,10 +117,12 @@ impl QuietScheduleGroup {
 }
 
 impl QuietScheduleGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.follow_schedule.name() => Some(self.follow_schedule.hover_card(

@@ -320,10 +320,12 @@ impl VoiceDictationGroup {
 }
 
 impl VoiceDictationGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::VoiceDictation.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.dictation_phase.name();
         let row = self.state.headline_row(row, &headline_name);

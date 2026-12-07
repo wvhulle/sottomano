@@ -328,10 +328,12 @@ impl PanelNode for PodmanEnginesGroup {
 }
 
 impl PodmanEnginesGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::PodmanEngines.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
             Some(container) => Some(container.hover_card(config, clock, NodePlace::PanelItem)),

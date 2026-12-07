@@ -392,10 +392,12 @@ impl PanelNode for ReachabilityGroup {
 }
 
 impl ReachabilityGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Reachability.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.uplink_state.name();
         let row = self.state.headline_row(row, &headline_name);

@@ -115,10 +115,12 @@ impl OpenRouterCreditGroup {
 }
 
 impl OpenRouterCreditGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::OpenRouterCredit.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.credit_spend.name();
         let row = self.state.headline_row(row, &headline_name);

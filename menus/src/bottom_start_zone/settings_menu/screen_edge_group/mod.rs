@@ -253,10 +253,12 @@ impl ScreenEdgeGroup {
 }
 
 impl ScreenEdgeGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::ScreenEdge.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.edge_shadow.name() => Some(self.edge_shadow.hover_card(

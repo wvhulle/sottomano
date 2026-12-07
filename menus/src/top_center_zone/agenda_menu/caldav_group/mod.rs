@@ -307,10 +307,12 @@ impl PanelNode for CaldavGroup {
 }
 
 impl CaldavGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Caldav.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.upcoming_events.name() => Some(self.upcoming_events.hover_card(

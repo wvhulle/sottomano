@@ -365,10 +365,12 @@ impl PanelNode for DarkModeGroup {
 }
 
 impl DarkModeGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::DarkMode.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.color_mode.name() => Some(self.color_mode.hover_card(

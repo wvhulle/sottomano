@@ -336,10 +336,12 @@ impl PanelNode for JournalScopeGroup {
 }
 
 impl JournalScopeGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(self.family().title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.kernel_log.name() => Some(self.kernel_log.hover_card(

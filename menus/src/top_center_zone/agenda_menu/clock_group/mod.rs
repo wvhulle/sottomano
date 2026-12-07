@@ -270,10 +270,12 @@ impl PanelNode for ClockGroup {
 }
 
 impl ClockGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Clock.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.time_of_day.name();
         let row = self.state.headline_row(row, &headline_name);

@@ -321,10 +321,12 @@ impl PanelNode for CompositorStylingGroup {
 }
 
 impl CompositorStylingGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::CompositorStyling.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.corner_radius.name() => Some(

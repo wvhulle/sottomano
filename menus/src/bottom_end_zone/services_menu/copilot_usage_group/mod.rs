@@ -428,10 +428,12 @@ impl PanelNode for CopilotUsageGroup {
 }
 
 impl CopilotUsageGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::CopilotUsage.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.metered_quota.name();
         let row = self.state.headline_row(row, &headline_name);

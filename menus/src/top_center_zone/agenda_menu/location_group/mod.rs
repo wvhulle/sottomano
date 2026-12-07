@@ -391,10 +391,12 @@ impl PanelNode for LocationGroup {
 }
 
 impl LocationGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Location.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.location_source.name() => Some(self.location_source.hover_card(

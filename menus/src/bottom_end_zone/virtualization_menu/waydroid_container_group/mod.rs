@@ -342,10 +342,12 @@ impl PanelNode for WaydroidContainerGroup {
 }
 
 impl WaydroidContainerGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::WaydroidContainer.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.container.name() => Some(self.container.hover_card(

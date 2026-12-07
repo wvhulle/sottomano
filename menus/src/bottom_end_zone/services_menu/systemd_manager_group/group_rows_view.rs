@@ -135,10 +135,12 @@ impl SystemdManagerGroup {
 }
 
 impl SystemdManagerGroup {
+    #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SystemdManager.title())
     }
 
+    #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.boot_duration.name() => Some(self.boot_duration.hover_card(
