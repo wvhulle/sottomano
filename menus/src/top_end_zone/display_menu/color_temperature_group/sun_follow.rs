@@ -19,8 +19,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     toggle_control::{IconToggle, SwitchPresses},
     unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -80,6 +80,7 @@ impl SunFollow {
 impl PanelNode for SunFollow {
     type Message = SunFollowMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -87,6 +88,7 @@ impl PanelNode for SunFollow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SunFollowMessage> {
         let gestures = self.gestures(config, ());
         let value: Element<'node, SunFollowMessage> = gestures.power_glyph().view(config);
@@ -96,7 +98,7 @@ impl PanelNode for SunFollow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(value)
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -106,7 +108,7 @@ impl PanelNode for SunFollow {
                     .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value,
         }
     }
@@ -142,6 +144,7 @@ impl PanelNode for SunFollow {
         message: SunFollowMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SunFollowMessage> {
         self.switch.adopt_unit(user_service(
             config.launched_programs.color_temperature_service.clone(),
@@ -155,13 +158,17 @@ impl PanelNode for SunFollow {
             SunFollowMessage::Pressed => self.switch.press().map(SunFollowMessage::Switch).into(),
             SunFollowMessage::State(message) => {
                 self.switch.adopt_buses(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<SunFollowMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SunFollowMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
                 self.switch.subscription().map(SunFollowMessage::Switch)
@@ -180,6 +187,7 @@ impl CardedNode for SunFollow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.switch.hover_card(ServiceReadiness::Serving) };
         self.gestures(config, from_parent).hover_card(sections)

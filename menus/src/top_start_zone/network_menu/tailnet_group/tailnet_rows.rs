@@ -27,7 +27,7 @@ impl TailnetGroup {
             placed(
                 &self.membership.state,
                 self.membership
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(TailnetMessage::Membership),
             )
         });
@@ -37,7 +37,7 @@ impl TailnetGroup {
             placed(
                 &self.own_node.state,
                 self.own_node
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(TailnetMessage::OwnNode),
             )
         });
@@ -47,7 +47,7 @@ impl TailnetGroup {
             placed(
                 &self.inbound_access.state,
                 self.inbound_access
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(TailnetMessage::InboundAccess),
             )
         });
@@ -57,7 +57,7 @@ impl TailnetGroup {
             placed(
                 &self.policy_file.state,
                 self.policy_file
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(TailnetMessage::PolicyFile),
             )
         });
@@ -67,7 +67,7 @@ impl TailnetGroup {
             placed(
                 &self.exit_offer.state,
                 self.exit_offer
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(TailnetMessage::ExitOffer),
             )
         });
@@ -83,6 +83,7 @@ impl TailnetGroup {
                 input,
                 place,
                 |row_state, element| placed(row_state, element.map(TailnetMessage::ExitNodeRows)),
+                &self.state,
             ))
             .collect()
     }
@@ -98,7 +99,7 @@ impl TailnetGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 }
@@ -115,21 +116,35 @@ impl TailnetGroup {
         let input = self.row_input();
         match row {
             name if *name == self.membership.name() => {
-                Some(self.membership.hover_card(config, clock, input))
+                Some(
+                    self.membership
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.own_node.name() => {
-                Some(self.own_node.hover_card(config, clock, input))
+                Some(self.own_node.hover_card(config, clock, input, &self.state))
             }
             name if *name == self.inbound_access.name() => {
-                Some(self.inbound_access.hover_card(config, clock, input))
+                Some(
+                    self.inbound_access
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.policy_file.name() => {
-                Some(self.policy_file.hover_card(config, clock, input))
+                Some(
+                    self.policy_file
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.exit_offer.name() => {
-                Some(self.exit_offer.hover_card(config, clock, input))
+                Some(
+                    self.exit_offer
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
-            name => self.exit_node_rows.card(config, name, readings, clock),
+            name => self
+                .exit_node_rows
+                .card(config, name, readings, clock, &self.state),
         }
     }
 }

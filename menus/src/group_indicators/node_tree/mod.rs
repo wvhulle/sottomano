@@ -24,8 +24,8 @@ pub use self::{
     node_action::{NodeAction, NodeAlerts},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{
-        AddressedChange, GroupSetting, GroupState, IndicatorState, MenuFocus, MenuPresence,
-        NodeStateChange, NodeStateMessage, NodeTarget, PinState, WatchSetting,
+        AddressedChange, GroupState, IndicatorState, MenuFocus, MenuPresence, NodeStateChange,
+        NodeStateMessage, NodeTarget, PinState, WatchSetting,
     },
     node_value::{AlertDeclaration, MissingCause, NodeValue, Presence},
     panel_item::PanelItem,
@@ -58,6 +58,9 @@ pub trait PanelNode {
     type FromParent<'parent>: Copy
     where
         Self: 'parent;
+    type ParentState<'parent>: Copy
+    where
+        Self: 'parent;
 
     fn view<'node>(
         &'node self,
@@ -65,6 +68,7 @@ pub trait PanelNode {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, Self::Message>;
 
     fn gestures<'node>(
@@ -80,9 +84,14 @@ pub trait PanelNode {
         message: Self::Message,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<Self::Message>;
 
-    fn subscription(&self, _config: &Config) -> Subscription<Self::Message> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<Self::Message> {
         Subscription::none()
     }
 }
@@ -95,5 +104,6 @@ pub trait CardedNode: PanelNode {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> HoverCard;
 }

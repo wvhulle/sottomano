@@ -22,8 +22,8 @@ use super::resolved_levels;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -109,6 +109,7 @@ impl ChannelVolume {
 impl PanelNode for ChannelVolume {
     type Message = ChannelVolumeMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<AudioState>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -116,6 +117,7 @@ impl PanelNode for ChannelVolume {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ChannelVolumeMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -128,7 +130,7 @@ impl PanelNode for ChannelVolume {
                                 .menu_view(config)
                                 .map(ChannelVolumeMessage::Control),
                         )
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -142,7 +144,7 @@ impl PanelNode for ChannelVolume {
                     )
                     .map(ChannelVolumeMessage::Control),
             )
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -171,13 +173,14 @@ impl PanelNode for ChannelVolume {
         message: ChannelVolumeMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ChannelVolumeMessage> {
         match message {
             ChannelVolumeMessage::Control(control_message) => {
                 self.slider.update(control_message);
                 NodeAction::None
             }
-            ChannelVolumeMessage::State(message) => self.state.update(message),
+            ChannelVolumeMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -192,6 +195,7 @@ impl CardedNode for ChannelVolume {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.sections(from_parent))

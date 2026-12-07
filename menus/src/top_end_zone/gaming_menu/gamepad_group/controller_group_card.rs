@@ -22,25 +22,38 @@ impl ControllerGroup {
         let row_input = input;
         match row {
             name if *name == self.connected.name() => {
-                Some(self.connected.hover_card(config, clock, row_input))
+                Some(
+                    self.connected
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
-            name if *name == self.compositor_driving.name() => {
-                Some(self.compositor_driving.hover_card(config, clock, row_input))
-            }
+            name if *name == self.compositor_driving.name() => Some(
+                self.compositor_driving
+                    .hover_card(config, clock, row_input, &self.state),
+            ),
             name if *name == self.link.name() => {
-                Some(self.link.hover_card(config, clock, row_input))
+                Some(self.link.hover_card(config, clock, row_input, &self.state))
             }
             name if *name == self.radio.name() => {
-                Some(self.radio.hover_card(config, clock, row_input))
+                Some(self.radio.hover_card(config, clock, row_input, &self.state))
             }
             name if *name == self.battery.name() => {
-                Some(self.battery.hover_card(config, clock, row_input))
+                Some(
+                    self.battery
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.firmware.name() => {
-                Some(self.firmware.hover_card(config, clock, row_input))
+                Some(
+                    self.firmware
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.usb_cable.name() => {
-                Some(self.usb_cable.hover_card(config, clock, row_input))
+                Some(
+                    self.usb_cable
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             _ => None,
         }

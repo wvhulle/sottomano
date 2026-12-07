@@ -28,6 +28,7 @@ pub enum HardwareMenuMessage {
 impl PanelNode for HardwareMenu {
     type Message = HardwareMenuMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -35,6 +36,7 @@ impl PanelNode for HardwareMenu {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, HardwareMenuMessage> {
         let child_place = match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
@@ -45,16 +47,16 @@ impl PanelNode for HardwareMenu {
         };
         let children = [
             self.power_group
-                .view(config, clock, child_place, ())
+                .view(config, clock, child_place, (), ())
                 .map(HardwareMenuMessage::Power),
             self.compute_group
-                .view(config, clock, child_place, ())
+                .view(config, clock, child_place, (), ())
                 .map(HardwareMenuMessage::Compute),
             self.memory_board_group
-                .view(config, clock, child_place, ())
+                .view(config, clock, child_place, (), ())
                 .map(HardwareMenuMessage::MemoryBoard),
             self.gpu_group
-                .view(config, clock, child_place, ())
+                .view(config, clock, child_place, (), ())
                 .map(HardwareMenuMessage::Gpu),
         ];
         match child_place {
@@ -69,54 +71,59 @@ impl PanelNode for HardwareMenu {
         message: HardwareMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<HardwareMenuMessage> {
         match message {
             HardwareMenuMessage::Compute(message) => self
                 .compute_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(HardwareMenuMessage::Compute),
             HardwareMenuMessage::MemoryBoard(message) => self
                 .memory_board_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(HardwareMenuMessage::MemoryBoard),
             HardwareMenuMessage::Gpu(message) => self
                 .gpu_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(HardwareMenuMessage::Gpu),
             HardwareMenuMessage::Power(message) => self
                 .power_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(HardwareMenuMessage::Power),
             HardwareMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.compute_group
-                    .update(ComputeMessage::State(shared.clone()), config, clock)
+                    .update(ComputeMessage::State(shared.clone()), config, clock, ())
                     .map(HardwareMenuMessage::Compute),
                 self.memory_board_group
-                    .update(MemoryBoardMessage::State(shared.clone()), config, clock)
+                    .update(MemoryBoardMessage::State(shared.clone()), config, clock, ())
                     .map(HardwareMenuMessage::MemoryBoard),
                 self.power_group
-                    .update(PowerMessage::State(shared.clone()), config, clock)
+                    .update(PowerMessage::State(shared.clone()), config, clock, ())
                     .map(HardwareMenuMessage::Power),
                 self.gpu_group
-                    .update(GpuMessage::Shared(shared), config, clock)
+                    .update(GpuMessage::Shared(shared), config, clock, ())
                     .map(HardwareMenuMessage::Gpu),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<HardwareMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<HardwareMenuMessage> {
         Subscription::batch([
             self.compute_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(HardwareMenuMessage::Compute),
             self.memory_board_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(HardwareMenuMessage::MemoryBoard),
             self.power_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(HardwareMenuMessage::Power),
             self.gpu_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(HardwareMenuMessage::Gpu),
         ])
     }
@@ -132,9 +139,13 @@ impl HardwareMenu {
         iter::once(
             CascadeGroup {
                 identity: self.power_group.state.identity.clone(),
-                header: self
-                    .power_group
-                    .view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                header: self.power_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
                 rows: self.power_group.rows_view(config, clock, layout),
             }
             .map(HardwareMenuMessage::Power),
@@ -146,6 +157,7 @@ impl HardwareMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.compute_group.rows_view(config, clock, layout),
@@ -159,6 +171,7 @@ impl HardwareMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.memory_board_group.rows_view(config, clock, layout),

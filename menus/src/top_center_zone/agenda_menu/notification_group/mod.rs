@@ -98,18 +98,39 @@ impl NotificationGroup {
         vec![
             self.pending_notifications.state.menu_item(
                 self.pending_notifications
-                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
+                    .view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuRow(layout),
+                        input,
+                        &self.state,
+                    )
                     .map(NotificationGroupMessage::PendingNotifications),
+                &self.state,
             ),
             self.do_not_disturb.state.menu_item(
                 self.do_not_disturb
-                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
+                    .view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuRow(layout),
+                        input,
+                        &self.state,
+                    )
                     .map(NotificationGroupMessage::DoNotDisturb),
+                &self.state,
             ),
             self.alert_sound.state.menu_item(
                 self.alert_sound
-                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
+                    .view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuRow(layout),
+                        input,
+                        &self.state,
+                    )
                     .map(NotificationGroupMessage::AlertSound),
+                &self.state,
             ),
         ]
     }
@@ -132,14 +153,21 @@ impl NotificationGroup {
             quiet_schedule,
         };
         match row {
-            name if *name == self.pending_notifications.name() => {
-                Some(self.pending_notifications.hover_card(config, clock, input))
-            }
+            name if *name == self.pending_notifications.name() => Some(
+                self.pending_notifications
+                    .hover_card(config, clock, input, &self.state),
+            ),
             name if *name == self.do_not_disturb.name() => {
-                Some(self.do_not_disturb.hover_card(config, clock, input))
+                Some(
+                    self.do_not_disturb
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.alert_sound.name() => {
-                Some(self.alert_sound.hover_card(config, clock, input))
+                Some(
+                    self.alert_sound
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             _ => None,
         }
@@ -153,13 +181,23 @@ impl NotificationGroup {
     ) -> NodeAction<NotificationGroupMessage> {
         NodeAction::Batch(vec![
             self.pending_notifications
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(NotificationGroupMessage::PendingNotifications),
             self.do_not_disturb
-                .update(DoNotDisturbMessage::State(message.clone()), config, clock)
+                .update(
+                    DoNotDisturbMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(NotificationGroupMessage::DoNotDisturb),
             self.alert_sound
-                .update(AlertSoundMessage::State(message.clone()), config, clock)
+                .update(
+                    AlertSoundMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(NotificationGroupMessage::AlertSound),
         ])
     }
@@ -168,6 +206,7 @@ impl NotificationGroup {
 impl PanelNode for NotificationGroup {
     type Message = NotificationGroupMessage;
     type FromParent<'parent> = NotificationFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -175,6 +214,7 @@ impl PanelNode for NotificationGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NotificationGroupMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NotificationGroupMessage> {
             IconGlyph::from(Phosphor::Tray(Weight::Regular))
@@ -205,24 +245,43 @@ impl PanelNode for NotificationGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.pending_notifications.state.effective_pin() == PinState::Pinned)
+                        (self.pending_notifications.state.effective_pin(&self.state)
+                            == PinState::Pinned)
                             .then(|| {
                                 self.pending_notifications
-                                    .view(config, clock, DrawPlacement::PanelItem, from_parent)
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        from_parent,
+                                        &self.state,
+                                    )
                                     .map(NotificationGroupMessage::PendingNotifications)
                             }),
-                        (self.do_not_disturb.state.effective_pin() == PinState::Pinned).then(
-                            || {
+                        (self.do_not_disturb.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
                                 self.do_not_disturb
-                                    .view(config, clock, DrawPlacement::PanelItem, from_parent)
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        from_parent,
+                                        &self.state,
+                                    )
                                     .map(NotificationGroupMessage::DoNotDisturb)
-                            },
-                        ),
-                        (self.alert_sound.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.alert_sound
-                                .view(config, clock, DrawPlacement::PanelItem, from_parent)
-                                .map(NotificationGroupMessage::AlertSound)
-                        }),
+                            }),
+                        (self.alert_sound.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.alert_sound
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        from_parent,
+                                        &self.state,
+                                    )
+                                    .map(NotificationGroupMessage::AlertSound)
+                            }),
                     ]
                     .into_iter()
                     .flatten(),
@@ -237,19 +296,20 @@ impl PanelNode for NotificationGroup {
         message: NotificationGroupMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NotificationGroupMessage> {
         match message {
             NotificationGroupMessage::PendingNotifications(message) => self
                 .pending_notifications
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(NotificationGroupMessage::PendingNotifications),
             NotificationGroupMessage::DoNotDisturb(message) => self
                 .do_not_disturb
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(NotificationGroupMessage::DoNotDisturb),
             NotificationGroupMessage::AlertSound(message) => self
                 .alert_sound
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(NotificationGroupMessage::AlertSound),
             NotificationGroupMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -262,8 +322,10 @@ impl PanelNode for NotificationGroup {
             }
             NotificationGroupMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

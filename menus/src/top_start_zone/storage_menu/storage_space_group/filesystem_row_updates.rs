@@ -30,6 +30,7 @@ impl FilesystemCard {
                 &self.filesystem_space.name(),
                 config,
                 clock,
+                &self.state,
             )
             .map(FilesystemMessage::FilesystemSpace);
         let property_alerts = self.properties.iter().filter_map(|mounted_property| {
@@ -38,7 +39,7 @@ impl FilesystemCard {
             Some(
                 mounted_property
                     .state
-                    .raised(alert, &mounted_property.name(), config, clock)
+                    .raised(alert, &mounted_property.name(), config, clock, &self.state)
                     .map(move |message| FilesystemMessage::Property(property, message)),
             )
         });
@@ -60,7 +61,7 @@ impl FilesystemCard {
                 let subvolume = previous_subvolumes.remove(&path).unwrap_or_else(|| {
                     let mut fresh_state =
                         IndicatorState::from(group_state.row_key(subvolume_row_name(&path)));
-                    stored.prepare(&mut fresh_state, &group_state.setting());
+                    stored.prepare(&mut fresh_state);
                     SubvolumeSpace {
                         path: path.clone(),
                         state: fresh_state,
@@ -85,7 +86,7 @@ impl FilesystemCard {
                 .map(|mounted_property| {
                     let property = mounted_property.property;
                     mounted_property
-                        .update(message.clone(), config, clock)
+                        .update(message.clone(), config, clock, &self.state)
                         .map(move |message| FilesystemMessage::Property(property, message))
                 })
                 .collect(),
@@ -107,7 +108,7 @@ impl FilesystemCard {
                     let subvolume_path = path.clone();
                     Some(
                         subvolume
-                            .update(message.clone(), config, clock)
+                            .update(message.clone(), config, clock, &self.state)
                             .map(move |message| {
                                 FilesystemMessage::Subvolume(subvolume_path.clone(), message)
                             }),
@@ -131,13 +132,13 @@ impl FilesystemCard {
         let paths: Vec<PathBuf> = self.subvolumes.keys().cloned().collect();
         NodeAction::Batch(vec![
             self.filesystem_space
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(FilesystemMessage::FilesystemSpace),
             self.subvolume_failure
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(FilesystemMessage::SubvolumeFailure),
             self.snapshot_deletion
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(FilesystemMessage::SnapshotDeletion),
             self.properties_update(&properties, message, config, clock),
             self.subvolumes_update(&paths, message, config, clock),

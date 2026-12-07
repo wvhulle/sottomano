@@ -71,16 +71,19 @@ impl PanelSettingsGroup {
     ) -> Vec<Element<'node, PanelSettingsMessage>> {
         let place = DrawPlacement::PanelItem;
         self.layer
-            .pinned_views(config, clock)
+            .pinned_views(config, clock, &self.state)
             .into_iter()
             .map(|row| row.map(PanelSettingsMessage::Appearance))
-            .chain(pinned_view(self.float_offset.state.effective_pin(), || {
-                self.float_offset
-                    .view(config, clock, place, ())
-                    .map(PanelSettingsMessage::FloatOffset)
-            }))
             .chain(pinned_view(
-                self.disconnected_groups.state.effective_pin(),
+                self.float_offset.state.effective_pin(&self.state),
+                || {
+                    self.float_offset
+                        .view(config, clock, place, (), &self.state)
+                        .map(PanelSettingsMessage::FloatOffset)
+                },
+            ))
+            .chain(pinned_view(
+                self.disconnected_groups.state.effective_pin(&self.state),
                 || {
                     self.disconnected_groups
                         .view(
@@ -90,12 +93,13 @@ impl PanelSettingsGroup {
                             SwitchRowFromParent {
                                 setting: self.group_framing,
                             },
+                            &self.state,
                         )
                         .map(PanelSettingsMessage::DisconnectedGroups)
                 },
             ))
             .chain(pinned_view(
-                self.stay_expanded.state.effective_pin(),
+                self.stay_expanded.state.effective_pin(&self.state),
                 || {
                     self.stay_expanded
                         .view(
@@ -105,6 +109,7 @@ impl PanelSettingsGroup {
                             SwitchRowFromParent {
                                 setting: self.group_collapsing,
                             },
+                            &self.state,
                         )
                         .map(PanelSettingsMessage::StayExpanded)
                 },
@@ -116,6 +121,7 @@ impl PanelSettingsGroup {
 impl PanelNode for PanelSettingsGroup {
     type Message = PanelSettingsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -123,6 +129,7 @@ impl PanelNode for PanelSettingsGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PanelSettingsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
@@ -150,6 +157,7 @@ impl PanelNode for PanelSettingsGroup {
         message: PanelSettingsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PanelSettingsMessage> {
         match message {
             PanelSettingsMessage::DisconnectedGroups(SwitchRowMessage::Pressed) => {
@@ -162,22 +170,22 @@ impl PanelNode for PanelSettingsGroup {
             }
             PanelSettingsMessage::DisconnectedGroups(message) => self
                 .disconnected_groups
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PanelSettingsMessage::DisconnectedGroups),
             PanelSettingsMessage::StayExpanded(message) => self
                 .stay_expanded
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PanelSettingsMessage::StayExpanded),
             PanelSettingsMessage::FloatOffset(SliderRowMessage::Control(control)) => {
                 self.update_float_offset(control)
             }
             PanelSettingsMessage::FloatOffset(message) => self
                 .float_offset
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PanelSettingsMessage::FloatOffset),
             PanelSettingsMessage::Appearance(appearance) => self
                 .layer
-                .update(appearance, config, clock)
+                .update(appearance, config, clock, &self.state)
                 .map(PanelSettingsMessage::Appearance),
             PanelSettingsMessage::LayoutAdopted(panel_layout) => {
                 self.adopt_layout(panel_layout);
@@ -201,8 +209,10 @@ impl PanelNode for PanelSettingsGroup {
                     self.float_offset.slider.close();
                     self.layer.close();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

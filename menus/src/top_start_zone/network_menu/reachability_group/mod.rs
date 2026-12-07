@@ -137,7 +137,7 @@ impl ReachabilityGroup {
         place: DrawPlacement,
     ) -> Element<'node, ReachabilityMessage> {
         self.uplink_state
-            .view(config, clock, place, ())
+            .view(config, clock, place, (), &self.state)
             .map(ReachabilityMessage::UplinkState)
     }
 
@@ -154,7 +154,7 @@ impl ReachabilityGroup {
             placed(
                 &self.uplink_state.state,
                 self.uplink_state
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(ReachabilityMessage::UplinkState),
             )
         });
@@ -167,13 +167,13 @@ impl ReachabilityGroup {
                 NetworkTrafficDirection::Download => placed(
                     &direction.state,
                     direction
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(ReachabilityMessage::Download),
                 ),
                 NetworkTrafficDirection::Upload => placed(
                     &direction.state,
                     direction
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(ReachabilityMessage::Upload),
                 ),
             });
@@ -181,7 +181,7 @@ impl ReachabilityGroup {
             placed(
                 &self.internet_round_trip.state,
                 self.internet_round_trip
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(ReachabilityMessage::InternetRoundTrip),
             )
         });
@@ -203,7 +203,7 @@ impl ReachabilityGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -238,19 +238,25 @@ impl ReachabilityGroup {
     ) -> NodeAction<ReachabilityMessage> {
         NodeAction::Batch(vec![
             self.uplink_state
-                .update(UplinkStateMessage::State(message.clone()), config, clock)
+                .update(
+                    UplinkStateMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ReachabilityMessage::UplinkState),
             self.download
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ReachabilityMessage::Download),
             self.upload
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ReachabilityMessage::Upload),
             self.internet_round_trip
                 .update(
                     InternetRoundTripMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(ReachabilityMessage::InternetRoundTrip),
         ])
@@ -260,6 +266,7 @@ impl ReachabilityGroup {
 impl PanelNode for ReachabilityGroup {
     type Message = ReachabilityMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -267,6 +274,7 @@ impl PanelNode for ReachabilityGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ReachabilityMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ReachabilityMessage> {
             IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
@@ -305,7 +313,7 @@ impl PanelNode for ReachabilityGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |state| state.effective_pin() == PinState::Pinned,
+                        |state| state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -326,6 +334,7 @@ impl PanelNode for ReachabilityGroup {
         message: ReachabilityMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ReachabilityMessage> {
         match message {
             ReachabilityMessage::Throughput(delivery) => {
@@ -340,19 +349,19 @@ impl PanelNode for ReachabilityGroup {
             }
             ReachabilityMessage::UplinkState(message) => self
                 .uplink_state
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ReachabilityMessage::UplinkState),
             ReachabilityMessage::Download(message) => self
                 .download
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ReachabilityMessage::Download),
             ReachabilityMessage::Upload(message) => self
                 .upload
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ReachabilityMessage::Upload),
             ReachabilityMessage::InternetRoundTrip(message) => self
                 .internet_round_trip
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ReachabilityMessage::InternetRoundTrip),
             ReachabilityMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -369,22 +378,28 @@ impl PanelNode for ReachabilityGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<ReachabilityMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ReachabilityMessage> {
         Subscription::batch([
             self.system_bus
                 .snapshot_subscription::<InterfaceThroughput>(|bus| bus)
                 .map(ReachabilityMessage::Throughput),
             self.uplink_state
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ReachabilityMessage::UplinkState),
             self.internet_round_trip
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ReachabilityMessage::InternetRoundTrip),
         ])
     }
@@ -403,17 +418,18 @@ impl ReachabilityGroup {
         let input = self.row_input();
         match row {
             name if *name == self.uplink_state.name() => {
-                Some(self.uplink_state.hover_card(config, clock, ()))
+                Some(self.uplink_state.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.download.name() => {
-                Some(self.download.hover_card(config, clock, input))
+                Some(self.download.hover_card(config, clock, input, &self.state))
             }
             name if *name == self.upload.name() => {
-                Some(self.upload.hover_card(config, clock, input))
+                Some(self.upload.hover_card(config, clock, input, &self.state))
             }
-            name if *name == self.internet_round_trip.name() => {
-                Some(self.internet_round_trip.hover_card(config, clock, ()))
-            }
+            name if *name == self.internet_round_trip.name() => Some(
+                self.internet_round_trip
+                    .hover_card(config, clock, (), &self.state),
+            ),
             _ => None,
         }
     }

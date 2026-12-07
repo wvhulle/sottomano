@@ -108,11 +108,11 @@ impl GpuCard {
 
     pub fn snapshot_readers_live(&self) -> bool {
         [
-            self.gpu_load.state.liveness(),
-            self.gpu_core_clock.state.liveness(),
-            self.gpu_memory_use.state.liveness(),
-            self.gpu_temperature.state.liveness(),
-            self.gpu_power.state.liveness(),
+            self.gpu_load.state.liveness(&self.state),
+            self.gpu_core_clock.state.liveness(&self.state),
+            self.gpu_memory_use.state.liveness(&self.state),
+            self.gpu_temperature.state.liveness(&self.state),
+            self.gpu_power.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed)
@@ -133,7 +133,7 @@ impl GpuCard {
             clock,
             DrawPlacement::MenuRow(layout),
             |_row_state| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -150,7 +150,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_load.state,
                     self.gpu_load
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(GpuCardMessage::GpuLoad),
                 )
             }),
@@ -160,7 +160,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_core_clock.state,
                     self.gpu_core_clock
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(GpuCardMessage::GpuCoreClock),
                 )
             }),
@@ -168,7 +168,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_memory_use.state,
                     self.gpu_memory_use
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(GpuCardMessage::GpuMemoryUse),
                 )
             }),
@@ -178,7 +178,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_temperature.state,
                     self.gpu_temperature
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(GpuCardMessage::GpuTemperature),
                 )
             }),
@@ -187,7 +187,7 @@ impl GpuCard {
                     placed(
                         &self.gpu_power.state,
                         self.gpu_power
-                            .view(config, clock, place, self.row_input())
+                            .view(config, clock, place, self.row_input(), &self.state)
                             .map(GpuCardMessage::GpuPower),
                     )
                 }),
@@ -205,19 +205,29 @@ impl GpuCard {
     ) -> NodeAction<GpuCardMessage> {
         NodeAction::Batch(vec![
             self.gpu_load
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(GpuCardMessage::GpuLoad),
             self.gpu_core_clock
-                .update(GpuCoreClockMessage::State(message.clone()), config, clock)
+                .update(
+                    GpuCoreClockMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(GpuCardMessage::GpuCoreClock),
             self.gpu_memory_use
-                .update(GpuMemoryUseMessage::State(message.clone()), config, clock)
+                .update(
+                    GpuMemoryUseMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(GpuCardMessage::GpuMemoryUse),
             self.gpu_temperature
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(GpuCardMessage::GpuTemperature),
             self.gpu_power
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(GpuCardMessage::GpuPower),
         ])
     }
@@ -250,6 +260,7 @@ impl GpuCard {
 impl PanelNode for GpuCard {
     type Message = GpuCardMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -257,6 +268,7 @@ impl PanelNode for GpuCard {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GpuCardMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, GpuCardMessage> {
             IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
@@ -279,6 +291,7 @@ impl PanelNode for GpuCard {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -287,7 +300,7 @@ impl PanelNode for GpuCard {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin() == PinState::Pinned,
+                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -307,6 +320,7 @@ impl PanelNode for GpuCard {
         message: GpuCardMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<GpuCardMessage> {
         match message {
             GpuCardMessage::RuntimePower(Ok(power)) => {
@@ -329,28 +343,29 @@ impl PanelNode for GpuCard {
                         &self.gpu_temperature.name(),
                         config,
                         clock,
+                        &self.state,
                     )
                     .map(GpuCardMessage::GpuTemperature)
             }
             GpuCardMessage::GpuLoad(message) => self
                 .gpu_load
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(GpuCardMessage::GpuLoad),
             GpuCardMessage::GpuCoreClock(message) => self
                 .gpu_core_clock
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(GpuCardMessage::GpuCoreClock),
             GpuCardMessage::GpuMemoryUse(message) => self
                 .gpu_memory_use
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(GpuCardMessage::GpuMemoryUse),
             GpuCardMessage::GpuTemperature(message) => self
                 .gpu_temperature
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(GpuCardMessage::GpuTemperature),
             GpuCardMessage::GpuPower(message) => self
                 .gpu_power
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(GpuCardMessage::GpuPower),
             GpuCardMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -363,8 +378,10 @@ impl PanelNode for GpuCard {
             }
             GpuCardMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

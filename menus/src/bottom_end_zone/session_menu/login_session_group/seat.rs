@@ -26,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use super::LoginSessionReadings;
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-    PanelNode,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 
 pub(super) const SEAT_NAME: &str = "Seat";
@@ -85,6 +85,7 @@ impl SeatRow {}
 impl PanelNode for SeatRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent LoginSessionReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -92,6 +93,7 @@ impl PanelNode for SeatRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -120,12 +122,12 @@ impl PanelNode for SeatRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
@@ -135,8 +137,9 @@ impl PanelNode for SeatRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -150,6 +153,7 @@ impl CardedNode for SeatRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections = { readings.identity.sections_described_by(seat_sections) };

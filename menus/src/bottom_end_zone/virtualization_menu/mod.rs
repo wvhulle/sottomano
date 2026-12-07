@@ -64,43 +64,43 @@ impl VirtualizationMenu {
     ) -> Vec<Element<'node, VirtualizationMenuMessage>> {
         vec![
             self.virtual_machines_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::VirtualMachines),
             self.virtualbox_machines_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::VirtualBoxMachines),
             self.vmware_machines_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::VmwareMachines),
             self.microvm_guests_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::MicrovmGuests),
             self.incus_instances_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::IncusInstances),
             self.nspawn_containers_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::NspawnContainers),
             self.lxc_containers_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::LxcContainers),
             self.podman_engines_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::PodmanEngines),
             self.docker_engines_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::DockerEngines),
             self.apptainer_containers_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::ApptainerContainers),
             self.waydroid_container_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::WaydroidContainer),
             self.flatpak_sandboxes_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::FlatpakSandboxes),
             self.cgroup_memory_limits_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(VirtualizationMenuMessage::CgroupMemoryLimits),
         ]
     }

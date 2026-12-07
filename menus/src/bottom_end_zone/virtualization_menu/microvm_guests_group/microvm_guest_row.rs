@@ -45,8 +45,9 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness,
-            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+            BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
+            Liveness, NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem,
+            PanelNode,
         },
         process_usage_cells::{approximate_memory_text, uptime_entry},
         toggle_control::SwitchPresses,
@@ -240,6 +241,7 @@ impl MicrovmGuestRow {
 impl PanelNode for MicrovmGuestRow {
     type Message = MicrovmGuestMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -247,6 +249,7 @@ impl PanelNode for MicrovmGuestRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MicrovmGuestMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -259,13 +262,13 @@ impl PanelNode for MicrovmGuestRow {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
                 .pressed_by(self.gestures(config, ()))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -299,13 +302,14 @@ impl PanelNode for MicrovmGuestRow {
         message: MicrovmGuestMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MicrovmGuestMessage> {
         match (message, &mut self.guest_switch) {
             (MicrovmGuestMessage::State(message), guest_switch) => {
                 if let GuestSwitch::Unit(unit_switch) = guest_switch {
                     unit_switch.adopt_buses(&message);
                 }
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
             (MicrovmGuestMessage::Pressed, GuestSwitch::Unit(unit_switch)) => {
                 unit_switch.press().map(MicrovmGuestMessage::Switch).into()
@@ -337,8 +341,12 @@ impl PanelNode for MicrovmGuestRow {
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<MicrovmGuestMessage> {
-        match (&self.guest_switch, self.state.liveness()) {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<MicrovmGuestMessage> {
+        match (&self.guest_switch, self.state.liveness(parent_state)) {
             (GuestSwitch::Unswitched, _) | (_, Liveness::Closed) => Subscription::none(),
             (GuestSwitch::Unit(unit_switch), _) => {
                 unit_switch.subscription().map(MicrovmGuestMessage::Switch)
@@ -357,6 +365,7 @@ impl CardedNode for MicrovmGuestRow {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             match &self.record {

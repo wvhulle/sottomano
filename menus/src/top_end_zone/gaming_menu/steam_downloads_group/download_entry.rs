@@ -32,7 +32,8 @@ use super::{DownloadRowMessage, opens_downloads};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -110,6 +111,7 @@ pub struct DownloadEntryFromParent<'parent> {
 impl PanelNode for DownloadEntryRow {
     type Message = DownloadRowMessage;
     type FromParent<'parent> = DownloadEntryFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -117,6 +119,7 @@ impl PanelNode for DownloadEntryRow {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DownloadRowMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -170,13 +173,13 @@ impl PanelNode for DownloadEntryRow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent.entry))
                         .value(value_view(config, clock, from_parent))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.entry))
                 .value(value_view(config, clock, from_parent))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
         }
     }
@@ -194,9 +197,10 @@ impl PanelNode for DownloadEntryRow {
         message: DownloadRowMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DownloadRowMessage> {
         match message {
-            DownloadRowMessage::State(message) => self.state.update(message),
+            DownloadRowMessage::State(message) => self.state.update(message, parent_state),
             DownloadRowMessage::OpenDownloads => NodeAction::None,
         }
     }
@@ -212,6 +216,7 @@ impl CardedNode for DownloadEntryRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(
             from_parent

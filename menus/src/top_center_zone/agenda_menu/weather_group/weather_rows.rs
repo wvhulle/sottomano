@@ -22,8 +22,9 @@ impl WeatherGroup {
                 .then(|| {
                     self.weather_location.state.menu_item(
                         self.weather_location
-                            .view(config, clock, place, &self.location)
+                            .view(config, clock, place, &self.location, &self.state)
                             .map(WeatherMessage::WeatherLocation),
+                        &self.state,
                     )
                 })
                 .into_iter()
@@ -32,25 +33,28 @@ impl WeatherGroup {
         let pollen_input = &self.pollen;
         [self.outside_temperature.state.menu_item(
             self.outside_temperature
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), &self.state)
                 .map(WeatherMessage::OutsideTemperature),
+            &self.state,
         )]
         .into_iter()
         .chain((self.rain_outlook.presence() == Presence::Listed).then(|| {
             self.rain_outlook.state.menu_item(
                 self.rain_outlook
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(WeatherMessage::RainOutlook),
+                &self.state,
             )
         }))
         .chain([self.wind_force.state.menu_item(
             self.wind_force
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), &self.state)
                 .map(WeatherMessage::WindForce),
+            &self.state,
         )])
         .chain(
             self.allergen_levels
-                .rows_view(config, clock, &self.pollen, layout)
+                .rows_view(config, clock, &self.pollen, layout, &self.state)
                 .into_iter()
                 .map(|row| row.map(WeatherMessage::AllergenLevels)),
         )
@@ -58,8 +62,9 @@ impl WeatherGroup {
             (self.presence_of_pollen_source() == Presence::Listed).then(|| {
                 self.pollen_source.state.menu_item(
                     self.pollen_source
-                        .view(config, clock, place, pollen_input)
+                        .view(config, clock, place, pollen_input, &self.state)
                         .map(WeatherMessage::PollenSource),
+                    &self.state,
                 )
             }),
         )
@@ -81,19 +86,23 @@ impl WeatherGroup {
         match row {
             name if *name == self.weather_location.name() => Some(
                 self.weather_location
-                    .hover_card(config, clock, &self.location),
+                    .hover_card(config, clock, &self.location, &self.state),
             ),
-            name if *name == self.outside_temperature.name() => {
-                Some(self.outside_temperature.hover_card(config, clock, ()))
-            }
+            name if *name == self.outside_temperature.name() => Some(
+                self.outside_temperature
+                    .hover_card(config, clock, (), &self.state),
+            ),
             name if *name == self.rain_outlook.name() => {
-                Some(self.rain_outlook.hover_card(config, clock, ()))
+                Some(self.rain_outlook.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.wind_force.name() => {
-                Some(self.wind_force.hover_card(config, clock, ()))
+                Some(self.wind_force.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.pollen_source.name() => {
-                Some(self.pollen_source.hover_card(config, clock, pollen_input))
+                Some(
+                    self.pollen_source
+                        .hover_card(config, clock, pollen_input, &self.state),
+                )
             }
             name => match self
                 .allergen_levels
@@ -102,7 +111,7 @@ impl WeatherGroup {
                 .find(|allergen_level| allergen_level.name() == *name)
             {
                 Some(allergen_level) => {
-                    Some(allergen_level.hover_card(config, clock, pollen_input))
+                    Some(allergen_level.hover_card(config, clock, pollen_input, &self.state))
                 }
                 None => None,
             },

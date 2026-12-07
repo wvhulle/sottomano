@@ -39,8 +39,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, NodeStateMessage,
-            PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures,
+            NodeStateMessage, PanelItem, PanelNode,
         },
         process_usage_cells::approximate_memory_text,
     },
@@ -282,6 +282,7 @@ impl IncusInstanceRow {
 impl PanelNode for IncusInstanceRow {
     type Message = IncusInstanceMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -289,6 +290,7 @@ impl PanelNode for IncusInstanceRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, IncusInstanceMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -301,13 +303,13 @@ impl PanelNode for IncusInstanceRow {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
                 .pressed_by(self.gestures(config, ()))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -327,6 +329,7 @@ impl PanelNode for IncusInstanceRow {
         message: IncusInstanceMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<IncusInstanceMessage> {
         match message {
             IncusInstanceMessage::Pressed => {
@@ -366,7 +369,7 @@ impl PanelNode for IncusInstanceRow {
                 tracing::warn!(error = %refusal, "incus instance state change refused");
                 NodeAction::None
             }
-            IncusInstanceMessage::State(message) => self.state.update(message),
+            IncusInstanceMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -381,6 +384,7 @@ impl CardedNode for IncusInstanceRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.record.sections())

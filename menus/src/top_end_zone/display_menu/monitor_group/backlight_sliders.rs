@@ -21,7 +21,7 @@ use sottomano_toml_config::Config;
 use super::backlight::{self, BacklightFromParent, BacklightMessage, BacklightSlider};
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, DrawPlacement, GroupSetting, IndicatorState, NodeAction,
+        AlertDeclaration, BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction,
         NodeStateMessage, PanelNode, PinState, RestoredStates,
     },
     slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
@@ -34,7 +34,6 @@ pub struct BacklightSliders {
     pub group: IndicatorGroupIdentity,
     pub sliders: BTreeMap<String, BacklightSlider>,
     pub restored: RestoredStates,
-    pub inherited: GroupSetting,
     pub system_bus: BusLink<SystemBus>,
 }
 
@@ -66,7 +65,6 @@ impl BacklightSliders {
             group,
             sliders: BTreeMap::new(),
             restored: RestoredStates::default(),
-            inherited: GroupSetting::default(),
             system_bus: BusLink::Disconnected,
         }
     }
@@ -76,6 +74,8 @@ impl BacklightSliders {
         known_backlights: Vec<Backlight>,
         config: &Config,
         clock: Clock,
+
+        parent_state: &GroupState,
     ) -> NodeAction<BacklightSlidersMessage> {
         self.sliders.retain(|serial, _| {
             known_backlights
@@ -84,7 +84,6 @@ impl BacklightSliders {
         });
         let group = &self.group;
         let restored = &self.restored;
-        let inherited = &self.inherited;
         NodeAction::Batch(
             known_backlights
                 .into_iter()
@@ -108,7 +107,7 @@ impl BacklightSliders {
                                     name: (&NodeName::Named(slider.name.clone())).into(),
                                 })
                             };
-                            restored.prepare(&mut row_state, inherited);
+                            restored.prepare(&mut row_state);
                             BacklightSlider {
                                 serial: serial.clone(),
                                 slider,
@@ -119,7 +118,7 @@ impl BacklightSliders {
                         .slider
                         .update(ControlMessage::Sample(percent_f(backlight.percent)));
                     backlight_slider
-                        .level_announced(config, clock)
+                        .level_announced(config, clock, parent_state)
                         .map(instance_message(serial))
                 })
                 .collect(),
@@ -183,14 +182,22 @@ impl BacklightSliders {
         clock: Clock,
         input: BacklightFromParent<'node>,
         layout: MenuRowLayout,
+        group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, BacklightSlidersMessage>> {
         self.sliders
             .iter()
             .map(|(serial, backlight)| {
                 backlight.state.menu_item(
                     backlight
-                        .view(config, clock, DrawPlacement::MenuRow(layout), input)
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            input,
+                            group_state,
+                        )
                         .map(instance_message(serial.clone())),
+                    group_state,
                 )
             })
             .collect()
@@ -200,6 +207,7 @@ impl BacklightSliders {
 impl PanelNode for BacklightSliders {
     type Message = BacklightSlidersMessage;
     type FromParent<'parent> = BacklightFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -207,12 +215,19 @@ impl PanelNode for BacklightSliders {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BacklightSlidersMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 Column::with_children(self.sliders.iter().map(|(serial, backlight)| {
                     backlight
-                        .view(config, clock, DrawPlacement::MenuRow(layout), from_parent)
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            from_parent,
+                            parent_state,
+                        )
                         .map(instance_message(serial.clone()))
                 }))
                 .into()
@@ -220,10 +235,18 @@ impl PanelNode for BacklightSliders {
             DrawPlacement::PanelItem => row(self
                 .sliders
                 .iter()
-                .filter(|(_, backlight)| backlight.state.effective_pin() == PinState::Pinned)
+                .filter(|(_, backlight)| {
+                    backlight.state.effective_pin(parent_state) == PinState::Pinned
+                })
                 .map(|(serial, backlight)| {
                     backlight
-                        .view(config, clock, DrawPlacement::PanelItem, from_parent)
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::PanelItem,
+                            from_parent,
+                            parent_state,
+                        )
                         .map(instance_message(serial.clone()))
                 }))
             .align_y(Alignment::Center)
@@ -237,11 +260,12 @@ impl PanelNode for BacklightSliders {
         message: BacklightSlidersMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BacklightSlidersMessage> {
         match message {
             BacklightSlidersMessage::Synced(known_backlights)
             | BacklightSlidersMessage::Reread(known_backlights) => {
-                self.synced(known_backlights, config, clock)
+                self.synced(known_backlights, config, clock, parent_state)
             }
             BacklightSlidersMessage::Instance(serial, BacklightMessage::Control(control)) => {
                 self.controlled(serial, control)
@@ -251,7 +275,7 @@ impl PanelNode for BacklightSliders {
                     return NodeAction::None;
                 };
                 backlight
-                    .update(message, config, clock)
+                    .update(message, config, clock, parent_state)
                     .map(instance_message(serial))
             }
             BacklightSlidersMessage::ScrollAll(delta) => {
@@ -266,15 +290,17 @@ impl PanelNode for BacklightSliders {
             BacklightSlidersMessage::State(message) => {
                 self.system_bus.adopt(&message);
                 self.restored.update(&message);
-                if let NodeStateMessage::Inherit(setting) = &message {
-                    self.inherited = setting.clone();
-                }
                 NodeAction::Batch(
                     self.sliders
                         .iter_mut()
                         .map(|(serial, backlight)| {
                             backlight
-                                .update(BacklightMessage::State(message.clone()), config, clock)
+                                .update(
+                                    BacklightMessage::State(message.clone()),
+                                    config,
+                                    clock,
+                                    parent_state,
+                                )
                                 .map(instance_message(serial.clone()))
                         })
                         .collect(),
@@ -283,10 +309,14 @@ impl PanelNode for BacklightSliders {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<BacklightSlidersMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<BacklightSlidersMessage> {
         Subscription::batch(self.sliders.iter().map(|(serial, backlight)| {
             backlight
-                .subscription(config)
+                .subscription(config, parent_state)
                 .with(serial.clone())
                 .map(|(serial, message)| BacklightSlidersMessage::Instance(serial, message))
         }))

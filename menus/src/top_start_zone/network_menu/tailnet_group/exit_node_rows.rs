@@ -68,13 +68,13 @@ impl ExitNodeRows {
         }
     }
 
-    pub fn liveness(&self) -> impl Iterator<Item = Liveness> {
+    pub fn liveness(&self, group_state: &GroupState) -> impl Iterator<Item = Liveness> {
         self.choices
             .values()
-            .map(|choice| choice.state.liveness())
+            .map(|choice| choice.state.liveness(group_state))
             .chain([
-                self.lan_access.state.liveness(),
-                self.problem.state.liveness(),
+                self.lan_access.state.liveness(group_state),
+                self.problem.state.liveness(group_state),
             ])
     }
 
@@ -92,7 +92,7 @@ impl ExitNodeRows {
                 } else {
                     let mut state =
                         IndicatorState::from(group_state.row_key(ExitNodeChoice::row_name(option)));
-                    self.restored.prepare(&mut state, &group_state.setting());
+                    self.restored.prepare(&mut state);
                     ExitNodeChoice {
                         state,
                         option: option.clone(),
@@ -110,20 +110,24 @@ impl ExitNodeRows {
         row: &NodeName,
         readings: &TailnetReadings,
         clock: Clock,
+        group_state: &GroupState,
     ) -> Option<HoverCard> {
         let input = readings;
         match row {
             name if *name == self.lan_access.name() => {
-                Some(self.lan_access.hover_card(config, clock, input))
+                Some(
+                    self.lan_access
+                        .hover_card(config, clock, input, group_state),
+                )
             }
             name if *name == self.problem.name() => {
-                Some(self.problem.hover_card(config, clock, input))
+                Some(self.problem.hover_card(config, clock, input, group_state))
             }
             name => self
                 .choices
                 .values()
                 .find(|choice| choice.name() == *name)
-                .map(|choice| choice.hover_card(config, clock, input)),
+                .map(|choice| choice.hover_card(config, clock, input, group_state)),
         }
     }
 
@@ -150,9 +154,10 @@ impl ExitNodeRows {
         input: &'node TailnetReadings,
         placement: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, ExitNodeRowsMessage>) -> Placed,
+        group_state: &'node GroupState,
     ) -> Vec<Placed> {
         let shown = |state: &IndicatorState| match placement {
-            DrawPlacement::PanelItem => state.effective_pin() == PinState::Pinned,
+            DrawPlacement::PanelItem => state.effective_pin(group_state) == PinState::Pinned,
             DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
                 true
             }
@@ -163,7 +168,7 @@ impl ExitNodeRows {
             placed(
                 &self.lan_access.state,
                 self.lan_access
-                    .view(config, clock, placement, input)
+                    .view(config, clock, placement, input, group_state)
                     .map(ExitNodeRowsMessage::LanAccess),
             )
         });
@@ -173,7 +178,7 @@ impl ExitNodeRows {
             placed(
                 &self.problem.state,
                 self.problem
-                    .view(config, clock, placement, input)
+                    .view(config, clock, placement, input, group_state)
                     .map(ExitNodeRowsMessage::Problem),
             )
         });
@@ -184,7 +189,7 @@ impl ExitNodeRows {
                 placed(
                     &choice.state,
                     choice
-                        .view(config, clock, placement, input)
+                        .view(config, clock, placement, input, group_state)
                         .map(move |message| {
                             ExitNodeRowsMessage::Choice(option_name.clone(), message)
                         }),
@@ -199,6 +204,7 @@ impl ExitNodeRows {
 impl PanelNode for ExitNodeRows {
     type Message = ExitNodeRowsMessage;
     type FromParent<'parent> = &'parent TailnetReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -206,6 +212,7 @@ impl PanelNode for ExitNodeRows {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ExitNodeRowsMessage> {
         let rows = self.placed_rows(
             config,
@@ -213,6 +220,7 @@ impl PanelNode for ExitNodeRows {
             from_parent,
             placement,
             |_row_state, element| element,
+            parent_state,
         );
         match placement {
             DrawPlacement::PanelItem => Row::with_children(rows).into(),
@@ -227,21 +235,25 @@ impl PanelNode for ExitNodeRows {
         message: ExitNodeRowsMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ExitNodeRowsMessage> {
         match message {
             ExitNodeRowsMessage::Choice(option_name, message) => {
                 let Some(choice) = self.choices.get_mut(&option_name) else {
                     return NodeAction::None;
                 };
-                choice_action(&option_name, choice.update(message, config, clock))
+                choice_action(
+                    &option_name,
+                    choice.update(message, config, clock, parent_state),
+                )
             }
             ExitNodeRowsMessage::LanAccess(message) => self
                 .lan_access
-                .update(message, config, clock)
+                .update(message, config, clock, parent_state)
                 .map(ExitNodeRowsMessage::LanAccess),
             ExitNodeRowsMessage::Problem(message) => self
                 .problem
-                .update(message, config, clock)
+                .update(message, config, clock, parent_state)
                 .map(ExitNodeRowsMessage::Problem),
             ExitNodeRowsMessage::EveryRow(message) => {
                 self.restored.update(&message);
@@ -255,15 +267,21 @@ impl PanelNode for ExitNodeRows {
                                     TailnetRowMessage::State(message.clone()),
                                     config,
                                     clock,
+                                    parent_state,
                                 ),
                             )
                         })
                         .chain([
                             self.lan_access
-                                .update(TailnetRowMessage::State(message.clone()), config, clock)
+                                .update(
+                                    TailnetRowMessage::State(message.clone()),
+                                    config,
+                                    clock,
+                                    parent_state,
+                                )
                                 .map(ExitNodeRowsMessage::LanAccess),
                             self.problem
-                                .update(message.clone(), config, clock)
+                                .update(message.clone(), config, clock, parent_state)
                                 .map(ExitNodeRowsMessage::Problem),
                         ])
                         .collect(),

@@ -16,7 +16,7 @@ use sottomano_toml_config::Config;
 use super::pollen::{AllergenLevel, allergen_alert};
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, CardedNode, DrawPlacement, GroupSetting, IndicatorState, NodeAction,
+        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
         NodeStateMessage, PanelNode, PinState, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -26,7 +26,6 @@ pub struct AllergenLevels {
     pub group: IndicatorGroupIdentity,
     pub levels: Vec<AllergenLevel>,
     pub restored: RestoredStates,
-    pub inherited: GroupSetting,
 }
 
 #[derive(Debug, Clone)]
@@ -55,7 +54,6 @@ impl AllergenLevels {
             group,
             levels: Vec::new(),
             restored: RestoredStates::default(),
-            inherited: GroupSetting::default(),
         }
     }
 
@@ -64,6 +62,7 @@ impl AllergenLevels {
         concentrations: &[AllergenConcentration],
         config: &Config,
         clock: Clock,
+        group_state: &GroupState,
     ) -> NodeAction<AllergenLevelsMessage> {
         let added: Vec<AllergenLevel> = concentrations
             .iter()
@@ -81,7 +80,7 @@ impl AllergenLevels {
                         name: (&NodeName::fixed(concentration.allergen.name())).into(),
                     })
                 };
-                self.restored.prepare(&mut row_state, &self.inherited);
+                self.restored.prepare(&mut row_state);
                 AllergenLevel {
                     allergen: concentration.allergen,
                     state: row_state,
@@ -105,6 +104,7 @@ impl AllergenLevels {
                                 &allergen_level.name(),
                                 config,
                                 clock,
+                                group_state,
                             )
                             .map(instance_message(concentration.allergen)),
                     )
@@ -121,6 +121,7 @@ impl AllergenLevels {
         clock: Clock,
         pollen: &'node SubscribedSnapshot<Pollen>,
         layout: MenuRowLayout,
+        group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, AllergenLevelsMessage>> {
         self.levels
             .iter()
@@ -128,8 +129,15 @@ impl AllergenLevels {
             .map(|allergen_level| {
                 allergen_level.state.menu_item(
                     allergen_level
-                        .view(config, clock, DrawPlacement::MenuRow(layout), pollen)
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            pollen,
+                            group_state,
+                        )
                         .map(instance_message(allergen_level.allergen)),
+                    group_state,
                 )
             })
             .collect()
@@ -139,6 +147,7 @@ impl AllergenLevels {
 impl PanelNode for AllergenLevels {
     type Message = AllergenLevelsMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<Pollen>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -146,6 +155,7 @@ impl PanelNode for AllergenLevels {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AllergenLevelsMessage> {
         let listed = self
             .levels
@@ -156,7 +166,7 @@ impl PanelNode for AllergenLevels {
                 let row_input = from_parent;
                 Column::with_children(listed.map(|allergen_level| {
                     allergen_level
-                        .view(config, clock, placement, row_input)
+                        .view(config, clock, placement, row_input, parent_state)
                         .map(instance_message(allergen_level.allergen))
                 }))
                 .into()
@@ -165,11 +175,11 @@ impl PanelNode for AllergenLevels {
                 let row_input = from_parent;
                 row(listed
                     .filter(|allergen_level| {
-                        allergen_level.state.effective_pin() == PinState::Pinned
+                        allergen_level.state.effective_pin(parent_state) == PinState::Pinned
                     })
                     .map(|allergen_level| {
                         allergen_level
-                            .view(config, clock, placement, row_input)
+                            .view(config, clock, placement, row_input, parent_state)
                             .map(instance_message(allergen_level.allergen))
                     }))
                 .align_y(Alignment::Center)
@@ -184,10 +194,11 @@ impl PanelNode for AllergenLevels {
         message: AllergenLevelsMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AllergenLevelsMessage> {
         match message {
             AllergenLevelsMessage::Airborne(concentrations) => {
-                self.airborne(&concentrations, config, clock)
+                self.airborne(&concentrations, config, clock, parent_state)
             }
             AllergenLevelsMessage::Instance(allergen, message) => {
                 let Some(allergen_level) = self
@@ -198,20 +209,17 @@ impl PanelNode for AllergenLevels {
                     return NodeAction::None;
                 };
                 allergen_level
-                    .update(message, config, clock)
+                    .update(message, config, clock, parent_state)
                     .map(instance_message(allergen))
             }
             AllergenLevelsMessage::State(message) => {
                 self.restored.update(&message);
-                if let NodeStateMessage::Inherit(setting) = &message {
-                    self.inherited = setting.clone();
-                }
                 NodeAction::Batch(
                     self.levels
                         .iter_mut()
                         .map(|allergen_level| {
                             allergen_level
-                                .update(message.clone(), config, clock)
+                                .update(message.clone(), config, clock, parent_state)
                                 .map(instance_message(allergen_level.allergen))
                         })
                         .collect(),

@@ -243,7 +243,7 @@ impl NodeStates {
                 .map(GroupMenuMessage::BehaviourState),
             GroupMenuMessage::Appearance(appearance) => self
                 .layer
-                .update(appearance, config, clock)
+                .update(appearance, config, clock, &self.settings_state)
                 .map(GroupMenuMessage::Appearance),
             GroupMenuMessage::PresentationLoaded(presentation) => {
                 self.adopt_presentation(presentation);

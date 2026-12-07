@@ -197,8 +197,15 @@ impl IncusInstancesGroup {
             .map(|(name, instance)| {
                 instance.state.menu_item(
                     instance
-                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            (),
+                            &self.state,
+                        )
                         .map(move |message| IncusInstancesMessage::Instance(name.clone(), message)),
+                    &self.state,
                 )
             })
             .collect()
@@ -216,7 +223,12 @@ impl IncusInstancesGroup {
                 .map(|(name, instance)| {
                     let name = name.clone();
                     instance
-                        .update(IncusInstanceMessage::State(message.clone()), config, clock)
+                        .update(
+                            IncusInstanceMessage::State(message.clone()),
+                            config,
+                            clock,
+                            &self.state,
+                        )
                         .map(move |message| IncusInstancesMessage::Instance(name.clone(), message))
                 })
                 .collect(),
@@ -227,6 +239,7 @@ impl IncusInstancesGroup {
 impl PanelNode for IncusInstancesGroup {
     type Message = IncusInstancesMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -234,6 +247,7 @@ impl PanelNode for IncusInstancesGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, IncusInstancesMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -258,13 +272,14 @@ impl PanelNode for IncusInstancesGroup {
                     pinned_group.into_iter().chain(
                         self.instances
                             .iter()
-                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .filter(|(_name, row)| {
+                                row.state.effective_pin(&self.state) == PinState::Pinned
+                            })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
-                                    move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(move |message| {
                                         IncusInstancesMessage::Instance(name.clone(), message)
-                                    },
-                                )
+                                    })
                             }),
                     ),
                 )
@@ -280,6 +295,7 @@ impl PanelNode for IncusInstancesGroup {
         message: IncusInstancesMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<IncusInstancesMessage> {
         match message {
             IncusInstancesMessage::Probe(instance_daemon, delivery) => {
@@ -308,7 +324,7 @@ impl PanelNode for IncusInstancesGroup {
                     return NodeAction::None;
                 };
                 instance
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| IncusInstancesMessage::Instance(name.clone(), message))
             }
             IncusInstancesMessage::State(
@@ -323,20 +339,23 @@ impl PanelNode for IncusInstancesGroup {
             }
             IncusInstancesMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
                     changed,
-                    self.forward_to_instances(&inherit, config, clock),
+                    self.forward_to_instances(&NodeStateMessage::GroupChanged, config, clock),
                 ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<IncusInstancesMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<IncusInstancesMessage> {
         let rows_liveness = || {
             self.instances
                 .values()
-                .map(|instance| instance.state.liveness())
+                .map(|instance| instance.state.liveness(&self.state))
         };
         let listed = self.state.liveness() != Liveness::Closed
             || rows_liveness().any(|liveness| liveness != Liveness::Closed);
@@ -375,7 +394,7 @@ impl IncusInstancesGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.instances.get(&row.to_string()) {
-            Some(instance) => Some(instance.hover_card(config, clock, ())),
+            Some(instance) => Some(instance.hover_card(config, clock, (), &self.state)),
             None => None,
         }
     }

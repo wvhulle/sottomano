@@ -75,6 +75,7 @@ impl SessionMenu {
 impl PanelNode for SessionMenu {
     type Message = SessionMenuMessage;
     type FromParent<'parent> = SessionMenuFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -82,6 +83,7 @@ impl PanelNode for SessionMenu {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SessionMenuMessage> {
         let place = match placement {
             DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
@@ -89,10 +91,10 @@ impl PanelNode for SessionMenu {
         };
         let groups = [
             self.idle_pause_groups
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(SessionMenuMessage::IdlePause),
             self.login_session_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(SessionMenuMessage::LoginSession),
             self.tray_group
                 .view(
@@ -103,6 +105,7 @@ impl PanelNode for SessionMenu {
                         icon_catalog: from_parent.icon_catalog,
                         window_placement: from_parent.window_placement,
                     },
+                    (),
                 )
                 .map(SessionMenuMessage::Tray),
         ];
@@ -121,44 +124,54 @@ impl PanelNode for SessionMenu {
         message: SessionMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SessionMenuMessage> {
         match message {
             SessionMenuMessage::IdlePause(message) => self
                 .idle_pause_groups
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SessionMenuMessage::IdlePause),
             SessionMenuMessage::LoginSession(message) => self
                 .login_session_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SessionMenuMessage::LoginSession),
             SessionMenuMessage::Tray(message) => self
                 .tray_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SessionMenuMessage::Tray),
             SessionMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.idle_pause_groups
-                    .update(IdlePauseMessage::State(shared.clone()), config, clock)
+                    .update(IdlePauseMessage::State(shared.clone()), config, clock, ())
                     .map(SessionMenuMessage::IdlePause),
                 self.login_session_group
-                    .update(LoginSessionMessage::State(shared.clone()), config, clock)
+                    .update(
+                        LoginSessionMessage::State(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(SessionMenuMessage::LoginSession),
                 self.tray_group
-                    .update(TrayMessage::State(shared), config, clock)
+                    .update(TrayMessage::State(shared), config, clock, ())
                     .map(SessionMenuMessage::Tray),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<SessionMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SessionMenuMessage> {
         Subscription::batch([
             self.idle_pause_groups
-                .subscription(config)
+                .subscription(config, ())
                 .map(SessionMenuMessage::IdlePause),
             self.login_session_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SessionMenuMessage::LoginSession),
             self.tray_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SessionMenuMessage::Tray),
         ])
     }
@@ -181,6 +194,7 @@ impl SessionMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.idle_pause_groups.rows_view(config, clock, layout),
             }
@@ -193,6 +207,7 @@ impl SessionMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.login_session_group.rows_view(config, clock, layout),
@@ -210,6 +225,7 @@ impl SessionMenu {
                         icon_catalog,
                         window_placement,
                     },
+                    (),
                 ),
                 rows: self.tray_group.rows_view(
                     config,

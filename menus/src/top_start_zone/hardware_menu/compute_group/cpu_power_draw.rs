@@ -28,8 +28,8 @@ use uom::{
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -88,6 +88,7 @@ impl CpuPowerDraw {
 impl PanelNode for CpuPowerDraw {
     type Message = CpuPowerDrawMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -95,6 +96,7 @@ impl PanelNode for CpuPowerDraw {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CpuPowerDrawMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, CpuPowerDrawMessage> {
             IconGlyph::from(Phosphor::Lightning(Weight::Regular))
@@ -106,12 +108,12 @@ impl PanelNode for CpuPowerDraw {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -121,18 +123,23 @@ impl PanelNode for CpuPowerDraw {
         message: CpuPowerDrawMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CpuPowerDrawMessage> {
         match message {
             CpuPowerDrawMessage::Power(delivery) => {
                 self.power.receive(delivery, clock);
                 NodeAction::None
             }
-            CpuPowerDrawMessage::State(message) => self.state.update(message),
+            CpuPowerDrawMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<CpuPowerDrawMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CpuPowerDrawMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<CpuPower>(()).map(CpuPowerDrawMessage::Power)
@@ -151,6 +158,7 @@ impl CardedNode for CpuPowerDraw {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.power.sections_described_by(|power| {

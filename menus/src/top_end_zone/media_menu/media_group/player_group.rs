@@ -249,8 +249,15 @@ impl PlayerGroup {
         let place = DrawPlacement::MenuRow(layout);
         let track = self.track.state.menu_item(
             self.track
-                .view(config, clock, place, self.track_input(desktop_entries))
+                .view(
+                    config,
+                    clock,
+                    place,
+                    self.track_input(desktop_entries),
+                    &self.state,
+                )
                 .map(PlayerMessage::Track),
+            &self.state,
         );
         let Some(media) = self.readings.media.get() else {
             return vec![track];
@@ -259,15 +266,17 @@ impl PlayerGroup {
         let lyrics = listed(self.presence_of_lyrics_line()).then(|| {
             self.lyrics_line.state.menu_item(
                 self.lyrics_line
-                    .view(config, clock, place, self.row_input())
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(PlayerMessage::LyricsLine),
+                &self.state,
             )
         });
         let seek = listed(self.presence_of_seek_position(media, clock.instant)).then(|| {
             self.seek_position.state.menu_item(
                 self.seek_position
-                    .view(config, clock, place, self.row_input())
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(PlayerMessage::SeekPosition),
+                &self.state,
             )
         });
         let transports = self
@@ -278,22 +287,25 @@ impl PlayerGroup {
                 let kind = control.kind;
                 control.state.menu_item(
                     control
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(move |message| PlayerMessage::Transport(kind, message)),
+                    &self.state,
                 )
             });
         let stop = listed(StopButton::presence(media)).then(|| {
             self.stop.state.menu_item(
                 self.stop
-                    .view(config, clock, place, self.row_input())
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(PlayerMessage::Stop),
+                &self.state,
             )
         });
         let quit = listed(QuitButton::presence(media)).then(|| {
             self.quit.state.menu_item(
                 self.quit
-                    .view(config, clock, place, self.row_input())
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(PlayerMessage::Quit),
+                &self.state,
             )
         });
         [track]
@@ -324,17 +336,28 @@ impl PlayerGroup {
                 config,
                 clock,
                 self.track_input(desktop_entries),
+                &self.state,
             )),
             name if *name == self.lyrics_line.name() => {
-                Some(self.lyrics_line.hover_card(config, clock, lent))
+                Some(
+                    self.lyrics_line
+                        .hover_card(config, clock, lent, &self.state),
+                )
             }
             name if *name == self.seek_position.name() => {
-                Some(self.seek_position.hover_card(config, clock, lent))
+                Some(
+                    self.seek_position
+                        .hover_card(config, clock, lent, &self.state),
+                )
             }
-            name if *name == self.stop.name() => Some(self.stop.hover_card(config, clock, lent)),
-            name if *name == self.quit.name() => Some(self.quit.hover_card(config, clock, lent)),
+            name if *name == self.stop.name() => {
+                Some(self.stop.hover_card(config, clock, lent, &self.state))
+            }
+            name if *name == self.quit.name() => {
+                Some(self.quit.hover_card(config, clock, lent, &self.state))
+            }
             _ => match transport {
-                Some(control) => Some(control.hover_card(config, clock, lent)),
+                Some(control) => Some(control.hover_card(config, clock, lent, &self.state)),
                 None => Some(
                     self.gestures(config, self.header_input(clock, desktop_entries))
                         .hover_card(match readings.media.get() {

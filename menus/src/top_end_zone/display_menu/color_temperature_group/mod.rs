@@ -145,13 +145,28 @@ impl ColorTemperatureGroup {
     ) -> NodeAction<ColorTemperatureMessage> {
         NodeAction::Batch(vec![
             self.warmth
-                .update(GammaSliderMessage::State(message.clone()), config, clock)
+                .update(
+                    GammaSliderMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ColorTemperatureMessage::Warmth),
             self.dimming
-                .update(GammaSliderMessage::State(message.clone()), config, clock)
+                .update(
+                    GammaSliderMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ColorTemperatureMessage::Dimming),
             self.sun_follow
-                .update(SunFollowMessage::State(message.clone()), config, clock)
+                .update(
+                    SunFollowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ColorTemperatureMessage::SunFollow),
         ])
     }
@@ -167,6 +182,7 @@ impl ColorTemperatureGroup {
 impl PanelNode for ColorTemperatureGroup {
     type Message = ColorTemperatureMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -174,6 +190,7 @@ impl PanelNode for ColorTemperatureGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ColorTemperatureMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ColorTemperatureMessage> {
             IconGlyph::from(Phosphor::ThermometerHot(Weight::Regular))
@@ -206,25 +223,37 @@ impl PanelNode for ColorTemperatureGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.warmth.state.effective_pin() == PinState::Pinned
+                        (self.warmth.state.effective_pin(&self.state) == PinState::Pinned
                             && self.warmth.presence(&self.gamma) == Presence::Listed)
                             .then(|| {
                                 self.warmth
-                                    .view(config, clock, DrawPlacement::PanelItem, &self.gamma)
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        &self.gamma,
+                                        &self.state,
+                                    )
                                     .map(ColorTemperatureMessage::Warmth)
                             }),
-                        (self.dimming.state.effective_pin() == PinState::Pinned
+                        (self.dimming.state.effective_pin(&self.state) == PinState::Pinned
                             && self.dimming.presence(&self.gamma) == Presence::Listed)
                             .then(|| {
                                 self.dimming
-                                    .view(config, clock, DrawPlacement::PanelItem, &self.gamma)
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        &self.gamma,
+                                        &self.state,
+                                    )
                                     .map(ColorTemperatureMessage::Dimming)
                             }),
-                        (self.sun_follow.state.effective_pin() == PinState::Pinned
+                        (self.sun_follow.state.effective_pin(&self.state) == PinState::Pinned
                             && self.sun_follow.presence() == Presence::Listed)
                             .then(|| {
                                 self.sun_follow
-                                    .view(config, clock, DrawPlacement::PanelItem, ())
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(ColorTemperatureMessage::SunFollow)
                             }),
                     ]
@@ -262,6 +291,7 @@ impl PanelNode for ColorTemperatureGroup {
         message: ColorTemperatureMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ColorTemperatureMessage> {
         match message {
             ColorTemperatureMessage::Gamma(delivery) => {
@@ -284,15 +314,15 @@ impl PanelNode for ColorTemperatureGroup {
             }
             ColorTemperatureMessage::Warmth(message) => self
                 .warmth
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ColorTemperatureMessage::Warmth),
             ColorTemperatureMessage::Dimming(message) => self
                 .dimming
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ColorTemperatureMessage::Dimming),
             ColorTemperatureMessage::SunFollow(message) => self
                 .sun_follow
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ColorTemperatureMessage::SunFollow),
             ColorTemperatureMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -311,16 +341,25 @@ impl PanelNode for ColorTemperatureGroup {
                 let opening_before = self.state.opening();
                 let changed = self.state.update(message);
                 self.closed_controls(opening_before);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<ColorTemperatureMessage> {
-        let readers_live = [self.warmth.state.liveness(), self.dimming.state.liveness()]
-            .iter()
-            .any(|liveness| *liveness != Liveness::Closed);
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ColorTemperatureMessage> {
+        let readers_live = [
+            self.warmth.state.liveness(&self.state),
+            self.dimming.state.liveness(&self.state),
+        ]
+        .iter()
+        .any(|liveness| *liveness != Liveness::Closed);
         let gamma_feed = if readers_live {
             self.session_bus
                 .snapshot_subscription::<ColorTemperature>(|bus| bus)
@@ -331,7 +370,7 @@ impl PanelNode for ColorTemperatureGroup {
         Subscription::batch([
             gamma_feed,
             self.sun_follow
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ColorTemperatureMessage::SunFollow),
         ])
     }

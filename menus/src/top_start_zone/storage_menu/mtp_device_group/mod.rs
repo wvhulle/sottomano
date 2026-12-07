@@ -117,6 +117,7 @@ impl MtpDeviceGroup {
                     PortableDeviceMessage::State(NodeStateMessage::Restore(stored.clone())),
                     config,
                     clock,
+                    (),
                 ),
                 (RestoredStates::Restored(_) | RestoredStates::Unrestored, _) => NodeAction::None,
             };
@@ -170,7 +171,7 @@ impl MtpDeviceGroup {
                 let instance_key = card.device.instance_key.clone();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
                     rows: card.rows_view(config, clock, layout),
                 }
                 .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
@@ -200,6 +201,7 @@ impl MtpDeviceGroup {
 impl PanelNode for MtpDeviceGroup {
     type Message = MtpDeviceMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -207,13 +209,14 @@ impl PanelNode for MtpDeviceGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MtpDeviceMessage> {
         let layout = match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.device.instance_key.clone();
-                    card.view(config, clock, DrawPlacement::PanelItem, ())
+                    card.view(config, clock, DrawPlacement::PanelItem, (), ())
                         .map(move |message| {
                             MtpDeviceMessage::Instance(instance_key.clone(), message)
                         })
@@ -224,7 +227,7 @@ impl PanelNode for MtpDeviceGroup {
         };
         Column::with_children(self.cards.values().map(|card| {
             let instance_key = card.device.instance_key.clone();
-            card.view(config, clock, DrawPlacement::MenuHeader(layout), ())
+            card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                 .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
         }))
         .into()
@@ -235,6 +238,7 @@ impl PanelNode for MtpDeviceGroup {
         message: MtpDeviceMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MtpDeviceMessage> {
         match message {
             MtpDeviceMessage::Discovered(delivery) => {
@@ -256,7 +260,7 @@ impl PanelNode for MtpDeviceGroup {
             MtpDeviceMessage::Instance(instance_key, message) => {
                 match self.cards.get_mut(&instance_key) {
                     Some(card) => {
-                        instance_action(&instance_key, card.update(message, config, clock))
+                        instance_action(&instance_key, card.update(message, config, clock, ()))
                     }
                     None => NodeAction::None,
                 }
@@ -273,7 +277,7 @@ impl PanelNode for MtpDeviceGroup {
                             let instance_key = card.device.instance_key.clone();
                             instance_action(
                                 &instance_key,
-                                card.update(restore.clone(), config, clock),
+                                card.update(restore.clone(), config, clock, ()),
                             )
                         })
                         .collect(),
@@ -282,7 +286,11 @@ impl PanelNode for MtpDeviceGroup {
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<MtpDeviceMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<MtpDeviceMessage> {
         self.session_bus
             .snapshot_subscription::<PortableMediaDevices>(|bus| bus)
             .map(MtpDeviceMessage::Discovered)

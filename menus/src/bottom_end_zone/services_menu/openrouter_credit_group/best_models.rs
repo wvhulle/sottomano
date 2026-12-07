@@ -37,8 +37,8 @@ use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -174,6 +174,7 @@ impl BestModels {
 impl PanelNode for BestModels {
     type Message = BestModelsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -181,6 +182,7 @@ impl PanelNode for BestModels {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BestModelsMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, BestModelsMessage> {
             IconGlyph::from(Phosphor::Ranking(Weight::Regular))
@@ -192,12 +194,12 @@ impl PanelNode for BestModels {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -207,6 +209,7 @@ impl PanelNode for BestModels {
         message: BestModelsMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BestModelsMessage> {
         match message {
             BestModelsMessage::Rankings(delivery) => {
@@ -215,16 +218,20 @@ impl PanelNode for BestModels {
             }
             BestModelsMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<BestModelsMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<BestModelsMessage> {
         let StoredSecret::Present(management_key) = &self.management_key else {
             return Subscription::none();
         };
-        match self.state.liveness() {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
@@ -254,6 +261,7 @@ impl CardedNode for BestModels {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.rankings.sections_described_by(best_models_hover_card) };
         self.gestures(config, from_parent).hover_card(sections)

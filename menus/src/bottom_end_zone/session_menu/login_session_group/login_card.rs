@@ -20,25 +20,37 @@ impl LoginSessionGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let row_input = self.row_input();
         match row {
-            name if *name == self.kernel.name() => Some(self.kernel.hover_card(config, clock, ())),
+            name if *name == self.kernel.name() => {
+                Some(self.kernel.hover_card(config, clock, (), &self.state))
+            }
             name if *name == self.seat.name() => {
-                Some(self.seat.hover_card(config, clock, row_input))
+                Some(self.seat.hover_card(config, clock, row_input, &self.state))
             }
             name if *name == self.login.name() => {
-                Some(self.login.hover_card(config, clock, row_input))
+                Some(self.login.hover_card(config, clock, row_input, &self.state))
             }
             name if *name == self.account.name() => {
-                Some(self.account.hover_card(config, clock, row_input))
+                Some(
+                    self.account
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.service_manager.name() => {
-                Some(self.service_manager.hover_card(config, clock, row_input))
+                Some(
+                    self.service_manager
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.compositor.name() => {
-                Some(self.compositor.hover_card(config, clock, row_input))
+                Some(
+                    self.compositor
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
-            name if *name == self.desktop_services.name() => {
-                Some(self.desktop_services.hover_card(config, clock, row_input))
-            }
+            name if *name == self.desktop_services.name() => Some(
+                self.desktop_services
+                    .hover_card(config, clock, row_input, &self.state),
+            ),
             _ => Some(self.gestures(config, ()).hover_card(Vec::new())),
         }
     }

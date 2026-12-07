@@ -169,7 +169,7 @@ impl DiskDriveCard {
             clock,
             DrawPlacement::MenuRow(layout),
             |_row_state| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -190,7 +190,7 @@ impl DiskDriveCard {
                 placed(
                     &member.state,
                     member
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(move |message| {
                             DiskDriveMessage::BcachefsMember(member_key.clone(), message)
                         }),
@@ -200,7 +200,7 @@ impl DiskDriveCard {
             placed(
                 &self.disk_space.state,
                 self.disk_space
-                    .view(config, clock, place, self.row_input())
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(DiskDriveMessage::DiskSpace),
             )
         })]
@@ -213,7 +213,7 @@ impl DiskDriveCard {
                     placed(
                         &self.drive_health.state,
                         self.drive_health
-                            .view(config, clock, place, ())
+                            .view(config, clock, place, (), &self.state)
                             .map(DiskDriveMessage::DriveHealth),
                     )
                 }),
@@ -221,7 +221,7 @@ impl DiskDriveCard {
                     placed(
                         &self.disk_reads.state,
                         self.disk_reads
-                            .view(config, clock, place, self.row_input())
+                            .view(config, clock, place, self.row_input(), &self.state)
                             .map(DiskDriveMessage::DiskReads),
                     )
                 }),
@@ -229,7 +229,7 @@ impl DiskDriveCard {
                     placed(
                         &self.disk_writes.state,
                         self.disk_writes
-                            .view(config, clock, place, self.row_input())
+                            .view(config, clock, place, self.row_input(), &self.state)
                             .map(DiskDriveMessage::DiskWrites),
                     )
                 }),
@@ -245,22 +245,31 @@ impl DiskDriveCard {
         let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.disk_space.name() => {
-                Some(self.disk_space.hover_card(config, clock, self.row_input()))
+                Some(
+                    self.disk_space
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
             }
             name if *name == self.drive_health.name() => {
-                Some(self.drive_health.hover_card(config, clock, ()))
+                Some(self.drive_health.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.disk_reads.name() => {
-                Some(self.disk_reads.hover_card(config, clock, self.row_input()))
+                Some(
+                    self.disk_reads
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
             }
             name if *name == self.disk_writes.name() => {
-                Some(self.disk_writes.hover_card(config, clock, self.row_input()))
+                Some(
+                    self.disk_writes
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
             }
             name => self
                 .bcachefs_members
                 .values()
                 .find(|member| member.name() == *name)
-                .map(|member| member.hover_card(config, clock, self.row_input())),
+                .map(|member| member.hover_card(config, clock, self.row_input(), &self.state)),
         }
     }
 
@@ -279,7 +288,7 @@ impl DiskDriveCard {
                     let member_key = partition.clone();
                     Some(
                         member
-                            .update(message.clone(), config, clock)
+                            .update(message.clone(), config, clock, &self.state)
                             .map(move |message| {
                                 DiskDriveMessage::BcachefsMember(member_key.clone(), message)
                             }),
@@ -306,7 +315,7 @@ impl DiskDriveCard {
                             group_state.row_key(NodeName::Named(partition.clone().into())),
                         )
                     };
-                    stored.prepare(&mut fresh_state, &group_state.setting());
+                    stored.prepare(&mut fresh_state);
                     BcachefsMember {
                         partition: partition.clone(),
                         state: fresh_state,
@@ -323,7 +332,13 @@ impl DiskDriveCard {
                     Some(
                         member
                             .state
-                            .raised(member.member_alert(device), &member.name(), config, clock)
+                            .raised(
+                                member.member_alert(device),
+                                &member.name(),
+                                config,
+                                clock,
+                                &self.state,
+                            )
                             .map(move |message| {
                                 DiskDriveMessage::BcachefsMember(member_key.clone(), message)
                             }),
@@ -342,16 +357,21 @@ impl DiskDriveCard {
         let partitions: Vec<String> = self.bcachefs_members.keys().cloned().collect();
         NodeAction::Batch(vec![
             self.disk_space
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(DiskDriveMessage::DiskSpace),
             self.drive_health
-                .update(DriveHealthMessage::State(message.clone()), config, clock)
+                .update(
+                    DriveHealthMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(DiskDriveMessage::DriveHealth),
             self.disk_reads
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(DiskDriveMessage::DiskReads),
             self.disk_writes
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(DiskDriveMessage::DiskWrites),
             self.members_update(&partitions, message, config, clock),
         ])
@@ -361,6 +381,7 @@ impl DiskDriveCard {
 impl PanelNode for DiskDriveCard {
     type Message = DiskDriveMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -368,6 +389,7 @@ impl PanelNode for DiskDriveCard {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DiskDriveMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -385,6 +407,7 @@ impl PanelNode for DiskDriveCard {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -393,7 +416,7 @@ impl PanelNode for DiskDriveCard {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin() == PinState::Pinned,
+                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -414,6 +437,7 @@ impl PanelNode for DiskDriveCard {
         message: DiskDriveMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DiskDriveMessage> {
         match message {
             DiskDriveMessage::Space(delivery) => {
@@ -426,22 +450,22 @@ impl PanelNode for DiskDriveCard {
             }
             DiskDriveMessage::DiskSpace(message) => self
                 .disk_space
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DiskDriveMessage::DiskSpace),
             DiskDriveMessage::BcachefsMember(partition, message) => {
                 self.members_update(&[partition], &message, config, clock)
             }
             DiskDriveMessage::DriveHealth(message) => self
                 .drive_health
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DiskDriveMessage::DriveHealth),
             DiskDriveMessage::DiskReads(message) => self
                 .disk_reads
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DiskDriveMessage::DiskReads),
             DiskDriveMessage::DiskWrites(message) => self
                 .disk_writes
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DiskDriveMessage::DiskWrites),
             DiskDriveMessage::State(NodeStateMessage::Restore(stored)) => {
                 self.stored = RestoredStates::Restored(stored.clone());
@@ -454,8 +478,10 @@ impl PanelNode for DiskDriveCard {
             }
             DiskDriveMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

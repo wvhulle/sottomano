@@ -22,8 +22,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
         slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     },
@@ -95,6 +95,7 @@ impl ScheduleSlider {
 impl PanelNode for ScheduleSlider {
     type Message = ScheduleSliderMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -102,6 +103,7 @@ impl PanelNode for ScheduleSlider {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ScheduleSliderMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -114,7 +116,7 @@ impl PanelNode for ScheduleSlider {
                                 .menu_view(config)
                                 .map(ScheduleSliderMessage::Control),
                         )
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -128,7 +130,7 @@ impl PanelNode for ScheduleSlider {
                     )
                     .map(ScheduleSliderMessage::Control),
             )
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -161,13 +163,14 @@ impl PanelNode for ScheduleSlider {
         message: ScheduleSliderMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ScheduleSliderMessage> {
         match message {
             ScheduleSliderMessage::Control(control) => {
                 self.slider.update(control);
                 NodeAction::None
             }
-            ScheduleSliderMessage::State(message) => self.state.update(message),
+            ScheduleSliderMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -182,6 +185,7 @@ impl CardedNode for ScheduleSlider {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.slider.readout_hover_card())

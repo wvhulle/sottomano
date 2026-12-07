@@ -210,22 +210,25 @@ impl AudioGroup {
         let connection = (self.presence_of_audio_connection() == Presence::Listed).then(|| {
             self.audio_connection.state.menu_item(
                 self.audio_connection
-                    .view(config, clock, place, &self.audio)
+                    .view(config, clock, place, &self.audio, &self.state)
                     .map(AudioMessage::AudioConnection),
+                &self.state,
             )
         });
         let speaker = (self.speaker.presence(&self.audio) == Presence::Listed).then(|| {
             self.speaker.state.menu_item(
                 self.speaker
-                    .view(config, clock, place, &self.audio)
+                    .view(config, clock, place, &self.audio, &self.state)
                     .map(AudioMessage::Speaker),
+                &self.state,
             )
         });
         let microphone = (self.microphone.presence(&self.audio) == Presence::Listed).then(|| {
             self.microphone.state.menu_item(
                 self.microphone
-                    .view(config, clock, place, &self.audio)
+                    .view(config, clock, place, &self.audio, &self.state)
                     .map(AudioMessage::Microphone),
+                &self.state,
             )
         });
         connection
@@ -275,6 +278,7 @@ impl AudioGroup {
                     &self.speaker.name(),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(AudioMessage::Speaker),
             self.microphone
@@ -284,6 +288,7 @@ impl AudioGroup {
                     &self.microphone.name(),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(AudioMessage::Microphone),
         ])
@@ -297,13 +302,23 @@ impl AudioGroup {
     ) -> NodeAction<AudioMessage> {
         NodeAction::Batch(vec![
             self.audio_connection
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(AudioMessage::AudioConnection),
             self.speaker
-                .update(ChannelVolumeMessage::State(message.clone()), config, clock)
+                .update(
+                    ChannelVolumeMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(AudioMessage::Speaker),
             self.microphone
-                .update(ChannelVolumeMessage::State(message.clone()), config, clock)
+                .update(
+                    ChannelVolumeMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(AudioMessage::Microphone),
         ])
     }
@@ -326,14 +341,21 @@ impl AudioGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.audio_connection.name() => {
-                Some(self.audio_connection.hover_card(config, clock, &self.audio))
-            }
+            name if *name == self.audio_connection.name() => Some(
+                self.audio_connection
+                    .hover_card(config, clock, &self.audio, &self.state),
+            ),
             name if *name == self.speaker.name() => {
-                Some(self.speaker.hover_card(config, clock, &self.audio))
+                Some(
+                    self.speaker
+                        .hover_card(config, clock, &self.audio, &self.state),
+                )
             }
             name if *name == self.microphone.name() => {
-                Some(self.microphone.hover_card(config, clock, &self.audio))
+                Some(
+                    self.microphone
+                        .hover_card(config, clock, &self.audio, &self.state),
+                )
             }
             _ => Some(self.gestures(config, ()).hover_card(Vec::new())),
         }

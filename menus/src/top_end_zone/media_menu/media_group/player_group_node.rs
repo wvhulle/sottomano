@@ -102,26 +102,51 @@ impl PlayerGroup {
             .map(|control| {
                 let kind = control.kind;
                 control
-                    .update(TransportMessage::State(message.clone()), config, clock)
+                    .update(
+                        TransportMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(move |message| PlayerMessage::Transport(kind, message))
             })
             .collect();
         NodeAction::Batch(
             [
                 self.track
-                    .update(PlayingTrackMessage::State(message.clone()), config, clock)
+                    .update(
+                        PlayingTrackMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(PlayerMessage::Track),
                 self.lyrics_line
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(PlayerMessage::LyricsLine),
                 self.seek_position
-                    .update(SeekPositionMessage::State(message.clone()), config, clock)
+                    .update(
+                        SeekPositionMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(PlayerMessage::SeekPosition),
                 self.stop
-                    .update(StopMessage::State(message.clone()), config, clock)
+                    .update(
+                        StopMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(PlayerMessage::Stop),
                 self.quit
-                    .update(QuitMessage::State(message.clone()), config, clock)
+                    .update(
+                        QuitMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(PlayerMessage::Quit),
             ]
             .into_iter()
@@ -134,6 +159,7 @@ impl PlayerGroup {
 impl PanelNode for PlayerGroup {
     type Message = PlayerMessage;
     type FromParent<'parent> = PlayerHeaderFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -141,6 +167,7 @@ impl PanelNode for PlayerGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PlayerMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
@@ -161,13 +188,14 @@ impl PanelNode for PlayerGroup {
                         .pressed_by(self.gestures(config, from_parent))
                         .group_view(&self.state, config)
                 });
-                let track = pinned(self.track.state.effective_pin()).then(|| {
+                let track = pinned(self.track.state.effective_pin(&self.state)).then(|| {
                     self.track
                         .view(
                             config,
                             clock,
                             placement,
                             self.track_input(from_parent.desktop_entries),
+                            &self.state,
                         )
                         .map(PlayerMessage::Track)
                 });
@@ -178,49 +206,56 @@ impl PanelNode for PlayerGroup {
                             pinned(pin) && presence == Presence::Listed
                         };
                         let lyrics = listed(
-                            self.lyrics_line.state.effective_pin(),
+                            self.lyrics_line.state.effective_pin(&self.state),
                             self.presence_of_lyrics_line(),
                         )
                         .then(|| {
                             self.lyrics_line
-                                .view(config, clock, placement, lent)
+                                .view(config, clock, placement, lent, &self.state)
                                 .map(PlayerMessage::LyricsLine)
                         });
                         let seek = listed(
-                            self.seek_position.state.effective_pin(),
+                            self.seek_position.state.effective_pin(&self.state),
                             self.presence_of_seek_position(media, clock.instant),
                         )
                         .then(|| {
                             self.seek_position
-                                .view(config, clock, placement, lent)
+                                .view(config, clock, placement, lent, &self.state)
                                 .map(PlayerMessage::SeekPosition)
                         });
                         let transports = self
                             .transport_controls
                             .iter()
                             .filter(|control| {
-                                listed(control.state.effective_pin(), control.presence(media))
+                                listed(
+                                    control.state.effective_pin(&self.state),
+                                    control.presence(media),
+                                )
                             })
                             .map(|control| {
                                 let kind = control.kind;
                                 control
-                                    .view(config, clock, placement, lent)
+                                    .view(config, clock, placement, lent, &self.state)
                                     .map(move |message| PlayerMessage::Transport(kind, message))
                             });
-                        let stop =
-                            listed(self.stop.state.effective_pin(), StopButton::presence(media))
-                                .then(|| {
-                                    self.stop
-                                        .view(config, clock, placement, lent)
-                                        .map(PlayerMessage::Stop)
-                                });
-                        let quit =
-                            listed(self.quit.state.effective_pin(), QuitButton::presence(media))
-                                .then(|| {
-                                    self.quit
-                                        .view(config, clock, placement, lent)
-                                        .map(PlayerMessage::Quit)
-                                });
+                        let stop = listed(
+                            self.stop.state.effective_pin(&self.state),
+                            StopButton::presence(media),
+                        )
+                        .then(|| {
+                            self.stop
+                                .view(config, clock, placement, lent, &self.state)
+                                .map(PlayerMessage::Stop)
+                        });
+                        let quit = listed(
+                            self.quit.state.effective_pin(&self.state),
+                            QuitButton::presence(media),
+                        )
+                        .then(|| {
+                            self.quit
+                                .view(config, clock, placement, lent, &self.state)
+                                .map(PlayerMessage::Quit)
+                        });
                         lyrics
                             .into_iter()
                             .chain(seek)
@@ -270,6 +305,7 @@ impl PanelNode for PlayerGroup {
         message: PlayerMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PlayerMessage> {
         match message {
             PlayerMessage::Sampled(delivery) => {
@@ -306,11 +342,11 @@ impl PanelNode for PlayerGroup {
             PlayerMessage::Track(PlayingTrackMessage::Raise) => self.raised_window(),
             PlayerMessage::Track(message) => self
                 .track
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PlayerMessage::Track),
             PlayerMessage::LyricsLine(message) => self
                 .lyrics_line
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PlayerMessage::LyricsLine),
             PlayerMessage::SeekPosition(SeekPositionMessage::Seek(seek)) => {
                 let Some(media) = self.readings.media.get() else {
@@ -320,7 +356,7 @@ impl PanelNode for PlayerGroup {
             }
             PlayerMessage::SeekPosition(message) => self
                 .seek_position
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PlayerMessage::SeekPosition),
             PlayerMessage::Transport(_, TransportMessage::Pressed(command)) => {
                 send(&self.bus, command).into()
@@ -334,13 +370,13 @@ impl PanelNode for PlayerGroup {
                     return NodeAction::None;
                 };
                 control
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| PlayerMessage::Transport(kind, message))
             }
             PlayerMessage::Stop(StopMessage::Pressed) => send(&self.bus, Command::Stop).into(),
             PlayerMessage::Stop(message) => self
                 .stop
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PlayerMessage::Stop),
             PlayerMessage::Quit(QuitMessage::Quit) => match self.quit.quit_button.press() {
                 ConfirmPress::Armed => NodeAction::None,
@@ -348,7 +384,7 @@ impl PanelNode for PlayerGroup {
             },
             PlayerMessage::Quit(message) => self
                 .quit
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PlayerMessage::Quit),
             PlayerMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -365,17 +401,23 @@ impl PanelNode for PlayerGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<PlayerMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<PlayerMessage> {
         let Some(media) = self.readings.media.get() else {
             return Subscription::none();
         };
-        let lyrics_live = self.lyrics_line.state.liveness() != Liveness::Closed;
+        let lyrics_live = self.lyrics_line.state.liveness(&self.state) != Liveness::Closed;
         let lookup_enabled =
             config.panel_menus.media.media.lyrics.lrclib_lookup == LrclibLookup::Enabled;
         match &self.readings.lyrics {

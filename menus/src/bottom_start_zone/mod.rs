@@ -33,6 +33,7 @@ pub struct BottomStartFromParent<'parent> {
 impl PanelNode for BottomStartZone {
     type Message = BottomStartMessage;
     type FromParent<'parent> = BottomStartFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -40,6 +41,7 @@ impl PanelNode for BottomStartZone {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BottomStartMessage> {
         let handles = from_parent.handles;
         handles.strip(
@@ -50,7 +52,7 @@ impl PanelNode for BottomStartZone {
                 MenuHandleBadge::Unbadged,
                 BottomStartMessage::Handle,
                 self.settings
-                    .view(config, clock, placement, from_parent.settings)
+                    .view(config, clock, placement, from_parent.settings, ())
                     .map(BottomStartMessage::Settings),
             )],
         )
@@ -61,25 +63,35 @@ impl PanelNode for BottomStartZone {
         message: BottomStartMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BottomStartMessage> {
         match message {
             BottomStartMessage::Settings(message) => self
                 .settings
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(BottomStartMessage::Settings),
             BottomStartMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             BottomStartMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.settings
-                    .update(SettingsMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        SettingsMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(BottomStartMessage::Settings),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<BottomStartMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<BottomStartMessage> {
         Subscription::batch([self
             .settings
-            .subscription(config)
+            .subscription(config, ())
             .map(BottomStartMessage::Settings)])
     }
 }

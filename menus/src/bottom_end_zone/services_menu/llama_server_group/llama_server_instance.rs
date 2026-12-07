@@ -27,7 +27,7 @@ use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            BusLink, CardedNode, DrawPlacement, GroupSetting, IndicatorState, Liveness, NodeAction,
+            BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
             NodeStateMessage, PanelNode, Presence, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -68,7 +68,6 @@ impl LlamaServerInstance {
         discovered: LlamaServerUnit,
         identity: &IndicatorGroupIdentity,
         restored: &RestoredStates,
-        inherited: GroupSetting,
         scope_bus: BusLink<ScopeBus>,
     ) -> Self {
         let unit_stem = discovered.unit.unit_name.trim_end_matches(".service");
@@ -81,7 +80,7 @@ impl LlamaServerInstance {
                 group: identity.clone(),
                 name: Cow::Owned(title.to_owned()),
             });
-            restored.prepare(&mut state, &inherited);
+            restored.prepare(&mut state);
             state
         };
         let titled = |suffix: &str| format!("{server_label} {suffix}");
@@ -134,13 +133,13 @@ impl LlamaServerInstance {
         }
     }
 
-    pub fn row_liveness(&self) -> [Liveness; 5] {
+    pub fn row_liveness(&self, group_state: &GroupState) -> [Liveness; 5] {
         [
-            self.served_model.state.liveness(),
-            self.generation_rate.state.liveness(),
-            self.slot_occupancy.state.liveness(),
-            self.context_fill.state.liveness(),
-            self.server_switch.state.liveness(),
+            self.served_model.state.liveness(group_state),
+            self.generation_rate.state.liveness(group_state),
+            self.slot_occupancy.state.liveness(group_state),
+            self.context_fill.state.liveness(group_state),
+            self.server_switch.state.liveness(group_state),
         ]
     }
 
@@ -160,13 +159,15 @@ impl LlamaServerInstance {
         clock: Clock,
         model_cards: &'node LoadedModelCards,
         layout: MenuRowLayout,
+        group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, LlamaInstanceMessage>> {
         self.placed_rows(
             config,
             clock,
             DrawPlacement::MenuRow(layout),
             model_cards,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, group_state),
+            group_state,
         )
     }
 
@@ -177,61 +178,66 @@ impl LlamaServerInstance {
         place: DrawPlacement,
         model_cards: &'node LoadedModelCards,
         placed: impl Fn(&IndicatorState, Element<'node, LlamaInstanceMessage>) -> Placed,
+        group_state: &'node GroupState,
     ) -> Vec<Placed> {
         let shown = |pin| row_shown(place, Presence::Listed, pin);
         let server_rows = self.running_server().into_iter().flat_map(|server| {
             let input = server;
             let server_busy = server.busy_slots().next().is_some();
             let measured_rate = matches!(server.generation_rate, DecodeRate::Measured(_));
-            let generation_rate =
-                (server_busy && measured_rate && shown(self.generation_rate.state.effective_pin()))
-                    .then(|| {
-                        placed(
-                            &self.generation_rate.state,
-                            self.generation_rate
-                                .view(config, clock, place, input)
-                                .map(LlamaInstanceMessage::GenerationRate),
-                        )
-                    });
+            let generation_rate = (server_busy
+                && measured_rate
+                && shown(self.generation_rate.state.effective_pin(group_state)))
+            .then(|| {
+                placed(
+                    &self.generation_rate.state,
+                    self.generation_rate
+                        .view(config, clock, place, input, group_state)
+                        .map(LlamaInstanceMessage::GenerationRate),
+                )
+            });
             let slot_occupancy = (!server.slots.is_empty()
-                && shown(self.slot_occupancy.state.effective_pin()))
+                && shown(self.slot_occupancy.state.effective_pin(group_state)))
             .then(|| {
                 placed(
                     &self.slot_occupancy.state,
                     self.slot_occupancy
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, group_state)
                         .map(LlamaInstanceMessage::SlotOccupancy),
                 )
             });
             let context_fill = (server_busy
                 && fullest_busy_slot(&server.slots).is_some()
-                && shown(self.context_fill.state.effective_pin()))
+                && shown(self.context_fill.state.effective_pin(group_state)))
             .then(|| {
                 placed(
                     &self.context_fill.state,
                     self.context_fill
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, group_state)
                         .map(LlamaInstanceMessage::ContextFill),
                 )
             });
-            [shown(self.served_model.state.effective_pin()).then(|| {
-                placed(
-                    &self.served_model.state,
-                    self.served_model
-                        .view(
-                            config,
-                            clock,
-                            place,
-                            ServedModelFromParent {
-                                server,
-                                server_snapshot: &self.server,
-                                endpoint: &self.discovered.endpoint,
-                                model_cards,
-                            },
-                        )
-                        .map(LlamaInstanceMessage::ServedModel),
-                )
-            })]
+            [
+                shown(self.served_model.state.effective_pin(group_state)).then(|| {
+                    placed(
+                        &self.served_model.state,
+                        self.served_model
+                            .view(
+                                config,
+                                clock,
+                                place,
+                                ServedModelFromParent {
+                                    server,
+                                    server_snapshot: &self.server,
+                                    endpoint: &self.discovered.endpoint,
+                                    model_cards,
+                                },
+                                group_state,
+                            )
+                            .map(LlamaInstanceMessage::ServedModel),
+                    )
+                }),
+            ]
             .into_iter()
             .chain([generation_rate, slot_occupancy, context_fill])
             .flatten()
@@ -239,7 +245,7 @@ impl LlamaServerInstance {
         let switch_row = row_shown(
             place,
             self.server_switch.presence(),
-            self.server_switch.state.effective_pin(),
+            self.server_switch.state.effective_pin(group_state),
         )
         .then(|| {
             placed(
@@ -252,6 +258,7 @@ impl LlamaServerInstance {
                         ServerSwitchFromParent {
                             readiness: self.readiness(),
                         },
+                        group_state,
                     )
                     .map(LlamaInstanceMessage::ServerSwitch),
             )
@@ -265,6 +272,7 @@ impl LlamaServerInstance {
         config: &Config,
         model_cards: &LoadedModelCards,
         clock: Clock,
+        group_state: &GroupState,
     ) -> Option<HoverCard> {
         let server_input = |server| server;
         let card = match row {
@@ -278,19 +286,20 @@ impl LlamaServerInstance {
                         endpoint: &self.discovered.endpoint,
                         model_cards,
                     },
+                    group_state,
                 )
             }),
             name if *name == self.generation_rate.name() => self.server.get().map(|server| {
                 self.generation_rate
-                    .hover_card(config, clock, server_input(server))
+                    .hover_card(config, clock, server_input(server), group_state)
             }),
             name if *name == self.slot_occupancy.name() => self.server.get().map(|server| {
                 self.slot_occupancy
-                    .hover_card(config, clock, server_input(server))
+                    .hover_card(config, clock, server_input(server), group_state)
             }),
             name if *name == self.context_fill.name() => self.server.get().map(|server| {
                 self.context_fill
-                    .hover_card(config, clock, server_input(server))
+                    .hover_card(config, clock, server_input(server), group_state)
             }),
             name if *name == self.server_switch.name() => {
                 let readiness = self.readiness();
@@ -298,6 +307,7 @@ impl LlamaServerInstance {
                     config,
                     clock,
                     ServerSwitchFromParent { readiness },
+                    group_state,
                 ))
             }
             _ => None,
@@ -310,24 +320,30 @@ impl LlamaServerInstance {
         message: &NodeStateMessage,
         config: &Config,
         clock: Clock,
+        group_state: &GroupState,
     ) -> NodeAction<LlamaInstanceMessage> {
         self.scope_bus
             .adopt_for_scope(self.discovered.unit.scope, message);
         NodeAction::Batch(vec![
             self.served_model
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, group_state)
                 .map(LlamaInstanceMessage::ServedModel),
             self.generation_rate
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, group_state)
                 .map(LlamaInstanceMessage::GenerationRate),
             self.slot_occupancy
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, group_state)
                 .map(LlamaInstanceMessage::SlotOccupancy),
             self.context_fill
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, group_state)
                 .map(LlamaInstanceMessage::ContextFill),
             self.server_switch
-                .update(ServerSwitchMessage::State(message.clone()), config, clock)
+                .update(
+                    ServerSwitchMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(LlamaInstanceMessage::ServerSwitch),
         ])
     }
@@ -337,6 +353,7 @@ impl LlamaServerInstance {
         message: LlamaInstanceMessage,
         config: &Config,
         clock: Clock,
+        group_state: &GroupState,
     ) -> NodeAction<LlamaInstanceMessage> {
         match message {
             LlamaInstanceMessage::Server(delivery) => {
@@ -345,31 +362,35 @@ impl LlamaServerInstance {
             }
             LlamaInstanceMessage::ServedModel(message) => self
                 .served_model
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(LlamaInstanceMessage::ServedModel),
             LlamaInstanceMessage::GenerationRate(message) => self
                 .generation_rate
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(LlamaInstanceMessage::GenerationRate),
             LlamaInstanceMessage::SlotOccupancy(message) => self
                 .slot_occupancy
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(LlamaInstanceMessage::SlotOccupancy),
             LlamaInstanceMessage::ContextFill(message) => self
                 .context_fill
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(LlamaInstanceMessage::ContextFill),
             LlamaInstanceMessage::ServerSwitch(message) => self
                 .server_switch
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(LlamaInstanceMessage::ServerSwitch),
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<LlamaInstanceMessage> {
+    pub fn subscription(
+        &self,
+        config: &Config,
+        group_state: &GroupState,
+    ) -> Subscription<LlamaInstanceMessage> {
         Subscription::batch([
             self.server_switch
-                .subscription(config)
+                .subscription(config, group_state)
                 .map(LlamaInstanceMessage::ServerSwitch),
             self.scope_bus
                 .keyed_snapshot_subscription::<LlamaServer, LlamaServerUnit>(

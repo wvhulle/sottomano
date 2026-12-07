@@ -31,8 +31,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -101,6 +101,7 @@ impl CopilotCliSpend {}
 impl PanelNode for CopilotCliSpend {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<CopilotCcusage>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -108,6 +109,7 @@ impl PanelNode for CopilotCliSpend {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -147,12 +149,12 @@ impl PanelNode for CopilotCliSpend {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
                     .value(value_view(config, from_parent, look))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(value_view(config, from_parent, look))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent, look),
         }
     }
@@ -162,8 +164,9 @@ impl PanelNode for CopilotCliSpend {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -177,6 +180,7 @@ impl CardedNode for CopilotCliSpend {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let cli = from_parent;
         let sections = { cli.sections_described_by(copilot_ccusage_hover_card) };

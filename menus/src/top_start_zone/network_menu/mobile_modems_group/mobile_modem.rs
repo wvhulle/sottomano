@@ -130,7 +130,7 @@ impl MobileModemGroup {
         place: DrawPlacement,
     ) -> Element<'node, MobileModemMessage> {
         self.signal
-            .view(config, clock, place, self.row_input())
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(MobileModemMessage::Signal)
     }
 
@@ -148,7 +148,7 @@ impl MobileModemGroup {
             placed(
                 &self.signal.state,
                 self.signal
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(MobileModemMessage::Signal),
             )
         });
@@ -158,7 +158,7 @@ impl MobileModemGroup {
             placed(
                 &self.connection.state,
                 self.connection
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(MobileModemMessage::Connection),
             )
         });
@@ -171,13 +171,13 @@ impl MobileModemGroup {
                 AddressFamily::Ipv4 => placed(
                     &address.state,
                     address
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(MobileModemMessage::Ipv4Address),
                 ),
                 AddressFamily::Ipv6 => placed(
                     &address.state,
                     address
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(MobileModemMessage::Ipv6Address),
                 ),
             });
@@ -186,7 +186,7 @@ impl MobileModemGroup {
                 placed(
                     &self.data.state,
                     self.data
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(MobileModemMessage::Data),
                 )
             });
@@ -194,7 +194,7 @@ impl MobileModemGroup {
             placed(
                 &self.all_radios.state,
                 self.all_radios
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(MobileModemMessage::AllRadios),
             )
         });
@@ -218,7 +218,7 @@ impl MobileModemGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -229,20 +229,34 @@ impl MobileModemGroup {
         let input = self.row_input();
         match row {
             name if *name == self.signal.name() => {
-                Some(self.signal.hover_card(config, clock, input))
+                Some(self.signal.hover_card(config, clock, input, &self.state))
             }
             name if *name == self.connection.name() => {
-                Some(self.connection.hover_card(config, clock, input))
+                Some(
+                    self.connection
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.ipv4_address.name() => {
-                Some(self.ipv4_address.hover_card(config, clock, input))
+                Some(
+                    self.ipv4_address
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.ipv6_address.name() => {
-                Some(self.ipv6_address.hover_card(config, clock, input))
+                Some(
+                    self.ipv6_address
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
-            name if *name == self.data.name() => Some(self.data.hover_card(config, clock, input)),
+            name if *name == self.data.name() => {
+                Some(self.data.hover_card(config, clock, input, &self.state))
+            }
             name if *name == self.all_radios.name() => {
-                Some(self.all_radios.hover_card(config, clock, input))
+                Some(
+                    self.all_radios
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             _ => None,
         }
@@ -256,29 +270,31 @@ impl MobileModemGroup {
     ) -> NodeAction<MobileModemMessage> {
         NodeAction::Batch(vec![
             self.signal
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(MobileModemMessage::Signal),
             self.connection
                 .update(
                     ModemConnectionMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(MobileModemMessage::Connection),
             self.ipv4_address
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(MobileModemMessage::Ipv4Address),
             self.ipv6_address
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(MobileModemMessage::Ipv6Address),
             self.data
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(MobileModemMessage::Data),
             self.all_radios
                 .update(
                     AllMobileRadiosMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(MobileModemMessage::AllRadios),
         ])
@@ -304,6 +320,7 @@ impl MobileModemGroup {
 impl PanelNode for MobileModemGroup {
     type Message = MobileModemMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -311,6 +328,7 @@ impl PanelNode for MobileModemGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MobileModemMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, MobileModemMessage> {
             IconGlyph::from(Phosphor::SimCard(Weight::Regular))
@@ -347,7 +365,7 @@ impl PanelNode for MobileModemGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |state| state.effective_pin() == PinState::Pinned,
+                        |state| state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -368,31 +386,32 @@ impl PanelNode for MobileModemGroup {
         message: MobileModemMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MobileModemMessage> {
         match message {
             MobileModemMessage::Signal(message) => self
                 .signal
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MobileModemMessage::Signal),
             MobileModemMessage::Connection(message) => self
                 .connection
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MobileModemMessage::Connection),
             MobileModemMessage::Ipv4Address(message) => self
                 .ipv4_address
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MobileModemMessage::Ipv4Address),
             MobileModemMessage::Ipv6Address(message) => self
                 .ipv6_address
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MobileModemMessage::Ipv6Address),
             MobileModemMessage::Data(message) => self
                 .data
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MobileModemMessage::Data),
             MobileModemMessage::AllRadios(message) => self
                 .all_radios
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MobileModemMessage::AllRadios),
             MobileModemMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -405,8 +424,10 @@ impl PanelNode for MobileModemGroup {
             }
             MobileModemMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

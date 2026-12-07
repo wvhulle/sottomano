@@ -29,8 +29,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -148,6 +148,7 @@ impl CcusageBlockRow {
 impl PanelNode for CcusageBlockRow {
     type Message = CcusageBlockMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -155,6 +156,7 @@ impl PanelNode for CcusageBlockRow {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CcusageBlockMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -173,12 +175,12 @@ impl PanelNode for CcusageBlockRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, look),
         }
     }
@@ -188,6 +190,7 @@ impl PanelNode for CcusageBlockRow {
         message: CcusageBlockMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CcusageBlockMessage> {
         match message {
             CcusageBlockMessage::Delivered(delivery) => {
@@ -196,14 +199,19 @@ impl PanelNode for CcusageBlockRow {
                     return NodeAction::None;
                 };
                 let alert = NodeAlert::from(block_severity(reading));
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
-            CcusageBlockMessage::State(message) => self.state.update(message),
+            CcusageBlockMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<CcusageBlockMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CcusageBlockMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => snapshot_subscription::<ClaudeCcusageBlock>(
                 claude_local_logs(config, &self.credentials),
@@ -223,6 +231,7 @@ impl CardedNode for CcusageBlockRow {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.block

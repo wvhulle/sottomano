@@ -140,43 +140,49 @@ impl PanelMenus {
                     )),
                     config,
                     clock,
+                    (),
                 )
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopStart(message) => self
                 .top_start
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(PanelMenusMessage::TopStart),
             PanelMenusMessage::TopCenter(message) => self
                 .top_center
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopEnd(message) => self
                 .top_end
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(PanelMenusMessage::TopEnd),
             PanelMenusMessage::BottomStart(message) => self
                 .bottom_start
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(PanelMenusMessage::BottomStart),
             PanelMenusMessage::BottomEnd(message) => self
                 .bottom_end
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(PanelMenusMessage::BottomEnd),
             PanelMenusMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.top_start
-                    .update(TopStartMessage::Shared(shared.clone()), config, clock)
+                    .update(TopStartMessage::Shared(shared.clone()), config, clock, ())
                     .map(PanelMenusMessage::TopStart),
                 self.top_center
-                    .update(TopCenterMessage::Shared(shared.clone()), config, clock)
+                    .update(TopCenterMessage::Shared(shared.clone()), config, clock, ())
                     .map(PanelMenusMessage::TopCenter),
                 self.top_end
-                    .update(TopEndMessage::Shared(shared.clone()), config, clock)
+                    .update(TopEndMessage::Shared(shared.clone()), config, clock, ())
                     .map(PanelMenusMessage::TopEnd),
                 self.bottom_start
-                    .update(BottomStartMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        BottomStartMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(PanelMenusMessage::BottomStart),
                 self.bottom_end
-                    .update(BottomEndMessage::Shared(shared.clone()), config, clock)
+                    .update(BottomEndMessage::Shared(shared.clone()), config, clock, ())
                     .map(PanelMenusMessage::BottomEnd),
             ]),
         }
@@ -185,19 +191,19 @@ impl PanelMenus {
     pub fn subscription(&self, config: &Config) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
             self.top_start
-                .subscription(config)
+                .subscription(config, ())
                 .map(PanelMenusMessage::TopStart),
             self.top_center
-                .subscription(config)
+                .subscription(config, ())
                 .map(PanelMenusMessage::TopCenter),
             self.top_end
-                .subscription(config)
+                .subscription(config, ())
                 .map(PanelMenusMessage::TopEnd),
             self.bottom_start
-                .subscription(config)
+                .subscription(config, ())
                 .map(PanelMenusMessage::BottomStart),
             self.bottom_end
-                .subscription(config)
+                .subscription(config, ())
                 .map(PanelMenusMessage::BottomEnd),
         ])
     }

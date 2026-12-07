@@ -91,16 +91,17 @@ impl SettingsMenu {
                     AppearancePresetsFromParent {
                         current: input.shell_appearance,
                     },
+                    (),
                 )
                 .map(SettingsMenuMessage::AppearancePresets),
             self.panel_settings_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(SettingsMenuMessage::PanelSettings),
             self.window_list_settings_group
-                .view(config, clock, place, input.window_list)
+                .view(config, clock, place, input.window_list, ())
                 .map(SettingsMenuMessage::WindowListSettings),
             self.sidebar_settings_group
-                .view(config, clock, place, input.workspace_switcher)
+                .view(config, clock, place, input.workspace_switcher, ())
                 .map(SettingsMenuMessage::SidebarSettings),
             self.notification_settings_group
                 .view(
@@ -110,19 +111,20 @@ impl SettingsMenu {
                     NotificationSettingsFromParent {
                         toast_arrangement: input.toast_arrangement,
                     },
+                    (),
                 )
                 .map(SettingsMenuMessage::NotificationSettings),
             self.compositor_styling_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(SettingsMenuMessage::CompositorStyling),
             self.screen_edge_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(SettingsMenuMessage::ScreenEdge),
             self.tooltip_settings_group
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(SettingsMenuMessage::TooltipSettings),
             self.launcher_settings_group
-                .view(config, clock, place, input.app_launcher_menu)
+                .view(config, clock, place, input.app_launcher_menu, ())
                 .map(SettingsMenuMessage::LauncherSettings),
         ]
     }

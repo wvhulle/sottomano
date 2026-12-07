@@ -37,8 +37,8 @@ use super::{DICTATION_GLYPH, VoiceReadings, speech_model::model_load_error_rows}
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -213,6 +213,7 @@ impl DictationPhaseSwitch {
 impl PanelNode for DictationPhaseSwitch {
     type Message = DictationPhaseMessage;
     type FromParent<'parent> = &'parent VoiceReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -220,6 +221,7 @@ impl PanelNode for DictationPhaseSwitch {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DictationPhaseMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -243,13 +245,13 @@ impl PanelNode for DictationPhaseSwitch {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent))
                         .value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
                 .value(self.value_view(config, from_parent))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
@@ -279,6 +281,7 @@ impl PanelNode for DictationPhaseSwitch {
         message: DictationPhaseMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DictationPhaseMessage> {
         match message {
             DictationPhaseMessage::ToggleRecording => logged_failure_task(
@@ -286,7 +289,7 @@ impl PanelNode for DictationPhaseSwitch {
                 send_dictation_command(DictationCommand::Toggle),
             )
             .into(),
-            DictationPhaseMessage::State(message) => self.state.update(message),
+            DictationPhaseMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -301,6 +304,7 @@ impl CardedNode for DictationPhaseSwitch {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections = {

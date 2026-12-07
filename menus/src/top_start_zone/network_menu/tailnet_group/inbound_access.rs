@@ -31,8 +31,8 @@ use sottomano_toml_config::Config;
 use super::{TailnetReadings, running_presence};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -229,6 +229,7 @@ impl InboundAccess {
 impl PanelNode for InboundAccess {
     type Message = InboundAccessMessage;
     type FromParent<'parent> = &'parent TailnetReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -236,6 +237,7 @@ impl PanelNode for InboundAccess {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, InboundAccessMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, InboundAccessMessage> {
             IconGlyph::from(Phosphor::ArrowsInSimple(Weight::Regular))
@@ -246,10 +248,12 @@ impl PanelNode for InboundAccess {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(icon_view(config)).view(&self.state, parent_state, config)
+            }
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -259,18 +263,23 @@ impl PanelNode for InboundAccess {
         message: InboundAccessMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<InboundAccessMessage> {
         match message {
             InboundAccessMessage::Fetched(delivery) => {
                 self.inbound_access.receive(delivery, clock);
                 NodeAction::None
             }
-            InboundAccessMessage::State(message) => self.state.update(message),
+            InboundAccessMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<InboundAccessMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<InboundAccessMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Open => snapshot_subscription::<TailscaleInboundAccess>(())
                 .map(InboundAccessMessage::Fetched),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
@@ -288,6 +297,7 @@ impl CardedNode for InboundAccess {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.inbound_access

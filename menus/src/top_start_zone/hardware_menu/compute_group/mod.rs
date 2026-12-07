@@ -174,7 +174,7 @@ impl ComputeGroup {
         place: DrawPlacement,
     ) -> Element<'node, ComputeMessage> {
         self.cpu_load
-            .view(config, clock, place, self.row_input())
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(ComputeMessage::CpuLoad)
     }
 
@@ -189,7 +189,7 @@ impl ComputeGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_row_state| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -206,7 +206,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_load.state,
                     self.cpu_load
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(ComputeMessage::CpuLoad),
                 )
             }),
@@ -214,7 +214,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_frequency.state,
                     self.cpu_frequency
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(ComputeMessage::CpuFrequency),
                 )
             }),
@@ -224,7 +224,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_clock_limits.state,
                     self.cpu_clock_limits
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(ComputeMessage::CpuClockLimits),
                 )
             }),
@@ -232,7 +232,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_temperature.state,
                     self.cpu_temperature
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(ComputeMessage::CpuTemperatureRow),
                 )
             }),
@@ -242,7 +242,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_power_draw.state,
                     self.cpu_power_draw
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(ComputeMessage::CpuPowerDraw),
                 )
             }),
@@ -251,7 +251,7 @@ impl ComputeGroup {
                     placed(
                         &self.cpu_identity.state,
                         self.cpu_identity
-                            .view(config, clock, place, ())
+                            .view(config, clock, place, (), &self.state)
                             .map(ComputeMessage::CpuIdentity),
                     )
                 }),
@@ -259,7 +259,7 @@ impl ComputeGroup {
                 placed(
                     &self.x3d_cache_mode.state,
                     self.x3d_cache_mode
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(ComputeMessage::X3dCacheMode),
                 )
             }),
@@ -277,25 +277,50 @@ impl ComputeGroup {
     ) -> NodeAction<ComputeMessage> {
         NodeAction::Batch(vec![
             self.cpu_load
-                .update(CpuLoadMessage::State(message.clone()), config, clock)
+                .update(
+                    CpuLoadMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ComputeMessage::CpuLoad),
             self.cpu_frequency
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ComputeMessage::CpuFrequency),
             self.cpu_clock_limits
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ComputeMessage::CpuClockLimits),
             self.cpu_temperature
-                .update(CpuTemperatureMessage::State(message.clone()), config, clock)
+                .update(
+                    CpuTemperatureMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ComputeMessage::CpuTemperatureRow),
             self.cpu_power_draw
-                .update(CpuPowerDrawMessage::State(message.clone()), config, clock)
+                .update(
+                    CpuPowerDrawMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ComputeMessage::CpuPowerDraw),
             self.cpu_identity
-                .update(CpuIdentityMessage::State(message.clone()), config, clock)
+                .update(
+                    CpuIdentityMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ComputeMessage::CpuIdentity),
             self.x3d_cache_mode
-                .update(X3dCacheModeMessage::State(message.clone()), config, clock)
+                .update(
+                    X3dCacheModeMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ComputeMessage::X3dCacheMode),
         ])
     }
@@ -312,6 +337,7 @@ impl ComputeGroup {
 impl PanelNode for ComputeGroup {
     type Message = ComputeMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -319,6 +345,7 @@ impl PanelNode for ComputeGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ComputeMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ComputeMessage> {
             IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
@@ -345,6 +372,7 @@ impl PanelNode for ComputeGroup {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -353,7 +381,7 @@ impl PanelNode for ComputeGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin() == PinState::Pinned,
+                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -374,6 +402,7 @@ impl PanelNode for ComputeGroup {
         message: ComputeMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ComputeMessage> {
         match message {
             ComputeMessage::CpuClock(delivery) => {
@@ -387,6 +416,7 @@ impl PanelNode for ComputeGroup {
                             &self.cpu_clock_limits.name(),
                             config,
                             clock,
+                            &self.state,
                         )
                         .map(ComputeMessage::CpuClockLimits),
                     None => NodeAction::None,
@@ -404,6 +434,7 @@ impl PanelNode for ComputeGroup {
                             &self.cpu_temperature.name(),
                             config,
                             clock,
+                            &self.state,
                         )
                         .map(ComputeMessage::CpuTemperatureRow),
                     None => NodeAction::None,
@@ -419,31 +450,31 @@ impl PanelNode for ComputeGroup {
             }
             ComputeMessage::CpuLoad(message) => self
                 .cpu_load
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ComputeMessage::CpuLoad),
             ComputeMessage::CpuFrequency(message) => self
                 .cpu_frequency
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ComputeMessage::CpuFrequency),
             ComputeMessage::CpuClockLimits(message) => self
                 .cpu_clock_limits
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ComputeMessage::CpuClockLimits),
             ComputeMessage::CpuTemperatureRow(message) => self
                 .cpu_temperature
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ComputeMessage::CpuTemperatureRow),
             ComputeMessage::CpuPowerDraw(message) => self
                 .cpu_power_draw
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ComputeMessage::CpuPowerDraw),
             ComputeMessage::CpuIdentity(message) => self
                 .cpu_identity
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ComputeMessage::CpuIdentity),
             ComputeMessage::X3dCacheMode(message) => self
                 .x3d_cache_mode
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ComputeMessage::X3dCacheMode),
             ComputeMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -456,19 +487,25 @@ impl PanelNode for ComputeGroup {
             }
             ComputeMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<ComputeMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ComputeMessage> {
         let readers_live = [
-            self.cpu_load.state.liveness(),
-            self.cpu_frequency.state.liveness(),
-            self.cpu_clock_limits.state.liveness(),
-            self.cpu_temperature.state.liveness(),
-            self.x3d_cache_mode.state.liveness(),
+            self.cpu_load.state.liveness(&self.state),
+            self.cpu_frequency.state.liveness(&self.state),
+            self.cpu_clock_limits.state.liveness(&self.state),
+            self.cpu_temperature.state.liveness(&self.state),
+            self.x3d_cache_mode.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
@@ -493,19 +530,19 @@ impl PanelNode for ComputeGroup {
         Subscription::batch([
             shared_readings,
             self.cpu_load
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ComputeMessage::CpuLoad),
             self.cpu_temperature
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ComputeMessage::CpuTemperatureRow),
             self.cpu_power_draw
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ComputeMessage::CpuPowerDraw),
             self.cpu_identity
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ComputeMessage::CpuIdentity),
             self.x3d_cache_mode
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ComputeMessage::X3dCacheMode),
         ])
     }
@@ -523,33 +560,42 @@ impl ComputeGroup {
         let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.cpu_load.name() => {
-                Some(self.cpu_load.hover_card(config, clock, self.row_input()))
+                Some(
+                    self.cpu_load
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
             }
-            name if *name == self.cpu_frequency.name() => Some(self.cpu_frequency.hover_card(
-                config,
-                clock,
-                self.row_input(),
-            )),
+            name if *name == self.cpu_frequency.name() => {
+                Some(
+                    self.cpu_frequency
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
+            }
             name if *name == self.cpu_clock_limits.name() => Some(
                 self.cpu_clock_limits
-                    .hover_card(config, clock, self.row_input()),
+                    .hover_card(config, clock, self.row_input(), &self.state),
             ),
-            name if *name == self.cpu_temperature.name() => Some(self.cpu_temperature.hover_card(
-                config,
-                clock,
-                self.row_input(),
-            )),
+            name if *name == self.cpu_temperature.name() => {
+                Some(
+                    self.cpu_temperature
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
+            }
             name if *name == self.cpu_power_draw.name() => {
-                Some(self.cpu_power_draw.hover_card(config, clock, ()))
+                Some(
+                    self.cpu_power_draw
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name if *name == self.cpu_identity.name() => {
-                Some(self.cpu_identity.hover_card(config, clock, ()))
+                Some(self.cpu_identity.hover_card(config, clock, (), &self.state))
             }
-            name if *name == self.x3d_cache_mode.name() => Some(self.x3d_cache_mode.hover_card(
-                config,
-                clock,
-                self.row_input(),
-            )),
+            name if *name == self.x3d_cache_mode.name() => {
+                Some(
+                    self.x3d_cache_mode
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
+            }
             _ => None,
         }
     }

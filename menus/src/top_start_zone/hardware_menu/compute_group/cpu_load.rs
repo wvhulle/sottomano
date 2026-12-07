@@ -38,8 +38,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -195,6 +195,7 @@ impl CpuLoad {
 impl PanelNode for CpuLoad {
     type Message = CpuLoadMessage;
     type FromParent<'parent> = &'parent ComputeReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -202,18 +203,19 @@ impl PanelNode for CpuLoad {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CpuLoadMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -223,6 +225,7 @@ impl PanelNode for CpuLoad {
         message: CpuLoadMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CpuLoadMessage> {
         match message {
             CpuLoadMessage::Usage(delivery) => {
@@ -235,18 +238,23 @@ impl PanelNode for CpuLoad {
                     &self.name(),
                     config,
                     clock,
+                    parent_state,
                 )
             }
             CpuLoadMessage::BusyProcesses(delivery) => {
                 self.busy_processes.receive(delivery, clock);
                 NodeAction::None
             }
-            CpuLoadMessage::State(message) => self.state.update(message),
+            CpuLoadMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<CpuLoadMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CpuLoadMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => snapshot_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage),
             Liveness::Open => Subscription::batch([
@@ -267,6 +275,7 @@ impl CardedNode for CpuLoad {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {

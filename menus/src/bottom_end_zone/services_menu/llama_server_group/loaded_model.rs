@@ -33,8 +33,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -127,6 +127,7 @@ pub struct ServedModelFromParent<'parent> {
 impl PanelNode for ServedModelRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ServedModelFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -134,6 +135,7 @@ impl PanelNode for ServedModelRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -172,12 +174,12 @@ impl PanelNode for ServedModelRow {
                 MenuRowContent::new(self.title.clone())
                     .icon(move |_engagement| icon_view(config, from_parent.server))
                     .value(value_view(config, from_parent.server))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.server))
                 .value(value_view(config, from_parent.server))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent.server),
         }
     }
@@ -187,8 +189,9 @@ impl PanelNode for ServedModelRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -202,6 +205,7 @@ impl CardedNode for ServedModelRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let resident = from_parent.server.resident_model();
         let status_and_web_ui = Section::new(

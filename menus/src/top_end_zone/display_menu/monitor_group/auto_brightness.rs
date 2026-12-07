@@ -26,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -104,6 +104,7 @@ impl AutoBrightnessSwitch {
 impl PanelNode for AutoBrightnessSwitch {
     type Message = AutoBrightnessMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -111,6 +112,7 @@ impl PanelNode for AutoBrightnessSwitch {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AutoBrightnessMessage> {
         let gestures = self.gestures(config, ());
         let value: Element<'node, AutoBrightnessMessage> = NodeValue::from(&self.toggle.sample)
@@ -121,7 +123,7 @@ impl PanelNode for AutoBrightnessSwitch {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(value)
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -131,7 +133,7 @@ impl PanelNode for AutoBrightnessSwitch {
                     .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value,
         }
     }
@@ -161,6 +163,7 @@ impl PanelNode for AutoBrightnessSwitch {
         message: AutoBrightnessMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AutoBrightnessMessage> {
         match message {
             AutoBrightnessMessage::Toggle(toggle_message) => self
@@ -175,13 +178,17 @@ impl PanelNode for AutoBrightnessSwitch {
                 .into(),
             AutoBrightnessMessage::State(message) => {
                 self.session_bus.adopt(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<AutoBrightnessMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<AutoBrightnessMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
@@ -201,6 +208,7 @@ impl CardedNode for AutoBrightnessSwitch {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.toggle.hover_card())

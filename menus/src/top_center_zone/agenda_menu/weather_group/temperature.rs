@@ -29,8 +29,8 @@ use uom::{
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -170,6 +170,7 @@ impl OutsideTemperature {
 impl PanelNode for OutsideTemperature {
     type Message = OutsideTemperatureMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -177,18 +178,19 @@ impl PanelNode for OutsideTemperature {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, OutsideTemperatureMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -198,13 +200,14 @@ impl PanelNode for OutsideTemperature {
         message: OutsideTemperatureMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<OutsideTemperatureMessage> {
         match message {
             OutsideTemperatureMessage::Temperature(delivery) => {
                 self.temperature.receive(delivery, clock);
                 NodeAction::None
             }
-            OutsideTemperatureMessage::State(message) => self.state.update(message),
+            OutsideTemperatureMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -219,6 +222,7 @@ impl CardedNode for OutsideTemperature {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.temperature

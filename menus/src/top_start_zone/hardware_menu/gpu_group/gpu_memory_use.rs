@@ -32,8 +32,8 @@ use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -131,6 +131,7 @@ impl GpuMemoryUse {
 impl PanelNode for GpuMemoryUse {
     type Message = GpuMemoryUseMessage;
     type FromParent<'parent> = &'parent GpuDevice;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -138,6 +139,7 @@ impl PanelNode for GpuMemoryUse {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GpuMemoryUseMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -172,12 +174,12 @@ impl PanelNode for GpuMemoryUse {
                 MenuRowContent::new(self.title(from_parent))
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
@@ -187,13 +189,14 @@ impl PanelNode for GpuMemoryUse {
         message: GpuMemoryUseMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<GpuMemoryUseMessage> {
         match message {
             GpuMemoryUseMessage::Processes(delivery) => {
                 self.processes.receive(delivery, clock);
                 NodeAction::None
             }
-            GpuMemoryUseMessage::State(message) => self.state.update(message),
+            GpuMemoryUseMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -208,6 +211,7 @@ impl CardedNode for GpuMemoryUse {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
         let sections = 'sections: {

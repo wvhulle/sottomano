@@ -35,8 +35,8 @@ use sottomano_toml_config::Config;
 use super::{ComputeReadings, core_grid_sections::topology_facts};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -160,6 +160,7 @@ impl X3dCacheMode {
 impl PanelNode for X3dCacheMode {
     type Message = X3dCacheModeMessage;
     type FromParent<'parent> = &'parent ComputeReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -167,6 +168,7 @@ impl PanelNode for X3dCacheMode {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, X3dCacheModeMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -175,13 +177,13 @@ impl PanelNode for X3dCacheMode {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config, from_parent))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
@@ -211,6 +213,7 @@ impl PanelNode for X3dCacheMode {
         message: X3dCacheModeMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<X3dCacheModeMessage> {
         match message {
             X3dCacheModeMessage::Toggle(toggle_message) => self
@@ -223,12 +226,16 @@ impl PanelNode for X3dCacheMode {
                 .press()
                 .map(X3dCacheModeMessage::Toggle)
                 .into(),
-            X3dCacheModeMessage::State(message) => self.state.update(message),
+            X3dCacheModeMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<X3dCacheModeMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<X3dCacheModeMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => snapshot_subscription::<X3dCachePreference>(())
                 .map(|delivery| X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery))),
@@ -246,6 +253,7 @@ impl CardedNode for X3dCacheMode {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {

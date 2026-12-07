@@ -2,7 +2,7 @@ use sottomano_surfaces::hover_cards::hover_card_body::{
     Section, hover_card_source_delivery::HoverCard,
 };
 
-use crate::group_indicators::node_tree::CardedNode;
+use crate::group_indicators::node_tree::{CardedNode, GroupState};
 pub(super) mod speech_runtime_sections;
 
 use std::borrow::Cow;
@@ -98,6 +98,7 @@ impl SpeechRuntime {
 impl PanelNode for SpeechRuntime {
     type Message = SpeechRuntimeMessage;
     type FromParent<'parent> = &'parent VoiceReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -105,6 +106,7 @@ impl PanelNode for SpeechRuntime {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SpeechRuntimeMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -113,13 +115,13 @@ impl PanelNode for SpeechRuntime {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config, from_parent))
                         .value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
                 .value(self.value_view(config, from_parent))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
@@ -154,6 +156,7 @@ impl PanelNode for SpeechRuntime {
         message: SpeechRuntimeMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SpeechRuntimeMessage> {
         match message {
             SpeechRuntimeMessage::Unit(unit_message) => self
@@ -166,13 +169,17 @@ impl PanelNode for SpeechRuntime {
             }
             SpeechRuntimeMessage::State(message) => {
                 self.runtime.adopt_buses(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<SpeechRuntimeMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SpeechRuntimeMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
                 self.runtime.subscription().map(SpeechRuntimeMessage::Unit)
@@ -191,6 +198,7 @@ impl CardedNode for SpeechRuntime {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {

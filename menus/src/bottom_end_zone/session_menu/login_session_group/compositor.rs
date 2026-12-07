@@ -29,8 +29,8 @@ use sottomano_toml_config::Config;
 use super::LoginSessionReadings;
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -128,6 +128,7 @@ impl CompositorRow {}
 impl PanelNode for CompositorRow {
     type Message = CompositorMessage;
     type FromParent<'parent> = &'parent LoginSessionReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -135,6 +136,7 @@ impl PanelNode for CompositorRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CompositorMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -164,12 +166,12 @@ impl PanelNode for CompositorRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, from_parent))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
                 .value(value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
@@ -179,18 +181,23 @@ impl PanelNode for CompositorRow {
         message: CompositorMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CompositorMessage> {
         match message {
             CompositorMessage::Graphical(delivery) => {
                 self.graphical.receive(delivery, clock);
                 NodeAction::None
             }
-            CompositorMessage::State(message) => self.state.update(message),
+            CompositorMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<CompositorMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CompositorMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Open => {
                 snapshot_subscription::<GraphicalSession>(()).map(CompositorMessage::Graphical)
             }
@@ -209,6 +216,7 @@ impl CardedNode for CompositorRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {

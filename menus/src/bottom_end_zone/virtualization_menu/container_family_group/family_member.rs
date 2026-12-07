@@ -21,8 +21,8 @@ use crate::{
         RowPower, power_change_task, power_switched,
     },
     group_indicators::node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, NodeStateMessage,
-        PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures,
+        NodeStateMessage, PanelItem, PanelNode,
     },
 };
 
@@ -74,6 +74,7 @@ impl<Family: ContainerFamily> FamilyMemberRow<Family> {
 impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
     type Message = FamilyMemberMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -81,6 +82,7 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FamilyMemberMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -93,13 +95,13 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
                 .pressed_by(self.gestures(config, ()))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -118,6 +120,7 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
         message: FamilyMemberMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<FamilyMemberMessage> {
         match message {
             FamilyMemberMessage::Pressed => match Family::member_power(&self.member) {
@@ -134,7 +137,7 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
                 tracing::warn!(group = Family::GROUP_NAME, error = %refusal, "power change refused");
                 NodeAction::None
             }
-            FamilyMemberMessage::State(message) => self.state.update(message),
+            FamilyMemberMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -149,6 +152,7 @@ impl<Family: ContainerFamily> CardedNode for FamilyMemberRow<Family> {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { Family::member_sections(&self.member, clock) };
         self.gestures(config, from_parent).hover_card(sections)

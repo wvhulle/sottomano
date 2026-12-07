@@ -29,7 +29,8 @@ use sottomano_toml_config::Config;
 
 use super::ControllerRowFromParent;
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 
 pub(super) const STEAM_RADIO_NAME: &str = "Controller radio";
@@ -104,6 +105,7 @@ impl SteamRadioRow {}
 impl PanelNode for SteamRadioRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -111,6 +113,7 @@ impl PanelNode for SteamRadioRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         let Some(shown) = SteamRadio::measured(from_parent.link) else {
             return Space::new().into();
@@ -139,14 +142,14 @@ impl PanelNode for SteamRadioRow {
                             )
                         })
                         .value(value())
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 );
                 menu_row.view(layout, menu_metrics(config))
             }
             DrawPlacement::PanelItem => {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
-                    .view(&self.state, config)
+                    .view(&self.state, parent_state, config)
             }
             DrawPlacement::Handle(_) => value(),
         }
@@ -157,8 +160,9 @@ impl PanelNode for SteamRadioRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -172,6 +176,7 @@ impl CardedNode for SteamRadioRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             SteamRadio::measured(from_parent.link).map_or_else(Vec::new, |radio| radio.hover_card())

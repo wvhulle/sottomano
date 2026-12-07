@@ -206,14 +206,15 @@ impl PanelSettingsGroup {
     ) -> Vec<MenuItem<'node, PanelSettingsMessage>> {
         let place = DrawPlacement::MenuRow(layout);
         self.layer
-            .rows_view(config, clock, layout)
+            .rows_view(config, clock, layout, &self.state)
             .into_iter()
             .map(|row| row.map(PanelSettingsMessage::Appearance))
             .chain([
                 self.float_offset.state.menu_item(
                     self.float_offset
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(PanelSettingsMessage::FloatOffset),
+                    &self.state,
                 ),
                 self.disconnected_groups.state.menu_item(
                     self.disconnected_groups
@@ -224,8 +225,10 @@ impl PanelSettingsGroup {
                             SwitchRowFromParent {
                                 setting: self.group_framing,
                             },
+                            &self.state,
                         )
                         .map(PanelSettingsMessage::DisconnectedGroups),
+                    &self.state,
                 ),
                 self.stay_expanded.state.menu_item(
                     self.stay_expanded
@@ -236,8 +239,10 @@ impl PanelSettingsGroup {
                             SwitchRowFromParent {
                                 setting: self.group_collapsing,
                             },
+                            &self.state,
                         )
                         .map(PanelSettingsMessage::StayExpanded),
+                    &self.state,
                 ),
             ])
             .collect()
@@ -245,12 +250,12 @@ impl PanelSettingsGroup {
 
     #[must_use]
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
-        if let Some(card) = self.layer.card(row, config, clock) {
+        if let Some(card) = self.layer.card(row, config, clock, &self.state) {
             return Some(card);
         }
         match row {
             name if *name == self.float_offset.name() => {
-                Some(self.float_offset.hover_card(config, clock, ()))
+                Some(self.float_offset.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.disconnected_groups.name() => {
                 Some(self.disconnected_groups.hover_card(
@@ -259,6 +264,7 @@ impl PanelSettingsGroup {
                     SwitchRowFromParent {
                         setting: self.group_framing,
                     },
+                    &self.state,
                 ))
             }
             name if *name == self.stay_expanded.name() => Some(self.stay_expanded.hover_card(
@@ -267,6 +273,7 @@ impl PanelSettingsGroup {
                 SwitchRowFromParent {
                     setting: self.group_collapsing,
                 },
+                &self.state,
             )),
             _ => None,
         }
@@ -281,16 +288,21 @@ impl PanelSettingsGroup {
         let switch_state = || SwitchRowMessage::State(message.clone());
         NodeAction::Batch(vec![
             self.layer
-                .forward_to_rows(message, config, clock)
+                .forward_to_rows(message, config, clock, &self.state)
                 .map(PanelSettingsMessage::Appearance),
             self.float_offset
-                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SliderRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(PanelSettingsMessage::FloatOffset),
             self.disconnected_groups
-                .update(switch_state(), config, clock)
+                .update(switch_state(), config, clock, &self.state)
                 .map(PanelSettingsMessage::DisconnectedGroups),
             self.stay_expanded
-                .update(switch_state(), config, clock)
+                .update(switch_state(), config, clock, &self.state)
                 .map(PanelSettingsMessage::StayExpanded),
         ])
     }

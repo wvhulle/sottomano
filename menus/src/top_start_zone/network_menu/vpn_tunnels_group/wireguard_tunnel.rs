@@ -29,8 +29,8 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPosition,
@@ -90,6 +90,7 @@ impl WireguardTunnel {
 impl PanelNode for WireguardTunnel {
     type Message = WireguardTunnelMessage;
     type FromParent<'parent> = &'parent VpnReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
         &'node self,
@@ -125,6 +126,7 @@ impl PanelNode for WireguardTunnel {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WireguardTunnelMessage> {
         let gestures = self.gestures(config, from_parent);
         match placement {
@@ -133,7 +135,7 @@ impl PanelNode for WireguardTunnel {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(self.value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -146,7 +148,7 @@ impl PanelNode for WireguardTunnel {
                 .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent, &gestures),
         }
     }
@@ -156,6 +158,7 @@ impl PanelNode for WireguardTunnel {
         message: WireguardTunnelMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WireguardTunnelMessage> {
         match message {
             WireguardTunnelMessage::Switch(tunnel_switch) => logged_failure_task(
@@ -169,13 +172,17 @@ impl PanelNode for WireguardTunnel {
             }
             WireguardTunnelMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<WireguardTunnelMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<WireguardTunnelMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Open => self
                 .system_bus
                 .keyed_snapshot_subscription::<TunnelAddress, _>(
@@ -198,6 +205,7 @@ impl CardedNode for WireguardTunnel {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {

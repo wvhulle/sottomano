@@ -131,7 +131,7 @@ impl TrayGroup {
             input,
             DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -153,23 +153,26 @@ impl TrayGroup {
             .filter_map(|item| {
                 let row = self.rows.get(&item.address)?;
                 let address = item.address.clone();
-                selection.admits(row.state.effective_pin()).then(|| {
-                    placed(
-                        &row.state,
-                        row.view(
-                            config,
-                            clock,
-                            placement,
-                            TrayRowFromParent {
-                                item,
-                                items: &self.items,
-                                icon_sources,
-                                window_placement: input.window_placement,
-                            },
+                selection
+                    .admits(row.state.effective_pin(&self.state))
+                    .then(|| {
+                        placed(
+                            &row.state,
+                            row.view(
+                                config,
+                                clock,
+                                placement,
+                                TrayRowFromParent {
+                                    item,
+                                    items: &self.items,
+                                    icon_sources,
+                                    window_placement: input.window_placement,
+                                },
+                                &self.state,
+                            )
+                            .map(move |message| TrayMessage::Item(address.clone(), message)),
                         )
-                        .map(move |message| TrayMessage::Item(address.clone(), message)),
-                    )
-                })
+                    })
             })
             .collect()
     }
@@ -206,6 +209,7 @@ impl TrayGroup {
                 },
                 window_placement: input.window_placement,
             },
+            &self.state,
         ))
     }
 
@@ -221,7 +225,7 @@ impl TrayGroup {
                 pinning: IndicatorPinning::Unpinnable,
                 ..IndicatorState::from(self.state.row_key(TrayItemRow::item_row_name(item)))
             };
-            self.stored.prepare(&mut state, &self.state.setting());
+            self.stored.prepare(&mut state);
             self.rows
                 .insert(item.address.clone(), TrayItemRow { state });
         });
@@ -238,8 +242,13 @@ impl TrayGroup {
                 .iter_mut()
                 .map(|(address, row)| {
                     let address = address.clone();
-                    row.update(TrayItemMessage::State(message.clone()), config, clock)
-                        .map(move |message| TrayMessage::Item(address.clone(), message))
+                    row.update(
+                        TrayItemMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
+                    .map(move |message| TrayMessage::Item(address.clone(), message))
                 })
                 .collect(),
         )
@@ -295,6 +304,7 @@ impl TrayGroup {
 impl PanelNode for TrayGroup {
     type Message = TrayMessage;
     type FromParent<'parent> = TrayFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -302,6 +312,7 @@ impl PanelNode for TrayGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TrayMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, TrayMessage> {
             IconGlyph::from(Phosphor::DotsThreeVertical(Weight::Regular))
@@ -338,6 +349,7 @@ impl PanelNode for TrayGroup {
         message: TrayMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TrayMessage> {
         match message {
             TrayMessage::Update(TrayUpdate::Connected(host)) => {
@@ -363,7 +375,7 @@ impl PanelNode for TrayGroup {
                     return request;
                 };
                 let updated = row
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| TrayMessage::Item(address.clone(), message));
                 NodeAction::Batch(vec![request, updated])
             }
@@ -385,13 +397,19 @@ impl PanelNode for TrayGroup {
             }
             TrayMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<TrayMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<TrayMessage> {
         Subscription::run(status_notifier_tray::updates).map(TrayMessage::Update)
     }
 }

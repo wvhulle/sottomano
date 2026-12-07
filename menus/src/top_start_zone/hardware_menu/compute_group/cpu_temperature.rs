@@ -56,8 +56,8 @@ use super::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -258,6 +258,7 @@ impl CpuTemperature {
 impl PanelNode for CpuTemperature {
     type Message = CpuTemperatureMessage;
     type FromParent<'parent> = &'parent ComputeReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -265,6 +266,7 @@ impl PanelNode for CpuTemperature {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CpuTemperatureMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -296,12 +298,12 @@ impl PanelNode for CpuTemperature {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, from_parent))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
                 .value(value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
@@ -311,18 +313,23 @@ impl PanelNode for CpuTemperature {
         message: CpuTemperatureMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CpuTemperatureMessage> {
         match message {
             CpuTemperatureMessage::CoreTemperatures(delivery) => {
                 self.core_temperatures.receive(delivery, clock);
                 NodeAction::None
             }
-            CpuTemperatureMessage::State(message) => self.state.update(message),
+            CpuTemperatureMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<CpuTemperatureMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CpuTemperatureMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Open => snapshot_subscription::<CpuCoreTemperatures>(
                 config
                     .panel_menus
@@ -347,6 +354,7 @@ impl CardedNode for CpuTemperature {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {

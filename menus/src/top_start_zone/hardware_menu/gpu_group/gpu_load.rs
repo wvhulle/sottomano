@@ -25,8 +25,8 @@ use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
 };
 
@@ -75,6 +75,7 @@ impl GpuLoad {
 impl PanelNode for GpuLoad {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent GpuDevice;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -82,18 +83,19 @@ impl PanelNode for GpuLoad {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| gpu_icon_view(from_parent, config))
                     .value(Self::value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(gpu_icon_view(from_parent, config))
                 .value(Self::value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
         }
     }
@@ -103,8 +105,9 @@ impl PanelNode for GpuLoad {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -118,6 +121,7 @@ impl CardedNode for GpuLoad {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
         let sections: Vec<Section> = {

@@ -137,18 +137,39 @@ impl SessionFocusGroup {
         vec![
             self.focus_timeline.state.menu_item(
                 self.focus_timeline
-                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
+                    .view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuRow(layout),
+                        input,
+                        &self.state,
+                    )
                     .map(SessionFocusMessage::FocusTimeline),
+                &self.state,
             ),
             self.daily_totals.state.menu_item(
                 self.daily_totals
-                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
+                    .view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuRow(layout),
+                        input,
+                        &self.state,
+                    )
                     .map(SessionFocusMessage::DailyTotals),
+                &self.state,
             ),
             self.context_switches.state.menu_item(
                 self.context_switches
-                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
+                    .view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuRow(layout),
+                        input,
+                        &self.state,
+                    )
                     .map(SessionFocusMessage::ContextSwitches),
+                &self.state,
             ),
         ]
     }
@@ -161,16 +182,26 @@ impl SessionFocusGroup {
     ) -> NodeAction<SessionFocusMessage> {
         NodeAction::Batch(vec![
             self.focus_session_run
-                .update(FocusAlertMessage::State(message.clone()), config, clock)
+                .update(
+                    FocusAlertMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SessionFocusMessage::FocusSessionRun),
             self.focus_timeline
-                .update(FocusAlertMessage::State(message.clone()), config, clock)
+                .update(
+                    FocusAlertMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SessionFocusMessage::FocusTimeline),
             self.daily_totals
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(SessionFocusMessage::DailyTotals),
             self.context_switches
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(SessionFocusMessage::ContextSwitches),
         ])
     }
@@ -179,6 +210,7 @@ impl SessionFocusGroup {
 impl PanelNode for SessionFocusGroup {
     type Message = SessionFocusMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -186,6 +218,7 @@ impl PanelNode for SessionFocusGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SessionFocusMessage> {
         let readings = &self.readings;
         match placement {
@@ -212,32 +245,56 @@ impl PanelNode for SessionFocusGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.focus_session_run.state.effective_pin() == PinState::Pinned).then(
-                            || {
+                        (self.focus_session_run.state.effective_pin(&self.state)
+                            == PinState::Pinned)
+                            .then(|| {
                                 self.focus_session_run
-                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        self.row_input(),
+                                        &self.state,
+                                    )
                                     .map(SessionFocusMessage::FocusSessionRun)
-                            },
-                        ),
-                        (self.focus_timeline.state.effective_pin() == PinState::Pinned).then(
-                            || {
+                            }),
+                        (self.focus_timeline.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
                                 self.focus_timeline
-                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        self.row_input(),
+                                        &self.state,
+                                    )
                                     .map(SessionFocusMessage::FocusTimeline)
-                            },
-                        ),
-                        (self.daily_totals.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.daily_totals
-                                .view(config, clock, DrawPlacement::PanelItem, self.row_input())
-                                .map(SessionFocusMessage::DailyTotals)
-                        }),
-                        (self.context_switches.state.effective_pin() == PinState::Pinned).then(
-                            || {
+                            }),
+                        (self.daily_totals.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.daily_totals
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        self.row_input(),
+                                        &self.state,
+                                    )
+                                    .map(SessionFocusMessage::DailyTotals)
+                            }),
+                        (self.context_switches.state.effective_pin(&self.state)
+                            == PinState::Pinned)
+                            .then(|| {
                                 self.context_switches
-                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        self.row_input(),
+                                        &self.state,
+                                    )
                                     .map(SessionFocusMessage::ContextSwitches)
-                            },
-                        ),
+                            }),
                     ]
                     .into_iter()
                     .flatten(),
@@ -252,6 +309,7 @@ impl PanelNode for SessionFocusGroup {
         message: SessionFocusMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SessionFocusMessage> {
         let focus_config = &config.panel_menus.agenda.session_focus;
         match message {
@@ -271,11 +329,21 @@ impl PanelNode for SessionFocusGroup {
             }
             SessionFocusMessage::FocusSessionRun(FocusAlertMessage::State(message)) => self
                 .focus_session_run
-                .update(FocusAlertMessage::State(message), config, clock)
+                .update(
+                    FocusAlertMessage::State(message),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SessionFocusMessage::FocusSessionRun),
             SessionFocusMessage::FocusTimeline(FocusAlertMessage::State(message)) => self
                 .focus_timeline
-                .update(FocusAlertMessage::State(message), config, clock)
+                .update(
+                    FocusAlertMessage::State(message),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SessionFocusMessage::FocusTimeline),
             SessionFocusMessage::FocusSessionRun(pressed)
             | SessionFocusMessage::FocusTimeline(pressed) => {
@@ -283,11 +351,11 @@ impl PanelNode for SessionFocusGroup {
             }
             SessionFocusMessage::DailyTotals(message) => self
                 .daily_totals
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SessionFocusMessage::DailyTotals),
             SessionFocusMessage::ContextSwitches(message) => self
                 .context_switches
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SessionFocusMessage::ContextSwitches),
             SessionFocusMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -300,13 +368,19 @@ impl PanelNode for SessionFocusGroup {
             }
             SessionFocusMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<SessionFocusMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SessionFocusMessage> {
         Subscription::run_with(
             config.panel_menus.agenda.session_focus.idle_detection_delay,
             FocusTracker::idle_messages,
@@ -328,21 +402,23 @@ impl SessionFocusGroup {
         match row {
             name if *name == self.focus_session_run.name() => Some(
                 self.focus_session_run
-                    .hover_card(config, clock, self.row_input()),
+                    .hover_card(config, clock, self.row_input(), &self.state),
             ),
-            name if *name == self.focus_timeline.name() => Some(self.focus_timeline.hover_card(
-                config,
-                clock,
-                self.row_input(),
-            )),
-            name if *name == self.daily_totals.name() => Some(self.daily_totals.hover_card(
-                config,
-                clock,
-                self.row_input(),
-            )),
+            name if *name == self.focus_timeline.name() => {
+                Some(
+                    self.focus_timeline
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
+            }
+            name if *name == self.daily_totals.name() => {
+                Some(
+                    self.daily_totals
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
+            }
             name if *name == self.context_switches.name() => Some(
                 self.context_switches
-                    .hover_card(config, clock, self.row_input()),
+                    .hover_card(config, clock, self.row_input(), &self.state),
             ),
             _ => None,
         }

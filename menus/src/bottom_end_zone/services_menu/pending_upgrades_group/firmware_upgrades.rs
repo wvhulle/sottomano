@@ -37,8 +37,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -164,6 +164,7 @@ impl FirmwareUpgrades {
 impl PanelNode for FirmwareUpgrades {
     type Message = FirmwareUpgradesMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<Vec<FirmwareUpgrade>>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -171,6 +172,7 @@ impl PanelNode for FirmwareUpgrades {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FirmwareUpgradesMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -202,7 +204,7 @@ impl PanelNode for FirmwareUpgrades {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
                         .value(value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(
@@ -215,7 +217,7 @@ impl PanelNode for FirmwareUpgrades {
                 look,
             ))
             .pressed_by(self.gestures(config, from_parent))
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
@@ -241,10 +243,11 @@ impl PanelNode for FirmwareUpgrades {
         message: FirmwareUpgradesMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<FirmwareUpgradesMessage> {
         match message {
             FirmwareUpgradesMessage::Install(terminal) => terminal.open().into(),
-            FirmwareUpgradesMessage::State(message) => self.state.update(message),
+            FirmwareUpgradesMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -259,6 +262,7 @@ impl CardedNode for FirmwareUpgrades {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let firmware = from_parent;
         let sections =

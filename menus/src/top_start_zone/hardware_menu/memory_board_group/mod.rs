@@ -159,7 +159,7 @@ impl MemoryBoardGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_row_state| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -176,7 +176,7 @@ impl MemoryBoardGroup {
                 placed(
                     &self.memory_usage.state,
                     self.memory_usage
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(MemoryBoardMessage::MemoryUsage),
                 )
             }),
@@ -184,7 +184,7 @@ impl MemoryBoardGroup {
                 placed(
                     &self.memory_growth.state,
                     self.memory_growth
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(MemoryBoardMessage::MemoryGrowth),
                 )
             }),
@@ -192,7 +192,7 @@ impl MemoryBoardGroup {
                 placed(
                     &self.stall_pressure.state,
                     self.stall_pressure
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(MemoryBoardMessage::StallPressure),
                 )
             }),
@@ -201,7 +201,7 @@ impl MemoryBoardGroup {
                     placed(
                         &self.swap_paging.state,
                         self.swap_paging
-                            .view(config, clock, place, ())
+                            .view(config, clock, place, (), &self.state)
                             .map(MemoryBoardMessage::SwapPaging),
                     )
                 }),
@@ -216,7 +216,7 @@ impl MemoryBoardGroup {
                 let slot_key = key.clone();
                 placed(
                     &slot.state,
-                    slot.view(config, clock, place, self.row_input())
+                    slot.view(config, clock, place, self.row_input(), &self.state)
                         .map(move |message| {
                             MemoryBoardMessage::MemorySlot(slot_key.clone(), message)
                         }),
@@ -231,7 +231,7 @@ impl MemoryBoardGroup {
                 placed(
                     &module.state,
                     module
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(move |message| {
                             MemoryBoardMessage::ModuleTemperature(module_key.clone(), message)
                         }),
@@ -250,16 +250,36 @@ impl MemoryBoardGroup {
         let module_keys: Vec<String> = self.module_temperatures.keys().cloned().collect();
         NodeAction::Batch(vec![
             self.memory_usage
-                .update(MemoryUsageMessage::State(message.clone()), config, clock)
+                .update(
+                    MemoryUsageMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(MemoryBoardMessage::MemoryUsage),
             self.memory_growth
-                .update(MemoryGrowthMessage::State(message.clone()), config, clock)
+                .update(
+                    MemoryGrowthMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(MemoryBoardMessage::MemoryGrowth),
             self.stall_pressure
-                .update(StallPressureMessage::State(message.clone()), config, clock)
+                .update(
+                    StallPressureMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(MemoryBoardMessage::StallPressure),
             self.swap_paging
-                .update(SwapPagingMessage::State(message.clone()), config, clock)
+                .update(
+                    SwapPagingMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(MemoryBoardMessage::SwapPaging),
             keyed_rows_update(
                 &mut self.memory_slots,
@@ -268,6 +288,7 @@ impl MemoryBoardGroup {
                 MemoryBoardMessage::MemorySlot,
                 config,
                 clock,
+                &self.state,
             ),
             keyed_rows_update(
                 &mut self.module_temperatures,
@@ -276,6 +297,7 @@ impl MemoryBoardGroup {
                 MemoryBoardMessage::ModuleTemperature,
                 config,
                 clock,
+                &self.state,
             ),
         ])
     }
@@ -284,6 +306,7 @@ impl MemoryBoardGroup {
 impl PanelNode for MemoryBoardGroup {
     type Message = MemoryBoardMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -291,6 +314,7 @@ impl PanelNode for MemoryBoardGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MemoryBoardMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, MemoryBoardMessage> {
             IconGlyph::from(Phosphor::Database(Weight::Regular))
@@ -313,6 +337,7 @@ impl PanelNode for MemoryBoardGroup {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -321,7 +346,7 @@ impl PanelNode for MemoryBoardGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin() == PinState::Pinned,
+                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -341,6 +366,7 @@ impl PanelNode for MemoryBoardGroup {
         message: MemoryBoardMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MemoryBoardMessage> {
         match message {
             MemoryBoardMessage::Hardware(delivery) => {
@@ -355,19 +381,19 @@ impl PanelNode for MemoryBoardGroup {
             }
             MemoryBoardMessage::MemoryUsage(message) => self
                 .memory_usage
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MemoryBoardMessage::MemoryUsage),
             MemoryBoardMessage::MemoryGrowth(message) => self
                 .memory_growth
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MemoryBoardMessage::MemoryGrowth),
             MemoryBoardMessage::StallPressure(message) => self
                 .stall_pressure
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MemoryBoardMessage::StallPressure),
             MemoryBoardMessage::SwapPaging(message) => self
                 .swap_paging
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MemoryBoardMessage::SwapPaging),
             MemoryBoardMessage::MemorySlot(key, message) => keyed_rows_update(
                 &mut self.memory_slots,
@@ -376,6 +402,7 @@ impl PanelNode for MemoryBoardGroup {
                 MemoryBoardMessage::MemorySlot,
                 config,
                 clock,
+                &self.state,
             ),
             MemoryBoardMessage::ModuleTemperature(key, message) => keyed_rows_update(
                 &mut self.module_temperatures,
@@ -384,6 +411,7 @@ impl PanelNode for MemoryBoardGroup {
                 MemoryBoardMessage::ModuleTemperature,
                 config,
                 clock,
+                &self.state,
             ),
             MemoryBoardMessage::State(NodeStateMessage::Restore(stored)) => {
                 self.stored = RestoredStates::Restored(stored.clone());
@@ -398,17 +426,26 @@ impl PanelNode for MemoryBoardGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<MemoryBoardMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<MemoryBoardMessage> {
         let group_liveness = self.state.liveness();
         let hardware = if any_live(
-            iter::once(group_liveness)
-                .chain(self.memory_slots.values().map(|slot| slot.state.liveness())),
+            iter::once(group_liveness).chain(
+                self.memory_slots
+                    .values()
+                    .map(|slot| slot.state.liveness(&self.state)),
+            ),
         ) {
             self.system_bus
                 .snapshot_subscription::<HostHardware>(|bus| bus)
@@ -420,7 +457,7 @@ impl PanelNode for MemoryBoardGroup {
             iter::once(group_liveness).chain(
                 self.module_temperatures
                     .values()
-                    .map(|module| module.state.liveness()),
+                    .map(|module| module.state.liveness(&self.state)),
             ),
         ) {
             snapshot_subscription::<MemoryModuleTemperatures>(())
@@ -432,16 +469,16 @@ impl PanelNode for MemoryBoardGroup {
             hardware,
             module_temperatures,
             self.memory_usage
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(MemoryBoardMessage::MemoryUsage),
             self.memory_growth
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(MemoryBoardMessage::MemoryGrowth),
             self.stall_pressure
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(MemoryBoardMessage::StallPressure),
             self.swap_paging
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(MemoryBoardMessage::SwapPaging),
         ])
     }
@@ -459,27 +496,35 @@ impl MemoryBoardGroup {
         let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.memory_usage.name() => {
-                Some(self.memory_usage.hover_card(config, clock, ()))
+                Some(self.memory_usage.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.memory_growth.name() => {
-                Some(self.memory_growth.hover_card(config, clock, ()))
+                Some(
+                    self.memory_growth
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name if *name == self.stall_pressure.name() => {
-                Some(self.stall_pressure.hover_card(config, clock, ()))
+                Some(
+                    self.stall_pressure
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name if *name == self.swap_paging.name() => {
-                Some(self.swap_paging.hover_card(config, clock, ()))
+                Some(self.swap_paging.hover_card(config, clock, (), &self.state))
             }
             name => self
                 .memory_slots
                 .values()
                 .find(|slot| slot.name == *name)
-                .map(|slot| slot.hover_card(config, clock, self.row_input()))
+                .map(|slot| slot.hover_card(config, clock, self.row_input(), &self.state))
                 .or_else(|| {
                     self.module_temperatures
                         .values()
                         .find(|module| module.name() == *name)
-                        .map(|module| module.hover_card(config, clock, self.row_input()))
+                        .map(|module| {
+                            module.hover_card(config, clock, self.row_input(), &self.state)
+                        })
                 }),
         }
     }

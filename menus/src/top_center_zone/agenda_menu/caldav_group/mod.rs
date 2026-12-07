@@ -150,15 +150,17 @@ impl CaldavGroup {
             (self.upcoming_events.presence(configured) == Presence::Listed).then(|| {
                 self.upcoming_events.state.menu_item(
                     self.upcoming_events
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(CaldavMessage::UpcomingEvents),
+                    &self.state,
                 )
             }),
             (self.open_tasks.presence(configured) == Presence::Listed).then(|| {
                 self.open_tasks.state.menu_item(
                     self.open_tasks
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(CaldavMessage::OpenTasks),
+                    &self.state,
                 )
             }),
         ]
@@ -175,10 +177,20 @@ impl CaldavGroup {
     ) -> NodeAction<CaldavMessage> {
         NodeAction::Batch(vec![
             self.upcoming_events
-                .update(UpcomingEventsMessage::State(message.clone()), config, clock)
+                .update(
+                    UpcomingEventsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(CaldavMessage::UpcomingEvents),
             self.open_tasks
-                .update(OpenTasksMessage::State(message.clone()), config, clock)
+                .update(
+                    OpenTasksMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(CaldavMessage::OpenTasks),
         ])
     }
@@ -187,6 +199,7 @@ impl CaldavGroup {
 impl PanelNode for CaldavGroup {
     type Message = CaldavMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -194,6 +207,7 @@ impl PanelNode for CaldavGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CaldavMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -208,20 +222,20 @@ impl PanelNode for CaldavGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.upcoming_events.state.effective_pin() == PinState::Pinned
+                        (self.upcoming_events.state.effective_pin(&self.state) == PinState::Pinned
                             && self.upcoming_events.presence(self.configured(config))
                                 == Presence::Listed)
                             .then(|| {
                                 self.upcoming_events
-                                    .view(config, clock, DrawPlacement::PanelItem, ())
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(CaldavMessage::UpcomingEvents)
                             }),
-                        (self.open_tasks.state.effective_pin() == PinState::Pinned
+                        (self.open_tasks.state.effective_pin(&self.state) == PinState::Pinned
                             && self.open_tasks.presence(self.configured(config))
                                 == Presence::Listed)
                             .then(|| {
                                 self.open_tasks
-                                    .view(config, clock, DrawPlacement::PanelItem, ())
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(CaldavMessage::OpenTasks)
                             }),
                     ]
@@ -238,15 +252,16 @@ impl PanelNode for CaldavGroup {
         message: CaldavMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CaldavMessage> {
         match message {
             CaldavMessage::UpcomingEvents(message) => self
                 .upcoming_events
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(CaldavMessage::UpcomingEvents),
             CaldavMessage::OpenTasks(message) => self
                 .open_tasks
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(CaldavMessage::OpenTasks),
             CaldavMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -263,17 +278,23 @@ impl PanelNode for CaldavGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<CaldavMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CaldavMessage> {
         let Some(account) = self.account(&config.panel_menus.agenda.caldav) else {
             return Subscription::none();
         };
-        let events_feed = match self.upcoming_events.state.liveness() {
+        let events_feed = match self.upcoming_events.state.liveness(&self.state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
@@ -288,7 +309,7 @@ impl PanelNode for CaldavGroup {
                     CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(delivery)))
                 }),
         };
-        let tasks_feed = match self.open_tasks.state.liveness() {
+        let tasks_feed = match self.open_tasks.state.liveness(&self.state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
@@ -317,10 +338,13 @@ impl CaldavGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.upcoming_events.name() => {
-                Some(self.upcoming_events.hover_card(config, clock, ()))
+                Some(
+                    self.upcoming_events
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name if *name == self.open_tasks.name() => {
-                Some(self.open_tasks.hover_card(config, clock, ()))
+                Some(self.open_tasks.hover_card(config, clock, (), &self.state))
             }
             _ => None,
         }

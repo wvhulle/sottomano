@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{GroupSetting, IndicatorState, NodeStateMessage};
+use super::{IndicatorState, NodeStateMessage};
 use crate::group_menus::group_menu_state::StoredNodeStates;
 
 #[derive(Debug, Clone, Default)]
@@ -11,8 +11,7 @@ pub enum RestoredStates {
 }
 
 impl RestoredStates {
-    pub fn prepare(&self, state: &mut IndicatorState, inherited: &GroupSetting) {
-        state.inherited = inherited.clone();
+    pub fn prepare(&self, state: &mut IndicatorState) {
         if let RestoredStates::Restored(stored) = self {
             state.restore_from(stored);
         }

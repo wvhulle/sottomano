@@ -187,6 +187,7 @@ fn opened_downloads() -> NodeAction<SteamDownloadsMessage> {
 impl PanelNode for SteamDownloadsGroup {
     type Message = SteamDownloadsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -194,6 +195,7 @@ impl PanelNode for SteamDownloadsGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamDownloadsMessage> {
         let headline = match self.content_activity.get() {
             Some(activity)
@@ -258,6 +260,7 @@ impl PanelNode for SteamDownloadsGroup {
         message: SteamDownloadsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SteamDownloadsMessage> {
         match message {
             SteamDownloadsMessage::ContentActivity(delivery) => {
@@ -272,11 +275,11 @@ impl PanelNode for SteamDownloadsGroup {
             }
             SteamDownloadsMessage::Rate(message) => self
                 .rate
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SteamDownloadsMessage::Rate),
             SteamDownloadsMessage::HiddenEntries(message) => self
                 .hidden_entries
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SteamDownloadsMessage::HiddenEntries),
             SteamDownloadsMessage::Entry(app_name, message) => {
                 let Some(entry_row) = self
@@ -287,7 +290,7 @@ impl PanelNode for SteamDownloadsGroup {
                     return NodeAction::None;
                 };
                 entry_row
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| SteamDownloadsMessage::Entry(app_name.clone(), message))
             }
             SteamDownloadsMessage::State(
@@ -302,13 +305,19 @@ impl PanelNode for SteamDownloadsGroup {
             }
             SteamDownloadsMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<SteamDownloadsMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SteamDownloadsMessage> {
         snapshot_subscription::<SteamContentActivity>(())
             .map(SteamDownloadsMessage::ContentActivity)
     }
@@ -326,7 +335,7 @@ impl SteamDownloadsGroup {
             return Some(self.gestures(config, ()).hover_card(Vec::new()));
         };
         if *row == self.rate.name() {
-            return Some(self.rate.hover_card(config, clock, activity));
+            return Some(self.rate.hover_card(config, clock, activity, &self.state));
         }
         if *row == self.hidden_entries.name() {
             let waiting_count = waiting_entries(activity).count();
@@ -335,6 +344,7 @@ impl SteamDownloadsGroup {
                 config,
                 clock,
                 HiddenEntriesFromParent { hidden_count },
+                &self.state,
             ));
         }
         let Some(entry) = activity
@@ -355,6 +365,7 @@ impl SteamDownloadsGroup {
                 entry,
                 activity: &self.content_activity,
             },
+            &self.state,
         ))
     }
 }

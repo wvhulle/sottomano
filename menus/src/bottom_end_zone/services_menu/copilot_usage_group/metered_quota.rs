@@ -35,7 +35,7 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            BusLink, CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction,
+            BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
             NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -144,6 +144,7 @@ impl CopilotMeteredQuota {
 impl PanelNode for CopilotMeteredQuota {
     type Message = CopilotMeteredMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -151,6 +152,7 @@ impl PanelNode for CopilotMeteredQuota {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CopilotMeteredMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -169,12 +171,12 @@ impl PanelNode for CopilotMeteredQuota {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, look),
         }
     }
@@ -184,6 +186,7 @@ impl PanelNode for CopilotMeteredQuota {
         message: CopilotMeteredMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CopilotMeteredMessage> {
         match message {
             CopilotMeteredMessage::Metered(delivery) => {
@@ -193,20 +196,25 @@ impl PanelNode for CopilotMeteredQuota {
                 };
                 let alert = NodeAlert::from(metered_severity(metered, clock))
                     .with_quota_windows(metered.quotas(clock.utc()));
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
             CopilotMeteredMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<CopilotMeteredMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CopilotMeteredMessage> {
         let StoredSecret::Present(gh_auth_token) = &self.gh_auth_token else {
             return Subscription::none();
         };
-        match self.state.liveness() {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
@@ -229,6 +237,7 @@ impl CardedNode for CopilotMeteredQuota {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.metered

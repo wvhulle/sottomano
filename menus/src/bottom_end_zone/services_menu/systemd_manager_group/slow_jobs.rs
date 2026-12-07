@@ -48,8 +48,9 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -202,6 +203,7 @@ impl SlowJobsRow {
 impl PanelNode for SlowJobsRow {
     type Message = SlowJobsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -209,6 +211,7 @@ impl PanelNode for SlowJobsRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SlowJobsMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, SlowJobsMessage> {
             status_glyph(SLOW_JOBS_GLYPH.into(), look, config.theme.font.icon_size_px)
@@ -222,7 +225,7 @@ impl PanelNode for SlowJobsRow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(
@@ -235,7 +238,7 @@ impl PanelNode for SlowJobsRow {
                 look,
             ))
             .pressed_by(self.gestures(config, ()))
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -266,6 +269,7 @@ impl PanelNode for SlowJobsRow {
         message: SlowJobsMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SlowJobsMessage> {
         match message {
             SlowJobsMessage::Jobs(delivery) => {
@@ -278,18 +282,23 @@ impl PanelNode for SlowJobsRow {
                     &self.name(),
                     config,
                     clock,
+                    parent_state,
                 )
             }
             SlowJobsMessage::OpenLog(command) => command.open().into(),
             SlowJobsMessage::State(message) => {
                 self.scope_bus.adopt_for_scope(self.scope, &message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<SlowJobsMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SlowJobsMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .scope_bus
@@ -324,6 +333,7 @@ impl CardedNode for SlowJobsRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.jobs.sections_described_by(slow_jobs_hover_card) };
         self.gestures(config, from_parent).hover_card(sections)

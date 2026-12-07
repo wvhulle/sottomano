@@ -190,25 +190,50 @@ impl SystemdManagerGroup {
     ) -> NodeAction<SystemdManagerMessage> {
         NodeAction::Batch(vec![
             self.boot_duration
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(SystemdManagerMessage::BootDuration),
             self.startup_units
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(SystemdManagerMessage::StartupUnits),
             self.slow_system_jobs
-                .update(SlowJobsMessage::State(message.clone()), config, clock)
+                .update(
+                    SlowJobsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SystemdManagerMessage::SlowSystemJobs),
             self.slow_user_jobs
-                .update(SlowJobsMessage::State(message.clone()), config, clock)
+                .update(
+                    SlowJobsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SystemdManagerMessage::SlowUserJobs),
             self.failed_system
-                .update(FailedUnitsMessage::State(message.clone()), config, clock)
+                .update(
+                    FailedUnitsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SystemdManagerMessage::FailedSystem),
             self.failed_user
-                .update(FailedUnitsMessage::State(message.clone()), config, clock)
+                .update(
+                    FailedUnitsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SystemdManagerMessage::FailedUser),
             self.last_shutdown
-                .update(LastShutdownMessage::State(message.clone()), config, clock)
+                .update(
+                    LastShutdownMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SystemdManagerMessage::LastShutdown),
         ])
     }
@@ -217,6 +242,7 @@ impl SystemdManagerGroup {
 impl PanelNode for SystemdManagerGroup {
     type Message = SystemdManagerMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -224,6 +250,7 @@ impl PanelNode for SystemdManagerGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SystemdManagerMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -240,6 +267,7 @@ impl PanelNode for SystemdManagerGroup {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
+                            (),
                             (),
                         ))
                         .group_view(&self.state, config)
@@ -265,6 +293,7 @@ impl PanelNode for SystemdManagerGroup {
         message: SystemdManagerMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SystemdManagerMessage> {
         match message {
             SystemdManagerMessage::Boot(delivery) => {
@@ -280,6 +309,7 @@ impl PanelNode for SystemdManagerGroup {
                             &self.boot_duration.name(),
                             config,
                             clock,
+                            &self.state,
                         )
                         .map(SystemdManagerMessage::BootDuration),
                     self.startup_units
@@ -289,37 +319,38 @@ impl PanelNode for SystemdManagerGroup {
                             &self.startup_units.name(),
                             config,
                             clock,
+                            &self.state,
                         )
                         .map(SystemdManagerMessage::StartupUnits),
                 ])
             }
             SystemdManagerMessage::BootDuration(message) => self
                 .boot_duration
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SystemdManagerMessage::BootDuration),
             SystemdManagerMessage::StartupUnits(message) => self
                 .startup_units
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SystemdManagerMessage::StartupUnits),
             SystemdManagerMessage::SlowSystemJobs(message) => self
                 .slow_system_jobs
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SystemdManagerMessage::SlowSystemJobs),
             SystemdManagerMessage::SlowUserJobs(message) => self
                 .slow_user_jobs
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SystemdManagerMessage::SlowUserJobs),
             SystemdManagerMessage::FailedSystem(message) => self
                 .failed_system
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SystemdManagerMessage::FailedSystem),
             SystemdManagerMessage::FailedUser(message) => self
                 .failed_user
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SystemdManagerMessage::FailedUser),
             SystemdManagerMessage::LastShutdown(message) => self
                 .last_shutdown
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SystemdManagerMessage::LastShutdown),
             SystemdManagerMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -336,17 +367,23 @@ impl PanelNode for SystemdManagerGroup {
                 self.desktop_buses.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<SystemdManagerMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SystemdManagerMessage> {
         let readers_live = [
             self.state.liveness(),
-            self.boot_duration.state.liveness(),
-            self.startup_units.state.liveness(),
+            self.boot_duration.state.liveness(&self.state),
+            self.startup_units.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
@@ -374,19 +411,19 @@ impl PanelNode for SystemdManagerGroup {
         Subscription::batch([
             shared_readings,
             self.slow_system_jobs
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(SystemdManagerMessage::SlowSystemJobs),
             self.slow_user_jobs
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(SystemdManagerMessage::SlowUserJobs),
             self.failed_system
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(SystemdManagerMessage::FailedSystem),
             self.failed_user
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(SystemdManagerMessage::FailedUser),
             self.last_shutdown
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(SystemdManagerMessage::LastShutdown),
         ])
     }

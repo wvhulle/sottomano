@@ -39,6 +39,7 @@ pub struct TopCenterFromParent<'parent> {
 impl PanelNode for TopCenterZone {
     type Message = TopCenterMessage;
     type FromParent<'parent> = TopCenterFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -46,6 +47,7 @@ impl PanelNode for TopCenterZone {
         clock: Clock,
         _placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TopCenterMessage> {
         let handles = from_parent.handles;
         handles.strip(
@@ -64,6 +66,7 @@ impl PanelNode for TopCenterZone {
                             status: from_parent.status,
                             alert_sound: from_parent.alert_sound,
                         },
+                        (),
                     )
                     .map(TopCenterMessage::Agenda),
             )],
@@ -75,25 +78,30 @@ impl PanelNode for TopCenterZone {
         message: TopCenterMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TopCenterMessage> {
         match message {
             TopCenterMessage::Agenda(message) => self
                 .agenda
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(TopCenterMessage::Agenda),
             TopCenterMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopCenterMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.agenda
-                    .update(AgendaMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(AgendaMenuMessage::Shared(shared.clone()), config, clock, ())
                     .map(TopCenterMessage::Agenda),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<TopCenterMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<TopCenterMessage> {
         Subscription::batch([self
             .agenda
-            .subscription(config)
+            .subscription(config, ())
             .map(TopCenterMessage::Agenda)])
     }
 }

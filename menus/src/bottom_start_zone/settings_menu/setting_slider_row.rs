@@ -18,8 +18,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     slider_control::{Action as SliderAction, ControlMessage, SliderControl, SliderShownIndicator},
 };
@@ -70,6 +70,7 @@ impl SettingSliderRow {
 impl PanelNode for SettingSliderRow {
     type Message = SliderRowMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -77,6 +78,7 @@ impl PanelNode for SettingSliderRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SliderRowMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -89,11 +91,11 @@ impl PanelNode for SettingSliderRow {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.slider.menu_view(config).map(SliderRowMessage::Control))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                PanelItem::new(self.value_view(config)).view(&self.state, config)
+                PanelItem::new(self.value_view(config)).view(&self.state, parent_state, config)
             }
             DrawPlacement::Handle(_) => self.icon_view(config),
         }
@@ -120,6 +122,7 @@ impl PanelNode for SettingSliderRow {
         message: SliderRowMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SliderRowMessage> {
         match message {
             SliderRowMessage::Control(control) => match self.slider.update(control) {
@@ -129,7 +132,7 @@ impl PanelNode for SettingSliderRow {
                 | SliderAction::Adjust(_)
                 | SliderAction::Right => NodeAction::None,
             },
-            SliderRowMessage::State(message) => self.state.update(message),
+            SliderRowMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -144,6 +147,7 @@ impl CardedNode for SettingSliderRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.slider.readout_hover_card())

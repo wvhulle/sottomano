@@ -34,8 +34,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-            PanelNode,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            PanelItem, PanelNode,
         },
     },
     top_center_zone::agenda_menu::session_focus_group::SessionFocusReadings,
@@ -212,6 +212,7 @@ impl DailyTotals {
 impl PanelNode for DailyTotals {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SessionFocusReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -219,6 +220,7 @@ impl PanelNode for DailyTotals {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -265,12 +267,12 @@ impl PanelNode for DailyTotals {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, totals))
                     .value(value_view(config, totals))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, totals))
                 .value(value_view(config, totals))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, totals),
         }
     }
@@ -280,8 +282,9 @@ impl PanelNode for DailyTotals {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -295,6 +298,7 @@ impl CardedNode for DailyTotals {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.sections(&from_parent.daily_totals))

@@ -29,7 +29,7 @@ impl ScreenEdgeGroup {
         clock: Clock,
     ) -> Vec<Element<'node, ScreenEdgeMessage>> {
         let place = DrawPlacement::PanelItem;
-        pinned_view(self.edge_shadow.state.effective_pin(), || {
+        pinned_view(self.edge_shadow.state.effective_pin(&self.state), || {
             self.edge_shadow
                 .view(
                     config,
@@ -38,23 +38,24 @@ impl ScreenEdgeGroup {
                     SwitchRowFromParent {
                         setting: self.visibility,
                     },
+                    &self.state,
                 )
                 .map(ScreenEdgeMessage::EdgeShadow)
         })
         .into_iter()
         .chain(pinned_view(
-            self.edge_shadow_opacity.state.effective_pin(),
+            self.edge_shadow_opacity.state.effective_pin(&self.state),
             || {
                 self.edge_shadow_opacity
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadowOpacity)
             },
         ))
         .chain(pinned_view(
-            self.edge_shadow_reach.state.effective_pin(),
+            self.edge_shadow_reach.state.effective_pin(&self.state),
             || {
                 self.edge_shadow_reach
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadowReach)
             },
         ))
@@ -65,6 +66,7 @@ impl ScreenEdgeGroup {
 impl PanelNode for ScreenEdgeGroup {
     type Message = ScreenEdgeMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -72,6 +74,7 @@ impl PanelNode for ScreenEdgeGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ScreenEdgeMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
@@ -101,6 +104,7 @@ impl PanelNode for ScreenEdgeGroup {
         message: ScreenEdgeMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ScreenEdgeMessage> {
         match message {
             ScreenEdgeMessage::EdgeShadow(SwitchRowMessage::Pressed) => {
@@ -109,7 +113,7 @@ impl PanelNode for ScreenEdgeGroup {
             }
             ScreenEdgeMessage::EdgeShadow(message) => self
                 .edge_shadow
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ScreenEdgeMessage::EdgeShadow),
             ScreenEdgeMessage::EdgeShadowOpacity(SliderRowMessage::Control(control)) => {
                 match self.edge_shadow_opacity.slider.update(control) {
@@ -123,7 +127,7 @@ impl PanelNode for ScreenEdgeGroup {
             }
             ScreenEdgeMessage::EdgeShadowOpacity(message) => self
                 .edge_shadow_opacity
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ScreenEdgeMessage::EdgeShadowOpacity),
             ScreenEdgeMessage::EdgeShadowReach(SliderRowMessage::Control(control)) => {
                 match self.edge_shadow_reach.slider.update(control) {
@@ -138,7 +142,7 @@ impl PanelNode for ScreenEdgeGroup {
             }
             ScreenEdgeMessage::EdgeShadowReach(message) => self
                 .edge_shadow_reach
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ScreenEdgeMessage::EdgeShadowReach),
             ScreenEdgeMessage::Adopted(stored) => {
                 self.adopt_stored(stored);
@@ -159,8 +163,10 @@ impl PanelNode for ScreenEdgeGroup {
                     self.edge_shadow_opacity.slider.close();
                     self.edge_shadow_reach.slider.close();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

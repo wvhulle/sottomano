@@ -34,11 +34,13 @@ impl IdlePauseGroups {
         placed: &impl Fn(&IndicatorState, Element<'node, IdlePauseMessage>) -> Placed,
     ) -> Vec<Placed> {
         let standby = match stage {
-            IdleAction::Sleep if selection.admits(self.standby.state.effective_pin()) => {
+            IdleAction::Sleep
+                if selection.admits(self.standby.state.effective_pin(&self.state)) =>
+            {
                 vec![placed(
                     &self.standby.state,
                     self.standby
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(IdlePauseMessage::Standby),
                 )]
             }
@@ -49,25 +51,27 @@ impl IdlePauseGroups {
             | IdleAction::PowerOff => Vec::new(),
         };
         let timer_row = self.timer_row(stage);
-        let timer = selection.admits(timer_row.state.effective_pin()).then(|| {
-            placed(
-                &timer_row.state,
-                timer_row
-                    .view(config, clock, place, self.row_input())
-                    .map(move |message| IdlePauseMessage::StageTimer(stage, message)),
-            )
-        });
+        let timer = selection
+            .admits(timer_row.state.effective_pin(&self.state))
+            .then(|| {
+                placed(
+                    &timer_row.state,
+                    timer_row
+                        .view(config, clock, place, self.row_input(), &self.state)
+                        .map(move |message| IdlePauseMessage::StageTimer(stage, message)),
+                )
+            });
         let blockers = self
             .blocker_rows
             .iter()
             .filter(move |row| {
-                row.blocker.pause == stage && selection.admits(row.state.effective_pin())
+                row.blocker.pause == stage && selection.admits(row.state.effective_pin(&self.state))
             })
             .map(move |row| {
                 let key = BlockerKey::from(&row.blocker);
                 placed(
                     &row.state,
-                    row.view(config, clock, place, self.row_input())
+                    row.view(config, clock, place, self.row_input(), &self.state)
                         .map(move |message| IdlePauseMessage::Blocker(key.clone(), message)),
                 )
             });
@@ -81,7 +85,7 @@ impl IdlePauseGroups {
         };
         let shutdown = match stage {
             IdleAction::PowerOff
-                if selection.admits(self.scheduled_shutdown.state.effective_pin()) =>
+                if selection.admits(self.scheduled_shutdown.state.effective_pin(&self.state)) =>
             {
                 self.readings
                     .scheduled_shutdown()
@@ -89,7 +93,7 @@ impl IdlePauseGroups {
                         placed(
                             &self.scheduled_shutdown.state,
                             self.scheduled_shutdown
-                                .view(config, clock, place, self.row_input())
+                                .view(config, clock, place, self.row_input(), &self.state)
                                 .map(IdlePauseMessage::ScheduledShutdown),
                         )
                     })
@@ -121,12 +125,13 @@ impl IdlePauseGroups {
     ) -> Vec<Placed> {
         let system_delay = match self.readings.system_delay_shown() {
             SystemDelayShown::Shown { .. }
-                if selection.admits(self.system_hibernate_delay.state.effective_pin()) =>
+                if selection
+                    .admits(self.system_hibernate_delay.state.effective_pin(&self.state)) =>
             {
                 vec![placed(
                     &self.system_hibernate_delay.state,
                     self.system_hibernate_delay
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(IdlePauseMessage::SystemHibernateDelay),
                 )]
             }
@@ -134,12 +139,16 @@ impl IdlePauseGroups {
         };
         let failure = match self.readings.delay_failure_shown() {
             DelayFailureShown::Shown(_)
-                if selection.admits(self.hibernate_delay_failure.state.effective_pin()) =>
+                if selection.admits(
+                    self.hibernate_delay_failure
+                        .state
+                        .effective_pin(&self.state),
+                ) =>
             {
                 vec![placed(
                     &self.hibernate_delay_failure.state,
                     self.hibernate_delay_failure
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(IdlePauseMessage::HibernateDelayFailure),
                 )]
             }
@@ -159,7 +168,7 @@ impl IdlePauseGroups {
             clock,
             DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -172,12 +181,12 @@ impl IdlePauseGroups {
         placed: impl Fn(&IndicatorState, Element<'node, IdlePauseMessage>) -> Placed,
     ) -> Vec<Placed> {
         let timeline = selection
-            .admits(self.timeline.state.effective_pin())
+            .admits(self.timeline.state.effective_pin(&self.state))
             .then(|| {
                 placed(
                     &self.timeline.state,
                     self.timeline
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(IdlePauseMessage::Timeline),
                 )
             });
@@ -203,33 +212,43 @@ impl IdlePauseGroups {
             .into_iter()
             .find(|stage| *row == self.timer_row(*stage).name())
         {
-            return Some(self.timer_row(stage).hover_card(config, clock, row_input));
+            return Some(
+                self.timer_row(stage)
+                    .hover_card(config, clock, row_input, &self.state),
+            );
         }
         if let Some(blocker_row) = self
             .blocker_rows
             .iter()
             .find(|blocker_row| *row == blocker_row.name())
         {
-            return Some(blocker_row.hover_card(config, clock, row_input));
+            return Some(blocker_row.hover_card(config, clock, row_input, &self.state));
         }
         match row {
             name if *name == self.timeline.name() => {
-                Some(self.timeline.hover_card(config, clock, row_input))
+                Some(
+                    self.timeline
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.standby.name() => {
-                Some(self.standby.hover_card(config, clock, row_input))
+                Some(
+                    self.standby
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.system_hibernate_delay.name() => Some(
                 self.system_hibernate_delay
-                    .hover_card(config, clock, row_input),
+                    .hover_card(config, clock, row_input, &self.state),
             ),
             name if *name == self.hibernate_delay_failure.name() => Some(
                 self.hibernate_delay_failure
-                    .hover_card(config, clock, row_input),
+                    .hover_card(config, clock, row_input, &self.state),
             ),
-            name if *name == self.scheduled_shutdown.name() => {
-                Some(self.scheduled_shutdown.hover_card(config, clock, row_input))
-            }
+            name if *name == self.scheduled_shutdown.name() => Some(
+                self.scheduled_shutdown
+                    .hover_card(config, clock, row_input, &self.state),
+            ),
             _ => None,
         }
     }

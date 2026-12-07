@@ -25,8 +25,8 @@ use super::ControllerRowFromParent;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
 };
 
@@ -144,6 +144,7 @@ impl ControllerBatteryRow {}
 impl PanelNode for ControllerBatteryRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -151,6 +152,7 @@ impl PanelNode for ControllerBatteryRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         let Some(shown) = ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link)
         else {
@@ -180,14 +182,14 @@ impl PanelNode for ControllerBatteryRow {
                             )
                         })
                         .value(value())
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 );
                 menu_row.view(layout, menu_metrics(config))
             }
             DrawPlacement::PanelItem => {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
-                    .view(&self.state, config)
+                    .view(&self.state, parent_state, config)
             }
             DrawPlacement::Handle(_) => value(),
         }
@@ -198,8 +200,9 @@ impl PanelNode for ControllerBatteryRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -213,6 +216,7 @@ impl CardedNode for ControllerBatteryRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link)

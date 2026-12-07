@@ -39,6 +39,7 @@ pub enum ServicesMenuMessage {
 impl PanelNode for ServicesMenu {
     type Message = ServicesMenuMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -46,67 +47,68 @@ impl PanelNode for ServicesMenu {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ServicesMenuMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 Column::with_children([
                     self.llama_server
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::LlamaServer),
                     self.ci_runs
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::CiRuns),
                     self.claude_usage
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::ClaudeUsage),
                     self.copilot_usage
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::CopilotUsage),
                     self.openrouter_credit
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::OpenRouterCredit),
                     self.systemd_manager
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::SystemdManager),
                     self.system_journal
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::SystemJournal),
                     self.user_journal
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::UserJournal),
                     self.pending_upgrades
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ())
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::PendingUpgrades),
                 ])
                 .into()
             }
             DrawPlacement::PanelItem => Row::with_children([
                 self.llama_server
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::LlamaServer),
                 self.ci_runs
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::CiRuns),
                 self.claude_usage
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::ClaudeUsage),
                 self.copilot_usage
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::CopilotUsage),
                 self.openrouter_credit
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::OpenRouterCredit),
                 self.systemd_manager
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::SystemdManager),
                 self.system_journal
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::SystemJournal),
                 self.user_journal
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::UserJournal),
                 self.pending_upgrades
-                    .view(config, clock, DrawPlacement::PanelItem, ())
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::PendingUpgrades),
             ])
             .align_y(Alignment::Center)
@@ -120,107 +122,112 @@ impl PanelNode for ServicesMenu {
         message: ServicesMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ServicesMenuMessage> {
         match message {
             ServicesMenuMessage::LlamaServer(message) => self
                 .llama_server
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::LlamaServer),
             ServicesMenuMessage::CiRuns(message) => self
                 .ci_runs
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::CiRuns),
             ServicesMenuMessage::ClaudeUsage(message) => self
                 .claude_usage
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::ClaudeUsage),
             ServicesMenuMessage::CopilotUsage(message) => self
                 .copilot_usage
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::CopilotUsage),
             ServicesMenuMessage::OpenRouterCredit(message) => self
                 .openrouter_credit
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::OpenRouterCredit),
             ServicesMenuMessage::SystemdManager(message) => self
                 .systemd_manager
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::SystemdManager),
             ServicesMenuMessage::SystemJournal(message) => self
                 .system_journal
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::SystemJournal),
             ServicesMenuMessage::UserJournal(message) => self
                 .user_journal
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::UserJournal),
             ServicesMenuMessage::PendingUpgrades(message) => self
                 .pending_upgrades
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(ServicesMenuMessage::PendingUpgrades),
             ServicesMenuMessage::Shared(shared) => {
                 let restore = || shared.clone();
                 NodeAction::Batch(vec![
                     self.llama_server
-                        .update(LlamaServerMessage::State(restore()), config, clock)
+                        .update(LlamaServerMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::LlamaServer),
                     self.ci_runs
-                        .update(CiRunsMessage::State(restore()), config, clock)
+                        .update(CiRunsMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::CiRuns),
                     self.claude_usage
-                        .update(ClaudeUsageMessage::State(restore()), config, clock)
+                        .update(ClaudeUsageMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::ClaudeUsage),
                     self.copilot_usage
-                        .update(CopilotUsageMessage::State(restore()), config, clock)
+                        .update(CopilotUsageMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::CopilotUsage),
                     self.openrouter_credit
-                        .update(OpenRouterCreditMessage::State(restore()), config, clock)
+                        .update(OpenRouterCreditMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::OpenRouterCredit),
                     self.systemd_manager
-                        .update(SystemdManagerMessage::State(restore()), config, clock)
+                        .update(SystemdManagerMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::SystemdManager),
                     self.system_journal
-                        .update(JournalScopeMessage::State(restore()), config, clock)
+                        .update(JournalScopeMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::SystemJournal),
                     self.user_journal
-                        .update(JournalScopeMessage::State(restore()), config, clock)
+                        .update(JournalScopeMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::UserJournal),
                     self.pending_upgrades
-                        .update(PendingUpgradesMessage::State(restore()), config, clock)
+                        .update(PendingUpgradesMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::PendingUpgrades),
                 ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<ServicesMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ServicesMenuMessage> {
         Subscription::batch([
             self.llama_server
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::LlamaServer),
             self.ci_runs
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::CiRuns),
             self.claude_usage
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::ClaudeUsage),
             self.copilot_usage
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::CopilotUsage),
             self.openrouter_credit
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::OpenRouterCredit),
             self.systemd_manager
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::SystemdManager),
             self.system_journal
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::SystemJournal),
             self.user_journal
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::UserJournal),
             self.pending_upgrades
-                .subscription(config)
+                .subscription(config, ())
                 .map(ServicesMenuMessage::PendingUpgrades),
         ])
     }
@@ -264,6 +271,7 @@ impl ServicesMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.llama_server.rows_view(config, clock, layout),
             }
@@ -274,7 +282,7 @@ impl ServicesMenu {
                 identity: self.ci_runs.state.identity.clone(),
                 header: self
                     .ci_runs
-                    .view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                    .view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
                 rows: self.ci_runs.rows_view(config, clock, layout),
             }
             .map(ServicesMenuMessage::CiRuns),
@@ -286,6 +294,7 @@ impl ServicesMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.claude_usage.rows_view(config, clock, layout),
@@ -300,6 +309,7 @@ impl ServicesMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.copilot_usage.rows_view(config, clock, layout),
             }
@@ -312,6 +322,7 @@ impl ServicesMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.openrouter_credit.rows_view(config, clock, layout),
@@ -326,6 +337,7 @@ impl ServicesMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.systemd_manager.rows_view(config, clock, layout),
             }
@@ -338,6 +350,7 @@ impl ServicesMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.system_journal.rows_view(config, clock, layout),
@@ -352,6 +365,7 @@ impl ServicesMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.user_journal.rows_view(config, clock, layout),
             }
@@ -364,6 +378,7 @@ impl ServicesMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.pending_upgrades.rows_view(config, clock, layout),

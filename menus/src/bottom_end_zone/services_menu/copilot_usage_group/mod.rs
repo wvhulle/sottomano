@@ -143,7 +143,7 @@ impl CopilotUsageGroup {
         place: DrawPlacement,
     ) -> Element<'node, CopilotUsageMessage> {
         self.metered_quota
-            .view(config, clock, place, ())
+            .view(config, clock, place, (), &self.state)
             .map(CopilotUsageMessage::MeteredQuota)
     }
 
@@ -157,7 +157,7 @@ impl CopilotUsageGroup {
             config,
             clock,
             DrawPlacement::MenuRow(layout),
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -177,26 +177,26 @@ impl CopilotUsageGroup {
                 row_shown(
                     place,
                     Presence::Listed,
-                    self.most_used_model.state.effective_pin(),
+                    self.most_used_model.state.effective_pin(&self.state),
                 )
                 .then(|| {
                     placed(
                         &self.most_used_model.state,
                         self.most_used_model
-                            .view(config, clock, place, input)
+                            .view(config, clock, place, input, &self.state)
                             .map(CopilotUsageMessage::MostUsedModel),
                     )
                 }),
                 row_shown(
                     place,
                     Presence::Listed,
-                    self.most_used_spend.state.effective_pin(),
+                    self.most_used_spend.state.effective_pin(&self.state),
                 )
                 .then(|| {
                     placed(
                         &self.most_used_spend.state,
                         self.most_used_spend
-                            .view(config, clock, place, input)
+                            .view(config, clock, place, input, &self.state)
                             .map(CopilotUsageMessage::MostUsedSpend),
                     )
                 }),
@@ -206,39 +206,39 @@ impl CopilotUsageGroup {
             row_shown(
                 place,
                 self.metered_quota.presence(),
-                self.metered_quota.state.effective_pin(),
+                self.metered_quota.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.metered_quota.state,
                     self.metered_quota
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(CopilotUsageMessage::MeteredQuota),
                 )
             }),
             row_shown(
                 place,
                 self.free_quota.presence(),
-                self.free_quota.state.effective_pin(),
+                self.free_quota.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.free_quota.state,
                     self.free_quota
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(CopilotUsageMessage::FreeQuota),
                 )
             }),
             row_shown(
                 place,
                 self.presence_of_cli_spend(),
-                self.cli_spend.state.effective_pin(),
+                self.cli_spend.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.cli_spend.state,
                     self.cli_spend
-                        .view(config, clock, place, &self.cli)
+                        .view(config, clock, place, &self.cli, &self.state)
                         .map(CopilotUsageMessage::CliSpend),
                 )
             }),
@@ -257,19 +257,29 @@ impl CopilotUsageGroup {
     ) -> NodeAction<CopilotUsageMessage> {
         NodeAction::Batch(vec![
             self.metered_quota
-                .update(CopilotMeteredMessage::State(message.clone()), config, clock)
+                .update(
+                    CopilotMeteredMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(CopilotUsageMessage::MeteredQuota),
             self.free_quota
-                .update(CopilotFreeMessage::State(message.clone()), config, clock)
+                .update(
+                    CopilotFreeMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(CopilotUsageMessage::FreeQuota),
             self.cli_spend
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(CopilotUsageMessage::CliSpend),
             self.most_used_model
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(CopilotUsageMessage::MostUsedModel),
             self.most_used_spend
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(CopilotUsageMessage::MostUsedSpend),
         ])
     }
@@ -289,6 +299,7 @@ impl CopilotUsageGroup {
 impl PanelNode for CopilotUsageGroup {
     type Message = CopilotUsageMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -296,6 +307,7 @@ impl PanelNode for CopilotUsageGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CopilotUsageMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, CopilotUsageMessage> {
             IconGlyph::from(SimpleIcon::GitHubCopilot)
@@ -321,6 +333,7 @@ impl PanelNode for CopilotUsageGroup {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
+                            (),
                             (),
                         ))
                         .group_view(&self.state, config)
@@ -350,6 +363,7 @@ impl PanelNode for CopilotUsageGroup {
         message: CopilotUsageMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CopilotUsageMessage> {
         match message {
             CopilotUsageMessage::Cli(delivery) => {
@@ -364,28 +378,29 @@ impl PanelNode for CopilotUsageGroup {
                         &self.cli_spend.name(),
                         config,
                         clock,
+                        &self.state,
                     )
                     .map(CopilotUsageMessage::CliSpend)
             }
             CopilotUsageMessage::MeteredQuota(message) => self
                 .metered_quota
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(CopilotUsageMessage::MeteredQuota),
             CopilotUsageMessage::FreeQuota(message) => self
                 .free_quota
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(CopilotUsageMessage::FreeQuota),
             CopilotUsageMessage::CliSpend(message) => self
                 .cli_spend
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(CopilotUsageMessage::CliSpend),
             CopilotUsageMessage::MostUsedModel(message) => self
                 .most_used_model
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(CopilotUsageMessage::MostUsedModel),
             CopilotUsageMessage::MostUsedSpend(message) => self
                 .most_used_spend
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(CopilotUsageMessage::MostUsedSpend),
             CopilotUsageMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -398,17 +413,23 @@ impl PanelNode for CopilotUsageGroup {
             }
             CopilotUsageMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<CopilotUsageMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CopilotUsageMessage> {
         let readers_live = [
-            self.cli_spend.state.liveness(),
-            self.most_used_model.state.liveness(),
-            self.most_used_spend.state.liveness(),
+            self.cli_spend.state.liveness(&self.state),
+            self.most_used_model.state.liveness(&self.state),
+            self.most_used_spend.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
@@ -421,10 +442,10 @@ impl PanelNode for CopilotUsageGroup {
         Subscription::batch([
             shared_readings,
             self.metered_quota
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(CopilotUsageMessage::MeteredQuota),
             self.free_quota
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(CopilotUsageMessage::FreeQuota),
         ])
     }
@@ -442,13 +463,19 @@ impl CopilotUsageGroup {
         let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.metered_quota.name() => {
-                Some(self.metered_quota.hover_card(config, clock, ()))
+                Some(
+                    self.metered_quota
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name if *name == self.free_quota.name() => {
-                Some(self.free_quota.hover_card(config, clock, ()))
+                Some(self.free_quota.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.cli_spend.name() => {
-                Some(self.cli_spend.hover_card(config, clock, &self.cli))
+                Some(
+                    self.cli_spend
+                        .hover_card(config, clock, &self.cli, &self.state),
+                )
             }
             name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
                 self.most_used_model.hover_card(
@@ -458,6 +485,7 @@ impl CopilotUsageGroup {
                         ranking,
                         source: &self.cli,
                     },
+                    &self.state,
                 )
             }),
             name if *name == self.most_used_spend.name() => self.model_ranking().map(|ranking| {
@@ -468,6 +496,7 @@ impl CopilotUsageGroup {
                         ranking,
                         source: &self.cli,
                     },
+                    &self.state,
                 )
             }),
             _ => None,

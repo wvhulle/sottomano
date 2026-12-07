@@ -32,8 +32,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -118,6 +118,7 @@ impl ExitNodeChoice {
 impl PanelNode for ExitNodeChoice {
     type Message = TailnetRowMessage;
     type FromParent<'parent> = &'parent TailnetReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
         &'node self,
@@ -155,6 +156,7 @@ impl PanelNode for ExitNodeChoice {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TailnetRowMessage> {
         let gestures = self.gestures(config, from_parent);
         match placement {
@@ -163,7 +165,7 @@ impl PanelNode for ExitNodeChoice {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(self.value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -176,7 +178,7 @@ impl PanelNode for ExitNodeChoice {
                 .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent, &gestures),
         }
     }
@@ -186,10 +188,11 @@ impl PanelNode for ExitNodeChoice {
         message: TailnetRowMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TailnetRowMessage> {
         match message {
             TailnetRowMessage::Press(_) => NodeAction::None,
-            TailnetRowMessage::State(message) => self.state.update(message),
+            TailnetRowMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -204,6 +207,7 @@ impl CardedNode for ExitNodeChoice {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections = 'sections: {

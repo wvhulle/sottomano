@@ -216,18 +216,22 @@ impl ScreenEdgeGroup {
                         SwitchRowFromParent {
                             setting: self.visibility,
                         },
+                        &self.state,
                     )
                     .map(ScreenEdgeMessage::EdgeShadow),
+                &self.state,
             ),
             self.edge_shadow_opacity.state.menu_item(
                 self.edge_shadow_opacity
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadowOpacity),
+                &self.state,
             ),
             self.edge_shadow_reach.state.menu_item(
                 self.edge_shadow_reach
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadowReach),
+                &self.state,
             ),
         ]
     }
@@ -240,13 +244,28 @@ impl ScreenEdgeGroup {
     ) -> NodeAction<ScreenEdgeMessage> {
         NodeAction::Batch(vec![
             self.edge_shadow
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ScreenEdgeMessage::EdgeShadow),
             self.edge_shadow_opacity
-                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SliderRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ScreenEdgeMessage::EdgeShadowOpacity),
             self.edge_shadow_reach
-                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SliderRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ScreenEdgeMessage::EdgeShadowReach),
         ])
     }
@@ -267,13 +286,16 @@ impl ScreenEdgeGroup {
                 SwitchRowFromParent {
                     setting: self.visibility,
                 },
+                &self.state,
             )),
-            name if *name == self.edge_shadow_opacity.name() => {
-                Some(self.edge_shadow_opacity.hover_card(config, clock, ()))
-            }
-            name if *name == self.edge_shadow_reach.name() => {
-                Some(self.edge_shadow_reach.hover_card(config, clock, ()))
-            }
+            name if *name == self.edge_shadow_opacity.name() => Some(
+                self.edge_shadow_opacity
+                    .hover_card(config, clock, (), &self.state),
+            ),
+            name if *name == self.edge_shadow_reach.name() => Some(
+                self.edge_shadow_reach
+                    .hover_card(config, clock, (), &self.state),
+            ),
             _ => None,
         }
     }

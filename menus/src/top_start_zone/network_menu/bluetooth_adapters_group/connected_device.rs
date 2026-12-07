@@ -43,8 +43,8 @@ use crate::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
@@ -273,6 +273,7 @@ impl ConnectedPeripheral {
 impl PanelNode for ConnectedPeripheral {
     type Message = ConnectedPeripheralMessage;
     type FromParent<'parent> = PeripheralRowFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
         &'node self,
@@ -294,6 +295,7 @@ impl PanelNode for ConnectedPeripheral {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ConnectedPeripheralMessage> {
         let gestures = self.gestures(config, from_parent);
         match placement {
@@ -302,7 +304,7 @@ impl PanelNode for ConnectedPeripheral {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config, from_parent, clock))
                         .value(self.value_view(config, from_parent, clock))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -315,7 +317,7 @@ impl PanelNode for ConnectedPeripheral {
                 .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent, clock),
         }
     }
@@ -325,6 +327,7 @@ impl PanelNode for ConnectedPeripheral {
         message: ConnectedPeripheralMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ConnectedPeripheralMessage> {
         match message {
             ConnectedPeripheralMessage::Disconnect => logged_failure_task(
@@ -332,7 +335,7 @@ impl PanelNode for ConnectedPeripheral {
                 disconnect_bluetooth_device(self.device.object_path.clone()),
             )
             .into(),
-            ConnectedPeripheralMessage::State(message) => self.state.update(message),
+            ConnectedPeripheralMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -347,6 +350,7 @@ impl CardedNode for ConnectedPeripheral {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
             let input_reports = match self.input_reports(from_parent.gamepad) {

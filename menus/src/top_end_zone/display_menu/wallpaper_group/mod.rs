@@ -113,7 +113,7 @@ impl WallpaperGroup {
         place: DrawPlacement,
     ) -> Element<'node, WallpaperMessage> {
         self.wallpaper_lookup
-            .view(config, clock, place, self.row_input())
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(WallpaperMessage::WallpaperLookup)
     }
 
@@ -129,29 +129,33 @@ impl WallpaperGroup {
             (self.presence_of_wallpaper_lookup() == Presence::Listed).then(|| {
                 self.wallpaper_lookup.state.menu_item(
                     self.wallpaper_lookup
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(WallpaperMessage::WallpaperLookup),
+                    &self.state,
                 )
             }),
             (self.presence_of_wallpaper_place() == Presence::Listed).then(|| {
                 self.wallpaper_place.state.menu_item(
                     self.wallpaper_place
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(WallpaperMessage::WallpaperPlace),
+                    &self.state,
                 )
             }),
             (self.presence_of_wallpaper_article() == Presence::Listed).then(|| {
                 self.wallpaper_article.state.menu_item(
                     self.wallpaper_article
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(WallpaperMessage::WallpaperArticle),
+                    &self.state,
                 )
             }),
             (self.presence_of_wallpaper_photo() == Presence::Listed).then(|| {
                 self.wallpaper_photo.state.menu_item(
                     self.wallpaper_photo
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(WallpaperMessage::WallpaperPhoto),
+                    &self.state,
                 )
             }),
         ]
@@ -168,16 +172,16 @@ impl WallpaperGroup {
     ) -> NodeAction<WallpaperMessage> {
         NodeAction::Batch(vec![
             self.wallpaper_lookup
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperLookup),
             self.wallpaper_place
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperPlace),
             self.wallpaper_article
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperArticle),
             self.wallpaper_photo
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperPhoto),
         ])
     }
@@ -226,6 +230,7 @@ impl WallpaperGroup {
 impl PanelNode for WallpaperGroup {
     type Message = WallpaperMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -233,6 +238,7 @@ impl PanelNode for WallpaperGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WallpaperMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, WallpaperMessage> {
             IconGlyph::from(Phosphor::Mountains(Weight::Regular))
@@ -267,32 +273,58 @@ impl PanelNode for WallpaperGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.wallpaper_lookup.state.effective_pin() == PinState::Pinned
+                        (self.wallpaper_lookup.state.effective_pin(&self.state)
+                            == PinState::Pinned
                             && self.presence_of_wallpaper_lookup() == Presence::Listed)
                             .then(|| {
                                 self.wallpaper_lookup
-                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        self.row_input(),
+                                        &self.state,
+                                    )
                                     .map(WallpaperMessage::WallpaperLookup)
                             }),
-                        (self.wallpaper_place.state.effective_pin() == PinState::Pinned
+                        (self.wallpaper_place.state.effective_pin(&self.state) == PinState::Pinned
                             && self.presence_of_wallpaper_place() == Presence::Listed)
                             .then(|| {
                                 self.wallpaper_place
-                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        self.row_input(),
+                                        &self.state,
+                                    )
                                     .map(WallpaperMessage::WallpaperPlace)
                             }),
-                        (self.wallpaper_article.state.effective_pin() == PinState::Pinned
+                        (self.wallpaper_article.state.effective_pin(&self.state)
+                            == PinState::Pinned
                             && self.presence_of_wallpaper_article() == Presence::Listed)
                             .then(|| {
                                 self.wallpaper_article
-                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        self.row_input(),
+                                        &self.state,
+                                    )
                                     .map(WallpaperMessage::WallpaperArticle)
                             }),
-                        (self.wallpaper_photo.state.effective_pin() == PinState::Pinned
+                        (self.wallpaper_photo.state.effective_pin(&self.state) == PinState::Pinned
                             && self.presence_of_wallpaper_photo() == Presence::Listed)
                             .then(|| {
                                 self.wallpaper_photo
-                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        self.row_input(),
+                                        &self.state,
+                                    )
                                     .map(WallpaperMessage::WallpaperPhoto)
                             }),
                     ]
@@ -309,6 +341,7 @@ impl PanelNode for WallpaperGroup {
         message: WallpaperMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WallpaperMessage> {
         match message {
             WallpaperMessage::Lookup(delivery) => {
@@ -317,19 +350,19 @@ impl PanelNode for WallpaperGroup {
             }
             WallpaperMessage::WallpaperLookup(message) => self
                 .wallpaper_lookup
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperLookup),
             WallpaperMessage::WallpaperPlace(message) => self
                 .wallpaper_place
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperPlace),
             WallpaperMessage::WallpaperArticle(message) => self
                 .wallpaper_article
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperArticle),
             WallpaperMessage::WallpaperPhoto(message) => self
                 .wallpaper_photo
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperPhoto),
             WallpaperMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -346,21 +379,27 @@ impl PanelNode for WallpaperGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<WallpaperMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<WallpaperMessage> {
         let StoredSecret::Present(unsplash_key) = &self.unsplash_key else {
             return Subscription::none();
         };
         let readers_live = [
-            self.wallpaper_lookup.state.liveness(),
-            self.wallpaper_place.state.liveness(),
-            self.wallpaper_article.state.liveness(),
-            self.wallpaper_photo.state.liveness(),
+            self.wallpaper_lookup.state.liveness(&self.state),
+            self.wallpaper_place.state.liveness(&self.state),
+            self.wallpaper_article.state.liveness(&self.state),
+            self.wallpaper_photo.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
@@ -393,22 +432,24 @@ impl WallpaperGroup {
         match row {
             name if *name == self.wallpaper_lookup.name() => Some(
                 self.wallpaper_lookup
-                    .hover_card(config, clock, self.row_input()),
+                    .hover_card(config, clock, self.row_input(), &self.state),
             ),
-            name if *name == self.wallpaper_place.name() => Some(self.wallpaper_place.hover_card(
-                config,
-                clock,
-                self.row_input(),
-            )),
+            name if *name == self.wallpaper_place.name() => {
+                Some(
+                    self.wallpaper_place
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
+            }
             name if *name == self.wallpaper_article.name() => Some(
                 self.wallpaper_article
-                    .hover_card(config, clock, self.row_input()),
+                    .hover_card(config, clock, self.row_input(), &self.state),
             ),
-            name if *name == self.wallpaper_photo.name() => Some(self.wallpaper_photo.hover_card(
-                config,
-                clock,
-                self.row_input(),
-            )),
+            name if *name == self.wallpaper_photo.name() => {
+                Some(
+                    self.wallpaper_photo
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
+            }
             _ => None,
         }
     }

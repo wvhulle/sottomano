@@ -178,7 +178,7 @@ impl<'model> GroupMenuSettingsPanel<'model> {
             .map(GroupMenuMessage::SettingsState),
             rows: node_states
                 .layer
-                .rows_view(config, clock, layout)
+                .rows_view(config, clock, layout, &node_states.settings_state)
                 .into_iter()
                 .map(|row| row.map(GroupMenuMessage::Appearance))
                 .collect(),

@@ -138,7 +138,7 @@ impl BluetoothAdapterGroup {
                     let mut state = IndicatorState::from(
                         self.state.row_key(ConnectedPeripheral::row_name(device)),
                     );
-                    self.restored.prepare(&mut state, &self.state.setting());
+                    self.restored.prepare(&mut state);
                     ConnectedPeripheral {
                         state,
                         device: device.clone(),
@@ -160,7 +160,7 @@ impl BluetoothAdapterGroup {
         place: DrawPlacement,
     ) -> Element<'node, BluetoothAdapterMessage> {
         self.radio
-            .view(config, clock, place, self.row_input())
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(BluetoothAdapterMessage::Radio)
     }
 
@@ -183,7 +183,7 @@ impl BluetoothAdapterGroup {
             placed(
                 &self.radio.state,
                 self.radio
-                    .view(config, clock, placement, row_input)
+                    .view(config, clock, placement, row_input, &self.state)
                     .map(BluetoothAdapterMessage::Radio),
             )
         });
@@ -191,7 +191,7 @@ impl BluetoothAdapterGroup {
             placed(
                 &self.power.state,
                 self.power
-                    .view(config, clock, placement, row_input)
+                    .view(config, clock, placement, row_input, &self.state)
                     .map(BluetoothAdapterMessage::Power),
             )
         });
@@ -206,7 +206,7 @@ impl BluetoothAdapterGroup {
                         placed(
                             &peripheral.state,
                             peripheral
-                                .view(config, clock, placement, peripheral_input)
+                                .view(config, clock, placement, peripheral_input, &self.state)
                                 .map(move |message| {
                                     BluetoothAdapterMessage::Peripheral(address.clone(), message)
                                 }),
@@ -233,7 +233,7 @@ impl BluetoothAdapterGroup {
             },
             DrawPlacement::MenuRow(layout),
             |_| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -251,8 +251,12 @@ impl BluetoothAdapterGroup {
         let readings = &self.readings;
         let input = self.row_input();
         match row {
-            name if *name == self.radio.name() => Some(self.radio.hover_card(config, clock, input)),
-            name if *name == self.power.name() => Some(self.power.hover_card(config, clock, input)),
+            name if *name == self.radio.name() => {
+                Some(self.radio.hover_card(config, clock, input, &self.state))
+            }
+            name if *name == self.power.name() => {
+                Some(self.power.hover_card(config, clock, input, &self.state))
+            }
             name => self
                 .peripherals
                 .values()
@@ -263,7 +267,7 @@ impl BluetoothAdapterGroup {
                         gamepad,
                         reconnects,
                     };
-                    peripheral.hover_card(config, clock, peripheral_input)
+                    peripheral.hover_card(config, clock, peripheral_input, &self.state)
                 }),
         }
     }
@@ -277,10 +281,15 @@ impl BluetoothAdapterGroup {
         NodeAction::Batch(
             [
                 self.radio
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(BluetoothAdapterMessage::Radio),
                 self.power
-                    .update(AdapterPowerMessage::State(message.clone()), config, clock)
+                    .update(
+                        AdapterPowerMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(BluetoothAdapterMessage::Power),
             ]
             .into_iter()
@@ -291,6 +300,7 @@ impl BluetoothAdapterGroup {
                         ConnectedPeripheralMessage::State(message.clone()),
                         config,
                         clock,
+                        &self.state,
                     ),
                 )
             }))
@@ -302,6 +312,7 @@ impl BluetoothAdapterGroup {
 impl PanelNode for BluetoothAdapterGroup {
     type Message = BluetoothAdapterMessage;
     type FromParent<'parent> = BluetoothAdapterFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -309,6 +320,7 @@ impl PanelNode for BluetoothAdapterGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BluetoothAdapterMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, BluetoothAdapterMessage> {
             IconGlyph::from(Phosphor::BluetoothConnected(Weight::Regular))
@@ -346,7 +358,7 @@ impl PanelNode for BluetoothAdapterGroup {
                         clock,
                         from_parent,
                         DrawPlacement::PanelItem,
-                        |state| state.effective_pin() == PinState::Pinned,
+                        |state| state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -367,21 +379,25 @@ impl PanelNode for BluetoothAdapterGroup {
         message: BluetoothAdapterMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BluetoothAdapterMessage> {
         match message {
             BluetoothAdapterMessage::Radio(message) => self
                 .radio
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(BluetoothAdapterMessage::Radio),
             BluetoothAdapterMessage::Power(message) => self
                 .power
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(BluetoothAdapterMessage::Power),
             BluetoothAdapterMessage::Peripheral(address, message) => {
                 let Some(peripheral) = self.peripherals.get_mut(&address) else {
                     return NodeAction::None;
                 };
-                peripheral_action(&address, peripheral.update(message, config, clock))
+                peripheral_action(
+                    &address,
+                    peripheral.update(message, config, clock, &self.state),
+                )
             }
             BluetoothAdapterMessage::State(NodeStateMessage::Restore(stored)) => {
                 self.restored = RestoredStates::Restored(stored.clone());
@@ -394,8 +410,10 @@ impl PanelNode for BluetoothAdapterGroup {
             }
             BluetoothAdapterMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

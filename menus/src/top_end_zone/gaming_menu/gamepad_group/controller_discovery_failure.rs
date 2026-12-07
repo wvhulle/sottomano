@@ -67,6 +67,7 @@ impl DiscoveryFailureRow {
 impl PanelNode for DiscoveryFailureRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent ChangeWatchFailure;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -74,6 +75,7 @@ impl PanelNode for DiscoveryFailureRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
@@ -88,12 +90,12 @@ impl PanelNode for DiscoveryFailureRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
                     .value(failure_marker(config, FAILED_LOOK))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, FAILED_LOOK))
                 .value(failure_marker(config, FAILED_LOOK))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => failure_marker(config, FAILED_LOOK),
         }
     }
@@ -103,8 +105,9 @@ impl PanelNode for DiscoveryFailureRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -118,6 +121,7 @@ impl CardedNode for DiscoveryFailureRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.sections(from_parent))
@@ -176,8 +180,15 @@ impl DiscoveryGroup {
         vec![
             self.failure_row.state.menu_item(
                 self.failure_row
-                    .view(config, clock, DrawPlacement::MenuRow(layout), failure)
+                    .view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuRow(layout),
+                        failure,
+                        &self.state,
+                    )
                     .map(DiscoveryMessage::FailureRow),
+                &self.state,
             ),
         ]
     }
@@ -186,6 +197,7 @@ impl DiscoveryGroup {
 impl PanelNode for DiscoveryGroup {
     type Message = DiscoveryMessage;
     type FromParent<'parent> = &'parent ChangeWatchFailure;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -193,6 +205,7 @@ impl PanelNode for DiscoveryGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DiscoveryMessage> {
         let place = placement;
         fn icon_view<'node>(config: &Config) -> Element<'node, DiscoveryMessage> {
@@ -214,10 +227,11 @@ impl PanelNode for DiscoveryGroup {
                         .value(failure_marker(config, FAILED_LOOK))
                         .group_view(&self.state, config)
                 });
-                let failure_row = (self.failure_row.state.effective_pin() == PinState::Pinned)
+                let failure_row = (self.failure_row.state.effective_pin(&self.state)
+                    == PinState::Pinned)
                     .then(|| {
                         self.failure_row
-                            .view(config, clock, placement, from_parent)
+                            .view(config, clock, placement, from_parent, &self.state)
                             .map(DiscoveryMessage::FailureRow)
                     });
                 Row::with_children(headline.into_iter().chain(failure_row))
@@ -238,11 +252,12 @@ impl PanelNode for DiscoveryGroup {
         message: DiscoveryMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DiscoveryMessage> {
         match message {
             DiscoveryMessage::FailureRow(message) => self
                 .failure_row
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DiscoveryMessage::FailureRow),
             DiscoveryMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -251,17 +266,16 @@ impl PanelNode for DiscoveryGroup {
                 NodeAction::Batch(vec![
                     restored,
                     self.failure_row
-                        .update(message, config, clock)
+                        .update(message, config, clock, &self.state)
                         .map(DiscoveryMessage::FailureRow),
                 ])
             }
             DiscoveryMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
                     changed,
                     self.failure_row
-                        .update(inherit, config, clock)
+                        .update(NodeStateMessage::GroupChanged, config, clock, &self.state)
                         .map(DiscoveryMessage::FailureRow),
                 ])
             }

@@ -43,6 +43,7 @@ pub enum SettingsMenuMessage {
 impl PanelNode for SettingsMenu {
     type Message = SettingsMenuMessage;
     type FromParent<'parent> = SettingsMenuFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -50,6 +51,7 @@ impl PanelNode for SettingsMenu {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SettingsMenuMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
@@ -77,43 +79,44 @@ impl PanelNode for SettingsMenu {
         message: SettingsMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SettingsMenuMessage> {
         match message {
             SettingsMenuMessage::AppearancePresets(message) => self
                 .appearance_presets_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::AppearancePresets),
             SettingsMenuMessage::PanelSettings(message) => self
                 .panel_settings_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::PanelSettings),
             SettingsMenuMessage::WindowListSettings(message) => self
                 .window_list_settings_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::WindowListSettings),
             SettingsMenuMessage::SidebarSettings(message) => self
                 .sidebar_settings_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::SidebarSettings),
             SettingsMenuMessage::NotificationSettings(message) => self
                 .notification_settings_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::NotificationSettings),
             SettingsMenuMessage::TooltipSettings(message) => self
                 .tooltip_settings_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::TooltipSettings),
             SettingsMenuMessage::CompositorStyling(message) => self
                 .compositor_styling_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::CompositorStyling),
             SettingsMenuMessage::ScreenEdge(message) => self
                 .screen_edge_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::ScreenEdge),
             SettingsMenuMessage::LauncherSettings(message) => self
                 .launcher_settings_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SettingsMenuMessage::LauncherSettings),
             SettingsMenuMessage::Shared(shared) => {
                 let restore = || shared.clone();
@@ -144,41 +147,45 @@ impl PanelNode for SettingsMenu {
                         )),
                     ]
                     .into_iter()
-                    .map(|restoring| self.update(restoring, config, clock))
+                    .map(|restoring| self.update(restoring, config, clock, ()))
                     .collect(),
                 )
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<SettingsMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SettingsMenuMessage> {
         Subscription::batch([
             self.appearance_presets_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::AppearancePresets),
             self.panel_settings_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::PanelSettings),
             self.window_list_settings_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::WindowListSettings),
             self.sidebar_settings_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::SidebarSettings),
             self.notification_settings_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::NotificationSettings),
             self.tooltip_settings_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::TooltipSettings),
             self.compositor_styling_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::CompositorStyling),
             self.screen_edge_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::ScreenEdge),
             self.launcher_settings_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(SettingsMenuMessage::LauncherSettings),
         ])
     }
@@ -217,6 +224,7 @@ impl SettingsMenu {
                     AppearancePresetsFromParent {
                         current: input.shell_appearance,
                     },
+                    (),
                 ),
                 rows: self.appearance_presets_group.rows_view(
                     config,
@@ -235,6 +243,7 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.panel_settings_group.rows_view(config, clock, layout),
             }
@@ -248,6 +257,7 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     input.window_list,
+                    (),
                 ),
                 rows: self.window_list_settings_group.rows_view(
                     config,
@@ -266,6 +276,7 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     input.workspace_switcher,
+                    (),
                 ),
                 rows: self.sidebar_settings_group.rows_view(
                     config,
@@ -286,6 +297,7 @@ impl SettingsMenu {
                     NotificationSettingsFromParent {
                         toast_arrangement: input.toast_arrangement,
                     },
+                    (),
                 ),
                 rows: self.notification_settings_group.rows_view(
                     config,
@@ -304,6 +316,7 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self
                     .compositor_styling_group
@@ -319,6 +332,7 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.screen_edge_group.rows_view(config, clock, layout),
             }
@@ -331,6 +345,7 @@ impl SettingsMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.tooltip_settings_group.rows_view(config, clock, layout),
@@ -345,6 +360,7 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     input.app_launcher_menu,
+                    (),
                 ),
                 rows: self.launcher_settings_group.rows_view(
                     config,

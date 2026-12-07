@@ -189,7 +189,7 @@ impl IdlePauseGroups {
                     self.state
                         .row_key(NodeName::Named(blocker.holder.clone().into())),
                 );
-                self.stored.prepare(&mut state, &self.state.setting());
+                self.stored.prepare(&mut state);
                 state
             };
             self.blocker_rows.push(PauseBlockerRow { blocker, state });

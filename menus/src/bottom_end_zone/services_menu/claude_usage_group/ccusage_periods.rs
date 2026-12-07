@@ -35,8 +35,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -165,6 +165,7 @@ impl CcusagePeriodsRow {
 impl PanelNode for CcusagePeriodsRow {
     type Message = CcusagePeriodsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -172,6 +173,7 @@ impl PanelNode for CcusagePeriodsRow {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CcusagePeriodsMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -190,12 +192,12 @@ impl PanelNode for CcusagePeriodsRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, look),
         }
     }
@@ -205,6 +207,7 @@ impl PanelNode for CcusagePeriodsRow {
         message: CcusagePeriodsMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CcusagePeriodsMessage> {
         match message {
             CcusagePeriodsMessage::Delivered(delivery) => {
@@ -216,14 +219,19 @@ impl PanelNode for CcusagePeriodsRow {
                     NodeAlert::from(periods_severity(reading, clock))
                         .with_quota_windows(reading.quotas(clock.utc()))
                 };
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
-            CcusagePeriodsMessage::State(message) => self.state.update(message),
+            CcusagePeriodsMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<CcusagePeriodsMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CcusagePeriodsMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => snapshot_subscription::<ClaudeCcusagePeriods>(
                 claude_local_logs(config, &self.credentials),
@@ -243,6 +251,7 @@ impl CardedNode for CcusagePeriodsRow {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.periods

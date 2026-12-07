@@ -84,6 +84,7 @@ impl MobileModems {
                             MobileModemMessage::State(NodeStateMessage::Restore(stored.clone())),
                             config,
                             clock,
+                            (),
                         )
                         .map(move |message| {
                             MobileModemsMessage::Instance(modem_path.clone(), message)
@@ -105,7 +106,7 @@ impl MobileModems {
                 .map(|(modem_path, modem)| {
                     let modem_path = modem_path.clone();
                     modem
-                        .update(MobileModemMessage::State(shared.clone()), config, clock)
+                        .update(MobileModemMessage::State(shared.clone()), config, clock, ())
                         .map(move |message| {
                             MobileModemsMessage::Instance(modem_path.clone(), message)
                         })
@@ -167,7 +168,7 @@ impl MobileModems {
                 let instance_key = modem_path.clone();
                 CascadeGroup {
                     identity: instance.state.identity.clone(),
-                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
                     rows: instance.rows_view(config, clock, layout),
                 }
                 .map(move |message| MobileModemsMessage::Instance(instance_key.clone(), message))
@@ -193,6 +194,7 @@ impl MobileModems {
 impl PanelNode for MobileModems {
     type Message = MobileModemsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -200,6 +202,7 @@ impl PanelNode for MobileModems {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MobileModemsMessage> {
         let instance_views = self.modems.iter().map(|(modem_path, instance)| {
             instance
@@ -212,6 +215,7 @@ impl PanelNode for MobileModems {
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
+                    (),
                     (),
                 )
                 .map(move |message| MobileModemsMessage::Instance(modem_path.clone(), message))
@@ -231,6 +235,7 @@ impl PanelNode for MobileModems {
         message: MobileModemsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MobileModemsMessage> {
         match message {
             MobileModemsMessage::Discovered(delivery) => {
@@ -248,7 +253,7 @@ impl PanelNode for MobileModems {
                     return NodeAction::None;
                 };
                 modem
-                    .update(message, config, clock)
+                    .update(message, config, clock, ())
                     .map(move |message| MobileModemsMessage::Instance(modem_path.clone(), message))
             }
             MobileModemsMessage::Shared(shared) => {
@@ -260,7 +265,11 @@ impl PanelNode for MobileModems {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<MobileModemsMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<MobileModemsMessage> {
         Subscription::batch(
             once(
                 self.system_bus
@@ -269,7 +278,7 @@ impl PanelNode for MobileModems {
             )
             .chain(self.modems.iter().map(|(modem_path, modem)| {
                 modem
-                    .subscription(config)
+                    .subscription(config, ())
                     .with(modem_path.clone())
                     .map(|(modem_path, message)| MobileModemsMessage::Instance(modem_path, message))
             })),

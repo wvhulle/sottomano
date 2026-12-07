@@ -177,7 +177,7 @@ impl PowerGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_row_state| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -194,7 +194,7 @@ impl PowerGroup {
                 placed(
                     &self.power_profile.state,
                     self.power_profile
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(PowerMessage::PowerProfile),
                 )
             }),
@@ -202,7 +202,7 @@ impl PowerGroup {
                 placed(
                     &self.battery_charge.state,
                     self.battery_charge
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(PowerMessage::BatteryCharge),
                 )
             }),
@@ -211,7 +211,7 @@ impl PowerGroup {
                     placed(
                         &self.power_flow.state,
                         self.power_flow
-                            .view(config, clock, place, self.row_input())
+                            .view(config, clock, place, self.row_input(), &self.state)
                             .map(PowerMessage::PowerFlow),
                     )
                 }),
@@ -224,7 +224,7 @@ impl PowerGroup {
                 placed(
                     &self.battery_time_left.state,
                     self.battery_time_left
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(PowerMessage::BatteryTimeLeft),
                 )
             }),
@@ -242,19 +242,30 @@ impl PowerGroup {
     ) -> NodeAction<PowerMessage> {
         NodeAction::Batch(vec![
             self.power_profile
-                .update(PowerProfileMessage::State(message.clone()), config, clock)
+                .update(
+                    PowerProfileMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(PowerMessage::PowerProfile),
             self.battery_charge
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(PowerMessage::BatteryCharge),
             self.power_flow
-                .update(PowerFlowMessage::State(message.clone()), config, clock)
+                .update(
+                    PowerFlowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(PowerMessage::PowerFlow),
             self.battery_time_left
                 .update(
                     BatteryTimeLeftMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(PowerMessage::BatteryTimeLeft),
         ])
@@ -272,6 +283,7 @@ impl PowerGroup {
 impl PanelNode for PowerGroup {
     type Message = PowerMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -279,6 +291,7 @@ impl PanelNode for PowerGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PowerMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -296,6 +309,7 @@ impl PanelNode for PowerGroup {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -304,7 +318,7 @@ impl PanelNode for PowerGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin() == PinState::Pinned,
+                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -325,6 +339,7 @@ impl PanelNode for PowerGroup {
         message: PowerMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PowerMessage> {
         match message {
             PowerMessage::Battery(delivery) => self.receive_battery(delivery, config, clock),
@@ -334,23 +349,28 @@ impl PanelNode for PowerGroup {
             }
             PowerMessage::PowerProfile(message) => self
                 .power_profile
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PowerMessage::PowerProfile),
             PowerMessage::BatteryCharge(message) => self
                 .battery_charge
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PowerMessage::BatteryCharge),
             PowerMessage::PowerFlow(message) => self
                 .power_flow
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PowerMessage::PowerFlow),
             PowerMessage::BatteryTimeLeft(BatteryTimeLeftMessage::SwitchToProfile(profile)) => self
                 .power_profile
-                .update(PowerProfileMessage::SwitchToProfile(profile), config, clock)
+                .update(
+                    PowerProfileMessage::SwitchToProfile(profile),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(PowerMessage::PowerProfile),
             PowerMessage::BatteryTimeLeft(message) => self
                 .battery_time_left
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PowerMessage::BatteryTimeLeft),
             PowerMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -367,23 +387,29 @@ impl PanelNode for PowerGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<PowerMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<PowerMessage> {
         let estimate_readers_live = [
-            self.power_flow.state.liveness(),
-            self.battery_time_left.state.liveness(),
+            self.power_flow.state.liveness(&self.state),
+            self.battery_time_left.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let battery_readers_live = estimate_readers_live
             || [
-                self.power_profile.state.liveness(),
-                self.battery_charge.state.liveness(),
+                self.power_profile.state.liveness(&self.state),
+                self.battery_charge.state.liveness(&self.state),
             ]
             .iter()
             .any(|liveness| *liveness != Liveness::Closed);
@@ -403,10 +429,10 @@ impl PanelNode for PowerGroup {
             battery,
             profile_estimates,
             self.power_profile
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(PowerMessage::PowerProfile),
             self.power_flow
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(PowerMessage::PowerFlow),
         ])
     }
@@ -422,19 +448,26 @@ impl PowerGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.power_profile.name() => {
-                Some(self.power_profile.hover_card(config, clock, ()))
+                Some(
+                    self.power_profile
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
-            name if *name == self.battery_charge.name() => Some(self.battery_charge.hover_card(
-                config,
-                clock,
-                self.row_input(),
-            )),
+            name if *name == self.battery_charge.name() => {
+                Some(
+                    self.battery_charge
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
+            }
             name if *name == self.power_flow.name() => {
-                Some(self.power_flow.hover_card(config, clock, self.row_input()))
+                Some(
+                    self.power_flow
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
             }
             name if *name == self.battery_time_left.name() => Some(
                 self.battery_time_left
-                    .hover_card(config, clock, self.row_input()),
+                    .hover_card(config, clock, self.row_input(), &self.state),
             ),
             _ => None,
         }

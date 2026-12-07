@@ -128,6 +128,7 @@ impl DesktopShell {
                         handles,
                         gamepad: &menus.top_end.gaming.gamepad_group,
                     },
+                    (),
                 )
                 .map(PanelMenusMessage::TopStart),
             (Position::Top, PanelZone::Center) => menus
@@ -141,6 +142,7 @@ impl DesktopShell {
                         status: self.notification_status(),
                         alert_sound: self.notifications.settings.alert_sound,
                     },
+                    (),
                 )
                 .map(PanelMenusMessage::TopCenter),
             (Position::Top, PanelZone::End) => menus
@@ -154,6 +156,7 @@ impl DesktopShell {
                         outputs: &self.outputs,
                         desktop_entries: &self.desktop_entries,
                     },
+                    (),
                 )
                 .map(PanelMenusMessage::TopEnd),
             (Position::Bottom, PanelZone::Start) => menus
@@ -166,6 +169,7 @@ impl DesktopShell {
                         handles,
                         settings: self.settings_input(),
                     },
+                    (),
                 )
                 .map(PanelMenusMessage::BottomStart),
             (Position::Bottom, PanelZone::End) => menus
@@ -178,6 +182,7 @@ impl DesktopShell {
                         handles,
                         window_placement: &self.window_placement,
                     },
+                    (),
                 )
                 .map(PanelMenusMessage::BottomEnd),
             (Position::Bottom, PanelZone::Center) | (Position::Left, _) => {

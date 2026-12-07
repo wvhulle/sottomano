@@ -31,8 +31,8 @@ use tokio::time::sleep;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -150,6 +150,7 @@ impl CalendarDate {
 impl PanelNode for CalendarDate {
     type Message = CalendarDateMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -157,6 +158,7 @@ impl PanelNode for CalendarDate {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CalendarDateMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, CalendarDateMessage> {
             IconGlyph::from(LOCAL_DATE_GLYPH).view(config.theme.font.icon_size_px, text_color)
@@ -167,12 +169,12 @@ impl PanelNode for CalendarDate {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -182,18 +184,23 @@ impl PanelNode for CalendarDate {
         message: CalendarDateMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CalendarDateMessage> {
         match message {
             CalendarDateMessage::Date(delivery) => {
                 self.date.receive(delivery, clock);
                 NodeAction::None
             }
-            CalendarDateMessage::State(message) => self.state.update(message),
+            CalendarDateMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<CalendarDateMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CalendarDateMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<LocalDate>(()).map(CalendarDateMessage::Date)
@@ -212,6 +219,7 @@ impl CardedNode for CalendarDate {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.date.sections_described_by(LocalDate::hover_card) };
         self.gestures(config, from_parent).hover_card(sections)

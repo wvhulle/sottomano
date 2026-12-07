@@ -37,8 +37,9 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-            NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem,
+            PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -146,6 +147,7 @@ impl LastShutdownRow {
 impl PanelNode for LastShutdownRow {
     type Message = LastShutdownMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -153,6 +155,7 @@ impl PanelNode for LastShutdownRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LastShutdownMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -173,13 +176,13 @@ impl PanelNode for LastShutdownRow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
                         .value(self.value_view(config, look))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
                 .pressed_by(self.gestures(config, ()))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, look),
         }
     }
@@ -210,6 +213,7 @@ impl PanelNode for LastShutdownRow {
         message: LastShutdownMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LastShutdownMessage> {
         match message {
             LastShutdownMessage::Shutdown(delivery) => {
@@ -218,15 +222,20 @@ impl PanelNode for LastShutdownRow {
                     return NodeAction::None;
                 };
                 let alert = NodeAlert::from(shutdown_severity(shutdown));
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
             LastShutdownMessage::OpenLog(command) => command.open().into(),
-            LastShutdownMessage::State(message) => self.state.update(message),
+            LastShutdownMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<LastShutdownMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<LastShutdownMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => snapshot_subscription::<LastShutdown>(
                 config
@@ -250,6 +259,7 @@ impl CardedNode for LastShutdownRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.shutdown

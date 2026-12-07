@@ -42,6 +42,7 @@ pub struct TopStartFromParent<'parent> {
 impl PanelNode for TopStartZone {
     type Message = TopStartMessage;
     type FromParent<'parent> = TopStartFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -49,6 +50,7 @@ impl PanelNode for TopStartZone {
         clock: Clock,
         _placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TopStartMessage> {
         let handles = from_parent.handles;
         handles.strip(
@@ -60,7 +62,7 @@ impl PanelNode for TopStartZone {
                     MenuHandleBadge::Unbadged,
                     TopStartMessage::Handle,
                     self.hardware
-                        .view(config, clock, DrawPlacement::PanelItem, ())
+                        .view(config, clock, DrawPlacement::PanelItem, (), ())
                         .map(TopStartMessage::Hardware),
                 ),
                 handles.menu_pill(
@@ -69,7 +71,7 @@ impl PanelNode for TopStartZone {
                     MenuHandleBadge::Unbadged,
                     TopStartMessage::Handle,
                     self.storage
-                        .view(config, clock, DrawPlacement::PanelItem, ())
+                        .view(config, clock, DrawPlacement::PanelItem, (), ())
                         .map(TopStartMessage::Storage),
                 ),
                 handles.menu_pill(
@@ -78,7 +80,13 @@ impl PanelNode for TopStartZone {
                     MenuHandleBadge::Unbadged,
                     TopStartMessage::Handle,
                     self.network
-                        .view(config, clock, DrawPlacement::PanelItem, from_parent.gamepad)
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::PanelItem,
+                            from_parent.gamepad,
+                            (),
+                        )
                         .map(TopStartMessage::Network),
                 ),
             ],
@@ -90,45 +98,65 @@ impl PanelNode for TopStartZone {
         message: TopStartMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TopStartMessage> {
         match message {
             TopStartMessage::Hardware(message) => self
                 .hardware
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(TopStartMessage::Hardware),
             TopStartMessage::Storage(message) => self
                 .storage
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(TopStartMessage::Storage),
             TopStartMessage::Network(message) => self
                 .network
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(TopStartMessage::Network),
             TopStartMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopStartMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.hardware
-                    .update(HardwareMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        HardwareMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(TopStartMessage::Hardware),
                 self.storage
-                    .update(StorageMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        StorageMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(TopStartMessage::Storage),
                 self.network
-                    .update(NetworkMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        NetworkMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(TopStartMessage::Network),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<TopStartMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<TopStartMessage> {
         Subscription::batch([
             self.hardware
-                .subscription(config)
+                .subscription(config, ())
                 .map(TopStartMessage::Hardware),
             self.storage
-                .subscription(config)
+                .subscription(config, ())
                 .map(TopStartMessage::Storage),
             self.network
-                .subscription(config)
+                .subscription(config, ())
                 .map(TopStartMessage::Network),
         ])
     }

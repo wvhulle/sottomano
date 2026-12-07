@@ -21,8 +21,8 @@ use sottomano_toml_config::Config;
 use crate::group_indicators::{
     indicator_controls::indicator_toggle_switch,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, SwitchPresses},
 };
@@ -80,6 +80,10 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
         = SwitchRowFromParent<Setting>
     where
         Self: 'parent;
+    type ParentState<'parent>
+        = &'parent GroupState
+    where
+        Self: 'parent;
 
     fn view<'node>(
         &'node self,
@@ -87,6 +91,7 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: SwitchRowFromParent<Setting>,
+        parent_state: &'node GroupState,
     ) -> Element<'node, SwitchRowMessage> {
         let position: SwitchPosition = from_parent.setting.into();
         match placement {
@@ -100,13 +105,13 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
                 .value(self.value_view(config, from_parent))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
@@ -137,10 +142,11 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
         message: SwitchRowMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: &GroupState,
     ) -> NodeAction<SwitchRowMessage> {
         match message {
             SwitchRowMessage::Pressed => NodeAction::None,
-            SwitchRowMessage::State(message) => self.state.update(message),
+            SwitchRowMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -155,6 +161,7 @@ impl<Setting: Copy + Into<SwitchPosition>> CardedNode for SettingSwitchRow<Setti
         config: &'node Config,
         _clock: Clock,
         input: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, input).hover_card(Vec::new())
     }

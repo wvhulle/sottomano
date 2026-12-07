@@ -48,8 +48,9 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-            NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem,
+            PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -193,6 +194,7 @@ impl ServiceErrorLog {
 impl PanelNode for ServiceErrorLog {
     type Message = ServiceErrorLogMessage;
     type FromParent<'parent> = ServiceErrorsFromParent;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -200,6 +202,7 @@ impl PanelNode for ServiceErrorLog {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ServiceErrorLogMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -220,7 +223,7 @@ impl PanelNode for ServiceErrorLog {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(
@@ -233,7 +236,7 @@ impl PanelNode for ServiceErrorLog {
                 look,
             ))
             .pressed_by(self.gestures(config, from_parent))
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -267,6 +270,7 @@ impl PanelNode for ServiceErrorLog {
         message: ServiceErrorLogMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ServiceErrorLogMessage> {
         match message {
             ServiceErrorLogMessage::Entries(delivery) => {
@@ -282,15 +286,20 @@ impl PanelNode for ServiceErrorLog {
                 let now = clock.wall;
                 let alert =
                     NodeAlert::from(service_errors_state(&live_service_errors(entries, now)));
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
             ServiceErrorLogMessage::OpenLog(terminal) => terminal.open().into(),
-            ServiceErrorLogMessage::State(message) => self.state.update(message),
+            ServiceErrorLogMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<ServiceErrorLogMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ServiceErrorLogMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => snapshot_subscription::<Vec<ServiceErrorEntry>>(())
                 .map(ServiceErrorLogMessage::Entries),
@@ -308,6 +317,7 @@ impl CardedNode for ServiceErrorLog {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.sections(clock.wall))

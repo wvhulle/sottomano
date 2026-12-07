@@ -45,6 +45,7 @@ impl SessionFocusGroup {
                     &self.focus_session_run.name(),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(SessionFocusMessage::FocusSessionRun),
             self.focus_timeline
@@ -54,6 +55,7 @@ impl SessionFocusGroup {
                     &self.focus_timeline.name(),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(SessionFocusMessage::FocusTimeline),
             self.daily_totals
@@ -63,6 +65,7 @@ impl SessionFocusGroup {
                     &self.daily_totals.name(),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(SessionFocusMessage::DailyTotals),
             self.context_switches
@@ -72,6 +75,7 @@ impl SessionFocusGroup {
                     &self.context_switches.name(),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(SessionFocusMessage::ContextSwitches),
         ])

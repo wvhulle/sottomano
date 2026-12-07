@@ -36,6 +36,7 @@ pub enum NetworkMenuMessage {
 impl PanelNode for NetworkMenu {
     type Message = NetworkMenuMessage;
     type FromParent<'parent> = &'parent GamepadGroup;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -43,6 +44,7 @@ impl PanelNode for NetworkMenu {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NetworkMenuMessage> {
         let group_place = match placement {
             DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
@@ -52,25 +54,25 @@ impl PanelNode for NetworkMenu {
         };
         let group_views = [
             self.wifi_adapters
-                .view(config, clock, placement, ())
+                .view(config, clock, placement, (), ())
                 .map(NetworkMenuMessage::WifiAdapters),
             self.mobile_modems
-                .view(config, clock, placement, ())
+                .view(config, clock, placement, (), ())
                 .map(NetworkMenuMessage::MobileModems),
             self.ethernet_ports
-                .view(config, clock, placement, ())
+                .view(config, clock, placement, (), ())
                 .map(NetworkMenuMessage::EthernetPorts),
             self.bluetooth_adapters
-                .view(config, clock, placement, from_parent)
+                .view(config, clock, placement, from_parent, ())
                 .map(NetworkMenuMessage::BluetoothAdapters),
             self.reachability
-                .view(config, clock, group_place, ())
+                .view(config, clock, group_place, (), ())
                 .map(NetworkMenuMessage::Reachability),
             self.tailnet
-                .view(config, clock, group_place, ())
+                .view(config, clock, group_place, (), ())
                 .map(NetworkMenuMessage::Tailnet),
             self.vpn_tunnels
-                .view(config, clock, group_place, ())
+                .view(config, clock, group_place, (), ())
                 .map(NetworkMenuMessage::VpnTunnels),
         ];
         match placement {
@@ -88,88 +90,114 @@ impl PanelNode for NetworkMenu {
         message: NetworkMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NetworkMenuMessage> {
         match message {
             NetworkMenuMessage::WifiAdapters(message) => self
                 .wifi_adapters
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(NetworkMenuMessage::WifiAdapters),
             NetworkMenuMessage::MobileModems(message) => self
                 .mobile_modems
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(NetworkMenuMessage::MobileModems),
             NetworkMenuMessage::EthernetPorts(message) => self
                 .ethernet_ports
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(NetworkMenuMessage::EthernetPorts),
             NetworkMenuMessage::BluetoothAdapters(message) => self
                 .bluetooth_adapters
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(NetworkMenuMessage::BluetoothAdapters),
             NetworkMenuMessage::Reachability(message) => self
                 .reachability
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(NetworkMenuMessage::Reachability),
             NetworkMenuMessage::Tailnet(message) => self
                 .tailnet
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(NetworkMenuMessage::Tailnet),
             NetworkMenuMessage::VpnTunnels(message) => self
                 .vpn_tunnels
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(NetworkMenuMessage::VpnTunnels),
             NetworkMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.wifi_adapters
-                    .update(WifiAdaptersMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        WifiAdaptersMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(NetworkMenuMessage::WifiAdapters),
                 self.mobile_modems
-                    .update(MobileModemsMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        MobileModemsMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(NetworkMenuMessage::MobileModems),
                 self.ethernet_ports
-                    .update(EthernetPortsMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        EthernetPortsMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(NetworkMenuMessage::EthernetPorts),
                 self.bluetooth_adapters
                     .update(
                         BluetoothAdaptersMessage::Shared(shared.clone()),
                         config,
                         clock,
+                        (),
                     )
                     .map(NetworkMenuMessage::BluetoothAdapters),
                 self.reachability
-                    .update(ReachabilityMessage::State(shared.clone()), config, clock)
+                    .update(
+                        ReachabilityMessage::State(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(NetworkMenuMessage::Reachability),
                 self.tailnet
-                    .update(TailnetMessage::State(shared.clone()), config, clock)
+                    .update(TailnetMessage::State(shared.clone()), config, clock, ())
                     .map(NetworkMenuMessage::Tailnet),
                 self.vpn_tunnels
-                    .update(VpnTunnelsMessage::State(shared), config, clock)
+                    .update(VpnTunnelsMessage::State(shared), config, clock, ())
                     .map(NetworkMenuMessage::VpnTunnels),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<NetworkMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<NetworkMenuMessage> {
         Subscription::batch([
             self.wifi_adapters
-                .subscription(config)
+                .subscription(config, ())
                 .map(NetworkMenuMessage::WifiAdapters),
             self.mobile_modems
-                .subscription(config)
+                .subscription(config, ())
                 .map(NetworkMenuMessage::MobileModems),
             self.ethernet_ports
-                .subscription(config)
+                .subscription(config, ())
                 .map(NetworkMenuMessage::EthernetPorts),
             self.bluetooth_adapters
-                .subscription(config)
+                .subscription(config, ())
                 .map(NetworkMenuMessage::BluetoothAdapters),
             self.reachability
-                .subscription(config)
+                .subscription(config, ())
                 .map(NetworkMenuMessage::Reachability),
             self.tailnet
-                .subscription(config)
+                .subscription(config, ())
                 .map(NetworkMenuMessage::Tailnet),
             self.vpn_tunnels
-                .subscription(config)
+                .subscription(config, ())
                 .map(NetworkMenuMessage::VpnTunnels),
         ])
     }
@@ -213,6 +241,7 @@ impl NetworkMenu {
                         clock,
                         DrawPlacement::MenuHeader(layout),
                         (),
+                        (),
                     ),
                     rows: self.reachability.rows_view(config, clock, layout),
                 }
@@ -221,9 +250,13 @@ impl NetworkMenu {
             .chain(iter::once(
                 CascadeGroup {
                     identity: self.tailnet.state.identity.clone(),
-                    header: self
-                        .tailnet
-                        .view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                    header: self.tailnet.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        (),
+                        (),
+                    ),
                     rows: self.tailnet.rows_view(config, clock, layout),
                 }
                 .map(NetworkMenuMessage::Tailnet),
@@ -235,6 +268,7 @@ impl NetworkMenu {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
+                        (),
                         (),
                     ),
                     rows: self.vpn_tunnels.rows_view(config, clock, layout),

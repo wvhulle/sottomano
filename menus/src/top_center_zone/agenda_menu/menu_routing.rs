@@ -100,6 +100,7 @@ impl AgendaMenu {
 impl PanelNode for AgendaMenu {
     type Message = AgendaMenuMessage;
     type FromParent<'parent> = AgendaMenuFromParent;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -107,23 +108,24 @@ impl PanelNode for AgendaMenu {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AgendaMenuMessage> {
         let groups_at = |place| {
             [
                 self.clock_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(AgendaMenuMessage::Clock),
                 self.caldav_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(AgendaMenuMessage::Caldav),
                 self.weather_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(AgendaMenuMessage::Weather),
                 self.location_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(AgendaMenuMessage::Location),
                 self.quiet_schedule_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(AgendaMenuMessage::QuietSchedule),
                 self.notification_group
                     .view(
@@ -135,10 +137,11 @@ impl PanelNode for AgendaMenu {
                             alert_sound: from_parent.alert_sound,
                             quiet_schedule: &self.quiet_schedule_group,
                         },
+                        (),
                     )
                     .map(AgendaMenuMessage::Notification),
                 self.session_focus_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(AgendaMenuMessage::SessionFocus),
             ]
         };
@@ -158,41 +161,42 @@ impl PanelNode for AgendaMenu {
         message: AgendaMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AgendaMenuMessage> {
         match message {
             AgendaMenuMessage::Clock(message) => self
                 .clock_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(AgendaMenuMessage::Clock),
             AgendaMenuMessage::Caldav(message) => self
                 .caldav_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(AgendaMenuMessage::Caldav),
             AgendaMenuMessage::Weather(message) => self
                 .weather_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(AgendaMenuMessage::Weather),
             AgendaMenuMessage::Location(message) => self
                 .location_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(AgendaMenuMessage::Location),
             AgendaMenuMessage::QuietSchedule(message) => self
                 .quiet_schedule_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(AgendaMenuMessage::QuietSchedule),
             AgendaMenuMessage::Notification(NotificationGroupMessage::DoNotDisturb(
                 DoNotDisturbMessage::Pressed,
             )) => self
                 .quiet_schedule_group
-                .update(QuietScheduleMessage::ToggleQuietNow, config, clock)
+                .update(QuietScheduleMessage::ToggleQuietNow, config, clock, ())
                 .map(AgendaMenuMessage::QuietSchedule),
             AgendaMenuMessage::Notification(message) => self
                 .notification_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(AgendaMenuMessage::Notification),
             AgendaMenuMessage::SessionFocus(message) => self
                 .session_focus_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(AgendaMenuMessage::SessionFocus),
             AgendaMenuMessage::Shared(shared) => {
                 let restore = shared;
@@ -201,21 +205,25 @@ impl PanelNode for AgendaMenu {
                         AgendaMenuMessage::Clock(ClockMessage::State(restore.clone())),
                         config,
                         clock,
+                        (),
                     ),
                     self.update(
                         AgendaMenuMessage::Caldav(CaldavMessage::State(restore.clone())),
                         config,
                         clock,
+                        (),
                     ),
                     self.update(
                         AgendaMenuMessage::Weather(WeatherMessage::State(restore.clone())),
                         config,
                         clock,
+                        (),
                     ),
                     self.update(
                         AgendaMenuMessage::Location(LocationMessage::State(restore.clone())),
                         config,
                         clock,
+                        (),
                     ),
                     self.update(
                         AgendaMenuMessage::QuietSchedule(QuietScheduleMessage::State(
@@ -223,6 +231,7 @@ impl PanelNode for AgendaMenu {
                         )),
                         config,
                         clock,
+                        (),
                     ),
                     self.update(
                         AgendaMenuMessage::Notification(NotificationGroupMessage::State(
@@ -230,39 +239,45 @@ impl PanelNode for AgendaMenu {
                         )),
                         config,
                         clock,
+                        (),
                     ),
                     self.update(
                         AgendaMenuMessage::SessionFocus(SessionFocusMessage::State(restore)),
                         config,
                         clock,
+                        (),
                     ),
                 ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<AgendaMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<AgendaMenuMessage> {
         Subscription::batch([
             self.clock_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(AgendaMenuMessage::Clock),
             self.caldav_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(AgendaMenuMessage::Caldav),
             self.weather_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(AgendaMenuMessage::Weather),
             self.location_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(AgendaMenuMessage::Location),
             self.quiet_schedule_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(AgendaMenuMessage::QuietSchedule),
             self.notification_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(AgendaMenuMessage::Notification),
             self.session_focus_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(AgendaMenuMessage::SessionFocus),
         ])
     }
@@ -280,9 +295,13 @@ impl AgendaMenu {
         iter::once(
             CascadeGroup {
                 identity: self.clock_group.state.identity.clone(),
-                header: self
-                    .clock_group
-                    .view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                header: self.clock_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
                 rows: self.clock_group.rows_view(config, clock, layout),
             }
             .map(AgendaMenuMessage::Clock),
@@ -294,6 +313,7 @@ impl AgendaMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.caldav_group.rows_view(config, clock, layout),
@@ -308,6 +328,7 @@ impl AgendaMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.weather_group.rows_view(config, clock, layout),
             }
@@ -321,6 +342,7 @@ impl AgendaMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.location_group.rows_view(config, clock, layout),
             }
@@ -333,6 +355,7 @@ impl AgendaMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.quiet_schedule_group.rows_view(config, clock, layout),
@@ -351,6 +374,7 @@ impl AgendaMenu {
                         alert_sound,
                         quiet_schedule: &self.quiet_schedule_group,
                     },
+                    (),
                 ),
                 rows: self.notification_group.rows_view(
                     config,
@@ -372,6 +396,7 @@ impl AgendaMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.session_focus_group.rows_view(config, clock, layout),

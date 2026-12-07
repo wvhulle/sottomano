@@ -25,6 +25,7 @@ pub enum StorageMenuMessage {
 impl PanelNode for StorageMenu {
     type Message = StorageMenuMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -32,6 +33,7 @@ impl PanelNode for StorageMenu {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, StorageMenuMessage> {
         let child_place = match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
@@ -42,13 +44,13 @@ impl PanelNode for StorageMenu {
         };
         let children = [
             self.storage_space_group
-                .view(config, clock, child_place, ())
+                .view(config, clock, child_place, (), ())
                 .map(StorageMenuMessage::StorageSpace),
             self.physical_drive_group
-                .view(config, clock, child_place, ())
+                .view(config, clock, child_place, (), ())
                 .map(StorageMenuMessage::PhysicalDrive),
             self.mtp_device_group
-                .view(config, clock, child_place, ())
+                .view(config, clock, child_place, (), ())
                 .map(StorageMenuMessage::MtpDevice),
         ];
         match child_place {
@@ -63,44 +65,59 @@ impl PanelNode for StorageMenu {
         message: StorageMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<StorageMenuMessage> {
         match message {
             StorageMenuMessage::StorageSpace(message) => self
                 .storage_space_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(StorageMenuMessage::StorageSpace),
             StorageMenuMessage::PhysicalDrive(message) => self
                 .physical_drive_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(StorageMenuMessage::PhysicalDrive),
             StorageMenuMessage::MtpDevice(message) => self
                 .mtp_device_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(StorageMenuMessage::MtpDevice),
             StorageMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.storage_space_group
-                    .update(StorageSpaceMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        StorageSpaceMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(StorageMenuMessage::StorageSpace),
                 self.physical_drive_group
-                    .update(PhysicalDriveMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        PhysicalDriveMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(StorageMenuMessage::PhysicalDrive),
                 self.mtp_device_group
-                    .update(MtpDeviceMessage::Shared(shared), config, clock)
+                    .update(MtpDeviceMessage::Shared(shared), config, clock, ())
                     .map(StorageMenuMessage::MtpDevice),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<StorageMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<StorageMenuMessage> {
         Subscription::batch([
             self.storage_space_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(StorageMenuMessage::StorageSpace),
             self.physical_drive_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(StorageMenuMessage::PhysicalDrive),
             self.mtp_device_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(StorageMenuMessage::MtpDevice),
         ])
     }

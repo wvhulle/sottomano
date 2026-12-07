@@ -1,6 +1,6 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
-use crate::group_indicators::node_tree::CardedNode;
+use crate::group_indicators::node_tree::{CardedNode, GroupState};
 pub(super) mod track_hover_card;
 
 use std::borrow::Cow;
@@ -149,6 +149,7 @@ pub struct TrackFromParent<'parent> {
 impl PanelNode for PlayingTrack {
     type Message = PlayingTrackMessage;
     type FromParent<'parent> = TrackFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -156,6 +157,7 @@ impl PanelNode for PlayingTrack {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PlayingTrackMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -197,13 +199,13 @@ impl PanelNode for PlayingTrack {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent.readings))
                         .value(value_view(config, from_parent.readings))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.readings))
                 .value(value_view(config, from_parent.readings))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent.readings),
         }
     }
@@ -235,10 +237,11 @@ impl PanelNode for PlayingTrack {
         message: PlayingTrackMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PlayingTrackMessage> {
         match message {
             PlayingTrackMessage::Raise => NodeAction::None,
-            PlayingTrackMessage::State(message) => self.state.update(message),
+            PlayingTrackMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -253,6 +256,7 @@ impl CardedNode for PlayingTrack {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(self.sections(
             from_parent.readings,

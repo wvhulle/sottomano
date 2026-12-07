@@ -129,7 +129,7 @@ impl JournalScopeGroup {
             config,
             clock,
             DrawPlacement::MenuRow(layout),
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -144,20 +144,20 @@ impl JournalScopeGroup {
             row_shown(
                 place,
                 self.kernel_log.presence(clock.wall),
-                self.kernel_log.state.effective_pin(),
+                self.kernel_log.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.kernel_log.state,
                     self.kernel_log
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(JournalScopeMessage::KernelLog),
                 )
             }),
             row_shown(
                 place,
                 self.service_errors.presence(clock.wall),
-                self.service_errors.state.effective_pin(),
+                self.service_errors.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
@@ -168,6 +168,7 @@ impl JournalScopeGroup {
                             clock,
                             place,
                             ServiceErrorsFromParent { now: clock.wall },
+                            &self.state,
                         )
                         .map(JournalScopeMessage::ServiceErrors),
                 )
@@ -175,26 +176,26 @@ impl JournalScopeGroup {
             row_shown(
                 place,
                 self.coredumps.presence(clock.wall),
-                self.coredumps.state.effective_pin(),
+                self.coredumps.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.coredumps.state,
                     self.coredumps
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(JournalScopeMessage::Coredumps),
                 )
             }),
             row_shown(
                 place,
                 self.oom_kills.presence(clock.wall),
-                self.oom_kills.state.effective_pin(),
+                self.oom_kills.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.oom_kills.state,
                     self.oom_kills
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(JournalScopeMessage::OomKills),
                 )
             }),
@@ -212,20 +213,36 @@ impl JournalScopeGroup {
     ) -> NodeAction<JournalScopeMessage> {
         NodeAction::Batch(vec![
             self.kernel_log
-                .update(KernelLogMessage::State(message.clone()), config, clock)
+                .update(
+                    KernelLogMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(JournalScopeMessage::KernelLog),
             self.service_errors
                 .update(
                     ServiceErrorLogMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(JournalScopeMessage::ServiceErrors),
             self.coredumps
-                .update(CoredumpLogMessage::State(message.clone()), config, clock)
+                .update(
+                    CoredumpLogMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(JournalScopeMessage::Coredumps),
             self.oom_kills
-                .update(OomKillLogMessage::State(message.clone()), config, clock)
+                .update(
+                    OomKillLogMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(JournalScopeMessage::OomKills),
         ])
     }
@@ -234,6 +251,7 @@ impl JournalScopeGroup {
 impl PanelNode for JournalScopeGroup {
     type Message = JournalScopeMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -241,6 +259,7 @@ impl PanelNode for JournalScopeGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, JournalScopeMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -257,6 +276,7 @@ impl PanelNode for JournalScopeGroup {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
+                            (),
                             (),
                         ))
                         .group_view(&self.state, config)
@@ -282,23 +302,24 @@ impl PanelNode for JournalScopeGroup {
         message: JournalScopeMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<JournalScopeMessage> {
         match message {
             JournalScopeMessage::KernelLog(message) => self
                 .kernel_log
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(JournalScopeMessage::KernelLog),
             JournalScopeMessage::ServiceErrors(message) => self
                 .service_errors
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(JournalScopeMessage::ServiceErrors),
             JournalScopeMessage::Coredumps(message) => self
                 .coredumps
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(JournalScopeMessage::Coredumps),
             JournalScopeMessage::OomKills(message) => self
                 .oom_kills
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(JournalScopeMessage::OomKills),
             JournalScopeMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -311,25 +332,31 @@ impl PanelNode for JournalScopeGroup {
             }
             JournalScopeMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<JournalScopeMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<JournalScopeMessage> {
         Subscription::batch([
             self.kernel_log
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(JournalScopeMessage::KernelLog),
             self.service_errors
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(JournalScopeMessage::ServiceErrors),
             self.coredumps
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(JournalScopeMessage::Coredumps),
             self.oom_kills
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(JournalScopeMessage::OomKills),
         ])
     }
@@ -345,18 +372,19 @@ impl JournalScopeGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.kernel_log.name() => {
-                Some(self.kernel_log.hover_card(config, clock, ()))
+                Some(self.kernel_log.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.service_errors.name() => Some(self.service_errors.hover_card(
                 config,
                 clock,
                 ServiceErrorsFromParent { now: clock.wall },
+                &self.state,
             )),
             name if *name == self.coredumps.name() => {
-                Some(self.coredumps.hover_card(config, clock, ()))
+                Some(self.coredumps.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.oom_kills.name() => {
-                Some(self.oom_kills.hover_card(config, clock, ()))
+                Some(self.oom_kills.hover_card(config, clock, (), &self.state))
             }
             _ => None,
         }

@@ -28,8 +28,8 @@ use super::{IdleReadings, StageSchedule};
 use crate::group_indicators::{
     indicator_drawing::failure_marker,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
 };
 
@@ -163,6 +163,7 @@ impl SystemHibernateDelayRow {
 impl PanelNode for SystemHibernateDelayRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent IdleReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -170,6 +171,7 @@ impl PanelNode for SystemHibernateDelayRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -195,12 +197,12 @@ impl PanelNode for SystemHibernateDelayRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
@@ -210,8 +212,9 @@ impl PanelNode for SystemHibernateDelayRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -225,6 +228,7 @@ impl CardedNode for SystemHibernateDelayRow {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(from_parent.pause_sections(IdleAction::Hibernate, clock))
@@ -245,6 +249,7 @@ impl HibernateDelayFailureRow {}
 impl PanelNode for HibernateDelayFailureRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent IdleReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -252,6 +257,7 @@ impl PanelNode for HibernateDelayFailureRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -276,12 +282,12 @@ impl PanelNode for HibernateDelayFailureRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, FAILED_LOOK))
                 .value(value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
@@ -291,8 +297,9 @@ impl PanelNode for HibernateDelayFailureRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -306,6 +313,7 @@ impl CardedNode for HibernateDelayFailureRow {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(from_parent.pause_sections(IdleAction::Hibernate, clock))

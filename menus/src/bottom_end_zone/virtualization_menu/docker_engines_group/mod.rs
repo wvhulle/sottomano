@@ -203,10 +203,17 @@ impl DockerEnginesGroup {
                 .map(|(name, container)| {
                     container.state.menu_item(
                         container
-                            .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                            .view(
+                                config,
+                                clock,
+                                DrawPlacement::MenuRow(layout),
+                                (),
+                                &self.state,
+                            )
                             .map(move |message| {
                                 DockerEnginesMessage::Container(name.clone(), message)
                             }),
+                        &self.state,
                     )
                 })
                 .collect(),
@@ -229,6 +236,7 @@ impl DockerEnginesGroup {
                             EngineContainerMessage::State(message.clone()),
                             config,
                             clock,
+                            &self.state,
                         )
                         .map(move |message| DockerEnginesMessage::Container(name.clone(), message))
                 })
@@ -240,6 +248,7 @@ impl DockerEnginesGroup {
 impl PanelNode for DockerEnginesGroup {
     type Message = DockerEnginesMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -247,6 +256,7 @@ impl PanelNode for DockerEnginesGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DockerEnginesMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -276,13 +286,14 @@ impl PanelNode for DockerEnginesGroup {
                     pinned_group.into_iter().chain(
                         self.containers
                             .iter()
-                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .filter(|(_name, row)| {
+                                row.state.effective_pin(&self.state) == PinState::Pinned
+                            })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
-                                    move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(move |message| {
                                         DockerEnginesMessage::Container(name.clone(), message)
-                                    },
-                                )
+                                    })
                             }),
                     ),
                 )
@@ -300,6 +311,7 @@ impl PanelNode for DockerEnginesGroup {
         message: DockerEnginesMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DockerEnginesMessage> {
         match message {
             DockerEnginesMessage::Probe(socket_path, delivery) => {
@@ -328,7 +340,7 @@ impl PanelNode for DockerEnginesGroup {
                     return NodeAction::None;
                 };
                 container
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| DockerEnginesMessage::Container(name.clone(), message))
             }
             DockerEnginesMessage::State(
@@ -343,20 +355,23 @@ impl PanelNode for DockerEnginesGroup {
             }
             DockerEnginesMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
                     changed,
-                    self.forward_to_containers(&inherit, config, clock),
+                    self.forward_to_containers(&NodeStateMessage::GroupChanged, config, clock),
                 ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<DockerEnginesMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<DockerEnginesMessage> {
         let rows_liveness = || {
             self.containers
                 .values()
-                .map(|container| container.state.liveness())
+                .map(|container| container.state.liveness(&self.state))
         };
         let listed = self.state.liveness() != Liveness::Closed
             || rows_liveness().any(|liveness| liveness != Liveness::Closed);
@@ -396,7 +411,7 @@ impl DockerEnginesGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
-            Some(container) => Some(container.hover_card(config, clock, ())),
+            Some(container) => Some(container.hover_card(config, clock, (), &self.state)),
             None => None,
         }
     }

@@ -14,7 +14,7 @@ use sottomano_toml_config::Config;
 use super::zone_clock::{ZoneClock, ZoneClockMessage, ZoneTime, zone_clock_name};
 use crate::group_indicators::{
     node_tree::{
-        DrawPlacement, GroupSetting, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
         PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -24,7 +24,6 @@ pub struct ZoneClocks {
     pub group: IndicatorGroupIdentity,
     pub clocks: Vec<ZoneClock>,
     pub restored: RestoredStates,
-    pub inherited: GroupSetting,
 }
 
 #[derive(Debug, Clone)]
@@ -52,7 +51,6 @@ impl ZoneClocks {
             group,
             clocks: Vec::new(),
             restored: RestoredStates::default(),
-            inherited: GroupSetting::default(),
         };
         zone_clocks.reconcile(config);
         zone_clocks
@@ -75,7 +73,7 @@ impl ZoneClocks {
                     group: self.group.clone(),
                     name: (&zone_clock_name(*zone)).into(),
                 });
-                self.restored.prepare(&mut row_state, &self.inherited);
+                self.restored.prepare(&mut row_state);
                 ZoneClock {
                     zone: *zone,
                     time: SubscribedSnapshot::default(),
@@ -93,14 +91,22 @@ impl ZoneClocks {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, ZoneClocksMessage>> {
         self.clocks
             .iter()
             .map(|zone_clock| {
                 zone_clock.state.menu_item(
                     zone_clock
-                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            (),
+                            group_state,
+                        )
                         .map(instance_message(zone_clock.zone)),
+                    group_state,
                 )
             })
             .collect()
@@ -110,6 +116,7 @@ impl ZoneClocks {
 impl PanelNode for ZoneClocks {
     type Message = ZoneClocksMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -117,12 +124,19 @@ impl PanelNode for ZoneClocks {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ZoneClocksMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 Column::with_children(self.clocks.iter().map(|zone_clock| {
                     zone_clock
-                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            (),
+                            parent_state,
+                        )
                         .map(instance_message(zone_clock.zone))
                 }))
                 .into()
@@ -130,10 +144,12 @@ impl PanelNode for ZoneClocks {
             DrawPlacement::PanelItem => row(self
                 .clocks
                 .iter()
-                .filter(|zone_clock| zone_clock.state.effective_pin() == PinState::Pinned)
+                .filter(|zone_clock| {
+                    zone_clock.state.effective_pin(parent_state) == PinState::Pinned
+                })
                 .map(|zone_clock| {
                     zone_clock
-                        .view(config, clock, DrawPlacement::PanelItem, ())
+                        .view(config, clock, DrawPlacement::PanelItem, (), parent_state)
                         .map(instance_message(zone_clock.zone))
                 }))
             .align_y(Alignment::Center)
@@ -147,6 +163,7 @@ impl PanelNode for ZoneClocks {
         message: ZoneClocksMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ZoneClocksMessage> {
         self.reconcile(config);
         match message {
@@ -159,20 +176,22 @@ impl PanelNode for ZoneClocks {
                     return NodeAction::None;
                 };
                 zone_clock
-                    .update(message, config, clock)
+                    .update(message, config, clock, parent_state)
                     .map(instance_message(zone))
             }
             ZoneClocksMessage::State(message) => {
                 self.restored.update(&message);
-                if let NodeStateMessage::Inherit(setting) = &message {
-                    self.inherited = setting.clone();
-                }
                 NodeAction::Batch(
                     self.clocks
                         .iter_mut()
                         .map(|zone_clock| {
                             zone_clock
-                                .update(ZoneClockMessage::State(message.clone()), config, clock)
+                                .update(
+                                    ZoneClockMessage::State(message.clone()),
+                                    config,
+                                    clock,
+                                    parent_state,
+                                )
                                 .map(instance_message(zone_clock.zone))
                         })
                         .collect(),
@@ -181,11 +200,15 @@ impl PanelNode for ZoneClocks {
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<ZoneClocksMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ZoneClocksMessage> {
         Subscription::batch(
             self.clocks
                 .iter()
-                .filter(|zone_clock| zone_clock.state.liveness() != Liveness::Closed)
+                .filter(|zone_clock| zone_clock.state.liveness(parent_state) != Liveness::Closed)
                 .map(|zone_clock| {
                     snapshot_subscription::<ZoneTime>(zone_clock.zone)
                         .with(zone_clock.zone)

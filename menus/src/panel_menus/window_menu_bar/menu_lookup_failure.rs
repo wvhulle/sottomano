@@ -16,7 +16,8 @@ use sottomano_system_readings::desktop_windows_apps::x11_window_menu_properties:
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 
 pub(super) const MENU_LOOKUP_NAME: &str = "Menu lookup";
@@ -43,6 +44,7 @@ impl MenuLookupFailureRow {
 impl PanelNode for MenuLookupFailureRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent X11MenuLookupError;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -50,6 +52,7 @@ impl PanelNode for MenuLookupFailureRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         let icon_view = move || -> Element<'node, NodeStateMessage> {
             status_glyph(
@@ -68,12 +71,14 @@ impl PanelNode for MenuLookupFailureRow {
                 MenuRowContent::new(MENU_LOOKUP_NAME)
                     .icon(move |_engagement| icon_view())
                     .value(value_view())
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view())
-                .value(value_view())
-                .view(&self.state, config),
+            DrawPlacement::PanelItem => PanelItem::new(icon_view()).value(value_view()).view(
+                &self.state,
+                parent_state,
+                config,
+            ),
             DrawPlacement::Handle(_) => value_view(),
         }
     }
@@ -83,8 +88,9 @@ impl PanelNode for MenuLookupFailureRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -98,6 +104,7 @@ impl CardedNode for MenuLookupFailureRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.sections(from_parent))

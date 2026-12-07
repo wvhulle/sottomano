@@ -119,10 +119,17 @@ impl CgroupMemoryLimitsGroup {
             .map(|(name, cgroup)| {
                 cgroup.state.menu_item(
                     cgroup
-                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            (),
+                            &self.state,
+                        )
                         .map(move |message| {
                             CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
                         }),
+                    &self.state,
                 )
             })
             .collect()
@@ -140,7 +147,12 @@ impl CgroupMemoryLimitsGroup {
                 .map(|(name, cgroup)| {
                     let name = name.clone();
                     cgroup
-                        .update(LimitedCgroupMessage::State(message.clone()), config, clock)
+                        .update(
+                            LimitedCgroupMessage::State(message.clone()),
+                            config,
+                            clock,
+                            &self.state,
+                        )
                         .map(move |message| {
                             CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
                         })
@@ -153,6 +165,7 @@ impl CgroupMemoryLimitsGroup {
 impl PanelNode for CgroupMemoryLimitsGroup {
     type Message = CgroupMemoryLimitsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -160,6 +173,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CgroupMemoryLimitsMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, CgroupMemoryLimitsMessage> {
             cgroups_glyph().view(config.theme.font.icon_size_px, text_color)
@@ -190,13 +204,14 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                     pinned_group.into_iter().chain(
                         self.cgroups
                             .iter()
-                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .filter(|(_name, row)| {
+                                row.state.effective_pin(&self.state) == PinState::Pinned
+                            })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
-                                    move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(move |message| {
                                         CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
-                                    },
-                                )
+                                    })
                             }),
                     ),
                 )
@@ -215,6 +230,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
         message: CgroupMemoryLimitsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CgroupMemoryLimitsMessage> {
         match message {
             CgroupMemoryLimitsMessage::Cgroups(delivery) => {
@@ -226,7 +242,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                     return NodeAction::None;
                 };
                 cgroup
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| CgroupMemoryLimitsMessage::Cgroup(name.clone(), message))
             }
             CgroupMemoryLimitsMessage::State(
@@ -241,21 +257,24 @@ impl PanelNode for CgroupMemoryLimitsGroup {
             }
             CgroupMemoryLimitsMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
                     changed,
-                    self.forward_to_cgroups(&inherit, config, clock),
+                    self.forward_to_cgroups(&NodeStateMessage::GroupChanged, config, clock),
                 ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<CgroupMemoryLimitsMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CgroupMemoryLimitsMessage> {
         let listed = self.state.liveness() != Liveness::Closed
             || self
                 .cgroups
                 .values()
-                .any(|cgroup| cgroup.state.liveness() != Liveness::Closed);
+                .any(|cgroup| cgroup.state.liveness(&self.state) != Liveness::Closed);
         if listed {
             snapshot_subscription::<LimitedCgroups>(()).map(CgroupMemoryLimitsMessage::Cgroups)
         } else {
@@ -273,7 +292,7 @@ impl CgroupMemoryLimitsGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.cgroups.get(&row.to_string()) {
-            Some(cgroup) => Some(cgroup.hover_card(config, clock, ())),
+            Some(cgroup) => Some(cgroup.hover_card(config, clock, (), &self.state)),
             None => None,
         }
     }

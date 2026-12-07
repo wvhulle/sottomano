@@ -225,27 +225,31 @@ impl ShowcasedMenus {
             GroupMenuTopic::Hardware => menus
                 .top_start
                 .hardware
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(|message| {
                     lifted(PanelMenusMessage::TopStart(TopStartMessage::Hardware(
                         message,
                     )))
                 }),
-            GroupMenuTopic::Storage => {
-                menus
-                    .top_start
-                    .storage
-                    .view(config, clock, place, ())
-                    .map(|message| {
-                        lifted(PanelMenusMessage::TopStart(TopStartMessage::Storage(
-                            message,
-                        )))
-                    })
-            }
+            GroupMenuTopic::Storage => menus
+                .top_start
+                .storage
+                .view(config, clock, place, (), ())
+                .map(|message| {
+                    lifted(PanelMenusMessage::TopStart(TopStartMessage::Storage(
+                        message,
+                    )))
+                }),
             GroupMenuTopic::Network => menus
                 .top_start
                 .network
-                .view(config, clock, place, &menus.top_end.gaming.gamepad_group)
+                .view(
+                    config,
+                    clock,
+                    place,
+                    &menus.top_end.gaming.gamepad_group,
+                    (),
+                )
                 .map(|message| {
                     lifted(PanelMenusMessage::TopStart(TopStartMessage::Network(
                         message,
@@ -262,6 +266,7 @@ impl ShowcasedMenus {
                         status: self.notification_status(),
                         alert_sound: AlertSound::Silent,
                     },
+                    (),
                 )
                 .map(|message| {
                     lifted(PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
@@ -271,12 +276,12 @@ impl ShowcasedMenus {
             GroupMenuTopic::Media => menus
                 .top_end
                 .media
-                .view(config, clock, place, &self.desktop_entries)
+                .view(config, clock, place, &self.desktop_entries, ())
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Media(message)))),
             GroupMenuTopic::Gaming => menus
                 .top_end
                 .gaming
-                .view(config, clock, place, &self.icon_catalog)
+                .view(config, clock, place, &self.icon_catalog, ())
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message)))),
             GroupMenuTopic::Display => menus
                 .top_end
@@ -288,12 +293,13 @@ impl ShowcasedMenus {
                     DisplayMenuFromParent {
                         outputs: &self.outputs,
                     },
+                    (),
                 )
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Display(message)))),
             GroupMenuTopic::Virtualization => menus
                 .bottom_end
                 .virtualization
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(|message| {
                     lifted(PanelMenusMessage::BottomEnd(
                         BottomEndMessage::Virtualization(message),
@@ -302,7 +308,7 @@ impl ShowcasedMenus {
             GroupMenuTopic::Services => menus
                 .bottom_end
                 .services
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), ())
                 .map(|message| {
                     lifted(PanelMenusMessage::BottomEnd(BottomEndMessage::Services(
                         message,
@@ -319,6 +325,7 @@ impl ShowcasedMenus {
                         icon_catalog: &self.icon_catalog,
                         window_placement: &self.window_placement,
                     },
+                    (),
                 )
                 .map(|message| {
                     lifted(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
@@ -328,7 +335,7 @@ impl ShowcasedMenus {
             GroupMenuTopic::Settings => menus
                 .bottom_start
                 .settings
-                .view(config, clock, place, self.settings_input(group_menus))
+                .view(config, clock, place, self.settings_input(group_menus), ())
                 .map(|message| {
                     lifted(PanelMenusMessage::BottomStart(
                         BottomStartMessage::Settings(message),

@@ -39,8 +39,8 @@ use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -194,6 +194,7 @@ pub struct MostUsedModel<Source, const SPANS: usize> {
 impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Source, SPANS> {
     type Message = NodeStateMessage;
     type FromParent<'parent> = RankingRowFromParent<'parent, Source, SPANS>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -201,6 +202,7 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Sou
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node, const SPANS: usize>(
             config: &'node Config,
@@ -222,12 +224,12 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Sou
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent.ranking))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(value_view(config, from_parent.ranking))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent.ranking),
         }
     }
@@ -237,8 +239,9 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Sou
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -252,6 +255,7 @@ impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedModel<So
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(
             from_parent
@@ -269,6 +273,7 @@ pub struct MostUsedSpend<Source, const SPANS: usize> {
 impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Source, SPANS> {
     type Message = NodeStateMessage;
     type FromParent<'parent> = RankingRowFromParent<'parent, Source, SPANS>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -276,6 +281,7 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Sou
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node, const SPANS: usize>(
             config: &'node Config,
@@ -297,12 +303,12 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Sou
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent.ranking))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(value_view(config, from_parent.ranking))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent.ranking),
         }
     }
@@ -312,8 +318,9 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Sou
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -327,6 +334,7 @@ impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedSpend<So
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(
             from_parent

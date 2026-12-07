@@ -27,8 +27,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use super::VpnReadings;
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -154,6 +154,7 @@ impl VpnConnectionRow {
 impl PanelNode for VpnConnectionRow {
     type Message = VpnConnectionMessage;
     type FromParent<'parent> = &'parent VpnReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
         &'node self,
@@ -189,6 +190,7 @@ impl PanelNode for VpnConnectionRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, VpnConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -206,7 +208,7 @@ impl PanelNode for VpnConnectionRow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -219,7 +221,7 @@ impl PanelNode for VpnConnectionRow {
                 .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
         }
     }
@@ -229,6 +231,7 @@ impl PanelNode for VpnConnectionRow {
         message: VpnConnectionMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<VpnConnectionMessage> {
         match message {
             VpnConnectionMessage::Switch(connection_switch) => logged_failure_task(
@@ -236,7 +239,7 @@ impl PanelNode for VpnConnectionRow {
                 switch_nm_connection(connection_switch),
             )
             .into(),
-            VpnConnectionMessage::State(message) => self.state.update(message),
+            VpnConnectionMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -251,6 +254,7 @@ impl CardedNode for VpnConnectionRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections = {

@@ -133,7 +133,7 @@ impl OpenRouterCreditGroup {
         place: DrawPlacement,
     ) -> Element<'node, OpenRouterCreditMessage> {
         self.credit_spend
-            .view(config, clock, place, &self.spend)
+            .view(config, clock, place, &self.spend, &self.state)
             .map(OpenRouterCreditMessage::CreditSpend)
     }
 
@@ -145,19 +145,29 @@ impl OpenRouterCreditGroup {
     ) -> NodeAction<OpenRouterCreditMessage> {
         NodeAction::Batch(vec![
             self.credit_spend
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(OpenRouterCreditMessage::CreditSpend),
             self.strict_budget
-                .update(StrictBudgetMessage::State(message.clone()), config, clock)
+                .update(
+                    StrictBudgetMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(OpenRouterCreditMessage::StrictBudget),
             self.best_models
-                .update(BestModelsMessage::State(message.clone()), config, clock)
+                .update(
+                    BestModelsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(OpenRouterCreditMessage::BestModels),
             self.most_used_model
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(OpenRouterCreditMessage::MostUsedModel),
             self.most_used_spend
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(OpenRouterCreditMessage::MostUsedSpend),
         ])
     }
@@ -166,6 +176,7 @@ impl OpenRouterCreditGroup {
 impl PanelNode for OpenRouterCreditGroup {
     type Message = OpenRouterCreditMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -173,6 +184,7 @@ impl PanelNode for OpenRouterCreditGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, OpenRouterCreditMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, OpenRouterCreditMessage> {
             IconGlyph::from(SimpleIcon::OpenRouter).view(config.theme.font.icon_size_px, text_color)
@@ -197,6 +209,7 @@ impl PanelNode for OpenRouterCreditGroup {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
+                            (),
                             (),
                         ))
                         .group_view(&self.state, config)
@@ -226,6 +239,7 @@ impl PanelNode for OpenRouterCreditGroup {
         message: OpenRouterCreditMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<OpenRouterCreditMessage> {
         match message {
             OpenRouterCreditMessage::Spend(delivery) => {
@@ -240,28 +254,29 @@ impl PanelNode for OpenRouterCreditGroup {
                         &self.credit_spend.name(),
                         config,
                         clock,
+                        &self.state,
                     )
                     .map(OpenRouterCreditMessage::CreditSpend)
             }
             OpenRouterCreditMessage::CreditSpend(message) => self
                 .credit_spend
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(OpenRouterCreditMessage::CreditSpend),
             OpenRouterCreditMessage::StrictBudget(message) => self
                 .strict_budget
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(OpenRouterCreditMessage::StrictBudget),
             OpenRouterCreditMessage::BestModels(message) => self
                 .best_models
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(OpenRouterCreditMessage::BestModels),
             OpenRouterCreditMessage::MostUsedModel(message) => self
                 .most_used_model
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(OpenRouterCreditMessage::MostUsedModel),
             OpenRouterCreditMessage::MostUsedSpend(message) => self
                 .most_used_spend
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(OpenRouterCreditMessage::MostUsedSpend),
             OpenRouterCreditMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -278,17 +293,23 @@ impl PanelNode for OpenRouterCreditGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<OpenRouterCreditMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<OpenRouterCreditMessage> {
         let readers_live = [
-            self.credit_spend.state.liveness(),
-            self.most_used_model.state.liveness(),
-            self.most_used_spend.state.liveness(),
+            self.credit_spend.state.liveness(&self.state),
+            self.most_used_model.state.liveness(&self.state),
+            self.most_used_spend.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
@@ -313,10 +334,10 @@ impl PanelNode for OpenRouterCreditGroup {
         Subscription::batch([
             shared_readings,
             self.strict_budget
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(OpenRouterCreditMessage::StrictBudget),
             self.best_models
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(OpenRouterCreditMessage::BestModels),
         ])
     }

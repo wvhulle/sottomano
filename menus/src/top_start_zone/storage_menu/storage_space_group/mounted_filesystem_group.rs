@@ -145,7 +145,7 @@ impl FilesystemCard {
             clock,
             DrawPlacement::MenuRow(layout),
             |_row_state| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -169,7 +169,7 @@ impl FilesystemCard {
                 placed(
                     &mounted_property.state,
                     mounted_property
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(move |message| FilesystemMessage::Property(property, message)),
                 )
             });
@@ -182,7 +182,7 @@ impl FilesystemCard {
                 placed(
                     &subvolume.state,
                     subvolume
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(move |message| {
                             FilesystemMessage::Subvolume(subvolume_path.clone(), message)
                         }),
@@ -192,7 +192,7 @@ impl FilesystemCard {
             placed(
                 &self.filesystem_space.state,
                 self.filesystem_space
-                    .view(config, clock, place, self.row_input())
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(FilesystemMessage::FilesystemSpace),
             )
         })]
@@ -208,7 +208,7 @@ impl FilesystemCard {
                     placed(
                         &self.subvolume_failure.state,
                         self.subvolume_failure
-                            .view(config, clock, place, self.row_input())
+                            .view(config, clock, place, self.row_input(), &self.state)
                             .map(FilesystemMessage::SubvolumeFailure),
                     )
                 }),
@@ -218,7 +218,7 @@ impl FilesystemCard {
                     placed(
                         &self.snapshot_deletion.state,
                         self.snapshot_deletion
-                            .view(config, clock, place, self.row_input())
+                            .view(config, clock, place, self.row_input(), &self.state)
                             .map(FilesystemMessage::SnapshotDeletion),
                     )
                 }),
@@ -241,6 +241,7 @@ impl FilesystemCard {
 impl PanelNode for FilesystemCard {
     type Message = FilesystemMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -248,6 +249,7 @@ impl PanelNode for FilesystemCard {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FilesystemMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, FilesystemMessage> {
             IconGlyph::from(Phosphor::Archive(Weight::Regular))
@@ -270,6 +272,7 @@ impl PanelNode for FilesystemCard {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -278,7 +281,7 @@ impl PanelNode for FilesystemCard {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin() == PinState::Pinned,
+                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -299,6 +302,7 @@ impl PanelNode for FilesystemCard {
         message: FilesystemMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<FilesystemMessage> {
         match message {
             FilesystemMessage::Usage(delivery) => {
@@ -312,7 +316,7 @@ impl PanelNode for FilesystemCard {
             }
             FilesystemMessage::FilesystemSpace(message) => self
                 .filesystem_space
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(FilesystemMessage::FilesystemSpace),
             FilesystemMessage::Property(property, message) => {
                 self.properties_update(&[property], &message, config, clock)
@@ -322,11 +326,11 @@ impl PanelNode for FilesystemCard {
             }
             FilesystemMessage::SubvolumeFailure(message) => self
                 .subvolume_failure
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(FilesystemMessage::SubvolumeFailure),
             FilesystemMessage::SnapshotDeletion(message) => self
                 .snapshot_deletion
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(FilesystemMessage::SnapshotDeletion),
             FilesystemMessage::State(NodeStateMessage::Restore(stored)) => {
                 self.stored = RestoredStates::Restored(stored.clone());
@@ -339,8 +343,10 @@ impl PanelNode for FilesystemCard {
             }
             FilesystemMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

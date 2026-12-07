@@ -127,7 +127,9 @@ impl SidebarSettingsGroup {
     ) -> Vec<MenuItem<'node, SidebarSettingsMessage>> {
         let place = DrawPlacement::MenuRow(layout);
         let layer_rows = match workspace_switcher.placement {
-            WorkspacesPlacement::Sidebar => self.layer.rows_view(config, clock, layout),
+            WorkspacesPlacement::Sidebar => {
+                self.layer.rows_view(config, clock, layout, &self.state)
+            }
             WorkspacesPlacement::BottomPanel => Vec::new(),
         };
         [self.workspaces_sidebar.state.menu_item(
@@ -139,8 +141,10 @@ impl SidebarSettingsGroup {
                     SwitchRowFromParent {
                         setting: workspace_switcher.placement,
                     },
+                    &self.state,
                 )
                 .map(SidebarSettingsMessage::WorkspacesSidebar),
+            &self.state,
         )]
         .into_iter()
         .chain(
@@ -157,8 +161,10 @@ impl SidebarSettingsGroup {
                     SwitchRowFromParent {
                         setting: workspace_switcher.empty_workspace_folding.mode,
                     },
+                    &self.state,
                 )
                 .map(SidebarSettingsMessage::AutoCollapse),
+            &self.state,
         )])
         .collect()
     }
@@ -171,7 +177,7 @@ impl SidebarSettingsGroup {
         workspace_switcher: &WorkspaceSwitcher,
         clock: Clock,
     ) -> Option<HoverCard> {
-        match self.layer.card(row, config, clock) {
+        match self.layer.card(row, config, clock, &self.state) {
             Some(card) => Some(card),
             None if *row == self.workspaces_sidebar.name() => {
                 Some(self.workspaces_sidebar.hover_card(
@@ -180,6 +186,7 @@ impl SidebarSettingsGroup {
                     SwitchRowFromParent {
                         setting: workspace_switcher.placement,
                     },
+                    &self.state,
                 ))
             }
             None if *row == self.auto_collapse.name() => Some(self.auto_collapse.hover_card(
@@ -188,6 +195,7 @@ impl SidebarSettingsGroup {
                 SwitchRowFromParent {
                     setting: workspace_switcher.empty_workspace_folding.mode,
                 },
+                &self.state,
             )),
             None => None,
         }
@@ -201,13 +209,23 @@ impl SidebarSettingsGroup {
     ) -> NodeAction<SidebarSettingsMessage> {
         NodeAction::Batch(vec![
             self.layer
-                .forward_to_rows(message, config, clock)
+                .forward_to_rows(message, config, clock, &self.state)
                 .map(SidebarSettingsMessage::Appearance),
             self.workspaces_sidebar
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SidebarSettingsMessage::WorkspacesSidebar),
             self.auto_collapse
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(SidebarSettingsMessage::AutoCollapse),
         ])
     }
@@ -221,29 +239,33 @@ impl SidebarSettingsGroup {
         workspace_switcher: &'node WorkspaceSwitcher,
     ) -> Vec<Element<'node, SidebarSettingsMessage>> {
         let place = DrawPlacement::PanelItem;
-        pinned_view(self.workspaces_sidebar.state.effective_pin(), || {
-            self.workspaces_sidebar
-                .view(
-                    config,
-                    clock,
-                    place,
-                    SwitchRowFromParent {
-                        setting: workspace_switcher.placement,
-                    },
-                )
-                .map(SidebarSettingsMessage::WorkspacesSidebar)
-        })
+        pinned_view(
+            self.workspaces_sidebar.state.effective_pin(&self.state),
+            || {
+                self.workspaces_sidebar
+                    .view(
+                        config,
+                        clock,
+                        place,
+                        SwitchRowFromParent {
+                            setting: workspace_switcher.placement,
+                        },
+                        &self.state,
+                    )
+                    .map(SidebarSettingsMessage::WorkspacesSidebar)
+            },
+        )
         .into_iter()
         .chain(
             match workspace_switcher.placement {
-                WorkspacesPlacement::Sidebar => self.layer.pinned_views(config, clock),
+                WorkspacesPlacement::Sidebar => self.layer.pinned_views(config, clock, &self.state),
                 WorkspacesPlacement::BottomPanel => Vec::new(),
             }
             .into_iter()
             .map(|row| row.map(SidebarSettingsMessage::Appearance)),
         )
         .chain(pinned_view(
-            self.auto_collapse.state.effective_pin(),
+            self.auto_collapse.state.effective_pin(&self.state),
             || {
                 self.auto_collapse
                     .view(
@@ -253,6 +275,7 @@ impl SidebarSettingsGroup {
                         SwitchRowFromParent {
                             setting: workspace_switcher.empty_workspace_folding.mode,
                         },
+                        &self.state,
                     )
                     .map(SidebarSettingsMessage::AutoCollapse)
             },
@@ -264,6 +287,7 @@ impl SidebarSettingsGroup {
 impl PanelNode for SidebarSettingsGroup {
     type Message = SidebarSettingsMessage;
     type FromParent<'parent> = &'parent WorkspaceSwitcher;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -271,6 +295,7 @@ impl PanelNode for SidebarSettingsGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SidebarSettingsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
@@ -298,6 +323,7 @@ impl PanelNode for SidebarSettingsGroup {
         message: SidebarSettingsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SidebarSettingsMessage> {
         match message {
             SidebarSettingsMessage::WorkspacesSidebar(SwitchRowMessage::Pressed) => {
@@ -310,15 +336,15 @@ impl PanelNode for SidebarSettingsGroup {
             ),
             SidebarSettingsMessage::WorkspacesSidebar(message) => self
                 .workspaces_sidebar
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SidebarSettingsMessage::WorkspacesSidebar),
             SidebarSettingsMessage::AutoCollapse(message) => self
                 .auto_collapse
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(SidebarSettingsMessage::AutoCollapse),
             SidebarSettingsMessage::Appearance(appearance) => self
                 .layer
-                .update(appearance, config, clock)
+                .update(appearance, config, clock, &self.state)
                 .map(SidebarSettingsMessage::Appearance),
             SidebarSettingsMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -334,8 +360,10 @@ impl PanelNode for SidebarSettingsGroup {
                 if self.state.opening() == NodeOpening::Closed {
                     self.layer.close();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

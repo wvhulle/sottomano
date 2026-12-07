@@ -12,7 +12,7 @@ use crate::{
         setting_switch_row::SwitchRowMessage,
     },
     group_indicators::{
-        node_tree::{NodeAction, PanelNode},
+        node_tree::{GroupState, NodeAction, PanelNode},
         slider_control::{Action as SliderAction, ControlMessage},
     },
 };
@@ -56,6 +56,7 @@ impl LayerAppearanceControls {
         message: AppearanceMessage,
         config: &Config,
         clock: Clock,
+        group_state: &GroupState,
     ) -> NodeAction<AppearanceMessage> {
         match message {
             AppearanceMessage::Opacity(SliderRowMessage::Control(control)) => {
@@ -122,35 +123,35 @@ impl LayerAppearanceControls {
             }
             AppearanceMessage::Opacity(message) => self
                 .opacity
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(AppearanceMessage::Opacity),
             AppearanceMessage::CornerRadius(message) => self
                 .corner_radius
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(AppearanceMessage::CornerRadius),
             AppearanceMessage::ShadowSoftness(message) => self
                 .shadow_softness
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(AppearanceMessage::ShadowSoftness),
             AppearanceMessage::ShadowOpacity(message) => self
                 .shadow_opacity
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(AppearanceMessage::ShadowOpacity),
             AppearanceMessage::OutlineOpacity(message) => self
                 .outline_opacity
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(AppearanceMessage::OutlineOpacity),
             AppearanceMessage::Blur(message) => self
                 .blur
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(AppearanceMessage::Blur),
             AppearanceMessage::Shadow(message) => self
                 .shadow
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(AppearanceMessage::Shadow),
             AppearanceMessage::Outline(message) => self
                 .outline
-                .update(message, config, clock)
+                .update(message, config, clock, group_state)
                 .map(AppearanceMessage::Outline),
             AppearanceMessage::Loaded(appearance) => {
                 self.adopt_loaded(appearance);

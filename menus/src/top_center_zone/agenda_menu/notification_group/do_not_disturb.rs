@@ -19,8 +19,8 @@ use sottomano_toml_config::Config;
 use super::NotificationFromParent;
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     top_center_zone::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
 };
@@ -48,6 +48,7 @@ impl DoNotDisturb {}
 impl PanelNode for DoNotDisturb {
     type Message = DoNotDisturbMessage;
     type FromParent<'parent> = NotificationFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -55,6 +56,7 @@ impl PanelNode for DoNotDisturb {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DoNotDisturbMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -75,7 +77,7 @@ impl PanelNode for DoNotDisturb {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent.status.quiet_phase))
                         .value(value)
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -85,7 +87,7 @@ impl PanelNode for DoNotDisturb {
                     .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value,
         }
     }
@@ -116,10 +118,11 @@ impl PanelNode for DoNotDisturb {
         message: DoNotDisturbMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DoNotDisturbMessage> {
         match message {
             DoNotDisturbMessage::Pressed => NodeAction::None,
-            DoNotDisturbMessage::State(message) => self.state.update(message),
+            DoNotDisturbMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -134,6 +137,7 @@ impl CardedNode for DoNotDisturb {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let quiet_schedule = from_parent.quiet_schedule;
         let sections = { quiet_schedule.do_not_disturb_hover_card(clock) };

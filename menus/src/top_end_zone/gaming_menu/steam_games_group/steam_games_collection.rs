@@ -42,7 +42,7 @@ impl SteamGamesGroup {
         let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
             CascadeGroup {
                 identity: self.tools.state.identity.clone(),
-                header: self.tools.view(config, clock, place, library_usage),
+                header: self.tools.view(config, clock, place, library_usage, ()),
                 rows: self.tools.rows_view(config, clock, library_usage, layout),
             }
             .map(SteamGamesMessage::Tools)
@@ -63,6 +63,7 @@ impl SteamGamesGroup {
                                 activity,
                                 icon_catalog,
                             },
+                            (),
                         ),
                         rows: game.rows_view(config, clock, activity, layout),
                     }
@@ -103,6 +104,7 @@ impl SteamGamesGroup {
                             SteamGameMessage::State(NodeStateMessage::Restore(stored.clone())),
                             config,
                             clock,
+                            (),
                         ),
                         RestoredStates::Unrestored => NodeAction::None,
                     };
@@ -141,6 +143,7 @@ impl SteamGamesGroup {
 impl PanelNode for SteamGamesGroup {
     type Message = SteamGamesMessage;
     type FromParent<'parent> = &'parent IconCatalog;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -148,6 +151,7 @@ impl PanelNode for SteamGamesGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamGamesMessage> {
         let Some(library_usage) = self.library_usage.get() else {
             return Column::new().into();
@@ -156,7 +160,7 @@ impl PanelNode for SteamGamesGroup {
         let place = placement;
         let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
             self.tools
-                .view(config, clock, place, library_usage)
+                .view(config, clock, place, library_usage, ())
                 .map(SteamGamesMessage::Tools)
         });
         let game_headers: Vec<Element<'node, SteamGamesMessage>> =
@@ -174,6 +178,7 @@ impl PanelNode for SteamGamesGroup {
                                 activity,
                                 icon_catalog,
                             },
+                            (),
                         )
                         .map(move |message| SteamGamesMessage::Game(app_id, message)),
                     )
@@ -195,6 +200,7 @@ impl PanelNode for SteamGamesGroup {
         message: SteamGamesMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SteamGamesMessage> {
         match message {
             SteamGamesMessage::RunningGames(delivery) => {
@@ -209,25 +215,25 @@ impl PanelNode for SteamGamesGroup {
                 let Some(game) = self.games.get_mut(&app_id) else {
                     return NodeAction::None;
                 };
-                game.update(message, config, clock)
+                game.update(message, config, clock, ())
                     .map(move |message| SteamGamesMessage::Game(app_id, message))
             }
             SteamGamesMessage::Tools(message) => self
                 .tools
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(SteamGamesMessage::Tools),
             SteamGamesMessage::Shared(shared) => {
                 self.stored.update(&shared);
                 let tools_action = self
                     .tools
-                    .update(SteamToolsMessage::State(shared.clone()), config, clock)
+                    .update(SteamToolsMessage::State(shared.clone()), config, clock, ())
                     .map(SteamGamesMessage::Tools);
                 let game_actions = self
                     .games
                     .iter_mut()
                     .map(|(app_id, game)| {
                         let app_id = *app_id;
-                        game.update(SteamGameMessage::State(shared.clone()), config, clock)
+                        game.update(SteamGameMessage::State(shared.clone()), config, clock, ())
                             .map(move |message| SteamGamesMessage::Game(app_id, message))
                     })
                     .collect();
@@ -236,7 +242,11 @@ impl PanelNode for SteamGamesGroup {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<SteamGamesMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SteamGamesMessage> {
         Subscription::batch(
             [
                 snapshot_subscription::<RunningSteamGames>(()).map(SteamGamesMessage::RunningGames),
@@ -244,7 +254,7 @@ impl PanelNode for SteamGamesGroup {
             ]
             .into_iter()
             .chain(self.games.iter().map(|(app_id, game)| {
-                game.subscription(config)
+                game.subscription(config, ())
                     .with(*app_id)
                     .map(|(app_id, message)| SteamGamesMessage::Game(app_id, message))
             })),

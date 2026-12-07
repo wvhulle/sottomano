@@ -152,7 +152,7 @@ impl LoginSessionGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -165,11 +165,11 @@ impl LoginSessionGroup {
         placed: impl Fn(&IndicatorState, Element<'node, LoginSessionMessage>) -> Placed,
     ) -> Vec<Placed> {
         let kernel_rows = match self.kernel.presence() {
-            Presence::Listed if selection.admits(self.kernel.state.effective_pin()) => {
+            Presence::Listed if selection.admits(self.kernel.state.effective_pin(&self.state)) => {
                 vec![placed(
                     &self.kernel.state,
                     self.kernel
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(LoginSessionMessage::Kernel),
                 )]
             }
@@ -177,59 +177,63 @@ impl LoginSessionGroup {
         };
         let identity_rows: Vec<Placed> = match self.identity_presence() {
             Presence::Listed => [
-                selection.admits(self.seat.state.effective_pin()).then(|| {
-                    placed(
-                        &self.seat.state,
-                        self.seat
-                            .view(config, clock, place, self.row_input())
-                            .map(LoginSessionMessage::Seat),
-                    )
-                }),
-                selection.admits(self.login.state.effective_pin()).then(|| {
-                    placed(
-                        &self.login.state,
-                        self.login
-                            .view(config, clock, place, self.row_input())
-                            .map(LoginSessionMessage::Login),
-                    )
-                }),
                 selection
-                    .admits(self.account.state.effective_pin())
+                    .admits(self.seat.state.effective_pin(&self.state))
+                    .then(|| {
+                        placed(
+                            &self.seat.state,
+                            self.seat
+                                .view(config, clock, place, self.row_input(), &self.state)
+                                .map(LoginSessionMessage::Seat),
+                        )
+                    }),
+                selection
+                    .admits(self.login.state.effective_pin(&self.state))
+                    .then(|| {
+                        placed(
+                            &self.login.state,
+                            self.login
+                                .view(config, clock, place, self.row_input(), &self.state)
+                                .map(LoginSessionMessage::Login),
+                        )
+                    }),
+                selection
+                    .admits(self.account.state.effective_pin(&self.state))
                     .then(|| {
                         placed(
                             &self.account.state,
                             self.account
-                                .view(config, clock, place, self.row_input())
+                                .view(config, clock, place, self.row_input(), &self.state)
                                 .map(LoginSessionMessage::Account),
                         )
                     }),
                 selection
-                    .admits(self.service_manager.state.effective_pin())
+                    .admits(self.service_manager.state.effective_pin(&self.state))
                     .then(|| {
                         placed(
                             &self.service_manager.state,
                             self.service_manager
-                                .view(config, clock, place, self.row_input())
+                                .view(config, clock, place, self.row_input(), &self.state)
                                 .map(LoginSessionMessage::ServiceManager),
                         )
                     }),
                 selection
-                    .admits(self.compositor.state.effective_pin())
+                    .admits(self.compositor.state.effective_pin(&self.state))
                     .then(|| {
                         placed(
                             &self.compositor.state,
                             self.compositor
-                                .view(config, clock, place, self.row_input())
+                                .view(config, clock, place, self.row_input(), &self.state)
                                 .map(LoginSessionMessage::Compositor),
                         )
                     }),
                 selection
-                    .admits(self.desktop_services.state.effective_pin())
+                    .admits(self.desktop_services.state.effective_pin(&self.state))
                     .then(|| {
                         placed(
                             &self.desktop_services.state,
                             self.desktop_services
-                                .view(config, clock, place, self.row_input())
+                                .view(config, clock, place, self.row_input(), &self.state)
                                 .map(LoginSessionMessage::DesktopServices),
                         )
                     }),
@@ -250,28 +254,49 @@ impl LoginSessionGroup {
     ) -> NodeAction<LoginSessionMessage> {
         NodeAction::Batch(vec![
             self.kernel
-                .update(KernelMessage::State(message.clone()), config, clock)
+                .update(
+                    KernelMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(LoginSessionMessage::Kernel),
             self.seat
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(LoginSessionMessage::Seat),
             self.login
-                .update(LoginMessage::State(message.clone()), config, clock)
+                .update(
+                    LoginMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(LoginSessionMessage::Login),
             self.account
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(LoginSessionMessage::Account),
             self.service_manager
-                .update(ServiceManagerMessage::State(message.clone()), config, clock)
+                .update(
+                    ServiceManagerMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(LoginSessionMessage::ServiceManager),
             self.compositor
-                .update(CompositorMessage::State(message.clone()), config, clock)
+                .update(
+                    CompositorMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(LoginSessionMessage::Compositor),
             self.desktop_services
                 .update(
                     DesktopServicesMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(LoginSessionMessage::DesktopServices),
         ])
@@ -281,6 +306,7 @@ impl LoginSessionGroup {
 impl PanelNode for LoginSessionGroup {
     type Message = LoginSessionMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -288,6 +314,7 @@ impl PanelNode for LoginSessionGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LoginSessionMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, LoginSessionMessage> {
             IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
@@ -323,6 +350,7 @@ impl PanelNode for LoginSessionGroup {
         message: LoginSessionMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LoginSessionMessage> {
         match message {
             LoginSessionMessage::Identity(delivery) => {
@@ -331,31 +359,31 @@ impl PanelNode for LoginSessionGroup {
             }
             LoginSessionMessage::Kernel(message) => self
                 .kernel
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LoginSessionMessage::Kernel),
             LoginSessionMessage::Seat(message) => self
                 .seat
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LoginSessionMessage::Seat),
             LoginSessionMessage::Login(message) => self
                 .login
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LoginSessionMessage::Login),
             LoginSessionMessage::Account(message) => self
                 .account
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LoginSessionMessage::Account),
             LoginSessionMessage::ServiceManager(message) => self
                 .service_manager
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LoginSessionMessage::ServiceManager),
             LoginSessionMessage::Compositor(message) => self
                 .compositor
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LoginSessionMessage::Compositor),
             LoginSessionMessage::DesktopServices(message) => self
                 .desktop_services
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LoginSessionMessage::DesktopServices),
             LoginSessionMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -372,20 +400,26 @@ impl PanelNode for LoginSessionGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<LoginSessionMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<LoginSessionMessage> {
         let readers_live = [
-            self.seat.state.liveness(),
-            self.login.state.liveness(),
-            self.account.state.liveness(),
-            self.service_manager.state.liveness(),
-            self.compositor.state.liveness(),
-            self.desktop_services.state.liveness(),
+            self.seat.state.liveness(&self.state),
+            self.login.state.liveness(&self.state),
+            self.account.state.liveness(&self.state),
+            self.service_manager.state.liveness(&self.state),
+            self.compositor.state.liveness(&self.state),
+            self.desktop_services.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
@@ -399,19 +433,19 @@ impl PanelNode for LoginSessionGroup {
         Subscription::batch([
             shared_readings,
             self.kernel
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(LoginSessionMessage::Kernel),
             self.login
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(LoginSessionMessage::Login),
             self.service_manager
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(LoginSessionMessage::ServiceManager),
             self.compositor
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(LoginSessionMessage::Compositor),
             self.desktop_services
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(LoginSessionMessage::DesktopServices),
         ])
     }

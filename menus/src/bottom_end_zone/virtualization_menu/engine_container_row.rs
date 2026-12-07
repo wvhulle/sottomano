@@ -28,8 +28,8 @@ use super::{
     row_power::{PowerHints, RowPower, power_change_task, power_switched},
 };
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, NodeStateMessage,
-    PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures,
+    NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub struct EngineContainerRow {
@@ -82,6 +82,7 @@ impl EngineContainerRow {
 impl PanelNode for EngineContainerRow {
     type Message = EngineContainerMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -89,6 +90,7 @@ impl PanelNode for EngineContainerRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, EngineContainerMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -101,13 +103,13 @@ impl PanelNode for EngineContainerRow {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
                 .pressed_by(self.gestures(config, ()))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -127,6 +129,7 @@ impl PanelNode for EngineContainerRow {
         message: EngineContainerMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<EngineContainerMessage> {
         match message {
             EngineContainerMessage::Pressed => {
@@ -169,7 +172,7 @@ impl PanelNode for EngineContainerRow {
                 tracing::warn!(error = %refusal, "container power change refused");
                 NodeAction::None
             }
-            EngineContainerMessage::State(message) => self.state.update(message),
+            EngineContainerMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -184,6 +187,7 @@ impl CardedNode for EngineContainerRow {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.record.sections(clock))

@@ -14,7 +14,7 @@ use crate::{
         setting_switch_row::SwitchRowFromParent,
         settings_group_header::pinned_view,
     },
-    group_indicators::node_tree::{CardedNode, DrawPlacement, PanelNode},
+    group_indicators::node_tree::{CardedNode, DrawPlacement, GroupState, PanelNode},
 };
 
 impl LayerAppearanceControls {
@@ -23,61 +23,93 @@ impl LayerAppearanceControls {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, AppearanceMessage>> {
         let place = DrawPlacement::MenuRow(layout);
         vec![
             self.opacity
                 .state
-                .menu_item(self.opacity.view(config, clock, place, ()))
+                .menu_item(
+                    self.opacity.view(config, clock, place, (), group_state),
+                    group_state,
+                )
                 .map(AppearanceMessage::Opacity),
             self.corner_radius
                 .state
-                .menu_item(self.corner_radius.view(config, clock, place, ()))
+                .menu_item(
+                    self.corner_radius
+                        .view(config, clock, place, (), group_state),
+                    group_state,
+                )
                 .map(AppearanceMessage::CornerRadius),
             self.blur
                 .state
-                .menu_item(self.blur.view(
-                    config,
-                    clock,
-                    place,
-                    SwitchRowFromParent {
-                        setting: self.backdrop_blur,
-                    },
-                ))
+                .menu_item(
+                    self.blur.view(
+                        config,
+                        clock,
+                        place,
+                        SwitchRowFromParent {
+                            setting: self.backdrop_blur,
+                        },
+                        group_state,
+                    ),
+                    group_state,
+                )
                 .map(AppearanceMessage::Blur),
             self.shadow
                 .state
-                .menu_item(self.shadow.view(
-                    config,
-                    clock,
-                    place,
-                    SwitchRowFromParent {
-                        setting: self.shadow_casting,
-                    },
-                ))
+                .menu_item(
+                    self.shadow.view(
+                        config,
+                        clock,
+                        place,
+                        SwitchRowFromParent {
+                            setting: self.shadow_casting,
+                        },
+                        group_state,
+                    ),
+                    group_state,
+                )
                 .map(AppearanceMessage::Shadow),
             self.shadow_softness
                 .state
-                .menu_item(self.shadow_softness.view(config, clock, place, ()))
+                .menu_item(
+                    self.shadow_softness
+                        .view(config, clock, place, (), group_state),
+                    group_state,
+                )
                 .map(AppearanceMessage::ShadowSoftness),
             self.shadow_opacity
                 .state
-                .menu_item(self.shadow_opacity.view(config, clock, place, ()))
+                .menu_item(
+                    self.shadow_opacity
+                        .view(config, clock, place, (), group_state),
+                    group_state,
+                )
                 .map(AppearanceMessage::ShadowOpacity),
             self.outline
                 .state
-                .menu_item(self.outline.view(
-                    config,
-                    clock,
-                    place,
-                    SwitchRowFromParent {
-                        setting: self.outline_tracing,
-                    },
-                ))
+                .menu_item(
+                    self.outline.view(
+                        config,
+                        clock,
+                        place,
+                        SwitchRowFromParent {
+                            setting: self.outline_tracing,
+                        },
+                        group_state,
+                    ),
+                    group_state,
+                )
                 .map(AppearanceMessage::Outline),
             self.outline_opacity
                 .state
-                .menu_item(self.outline_opacity.view(config, clock, place, ()))
+                .menu_item(
+                    self.outline_opacity
+                        .view(config, clock, place, (), group_state),
+                    group_state,
+                )
                 .map(AppearanceMessage::OutlineOpacity),
         ]
     }
@@ -86,13 +118,16 @@ impl LayerAppearanceControls {
         &'node self,
         config: &'node Config,
         clock: Clock,
+        group_state: &'node GroupState,
     ) -> Vec<Element<'node, AppearanceMessage>> {
         let place = DrawPlacement::PanelItem;
         let slider_view =
             |slider_row: &'node SettingSliderRow,
              lift: fn(SliderRowMessage) -> AppearanceMessage| {
-                pinned_view(slider_row.state.effective_pin(), || {
-                    slider_row.view(config, clock, place, ()).map(lift)
+                pinned_view(slider_row.state.effective_pin(group_state), || {
+                    slider_row
+                        .view(config, clock, place, (), group_state)
+                        .map(lift)
                 })
             };
         slider_view(&self.opacity, AppearanceMessage::Opacity)
@@ -101,30 +136,38 @@ impl LayerAppearanceControls {
                 &self.corner_radius,
                 AppearanceMessage::CornerRadius,
             ))
-            .chain(pinned_view(self.blur.state.effective_pin(), || {
-                self.blur
-                    .view(
-                        config,
-                        clock,
-                        place,
-                        SwitchRowFromParent {
-                            setting: self.backdrop_blur,
-                        },
-                    )
-                    .map(AppearanceMessage::Blur)
-            }))
-            .chain(pinned_view(self.shadow.state.effective_pin(), || {
-                self.shadow
-                    .view(
-                        config,
-                        clock,
-                        place,
-                        SwitchRowFromParent {
-                            setting: self.shadow_casting,
-                        },
-                    )
-                    .map(AppearanceMessage::Shadow)
-            }))
+            .chain(pinned_view(
+                self.blur.state.effective_pin(group_state),
+                || {
+                    self.blur
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            SwitchRowFromParent {
+                                setting: self.backdrop_blur,
+                            },
+                            group_state,
+                        )
+                        .map(AppearanceMessage::Blur)
+                },
+            ))
+            .chain(pinned_view(
+                self.shadow.state.effective_pin(group_state),
+                || {
+                    self.shadow
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            SwitchRowFromParent {
+                                setting: self.shadow_casting,
+                            },
+                            group_state,
+                        )
+                        .map(AppearanceMessage::Shadow)
+                },
+            ))
             .chain(slider_view(
                 &self.shadow_softness,
                 AppearanceMessage::ShadowSoftness,
@@ -133,18 +176,22 @@ impl LayerAppearanceControls {
                 &self.shadow_opacity,
                 AppearanceMessage::ShadowOpacity,
             ))
-            .chain(pinned_view(self.outline.state.effective_pin(), || {
-                self.outline
-                    .view(
-                        config,
-                        clock,
-                        place,
-                        SwitchRowFromParent {
-                            setting: self.outline_tracing,
-                        },
-                    )
-                    .map(AppearanceMessage::Outline)
-            }))
+            .chain(pinned_view(
+                self.outline.state.effective_pin(group_state),
+                || {
+                    self.outline
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            SwitchRowFromParent {
+                                setting: self.outline_tracing,
+                            },
+                            group_state,
+                        )
+                        .map(AppearanceMessage::Outline)
+                },
+            ))
             .chain(slider_view(
                 &self.outline_opacity,
                 AppearanceMessage::OutlineOpacity,
@@ -153,7 +200,13 @@ impl LayerAppearanceControls {
     }
 
     #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        row: &NodeName,
+        config: &Config,
+        clock: Clock,
+        group_state: &GroupState,
+    ) -> Option<HoverCard> {
         if let Some(slider_card) = [
             &self.opacity,
             &self.corner_radius,
@@ -163,7 +216,7 @@ impl LayerAppearanceControls {
         ]
         .into_iter()
         .find(|slider_row| slider_row.name() == *row)
-        .map(|slider_row| slider_row.hover_card(config, clock, ()))
+        .map(|slider_row| slider_row.hover_card(config, clock, (), group_state))
         {
             return Some(slider_card);
         }
@@ -174,6 +227,7 @@ impl LayerAppearanceControls {
                 SwitchRowFromParent {
                     setting: self.backdrop_blur,
                 },
+                group_state,
             )),
             name if *name == self.shadow.name() => Some(self.shadow.hover_card(
                 config,
@@ -181,6 +235,7 @@ impl LayerAppearanceControls {
                 SwitchRowFromParent {
                     setting: self.shadow_casting,
                 },
+                group_state,
             )),
             name if *name == self.outline.name() => Some(self.outline.hover_card(
                 config,
@@ -188,6 +243,7 @@ impl LayerAppearanceControls {
                 SwitchRowFromParent {
                     setting: self.outline_tracing,
                 },
+                group_state,
             )),
             _ => None,
         }

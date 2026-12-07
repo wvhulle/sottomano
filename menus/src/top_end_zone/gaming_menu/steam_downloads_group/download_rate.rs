@@ -24,7 +24,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{DownloadRowMessage, opens_downloads};
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures, PanelItem,
+    PanelNode,
 };
 
 pub(super) const DOWNLOAD_RATE_NAME: &str = "Download rate";
@@ -56,6 +57,7 @@ impl DownloadRateRow {
 impl PanelNode for DownloadRateRow {
     type Message = DownloadRowMessage;
     type FromParent<'parent> = &'parent SteamContentActivity;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -63,6 +65,7 @@ impl PanelNode for DownloadRateRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DownloadRowMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -84,13 +87,13 @@ impl PanelNode for DownloadRateRow {
                             icon_view(config, DOWNLOADING_LOOK.engaged_as(engagement))
                         })
                         .value(Self::value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, DOWNLOADING_LOOK))
                 .value(Self::value_view(config, from_parent))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
         }
     }
@@ -108,9 +111,10 @@ impl PanelNode for DownloadRateRow {
         message: DownloadRowMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DownloadRowMessage> {
         match message {
-            DownloadRowMessage::State(message) => self.state.update(message),
+            DownloadRowMessage::State(message) => self.state.update(message, parent_state),
             DownloadRowMessage::OpenDownloads => NodeAction::None,
         }
     }
@@ -126,6 +130,7 @@ impl CardedNode for DownloadRateRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(Vec::new())
     }
@@ -145,6 +150,7 @@ impl HiddenEntriesRow {}
 impl PanelNode for HiddenEntriesRow {
     type Message = DownloadRowMessage;
     type FromParent<'parent> = HiddenEntriesFromParent;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -152,6 +158,7 @@ impl PanelNode for HiddenEntriesRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DownloadRowMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, DownloadRowMessage> {
             IconGlyph::from(Phosphor::DotsThree(Weight::Regular))
@@ -164,7 +171,7 @@ impl PanelNode for HiddenEntriesRow {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(format!("{} more", from_parent.hidden_count))
                         .icon(move |_engagement| icon_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => icon_view(config),
@@ -184,9 +191,10 @@ impl PanelNode for HiddenEntriesRow {
         message: DownloadRowMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DownloadRowMessage> {
         match message {
-            DownloadRowMessage::State(message) => self.state.update(message),
+            DownloadRowMessage::State(message) => self.state.update(message, parent_state),
             DownloadRowMessage::OpenDownloads => NodeAction::None,
         }
     }
@@ -202,6 +210,7 @@ impl CardedNode for HiddenEntriesRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(Vec::new())
     }

@@ -111,8 +111,10 @@ impl LauncherSettingsGroup {
                         SwitchRowFromParent {
                             setting: app_launcher_menu.open_app_listing,
                         },
+                        &self.state,
                     )
                     .map(LauncherSettingsMessage::HideOpenApps),
+                &self.state,
             ),
             self.sort_by_usage.state.menu_item(
                 self.sort_by_usage
@@ -123,8 +125,10 @@ impl LauncherSettingsGroup {
                         SwitchRowFromParent {
                             setting: app_launcher_menu.category_app_order,
                         },
+                        &self.state,
                     )
                     .map(LauncherSettingsMessage::SortByUsage),
+                &self.state,
             ),
         ]
     }
@@ -144,6 +148,7 @@ impl LauncherSettingsGroup {
                 SwitchRowFromParent {
                     setting: app_launcher_menu.open_app_listing,
                 },
+                &self.state,
             )),
             name if *name == self.sort_by_usage.name() => Some(self.sort_by_usage.hover_card(
                 config,
@@ -151,6 +156,7 @@ impl LauncherSettingsGroup {
                 SwitchRowFromParent {
                     setting: app_launcher_menu.category_app_order,
                 },
+                &self.state,
             )),
             _ => None,
         }
@@ -164,10 +170,20 @@ impl LauncherSettingsGroup {
     ) -> NodeAction<LauncherSettingsMessage> {
         NodeAction::Batch(vec![
             self.hide_open_apps
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(LauncherSettingsMessage::HideOpenApps),
             self.sort_by_usage
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(LauncherSettingsMessage::SortByUsage),
         ])
     }
@@ -181,7 +197,7 @@ impl LauncherSettingsGroup {
         app_launcher_menu: &'node AppLauncherMenu,
     ) -> Vec<Element<'node, LauncherSettingsMessage>> {
         let place = DrawPlacement::PanelItem;
-        pinned_view(self.hide_open_apps.state.effective_pin(), || {
+        pinned_view(self.hide_open_apps.state.effective_pin(&self.state), || {
             self.hide_open_apps
                 .view(
                     config,
@@ -190,12 +206,13 @@ impl LauncherSettingsGroup {
                     SwitchRowFromParent {
                         setting: app_launcher_menu.open_app_listing,
                     },
+                    &self.state,
                 )
                 .map(LauncherSettingsMessage::HideOpenApps)
         })
         .into_iter()
         .chain(pinned_view(
-            self.sort_by_usage.state.effective_pin(),
+            self.sort_by_usage.state.effective_pin(&self.state),
             || {
                 self.sort_by_usage
                     .view(
@@ -205,6 +222,7 @@ impl LauncherSettingsGroup {
                         SwitchRowFromParent {
                             setting: app_launcher_menu.category_app_order,
                         },
+                        &self.state,
                     )
                     .map(LauncherSettingsMessage::SortByUsage)
             },
@@ -216,6 +234,7 @@ impl LauncherSettingsGroup {
 impl PanelNode for LauncherSettingsGroup {
     type Message = LauncherSettingsMessage;
     type FromParent<'parent> = &'parent AppLauncherMenu;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -223,6 +242,7 @@ impl PanelNode for LauncherSettingsGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LauncherSettingsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
@@ -250,6 +270,7 @@ impl PanelNode for LauncherSettingsGroup {
         message: LauncherSettingsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LauncherSettingsMessage> {
         match message {
             LauncherSettingsMessage::HideOpenApps(SwitchRowMessage::Pressed) => NodeAction::Shell(
@@ -260,11 +281,11 @@ impl PanelNode for LauncherSettingsGroup {
             ),
             LauncherSettingsMessage::HideOpenApps(message) => self
                 .hide_open_apps
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LauncherSettingsMessage::HideOpenApps),
             LauncherSettingsMessage::SortByUsage(message) => self
                 .sort_by_usage
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LauncherSettingsMessage::SortByUsage),
             LauncherSettingsMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -277,8 +298,10 @@ impl PanelNode for LauncherSettingsGroup {
             }
             LauncherSettingsMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

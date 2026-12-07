@@ -30,8 +30,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 const STALL_WARNING_PERCENT: f64 = 10.0;
@@ -156,6 +156,7 @@ impl LimitedCgroupRow {
 impl PanelNode for LimitedCgroupRow {
     type Message = LimitedCgroupMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -163,6 +164,7 @@ impl PanelNode for LimitedCgroupRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LimitedCgroupMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -175,13 +177,13 @@ impl PanelNode for LimitedCgroupRow {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config, placement))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config, placement))
                 .pressed_by(self.gestures(config, ()))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, placement),
         }
     }
@@ -205,6 +207,7 @@ impl PanelNode for LimitedCgroupRow {
         message: LimitedCgroupMessage,
         config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LimitedCgroupMessage> {
         match message {
             LimitedCgroupMessage::Pressed => NodeAction::Run(
@@ -218,7 +221,7 @@ impl PanelNode for LimitedCgroupRow {
                 )
                 .open(),
             ),
-            LimitedCgroupMessage::State(message) => self.state.update(message),
+            LimitedCgroupMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -233,6 +236,7 @@ impl CardedNode for LimitedCgroupRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             vec![Section::new(

@@ -28,7 +28,7 @@ impl SteamDownloadsGroup {
             }
             let mut state =
                 IndicatorState::from(self.state.row_key(NodeName::Named(app_name.clone().into())));
-            self.stored.prepare(&mut state, &self.state.setting());
+            self.stored.prepare(&mut state);
             self.entry_rows.push(DownloadEntryRow { app_name, state });
         });
     }
@@ -45,17 +45,32 @@ impl SteamDownloadsGroup {
             .map(|entry_row| {
                 let app_name = entry_row.app_name.clone();
                 entry_row
-                    .update(DownloadRowMessage::State(message.clone()), config, clock)
+                    .update(
+                        DownloadRowMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(move |message| SteamDownloadsMessage::Entry(app_name.clone(), message))
             })
             .collect();
         NodeAction::Batch(
             [
                 self.rate
-                    .update(DownloadRowMessage::State(message.clone()), config, clock)
+                    .update(
+                        DownloadRowMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(SteamDownloadsMessage::Rate),
                 self.hidden_entries
-                    .update(DownloadRowMessage::State(message.clone()), config, clock)
+                    .update(
+                        DownloadRowMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(SteamDownloadsMessage::HiddenEntries),
             ]
             .into_iter()

@@ -34,6 +34,7 @@ impl PowerGroup {
                 PowerProfileMessage::BatteryObserved(Box::new(battery.clone())),
                 config,
                 clock,
+                &self.state,
             )
             .map(PowerMessage::PowerProfile);
         let notices = match previous_connection {
@@ -52,6 +53,7 @@ impl PowerGroup {
                 &self.battery_charge.name(),
                 config,
                 clock,
+                &self.state,
             )
             .map(PowerMessage::BatteryCharge);
         let profile = &self.power_profile.profile;
@@ -64,6 +66,7 @@ impl PowerGroup {
                     &self.power_flow.name(),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(PowerMessage::PowerFlow),
             None => NodeAction::None,
@@ -77,6 +80,7 @@ impl PowerGroup {
                     &self.battery_time_left.name(),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(PowerMessage::BatteryTimeLeft),
             None => NodeAction::None,

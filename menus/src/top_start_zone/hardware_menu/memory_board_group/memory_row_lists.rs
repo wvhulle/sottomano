@@ -8,20 +8,26 @@ use super::{
     memory_slot::{MatchingModuleBank, MemorySlot, SlotBoard, matching_module_banks},
     module_temperature::{ModuleTemperature, module_row_name},
 };
-use crate::group_indicators::node_tree::{IndicatorState, NodeAction, NodeStateMessage, PanelNode};
+use crate::group_indicators::node_tree::{
+    GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelNode,
+};
 
 fn bank_key(bank: &MatchingModuleBank) -> String {
     bank.slot_locators.join(",")
 }
 
-pub(super) fn keyed_rows_update<Row: PanelNode<Message = NodeStateMessage>>(
+pub(super) fn keyed_rows_update<'group, Row>(
     rows: &mut BTreeMap<String, Row>,
     keys: &[String],
     message: &NodeStateMessage,
     lift: fn(String, NodeStateMessage) -> MemoryBoardMessage,
     config: &Config,
     clock: Clock,
-) -> NodeAction<MemoryBoardMessage> {
+    group_state: &'group GroupState,
+) -> NodeAction<MemoryBoardMessage>
+where
+    Row: PanelNode<Message = NodeStateMessage, ParentState<'group> = &'group GroupState> + 'group,
+{
     NodeAction::Batch(
         keys.iter()
             .filter_map(|key| {
@@ -29,7 +35,7 @@ pub(super) fn keyed_rows_update<Row: PanelNode<Message = NodeStateMessage>>(
                 let row_key = key.clone();
                 Some(
                     row_node
-                        .update(message.clone(), config, clock)
+                        .update(message.clone(), config, clock, group_state)
                         .map(move |message| lift(row_key.clone(), message)),
                 )
             })
@@ -62,7 +68,7 @@ impl MemoryBoardGroup {
                     slot.state
                 } else {
                     let mut fresh_state = IndicatorState::from(group_state.row_key(name.clone()));
-                    stored.prepare(&mut fresh_state, &group_state.setting());
+                    stored.prepare(&mut fresh_state);
                     fresh_state
                 };
                 let slot = MemorySlot {
@@ -94,7 +100,7 @@ impl MemoryBoardGroup {
                             let mut fresh_state = IndicatorState::from(
                                 group_state.row_key(module_row_name(&module.bus_address)),
                             );
-                            stored.prepare(&mut fresh_state, &group_state.setting());
+                            stored.prepare(&mut fresh_state);
                             ModuleTemperature {
                                 bus_address: module.bus_address.clone(),
                                 state: fresh_state,

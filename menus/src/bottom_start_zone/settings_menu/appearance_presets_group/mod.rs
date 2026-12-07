@@ -75,6 +75,7 @@ impl AppearancePresetRow {
 impl PanelNode for AppearancePresetRow {
     type Message = AppearancePresetMessage;
     type FromParent<'parent> = AppearancePresetFromParent;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -82,6 +83,7 @@ impl PanelNode for AppearancePresetRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AppearancePresetMessage> {
         let look = self.look(from_parent.current);
         match placement {
@@ -94,7 +96,7 @@ impl PanelNode for AppearancePresetRow {
                             look,
                             config.theme.font.icon_size_px,
                         ))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(status_glyph(
@@ -103,7 +105,7 @@ impl PanelNode for AppearancePresetRow {
                 config.theme.font.icon_size_px,
             ))
             .pressed_by(self.gestures(config, from_parent))
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => status_glyph(
                 self.preset.icon().into(),
                 look,
@@ -131,10 +133,11 @@ impl PanelNode for AppearancePresetRow {
         message: AppearancePresetMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AppearancePresetMessage> {
         match message {
             AppearancePresetMessage::Pressed => NodeAction::None,
-            AppearancePresetMessage::State(message) => self.state.update(message),
+            AppearancePresetMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -149,6 +152,7 @@ impl CardedNode for AppearancePresetRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             vec![Section::new(
@@ -227,8 +231,10 @@ impl AppearancePresetsGroup {
                         clock,
                         DrawPlacement::MenuRow(layout),
                         AppearancePresetFromParent { current },
+                        &self.state,
                     )
                     .map(move |message| AppearancePresetsMessage::Preset(preset, message)),
+                    &self.state,
                 )
             })
             .collect()
@@ -243,9 +249,12 @@ impl AppearancePresetsGroup {
         clock: Clock,
     ) -> Option<HoverCard> {
         match self.presets.iter().find(|preset| preset.name() == *row) {
-            Some(preset) => {
-                Some(preset.hover_card(config, clock, AppearancePresetFromParent { current }))
-            }
+            Some(preset) => Some(preset.hover_card(
+                config,
+                clock,
+                AppearancePresetFromParent { current },
+                &self.state,
+            )),
             None => None,
         }
     }
@@ -265,6 +274,7 @@ impl AppearancePresetsGroup {
                         AppearancePresetMessage::State(message.clone()),
                         config,
                         clock,
+                        &self.state,
                     )
                     .map(move |message| AppearancePresetsMessage::Preset(preset, message))
                 })
@@ -284,12 +294,13 @@ impl AppearancePresetsGroup {
             .iter()
             .flat_map(|row| {
                 let preset = row.preset;
-                pinned_view(row.state.effective_pin(), || {
+                pinned_view(row.state.effective_pin(&self.state), || {
                     row.view(
                         config,
                         clock,
                         DrawPlacement::PanelItem,
                         AppearancePresetFromParent { current },
+                        &self.state,
                     )
                     .map(move |message| AppearancePresetsMessage::Preset(preset, message))
                 })
@@ -301,6 +312,7 @@ impl AppearancePresetsGroup {
 impl PanelNode for AppearancePresetsGroup {
     type Message = AppearancePresetsMessage;
     type FromParent<'parent> = AppearancePresetsFromParent;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -308,6 +320,7 @@ impl PanelNode for AppearancePresetsGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AppearancePresetsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
@@ -335,6 +348,7 @@ impl PanelNode for AppearancePresetsGroup {
         message: AppearancePresetsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AppearancePresetsMessage> {
         match message {
             AppearancePresetsMessage::Preset(preset, AppearancePresetMessage::Pressed) => {
@@ -344,7 +358,7 @@ impl PanelNode for AppearancePresetsGroup {
                 let Some(row) = self.presets.iter_mut().find(|row| row.preset == preset) else {
                     return NodeAction::None;
                 };
-                row.update(message, config, clock)
+                row.update(message, config, clock, &self.state)
                     .map(move |message| AppearancePresetsMessage::Preset(preset, message))
             }
             AppearancePresetsMessage::State(
@@ -358,8 +372,10 @@ impl PanelNode for AppearancePresetsGroup {
             }
             AppearancePresetsMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

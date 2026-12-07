@@ -30,8 +30,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ControllerRowFromParent;
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,6 +132,7 @@ impl UsbCableRow {}
 impl PanelNode for UsbCableRow {
     type Message = UsbCableMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -139,6 +140,7 @@ impl PanelNode for UsbCableRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, UsbCableMessage> {
         let Some(shown) = usb_cable_role(from_parent.link.transport).map(|role| UsbCable { role })
         else {
@@ -168,7 +170,7 @@ impl PanelNode for UsbCableRow {
                             )
                         })
                         .value(value())
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 );
                 self.gestures(config, from_parent)
                     .menu_row(menu_row)
@@ -178,7 +180,7 @@ impl PanelNode for UsbCableRow {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
                     .pressed_by(self.gestures(config, from_parent))
-                    .view(&self.state, config)
+                    .view(&self.state, parent_state, config)
             }
             DrawPlacement::Handle(_) => value(),
         }
@@ -206,9 +208,10 @@ impl PanelNode for UsbCableRow {
         message: UsbCableMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<UsbCableMessage> {
         match message {
-            UsbCableMessage::State(message) => self.state.update(message),
+            UsbCableMessage::State(message) => self.state.update(message, parent_state),
             UsbCableMessage::DisconnectBluetooth => NodeAction::None,
         }
     }
@@ -224,6 +227,7 @@ impl CardedNode for UsbCableRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             usb_cable_role(from_parent.link.transport)

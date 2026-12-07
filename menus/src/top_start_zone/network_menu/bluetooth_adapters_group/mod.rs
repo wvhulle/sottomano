@@ -130,6 +130,7 @@ impl BluetoothAdapters {
                             )),
                             config,
                             clock,
+                            (),
                         ),
                     )
                 })
@@ -153,6 +154,7 @@ impl BluetoothAdapters {
                             BluetoothAdapterMessage::State(shared.clone()),
                             config,
                             clock,
+                            (),
                         ),
                     )
                 })
@@ -209,6 +211,7 @@ impl BluetoothAdapters {
                             gamepad,
                             reconnects: &self.reconnects,
                         },
+                        (),
                     ),
                     rows: instance.rows_view(config, clock, layout, gamepad, &self.reconnects),
                 }
@@ -238,6 +241,7 @@ impl BluetoothAdapters {
 impl PanelNode for BluetoothAdapters {
     type Message = BluetoothAdaptersMessage;
     type FromParent<'parent> = &'parent GamepadGroup;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -245,6 +249,7 @@ impl PanelNode for BluetoothAdapters {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BluetoothAdaptersMessage> {
         let adapter_input = BluetoothAdapterFromParent {
             gamepad: from_parent,
@@ -262,6 +267,7 @@ impl PanelNode for BluetoothAdapters {
                         | DrawPlacement::Handle(_) => placement,
                     },
                     adapter_input,
+                    (),
                 )
                 .map(move |message| {
                     BluetoothAdaptersMessage::Instance(controller_name.clone(), message)
@@ -282,6 +288,7 @@ impl PanelNode for BluetoothAdapters {
         message: BluetoothAdaptersMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BluetoothAdaptersMessage> {
         match message {
             BluetoothAdaptersMessage::Discovered(delivery) => {
@@ -325,7 +332,7 @@ impl PanelNode for BluetoothAdapters {
                 let Some(adapter) = self.adapters.get_mut(&controller_name) else {
                     return NodeAction::None;
                 };
-                instance_action(&controller_name, adapter.update(message, config, clock))
+                instance_action(&controller_name, adapter.update(message, config, clock, ()))
             }
             BluetoothAdaptersMessage::Shared(shared) => {
                 self.system_bus.adopt(&shared);
@@ -336,7 +343,11 @@ impl PanelNode for BluetoothAdapters {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<BluetoothAdaptersMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<BluetoothAdaptersMessage> {
         Subscription::batch(
             [
                 self.system_bus
@@ -348,7 +359,7 @@ impl PanelNode for BluetoothAdapters {
             .into_iter()
             .chain(self.adapters.iter().map(|(controller_name, adapter)| {
                 adapter
-                    .subscription(config)
+                    .subscription(config, ())
                     .with(controller_name.clone())
                     .map(|(controller_name, message)| {
                         BluetoothAdaptersMessage::Instance(controller_name, message)

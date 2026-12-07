@@ -30,8 +30,9 @@ use self::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -119,6 +120,7 @@ impl PowerProfile {
 impl PanelNode for PowerProfile {
     type Message = PowerProfileMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -126,6 +128,7 @@ impl PanelNode for PowerProfile {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PowerProfileMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -141,11 +144,11 @@ impl PanelNode for PowerProfile {
                                     .map(PowerProfileMessage::Slider)
                             }),
                         )
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                PanelItem::new(self.panel_view(config)).view(&self.state, config)
+                PanelItem::new(self.panel_view(config)).view(&self.state, parent_state, config)
             }
             DrawPlacement::Handle(_) => Space::new().into(),
         }
@@ -172,6 +175,7 @@ impl PanelNode for PowerProfile {
         message: PowerProfileMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PowerProfileMessage> {
         match message {
             PowerProfileMessage::Control(control_message) => {
@@ -181,8 +185,13 @@ impl PanelNode for PowerProfile {
                     .map(PowerProfileMessage::Control);
                 NodeAction::Batch(vec![
                     task.into(),
-                    self.state
-                        .raised(self.profile_alert(config), &self.name(), config, clock),
+                    self.state.raised(
+                        self.profile_alert(config),
+                        &self.name(),
+                        config,
+                        clock,
+                        parent_state,
+                    ),
                 ])
             }
             PowerProfileMessage::Slider(slider_message) => self
@@ -202,25 +211,25 @@ impl PanelNode for PowerProfile {
                 self.cpu_tuning.receive(delivery, clock);
                 NodeAction::None
             }
-            PowerProfileMessage::State(message @ NodeStateMessage::Inherit(_)) => {
-                let opening_before = self.state.opening();
-                let action = self.state.update(message);
-                if opening_before == NodeOpening::Opened
-                    && self.state.opening() == NodeOpening::Closed
-                {
+            PowerProfileMessage::State(message @ NodeStateMessage::GroupChanged) => {
+                if self.state.opening(parent_state) == NodeOpening::Closed {
                     self.profile.close();
                 }
-                action
+                self.state.update(message, parent_state)
             }
             PowerProfileMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<PowerProfileMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<PowerProfileMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => Self::status_feeds(&self.system_bus),
             Liveness::Open => Subscription::batch([
@@ -243,6 +252,7 @@ impl CardedNode for PowerProfile {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
             self.profile

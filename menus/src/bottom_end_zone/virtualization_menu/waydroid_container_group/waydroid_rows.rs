@@ -31,8 +31,8 @@ use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_switched, unit_switch_gestures},
     group_indicators::{
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeGestures,
-            NodeStateMessage, NodeValue, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+            NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
         },
         process_usage_cells::approximate_memory_text,
         toggle_control::SwitchPresses,
@@ -111,6 +111,7 @@ impl WaydroidContainerRow {
 impl PanelNode for WaydroidContainerRow {
     type Message = WaydroidContainerMessage;
     type FromParent<'parent> = &'parent WaydroidReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -118,6 +119,7 @@ impl PanelNode for WaydroidContainerRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WaydroidContainerMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -141,13 +143,13 @@ impl PanelNode for WaydroidContainerRow {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
                 .value(self.value_view(config, from_parent))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
@@ -165,6 +167,7 @@ impl PanelNode for WaydroidContainerRow {
         message: WaydroidContainerMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WaydroidContainerMessage> {
         match message {
             WaydroidContainerMessage::Pressed => self
@@ -179,13 +182,17 @@ impl PanelNode for WaydroidContainerRow {
                 .into(),
             WaydroidContainerMessage::State(message) => {
                 self.container_switch.adopt_buses(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<WaydroidContainerMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<WaydroidContainerMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .container_switch
@@ -205,6 +212,7 @@ impl CardedNode for WaydroidContainerRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections = 'sections: {

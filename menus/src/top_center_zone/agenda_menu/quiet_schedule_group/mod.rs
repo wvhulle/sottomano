@@ -193,7 +193,7 @@ impl QuietScheduleGroup {
             }
             QuietScheduleMessage::FollowSchedule(message) => self
                 .follow_schedule
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(QuietScheduleMessage::FollowSchedule),
             QuietScheduleMessage::QuietFrom(ScheduleSliderMessage::Control(control)) => {
                 self.update_slider(QuietSlider::Start, control).into()
@@ -206,15 +206,15 @@ impl QuietScheduleGroup {
             }
             QuietScheduleMessage::QuietFrom(message) => self
                 .quiet_from
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(QuietScheduleMessage::QuietFrom),
             QuietScheduleMessage::QuietUntil(message) => self
                 .quiet_until
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(QuietScheduleMessage::QuietUntil),
             QuietScheduleMessage::ScreenOff(message) => self
                 .screen_off
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(QuietScheduleMessage::ScreenOff),
             QuietScheduleMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -232,8 +232,10 @@ impl QuietScheduleGroup {
                     self.quiet_until.slider.close();
                     self.screen_off.slider.close();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
@@ -251,8 +253,9 @@ impl QuietScheduleGroup {
         let place = DrawPlacement::MenuRow(layout);
         [self.follow_schedule.state.menu_item(
             self.follow_schedule
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), &self.state)
                 .map(QuietScheduleMessage::FollowSchedule),
+            &self.state,
         )]
         .into_iter()
         .chain(
@@ -260,8 +263,9 @@ impl QuietScheduleGroup {
                 let slider_row = self.slider_row(slider);
                 slider_row.state.menu_item(
                     slider_row
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(slider_message(slider)),
+                    &self.state,
                 )
             }),
         )
@@ -274,16 +278,27 @@ impl QuietScheduleGroup {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<QuietScheduleMessage> {
+        let group_state = self.state.clone();
         NodeAction::Batch(
             [self
                 .follow_schedule
-                .update(FollowScheduleMessage::State(message.clone()), config, clock)
+                .update(
+                    FollowScheduleMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(QuietScheduleMessage::FollowSchedule)]
             .into_iter()
             .chain(
                 [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff].map(|slider| {
                     self.slider_row_mut(slider)
-                        .update(ScheduleSliderMessage::State(message.clone()), config, clock)
+                        .update(
+                            ScheduleSliderMessage::State(message.clone()),
+                            config,
+                            clock,
+                            &group_state,
+                        )
                         .map(slider_message(slider))
                 }),
             )
@@ -295,6 +310,7 @@ impl QuietScheduleGroup {
 impl PanelNode for QuietScheduleGroup {
     type Message = QuietScheduleMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -302,6 +318,7 @@ impl PanelNode for QuietScheduleGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, QuietScheduleMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -316,28 +333,30 @@ impl PanelNode for QuietScheduleGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.follow_schedule.state.effective_pin() == PinState::Pinned).then(
-                            || {
+                        (self.follow_schedule.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
                                 self.follow_schedule
-                                    .view(config, clock, DrawPlacement::PanelItem, ())
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(QuietScheduleMessage::FollowSchedule)
-                            },
-                        ),
-                        (self.quiet_from.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.quiet_from
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(QuietScheduleMessage::QuietFrom)
-                        }),
-                        (self.quiet_until.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.quiet_until
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(QuietScheduleMessage::QuietUntil)
-                        }),
-                        (self.screen_off.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.screen_off
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(QuietScheduleMessage::ScreenOff)
-                        }),
+                            }),
+                        (self.quiet_from.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.quiet_from
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(QuietScheduleMessage::QuietFrom)
+                            }),
+                        (self.quiet_until.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.quiet_until
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(QuietScheduleMessage::QuietUntil)
+                            }),
+                        (self.screen_off.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.screen_off
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(QuietScheduleMessage::ScreenOff)
+                            }),
                     ]
                     .into_iter()
                     .flatten(),
@@ -352,6 +371,7 @@ impl PanelNode for QuietScheduleGroup {
         message: QuietScheduleMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<QuietScheduleMessage> {
         let phase_before = self.phase;
         let screen_off_before = self.schedule().screen_off;

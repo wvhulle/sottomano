@@ -46,8 +46,9 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-            NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem,
+            PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -172,6 +173,7 @@ impl CoredumpLog {
 impl PanelNode for CoredumpLog {
     type Message = CoredumpLogMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -179,6 +181,7 @@ impl PanelNode for CoredumpLog {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CoredumpLogMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -199,7 +202,7 @@ impl PanelNode for CoredumpLog {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(
@@ -212,7 +215,7 @@ impl PanelNode for CoredumpLog {
                 look,
             ))
             .pressed_by(self.gestures(config, ()))
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -242,6 +245,7 @@ impl PanelNode for CoredumpLog {
         message: CoredumpLogMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CoredumpLogMessage> {
         match message {
             CoredumpLogMessage::Entries(delivery) => {
@@ -256,15 +260,20 @@ impl PanelNode for CoredumpLog {
                 };
                 let now = clock.wall;
                 let alert = NodeAlert::from(coredump_log_state(&live_coredumps(entries, now)));
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
             CoredumpLogMessage::OpenLog(terminal) => terminal.open().into(),
-            CoredumpLogMessage::State(message) => self.state.update(message),
+            CoredumpLogMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<CoredumpLogMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CoredumpLogMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<Vec<CoredumpEntry>>(()).map(CoredumpLogMessage::Entries)
@@ -283,6 +292,7 @@ impl CardedNode for CoredumpLog {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.sections(clock.wall))

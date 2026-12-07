@@ -34,8 +34,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -127,6 +127,7 @@ impl CreditSpend {
 impl PanelNode for CreditSpend {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<OpenRouterSpend>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -134,6 +135,7 @@ impl PanelNode for CreditSpend {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -171,12 +173,12 @@ impl PanelNode for CreditSpend {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
                     .value(value_view(config, from_parent, look))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(value_view(config, from_parent, look))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent, look),
         }
     }
@@ -186,8 +188,9 @@ impl PanelNode for CreditSpend {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -201,6 +204,7 @@ impl CardedNode for CreditSpend {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let spend = from_parent;
         let sections = { spend.sections_described_by(|spend| spend_hover_card(spend, clock)) };

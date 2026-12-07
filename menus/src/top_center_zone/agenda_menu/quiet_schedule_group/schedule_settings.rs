@@ -126,14 +126,17 @@ impl QuietScheduleGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.follow_schedule.name() => {
-                Some(self.follow_schedule.hover_card(config, clock, ()))
+                Some(
+                    self.follow_schedule
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name => match [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff]
                 .into_iter()
                 .map(|slider| self.slider_row(slider))
                 .find(|slider_row| slider_row.name() == *name)
             {
-                Some(slider_row) => Some(slider_row.hover_card(config, clock, ())),
+                Some(slider_row) => Some(slider_row.hover_card(config, clock, (), &self.state)),
                 None => None,
             },
         }

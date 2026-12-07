@@ -173,8 +173,15 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
             .map(|(name, member)| {
                 member.state.menu_item(
                     member
-                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            (),
+                            &self.state,
+                        )
                         .map(move |message| ContainerFamilyMessage::Member(name.clone(), message)),
+                    &self.state,
                 )
             })
             .collect()
@@ -208,7 +215,12 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
                 .map(|(name, member)| {
                     let name = name.clone();
                     member
-                        .update(FamilyMemberMessage::State(message.clone()), config, clock)
+                        .update(
+                            FamilyMemberMessage::State(message.clone()),
+                            config,
+                            clock,
+                            &self.state,
+                        )
                         .map(move |message| ContainerFamilyMessage::Member(name.clone(), message))
                 })
                 .collect(),
@@ -216,13 +228,16 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
     }
 
     fn members_liveness(&self) -> impl Iterator<Item = Liveness> + '_ {
-        self.members.values().map(|member| member.state.liveness())
+        self.members
+            .values()
+            .map(|member| member.state.liveness(&self.state))
     }
 }
 
 impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
     type Message = ContainerFamilyMessage<Family>;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -230,6 +245,7 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ContainerFamilyMessage<Family>> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -260,13 +276,14 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                     pinned_group.into_iter().chain(
                         self.members
                             .iter()
-                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .filter(|(_name, row)| {
+                                row.state.effective_pin(&self.state) == PinState::Pinned
+                            })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
-                                    move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(move |message| {
                                         ContainerFamilyMessage::Member(name.clone(), message)
-                                    },
-                                )
+                                    })
                             }),
                     ),
                 )
@@ -285,6 +302,7 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
         message: ContainerFamilyMessage<Family>,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ContainerFamilyMessage<Family>> {
         match message {
             ContainerFamilyMessage::Probe(delivery) => {
@@ -304,7 +322,7 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                     return NodeAction::None;
                 };
                 member
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| ContainerFamilyMessage::Member(name.clone(), message))
             }
             ContainerFamilyMessage::State(
@@ -319,16 +337,19 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
             }
             ContainerFamilyMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
                     changed,
-                    self.forward_to_members(&inherit, config, clock),
+                    self.forward_to_members(&NodeStateMessage::GroupChanged, config, clock),
                 ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<ContainerFamilyMessage<Family>> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ContainerFamilyMessage<Family>> {
         let listed = self.state.liveness() != Liveness::Closed
             || self
                 .members_liveness()
@@ -360,7 +381,7 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.members.get(&row.to_string()) {
-            Some(member) => Some(member.hover_card(config, clock, ())),
+            Some(member) => Some(member.hover_card(config, clock, (), &self.state)),
             None => None,
         }
     }

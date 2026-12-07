@@ -28,6 +28,7 @@ pub enum MediaMenuMessage {
 impl PanelNode for MediaMenu {
     type Message = MediaMenuMessage;
     type FromParent<'parent> = &'parent DesktopEntries;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -35,6 +36,7 @@ impl PanelNode for MediaMenu {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MediaMenuMessage> {
         let group_place = match placement {
             DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
@@ -44,13 +46,13 @@ impl PanelNode for MediaMenu {
         };
         let groups = [
             self.media_players
-                .view(config, clock, placement, from_parent)
+                .view(config, clock, placement, from_parent, ())
                 .map(MediaMenuMessage::MediaPlayers),
             self.audio_group
-                .view(config, clock, group_place, ())
+                .view(config, clock, group_place, (), ())
                 .map(MediaMenuMessage::Audio),
             self.voice_dictation_group
-                .view(config, clock, group_place, ())
+                .view(config, clock, group_place, (), ())
                 .map(MediaMenuMessage::VoiceDictation),
         ];
         match placement {
@@ -68,44 +70,54 @@ impl PanelNode for MediaMenu {
         message: MediaMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MediaMenuMessage> {
         match message {
             MediaMenuMessage::MediaPlayers(message) => self
                 .media_players
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(MediaMenuMessage::MediaPlayers),
             MediaMenuMessage::Audio(message) => self
                 .audio_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(MediaMenuMessage::Audio),
             MediaMenuMessage::VoiceDictation(message) => self
                 .voice_dictation_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(MediaMenuMessage::VoiceDictation),
             MediaMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.media_players
-                    .update(MediaPlayersMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        MediaPlayersMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(MediaMenuMessage::MediaPlayers),
                 self.audio_group
-                    .update(AudioMessage::State(shared.clone()), config, clock)
+                    .update(AudioMessage::State(shared.clone()), config, clock, ())
                     .map(MediaMenuMessage::Audio),
                 self.voice_dictation_group
-                    .update(VoiceDictationMessage::State(shared), config, clock)
+                    .update(VoiceDictationMessage::State(shared), config, clock, ())
                     .map(MediaMenuMessage::VoiceDictation),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<MediaMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<MediaMenuMessage> {
         Subscription::batch([
             self.media_players
-                .subscription(config)
+                .subscription(config, ())
                 .map(MediaMenuMessage::MediaPlayers),
             self.audio_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(MediaMenuMessage::Audio),
             self.voice_dictation_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(MediaMenuMessage::VoiceDictation),
         ])
     }
@@ -131,6 +143,7 @@ impl MediaMenu {
                         clock,
                         DrawPlacement::MenuHeader(layout),
                         (),
+                        (),
                     ),
                     rows: self.audio_group.rows_view(config, clock, layout),
                 }
@@ -143,6 +156,7 @@ impl MediaMenu {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
+                        (),
                         (),
                     ),
                     rows: self.voice_dictation_group.rows_view(config, clock, layout),

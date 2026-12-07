@@ -30,8 +30,8 @@ use sottomano_toml_config::Config;
 use super::TICK;
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -149,6 +149,7 @@ impl ZoneClock {
 impl PanelNode for ZoneClock {
     type Message = ZoneClockMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -156,6 +157,7 @@ impl PanelNode for ZoneClock {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ZoneClockMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ZoneClockMessage> {
             IconGlyph::from(ZONE_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
@@ -166,12 +168,12 @@ impl PanelNode for ZoneClock {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -181,13 +183,14 @@ impl PanelNode for ZoneClock {
         message: ZoneClockMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ZoneClockMessage> {
         match message {
             ZoneClockMessage::Time(delivery) => {
                 self.time.receive(delivery, clock);
                 NodeAction::None
             }
-            ZoneClockMessage::State(message) => self.state.update(message),
+            ZoneClockMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -202,6 +205,7 @@ impl CardedNode for ZoneClock {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.time.sections_described_by(ZoneTime::hover_card) };
         self.gestures(config, from_parent).hover_card(sections)

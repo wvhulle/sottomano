@@ -40,13 +40,16 @@ impl WeatherGroup {
             .allergen_levels
             .levels
             .iter()
-            .map(|allergen_level| allergen_level.state.liveness())
-            .chain([self.pollen_source.state.liveness(), self.state.liveness()])
+            .map(|allergen_level| allergen_level.state.liveness(&self.state))
+            .chain([
+                self.pollen_source.state.liveness(&self.state),
+                self.state.liveness(),
+            ])
             .find(|liveness| *liveness != Liveness::Closed)
             .unwrap_or(Liveness::Closed);
         Subscription::batch([
             location_feed,
-            while_live(self.outside_temperature.state.liveness(), || {
+            while_live(self.outside_temperature.state.liveness(&self.state), || {
                 self.system_bus
                     .keyed_snapshot_subscription::<Temperature, GeoCoordinates>(
                         open_meteo,
@@ -58,7 +61,7 @@ impl WeatherGroup {
                         ))
                     })
             }),
-            while_live(self.rain_outlook.state.liveness(), || {
+            while_live(self.rain_outlook.state.liveness(&self.state), || {
                 Subscription::batch([
                     self.system_bus
                         .keyed_snapshot_subscription::<Rain, GeoCoordinates>(
@@ -80,7 +83,7 @@ impl WeatherGroup {
                         }),
                 ])
             }),
-            while_live(self.wind_force.state.liveness(), || {
+            while_live(self.wind_force.state.liveness(&self.state), || {
                 self.system_bus
                     .keyed_snapshot_subscription::<Wind, GeoCoordinates>(
                         open_meteo,

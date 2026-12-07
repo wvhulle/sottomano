@@ -31,8 +31,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -122,6 +122,7 @@ impl ProtonDbRow {}
 impl PanelNode for ProtonDbRow {
     type Message = ProtonDbMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -129,6 +130,7 @@ impl PanelNode for ProtonDbRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ProtonDbMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ProtonDbMessage> {
             IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))
@@ -139,10 +141,12 @@ impl PanelNode for ProtonDbRow {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(icon_view(config)).view(&self.state, parent_state, config)
+            }
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -152,18 +156,23 @@ impl PanelNode for ProtonDbRow {
         message: ProtonDbMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ProtonDbMessage> {
         match message {
             ProtonDbMessage::Compatibility(delivery) => {
                 self.compatibility.receive(delivery, clock);
                 NodeAction::None
             }
-            ProtonDbMessage::State(message) => self.state.update(message),
+            ProtonDbMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<ProtonDbMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ProtonDbMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Open => snapshot_subscription::<ProtonDbCompatibility>(self.app_id)
                 .map(ProtonDbMessage::Compatibility),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
@@ -181,6 +190,7 @@ impl CardedNode for ProtonDbRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             let app_id = self.app_id;

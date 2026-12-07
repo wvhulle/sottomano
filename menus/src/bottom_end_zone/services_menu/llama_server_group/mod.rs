@@ -120,7 +120,7 @@ impl LlamaServerGroup {
             config,
             clock,
             DrawPlacement::MenuRow(layout),
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -138,6 +138,7 @@ impl LlamaServerGroup {
                 place,
                 &self.model_cards,
                 |row_state, element| placed(row_state, element.map(LlamaServerMessage::User)),
+                &self.state,
             )
             .into_iter()
             .chain(self.system.placed_rows(
@@ -146,6 +147,7 @@ impl LlamaServerGroup {
                 place,
                 &self.model_cards,
                 |row_state, element| placed(row_state, element.map(LlamaServerMessage::System)),
+                &self.state,
             ))
             .collect()
     }
@@ -158,10 +160,20 @@ impl LlamaServerGroup {
     ) -> NodeAction<LlamaServerMessage> {
         NodeAction::Batch(vec![
             self.user
-                .update(ScopedServersMessage::State(message.clone()), config, clock)
+                .update(
+                    ScopedServersMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(LlamaServerMessage::User),
             self.system
-                .update(ScopedServersMessage::State(message.clone()), config, clock)
+                .update(
+                    ScopedServersMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(LlamaServerMessage::System),
         ])
     }
@@ -204,6 +216,7 @@ impl LlamaServerGroup {
 impl PanelNode for LlamaServerGroup {
     type Message = LlamaServerMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -211,6 +224,7 @@ impl PanelNode for LlamaServerGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LlamaServerMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, LlamaServerMessage> {
             IconGlyph::from(Phosphor::Robot(Weight::Regular))
@@ -232,6 +246,7 @@ impl PanelNode for LlamaServerGroup {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
+                            (),
                             (),
                         ))
                         .group_view(&self.state, config)
@@ -255,15 +270,16 @@ impl PanelNode for LlamaServerGroup {
         message: LlamaServerMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LlamaServerMessage> {
         match message {
             LlamaServerMessage::User(message) => self
                 .user
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LlamaServerMessage::User),
             LlamaServerMessage::System(message) => self
                 .system
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(LlamaServerMessage::System),
             LlamaServerMessage::ModelProps(delivery) => {
                 self.model_cards.model_props.receive(delivery, clock);
@@ -288,17 +304,23 @@ impl PanelNode for LlamaServerGroup {
             }
             LlamaServerMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<LlamaServerMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<LlamaServerMessage> {
         let live = self
             .user
-            .row_liveness()
-            .chain(self.system.row_liveness())
+            .row_liveness(&self.state)
+            .chain(self.system.row_liveness(&self.state))
             .chain([self.state.liveness()])
             .any(|liveness| liveness != Liveness::Closed);
         if !live {
@@ -309,13 +331,15 @@ impl PanelNode for LlamaServerGroup {
             .servers
             .values()
             .chain(self.system.servers.values())
-            .filter(|instance| instance.served_model.state.liveness() == Liveness::Open)
+            .filter(|instance| instance.served_model.state.liveness(&self.state) == Liveness::Open)
             .map(|instance| self.model_card_feeds(instance));
         Subscription::batch(
             [
-                self.user.subscription(config).map(LlamaServerMessage::User),
+                self.user
+                    .subscription(config, &self.state)
+                    .map(LlamaServerMessage::User),
                 self.system
-                    .subscription(config)
+                    .subscription(config, &self.state)
                     .map(LlamaServerMessage::System),
             ]
             .into_iter()
@@ -333,7 +357,10 @@ impl LlamaServerGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.user
-            .card(row, config, &self.model_cards, clock)
-            .or_else(|| self.system.card(row, config, &self.model_cards, clock))
+            .card(row, config, &self.model_cards, clock, &self.state)
+            .or_else(|| {
+                self.system
+                    .card(row, config, &self.model_cards, clock, &self.state)
+            })
     }
 }

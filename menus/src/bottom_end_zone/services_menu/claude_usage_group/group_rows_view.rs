@@ -24,7 +24,7 @@ impl ClaudeUsageGroup {
             config,
             clock,
             DrawPlacement::MenuRow(layout),
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -41,7 +41,7 @@ impl ClaudeUsageGroup {
                 row_shown(
                     place,
                     Presence::Listed,
-                    self.most_used_model.state.effective_pin(),
+                    self.most_used_model.state.effective_pin(&self.state),
                 )
             })
             .map(|ranking| {
@@ -56,6 +56,7 @@ impl ClaudeUsageGroup {
                                 ranking,
                                 source: &self.models,
                             },
+                            &self.state,
                         )
                         .map(ClaudeUsageMessage::MostUsedModel),
                 )
@@ -66,7 +67,7 @@ impl ClaudeUsageGroup {
                 row_shown(
                     place,
                     Presence::Listed,
-                    self.most_used_spend.state.effective_pin(),
+                    self.most_used_spend.state.effective_pin(&self.state),
                 )
             })
             .map(|ranking| {
@@ -81,6 +82,7 @@ impl ClaudeUsageGroup {
                                 ranking,
                                 source: &self.models,
                             },
+                            &self.state,
                         )
                         .map(ClaudeUsageMessage::MostUsedSpend),
                 )
@@ -89,52 +91,52 @@ impl ClaudeUsageGroup {
             row_shown(
                 place,
                 self.usage_windows.presence(),
-                self.usage_windows.state.effective_pin(),
+                self.usage_windows.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.usage_windows.state,
                     self.usage_windows
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(ClaudeUsageMessage::UsageWindows),
                 )
             }),
             row_shown(
                 place,
                 self.enterprise_spend.presence(),
-                self.enterprise_spend.state.effective_pin(),
+                self.enterprise_spend.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.enterprise_spend.state,
                     self.enterprise_spend
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(ClaudeUsageMessage::EnterpriseSpend),
                 )
             }),
             row_shown(
                 place,
                 self.ccusage_periods.presence(),
-                self.ccusage_periods.state.effective_pin(),
+                self.ccusage_periods.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.ccusage_periods.state,
                     self.ccusage_periods
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(ClaudeUsageMessage::CcusagePeriods),
                 )
             }),
             row_shown(
                 place,
                 self.ccusage_block.presence(),
-                self.ccusage_block.state.effective_pin(),
+                self.ccusage_block.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.ccusage_block.state,
                     self.ccusage_block
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(ClaudeUsageMessage::CcusageBlock),
                 )
             }),
@@ -159,16 +161,26 @@ impl ClaudeUsageGroup {
         let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.usage_windows.name() => {
-                Some(self.usage_windows.hover_card(config, clock, ()))
+                Some(
+                    self.usage_windows
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
-            name if *name == self.enterprise_spend.name() => {
-                Some(self.enterprise_spend.hover_card(config, clock, ()))
-            }
+            name if *name == self.enterprise_spend.name() => Some(
+                self.enterprise_spend
+                    .hover_card(config, clock, (), &self.state),
+            ),
             name if *name == self.ccusage_periods.name() => {
-                Some(self.ccusage_periods.hover_card(config, clock, ()))
+                Some(
+                    self.ccusage_periods
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name if *name == self.ccusage_block.name() => {
-                Some(self.ccusage_block.hover_card(config, clock, ()))
+                Some(
+                    self.ccusage_block
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
                 self.most_used_model.hover_card(
@@ -178,6 +190,7 @@ impl ClaudeUsageGroup {
                         ranking,
                         source: &self.models,
                     },
+                    &self.state,
                 )
             }),
             name if *name == self.most_used_spend.name() => {
@@ -189,6 +202,7 @@ impl ClaudeUsageGroup {
                             ranking,
                             source: &self.models,
                         },
+                        &self.state,
                     )
                 })
             }

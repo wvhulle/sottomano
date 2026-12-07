@@ -21,8 +21,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, MissingCause, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -123,13 +123,19 @@ impl RainOutlook {
         })
     }
 
-    fn raised_alert(&self, config: &Config, clock: Clock) -> NodeAction<RainOutlookMessage> {
+    fn raised_alert(
+        &self,
+        config: &Config,
+        clock: Clock,
+        parent_state: &GroupState,
+    ) -> NodeAction<RainOutlookMessage> {
         match self.rain_forecast(config) {
             Some(forecast) => self.state.raised(
                 forecast.alert(clock, config.calendar.locale),
                 &self.name(),
                 config,
                 clock,
+                parent_state,
             ),
             None => NodeAction::None,
         }
@@ -139,6 +145,7 @@ impl RainOutlook {
 impl PanelNode for RainOutlook {
     type Message = RainOutlookMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -146,18 +153,19 @@ impl PanelNode for RainOutlook {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, RainOutlookMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config, clock))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config, clock))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }
@@ -167,17 +175,18 @@ impl PanelNode for RainOutlook {
         message: RainOutlookMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<RainOutlookMessage> {
         match message {
             RainOutlookMessage::Rain(delivery) => {
                 self.rain.receive(delivery, clock);
-                self.raised_alert(config, clock)
+                self.raised_alert(config, clock, parent_state)
             }
             RainOutlookMessage::PrecipitationModel(delivery) => {
                 self.precipitation_model.receive(delivery, clock);
-                self.raised_alert(config, clock)
+                self.raised_alert(config, clock, parent_state)
             }
-            RainOutlookMessage::State(message) => self.state.update(message),
+            RainOutlookMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -192,6 +201,7 @@ impl CardedNode for RainOutlook {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = 'sections: {
             let Some(forecast) = self.rain_forecast(config) else {

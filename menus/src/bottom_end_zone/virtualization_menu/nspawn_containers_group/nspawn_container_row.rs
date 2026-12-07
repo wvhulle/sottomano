@@ -32,8 +32,8 @@ use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_switched, unit_switch_gestures},
     group_indicators::{
         node_tree::{
-            BusLink, CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeGestures,
-            NodeStateMessage, PanelItem, PanelNode,
+            BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
         toggle_control::SwitchPresses,
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
@@ -184,6 +184,7 @@ impl NspawnContainerRow {
 impl PanelNode for NspawnContainerRow {
     type Message = NspawnContainerMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -191,6 +192,7 @@ impl PanelNode for NspawnContainerRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NspawnContainerMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -203,13 +205,13 @@ impl PanelNode for NspawnContainerRow {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
                 .pressed_by(self.gestures(config, ()))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -232,13 +234,14 @@ impl PanelNode for NspawnContainerRow {
         message: NspawnContainerMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NspawnContainerMessage> {
         match (message, &mut self.service_switch) {
             (NspawnContainerMessage::State(message), service_switch) => {
                 if let ServiceSwitch::Controlled { unit_switch, .. } = service_switch {
                     unit_switch.adopt_buses(&message);
                 }
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
             (NspawnContainerMessage::Pressed, ServiceSwitch::Controlled { unit_switch, .. }) => {
                 unit_switch
@@ -260,8 +263,12 @@ impl PanelNode for NspawnContainerRow {
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<NspawnContainerMessage> {
-        match (&self.service_switch, self.state.liveness()) {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<NspawnContainerMessage> {
+        match (&self.service_switch, self.state.liveness(parent_state)) {
             (ServiceSwitch::Uncontrolled, _) | (_, Liveness::Closed) => Subscription::none(),
             (ServiceSwitch::Controlled { unit_switch, .. }, _) => unit_switch
                 .subscription()
@@ -280,6 +287,7 @@ impl CardedNode for NspawnContainerRow {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             let mut detail_entries = vec![LabeledValue::new(

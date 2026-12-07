@@ -76,7 +76,7 @@ impl PortableDeviceCard {
                 } else {
                     let mut fresh_state =
                         IndicatorState::from(group_state.row_key(kind.row_name()));
-                    stored.prepare(&mut fresh_state, &group_state.setting());
+                    stored.prepare(&mut fresh_state);
                     DeviceAccessRow {
                         state: fresh_state,
                         kind,
@@ -100,7 +100,7 @@ impl PortableDeviceCard {
                 .map(|access_row| {
                     let kind = access_row.kind.clone();
                     access_row
-                        .update(message.clone(), config, clock)
+                        .update(message.clone(), config, clock, &self.state)
                         .map(move |message| PortableDeviceMessage::Access(kind.clone(), message))
                 })
                 .collect(),
@@ -129,7 +129,7 @@ impl PortableDeviceCard {
             clock,
             DrawPlacement::MenuRow(layout),
             |_row_state| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -149,7 +149,7 @@ impl PortableDeviceCard {
                 placed(
                     &access_row.state,
                     access_row
-                        .view(config, clock, place, &self.device)
+                        .view(config, clock, place, &self.device, &self.state)
                         .map(move |message| PortableDeviceMessage::Access(kind.clone(), message)),
                 )
             })
@@ -160,6 +160,7 @@ impl PortableDeviceCard {
 impl PanelNode for PortableDeviceCard {
     type Message = PortableDeviceMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -167,6 +168,7 @@ impl PanelNode for PortableDeviceCard {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PortableDeviceMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, PortableDeviceMessage> {
             IconGlyph::from(Phosphor::DeviceTablet(Weight::Regular))
@@ -189,6 +191,7 @@ impl PanelNode for PortableDeviceCard {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -197,7 +200,7 @@ impl PanelNode for PortableDeviceCard {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin() == PinState::Pinned,
+                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -215,6 +218,7 @@ impl PanelNode for PortableDeviceCard {
         message: PortableDeviceMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PortableDeviceMessage> {
         match message {
             PortableDeviceMessage::Access(kind, message) => {
@@ -232,11 +236,10 @@ impl PanelNode for PortableDeviceCard {
             }
             PortableDeviceMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 let kinds = access_kinds(&self.device);
                 NodeAction::Batch(vec![
                     changed,
-                    self.rows_update(&kinds, &inherit, config, clock),
+                    self.rows_update(&kinds, &NodeStateMessage::GroupChanged, config, clock),
                 ])
             }
         }
@@ -254,7 +257,9 @@ impl PortableDeviceCard {
             .iter()
             .find(|access_row| access_row.kind.row_name() == *row)
         {
-            Some(access_row) => Some(access_row.hover_card(config, clock, &self.device)),
+            Some(access_row) => {
+                Some(access_row.hover_card(config, clock, &self.device, &self.state))
+            }
             None => None,
         }
     }

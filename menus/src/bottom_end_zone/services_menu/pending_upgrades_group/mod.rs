@@ -104,7 +104,7 @@ impl PendingUpgradesGroup {
         place: DrawPlacement,
     ) -> Element<'node, PendingUpgradesMessage> {
         self.available_upgrades
-            .view(config, clock, place, self.input())
+            .view(config, clock, place, self.input(), &self.state)
             .map(PendingUpgradesMessage::AvailableUpgrades)
     }
 
@@ -118,7 +118,7 @@ impl PendingUpgradesGroup {
             config,
             clock,
             DrawPlacement::MenuRow(layout),
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -133,7 +133,7 @@ impl PendingUpgradesGroup {
             row_shown(
                 place,
                 Presence::Listed,
-                self.available_upgrades.state.effective_pin(),
+                self.available_upgrades.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
@@ -144,13 +144,13 @@ impl PendingUpgradesGroup {
             row_shown(
                 place,
                 self.presence_of_firmware_upgrades(),
-                self.firmware_upgrades.state.effective_pin(),
+                self.firmware_upgrades.state.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
                     &self.firmware_upgrades.state,
                     self.firmware_upgrades
-                        .view(config, clock, place, self.input())
+                        .view(config, clock, place, self.input(), &self.state)
                         .map(PendingUpgradesMessage::FirmwareUpgrades),
                 )
             }),
@@ -168,13 +168,14 @@ impl PendingUpgradesGroup {
     ) -> NodeAction<PendingUpgradesMessage> {
         NodeAction::Batch(vec![
             self.available_upgrades
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(PendingUpgradesMessage::AvailableUpgrades),
             self.firmware_upgrades
                 .update(
                     FirmwareUpgradesMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(PendingUpgradesMessage::FirmwareUpgrades),
         ])
@@ -195,6 +196,7 @@ impl PendingUpgradesGroup {
 impl PanelNode for PendingUpgradesGroup {
     type Message = PendingUpgradesMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -202,6 +204,7 @@ impl PanelNode for PendingUpgradesGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PendingUpgradesMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, PendingUpgradesMessage> {
             IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
@@ -227,6 +230,7 @@ impl PanelNode for PendingUpgradesGroup {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
+                            (),
                             (),
                         ))
                         .group_view(&self.state, config)
@@ -261,6 +265,7 @@ impl PanelNode for PendingUpgradesGroup {
         message: PendingUpgradesMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PendingUpgradesMessage> {
         match message {
             PendingUpgradesMessage::Firmware(delivery) => {
@@ -275,16 +280,17 @@ impl PanelNode for PendingUpgradesGroup {
                         &self.firmware_upgrades.name(),
                         config,
                         clock,
+                        &self.state,
                     )
                     .map(PendingUpgradesMessage::FirmwareUpgrades)
             }
             PendingUpgradesMessage::AvailableUpgrades(message) => self
                 .available_upgrades
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PendingUpgradesMessage::AvailableUpgrades),
             PendingUpgradesMessage::FirmwareUpgrades(message) => self
                 .firmware_upgrades
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(PendingUpgradesMessage::FirmwareUpgrades),
             PendingUpgradesMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -301,17 +307,23 @@ impl PanelNode for PendingUpgradesGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<PendingUpgradesMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<PendingUpgradesMessage> {
         let readers_live = [
             self.state.liveness(),
-            self.available_upgrades.state.liveness(),
-            self.firmware_upgrades.state.liveness(),
+            self.available_upgrades.state.liveness(&self.state),
+            self.firmware_upgrades.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
@@ -338,11 +350,11 @@ impl PendingUpgradesGroup {
         match row {
             name if *name == self.available_upgrades.name() => Some(
                 self.available_upgrades
-                    .hover_card(config, clock, self.input()),
+                    .hover_card(config, clock, self.input(), &self.state),
             ),
             name if *name == self.firmware_upgrades.name() => Some(
                 self.firmware_upgrades
-                    .hover_card(config, clock, self.input()),
+                    .hover_card(config, clock, self.input(), &self.state),
             ),
             _ => None,
         }

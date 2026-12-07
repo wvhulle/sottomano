@@ -72,14 +72,14 @@ fn usage_readers_live(card: &FilesystemCard) -> bool {
     any_live(
         [
             card.state.liveness(),
-            card.filesystem_space.state.liveness(),
-            card.snapshot_deletion.state.liveness(),
+            card.filesystem_space.state.liveness(&card.state),
+            card.snapshot_deletion.state.liveness(&card.state),
         ]
         .into_iter()
         .chain(
             card.properties
                 .iter()
-                .map(|property| property.state.liveness()),
+                .map(|property| property.state.liveness(&card.state)),
         ),
     )
 }
@@ -88,13 +88,13 @@ fn subvolume_readers_live(card: &FilesystemCard) -> bool {
     any_live(
         [
             card.state.liveness(),
-            card.subvolume_failure.state.liveness(),
+            card.subvolume_failure.state.liveness(&card.state),
         ]
         .into_iter()
         .chain(
             card.subvolumes
                 .values()
-                .map(|subvolume| subvolume.state.liveness()),
+                .map(|subvolume| subvolume.state.liveness(&card.state)),
         ),
     )
 }
@@ -166,7 +166,7 @@ impl StorageSpaceGroup {
                             let card = self.cards.get_mut(mount_point)?;
                             Some(instance_action(
                                 mount_point,
-                                card.update(restore.clone(), config, clock),
+                                card.update(restore.clone(), config, clock, ()),
                             ))
                         })
                         .collect(),
@@ -185,7 +185,7 @@ impl StorageSpaceGroup {
         if self.cards.is_empty() {
             return vec![CascadeGroup {
                 identity: self.discovery_state.identity.clone(),
-                header: self.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                header: self.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
                 rows: Vec::new(),
             }];
         }
@@ -195,7 +195,7 @@ impl StorageSpaceGroup {
                 let instance_key = card.mount.primary_mount_point().to_path_buf();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
                     rows: card.rows_view(config, clock, layout),
                 }
                 .map(move |message| StorageSpaceMessage::Instance(instance_key.clone(), message))
@@ -231,6 +231,7 @@ impl StorageSpaceGroup {
 impl PanelNode for StorageSpaceGroup {
     type Message = StorageSpaceMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -238,13 +239,14 @@ impl PanelNode for StorageSpaceGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, StorageSpaceMessage> {
         let layout = match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.mount.primary_mount_point().to_path_buf();
-                    card.view(config, clock, DrawPlacement::PanelItem, ())
+                    card.view(config, clock, DrawPlacement::PanelItem, (), ())
                         .map(move |message| {
                             StorageSpaceMessage::Instance(instance_key.clone(), message)
                         })
@@ -272,7 +274,7 @@ impl PanelNode for StorageSpaceGroup {
         }
         Column::with_children(self.cards.iter().map(|(mount_point, card)| {
             let mount_point = mount_point.clone();
-            card.view(config, clock, DrawPlacement::MenuHeader(layout), ())
+            card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                 .map(move |message| StorageSpaceMessage::Instance(mount_point.clone(), message))
         }))
         .into()
@@ -283,6 +285,7 @@ impl PanelNode for StorageSpaceGroup {
         message: StorageSpaceMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<StorageSpaceMessage> {
         match message {
             StorageSpaceMessage::Discovered(delivery) => {
@@ -292,7 +295,7 @@ impl PanelNode for StorageSpaceGroup {
             StorageSpaceMessage::Instance(mount_point, message) => {
                 match self.cards.get_mut(&mount_point) {
                     Some(card) => {
-                        instance_action(&mount_point, card.update(message, config, clock))
+                        instance_action(&mount_point, card.update(message, config, clock, ()))
                     }
                     None => NodeAction::None,
                 }
@@ -311,7 +314,7 @@ impl PanelNode for StorageSpaceGroup {
                         .chain(self.cards.iter_mut().map(|(mount_point, card)| {
                             instance_action(
                                 mount_point,
-                                card.update(restore.clone(), config, clock),
+                                card.update(restore.clone(), config, clock, ()),
                             )
                         }))
                         .collect(),
@@ -320,7 +323,11 @@ impl PanelNode for StorageSpaceGroup {
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<StorageSpaceMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<StorageSpaceMessage> {
         let card_feeds = self.cards.iter().map(|(mount_point, card)| {
             let usage = if usage_readers_live(card) {
                 snapshot_subscription::<FilesystemUsage>(card.mount.clone())

@@ -18,22 +18,25 @@ impl ColorTemperatureGroup {
             (self.warmth.presence(&self.gamma) == Presence::Listed).then(|| {
                 self.warmth.state.menu_item(
                     self.warmth
-                        .view(config, clock, place, &self.gamma)
+                        .view(config, clock, place, &self.gamma, &self.state)
                         .map(ColorTemperatureMessage::Warmth),
+                    &self.state,
                 )
             }),
             (self.dimming.presence(&self.gamma) == Presence::Listed).then(|| {
                 self.dimming.state.menu_item(
                     self.dimming
-                        .view(config, clock, place, &self.gamma)
+                        .view(config, clock, place, &self.gamma, &self.state)
                         .map(ColorTemperatureMessage::Dimming),
+                    &self.state,
                 )
             }),
             (self.sun_follow.presence() == Presence::Listed).then(|| {
                 self.sun_follow.state.menu_item(
                     self.sun_follow
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(ColorTemperatureMessage::SunFollow),
+                    &self.state,
                 )
             }),
         ]

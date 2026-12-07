@@ -72,6 +72,7 @@ impl DisplayMenu {
 impl PanelNode for DisplayMenu {
     type Message = DisplayMenuMessage;
     type FromParent<'parent> = DisplayMenuFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -79,20 +80,21 @@ impl PanelNode for DisplayMenu {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DisplayMenuMessage> {
         let groups_at = |place| {
             [
                 self.monitor_group
-                    .view(config, clock, place, from_parent.outputs)
+                    .view(config, clock, place, from_parent.outputs, ())
                     .map(DisplayMenuMessage::Monitor),
                 self.dark_mode_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(DisplayMenuMessage::DarkMode),
                 self.color_temperature_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(DisplayMenuMessage::ColorTemperature),
                 self.wallpaper_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(DisplayMenuMessage::Wallpaper),
             ]
         };
@@ -112,61 +114,67 @@ impl PanelNode for DisplayMenu {
         message: DisplayMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DisplayMenuMessage> {
         match message {
             DisplayMenuMessage::Monitor(message) => self
                 .monitor_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(DisplayMenuMessage::Monitor),
             DisplayMenuMessage::DarkMode(message) => self
                 .dark_mode_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(DisplayMenuMessage::DarkMode),
             DisplayMenuMessage::ColorTemperature(message) => self
                 .color_temperature_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(DisplayMenuMessage::ColorTemperature),
             DisplayMenuMessage::Wallpaper(message) => self
                 .wallpaper_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(DisplayMenuMessage::Wallpaper),
             DisplayMenuMessage::Shared(shared) => {
                 let restore = shared;
                 NodeAction::Batch(vec![
                     self.monitor_group
-                        .update(MonitorMessage::State(restore.clone()), config, clock)
+                        .update(MonitorMessage::State(restore.clone()), config, clock, ())
                         .map(DisplayMenuMessage::Monitor),
                     self.dark_mode_group
-                        .update(DarkModeMessage::State(restore.clone()), config, clock)
+                        .update(DarkModeMessage::State(restore.clone()), config, clock, ())
                         .map(DisplayMenuMessage::DarkMode),
                     self.color_temperature_group
                         .update(
                             ColorTemperatureMessage::State(restore.clone()),
                             config,
                             clock,
+                            (),
                         )
                         .map(DisplayMenuMessage::ColorTemperature),
                     self.wallpaper_group
-                        .update(WallpaperMessage::State(restore), config, clock)
+                        .update(WallpaperMessage::State(restore), config, clock, ())
                         .map(DisplayMenuMessage::Wallpaper),
                 ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<DisplayMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<DisplayMenuMessage> {
         Subscription::batch([
             self.monitor_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(DisplayMenuMessage::Monitor),
             self.dark_mode_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(DisplayMenuMessage::DarkMode),
             self.color_temperature_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(DisplayMenuMessage::ColorTemperature),
             self.wallpaper_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(DisplayMenuMessage::Wallpaper),
         ])
     }
@@ -188,6 +196,7 @@ impl DisplayMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     outputs,
+                    (),
                 ),
                 rows: self.monitor_group.rows_view(config, clock, outputs, layout),
             }
@@ -201,6 +210,7 @@ impl DisplayMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.dark_mode_group.rows_view(config, clock, layout),
             }
@@ -213,6 +223,7 @@ impl DisplayMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self
@@ -228,6 +239,7 @@ impl DisplayMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.wallpaper_group.rows_view(config, clock, layout),

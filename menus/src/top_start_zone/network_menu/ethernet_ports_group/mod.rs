@@ -89,6 +89,7 @@ impl EthernetPorts {
                         EthernetPortMessage::State(NodeStateMessage::Restore(stored.clone())),
                         config,
                         clock,
+                        (),
                     )
                     .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
                 })
@@ -107,10 +108,13 @@ impl EthernetPorts {
                 .iter_mut()
                 .map(|(port_name, port)| {
                     let port_name = port_name.clone();
-                    port.update(EthernetPortMessage::State(shared.clone()), config, clock)
-                        .map(move |message| {
-                            EthernetPortsMessage::Instance(port_name.clone(), message)
-                        })
+                    port.update(
+                        EthernetPortMessage::State(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
+                    .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
                 })
                 .collect(),
         )
@@ -163,7 +167,7 @@ impl EthernetPorts {
                 let instance_key = port_name.clone();
                 CascadeGroup {
                     identity: instance.state.identity.clone(),
-                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
                     rows: instance.rows_view(config, clock, layout),
                 }
                 .map(move |message| EthernetPortsMessage::Instance(instance_key.clone(), message))
@@ -189,6 +193,7 @@ impl EthernetPorts {
 impl PanelNode for EthernetPorts {
     type Message = EthernetPortsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -196,6 +201,7 @@ impl PanelNode for EthernetPorts {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, EthernetPortsMessage> {
         let instance_views = self.ports.iter().map(|(port_name, instance)| {
             instance
@@ -208,6 +214,7 @@ impl PanelNode for EthernetPorts {
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
+                    (),
                     (),
                 )
                 .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
@@ -227,6 +234,7 @@ impl PanelNode for EthernetPorts {
         message: EthernetPortsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<EthernetPortsMessage> {
         match message {
             EthernetPortsMessage::Discovered(delivery) => {
@@ -239,7 +247,7 @@ impl PanelNode for EthernetPorts {
                 let Some(port) = self.ports.get_mut(&port_name) else {
                     return NodeAction::None;
                 };
-                port.update(message, config, clock)
+                port.update(message, config, clock, ())
                     .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
             }
             EthernetPortsMessage::Shared(shared) => {
@@ -251,7 +259,11 @@ impl PanelNode for EthernetPorts {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<EthernetPortsMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<EthernetPortsMessage> {
         Subscription::batch(
             once(
                 self.system_bus
@@ -259,7 +271,7 @@ impl PanelNode for EthernetPorts {
                     .map(EthernetPortsMessage::Discovered),
             )
             .chain(self.ports.iter().map(|(port_name, port)| {
-                port.subscription(config)
+                port.subscription(config, ())
                     .with(port_name.clone())
                     .map(|(port_name, message)| EthernetPortsMessage::Instance(port_name, message))
             })),

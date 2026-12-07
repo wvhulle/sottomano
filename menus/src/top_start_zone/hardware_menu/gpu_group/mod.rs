@@ -76,7 +76,7 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
     } else {
         Subscription::none()
     };
-    let clocks = match card.gpu_core_clock.state.liveness() {
+    let clocks = match card.gpu_core_clock.state.liveness(&card.state) {
         Liveness::Open => snapshot_subscription::<GpuClocks>(handle.clone())
             .with(card.bus.clone())
             .map(|(bus, delivery)| {
@@ -87,7 +87,7 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
             }),
         Liveness::Shown | Liveness::Closed => Subscription::none(),
     };
-    let processes = match card.gpu_memory_use.state.liveness() {
+    let processes = match card.gpu_memory_use.state.liveness(&card.state) {
         Liveness::Open => snapshot_subscription::<GpuProcesses>(handle.clone())
             .with(card.bus.clone())
             .map(|(bus, delivery)| {
@@ -169,6 +169,7 @@ impl GpuGroup {
                                 GpuCardMessage::State(NodeStateMessage::Restore(stored.clone())),
                                 config,
                                 clock,
+                                (),
                             ),
                         ))
                     })
@@ -195,7 +196,7 @@ impl GpuGroup {
                 let instance_key = card.bus.clone();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
                     rows: card.rows_view(config, clock, layout),
                 }
                 .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
@@ -225,6 +226,7 @@ impl GpuGroup {
 impl PanelNode for GpuGroup {
     type Message = GpuMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -232,13 +234,14 @@ impl PanelNode for GpuGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GpuMessage> {
         let layout = match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.awake_cards().map(|card| {
                     let instance_key = card.bus.clone();
-                    card.view(config, clock, DrawPlacement::PanelItem, ())
+                    card.view(config, clock, DrawPlacement::PanelItem, (), ())
                         .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
                 }))
                 .into();
@@ -247,7 +250,7 @@ impl PanelNode for GpuGroup {
         };
         Column::with_children(self.awake_cards().map(|card| {
             let bus = card.bus.clone();
-            card.view(config, clock, DrawPlacement::MenuHeader(layout), ())
+            card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                 .map(move |message| GpuMessage::Instance(bus.clone(), message))
         }))
         .into()
@@ -258,6 +261,7 @@ impl PanelNode for GpuGroup {
         message: GpuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<GpuMessage> {
         match message {
             GpuMessage::Discovered(delivery) => {
@@ -265,7 +269,7 @@ impl PanelNode for GpuGroup {
                 self.reconcile_cards(config, clock)
             }
             GpuMessage::Instance(bus, message) => match self.cards.get_mut(&bus) {
-                Some(card) => instance_action(&bus, card.update(message, config, clock)),
+                Some(card) => instance_action(&bus, card.update(message, config, clock, ())),
                 None => NodeAction::None,
             },
             GpuMessage::Shared(shared) => {
@@ -277,7 +281,12 @@ impl PanelNode for GpuGroup {
                             let bus = card.bus.clone();
                             instance_action(
                                 &bus,
-                                card.update(GpuCardMessage::State(shared.clone()), config, clock),
+                                card.update(
+                                    GpuCardMessage::State(shared.clone()),
+                                    config,
+                                    clock,
+                                    (),
+                                ),
                             )
                         })
                         .collect(),
@@ -286,7 +295,11 @@ impl PanelNode for GpuGroup {
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<GpuMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<GpuMessage> {
         Subscription::batch(
             once(snapshot_subscription::<GpuDiscovery>(()).map(GpuMessage::Discovered))
                 .chain(self.cards.values().map(card_feeds)),

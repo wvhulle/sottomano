@@ -27,7 +27,8 @@ impl SteamDownloadsGroup {
     ) -> Option<Placed> {
         let app_name = entry_app(entry).name.clone();
         let entry_row = self.entry_rows.iter().find(|entry_row| {
-            entry_row.app_name == app_name && selection.admits(entry_row.state.effective_pin())
+            entry_row.app_name == app_name
+                && selection.admits(entry_row.state.effective_pin(&self.state))
         })?;
         Some(placed(
             &entry_row.state,
@@ -40,6 +41,7 @@ impl SteamDownloadsGroup {
                         entry,
                         activity: &self.content_activity,
                     },
+                    &self.state,
                 )
                 .map(move |message| SteamDownloadsMessage::Entry(app_name.clone(), message)),
         ))
@@ -56,7 +58,7 @@ impl SteamDownloadsGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -73,12 +75,12 @@ impl SteamDownloadsGroup {
         };
         let rate = match SteamDownloadActivity::from(activity) {
             SteamDownloadActivity::Downloading
-                if selection.admits(self.rate.state.effective_pin()) =>
+                if selection.admits(self.rate.state.effective_pin(&self.state)) =>
             {
                 vec![placed(
                     &self.rate.state,
                     self.rate
-                        .view(config, clock, place, activity)
+                        .view(config, clock, place, activity, &self.state)
                         .map(SteamDownloadsMessage::Rate),
                 )]
             }
@@ -96,7 +98,7 @@ impl SteamDownloadsGroup {
             .filter_map(|entry| self.entry_view(config, entry, clock, place, selection, &placed));
         let hidden_count = waiting_count - shown_count;
         let hidden = (hidden_count > 0
-            && selection.admits(self.hidden_entries.state.effective_pin()))
+            && selection.admits(self.hidden_entries.state.effective_pin(&self.state)))
         .then(|| {
             placed(
                 &self.hidden_entries.state,
@@ -106,6 +108,7 @@ impl SteamDownloadsGroup {
                         clock,
                         place,
                         HiddenEntriesFromParent { hidden_count },
+                        &self.state,
                     )
                     .map(SteamDownloadsMessage::HiddenEntries),
             )

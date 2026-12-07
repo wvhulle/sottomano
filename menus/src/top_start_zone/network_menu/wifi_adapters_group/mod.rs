@@ -89,6 +89,7 @@ impl WifiAdapters {
                             WifiAdapterMessage::State(NodeStateMessage::Restore(stored.clone())),
                             config,
                             clock,
+                            (),
                         )
                         .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
                 })
@@ -108,7 +109,7 @@ impl WifiAdapters {
                 .map(|(device, adapter)| {
                     let device = device.clone();
                     adapter
-                        .update(WifiAdapterMessage::State(shared.clone()), config, clock)
+                        .update(WifiAdapterMessage::State(shared.clone()), config, clock, ())
                         .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
                 })
                 .collect(),
@@ -163,7 +164,7 @@ impl WifiAdapters {
                 let instance_key = device.clone();
                 CascadeGroup {
                     identity: instance.state.identity.clone(),
-                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
+                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
                     rows: instance.rows_view(config, clock, layout),
                 }
                 .map(move |message| WifiAdaptersMessage::Instance(instance_key.clone(), message))
@@ -189,6 +190,7 @@ impl WifiAdapters {
 impl PanelNode for WifiAdapters {
     type Message = WifiAdaptersMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -196,6 +198,7 @@ impl PanelNode for WifiAdapters {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WifiAdaptersMessage> {
         let instance_views = self.adapters.iter().map(|(device, instance)| {
             instance
@@ -208,6 +211,7 @@ impl PanelNode for WifiAdapters {
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
+                    (),
                     (),
                 )
                 .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
@@ -227,6 +231,7 @@ impl PanelNode for WifiAdapters {
         message: WifiAdaptersMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WifiAdaptersMessage> {
         match message {
             WifiAdaptersMessage::Discovered(delivery) => {
@@ -240,7 +245,7 @@ impl PanelNode for WifiAdapters {
                     return NodeAction::None;
                 };
                 adapter
-                    .update(message, config, clock)
+                    .update(message, config, clock, ())
                     .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
             }
             WifiAdaptersMessage::Shared(shared) => {
@@ -252,7 +257,11 @@ impl PanelNode for WifiAdapters {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<WifiAdaptersMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<WifiAdaptersMessage> {
         Subscription::batch(
             once(
                 self.system_bus
@@ -261,7 +270,7 @@ impl PanelNode for WifiAdapters {
             )
             .chain(self.adapters.iter().map(|(device, adapter)| {
                 adapter
-                    .subscription(config)
+                    .subscription(config, ())
                     .with(device.clone())
                     .map(|(device, message)| WifiAdaptersMessage::Instance(device, message))
             })),

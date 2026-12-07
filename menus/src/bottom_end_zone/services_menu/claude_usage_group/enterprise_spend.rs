@@ -32,7 +32,7 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            BusLink, CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction,
+            BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
             NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -158,6 +158,7 @@ impl EnterpriseSpendRow {
 impl PanelNode for EnterpriseSpendRow {
     type Message = EnterpriseSpendMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -165,6 +166,7 @@ impl PanelNode for EnterpriseSpendRow {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, EnterpriseSpendMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -183,12 +185,12 @@ impl PanelNode for EnterpriseSpendRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, look),
         }
     }
@@ -198,6 +200,7 @@ impl PanelNode for EnterpriseSpendRow {
         message: EnterpriseSpendMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<EnterpriseSpendMessage> {
         match message {
             EnterpriseSpendMessage::Spend(delivery) => {
@@ -207,7 +210,8 @@ impl PanelNode for EnterpriseSpendRow {
                 };
                 let alert = NodeAlert::from(enterprise_severity(spend, clock))
                     .with_quota_windows(spend.quotas(clock.utc()));
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
             EnterpriseSpendMessage::Organization(delivery) => {
                 self.organization.receive(delivery, clock);
@@ -215,12 +219,16 @@ impl PanelNode for EnterpriseSpendRow {
             }
             EnterpriseSpendMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<EnterpriseSpendMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<EnterpriseSpendMessage> {
         let StoredSecret::Present(credentials) = &self.credentials else {
             return Subscription::none();
         };
@@ -232,7 +240,7 @@ impl PanelNode for EnterpriseSpendRow {
                 )
                 .map(|(_credentials, delivery)| EnterpriseSpendMessage::Spend(delivery))
         };
-        match self.state.liveness() {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => spend_feed(),
             Liveness::Open => Subscription::batch([
@@ -258,6 +266,7 @@ impl CardedNode for EnterpriseSpendRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
             self.spend

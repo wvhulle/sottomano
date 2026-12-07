@@ -47,8 +47,9 @@ use super::failed_unit_toasts::{failed_units_alert, service_outcome_reason};
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -189,6 +190,7 @@ impl FailedUnitsRow {
 impl PanelNode for FailedUnitsRow {
     type Message = FailedUnitsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -196,6 +198,7 @@ impl PanelNode for FailedUnitsRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FailedUnitsMessage> {
         let look = self.status_look();
         match placement {
@@ -205,7 +208,7 @@ impl PanelNode for FailedUnitsRow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config, look))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(
@@ -218,7 +221,7 @@ impl PanelNode for FailedUnitsRow {
                 look,
             ))
             .pressed_by(self.gestures(config, ()))
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -249,6 +252,7 @@ impl PanelNode for FailedUnitsRow {
         message: FailedUnitsMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<FailedUnitsMessage> {
         match message {
             FailedUnitsMessage::Failed(delivery) => {
@@ -261,6 +265,7 @@ impl PanelNode for FailedUnitsRow {
                     &self.name(),
                     config,
                     clock,
+                    parent_state,
                 )
             }
             FailedUnitsMessage::OpenLog(command) | FailedUnitsMessage::InspectCoredump(command) => {
@@ -274,13 +279,17 @@ impl PanelNode for FailedUnitsRow {
             FailedUnitsMessage::CopyToClipboard(copied) => copy_to_clipboard(copied).into(),
             FailedUnitsMessage::State(message) => {
                 self.scope_bus.adopt_for_scope(self.scope, &message);
-                self.state.update(message)
+                self.state.update(message, parent_state)
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<FailedUnitsMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<FailedUnitsMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .scope_bus
@@ -306,6 +315,7 @@ impl CardedNode for FailedUnitsRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.failed.sections_described_by(failed_units_hover_card) };
         self.gestures(config, from_parent).hover_card(sections)

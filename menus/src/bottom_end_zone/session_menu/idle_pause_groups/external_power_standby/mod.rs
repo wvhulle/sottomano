@@ -26,8 +26,8 @@ use sottomano_toml_config::Config;
 use super::{IdlePauseMessage, IdleReadings, StandbyArming};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -110,6 +110,7 @@ impl StandbyRow {}
 impl PanelNode for StandbyRow {
     type Message = StandbyMessage;
     type FromParent<'parent> = &'parent IdleReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -117,6 +118,7 @@ impl PanelNode for StandbyRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, StandbyMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, StandbyMessage> {
             status_glyph(
@@ -136,13 +138,13 @@ impl PanelNode for StandbyRow {
                         MenuRowContent::new(self.name().to_string())
                             .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
                             .value(power_glyph)
-                            .toggles(self.state.toggles(config)),
+                            .toggles(self.state.toggles(config, parent_state)),
                     ))
                     .view(layout, menu_metrics(config))
             }
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .pressed_by(gestures)
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -174,9 +176,10 @@ impl PanelNode for StandbyRow {
         message: StandbyMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<StandbyMessage> {
         match message {
-            StandbyMessage::State(message) => self.state.update(message),
+            StandbyMessage::State(message) => self.state.update(message, parent_state),
             StandbyMessage::Toggle => NodeAction::None,
         }
     }
@@ -192,6 +195,7 @@ impl CardedNode for StandbyRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(Vec::new())
     }

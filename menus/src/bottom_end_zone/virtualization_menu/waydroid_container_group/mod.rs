@@ -157,16 +157,18 @@ impl WaydroidContainerGroup {
         let place = DrawPlacement::MenuRow(layout);
         let container = self.container.state.menu_item(
             self.container
-                .view(config, clock, place, self.row_input())
+                .view(config, clock, place, self.row_input(), &self.state)
                 .map(WaydroidGroupMessage::Container),
+            &self.state,
         );
         match self.readings.shown_state() {
             Some(state) if state.container_run_state() == ContainerRunState::Running => vec![
                 container,
                 self.session.state.menu_item(
                     self.session
-                        .view(config, clock, place, self.row_input())
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(WaydroidGroupMessage::Session),
+                    &self.state,
                 ),
             ],
             Some(_) | None => vec![container],
@@ -185,6 +187,7 @@ impl WaydroidContainerGroup {
                     WaydroidContainerMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(WaydroidGroupMessage::Container),
             self.session
@@ -192,6 +195,7 @@ impl WaydroidContainerGroup {
                     WaydroidSessionMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(WaydroidGroupMessage::Session),
         ])
@@ -201,6 +205,7 @@ impl WaydroidContainerGroup {
 impl PanelNode for WaydroidContainerGroup {
     type Message = WaydroidGroupMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -208,6 +213,7 @@ impl PanelNode for WaydroidContainerGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WaydroidGroupMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -229,18 +235,18 @@ impl PanelNode for WaydroidContainerGroup {
                     PinState::Unpinned => Vec::new(),
                 };
                 let input = self.row_input();
-                let pinned_container = match self.container.state.effective_pin() {
+                let pinned_container = match self.container.state.effective_pin(&self.state) {
                     PinState::Pinned => vec![
                         self.container
-                            .view(config, clock, DrawPlacement::PanelItem, input)
+                            .view(config, clock, DrawPlacement::PanelItem, input, &self.state)
                             .map(WaydroidGroupMessage::Container),
                     ],
                     PinState::Unpinned => Vec::new(),
                 };
-                let pinned_session = match self.session.state.effective_pin() {
+                let pinned_session = match self.session.state.effective_pin(&self.state) {
                     PinState::Pinned => vec![
                         self.session
-                            .view(config, clock, DrawPlacement::PanelItem, input)
+                            .view(config, clock, DrawPlacement::PanelItem, input, &self.state)
                             .map(WaydroidGroupMessage::Session),
                     ],
                     PinState::Unpinned => Vec::new(),
@@ -263,6 +269,7 @@ impl PanelNode for WaydroidContainerGroup {
         message: WaydroidGroupMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WaydroidGroupMessage> {
         match message {
             WaydroidGroupMessage::Probe(delivery) => {
@@ -279,11 +286,11 @@ impl PanelNode for WaydroidContainerGroup {
             }
             WaydroidGroupMessage::Container(message) => self
                 .container
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WaydroidGroupMessage::Container),
             WaydroidGroupMessage::Session(message) => self
                 .session
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WaydroidGroupMessage::Session),
             WaydroidGroupMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -300,17 +307,23 @@ impl PanelNode for WaydroidContainerGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<WaydroidGroupMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<WaydroidGroupMessage> {
         let rows_liveness = [
             self.state.liveness(),
-            self.container.state.liveness(),
-            self.session.state.liveness(),
+            self.container.state.liveness(&self.state),
+            self.session.state.liveness(&self.state),
         ];
         let listed = rows_liveness
             .iter()
@@ -333,7 +346,7 @@ impl PanelNode for WaydroidContainerGroup {
                 Subscription::none()
             },
             self.container
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(WaydroidGroupMessage::Container),
         ])
     }
@@ -349,10 +362,16 @@ impl WaydroidContainerGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.container.name() => {
-                Some(self.container.hover_card(config, clock, self.row_input()))
+                Some(
+                    self.container
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
             }
             name if *name == self.session.name() => {
-                Some(self.session.hover_card(config, clock, self.row_input()))
+                Some(
+                    self.session
+                        .hover_card(config, clock, self.row_input(), &self.state),
+                )
             }
             _ => None,
         }

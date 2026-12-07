@@ -25,8 +25,8 @@ use sottomano_toml_config::Config;
 
 use super::MemoryBoardReadings;
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-    PanelNode,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 
 pub fn module_row_name(bus_address: &str) -> NodeName {
@@ -68,6 +68,7 @@ impl ModuleTemperature {
 impl PanelNode for ModuleTemperature {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent MemoryBoardReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -75,6 +76,7 @@ impl PanelNode for ModuleTemperature {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(Phosphor::ThermometerSimple(Weight::Regular))
@@ -86,12 +88,12 @@ impl PanelNode for ModuleTemperature {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
@@ -101,8 +103,9 @@ impl PanelNode for ModuleTemperature {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -116,6 +119,7 @@ impl CardedNode for ModuleTemperature {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections = {

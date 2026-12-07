@@ -27,8 +27,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::readout_view,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -113,13 +113,19 @@ impl BacklightSlider {
         ))
     }
 
-    pub fn level_announced(&self, config: &Config, clock: Clock) -> NodeAction<BacklightMessage> {
+    pub fn level_announced(
+        &self,
+        config: &Config,
+        clock: Clock,
+        parent_state: &GroupState,
+    ) -> NodeAction<BacklightMessage> {
         self.state.raised(
             NodeAlert::from(self.slider.shown_status_look())
                 .with_change_notice(self.slider.change_notice(config.calendar.locale)),
             &self.name(),
             config,
             clock,
+            parent_state,
         )
     }
 
@@ -161,6 +167,7 @@ impl BacklightSlider {
 impl PanelNode for BacklightSlider {
     type Message = BacklightMessage;
     type FromParent<'parent> = BacklightFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -168,6 +175,7 @@ impl PanelNode for BacklightSlider {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BacklightMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -176,11 +184,11 @@ impl PanelNode for BacklightSlider {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(self.slider.menu_view(config).map(BacklightMessage::Control))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                PanelItem::new(self.slider_view(config)).view(&self.state, config)
+                PanelItem::new(self.slider_view(config)).view(&self.state, parent_state, config)
             }
             DrawPlacement::Handle(_) => Space::new().into(),
         }
@@ -214,13 +222,14 @@ impl PanelNode for BacklightSlider {
         message: BacklightMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BacklightMessage> {
         match message {
             BacklightMessage::Control(control) => {
                 self.slider.update(control);
                 NodeAction::None
             }
-            BacklightMessage::State(message) => self.state.update(message),
+            BacklightMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -235,6 +244,7 @@ impl CardedNode for BacklightSlider {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.sections(from_parent.backlights, from_parent.outputs))

@@ -26,8 +26,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -88,6 +88,7 @@ impl InternetRoundTrip {
 impl PanelNode for InternetRoundTrip {
     type Message = InternetRoundTripMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -95,6 +96,7 @@ impl PanelNode for InternetRoundTrip {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, InternetRoundTripMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, InternetRoundTripMessage> {
             IconGlyph::from(Phosphor::Timer(Weight::Regular))
@@ -106,12 +108,12 @@ impl PanelNode for InternetRoundTrip {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -121,6 +123,7 @@ impl PanelNode for InternetRoundTrip {
         message: InternetRoundTripMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<InternetRoundTripMessage> {
         match message {
             InternetRoundTripMessage::Latency(delivery) => {
@@ -129,14 +132,19 @@ impl PanelNode for InternetRoundTrip {
                     return NodeAction::None;
                 };
                 let alert = NodeAlert::from(probe_window_severity(&latency.window));
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
-            InternetRoundTripMessage::State(message) => self.state.update(message),
+            InternetRoundTripMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<InternetRoundTripMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<InternetRoundTripMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => snapshot_subscription::<InternetLatency>(
                 config.panel_menus.network.reachability.latency_target,
@@ -156,6 +164,7 @@ impl CardedNode for InternetRoundTrip {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.latency.sections_described_by(|latency| {

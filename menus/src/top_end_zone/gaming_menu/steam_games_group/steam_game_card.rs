@@ -20,23 +20,35 @@ impl SteamGame {
         let row_input = GameRowFromParent { activity };
         match row {
             name if *name == self.running_game.name() => {
-                Some(self.running_game.hover_card(config, clock, row_input))
+                Some(
+                    self.running_game
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.processes.name() => {
-                Some(self.processes.hover_card(config, clock, row_input))
+                Some(
+                    self.processes
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.install_size.name() => {
-                Some(self.install_size.hover_card(config, clock, row_input))
+                Some(
+                    self.install_size
+                        .hover_card(config, clock, row_input, &self.state),
+                )
             }
             name if *name == self.protondb.name() => {
-                Some(self.protondb.hover_card(config, clock, ()))
+                Some(self.protondb.hover_card(config, clock, (), &self.state))
             }
-            name if *name == self.launch.name() => Some(self.launch.hover_card(config, clock, ())),
-            name if *name == self.controller_config.name() => {
-                Some(self.controller_config.hover_card(config, clock, ()))
+            name if *name == self.launch.name() => {
+                Some(self.launch.hover_card(config, clock, (), &self.state))
             }
+            name if *name == self.controller_config.name() => Some(
+                self.controller_config
+                    .hover_card(config, clock, (), &self.state),
+            ),
             name if *name == self.store_page.name() => {
-                Some(self.store_page.hover_card(config, clock, ()))
+                Some(self.store_page.hover_card(config, clock, (), &self.state))
             }
             _ => None,
         }

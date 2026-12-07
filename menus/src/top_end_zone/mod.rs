@@ -56,6 +56,7 @@ pub struct TopEndFromParent<'parent> {
 impl PanelNode for TopEndZone {
     type Message = TopEndMessage;
     type FromParent<'parent> = TopEndFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -63,6 +64,7 @@ impl PanelNode for TopEndZone {
         clock: Clock,
         _placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TopEndMessage> {
         let handles = from_parent.handles;
         let session_power_pill = match self.session_power.session_power_group.menu_presence() {
@@ -91,6 +93,7 @@ impl PanelNode for TopEndZone {
                             DisplayMenuFromParent {
                                 outputs: from_parent.outputs,
                             },
+                            (),
                         )
                         .map(TopEndMessage::Display),
                 ),
@@ -105,6 +108,7 @@ impl PanelNode for TopEndZone {
                             clock,
                             DrawPlacement::PanelItem,
                             from_parent.desktop_entries,
+                            (),
                         )
                         .map(TopEndMessage::Media),
                 ),
@@ -119,6 +123,7 @@ impl PanelNode for TopEndZone {
                             clock,
                             DrawPlacement::PanelItem,
                             handles.assets.icon_catalog,
+                            (),
                         )
                         .map(TopEndMessage::Gaming),
                 ),
@@ -133,19 +138,20 @@ impl PanelNode for TopEndZone {
         message: TopEndMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TopEndMessage> {
         match message {
             TopEndMessage::Display(message) => self
                 .display
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(TopEndMessage::Display),
             TopEndMessage::Media(message) => self
                 .media
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(TopEndMessage::Media),
             TopEndMessage::Gaming(message) => self
                 .gaming
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(TopEndMessage::Gaming),
             TopEndMessage::SessionPower(message) => self
                 .session_power
@@ -154,13 +160,18 @@ impl PanelNode for TopEndZone {
             TopEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopEndMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.display
-                    .update(DisplayMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        DisplayMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(TopEndMessage::Display),
                 self.media
-                    .update(MediaMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(MediaMenuMessage::Shared(shared.clone()), config, clock, ())
                     .map(TopEndMessage::Media),
                 self.gaming
-                    .update(GamingMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(GamingMenuMessage::Shared(shared.clone()), config, clock, ())
                     .map(TopEndMessage::Gaming),
                 self.session_power
                     .update(SessionPowerMenuMessage::Shared(shared))
@@ -169,13 +180,21 @@ impl PanelNode for TopEndZone {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<TopEndMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<TopEndMessage> {
         Subscription::batch([
             self.display
-                .subscription(config)
+                .subscription(config, ())
                 .map(TopEndMessage::Display),
-            self.media.subscription(config).map(TopEndMessage::Media),
-            self.gaming.subscription(config).map(TopEndMessage::Gaming),
+            self.media
+                .subscription(config, ())
+                .map(TopEndMessage::Media),
+            self.gaming
+                .subscription(config, ())
+                .map(TopEndMessage::Gaming),
         ])
     }
 }

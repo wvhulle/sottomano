@@ -23,8 +23,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, DrawPlacement, GroupSetting, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelNode, RestoredStates,
+        BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -35,7 +35,6 @@ pub struct ScopedLlamaServers {
     pub services: SubscribedSnapshot<ServiceCommands>,
     pub servers: BTreeMap<String, LlamaServerInstance>,
     pub restored: RestoredStates,
-    pub inherited: GroupSetting,
     pub scope_bus: BusLink<ScopeBus>,
 }
 
@@ -52,7 +51,6 @@ impl ScopedLlamaServers {
         Self {
             scope_bus: BusLink::Disconnected,
             scope,
-            inherited: GroupSetting::default(),
             identity,
             services: SubscribedSnapshot::default(),
             servers: BTreeMap::new(),
@@ -65,7 +63,6 @@ impl ScopedLlamaServers {
         let scope = self.scope;
         let identity = &self.identity;
         let restored = &self.restored;
-        let inherited = &self.inherited;
         let scope_bus = &self.scope_bus;
         self.servers = self
             .services
@@ -84,7 +81,6 @@ impl ScopedLlamaServers {
                             discovered,
                             identity,
                             restored,
-                            inherited.clone(),
                             scope_bus.clone(),
                         )
                     });
@@ -93,10 +89,13 @@ impl ScopedLlamaServers {
             });
     }
 
-    pub fn row_liveness(&self) -> impl Iterator<Item = Liveness> + '_ {
+    pub fn row_liveness<'node>(
+        &'node self,
+        group_state: &'node GroupState,
+    ) -> impl Iterator<Item = Liveness> + 'node {
         self.servers
             .values()
-            .flat_map(LlamaServerInstance::row_liveness)
+            .flat_map(move |instance| instance.row_liveness(group_state))
     }
 
     pub fn card(
@@ -105,12 +104,14 @@ impl ScopedLlamaServers {
         config: &Config,
         model_cards: &LoadedModelCards,
         clock: Clock,
+
+        parent_state: &GroupState,
     ) -> Option<HoverCard> {
         let instance = self
             .servers
             .values()
             .find(|instance| instance.row_names().contains(row))?;
-        instance.card(row, config, model_cards, clock)
+        instance.card(row, config, model_cards, clock, parent_state)
     }
 }
 
@@ -122,19 +123,28 @@ impl ScopedLlamaServers {
         place: DrawPlacement,
         model_cards: &'node LoadedModelCards,
         placed: impl Fn(&IndicatorState, Element<'node, ScopedServersMessage>) -> Placed,
+
+        parent_state: &'node GroupState,
     ) -> Vec<Placed> {
         self.servers
             .iter()
             .flat_map(|(unit_name, instance)| {
-                instance.placed_rows(config, clock, place, model_cards, |row_state, element| {
-                    let unit_name = unit_name.clone();
-                    placed(
-                        row_state,
-                        element.map(move |message| {
-                            ScopedServersMessage::Instance(unit_name.clone(), message)
-                        }),
-                    )
-                })
+                instance.placed_rows(
+                    config,
+                    clock,
+                    place,
+                    model_cards,
+                    |row_state, element| {
+                        let unit_name = unit_name.clone();
+                        placed(
+                            row_state,
+                            element.map(move |message| {
+                                ScopedServersMessage::Instance(unit_name.clone(), message)
+                            }),
+                        )
+                    },
+                    parent_state,
+                )
             })
             .collect()
     }
@@ -143,6 +153,7 @@ impl ScopedLlamaServers {
 impl PanelNode for ScopedLlamaServers {
     type Message = ScopedServersMessage;
     type FromParent<'parent> = &'parent LoadedModelCards;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -150,13 +161,19 @@ impl PanelNode for ScopedLlamaServers {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ScopedServersMessage> {
         let place = placement;
         let rows = self.servers.iter().flat_map(|(unit_name, instance)| {
             instance
-                .placed_rows(config, clock, place, from_parent, |_row_state, element| {
-                    element
-                })
+                .placed_rows(
+                    config,
+                    clock,
+                    place,
+                    from_parent,
+                    |_row_state, element| element,
+                    parent_state,
+                )
                 .into_iter()
                 .map(move |row_element| {
                     let unit_name = unit_name.clone();
@@ -178,6 +195,7 @@ impl PanelNode for ScopedLlamaServers {
         message: ScopedServersMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ScopedServersMessage> {
         match message {
             ScopedServersMessage::Services(delivery) => {
@@ -190,23 +208,20 @@ impl PanelNode for ScopedLlamaServers {
                     return NodeAction::None;
                 };
                 instance
-                    .update(message, config, clock)
+                    .update(message, config, clock, parent_state)
                     .map(move |message| ScopedServersMessage::Instance(unit_name.clone(), message))
             }
             ScopedServersMessage::State(message) => {
                 self.scope_bus.adopt_for_scope(self.scope, &message);
 
                 self.restored.update(&message);
-                if let NodeStateMessage::Inherit(setting) = &message {
-                    self.inherited = setting.clone();
-                }
                 NodeAction::Batch(
                     self.servers
                         .iter_mut()
                         .map(|(unit_name, instance)| {
                             let unit_name = unit_name.clone();
                             instance
-                                .forward_to_rows(&message, config, clock)
+                                .forward_to_rows(&message, config, clock, parent_state)
                                 .map(move |message| {
                                     ScopedServersMessage::Instance(unit_name.clone(), message)
                                 })
@@ -217,7 +232,11 @@ impl PanelNode for ScopedLlamaServers {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<ScopedServersMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ScopedServersMessage> {
         Subscription::batch(
             [self
                 .scope_bus
@@ -229,7 +248,7 @@ impl PanelNode for ScopedLlamaServers {
             .into_iter()
             .chain(self.servers.iter().map(|(unit_name, instance)| {
                 instance
-                    .subscription(config)
+                    .subscription(config, parent_state)
                     .with(unit_name.clone())
                     .map(|(unit_name, message)| ScopedServersMessage::Instance(unit_name, message))
             })),

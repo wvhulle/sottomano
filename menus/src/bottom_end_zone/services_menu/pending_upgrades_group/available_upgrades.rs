@@ -24,8 +24,8 @@ use super::firmware_upgrades;
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -48,6 +48,7 @@ impl AvailableUpgrades {
 impl PanelNode for AvailableUpgrades {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<Vec<FirmwareUpgrade>>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -55,6 +56,7 @@ impl PanelNode for AvailableUpgrades {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(Phosphor::ArrowCircleUp(Weight::Regular))
@@ -66,7 +68,7 @@ impl PanelNode for AvailableUpgrades {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(Space::new())
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(
@@ -75,7 +77,7 @@ impl PanelNode for AvailableUpgrades {
                 self.badge(from_parent),
                 StatusLook::default(),
             ))
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -85,8 +87,9 @@ impl PanelNode for AvailableUpgrades {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -100,6 +103,7 @@ impl CardedNode for AvailableUpgrades {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let firmware = from_parent;
         let sections = {

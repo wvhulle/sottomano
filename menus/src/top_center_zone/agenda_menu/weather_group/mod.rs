@@ -130,7 +130,7 @@ impl WeatherGroup {
         place: DrawPlacement,
     ) -> Element<'node, WeatherMessage> {
         self.outside_temperature
-            .view(config, clock, place, ())
+            .view(config, clock, place, (), &self.state)
             .map(WeatherMessage::OutsideTemperature)
     }
 
@@ -143,29 +143,45 @@ impl WeatherGroup {
         NodeAction::Batch(
             [
                 self.weather_location
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(WeatherMessage::WeatherLocation),
                 self.outside_temperature
                     .update(
                         OutsideTemperatureMessage::State(message.clone()),
                         config,
                         clock,
+                        &self.state,
                     )
                     .map(WeatherMessage::OutsideTemperature),
                 self.rain_outlook
-                    .update(RainOutlookMessage::State(message.clone()), config, clock)
+                    .update(
+                        RainOutlookMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(WeatherMessage::RainOutlook),
                 self.wind_force
-                    .update(WindForceMessage::State(message.clone()), config, clock)
+                    .update(
+                        WindForceMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(WeatherMessage::WindForce),
                 self.pollen_source
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(WeatherMessage::PollenSource),
             ]
             .into_iter()
             .chain([self
                 .allergen_levels
-                .update(AllergenLevelsMessage::State(message.clone()), config, clock)
+                .update(
+                    AllergenLevelsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(WeatherMessage::AllergenLevels)])
             .collect(),
         )
@@ -191,6 +207,7 @@ impl WeatherGroup {
 impl PanelNode for WeatherGroup {
     type Message = WeatherMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -198,6 +215,7 @@ impl PanelNode for WeatherGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WeatherMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, WeatherMessage> {
             IconGlyph::from(Phosphor::Umbrella(Weight::Regular))
@@ -236,42 +254,62 @@ impl PanelNode for WeatherGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.weather_location.state.effective_pin() == PinState::Pinned
+                        (self.weather_location.state.effective_pin(&self.state)
+                            == PinState::Pinned
                             && self.presence_of_weather_location() == Presence::Listed)
                             .then(|| {
                                 self.weather_location
-                                    .view(config, clock, DrawPlacement::PanelItem, &self.location)
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        &self.location,
+                                        &self.state,
+                                    )
                                     .map(WeatherMessage::WeatherLocation)
                             }),
-                        (self.outside_temperature.state.effective_pin() == PinState::Pinned).then(
-                            || {
+                        (self.outside_temperature.state.effective_pin(&self.state)
+                            == PinState::Pinned)
+                            .then(|| {
                                 self.outside_temperature
-                                    .view(config, clock, DrawPlacement::PanelItem, ())
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(WeatherMessage::OutsideTemperature)
-                            },
-                        ),
-                        (self.rain_outlook.state.effective_pin() == PinState::Pinned
+                            }),
+                        (self.rain_outlook.state.effective_pin(&self.state) == PinState::Pinned
                             && self.rain_outlook.presence() == Presence::Listed)
                             .then(|| {
                                 self.rain_outlook
-                                    .view(config, clock, DrawPlacement::PanelItem, ())
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(WeatherMessage::RainOutlook)
                             }),
-                        (self.wind_force.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.wind_force
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(WeatherMessage::WindForce)
-                        }),
+                        (self.wind_force.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.wind_force
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(WeatherMessage::WindForce)
+                            }),
                         Some(
                             self.allergen_levels
-                                .view(config, clock, DrawPlacement::PanelItem, &self.pollen)
+                                .view(
+                                    config,
+                                    clock,
+                                    DrawPlacement::PanelItem,
+                                    &self.pollen,
+                                    &self.state,
+                                )
                                 .map(WeatherMessage::AllergenLevels),
                         ),
-                        (self.pollen_source.state.effective_pin() == PinState::Pinned
+                        (self.pollen_source.state.effective_pin(&self.state) == PinState::Pinned
                             && self.presence_of_pollen_source() == Presence::Listed)
                             .then(|| {
                                 self.pollen_source
-                                    .view(config, clock, DrawPlacement::PanelItem, &self.pollen)
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        &self.pollen,
+                                        &self.state,
+                                    )
                                     .map(WeatherMessage::PollenSource)
                             }),
                     ]
@@ -288,6 +326,7 @@ impl PanelNode for WeatherGroup {
         message: WeatherMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WeatherMessage> {
         match message {
             WeatherMessage::Location(delivery) => {
@@ -303,32 +342,37 @@ impl PanelNode for WeatherGroup {
                     .flat_map(|pollen| pollen.airborne().cloned())
                     .collect();
                 self.allergen_levels
-                    .update(AllergenLevelsMessage::Airborne(airborne), config, clock)
+                    .update(
+                        AllergenLevelsMessage::Airborne(airborne),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(WeatherMessage::AllergenLevels)
             }
             WeatherMessage::WeatherLocation(message) => self
                 .weather_location
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WeatherMessage::WeatherLocation),
             WeatherMessage::OutsideTemperature(message) => self
                 .outside_temperature
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WeatherMessage::OutsideTemperature),
             WeatherMessage::RainOutlook(message) => self
                 .rain_outlook
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WeatherMessage::RainOutlook),
             WeatherMessage::WindForce(message) => self
                 .wind_force
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WeatherMessage::WindForce),
             WeatherMessage::AllergenLevels(message) => self
                 .allergen_levels
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WeatherMessage::AllergenLevels),
             WeatherMessage::PollenSource(message) => self
                 .pollen_source
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WeatherMessage::PollenSource),
             WeatherMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -345,13 +389,19 @@ impl PanelNode for WeatherGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<WeatherMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<WeatherMessage> {
         self.feeds()
     }
 }

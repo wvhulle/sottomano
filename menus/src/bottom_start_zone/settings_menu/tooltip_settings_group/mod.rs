@@ -67,7 +67,7 @@ impl TooltipSettingsGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, TooltipSettingsMessage>> {
         self.layer
-            .rows_view(config, clock, layout)
+            .rows_view(config, clock, layout, &self.state)
             .into_iter()
             .map(|row| row.map(TooltipSettingsMessage::Appearance))
             .collect()
@@ -81,7 +81,7 @@ impl TooltipSettingsGroup {
         clock: Clock,
     ) -> Vec<Element<'node, TooltipSettingsMessage>> {
         self.layer
-            .pinned_views(config, clock)
+            .pinned_views(config, clock, &self.state)
             .into_iter()
             .map(|row| row.map(TooltipSettingsMessage::Appearance))
             .collect()
@@ -91,6 +91,7 @@ impl TooltipSettingsGroup {
 impl PanelNode for TooltipSettingsGroup {
     type Message = TooltipSettingsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -98,6 +99,7 @@ impl PanelNode for TooltipSettingsGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TooltipSettingsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
@@ -127,11 +129,12 @@ impl PanelNode for TooltipSettingsGroup {
         message: TooltipSettingsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TooltipSettingsMessage> {
         match message {
             TooltipSettingsMessage::Appearance(appearance) => self
                 .layer
-                .update(appearance, config, clock)
+                .update(appearance, config, clock, &self.state)
                 .map(TooltipSettingsMessage::Appearance),
             TooltipSettingsMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -140,7 +143,7 @@ impl PanelNode for TooltipSettingsGroup {
                 NodeAction::Batch(vec![
                     restored,
                     self.layer
-                        .forward_to_rows(&message, config, clock)
+                        .forward_to_rows(&message, config, clock, &self.state)
                         .map(TooltipSettingsMessage::Appearance),
                 ])
             }
@@ -149,11 +152,15 @@ impl PanelNode for TooltipSettingsGroup {
                 if self.state.opening() == NodeOpening::Closed {
                     self.layer.close();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
                     changed,
                     self.layer
-                        .forward_to_rows(&inherit, config, clock)
+                        .forward_to_rows(
+                            &NodeStateMessage::GroupChanged,
+                            config,
+                            clock,
+                            &self.state,
+                        )
                         .map(TooltipSettingsMessage::Appearance),
                 ])
             }
@@ -169,6 +176,6 @@ impl TooltipSettingsGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        self.layer.card(row, config, clock)
+        self.layer.card(row, config, clock, &self.state)
     }
 }

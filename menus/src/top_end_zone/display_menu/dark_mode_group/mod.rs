@@ -145,26 +145,30 @@ impl DarkModeGroup {
         let place = DrawPlacement::MenuRow(layout);
         let color_mode_row = self.color_mode.state.menu_item(
             self.color_mode
-                .view(config, clock, place, ())
+                .view(config, clock, place, (), &self.state)
                 .map(DarkModeMessage::ColorMode),
+            &self.state,
         );
         match self.color_mode.mode_toggle.sample.get() {
             Some(_) => vec![
                 color_mode_row,
                 self.auto_switch.state.menu_item(
                     self.auto_switch
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(DarkModeMessage::AutoSwitch),
+                    &self.state,
                 ),
                 self.sunrise_offset.state.menu_item(
                     self.sunrise_offset
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(DarkModeMessage::SunriseOffset),
+                    &self.state,
                 ),
                 self.sunset_offset.state.menu_item(
                     self.sunset_offset
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(DarkModeMessage::SunsetOffset),
+                    &self.state,
                 ),
             ],
             None => vec![color_mode_row],
@@ -211,11 +215,11 @@ impl DarkModeGroup {
             DarkModeMessage::SwitchScheme(mode) => self.apply_color_mode(mode).into(),
             DarkModeMessage::ColorMode(message) => self
                 .color_mode
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DarkModeMessage::ColorMode),
             DarkModeMessage::AutoSwitch(message) => self
                 .auto_switch
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DarkModeMessage::AutoSwitch),
             DarkModeMessage::SunriseOffset(OffsetSliderMessage::Control(control)) => {
                 self.update_offset_slider(ColorMode::Light, control).into()
@@ -225,11 +229,11 @@ impl DarkModeGroup {
             }
             DarkModeMessage::SunriseOffset(message) => self
                 .sunrise_offset
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DarkModeMessage::SunriseOffset),
             DarkModeMessage::SunsetOffset(message) => self
                 .sunset_offset
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(DarkModeMessage::SunsetOffset),
             DarkModeMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -250,8 +254,10 @@ impl DarkModeGroup {
                     self.sunrise_offset.slider.close();
                     self.sunset_offset.slider.close();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
@@ -268,16 +274,32 @@ impl DarkModeGroup {
                     ColorModeSwitchMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(DarkModeMessage::ColorMode),
             self.auto_switch
-                .update(AutoSwitchMessage::State(message.clone()), config, clock)
+                .update(
+                    AutoSwitchMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(DarkModeMessage::AutoSwitch),
             self.sunrise_offset
-                .update(OffsetSliderMessage::State(message.clone()), config, clock)
+                .update(
+                    OffsetSliderMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(DarkModeMessage::SunriseOffset),
             self.sunset_offset
-                .update(OffsetSliderMessage::State(message.clone()), config, clock)
+                .update(
+                    OffsetSliderMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(DarkModeMessage::SunsetOffset),
         ])
     }
@@ -286,6 +308,7 @@ impl DarkModeGroup {
 impl PanelNode for DarkModeGroup {
     type Message = DarkModeMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -293,6 +316,7 @@ impl PanelNode for DarkModeGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DarkModeMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, DarkModeMessage> {
             IconGlyph::from(Phosphor::MoonStars(Weight::Regular))
@@ -312,28 +336,30 @@ impl PanelNode for DarkModeGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.color_mode.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.color_mode
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(DarkModeMessage::ColorMode)
-                        }),
-                        (self.auto_switch.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.auto_switch
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(DarkModeMessage::AutoSwitch)
-                        }),
-                        (self.sunrise_offset.state.effective_pin() == PinState::Pinned).then(
-                            || {
+                        (self.color_mode.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.color_mode
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(DarkModeMessage::ColorMode)
+                            }),
+                        (self.auto_switch.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.auto_switch
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(DarkModeMessage::AutoSwitch)
+                            }),
+                        (self.sunrise_offset.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
                                 self.sunrise_offset
-                                    .view(config, clock, DrawPlacement::PanelItem, ())
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(DarkModeMessage::SunriseOffset)
-                            },
-                        ),
-                        (self.sunset_offset.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.sunset_offset
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(DarkModeMessage::SunsetOffset)
-                        }),
+                            }),
+                        (self.sunset_offset.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.sunset_offset
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(DarkModeMessage::SunsetOffset)
+                            }),
                     ]
                     .into_iter()
                     .flatten(),
@@ -348,18 +374,23 @@ impl PanelNode for DarkModeGroup {
         message: DarkModeMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DarkModeMessage> {
         let handled = self.handle(message, config, clock);
         NodeAction::Batch(vec![handled, self.rearm_switch(clock).into()])
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<DarkModeMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<DarkModeMessage> {
         Subscription::batch([
             self.system_bus
                 .snapshot_subscription::<LocationUpdate>(|bus| bus)
                 .map(DarkModeMessage::LocationFix),
             self.color_mode
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(DarkModeMessage::ColorMode),
         ])
     }
@@ -375,16 +406,22 @@ impl DarkModeGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.color_mode.name() => {
-                Some(self.color_mode.hover_card(config, clock, ()))
+                Some(self.color_mode.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.auto_switch.name() => {
-                Some(self.auto_switch.hover_card(config, clock, ()))
+                Some(self.auto_switch.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.sunrise_offset.name() => {
-                Some(self.sunrise_offset.hover_card(config, clock, ()))
+                Some(
+                    self.sunrise_offset
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name if *name == self.sunset_offset.name() => {
-                Some(self.sunset_offset.hover_card(config, clock, ()))
+                Some(
+                    self.sunset_offset
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             _ => None,
         }

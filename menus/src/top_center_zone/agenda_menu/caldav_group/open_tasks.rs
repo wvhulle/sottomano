@@ -39,8 +39,8 @@ use super::upcoming_events::{event_date_cell, event_time_cell, linked_title, nex
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -251,6 +251,7 @@ impl OpenTasks {
 impl PanelNode for OpenTasks {
     type Message = OpenTasksMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -258,18 +259,19 @@ impl PanelNode for OpenTasks {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, OpenTasksMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config, clock))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config, clock))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }
@@ -279,19 +281,23 @@ impl PanelNode for OpenTasks {
         message: OpenTasksMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<OpenTasksMessage> {
         match message {
             OpenTasksMessage::Tasks(delivery) => {
                 self.tasks.receive(*delivery, clock);
                 match self.tasks.get() {
-                    Some(found) => {
-                        self.state
-                            .raised(self.alert(found, clock), &self.name(), config, clock)
-                    }
+                    Some(found) => self.state.raised(
+                        self.alert(found, clock),
+                        &self.name(),
+                        config,
+                        clock,
+                        parent_state,
+                    ),
                     None => NodeAction::None,
                 }
             }
-            OpenTasksMessage::State(message) => self.state.update(message),
+            OpenTasksMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -306,6 +312,7 @@ impl CardedNode for OpenTasks {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             self.tasks

@@ -257,7 +257,7 @@ impl WindowMenuBar {
     ) -> Action {
         match message {
             WindowMenuBarMessage::Switch(message) => {
-                let switched = self.switch.update(message, config, clock);
+                let switched = self.switch.update(message, config, clock, ());
                 if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
                     self.registered_menu_bars.clear();
                     self.focused_menu_bar = FocusedMenuBar::NotExported;
@@ -307,6 +307,7 @@ impl WindowMenuBar {
                 clock,
                 DrawPlacement::MenuHeader(layout),
                 &self.focused_menu_bar,
+                (),
             ),
             rows: self
                 .switch

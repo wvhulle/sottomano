@@ -130,8 +130,15 @@ impl VirtualMachinesGroup {
             .map(|(name, machine)| {
                 machine.state.menu_item(
                     machine
-                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            (),
+                            &self.state,
+                        )
                         .map(move |message| VirtualMachinesMessage::Machine(name.clone(), message)),
+                    &self.state,
                 )
             })
             .collect()
@@ -149,7 +156,12 @@ impl VirtualMachinesGroup {
                 .map(|(name, machine)| {
                     let name = name.clone();
                     machine
-                        .update(VirtualMachineMessage::State(message.clone()), config, clock)
+                        .update(
+                            VirtualMachineMessage::State(message.clone()),
+                            config,
+                            clock,
+                            &self.state,
+                        )
                         .map(move |message| VirtualMachinesMessage::Machine(name.clone(), message))
                 })
                 .collect(),
@@ -160,6 +172,7 @@ impl VirtualMachinesGroup {
 impl PanelNode for VirtualMachinesGroup {
     type Message = VirtualMachinesMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -167,6 +180,7 @@ impl PanelNode for VirtualMachinesGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, VirtualMachinesMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, VirtualMachinesMessage> {
             machines_glyph().view(config.theme.font.icon_size_px, text_color)
@@ -197,13 +211,14 @@ impl PanelNode for VirtualMachinesGroup {
                     pinned_group.into_iter().chain(
                         self.machines
                             .iter()
-                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .filter(|(_name, row)| {
+                                row.state.effective_pin(&self.state) == PinState::Pinned
+                            })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
-                                    move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(move |message| {
                                         VirtualMachinesMessage::Machine(name.clone(), message)
-                                    },
-                                )
+                                    })
                             }),
                     ),
                 )
@@ -222,6 +237,7 @@ impl PanelNode for VirtualMachinesGroup {
         message: VirtualMachinesMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<VirtualMachinesMessage> {
         match message {
             VirtualMachinesMessage::Machines(delivery) => {
@@ -233,7 +249,7 @@ impl PanelNode for VirtualMachinesGroup {
                     return NodeAction::None;
                 };
                 machine
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| VirtualMachinesMessage::Machine(name.clone(), message))
             }
             VirtualMachinesMessage::State(
@@ -252,21 +268,24 @@ impl PanelNode for VirtualMachinesGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
                     changed,
-                    self.forward_to_machines(&inherit, config, clock),
+                    self.forward_to_machines(&NodeStateMessage::GroupChanged, config, clock),
                 ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<VirtualMachinesMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<VirtualMachinesMessage> {
         let listed = self.state.liveness() != Liveness::Closed
             || self
                 .machines
                 .values()
-                .any(|machine| machine.state.liveness() != Liveness::Closed);
+                .any(|machine| machine.state.liveness(&self.state) != Liveness::Closed);
         if listed {
             self.system_bus
                 .snapshot_subscription::<VirtualMachinesReadout>(|bus| bus)
@@ -286,7 +305,7 @@ impl VirtualMachinesGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.machines.get(&row.to_string()) {
-            Some(machine) => Some(machine.hover_card(config, clock, ())),
+            Some(machine) => Some(machine.hover_card(config, clock, (), &self.state)),
             None => None,
         }
     }

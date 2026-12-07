@@ -20,8 +20,8 @@ use sottomano_toml_config::Config;
 use super::{ControllerCustody, ControllerRowFromParent, GamepadReadings};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -72,6 +72,7 @@ impl CompositorDrivingRow {}
 impl PanelNode for CompositorDrivingRow {
     type Message = CompositorDrivingMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -79,6 +80,7 @@ impl PanelNode for CompositorDrivingRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CompositorDrivingMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -104,13 +106,13 @@ impl PanelNode for CompositorDrivingRow {
                         MenuRowContent::new(self.name().to_string())
                             .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
                             .value(power_glyph)
-                            .toggles(self.state.toggles(config)),
+                            .toggles(self.state.toggles(config, parent_state)),
                     ))
                     .view(layout, menu_metrics(config))
             }
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .pressed_by(gestures)
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -147,9 +149,10 @@ impl PanelNode for CompositorDrivingRow {
         message: CompositorDrivingMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CompositorDrivingMessage> {
         match message {
-            CompositorDrivingMessage::State(message) => self.state.update(message),
+            CompositorDrivingMessage::State(message) => self.state.update(message, parent_state),
             CompositorDrivingMessage::Toggle => NodeAction::None,
         }
     }
@@ -165,6 +168,7 @@ impl CardedNode for CompositorDrivingRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             from_parent

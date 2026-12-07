@@ -241,31 +241,72 @@ impl LayerAppearanceControls {
         message: &NodeStateMessage,
         config: &Config,
         clock: Clock,
+        group_state: &GroupState,
     ) -> NodeAction<AppearanceMessage> {
         NodeAction::Batch(vec![
             self.opacity
-                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SliderRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(AppearanceMessage::Opacity),
             self.corner_radius
-                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SliderRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(AppearanceMessage::CornerRadius),
             self.shadow_softness
-                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SliderRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(AppearanceMessage::ShadowSoftness),
             self.shadow_opacity
-                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SliderRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(AppearanceMessage::ShadowOpacity),
             self.outline_opacity
-                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SliderRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(AppearanceMessage::OutlineOpacity),
             self.blur
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(AppearanceMessage::Blur),
             self.shadow
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(AppearanceMessage::Shadow),
             self.outline
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    group_state,
+                )
                 .map(AppearanceMessage::Outline),
         ])
     }

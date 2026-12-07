@@ -26,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -91,6 +91,7 @@ impl ColorModeSwitch {
 impl PanelNode for ColorModeSwitch {
     type Message = ColorModeSwitchMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -98,6 +99,7 @@ impl PanelNode for ColorModeSwitch {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ColorModeSwitchMessage> {
         let gestures = self.gestures(config, ());
         let value: Element<'node, ColorModeSwitchMessage> =
@@ -109,7 +111,7 @@ impl PanelNode for ColorModeSwitch {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(value)
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -119,7 +121,7 @@ impl PanelNode for ColorModeSwitch {
                     .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value,
         }
     }
@@ -149,6 +151,7 @@ impl PanelNode for ColorModeSwitch {
         message: ColorModeSwitchMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ColorModeSwitchMessage> {
         match message {
             ColorModeSwitchMessage::Toggle(toggle_message) => self
@@ -161,11 +164,15 @@ impl PanelNode for ColorModeSwitch {
                 .press()
                 .map(ColorModeSwitchMessage::Toggle)
                 .into(),
-            ColorModeSwitchMessage::State(message) => self.state.update(message),
+            ColorModeSwitchMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<ColorModeSwitchMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ColorModeSwitchMessage> {
         snapshot_subscription::<DarkMode>(())
             .map(|delivery| ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(delivery)))
     }
@@ -181,6 +188,7 @@ impl CardedNode for ColorModeSwitch {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.mode_toggle.hover_card())

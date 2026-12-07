@@ -1,7 +1,7 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
 use crate::{
-    group_indicators::node_tree::CardedNode,
+    group_indicators::node_tree::{CardedNode, GroupState},
     top_end_zone::media_menu::media_group::player_group::PlayerReadings,
 };
 mod confirm_button;
@@ -76,6 +76,7 @@ impl StopButton {
 impl PanelNode for StopButton {
     type Message = StopMessage;
     type FromParent<'parent> = &'parent PlayerReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -83,6 +84,7 @@ impl PanelNode for StopButton {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, StopMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, StopMessage> {
             status_glyph(
@@ -98,12 +100,12 @@ impl PanelNode for StopButton {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .glyph(icon_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self
                 .gestures(config, from_parent)
                 .panel_item(icon_view(config)),
@@ -135,10 +137,11 @@ impl PanelNode for StopButton {
         message: StopMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<StopMessage> {
         match message {
             StopMessage::Pressed => NodeAction::None,
-            StopMessage::State(message) => self.state.update(message),
+            StopMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -153,6 +156,7 @@ impl CardedNode for StopButton {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(Vec::new())
     }
@@ -208,6 +212,7 @@ impl QuitButton {
 impl PanelNode for QuitButton {
     type Message = QuitMessage;
     type FromParent<'parent> = &'parent PlayerReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -215,6 +220,7 @@ impl PanelNode for QuitButton {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, QuitMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -222,7 +228,7 @@ impl PanelNode for QuitButton {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => self.value_view(config),
@@ -257,6 +263,7 @@ impl PanelNode for QuitButton {
         message: QuitMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<QuitMessage> {
         match message {
             QuitMessage::Quit => NodeAction::None,
@@ -264,7 +271,7 @@ impl PanelNode for QuitButton {
                 self.quit_button.disarm();
                 NodeAction::None
             }
-            QuitMessage::State(message) => self.state.update(message),
+            QuitMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -279,6 +286,7 @@ impl CardedNode for QuitButton {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(Vec::new())
     }

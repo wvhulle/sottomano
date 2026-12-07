@@ -46,8 +46,9 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
-            NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem,
+            PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -198,6 +199,7 @@ impl KernelLog {
 impl PanelNode for KernelLog {
     type Message = KernelLogMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -205,6 +207,7 @@ impl PanelNode for KernelLog {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, KernelLogMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, KernelLogMessage> {
             status_glyph(
@@ -222,7 +225,7 @@ impl PanelNode for KernelLog {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(
@@ -235,7 +238,7 @@ impl PanelNode for KernelLog {
                 look,
             ))
             .pressed_by(self.gestures(config, ()))
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -265,6 +268,7 @@ impl PanelNode for KernelLog {
         message: KernelLogMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<KernelLogMessage> {
         match message {
             KernelLogMessage::Entries(delivery) => {
@@ -275,15 +279,20 @@ impl PanelNode for KernelLog {
                 let now = clock.wall;
                 let alert =
                     NodeAlert::from(kernel_log_state(&live_kernel_occurrences(entries, now)));
-                self.state.raised(alert, &self.name(), config, clock)
+                self.state
+                    .raised(alert, &self.name(), config, clock, parent_state)
             }
             KernelLogMessage::OpenLog(terminal) => terminal.open().into(),
-            KernelLogMessage::State(message) => self.state.update(message),
+            KernelLogMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<KernelLogMessage> {
-        match (self.unit_scope, self.state.liveness()) {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<KernelLogMessage> {
+        match (self.unit_scope, self.state.liveness(parent_state)) {
             (SystemdUnitScope::UserSession, _)
             | (SystemdUnitScope::SystemWide, Liveness::Closed) => Subscription::none(),
             (SystemdUnitScope::SystemWide, Liveness::Open | Liveness::Shown) => {
@@ -304,6 +313,7 @@ impl CardedNode for KernelLog {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.sections(clock.wall))

@@ -28,7 +28,7 @@ impl WifiAdapterGroup {
             placed(
                 &self.signal.state,
                 self.signal
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(WifiAdapterMessage::Signal),
             )
         });
@@ -38,7 +38,7 @@ impl WifiAdapterGroup {
             placed(
                 &self.connection.state,
                 self.connection
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(WifiAdapterMessage::Connection),
             )
         });
@@ -51,13 +51,13 @@ impl WifiAdapterGroup {
                 AddressFamily::Ipv4 => placed(
                     &address.state,
                     address
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(WifiAdapterMessage::Ipv4Address),
                 ),
                 AddressFamily::Ipv6 => placed(
                     &address.state,
                     address
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(WifiAdapterMessage::Ipv6Address),
                 ),
             });
@@ -66,7 +66,7 @@ impl WifiAdapterGroup {
                 placed(
                     &self.dns.state,
                     self.dns
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(WifiAdapterMessage::Dns),
                 )
             });
@@ -74,7 +74,7 @@ impl WifiAdapterGroup {
             placed(
                 &self.all_radios.state,
                 self.all_radios
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(WifiAdapterMessage::AllRadios),
             )
         });
@@ -98,7 +98,7 @@ impl WifiAdapterGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -109,20 +109,34 @@ impl WifiAdapterGroup {
         let input = self.row_input();
         match row {
             name if *name == self.signal.name() => {
-                Some(self.signal.hover_card(config, clock, input))
+                Some(self.signal.hover_card(config, clock, input, &self.state))
             }
             name if *name == self.connection.name() => {
-                Some(self.connection.hover_card(config, clock, input))
+                Some(
+                    self.connection
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.ipv4_address.name() => {
-                Some(self.ipv4_address.hover_card(config, clock, input))
+                Some(
+                    self.ipv4_address
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.ipv6_address.name() => {
-                Some(self.ipv6_address.hover_card(config, clock, input))
+                Some(
+                    self.ipv6_address
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
-            name if *name == self.dns.name() => Some(self.dns.hover_card(config, clock, input)),
+            name if *name == self.dns.name() => {
+                Some(self.dns.hover_card(config, clock, input, &self.state))
+            }
             name if *name == self.all_radios.name() => {
-                Some(self.all_radios.hover_card(config, clock, input))
+                Some(
+                    self.all_radios
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             _ => None,
         }

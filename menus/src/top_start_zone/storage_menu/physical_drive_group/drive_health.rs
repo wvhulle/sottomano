@@ -35,8 +35,8 @@ use sottomano_toml_config::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -160,6 +160,7 @@ impl DriveHealthState {
 impl PanelNode for DriveHealthState {
     type Message = DriveHealthMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -167,18 +168,19 @@ impl PanelNode for DriveHealthState {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DriveHealthMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -188,6 +190,7 @@ impl PanelNode for DriveHealthState {
         message: DriveHealthMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DriveHealthMessage> {
         match message {
             DriveHealthMessage::Health(delivery) => {
@@ -195,10 +198,15 @@ impl PanelNode for DriveHealthState {
                 let Some(health) = self.health.get() else {
                     return NodeAction::None;
                 };
-                self.state
-                    .raised(drive_health_alert(health), &self.name(), config, clock)
+                self.state.raised(
+                    drive_health_alert(health),
+                    &self.name(),
+                    config,
+                    clock,
+                    parent_state,
+                )
             }
-            DriveHealthMessage::State(message) => self.state.update(message),
+            DriveHealthMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -213,6 +221,7 @@ impl CardedNode for DriveHealthState {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.health.sections_described_by(drive_health_hover_card) };
         self.gestures(config, from_parent).hover_card(sections)

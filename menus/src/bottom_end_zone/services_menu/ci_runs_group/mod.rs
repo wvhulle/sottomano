@@ -103,13 +103,12 @@ impl CiRunsGroup {
     fn reconcile_rows(&mut self) {
         let mut previous_tasks = take(&mut self.task_rows);
         let mut previous_failures = take(&mut self.failure_rows);
-        let setting = self.state.setting();
         let fresh_state = |title: &str| {
             let mut state = IndicatorState::from(
                 self.state
                     .row_key(NodeName::Named(Cow::Owned(title.to_owned()))),
             );
-            self.restored.prepare(&mut state, &setting);
+            self.restored.prepare(&mut state);
             state
         };
         let mut task_rows = BTreeMap::new();
@@ -155,7 +154,7 @@ impl CiRunsGroup {
             config,
             clock,
             DrawPlacement::MenuRow(layout),
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -173,14 +172,24 @@ impl CiRunsGroup {
                     .failure_rows
                     .get(watched.runner_label)
                     .filter(|failure_row| {
-                        row_shown(place, Presence::Listed, failure_row.state.effective_pin())
+                        row_shown(
+                            place,
+                            Presence::Listed,
+                            failure_row.state.effective_pin(&self.state),
+                        )
                     })
                     .map(|failure_row| {
                         let runner_label = watched.runner_label.to_owned();
                         placed(
                             &failure_row.state,
                             failure_row
-                                .view(config, clock, place, CiRunnerFromParent { watched })
+                                .view(
+                                    config,
+                                    clock,
+                                    place,
+                                    CiRunnerFromParent { watched },
+                                    &self.state,
+                                )
                                 .map(move |message| {
                                     CiRunsMessage::RunnerFailure(runner_label.clone(), message)
                                 }),
@@ -188,13 +197,17 @@ impl CiRunsGroup {
                     });
                 let tasks = watched.runner.tasks.iter().filter_map(move |task| {
                     let task_row = self.task_rows.get(&task.run_label).filter(|task_row| {
-                        row_shown(place, Presence::Listed, task_row.state.effective_pin())
+                        row_shown(
+                            place,
+                            Presence::Listed,
+                            task_row.state.effective_pin(&self.state),
+                        )
                     })?;
                     let run_label = task.run_label.clone();
                     Some(placed(
                         &task_row.state,
                         task_row
-                            .view(config, clock, place, task)
+                            .view(config, clock, place, task, &self.state)
                             .map(move |message| CiRunsMessage::Task(run_label.clone(), message)),
                     ))
                 });
@@ -212,7 +225,12 @@ impl CiRunsGroup {
         let task_actions = self.task_rows.iter_mut().map(|(run_label, task_row)| {
             let run_label = run_label.clone();
             task_row
-                .update(CiTaskMessage::State(message.clone()), config, clock)
+                .update(
+                    CiTaskMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(move |message| CiRunsMessage::Task(run_label.clone(), message))
         });
         let failure_actions = self
@@ -221,7 +239,7 @@ impl CiRunsGroup {
             .map(|(runner_label, failure_row)| {
                 let runner_label = runner_label.clone();
                 failure_row
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(move |message| CiRunsMessage::RunnerFailure(runner_label.clone(), message))
             });
         NodeAction::Batch(task_actions.chain(failure_actions).collect())
@@ -231,6 +249,7 @@ impl CiRunsGroup {
 impl PanelNode for CiRunsGroup {
     type Message = CiRunsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -238,6 +257,7 @@ impl PanelNode for CiRunsGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CiRunsMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, CiRunsMessage> {
             IconGlyph::from(Phosphor::FlowArrow(Weight::Regular))
@@ -259,6 +279,7 @@ impl PanelNode for CiRunsGroup {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
+                            (),
                             (),
                         ))
                         .group_view(&self.state, config)
@@ -282,6 +303,7 @@ impl PanelNode for CiRunsGroup {
         message: CiRunsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CiRunsMessage> {
         match message {
             CiRunsMessage::Services(scoped_commands) => {
@@ -307,7 +329,7 @@ impl PanelNode for CiRunsGroup {
                     return NodeAction::None;
                 };
                 task_row
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| CiRunsMessage::Task(run_label.clone(), message))
             }
             CiRunsMessage::RunnerFailure(runner_label, message) => {
@@ -315,7 +337,7 @@ impl PanelNode for CiRunsGroup {
                     return NodeAction::None;
                 };
                 failure_row
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| CiRunsMessage::RunnerFailure(runner_label.clone(), message))
             }
             CiRunsMessage::State(
@@ -334,21 +356,27 @@ impl PanelNode for CiRunsGroup {
                 self.desktop_buses.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<CiRunsMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<CiRunsMessage> {
         let rows_live = self
             .task_rows
             .values()
-            .map(|task_row| task_row.state.liveness())
+            .map(|task_row| task_row.state.liveness(&self.state))
             .chain(
                 self.failure_rows
                     .values()
-                    .map(|failure_row| failure_row.state.liveness()),
+                    .map(|failure_row| failure_row.state.liveness(&self.state)),
             )
             .chain([self.state.liveness()])
             .any(|liveness| liveness != Liveness::Closed);
@@ -386,7 +414,7 @@ impl CiRunsGroup {
                 .failure_rows
                 .get(watched.runner_label)
                 .filter(|failure_row| failure_row.name() == *row)?;
-            Some(failure_row.hover_card(config, clock, CiRunnerFromParent { watched }))
+            Some(failure_row.hover_card(config, clock, CiRunnerFromParent { watched }, &self.state))
         });
         let task_card = || {
             self.watched_runners()
@@ -396,7 +424,7 @@ impl CiRunsGroup {
                         .task_rows
                         .get(&task.run_label)
                         .filter(|task_row| task_row.name() == *row)?;
-                    Some(task_row.hover_card(config, clock, task))
+                    Some(task_row.hover_card(config, clock, task, &self.state))
                 })
         };
         failure_card.or_else(task_card)

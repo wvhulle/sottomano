@@ -90,7 +90,7 @@ impl ClockGroup {
         place: DrawPlacement,
     ) -> Element<'node, ClockMessage> {
         self.time_of_day
-            .view(config, clock, place, ())
+            .view(config, clock, place, (), &self.state)
             .map(ClockMessage::TimeOfDay)
     }
 
@@ -104,19 +104,21 @@ impl ClockGroup {
         [
             self.time_of_day.state.menu_item(
                 self.time_of_day
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(ClockMessage::TimeOfDay),
+                &self.state,
             ),
             self.calendar_date.state.menu_item(
                 self.calendar_date
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), &self.state)
                     .map(ClockMessage::CalendarDate),
+                &self.state,
             ),
         ]
         .into_iter()
         .chain(
             self.zone_clocks
-                .rows_view(config, clock, layout)
+                .rows_view(config, clock, layout, &self.state)
                 .into_iter()
                 .map(|row| row.map(ClockMessage::ZoneClocks)),
         )
@@ -132,16 +134,31 @@ impl ClockGroup {
         NodeAction::Batch(
             [
                 self.time_of_day
-                    .update(TimeOfDayMessage::State(message.clone()), config, clock)
+                    .update(
+                        TimeOfDayMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(ClockMessage::TimeOfDay),
                 self.calendar_date
-                    .update(CalendarDateMessage::State(message.clone()), config, clock)
+                    .update(
+                        CalendarDateMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(ClockMessage::CalendarDate),
             ]
             .into_iter()
             .chain([self
                 .zone_clocks
-                .update(ZoneClocksMessage::State(message.clone()), config, clock)
+                .update(
+                    ZoneClocksMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ClockMessage::ZoneClocks)])
             .collect(),
         )
@@ -151,6 +168,7 @@ impl ClockGroup {
 impl PanelNode for ClockGroup {
     type Message = ClockMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -158,6 +176,7 @@ impl PanelNode for ClockGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ClockMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ClockMessage> {
             IconGlyph::from(Phosphor::Watch(Weight::Regular))
@@ -192,19 +211,21 @@ impl PanelNode for ClockGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.time_of_day.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.time_of_day
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(ClockMessage::TimeOfDay)
-                        }),
-                        (self.calendar_date.state.effective_pin() == PinState::Pinned).then(|| {
-                            self.calendar_date
-                                .view(config, clock, DrawPlacement::PanelItem, ())
-                                .map(ClockMessage::CalendarDate)
-                        }),
+                        (self.time_of_day.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.time_of_day
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(ClockMessage::TimeOfDay)
+                            }),
+                        (self.calendar_date.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
+                                self.calendar_date
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(ClockMessage::CalendarDate)
+                            }),
                         Some(
                             self.zone_clocks
-                                .view(config, clock, DrawPlacement::PanelItem, ())
+                                .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                 .map(ClockMessage::ZoneClocks),
                         ),
                     ]
@@ -221,19 +242,20 @@ impl PanelNode for ClockGroup {
         message: ClockMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ClockMessage> {
         match message {
             ClockMessage::TimeOfDay(message) => self
                 .time_of_day
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClockMessage::TimeOfDay),
             ClockMessage::CalendarDate(message) => self
                 .calendar_date
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClockMessage::CalendarDate),
             ClockMessage::ZoneClocks(message) => self
                 .zone_clocks
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClockMessage::ZoneClocks),
             ClockMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -246,26 +268,32 @@ impl PanelNode for ClockGroup {
             }
             ClockMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<ClockMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ClockMessage> {
         Subscription::batch(
             [
                 self.time_of_day
-                    .subscription(config)
+                    .subscription(config, &self.state)
                     .map(ClockMessage::TimeOfDay),
                 self.calendar_date
-                    .subscription(config)
+                    .subscription(config, &self.state)
                     .map(ClockMessage::CalendarDate),
             ]
             .into_iter()
             .chain([self
                 .zone_clocks
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ClockMessage::ZoneClocks)]),
         )
     }
@@ -283,10 +311,13 @@ impl ClockGroup {
         let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.time_of_day.name() => {
-                Some(self.time_of_day.hover_card(config, clock, ()))
+                Some(self.time_of_day.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.calendar_date.name() => {
-                Some(self.calendar_date.hover_card(config, clock, ()))
+                Some(
+                    self.calendar_date
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             name => match self
                 .zone_clocks
@@ -294,7 +325,7 @@ impl ClockGroup {
                 .iter()
                 .find(|zone_clock| zone_clock.name() == *name)
             {
-                Some(zone_clock) => Some(zone_clock.hover_card(config, clock, ())),
+                Some(zone_clock) => Some(zone_clock.hover_card(config, clock, (), &self.state)),
                 None => None,
             },
         }

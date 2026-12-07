@@ -32,34 +32,45 @@ impl IdlePauseGroups {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<IdlePauseMessage> {
+        let group_state = self.state.clone();
         let timers = IdleAction::ALL.into_iter().map(|stage| {
             self.timer_row_mut(stage)
-                .update(StageTimerMessage::State(message.clone()), config, clock)
+                .update(
+                    StageTimerMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &group_state,
+                )
                 .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
         });
         let timer_actions: Vec<NodeAction<IdlePauseMessage>> = timers.collect();
         let blockers = self.blocker_rows.iter_mut().map(|row| {
             let key = BlockerKey::from(&row.blocker);
-            row.update(message.clone(), config, clock)
+            row.update(message.clone(), config, clock, &self.state)
                 .map(move |row_message| IdlePauseMessage::Blocker(key.clone(), row_message))
         });
         let blocker_actions: Vec<NodeAction<IdlePauseMessage>> = blockers.collect();
         NodeAction::Batch(
             [
                 self.timeline
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(IdlePauseMessage::Timeline),
                 self.standby
-                    .update(StandbyMessage::State(message.clone()), config, clock)
+                    .update(
+                        StandbyMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
                     .map(IdlePauseMessage::Standby),
                 self.system_hibernate_delay
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(IdlePauseMessage::SystemHibernateDelay),
                 self.hibernate_delay_failure
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(IdlePauseMessage::HibernateDelayFailure),
                 self.scheduled_shutdown
-                    .update(message.clone(), config, clock)
+                    .update(message.clone(), config, clock, &self.state)
                     .map(IdlePauseMessage::ScheduledShutdown),
             ]
             .into_iter()
@@ -73,6 +84,7 @@ impl IdlePauseGroups {
 impl PanelNode for IdlePauseGroups {
     type Message = IdlePauseMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -80,6 +92,7 @@ impl PanelNode for IdlePauseGroups {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, IdlePauseMessage> {
         let look = self.readings.headline_state();
         match placement {
@@ -114,6 +127,7 @@ impl PanelNode for IdlePauseGroups {
         message: IdlePauseMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<IdlePauseMessage> {
         match message {
             IdlePauseMessage::Loaded(timeouts) => {
@@ -150,17 +164,19 @@ impl PanelNode for IdlePauseGroups {
                 let changed = self.readings.update_timer(stage, control_message);
                 self.with_reconciled_blockers(changed)
             }
-            IdlePauseMessage::StageTimer(stage, row_message) => self
-                .timer_row_mut(stage)
-                .update(row_message, config, clock)
-                .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message)),
+            IdlePauseMessage::StageTimer(stage, row_message) => {
+                let group_state = self.state.clone();
+                self.timer_row_mut(stage)
+                    .update(row_message, config, clock, &group_state)
+                    .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
+            }
             IdlePauseMessage::Standby(StandbyMessage::Toggle) => {
                 let toggled = self.readings.toggle_external_power_standby();
                 self.with_reconciled_blockers(toggled)
             }
             IdlePauseMessage::Standby(row_message) => self
                 .standby
-                .update(row_message, config, clock)
+                .update(row_message, config, clock, &self.state)
                 .map(IdlePauseMessage::Standby),
             IdlePauseMessage::Blocker(key, row_message) => {
                 let Some(row) = self
@@ -170,24 +186,24 @@ impl PanelNode for IdlePauseGroups {
                 else {
                     return NodeAction::None;
                 };
-                row.update(row_message, config, clock)
+                row.update(row_message, config, clock, &self.state)
                     .map(move |row_message| IdlePauseMessage::Blocker(key.clone(), row_message))
             }
             IdlePauseMessage::Timeline(row_message) => self
                 .timeline
-                .update(row_message, config, clock)
+                .update(row_message, config, clock, &self.state)
                 .map(IdlePauseMessage::Timeline),
             IdlePauseMessage::SystemHibernateDelay(row_message) => self
                 .system_hibernate_delay
-                .update(row_message, config, clock)
+                .update(row_message, config, clock, &self.state)
                 .map(IdlePauseMessage::SystemHibernateDelay),
             IdlePauseMessage::HibernateDelayFailure(row_message) => self
                 .hibernate_delay_failure
-                .update(row_message, config, clock)
+                .update(row_message, config, clock, &self.state)
                 .map(IdlePauseMessage::HibernateDelayFailure),
             IdlePauseMessage::ScheduledShutdown(row_message) => self
                 .scheduled_shutdown
-                .update(row_message, config, clock)
+                .update(row_message, config, clock, &self.state)
                 .map(IdlePauseMessage::ScheduledShutdown),
             IdlePauseMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -210,13 +226,19 @@ impl PanelNode for IdlePauseGroups {
                 if self.state.opening() == NodeOpening::Closed {
                     self.readings.close_all_timers();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<IdlePauseMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<IdlePauseMessage> {
         Subscription::batch([
             self.system_bus
                 .keyed_snapshot_subscription::<SleepObstacles, _>(

@@ -115,7 +115,7 @@ impl NotificationSettingsGroup {
         toast_arrangement: ToastArrangement,
     ) -> Vec<MenuItem<'node, NotificationSettingsMessage>> {
         self.layer
-            .rows_view(config, clock, layout)
+            .rows_view(config, clock, layout, &self.state)
             .into_iter()
             .map(|row| row.map(NotificationSettingsMessage::Appearance))
             .chain([self.toast_layout.state.menu_item(
@@ -127,8 +127,10 @@ impl NotificationSettingsGroup {
                         SwitchRowFromParent {
                             setting: toast_arrangement,
                         },
+                        &self.state,
                     )
                     .map(NotificationSettingsMessage::ToastLayout),
+                &self.state,
             )])
             .collect()
     }
@@ -141,7 +143,7 @@ impl NotificationSettingsGroup {
         toast_arrangement: ToastArrangement,
         clock: Clock,
     ) -> Option<HoverCard> {
-        match self.layer.card(row, config, clock) {
+        match self.layer.card(row, config, clock, &self.state) {
             Some(card) => Some(card),
             None if *row == self.toast_layout.name() => Some(self.toast_layout.hover_card(
                 config,
@@ -149,6 +151,7 @@ impl NotificationSettingsGroup {
                 SwitchRowFromParent {
                     setting: toast_arrangement,
                 },
+                &self.state,
             )),
             None => None,
         }
@@ -162,10 +165,15 @@ impl NotificationSettingsGroup {
     ) -> NodeAction<NotificationSettingsMessage> {
         NodeAction::Batch(vec![
             self.layer
-                .forward_to_rows(message, config, clock)
+                .forward_to_rows(message, config, clock, &self.state)
                 .map(NotificationSettingsMessage::Appearance),
             self.toast_layout
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(NotificationSettingsMessage::ToastLayout),
         ])
     }
@@ -180,21 +188,25 @@ impl NotificationSettingsGroup {
     ) -> Vec<Element<'node, NotificationSettingsMessage>> {
         let place = DrawPlacement::PanelItem;
         self.layer
-            .pinned_views(config, clock)
+            .pinned_views(config, clock, &self.state)
             .into_iter()
             .map(|row| row.map(NotificationSettingsMessage::Appearance))
-            .chain(pinned_view(self.toast_layout.state.effective_pin(), || {
-                self.toast_layout
-                    .view(
-                        config,
-                        clock,
-                        place,
-                        SwitchRowFromParent {
-                            setting: toast_arrangement,
-                        },
-                    )
-                    .map(NotificationSettingsMessage::ToastLayout)
-            }))
+            .chain(pinned_view(
+                self.toast_layout.state.effective_pin(&self.state),
+                || {
+                    self.toast_layout
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            SwitchRowFromParent {
+                                setting: toast_arrangement,
+                            },
+                            &self.state,
+                        )
+                        .map(NotificationSettingsMessage::ToastLayout)
+                },
+            ))
             .collect()
     }
 }
@@ -202,6 +214,7 @@ impl NotificationSettingsGroup {
 impl PanelNode for NotificationSettingsGroup {
     type Message = NotificationSettingsMessage;
     type FromParent<'parent> = NotificationSettingsFromParent;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -209,6 +222,7 @@ impl PanelNode for NotificationSettingsGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NotificationSettingsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
@@ -236,6 +250,7 @@ impl PanelNode for NotificationSettingsGroup {
         message: NotificationSettingsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NotificationSettingsMessage> {
         match message {
             NotificationSettingsMessage::ToastLayout(SwitchRowMessage::Pressed) => {
@@ -245,11 +260,11 @@ impl PanelNode for NotificationSettingsGroup {
             }
             NotificationSettingsMessage::ToastLayout(message) => self
                 .toast_layout
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(NotificationSettingsMessage::ToastLayout),
             NotificationSettingsMessage::Appearance(appearance) => self
                 .layer
-                .update(appearance, config, clock)
+                .update(appearance, config, clock, &self.state)
                 .map(NotificationSettingsMessage::Appearance),
             NotificationSettingsMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -265,8 +280,10 @@ impl PanelNode for NotificationSettingsGroup {
                 if self.state.opening() == NodeOpening::Closed {
                     self.layer.close();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

@@ -32,8 +32,8 @@ use uom::{
 use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -136,6 +136,7 @@ impl GpuCoreClock {}
 impl PanelNode for GpuCoreClock {
     type Message = GpuCoreClockMessage;
     type FromParent<'parent> = &'parent GpuDevice;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -143,6 +144,7 @@ impl PanelNode for GpuCoreClock {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GpuCoreClockMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -169,12 +171,12 @@ impl PanelNode for GpuCoreClock {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
@@ -184,13 +186,14 @@ impl PanelNode for GpuCoreClock {
         message: GpuCoreClockMessage,
         _config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<GpuCoreClockMessage> {
         match message {
             GpuCoreClockMessage::Clocks(delivery) => {
                 self.clocks.receive(delivery, clock);
                 NodeAction::None
             }
-            GpuCoreClockMessage::State(message) => self.state.update(message),
+            GpuCoreClockMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -205,6 +208,7 @@ impl CardedNode for GpuCoreClock {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
         let sections = 'sections: {

@@ -110,7 +110,7 @@ impl Default for VpnTunnelsGroup {
 impl VpnTunnelsGroup {
     fn new_row_state(&self, name: NodeName) -> IndicatorState {
         let mut state = IndicatorState::from(self.state.row_key(name));
-        self.restored.prepare(&mut state, &self.state.setting());
+        self.restored.prepare(&mut state);
         state
     }
 
@@ -184,7 +184,7 @@ impl VpnTunnelsGroup {
                 placed(
                     &tunnel.state,
                     tunnel
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(move |message| {
                             VpnTunnelsMessage::Tunnel(tunnel_name.clone(), message)
                         }),
@@ -198,7 +198,7 @@ impl VpnTunnelsGroup {
                         placed(
                             &connection.state,
                             connection
-                                .view(config, clock, place, input)
+                                .view(config, clock, place, input, &self.state)
                                 .map(move |message| {
                                     VpnTunnelsMessage::Connection(connection_name.clone(), message)
                                 }),
@@ -219,7 +219,7 @@ impl VpnTunnelsGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -239,6 +239,7 @@ impl VpnTunnelsGroup {
                             WireguardTunnelMessage::State(message.clone()),
                             config,
                             clock,
+                            &self.state,
                         ),
                     )
                 })
@@ -252,6 +253,7 @@ impl VpnTunnelsGroup {
                                     VpnConnectionMessage::State(message.clone()),
                                     config,
                                     clock,
+                                    &self.state,
                                 ),
                             )
                         }),
@@ -264,6 +266,7 @@ impl VpnTunnelsGroup {
 impl PanelNode for VpnTunnelsGroup {
     type Message = VpnTunnelsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -271,6 +274,7 @@ impl PanelNode for VpnTunnelsGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, VpnTunnelsMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, VpnTunnelsMessage> {
             IconGlyph::from(Phosphor::ShieldCheck(Weight::Regular))
@@ -293,7 +297,7 @@ impl PanelNode for VpnTunnelsGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |state| state.effective_pin() == PinState::Pinned,
+                        |state| state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -308,6 +312,7 @@ impl PanelNode for VpnTunnelsGroup {
         message: VpnTunnelsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<VpnTunnelsMessage> {
         match message {
             VpnTunnelsMessage::Wireguard(delivery) => {
@@ -324,13 +329,19 @@ impl PanelNode for VpnTunnelsGroup {
                 let Some(tunnel) = self.tunnels.get_mut(&tunnel_name) else {
                     return NodeAction::None;
                 };
-                tunnel_action(&tunnel_name, tunnel.update(message, config, clock))
+                tunnel_action(
+                    &tunnel_name,
+                    tunnel.update(message, config, clock, &self.state),
+                )
             }
             VpnTunnelsMessage::Connection(connection_name, message) => {
                 let Some(connection) = self.connections.get_mut(&connection_name) else {
                     return NodeAction::None;
                 };
-                connection_action(&connection_name, connection.update(message, config, clock))
+                connection_action(
+                    &connection_name,
+                    connection.update(message, config, clock, &self.state),
+                )
             }
             VpnTunnelsMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -348,13 +359,19 @@ impl PanelNode for VpnTunnelsGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<VpnTunnelsMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<VpnTunnelsMessage> {
         Subscription::batch(
             [
                 self.system_bus
@@ -367,7 +384,7 @@ impl PanelNode for VpnTunnelsGroup {
             .into_iter()
             .chain(self.tunnels.iter().map(|(tunnel_name, tunnel)| {
                 tunnel
-                    .subscription(config)
+                    .subscription(config, &self.state)
                     .with(tunnel_name.clone())
                     .map(|(tunnel_name, message)| VpnTunnelsMessage::Tunnel(tunnel_name, message))
             })),
@@ -389,12 +406,12 @@ impl VpnTunnelsGroup {
             .tunnels
             .values()
             .find(|tunnel| tunnel.name() == *row)
-            .map(|tunnel| tunnel.hover_card(config, clock, input));
+            .map(|tunnel| tunnel.hover_card(config, clock, input, &self.state));
         let connection_card = self
             .connections
             .values()
             .find(|connection| connection.name() == *row)
-            .map(|connection| connection.hover_card(config, clock, input));
+            .map(|connection| connection.hover_card(config, clock, input, &self.state));
         tunnel_card.or(connection_card)
     }
 }

@@ -39,8 +39,13 @@ impl<'node, Message: From<NodeStateMessage> + Clone + 'static> PanelItem<'node, 
     }
 
     #[must_use]
-    pub fn view(self, state: &IndicatorState, config: &Config) -> Element<'node, Message> {
-        match state.effective_pin() {
+    pub fn view(
+        self,
+        state: &IndicatorState,
+        group: &GroupState,
+        config: &Config,
+    ) -> Element<'node, Message> {
+        match state.effective_pin(group) {
             PinState::Pinned => {
                 let pressed = self.pressed(config);
                 after_item_gap(config, state.panel_item(pressed))

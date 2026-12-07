@@ -30,8 +30,8 @@ use super::TICK;
 use crate::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -115,6 +115,7 @@ impl TimeOfDay {
 impl PanelNode for TimeOfDay {
     type Message = TimeOfDayMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -122,6 +123,7 @@ impl PanelNode for TimeOfDay {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TimeOfDayMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, TimeOfDayMessage> {
             IconGlyph::from(LOCAL_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
@@ -132,12 +134,12 @@ impl PanelNode for TimeOfDay {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -147,6 +149,7 @@ impl PanelNode for TimeOfDay {
         message: TimeOfDayMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TimeOfDayMessage> {
         self.state.pinning = local_time_pinning(config);
         match message {
@@ -154,12 +157,16 @@ impl PanelNode for TimeOfDay {
                 self.time.receive(delivery, clock);
                 NodeAction::None
             }
-            TimeOfDayMessage::State(message) => self.state.update(message),
+            TimeOfDayMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<TimeOfDayMessage> {
-        match self.state.liveness() {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<TimeOfDayMessage> {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<LocalTime>(()).map(TimeOfDayMessage::Time)
@@ -178,6 +185,7 @@ impl CardedNode for TimeOfDay {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.time.sections_described_by(LocalTime::hover_card) };
         self.gestures(config, from_parent).hover_card(sections)

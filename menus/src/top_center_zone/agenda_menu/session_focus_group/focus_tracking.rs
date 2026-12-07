@@ -41,6 +41,7 @@ impl SessionFocusGroup {
             SessionFocusMessage::Tracker(TrackerMessage::Signal(signal)),
             config,
             clock,
+            (),
         )
     }
 

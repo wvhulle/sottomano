@@ -164,7 +164,7 @@ impl WifiAdapterGroup {
         place: DrawPlacement,
     ) -> Element<'node, WifiAdapterMessage> {
         self.signal
-            .view(config, clock, place, self.row_input())
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(WifiAdapterMessage::Signal)
     }
 
@@ -176,26 +176,32 @@ impl WifiAdapterGroup {
     ) -> NodeAction<WifiAdapterMessage> {
         NodeAction::Batch(vec![
             self.signal
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WifiAdapterMessage::Signal),
             self.connection
                 .update(
                     AdapterConnectionMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(WifiAdapterMessage::Connection),
             self.ipv4_address
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WifiAdapterMessage::Ipv4Address),
             self.ipv6_address
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WifiAdapterMessage::Ipv6Address),
             self.dns
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WifiAdapterMessage::Dns),
             self.all_radios
-                .update(AllWifiRadiosMessage::State(message.clone()), config, clock)
+                .update(
+                    AllWifiRadiosMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(WifiAdapterMessage::AllRadios),
         ])
     }
@@ -204,6 +210,7 @@ impl WifiAdapterGroup {
 impl PanelNode for WifiAdapterGroup {
     type Message = WifiAdapterMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -211,6 +218,7 @@ impl PanelNode for WifiAdapterGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WifiAdapterMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, WifiAdapterMessage> {
             IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
@@ -247,7 +255,7 @@ impl PanelNode for WifiAdapterGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |state| state.effective_pin() == PinState::Pinned,
+                        |state| state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -268,6 +276,7 @@ impl PanelNode for WifiAdapterGroup {
         message: WifiAdapterMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WifiAdapterMessage> {
         match message {
             WifiAdapterMessage::Details(delivery) => {
@@ -280,27 +289,27 @@ impl PanelNode for WifiAdapterGroup {
             }
             WifiAdapterMessage::Signal(message) => self
                 .signal
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WifiAdapterMessage::Signal),
             WifiAdapterMessage::Connection(message) => self
                 .connection
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WifiAdapterMessage::Connection),
             WifiAdapterMessage::Ipv4Address(message) => self
                 .ipv4_address
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WifiAdapterMessage::Ipv4Address),
             WifiAdapterMessage::Ipv6Address(message) => self
                 .ipv6_address
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WifiAdapterMessage::Ipv6Address),
             WifiAdapterMessage::Dns(message) => self
                 .dns
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WifiAdapterMessage::Dns),
             WifiAdapterMessage::AllRadios(message) => self
                 .all_radios
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WifiAdapterMessage::AllRadios),
             WifiAdapterMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -317,19 +326,25 @@ impl PanelNode for WifiAdapterGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<WifiAdapterMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<WifiAdapterMessage> {
         let card_open = [
-            self.signal.state.liveness(),
-            self.connection.state.liveness(),
-            self.ipv4_address.state.liveness(),
-            self.ipv6_address.state.liveness(),
-            self.dns.state.liveness(),
+            self.signal.state.liveness(&self.state),
+            self.connection.state.liveness(&self.state),
+            self.ipv4_address.state.liveness(&self.state),
+            self.ipv6_address.state.liveness(&self.state),
+            self.dns.state.liveness(&self.state),
         ]
         .contains(&Liveness::Open);
         if card_open {

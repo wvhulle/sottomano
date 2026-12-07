@@ -37,7 +37,8 @@ use uom::si::{f64::Frequency, frequency::megahertz, ratio::percent};
 
 use super::{ControllerRowFromParent, GamepadReadings, wifi_band_use::WifiBandUse};
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 
 pub(super) const CONTROLLER_LINK_NAME: &str = "Controller lag";
@@ -258,6 +259,7 @@ impl ControllerLinkRow {}
 impl PanelNode for ControllerLinkRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -265,6 +267,7 @@ impl PanelNode for ControllerLinkRow {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         let Some(shown) = Some(from_parent.readings.controller_link(
             from_parent.gamepad.slot,
@@ -297,14 +300,14 @@ impl PanelNode for ControllerLinkRow {
                             )
                         })
                         .value(value())
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 );
                 menu_row.view(layout, menu_metrics(config))
             }
             DrawPlacement::PanelItem => {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
-                    .view(&self.state, config)
+                    .view(&self.state, parent_state, config)
             }
             DrawPlacement::Handle(_) => value(),
         }
@@ -315,8 +318,9 @@ impl PanelNode for ControllerLinkRow {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -330,6 +334,7 @@ impl CardedNode for ControllerLinkRow {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             from_parent

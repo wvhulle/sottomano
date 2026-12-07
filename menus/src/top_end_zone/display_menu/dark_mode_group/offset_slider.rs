@@ -19,8 +19,8 @@ use sottomano_toml_config::Config;
 use super::{OFFSET_MINUTES, OFFSET_STEP_MINUTES};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };
@@ -70,6 +70,7 @@ impl OffsetSlider {
 impl PanelNode for OffsetSlider {
     type Message = OffsetSliderMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -77,6 +78,7 @@ impl PanelNode for OffsetSlider {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, OffsetSliderMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -89,7 +91,7 @@ impl PanelNode for OffsetSlider {
                                 .menu_view(config)
                                 .map(OffsetSliderMessage::Control),
                         )
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -103,7 +105,7 @@ impl PanelNode for OffsetSlider {
                     )
                     .map(OffsetSliderMessage::Control),
             )
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -136,13 +138,14 @@ impl PanelNode for OffsetSlider {
         message: OffsetSliderMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<OffsetSliderMessage> {
         match message {
             OffsetSliderMessage::Control(control) => {
                 self.slider.update(control);
                 NodeAction::None
             }
-            OffsetSliderMessage::State(message) => self.state.update(message),
+            OffsetSliderMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -157,6 +160,7 @@ impl CardedNode for OffsetSlider {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.slider.readout_hover_card())

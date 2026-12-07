@@ -62,15 +62,6 @@ pub enum NodeStateChange {
     TogglePanelExpansion,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GroupSetting {
-    pub pin: PinState,
-    pub watch: WatchSetting,
-    pub focus: MenuFocus,
-    pub panel_expansion: ExpansionState,
-    pub addressed: AddressedChange,
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum AddressedChange {
     #[default]
@@ -79,25 +70,14 @@ pub enum AddressedChange {
         key: IndicatorKey,
         change: NodeStateChange,
     },
-}
-
-impl Default for GroupSetting {
-    fn default() -> Self {
-        Self {
-            pin: PinState::Unpinned,
-            watch: WatchSetting::Unset,
-            focus: MenuFocus::Closed,
-            panel_expansion: ExpansionState::Collapsed,
-            addressed: AddressedChange::Nothing,
-        }
-    }
+    GroupWatchSet,
 }
 
 #[derive(Debug, Clone)]
 pub enum NodeStateMessage {
     Change(NodeStateChange),
     Restore(Arc<StoredNodeStates>),
-    Inherit(GroupSetting),
+    GroupChanged,
     Focus(MenuFocus),
     CollapsePanelGroups,
     Buses(DesktopBusLink),
@@ -193,7 +173,6 @@ pub struct IndicatorState {
     pub key: IndicatorKey,
     pub pin: PinState,
     pub watch: WatchSetting,
-    pub inherited: GroupSetting,
     pub pinning: IndicatorPinning,
     pub default_watch: AlertWatch,
     pub alerting: AlertDeclaration,
@@ -205,7 +184,6 @@ impl From<IndicatorKey> for IndicatorState {
             key,
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
-            inherited: GroupSetting::default(),
             pinning: IndicatorPinning::Pinnable,
             default_watch: AlertWatch::Unwatched,
             alerting: AlertDeclaration::Undeclared,
@@ -311,15 +289,20 @@ impl IndicatorState {
     pub fn update<Message: Send + 'static>(
         &mut self,
         message: NodeStateMessage,
+        group: &GroupState,
     ) -> NodeAction<Message> {
         match message {
             NodeStateMessage::Hovered(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             NodeStateMessage::Inspected(key) => NodeAction::Shell(ShellRequest::InspectRow(key)),
-            message => NodeAction::Run(self.updated(message)),
+            message => NodeAction::Run(self.updated(message, group)),
         }
     }
 
-    fn updated<Message: Send + 'static>(&mut self, message: NodeStateMessage) -> Task<Message> {
+    fn updated<Message: Send + 'static>(
+        &mut self,
+        message: NodeStateMessage,
+        group: &GroupState,
+    ) -> Task<Message> {
         match message {
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
@@ -333,26 +316,23 @@ impl IndicatorState {
                 self.restore_from(&stored);
                 Task::none()
             }
-            NodeStateMessage::Inherit(setting) => {
-                let watch_changed = setting.watch != self.inherited.watch;
-                let addressed_change = match &setting.addressed {
-                    AddressedChange::Row { key, change } if *key == self.key => {
-                        self.updated(NodeStateMessage::Change(*change))
-                    }
-                    AddressedChange::Row { .. } | AddressedChange::Nothing => Task::none(),
-                };
-                self.inherited = setting;
-                let cleared_watch = match (watch_changed, self.watch) {
-                    (true, WatchSetting::Set(_)) => {
-                        self.watch = WatchSetting::Unset;
-                        persisted(NodeStateSave::cleared_watch(self.key.clone()))
-                    }
-                    (false, _) | (true, WatchSetting::Unset) => Task::none(),
-                };
-                Task::batch([addressed_change, cleared_watch])
-            }
+            NodeStateMessage::GroupChanged => match (&group.addressed, self.watch) {
+                (AddressedChange::Row { key, change }, _) if *key == self.key => {
+                    self.updated(NodeStateMessage::Change(*change), group)
+                }
+                (AddressedChange::GroupWatchSet, WatchSetting::Set(_)) => {
+                    self.watch = WatchSetting::Unset;
+                    persisted(NodeStateSave::cleared_watch(self.key.clone()))
+                }
+                (
+                    AddressedChange::Row { .. }
+                    | AddressedChange::GroupWatchSet
+                    | AddressedChange::Nothing,
+                    _,
+                ) => Task::none(),
+            },
             NodeStateMessage::Addressed(NodeTarget::Row(key), change) if key == self.key => {
-                self.updated(NodeStateMessage::Change(change))
+                self.updated(NodeStateMessage::Change(change), group)
             }
             NodeStateMessage::Change(NodeStateChange::TogglePanelExpansion)
             | NodeStateMessage::CollapsePanelGroups
@@ -370,8 +350,8 @@ impl IndicatorState {
     }
 
     #[must_use]
-    pub fn effective_pin(&self) -> PinState {
-        match self.inherited.panel_expansion {
+    pub fn effective_pin(&self, group: &GroupState) -> PinState {
+        match group.panel_expansion {
             ExpansionState::Expanded => PinState::Pinned,
             ExpansionState::Collapsed => self.configured_pin(),
         }
@@ -385,14 +365,14 @@ impl IndicatorState {
     }
 
     #[must_use]
-    pub fn effective_watch(&self) -> AlertWatch {
+    pub fn effective_watch(&self, group: &GroupState) -> AlertWatch {
         let forced_pin = self.configured_pin();
-        match (self.watch, self.inherited.watch) {
+        match (self.watch, group.watch) {
             (WatchSetting::Set(watch), _) | (WatchSetting::Unset, WatchSetting::Set(watch)) => {
                 watch
             }
             (WatchSetting::Unset, WatchSetting::Unset)
-                if [self.pin, self.inherited.pin, forced_pin].contains(&PinState::Pinned) =>
+                if [self.pin, group.pin, forced_pin].contains(&PinState::Pinned) =>
             {
                 AlertWatch::Watched
             }
@@ -401,22 +381,22 @@ impl IndicatorState {
     }
 
     #[must_use]
-    pub fn presence(&self) -> MenuPresence {
-        self.inherited.focus.presence_of_row(&self.key)
+    pub fn presence(&self, group: &GroupState) -> MenuPresence {
+        group.focus.presence_of_row(&self.key)
     }
 
     #[must_use]
-    pub fn opening(&self) -> NodeOpening {
-        self.presence().opening()
+    pub fn opening(&self, group: &GroupState) -> NodeOpening {
+        self.presence(group).opening()
     }
 
     #[must_use]
-    pub fn liveness(&self) -> Liveness {
-        let kept_on_panel = match (self.effective_pin(), self.effective_watch()) {
+    pub fn liveness(&self, group: &GroupState) -> Liveness {
+        let kept_on_panel = match (self.effective_pin(group), self.effective_watch(group)) {
             (PinState::Pinned, _) | (PinState::Unpinned, AlertWatch::Watched) => KeptOnPanel::Kept,
             (PinState::Unpinned, AlertWatch::Unwatched) => KeptOnPanel::Dropped,
         };
-        self.presence().liveness(kept_on_panel)
+        self.presence(group).liveness(kept_on_panel)
     }
 
     #[must_use]
@@ -449,10 +429,11 @@ impl IndicatorState {
     pub fn menu_item<'node, Message: From<NodeStateMessage> + Clone + 'static>(
         &self,
         element: Element<'node, Message>,
+        group: &GroupState,
     ) -> MenuItem<'node, Message> {
         let anchor_key = self.key.clone();
         let inspected = Message::from(NodeStateMessage::Inspected(self.key.clone()));
-        MenuItem::new(element, self.emphasis()).wrapped(move |row| {
+        MenuItem::new(element, self.emphasis(group)).wrapped(move |row| {
             mouse_area(anchor_marker(row, anchor_key))
                 .on_enter(inspected)
                 .into()
@@ -460,8 +441,8 @@ impl IndicatorState {
     }
 
     #[must_use]
-    pub fn emphasis(&self) -> MenuRowEmphasis {
-        match self.presence() {
+    pub fn emphasis(&self, group: &GroupState) -> MenuRowEmphasis {
+        match self.presence(group) {
             MenuPresence::Focused => MenuRowEmphasis::Selected,
             MenuPresence::Hidden | MenuPresence::Shown | MenuPresence::Expanded => {
                 MenuRowEmphasis::Plain
@@ -473,12 +454,13 @@ impl IndicatorState {
     pub fn toggles<'node, Message: From<NodeStateMessage> + Clone + 'node>(
         &self,
         config: &Config,
+        group: &GroupState,
     ) -> [Element<'node, Message>; 2] {
         toggle_slots(
             config,
-            self.emphasis(),
+            self.emphasis(group),
             self.alerting,
-            self.effective_watch(),
+            self.effective_watch(group),
             self.pinning,
             self.pin,
             GroupMenuPin::Item(self.key.clone()),
@@ -492,9 +474,10 @@ impl IndicatorState {
         name: &NodeName,
         config: &Config,
         clock: Clock,
+        group: &GroupState,
     ) -> NodeAction<Message> {
         let name = Cow::from(name);
-        match self.effective_watch() {
+        match self.effective_watch(group) {
             AlertWatch::Watched => NodeAction::Alerts(NodeAlerts {
                 key: self.key.clone(),
                 severity: alert.declared.severity(alert.status_look),
@@ -552,7 +535,7 @@ impl GroupState {
             | NodeStateMessage::Buses(_)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_)
-            | NodeStateMessage::Inherit(_) => Task::none(),
+            | NodeStateMessage::GroupChanged => Task::none(),
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
                 persisted(NodeStateSave::group_pin(self.identity.clone(), self.pin))
@@ -570,6 +553,7 @@ impl GroupState {
             }
             NodeStateMessage::Change(NodeStateChange::SetWatch(watch)) => {
                 self.watch = WatchSetting::Set(watch);
+                self.addressed = AddressedChange::GroupWatchSet;
                 persisted(NodeStateSave::group_watch(self.identity.clone(), watch))
             }
             NodeStateMessage::Restore(stored) => {
@@ -601,17 +585,6 @@ impl GroupState {
             PinState::Unpinned => KeptOnPanel::Dropped,
         };
         self.presence().liveness(kept_on_panel)
-    }
-
-    #[must_use]
-    pub fn setting(&self) -> GroupSetting {
-        GroupSetting {
-            pin: self.pin,
-            watch: self.watch,
-            focus: self.focus.clone(),
-            panel_expansion: self.panel_expansion,
-            addressed: self.addressed.clone(),
-        }
     }
 
     #[must_use]

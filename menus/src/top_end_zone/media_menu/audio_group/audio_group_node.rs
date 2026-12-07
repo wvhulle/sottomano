@@ -31,6 +31,7 @@ use crate::group_indicators::{
 impl PanelNode for AudioGroup {
     type Message = AudioMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -38,6 +39,7 @@ impl PanelNode for AudioGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AudioMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
@@ -60,30 +62,30 @@ impl PanelNode for AudioGroup {
                         .group_view(&self.state, config)
                 });
                 let connection = pinned_and_listed(
-                    self.audio_connection.state.effective_pin(),
+                    self.audio_connection.state.effective_pin(&self.state),
                     self.presence_of_audio_connection(),
                 )
                 .then(|| {
                     self.audio_connection
-                        .view(config, clock, placement, &self.audio)
+                        .view(config, clock, placement, &self.audio, &self.state)
                         .map(AudioMessage::AudioConnection)
                 });
                 let speaker = pinned_and_listed(
-                    self.speaker.state.effective_pin(),
+                    self.speaker.state.effective_pin(&self.state),
                     self.speaker.presence(&self.audio),
                 )
                 .then(|| {
                     self.speaker
-                        .view(config, clock, placement, &self.audio)
+                        .view(config, clock, placement, &self.audio, &self.state)
                         .map(AudioMessage::Speaker)
                 });
                 let microphone = pinned_and_listed(
-                    self.microphone.state.effective_pin(),
+                    self.microphone.state.effective_pin(&self.state),
                     self.microphone.presence(&self.audio),
                 )
                 .then(|| {
                     self.microphone
-                        .view(config, clock, placement, &self.audio)
+                        .view(config, clock, placement, &self.audio, &self.state)
                         .map(AudioMessage::Microphone)
                 });
                 Row::with_children(
@@ -127,6 +129,7 @@ impl PanelNode for AudioGroup {
         message: AudioMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AudioMessage> {
         match message {
             AudioMessage::Connected(commands) => {
@@ -165,7 +168,7 @@ impl PanelNode for AudioGroup {
             }
             AudioMessage::AudioConnection(message) => self
                 .audio_connection
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(AudioMessage::AudioConnection),
             AudioMessage::Speaker(ChannelVolumeMessage::Control(control_message)) => {
                 self.channel_control(ControlKind::Sink, control_message)
@@ -175,11 +178,11 @@ impl PanelNode for AudioGroup {
             }
             AudioMessage::Speaker(message) => self
                 .speaker
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(AudioMessage::Speaker),
             AudioMessage::Microphone(message) => self
                 .microphone
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(AudioMessage::Microphone),
             AudioMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -199,13 +202,19 @@ impl PanelNode for AudioGroup {
                     self.speaker.slider.close();
                     self.microphone.slider.close();
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<AudioMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<AudioMessage> {
         let spectrum_capture = match config.output_windows.audio_waveform {
             ElementVisibility::Shown => WindowSpectrumCapture::Captured,
             ElementVisibility::Hidden => WindowSpectrumCapture::Uncaptured,

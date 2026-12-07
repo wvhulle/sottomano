@@ -127,7 +127,7 @@ impl ControllerGroup {
             input,
             DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -141,72 +141,72 @@ impl ControllerGroup {
         placed: impl Fn(&IndicatorState, Element<'node, ControllerMessage>) -> Placed,
     ) -> Vec<Placed> {
         let connected = selection
-            .admits(self.connected.state.effective_pin())
+            .admits(self.connected.state.effective_pin(&self.state))
             .then(|| {
                 placed(
                     &self.connected.state,
                     self.connected
-                        .view(config, clock, placement, row_input)
+                        .view(config, clock, placement, row_input, &self.state)
                         .map(ControllerMessage::Connected),
                 )
             });
         let compositor_driving = selection
-            .admits(self.compositor_driving.state.effective_pin())
+            .admits(self.compositor_driving.state.effective_pin(&self.state))
             .then(|| {
                 placed(
                     &self.compositor_driving.state,
                     self.compositor_driving
-                        .view(config, clock, placement, row_input)
+                        .view(config, clock, placement, row_input, &self.state)
                         .map(ControllerMessage::CompositorDriving),
                 )
             });
         let kernel_link = (kernel_link_shown(row_input)
-            && selection.admits(self.link.state.effective_pin()))
+            && selection.admits(self.link.state.effective_pin(&self.state)))
         .then(|| {
             placed(
                 &self.link.state,
                 self.link
-                    .view(config, clock, placement, row_input)
+                    .view(config, clock, placement, row_input, &self.state)
                     .map(ControllerMessage::Link),
             )
         });
         let radio = SteamRadio::measured(row_input.link)
-            .filter(|_| selection.admits(self.radio.state.effective_pin()))
+            .filter(|_| selection.admits(self.radio.state.effective_pin(&self.state)))
             .map(|_| {
                 placed(
                     &self.radio.state,
                     self.radio
-                        .view(config, clock, placement, row_input)
+                        .view(config, clock, placement, row_input, &self.state)
                         .map(ControllerMessage::Radio),
                 )
             });
         let battery = ControllerBattery::shown_battery(row_input.gamepad, row_input.link)
-            .filter(|_| selection.admits(self.battery.state.effective_pin()))
+            .filter(|_| selection.admits(self.battery.state.effective_pin(&self.state)))
             .map(|_| {
                 placed(
                     &self.battery.state,
                     self.battery
-                        .view(config, clock, placement, row_input)
+                        .view(config, clock, placement, row_input, &self.state)
                         .map(ControllerMessage::Battery),
                 )
             });
         let firmware = SteamFirmware::pending(row_input.link)
-            .filter(|_| selection.admits(self.firmware.state.effective_pin()))
+            .filter(|_| selection.admits(self.firmware.state.effective_pin(&self.state)))
             .map(|_| {
                 placed(
                     &self.firmware.state,
                     self.firmware
-                        .view(config, clock, placement, row_input)
+                        .view(config, clock, placement, row_input, &self.state)
                         .map(ControllerMessage::Firmware),
                 )
             });
         let usb_cable = usb_cable_role(row_input.link.transport)
-            .filter(|_| selection.admits(self.usb_cable.state.effective_pin()))
+            .filter(|_| selection.admits(self.usb_cable.state.effective_pin(&self.state)))
             .map(|_| {
                 placed(
                     &self.usb_cable.state,
                     self.usb_cable
-                        .view(config, clock, placement, row_input)
+                        .view(config, clock, placement, row_input, &self.state)
                         .map(ControllerMessage::UsbCable),
                 )
             });
@@ -229,29 +229,35 @@ impl ControllerGroup {
     ) -> NodeAction<ControllerMessage> {
         NodeAction::Batch(vec![
             self.connected
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ControllerMessage::Connected),
             self.compositor_driving
                 .update(
                     CompositorDrivingMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(ControllerMessage::CompositorDriving),
             self.link
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ControllerMessage::Link),
             self.radio
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ControllerMessage::Radio),
             self.battery
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ControllerMessage::Battery),
             self.firmware
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ControllerMessage::Firmware),
             self.usb_cable
-                .update(UsbCableMessage::State(message.clone()), config, clock)
+                .update(
+                    UsbCableMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ControllerMessage::UsbCable),
         ])
     }
@@ -260,6 +266,7 @@ impl ControllerGroup {
 impl PanelNode for ControllerGroup {
     type Message = ControllerMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -267,6 +274,7 @@ impl PanelNode for ControllerGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ControllerMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ControllerMessage> {
             IconGlyph::from(Phosphor::Joystick(Weight::Regular))
@@ -317,35 +325,36 @@ impl PanelNode for ControllerGroup {
         message: ControllerMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ControllerMessage> {
         match message {
             ControllerMessage::Connected(message) => self
                 .connected
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ControllerMessage::Connected),
             ControllerMessage::CompositorDriving(message) => self
                 .compositor_driving
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ControllerMessage::CompositorDriving),
             ControllerMessage::Link(message) => self
                 .link
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ControllerMessage::Link),
             ControllerMessage::Radio(message) => self
                 .radio
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ControllerMessage::Radio),
             ControllerMessage::Battery(message) => self
                 .battery
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ControllerMessage::Battery),
             ControllerMessage::Firmware(message) => self
                 .firmware
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ControllerMessage::Firmware),
             ControllerMessage::UsbCable(message) => self
                 .usb_cable
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ControllerMessage::UsbCable),
             ControllerMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -358,8 +367,10 @@ impl PanelNode for ControllerGroup {
             }
             ControllerMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

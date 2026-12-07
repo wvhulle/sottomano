@@ -119,10 +119,11 @@ impl MediaPlayers {
                 PlayerMessage::State(NodeStateMessage::Restore(stored.clone())),
                 config,
                 clock,
+                (),
             ),
             RestoredStates::Unrestored => NodeAction::None,
         };
-        let sampled = player.update(PlayerMessage::Sampled(delivery), config, clock);
+        let sampled = player.update(PlayerMessage::Sampled(delivery), config, clock, ());
         self.players.insert(bus.clone(), player);
         NodeAction::Batch(vec![restored, sampled]).map(instance_message(bus))
     }
@@ -146,6 +147,7 @@ impl MediaPlayers {
                         clock,
                         DrawPlacement::MenuHeader(layout),
                         player.header_input(clock, desktop_entries),
+                        (),
                     ),
                     rows: player.rows_view(config, clock, desktop_entries, layout),
                 }
@@ -177,6 +179,7 @@ impl MediaPlayers {
 impl PanelNode for MediaPlayers {
     type Message = MediaPlayersMessage;
     type FromParent<'parent> = &'parent DesktopEntries;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -184,6 +187,7 @@ impl PanelNode for MediaPlayers {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MediaPlayersMessage> {
         let place = placement;
         let player_views = self
@@ -203,6 +207,7 @@ impl PanelNode for MediaPlayers {
                         clock,
                         player_place,
                         player.header_input(clock, from_parent),
+                        (),
                     )
                     .map(instance_message(bus.clone()))
             });
@@ -221,6 +226,7 @@ impl PanelNode for MediaPlayers {
         message: MediaPlayersMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MediaPlayersMessage> {
         let action = match message {
             MediaPlayersMessage::Discovered(delivery) => {
@@ -234,7 +240,7 @@ impl PanelNode for MediaPlayers {
             }
             MediaPlayersMessage::Instance(bus, message) => match self.players.get_mut(&bus) {
                 Some(player) => player
-                    .update(message, config, clock)
+                    .update(message, config, clock, ())
                     .map(instance_message(bus)),
                 None => match message {
                     PlayerMessage::Sampled(delivery) => {
@@ -254,7 +260,7 @@ impl PanelNode for MediaPlayers {
                         .iter_mut()
                         .map(|(bus, player)| {
                             player
-                                .update(PlayerMessage::State(restore.clone()), config, clock)
+                                .update(PlayerMessage::State(restore.clone()), config, clock, ())
                                 .map(instance_message(bus.clone()))
                         })
                         .collect(),
@@ -265,7 +271,11 @@ impl PanelNode for MediaPlayers {
         action
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<MediaPlayersMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<MediaPlayersMessage> {
         let player_samples = self.listed_player_owners().map(|owner| {
             self.session_bus
                 .keyed_snapshot_subscription::<Media, PlayerBusOwner>(
@@ -278,7 +288,7 @@ impl PanelNode for MediaPlayers {
         });
         let instance_feeds = self.players.iter().map(|(bus, player)| {
             player
-                .subscription(config)
+                .subscription(config, ())
                 .with(bus.clone())
                 .map(|(bus, message)| MediaPlayersMessage::Instance(bus, message))
         });

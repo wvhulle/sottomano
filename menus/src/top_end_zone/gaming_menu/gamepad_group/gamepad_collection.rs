@@ -53,6 +53,7 @@ impl GamepadGroup {
                         clock,
                         DrawPlacement::MenuHeader(layout),
                         failure,
+                        (),
                     ),
                     rows: self.discovery.rows_view(config, clock, failure, layout),
                 }
@@ -74,7 +75,13 @@ impl GamepadGroup {
                 Some(
                     CascadeGroup {
                         identity: group.state.identity.clone(),
-                        header: group.view(config, clock, DrawPlacement::MenuHeader(layout), input),
+                        header: group.view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuHeader(layout),
+                            input,
+                            (),
+                        ),
                         rows: group.rows_view(config, clock, input, layout),
                     }
                     .map(move |message| GamepadMessage::Controller(custody_key.clone(), message)),
@@ -116,6 +123,7 @@ impl GamepadGroup {
                             ControllerMessage::State(NodeStateMessage::Restore(stored.clone())),
                             config,
                             clock,
+                            (),
                         ),
                         RestoredStates::Unrestored => NodeAction::None,
                     };
@@ -130,7 +138,13 @@ impl GamepadGroup {
                                 group
                                     .battery
                                     .state
-                                    .raised(battery.alert(), &group.battery.name(), config, clock)
+                                    .raised(
+                                        battery.alert(),
+                                        &group.battery.name(),
+                                        config,
+                                        clock,
+                                        &group.state,
+                                    )
                                     .map(ControllerMessage::Battery)
                             })
                     }
@@ -149,11 +163,12 @@ impl GamepadGroup {
         if let ControllerDiscovery::Failed(failure) = &self.readings.controller_discovery
             && key.group == self.discovery.state.identity
         {
-            return Some(
-                self.discovery
-                    .failure_row
-                    .hover_card(config, clock, failure),
-            );
+            return Some(self.discovery.failure_row.hover_card(
+                config,
+                clock,
+                failure,
+                &self.discovery.state,
+            ));
         }
         self.readings
             .controllers_in_player_order()
@@ -180,6 +195,7 @@ impl GamepadGroup {
 impl PanelNode for GamepadGroup {
     type Message = GamepadMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -187,11 +203,12 @@ impl PanelNode for GamepadGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GamepadMessage> {
         let discovery = match &self.readings.controller_discovery {
             ControllerDiscovery::Failed(failure) => vec![
                 self.discovery
-                    .view(config, clock, placement, failure)
+                    .view(config, clock, placement, failure, ())
                     .map(GamepadMessage::Discovery),
             ],
             ControllerDiscovery::Watching => Vec::new(),
@@ -214,6 +231,7 @@ impl PanelNode for GamepadGroup {
                                 gamepad,
                                 link,
                             },
+                            (),
                         )
                         .map(move |message| {
                             GamepadMessage::Controller(custody_key.clone(), message)
@@ -239,6 +257,7 @@ impl PanelNode for GamepadGroup {
         message: GamepadMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<GamepadMessage> {
         let bindings = &config.panel_menus.gaming.gamepad;
         match message {
@@ -317,12 +336,12 @@ impl PanelNode for GamepadGroup {
                     return NodeAction::None;
                 };
                 group
-                    .update(message, config, clock)
+                    .update(message, config, clock, ())
                     .map(move |message| GamepadMessage::Controller(custody_key.clone(), message))
             }
             GamepadMessage::Discovery(message) => self
                 .discovery
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(GamepadMessage::Discovery),
             GamepadMessage::Shared(shared) => {
                 self.system_bus.adopt(&shared);
@@ -330,7 +349,7 @@ impl PanelNode for GamepadGroup {
                 self.stored.update(&shared);
                 let discovery = self
                     .discovery
-                    .update(DiscoveryMessage::State(shared.clone()), config, clock)
+                    .update(DiscoveryMessage::State(shared.clone()), config, clock, ())
                     .map(GamepadMessage::Discovery);
                 let groups = self
                     .controller_groups
@@ -338,7 +357,7 @@ impl PanelNode for GamepadGroup {
                     .map(|(custody_key, group)| {
                         let custody_key = custody_key.clone();
                         group
-                            .update(ControllerMessage::State(shared.clone()), config, clock)
+                            .update(ControllerMessage::State(shared.clone()), config, clock, ())
                             .map(move |message| {
                                 GamepadMessage::Controller(custody_key.clone(), message)
                             })
@@ -349,7 +368,11 @@ impl PanelNode for GamepadGroup {
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<GamepadMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<GamepadMessage> {
         let link_cards_open = self
             .controller_groups
             .values()

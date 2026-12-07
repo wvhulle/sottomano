@@ -131,7 +131,7 @@ impl WindowMenuBarSwitch {
             clock,
             DrawPlacement::MenuRow(layout),
             focused_menu_bar,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -146,29 +146,29 @@ impl WindowMenuBarSwitch {
         let shown = |pin| row_shown(place, Presence::Listed, pin);
         let failure_row = self
             .lookup_failure(focused_menu_bar)
-            .filter(|_lookup_failure| shown(self.lookup_failure.state.effective_pin()))
+            .filter(|_lookup_failure| shown(self.lookup_failure.state.effective_pin(&self.state)))
             .map(|lookup_failure| {
                 placed(
                     &self.lookup_failure.state,
                     self.lookup_failure
-                        .view(config, clock, place, lookup_failure)
+                        .view(config, clock, place, lookup_failure, &self.state)
                         .map(WindowMenuBarSwitchMessage::LookupFailure),
                 )
             });
         [
-            shown(self.menu_bar_use.state.effective_pin()).then(|| {
+            shown(self.menu_bar_use.state.effective_pin(&self.state)).then(|| {
                 placed(
                     &self.menu_bar_use.state,
                     self.menu_bar_use
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(WindowMenuBarSwitchMessage::MenuBarUse),
                 )
             }),
-            shown(self.menu_bar_layout.state.effective_pin()).then(|| {
+            shown(self.menu_bar_layout.state.effective_pin(&self.state)).then(|| {
                 placed(
                     &self.menu_bar_layout.state,
                     self.menu_bar_layout
-                        .view(config, clock, place, ())
+                        .view(config, clock, place, (), &self.state)
                         .map(WindowMenuBarSwitchMessage::MenuBarLayout),
                 )
             }),
@@ -190,17 +190,19 @@ impl WindowMenuBarSwitch {
         let lookup_failure = self.lookup_failure(focused_menu_bar);
         match row {
             name if *name == NodeName::fixed(MENU_BAR_USE_NAME) => {
-                Some(self.menu_bar_use.hover_card(config, clock, ()))
+                Some(self.menu_bar_use.hover_card(config, clock, (), &self.state))
             }
-            name if *name == NodeName::fixed(MENU_BAR_LAYOUT_NAME) => {
-                Some(self.menu_bar_layout.hover_card(config, clock, ()))
-            }
+            name if *name == NodeName::fixed(MENU_BAR_LAYOUT_NAME) => Some(
+                self.menu_bar_layout
+                    .hover_card(config, clock, (), &self.state),
+            ),
             name if *name == NodeName::fixed(MENU_LOOKUP_NAME) => match lookup_failure {
-                Some(lookup_failure) => Some(self.lookup_failure.hover_card(
-                    config,
-                    clock,
-                    lookup_failure,
-                )),
+                Some(lookup_failure) => {
+                    Some(
+                        self.lookup_failure
+                            .hover_card(config, clock, lookup_failure, &self.state),
+                    )
+                }
                 None => None,
             },
             _ => None,
@@ -215,13 +217,23 @@ impl WindowMenuBarSwitch {
     ) -> NodeAction<WindowMenuBarSwitchMessage> {
         NodeAction::Batch(vec![
             self.menu_bar_use
-                .update(MenuBarUseMessage::State(message.clone()), config, clock)
+                .update(
+                    MenuBarUseMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(WindowMenuBarSwitchMessage::MenuBarUse),
             self.menu_bar_layout
-                .update(MenuBarLayoutMessage::State(message.clone()), config, clock)
+                .update(
+                    MenuBarLayoutMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(WindowMenuBarSwitchMessage::MenuBarLayout),
             self.lookup_failure
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(WindowMenuBarSwitchMessage::LookupFailure),
         ])
     }
@@ -230,6 +242,7 @@ impl WindowMenuBarSwitch {
 impl PanelNode for WindowMenuBarSwitch {
     type Message = WindowMenuBarSwitchMessage;
     type FromParent<'parent> = &'parent FocusedMenuBar;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -237,6 +250,7 @@ impl PanelNode for WindowMenuBarSwitch {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WindowMenuBarSwitchMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -254,6 +268,7 @@ impl PanelNode for WindowMenuBarSwitch {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             from_parent,
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -279,19 +294,20 @@ impl PanelNode for WindowMenuBarSwitch {
         message: WindowMenuBarSwitchMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WindowMenuBarSwitchMessage> {
         match message {
             WindowMenuBarSwitchMessage::MenuBarUse(message) => self
                 .menu_bar_use
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WindowMenuBarSwitchMessage::MenuBarUse),
             WindowMenuBarSwitchMessage::MenuBarLayout(message) => self
                 .menu_bar_layout
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WindowMenuBarSwitchMessage::MenuBarLayout),
             WindowMenuBarSwitchMessage::LookupFailure(message) => self
                 .lookup_failure
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WindowMenuBarSwitchMessage::LookupFailure),
             WindowMenuBarSwitchMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -304,8 +320,10 @@ impl PanelNode for WindowMenuBarSwitch {
             }
             WindowMenuBarSwitchMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

@@ -158,7 +158,7 @@ impl EthernetPortGroup {
         place: DrawPlacement,
     ) -> Element<'node, EthernetPortMessage> {
         self.link
-            .view(config, clock, place, self.row_input())
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(EthernetPortMessage::Link)
     }
 
@@ -176,7 +176,7 @@ impl EthernetPortGroup {
             placed(
                 &self.link.state,
                 self.link
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(EthernetPortMessage::Link),
             )
         });
@@ -184,7 +184,7 @@ impl EthernetPortGroup {
             placed(
                 &self.connection.state,
                 self.connection
-                    .view(config, clock, place, input)
+                    .view(config, clock, place, input, &self.state)
                     .map(EthernetPortMessage::Connection),
             )
         });
@@ -197,13 +197,13 @@ impl EthernetPortGroup {
                 AddressFamily::Ipv4 => placed(
                     &address.state,
                     address
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(EthernetPortMessage::Ipv4Address),
                 ),
                 AddressFamily::Ipv6 => placed(
                     &address.state,
                     address
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(EthernetPortMessage::Ipv6Address),
                 ),
             });
@@ -212,7 +212,7 @@ impl EthernetPortGroup {
                 placed(
                     &self.dns.state,
                     self.dns
-                        .view(config, clock, place, input)
+                        .view(config, clock, place, input, &self.state)
                         .map(EthernetPortMessage::Dns),
                 )
             });
@@ -235,7 +235,7 @@ impl EthernetPortGroup {
             clock,
             DrawPlacement::MenuRow(layout),
             |_| true,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -245,17 +245,30 @@ impl EthernetPortGroup {
         let row = self.state.headline_row(row, &headline_name);
         let input = self.row_input();
         match row {
-            name if *name == self.link.name() => Some(self.link.hover_card(config, clock, input)),
+            name if *name == self.link.name() => {
+                Some(self.link.hover_card(config, clock, input, &self.state))
+            }
             name if *name == self.connection.name() => {
-                Some(self.connection.hover_card(config, clock, input))
+                Some(
+                    self.connection
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.ipv4_address.name() => {
-                Some(self.ipv4_address.hover_card(config, clock, input))
+                Some(
+                    self.ipv4_address
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
             name if *name == self.ipv6_address.name() => {
-                Some(self.ipv6_address.hover_card(config, clock, input))
+                Some(
+                    self.ipv6_address
+                        .hover_card(config, clock, input, &self.state),
+                )
             }
-            name if *name == self.dns.name() => Some(self.dns.hover_card(config, clock, input)),
+            name if *name == self.dns.name() => {
+                Some(self.dns.hover_card(config, clock, input, &self.state))
+            }
             _ => None,
         }
     }
@@ -268,19 +281,24 @@ impl EthernetPortGroup {
     ) -> NodeAction<EthernetPortMessage> {
         NodeAction::Batch(vec![
             self.link
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(EthernetPortMessage::Link),
             self.connection
-                .update(PortConnectionMessage::State(message.clone()), config, clock)
+                .update(
+                    PortConnectionMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(EthernetPortMessage::Connection),
             self.ipv4_address
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(EthernetPortMessage::Ipv4Address),
             self.ipv6_address
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(EthernetPortMessage::Ipv6Address),
             self.dns
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(EthernetPortMessage::Dns),
         ])
     }
@@ -297,6 +315,7 @@ impl EthernetPortGroup {
 impl PanelNode for EthernetPortGroup {
     type Message = EthernetPortMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -304,6 +323,7 @@ impl PanelNode for EthernetPortGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, EthernetPortMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, EthernetPortMessage> {
             IconGlyph::from(Phosphor::ShareNetwork(Weight::Regular))
@@ -336,7 +356,7 @@ impl PanelNode for EthernetPortGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |state| state.effective_pin() == PinState::Pinned,
+                        |state| state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -357,6 +377,7 @@ impl PanelNode for EthernetPortGroup {
         message: EthernetPortMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<EthernetPortMessage> {
         match message {
             EthernetPortMessage::Details(delivery) => {
@@ -369,23 +390,23 @@ impl PanelNode for EthernetPortGroup {
             }
             EthernetPortMessage::Link(message) => self
                 .link
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(EthernetPortMessage::Link),
             EthernetPortMessage::Connection(message) => self
                 .connection
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(EthernetPortMessage::Connection),
             EthernetPortMessage::Ipv4Address(message) => self
                 .ipv4_address
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(EthernetPortMessage::Ipv4Address),
             EthernetPortMessage::Ipv6Address(message) => self
                 .ipv6_address
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(EthernetPortMessage::Ipv6Address),
             EthernetPortMessage::Dns(message) => self
                 .dns
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(EthernetPortMessage::Dns),
             EthernetPortMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -402,19 +423,25 @@ impl PanelNode for EthernetPortGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<EthernetPortMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<EthernetPortMessage> {
         let card_open = [
-            self.link.state.liveness(),
-            self.connection.state.liveness(),
-            self.ipv4_address.state.liveness(),
-            self.ipv6_address.state.liveness(),
-            self.dns.state.liveness(),
+            self.link.state.liveness(&self.state),
+            self.connection.state.liveness(&self.state),
+            self.ipv4_address.state.liveness(&self.state),
+            self.ipv6_address.state.liveness(&self.state),
+            self.dns.state.liveness(&self.state),
         ]
         .contains(&Liveness::Open);
         if card_open {

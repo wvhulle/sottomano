@@ -27,8 +27,8 @@ use crate::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-            PanelNode,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            PanelItem, PanelNode,
         },
     },
     top_start_zone::network_menu::interface_address_sections::signal_level,
@@ -142,6 +142,7 @@ impl AdapterSignal {
 impl PanelNode for AdapterSignal {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent WifiAdapterReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -149,18 +150,19 @@ impl PanelNode for AdapterSignal {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| Self::icon_view(config, from_parent))
                     .value(Self::value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(config, from_parent))
                 .value(Self::value_view(config, from_parent))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
         }
     }
@@ -170,8 +172,9 @@ impl PanelNode for AdapterSignal {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -185,6 +188,7 @@ impl CardedNode for AdapterSignal {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {

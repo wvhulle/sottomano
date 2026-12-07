@@ -45,6 +45,7 @@ pub struct BottomEndFromParent<'parent> {
 impl PanelNode for BottomEndZone {
     type Message = BottomEndMessage;
     type FromParent<'parent> = BottomEndFromParent<'parent>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -52,6 +53,7 @@ impl PanelNode for BottomEndZone {
         clock: Clock,
         _placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BottomEndMessage> {
         let handles = from_parent.handles;
         handles.strip(
@@ -63,7 +65,7 @@ impl PanelNode for BottomEndZone {
                     MenuHandleBadge::Unbadged,
                     BottomEndMessage::Handle,
                     self.virtualization
-                        .view(config, clock, DrawPlacement::PanelItem, ())
+                        .view(config, clock, DrawPlacement::PanelItem, (), ())
                         .map(BottomEndMessage::Virtualization),
                 ),
                 handles.menu_pill(
@@ -72,7 +74,7 @@ impl PanelNode for BottomEndZone {
                     MenuHandleBadge::Unbadged,
                     BottomEndMessage::Handle,
                     self.services
-                        .view(config, clock, DrawPlacement::PanelItem, ())
+                        .view(config, clock, DrawPlacement::PanelItem, (), ())
                         .map(BottomEndMessage::Services),
                 ),
                 handles.menu_pill(
@@ -89,6 +91,7 @@ impl PanelNode for BottomEndZone {
                                 icon_catalog: handles.assets.icon_catalog,
                                 window_placement: from_parent.window_placement,
                             },
+                            (),
                         )
                         .map(BottomEndMessage::Session),
                 ),
@@ -101,19 +104,20 @@ impl PanelNode for BottomEndZone {
         message: BottomEndMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BottomEndMessage> {
         match message {
             BottomEndMessage::Virtualization(message) => self
                 .virtualization
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(BottomEndMessage::Virtualization),
             BottomEndMessage::Services(message) => self
                 .services
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(BottomEndMessage::Services),
             BottomEndMessage::Session(message) => self
                 .session
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(BottomEndMessage::Session),
             BottomEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             BottomEndMessage::Shared(shared) => NodeAction::Batch(vec![
@@ -122,28 +126,43 @@ impl PanelNode for BottomEndZone {
                         VirtualizationMenuMessage::Shared(shared.clone()),
                         config,
                         clock,
+                        (),
                     )
                     .map(BottomEndMessage::Virtualization),
                 self.services
-                    .update(ServicesMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        ServicesMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(BottomEndMessage::Services),
                 self.session
-                    .update(SessionMenuMessage::Shared(shared.clone()), config, clock)
+                    .update(
+                        SessionMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(BottomEndMessage::Session),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<BottomEndMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<BottomEndMessage> {
         Subscription::batch([
             self.virtualization
-                .subscription(config)
+                .subscription(config, ())
                 .map(BottomEndMessage::Virtualization),
             self.services
-                .subscription(config)
+                .subscription(config, ())
                 .map(BottomEndMessage::Services),
             self.session
-                .subscription(config)
+                .subscription(config, ())
                 .map(BottomEndMessage::Session),
         ])
     }

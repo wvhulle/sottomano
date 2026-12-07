@@ -43,6 +43,7 @@ pub enum VirtualizationMenuMessage {
 impl PanelNode for VirtualizationMenu {
     type Message = VirtualizationMenuMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -50,6 +51,7 @@ impl PanelNode for VirtualizationMenu {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, VirtualizationMenuMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
@@ -72,59 +74,60 @@ impl PanelNode for VirtualizationMenu {
         message: VirtualizationMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<VirtualizationMenuMessage> {
         match message {
             VirtualizationMenuMessage::VirtualMachines(message) => self
                 .virtual_machines_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::VirtualMachines),
             VirtualizationMenuMessage::VirtualBoxMachines(message) => self
                 .virtualbox_machines_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::VirtualBoxMachines),
             VirtualizationMenuMessage::VmwareMachines(message) => self
                 .vmware_machines_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::VmwareMachines),
             VirtualizationMenuMessage::MicrovmGuests(message) => self
                 .microvm_guests_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::MicrovmGuests),
             VirtualizationMenuMessage::IncusInstances(message) => self
                 .incus_instances_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::IncusInstances),
             VirtualizationMenuMessage::NspawnContainers(message) => self
                 .nspawn_containers_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::NspawnContainers),
             VirtualizationMenuMessage::LxcContainers(message) => self
                 .lxc_containers_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::LxcContainers),
             VirtualizationMenuMessage::PodmanEngines(message) => self
                 .podman_engines_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::PodmanEngines),
             VirtualizationMenuMessage::DockerEngines(message) => self
                 .docker_engines_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::DockerEngines),
             VirtualizationMenuMessage::ApptainerContainers(message) => self
                 .apptainer_containers_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::ApptainerContainers),
             VirtualizationMenuMessage::WaydroidContainer(message) => self
                 .waydroid_container_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::WaydroidContainer),
             VirtualizationMenuMessage::FlatpakSandboxes(message) => self
                 .flatpak_sandboxes_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::FlatpakSandboxes),
             VirtualizationMenuMessage::CgroupMemoryLimits(message) => self
                 .cgroup_memory_limits_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(VirtualizationMenuMessage::CgroupMemoryLimits),
             VirtualizationMenuMessage::Shared(shared) => NodeAction::Batch(
                 [
@@ -169,52 +172,56 @@ impl PanelNode for VirtualizationMenu {
                     ),
                 ]
                 .into_iter()
-                .map(|restore| self.update(restore, config, clock))
+                .map(|restore| self.update(restore, config, clock, ()))
                 .collect(),
             ),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<VirtualizationMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<VirtualizationMenuMessage> {
         Subscription::batch([
             self.virtual_machines_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::VirtualMachines),
             self.virtualbox_machines_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::VirtualBoxMachines),
             self.vmware_machines_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::VmwareMachines),
             self.microvm_guests_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::MicrovmGuests),
             self.incus_instances_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::IncusInstances),
             self.nspawn_containers_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::NspawnContainers),
             self.lxc_containers_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::LxcContainers),
             self.podman_engines_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::PodmanEngines),
             self.docker_engines_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::DockerEngines),
             self.apptainer_containers_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::ApptainerContainers),
             self.waydroid_container_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::WaydroidContainer),
             self.flatpak_sandboxes_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::FlatpakSandboxes),
             self.cgroup_memory_limits_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(VirtualizationMenuMessage::CgroupMemoryLimits),
         ])
     }
@@ -235,6 +242,7 @@ impl VirtualizationMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.virtual_machines_group.rows_view(config, clock, layout),
             }
@@ -247,6 +255,7 @@ impl VirtualizationMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self
@@ -263,6 +272,7 @@ impl VirtualizationMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.vmware_machines_group.rows_view(config, clock, layout),
             }
@@ -275,6 +285,7 @@ impl VirtualizationMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.microvm_guests_group.rows_view(config, clock, layout),
@@ -289,6 +300,7 @@ impl VirtualizationMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.incus_instances_group.rows_view(config, clock, layout),
             }
@@ -301,6 +313,7 @@ impl VirtualizationMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self
@@ -317,6 +330,7 @@ impl VirtualizationMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.lxc_containers_group.rows_view(config, clock, layout),
             }
@@ -329,6 +343,7 @@ impl VirtualizationMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self.podman_engines_group.rows_view(config, clock, layout),
@@ -343,6 +358,7 @@ impl VirtualizationMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self.docker_engines_group.rows_view(config, clock, layout),
             }
@@ -355,6 +371,7 @@ impl VirtualizationMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self
@@ -371,6 +388,7 @@ impl VirtualizationMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self
                     .waydroid_container_group
@@ -386,6 +404,7 @@ impl VirtualizationMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
+                    (),
                 ),
                 rows: self
                     .flatpak_sandboxes_group
@@ -400,6 +419,7 @@ impl VirtualizationMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
+                    (),
                     (),
                 ),
                 rows: self

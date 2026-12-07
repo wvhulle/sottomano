@@ -110,7 +110,7 @@ impl SteamTools {
             library_usage,
             DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
-            IndicatorState::menu_item,
+            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
 
@@ -129,7 +129,7 @@ impl SteamTools {
                 let app_name = entry.installed_app.name.clone();
                 let tool_row = self.tool_rows.iter().find(|tool_row| {
                     tool_row.app_name == app_name
-                        && selection.admits(tool_row.state.effective_pin())
+                        && selection.admits(tool_row.state.effective_pin(&self.state))
                 })?;
                 Some(placed(
                     &tool_row.state,
@@ -142,6 +142,7 @@ impl SteamTools {
                                 installed_app: entry.installed_app,
                                 folder_usage: entry.folder_usage,
                             },
+                            &self.state,
                         )
                         .map(move |message| SteamToolsMessage::Tool(app_name.clone(), message)),
                 ))
@@ -175,6 +176,7 @@ impl SteamTools {
                 installed_app: entry.installed_app,
                 folder_usage: entry.folder_usage,
             },
+            &self.state,
         ))
     }
 
@@ -195,7 +197,7 @@ impl SteamTools {
             }
             let mut state =
                 IndicatorState::from(self.state.row_key(NodeName::Named(app_name.clone().into())));
-            self.stored.prepare(&mut state, &self.state.setting());
+            self.stored.prepare(&mut state);
             self.tool_rows.push(SteamToolRow { app_name, state });
         });
     }
@@ -212,7 +214,7 @@ impl SteamTools {
                 .map(|tool_row| {
                     let app_name = tool_row.app_name.clone();
                     tool_row
-                        .update(message.clone(), config, clock)
+                        .update(message.clone(), config, clock, &self.state)
                         .map(move |message| SteamToolsMessage::Tool(app_name.clone(), message))
                 })
                 .collect(),
@@ -223,6 +225,7 @@ impl SteamTools {
 impl PanelNode for SteamTools {
     type Message = SteamToolsMessage;
     type FromParent<'parent> = &'parent SteamLibraryUsage;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -230,6 +233,7 @@ impl PanelNode for SteamTools {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamToolsMessage> {
         let summary = panel_text(&config.theme.font, Self::summary_text(config, from_parent));
         match placement {
@@ -269,6 +273,7 @@ impl PanelNode for SteamTools {
         message: SteamToolsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SteamToolsMessage> {
         match message {
             SteamToolsMessage::Tool(app_name, message) => {
@@ -280,7 +285,7 @@ impl PanelNode for SteamTools {
                     return NodeAction::None;
                 };
                 tool_row
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| SteamToolsMessage::Tool(app_name.clone(), message))
             }
             SteamToolsMessage::State(
@@ -295,8 +300,10 @@ impl PanelNode for SteamTools {
             }
             SteamToolsMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

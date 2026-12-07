@@ -23,8 +23,8 @@ use sottomano_toml_config::Config;
 use super::wifi_adapter::WifiAdapterReadings;
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::link_stats_sections,
 };
@@ -72,6 +72,7 @@ impl AdapterConnection {
 impl PanelNode for AdapterConnection {
     type Message = AdapterConnectionMessage;
     type FromParent<'parent> = &'parent WifiAdapterReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
         &'node self,
@@ -102,6 +103,7 @@ impl PanelNode for AdapterConnection {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AdapterConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -136,7 +138,7 @@ impl PanelNode for AdapterConnection {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent))
                         .value(value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -149,7 +151,7 @@ impl PanelNode for AdapterConnection {
                 .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
         }
     }
@@ -159,6 +161,7 @@ impl PanelNode for AdapterConnection {
         message: AdapterConnectionMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AdapterConnectionMessage> {
         match message {
             AdapterConnectionMessage::Toggle(adapter_device) => logged_failure_task(
@@ -166,7 +169,7 @@ impl PanelNode for AdapterConnection {
                 async move { toggle_wifi_adapter(&adapter_device).await },
             )
             .into(),
-            AdapterConnectionMessage::State(message) => self.state.update(message),
+            AdapterConnectionMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -181,6 +184,7 @@ impl CardedNode for AdapterConnection {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {

@@ -22,8 +22,8 @@ use super::NotificationFromParent;
 use crate::{
     group_indicators::{
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
         toggle_control::SwitchPosition,
     },
@@ -62,6 +62,7 @@ impl AlertSoundSwitch {}
 impl PanelNode for AlertSoundSwitch {
     type Message = AlertSoundMessage;
     type FromParent<'parent> = NotificationFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -69,6 +70,7 @@ impl PanelNode for AlertSoundSwitch {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AlertSoundMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -93,7 +95,7 @@ impl PanelNode for AlertSoundSwitch {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent.alert_sound))
                         .value(value)
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -103,7 +105,7 @@ impl PanelNode for AlertSoundSwitch {
                     .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value,
         }
     }
@@ -133,12 +135,13 @@ impl PanelNode for AlertSoundSwitch {
         message: AlertSoundMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AlertSoundMessage> {
         match message {
             AlertSoundMessage::Pressed => NodeAction::Shell(ShellRequest::Notification(
                 NotificationMessage::Preference(ToastPreferenceMessage::ToggleAlertSound),
             )),
-            AlertSoundMessage::State(message) => self.state.update(message),
+            AlertSoundMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -153,6 +156,7 @@ impl CardedNode for AlertSoundSwitch {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(Vec::new())
     }

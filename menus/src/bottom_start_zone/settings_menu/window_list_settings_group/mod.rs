@@ -109,8 +109,10 @@ impl WindowListSettingsGroup {
                         SwitchRowFromParent {
                             setting: window_list.row_layout,
                         },
+                        &self.state,
                     )
                     .map(WindowListSettingsMessage::RowLayout),
+                &self.state,
             ),
             self.window_title_length.state.menu_item(
                 self.window_title_length
@@ -121,8 +123,10 @@ impl WindowListSettingsGroup {
                         SwitchRowFromParent {
                             setting: window_list.title_length,
                         },
+                        &self.state,
                     )
                     .map(WindowListSettingsMessage::TitleLength),
+                &self.state,
             ),
         ]
     }
@@ -143,6 +147,7 @@ impl WindowListSettingsGroup {
                     SwitchRowFromParent {
                         setting: window_list.row_layout,
                     },
+                    &self.state,
                 ))
             }
             name if *name == self.window_title_length.name() => {
@@ -152,6 +157,7 @@ impl WindowListSettingsGroup {
                     SwitchRowFromParent {
                         setting: window_list.title_length,
                     },
+                    &self.state,
                 ))
             }
             _ => None,
@@ -166,10 +172,20 @@ impl WindowListSettingsGroup {
     ) -> NodeAction<WindowListSettingsMessage> {
         NodeAction::Batch(vec![
             self.window_row_layout
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(WindowListSettingsMessage::RowLayout),
             self.window_title_length
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .update(
+                    SwitchRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(WindowListSettingsMessage::TitleLength),
         ])
     }
@@ -181,21 +197,25 @@ impl WindowListSettingsGroup {
         window_list: &'node WindowList,
     ) -> Vec<Element<'node, WindowListSettingsMessage>> {
         let place = DrawPlacement::PanelItem;
-        pinned_view(self.window_row_layout.state.effective_pin(), || {
-            self.window_row_layout
-                .view(
-                    config,
-                    clock,
-                    place,
-                    SwitchRowFromParent {
-                        setting: window_list.row_layout,
-                    },
-                )
-                .map(WindowListSettingsMessage::RowLayout)
-        })
+        pinned_view(
+            self.window_row_layout.state.effective_pin(&self.state),
+            || {
+                self.window_row_layout
+                    .view(
+                        config,
+                        clock,
+                        place,
+                        SwitchRowFromParent {
+                            setting: window_list.row_layout,
+                        },
+                        &self.state,
+                    )
+                    .map(WindowListSettingsMessage::RowLayout)
+            },
+        )
         .into_iter()
         .chain(pinned_view(
-            self.window_title_length.state.effective_pin(),
+            self.window_title_length.state.effective_pin(&self.state),
             || {
                 self.window_title_length
                     .view(
@@ -205,6 +225,7 @@ impl WindowListSettingsGroup {
                         SwitchRowFromParent {
                             setting: window_list.title_length,
                         },
+                        &self.state,
                     )
                     .map(WindowListSettingsMessage::TitleLength)
             },
@@ -216,6 +237,7 @@ impl WindowListSettingsGroup {
 impl PanelNode for WindowListSettingsGroup {
     type Message = WindowListSettingsMessage;
     type FromParent<'parent> = &'parent WindowList;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -223,6 +245,7 @@ impl PanelNode for WindowListSettingsGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WindowListSettingsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
@@ -250,6 +273,7 @@ impl PanelNode for WindowListSettingsGroup {
         message: WindowListSettingsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WindowListSettingsMessage> {
         match message {
             WindowListSettingsMessage::RowLayout(SwitchRowMessage::Pressed) => NodeAction::Shell(
@@ -260,11 +284,11 @@ impl PanelNode for WindowListSettingsGroup {
             ),
             WindowListSettingsMessage::RowLayout(message) => self
                 .window_row_layout
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WindowListSettingsMessage::RowLayout),
             WindowListSettingsMessage::TitleLength(message) => self
                 .window_title_length
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(WindowListSettingsMessage::TitleLength),
             WindowListSettingsMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -277,8 +301,10 @@ impl PanelNode for WindowListSettingsGroup {
             }
             WindowListSettingsMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }

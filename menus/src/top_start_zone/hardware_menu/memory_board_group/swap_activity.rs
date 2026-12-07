@@ -41,8 +41,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -189,6 +189,7 @@ impl SwapPaging {
 impl PanelNode for SwapPaging {
     type Message = SwapPagingMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -196,18 +197,19 @@ impl PanelNode for SwapPaging {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SwapPagingMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
@@ -217,6 +219,7 @@ impl PanelNode for SwapPaging {
         message: SwapPagingMessage,
         config: &Config,
         clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SwapPagingMessage> {
         match message {
             SwapPagingMessage::Activity(delivery) => {
@@ -234,20 +237,25 @@ impl PanelNode for SwapPaging {
                     &self.name(),
                     config,
                     clock,
+                    parent_state,
                 )
             }
             SwapPagingMessage::SwappedProcesses(delivery) => {
                 self.swapped_processes.receive(delivery, clock);
                 NodeAction::None
             }
-            SwapPagingMessage::State(message) => self.state.update(message),
+            SwapPagingMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 
-    fn subscription(&self, _config: &Config) -> Subscription<SwapPagingMessage> {
+    fn subscription(
+        &self,
+        _config: &Config,
+        parent_state: Self::ParentState<'_>,
+    ) -> Subscription<SwapPagingMessage> {
         let activity =
             || snapshot_subscription::<SwapActivity>(()).map(SwapPagingMessage::Activity);
-        match self.state.liveness() {
+        match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => activity(),
             Liveness::Open => Subscription::batch([
@@ -269,6 +277,7 @@ impl CardedNode for SwapPaging {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
             self.activity

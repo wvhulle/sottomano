@@ -166,25 +166,46 @@ impl TailnetGroup {
     ) -> NodeAction<TailnetMessage> {
         NodeAction::Batch(vec![
             self.membership
-                .update(TailnetRowMessage::State(message.clone()), config, clock)
+                .update(
+                    TailnetRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(TailnetMessage::Membership),
             self.own_node
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(TailnetMessage::OwnNode),
             self.inbound_access
-                .update(InboundAccessMessage::State(message.clone()), config, clock)
+                .update(
+                    InboundAccessMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(TailnetMessage::InboundAccess),
             self.policy_file
-                .update(PolicyFileMessage::State(message.clone()), config, clock)
+                .update(
+                    PolicyFileMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(TailnetMessage::PolicyFile),
             self.exit_offer
-                .update(TailnetRowMessage::State(message.clone()), config, clock)
+                .update(
+                    TailnetRowMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(TailnetMessage::ExitOffer),
             self.exit_node_rows
                 .update(
                     ExitNodeRowsMessage::EveryRow(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(TailnetMessage::ExitNodeRows),
         ])
@@ -194,6 +215,7 @@ impl TailnetGroup {
 impl PanelNode for TailnetGroup {
     type Message = TailnetMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -201,6 +223,7 @@ impl PanelNode for TailnetGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TailnetMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, TailnetMessage> {
             IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color)
@@ -222,7 +245,7 @@ impl PanelNode for TailnetGroup {
                         config,
                         clock,
                         DrawPlacement::PanelItem,
-                        |state| state.effective_pin() == PinState::Pinned,
+                        |state| state.effective_pin(&self.state) == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
@@ -237,6 +260,7 @@ impl PanelNode for TailnetGroup {
         message: TailnetMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TailnetMessage> {
         match message {
             TailnetMessage::Tailscale(delivery) => {
@@ -256,27 +280,27 @@ impl PanelNode for TailnetGroup {
             ) => pressed_then_refreshed(press, refreshed_feeds).into(),
             TailnetMessage::Membership(message) => self
                 .membership
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(TailnetMessage::Membership),
             TailnetMessage::OwnNode(message) => self
                 .own_node
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(TailnetMessage::OwnNode),
             TailnetMessage::InboundAccess(message) => self
                 .inbound_access
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(TailnetMessage::InboundAccess),
             TailnetMessage::PolicyFile(message) => self
                 .policy_file
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(TailnetMessage::PolicyFile),
             TailnetMessage::ExitOffer(message) => self
                 .exit_offer
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(TailnetMessage::ExitOffer),
             TailnetMessage::ExitNodeRows(message) => self
                 .exit_node_rows
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(TailnetMessage::ExitNodeRows),
             TailnetMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -289,22 +313,28 @@ impl PanelNode for TailnetGroup {
             }
             TailnetMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<TailnetMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<TailnetMessage> {
         let readers_live = [
-            self.membership.state.liveness(),
-            self.own_node.state.liveness(),
-            self.inbound_access.state.liveness(),
-            self.policy_file.state.liveness(),
-            self.exit_offer.state.liveness(),
+            self.membership.state.liveness(&self.state),
+            self.own_node.state.liveness(&self.state),
+            self.inbound_access.state.liveness(&self.state),
+            self.policy_file.state.liveness(&self.state),
+            self.exit_offer.state.liveness(&self.state),
         ]
         .into_iter()
-        .chain(self.exit_node_rows.liveness())
+        .chain(self.exit_node_rows.liveness(&self.state))
         .any(|liveness| liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
@@ -317,10 +347,10 @@ impl PanelNode for TailnetGroup {
         Subscription::batch([
             shared_readings,
             self.inbound_access
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(TailnetMessage::InboundAccess),
             self.policy_file
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(TailnetMessage::PolicyFile),
         ])
     }

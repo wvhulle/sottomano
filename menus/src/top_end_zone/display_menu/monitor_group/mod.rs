@@ -123,13 +123,26 @@ impl MonitorGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, MonitorMessage>> {
         self.backlight_sliders
-            .rows_view(config, clock, self.backlight_input(outputs), layout)
+            .rows_view(
+                config,
+                clock,
+                self.backlight_input(outputs),
+                layout,
+                &self.state,
+            )
             .into_iter()
             .map(|row| row.map(MonitorMessage::BacklightSliders))
             .chain([self.auto_brightness.state.menu_item(
                 self.auto_brightness
-                    .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                    .view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuRow(layout),
+                        (),
+                        &self.state,
+                    )
                     .map(MonitorMessage::AutoBrightness),
+                &self.state,
             )])
             .collect()
     }
@@ -148,11 +161,17 @@ impl MonitorGroup {
             .values()
             .find(|backlight| backlight.name() == *row)
         {
-            Some(backlight) => {
-                Some(backlight.hover_card(config, clock, self.backlight_input(outputs)))
-            }
+            Some(backlight) => Some(backlight.hover_card(
+                config,
+                clock,
+                self.backlight_input(outputs),
+                &self.state,
+            )),
             None if *row == self.auto_brightness.name() => {
-                Some(self.auto_brightness.hover_card(config, clock, ()))
+                Some(
+                    self.auto_brightness
+                        .hover_card(config, clock, (), &self.state),
+                )
             }
             None => Some(
                 self.gestures(config, outputs).hover_card(
@@ -178,6 +197,7 @@ impl MonitorGroup {
                 BacklightSlidersMessage::Synced(known_backlights),
                 config,
                 clock,
+                &self.state,
             )
             .map(MonitorMessage::BacklightSliders)
     }
@@ -194,10 +214,16 @@ impl MonitorGroup {
                     BacklightSlidersMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(MonitorMessage::BacklightSliders),
             self.auto_brightness
-                .update(AutoBrightnessMessage::State(message.clone()), config, clock)
+                .update(
+                    AutoBrightnessMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(MonitorMessage::AutoBrightness),
         ])
     }
@@ -206,6 +232,7 @@ impl MonitorGroup {
 impl PanelNode for MonitorGroup {
     type Message = MonitorMessage;
     type FromParent<'parent> = &'parent HashMap<String, OutputInfo>;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -213,6 +240,7 @@ impl PanelNode for MonitorGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MonitorMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, MonitorMessage> {
             IconGlyph::from(Phosphor::Lightbulb(Weight::Regular))
@@ -260,16 +288,16 @@ impl PanelNode for MonitorGroup {
                                     clock,
                                     DrawPlacement::PanelItem,
                                     self.backlight_input(from_parent),
+                                    &self.state,
                                 )
                                 .map(MonitorMessage::BacklightSliders),
                         ),
-                        (self.auto_brightness.state.effective_pin() == PinState::Pinned).then(
-                            || {
+                        (self.auto_brightness.state.effective_pin(&self.state) == PinState::Pinned)
+                            .then(|| {
                                 self.auto_brightness
-                                    .view(config, clock, DrawPlacement::PanelItem, ())
+                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(MonitorMessage::AutoBrightness)
-                            },
-                        ),
+                            }),
                     ]
                     .into_iter()
                     .flatten(),
@@ -304,6 +332,7 @@ impl PanelNode for MonitorGroup {
         message: MonitorMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MonitorMessage> {
         match message {
             MonitorMessage::Backlights(delivery) => {
@@ -320,11 +349,11 @@ impl PanelNode for MonitorGroup {
             }
             MonitorMessage::BacklightSliders(message) => self
                 .backlight_sliders
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MonitorMessage::BacklightSliders),
             MonitorMessage::AutoBrightness(message) => self
                 .auto_brightness
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(MonitorMessage::AutoBrightness),
             MonitorMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -350,22 +379,28 @@ impl PanelNode for MonitorGroup {
                         .values_mut()
                         .for_each(|backlight| backlight.slider.close());
                 }
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<MonitorMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<MonitorMessage> {
         Subscription::batch([
             self.system_bus
                 .snapshot_subscription::<Vec<Backlight>>(|bus| bus)
                 .map(MonitorMessage::Backlights),
             self.backlight_sliders
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(MonitorMessage::BacklightSliders),
             self.auto_brightness
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(MonitorMessage::AutoBrightness),
         ])
     }

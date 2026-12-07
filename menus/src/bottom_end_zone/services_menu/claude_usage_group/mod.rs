@@ -142,7 +142,7 @@ impl ClaudeUsageGroup {
         place: DrawPlacement,
     ) -> Element<'node, ClaudeUsageMessage> {
         self.usage_windows
-            .view(config, clock, place, ())
+            .view(config, clock, place, (), &self.state)
             .map(ClaudeUsageMessage::UsageWindows)
     }
 
@@ -154,26 +154,42 @@ impl ClaudeUsageGroup {
     ) -> NodeAction<ClaudeUsageMessage> {
         NodeAction::Batch(vec![
             self.usage_windows
-                .update(UsageWindowsMessage::State(message.clone()), config, clock)
+                .update(
+                    UsageWindowsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ClaudeUsageMessage::UsageWindows),
             self.enterprise_spend
                 .update(
                     EnterpriseSpendMessage::State(message.clone()),
                     config,
                     clock,
+                    &self.state,
                 )
                 .map(ClaudeUsageMessage::EnterpriseSpend),
             self.ccusage_periods
-                .update(CcusagePeriodsMessage::State(message.clone()), config, clock)
+                .update(
+                    CcusagePeriodsMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ClaudeUsageMessage::CcusagePeriods),
             self.ccusage_block
-                .update(CcusageBlockMessage::State(message.clone()), config, clock)
+                .update(
+                    CcusageBlockMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
                 .map(ClaudeUsageMessage::CcusageBlock),
             self.most_used_model
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ClaudeUsageMessage::MostUsedModel),
             self.most_used_spend
-                .update(message.clone(), config, clock)
+                .update(message.clone(), config, clock, &self.state)
                 .map(ClaudeUsageMessage::MostUsedSpend),
         ])
     }
@@ -182,6 +198,7 @@ impl ClaudeUsageGroup {
 impl PanelNode for ClaudeUsageGroup {
     type Message = ClaudeUsageMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -189,6 +206,7 @@ impl PanelNode for ClaudeUsageGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ClaudeUsageMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ClaudeUsageMessage> {
             IconGlyph::from(SimpleIcon::Claude).view(config.theme.font.icon_size_px, text_color)
@@ -213,6 +231,7 @@ impl PanelNode for ClaudeUsageGroup {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
+                            (),
                             (),
                         ))
                         .group_view(&self.state, config)
@@ -242,6 +261,7 @@ impl PanelNode for ClaudeUsageGroup {
         message: ClaudeUsageMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ClaudeUsageMessage> {
         match message {
             ClaudeUsageMessage::Models(delivery) => {
@@ -250,27 +270,27 @@ impl PanelNode for ClaudeUsageGroup {
             }
             ClaudeUsageMessage::UsageWindows(message) => self
                 .usage_windows
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClaudeUsageMessage::UsageWindows),
             ClaudeUsageMessage::EnterpriseSpend(message) => self
                 .enterprise_spend
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClaudeUsageMessage::EnterpriseSpend),
             ClaudeUsageMessage::CcusagePeriods(message) => self
                 .ccusage_periods
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClaudeUsageMessage::CcusagePeriods),
             ClaudeUsageMessage::CcusageBlock(message) => self
                 .ccusage_block
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClaudeUsageMessage::CcusageBlock),
             ClaudeUsageMessage::MostUsedModel(message) => self
                 .most_used_model
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClaudeUsageMessage::MostUsedModel),
             ClaudeUsageMessage::MostUsedSpend(message) => self
                 .most_used_spend
-                .update(message, config, clock)
+                .update(message, config, clock, &self.state)
                 .map(ClaudeUsageMessage::MostUsedSpend),
             ClaudeUsageMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
@@ -283,16 +303,22 @@ impl PanelNode for ClaudeUsageGroup {
             }
             ClaudeUsageMessage::State(message) => {
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
+                ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<ClaudeUsageMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<ClaudeUsageMessage> {
         let readers_live = [
-            self.most_used_model.state.liveness(),
-            self.most_used_spend.state.liveness(),
+            self.most_used_model.state.liveness(&self.state),
+            self.most_used_spend.state.liveness(&self.state),
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
@@ -305,16 +331,16 @@ impl PanelNode for ClaudeUsageGroup {
         Subscription::batch([
             shared_readings,
             self.usage_windows
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ClaudeUsageMessage::UsageWindows),
             self.enterprise_spend
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ClaudeUsageMessage::EnterpriseSpend),
             self.ccusage_periods
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ClaudeUsageMessage::CcusagePeriods),
             self.ccusage_block
-                .subscription(config)
+                .subscription(config, &self.state)
                 .map(ClaudeUsageMessage::CcusageBlock),
         ])
     }

@@ -26,8 +26,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
 };
 
@@ -121,6 +121,7 @@ impl BatteryCharge {
 impl PanelNode for BatteryCharge {
     type Message = NodeStateMessage;
     type FromParent<'parent> = PowerRowFromParent<'parent>;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -128,19 +129,20 @@ impl PanelNode for BatteryCharge {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| Self::icon_view(config, from_parent.readings))
                     .value(Self::value_view(config, from_parent.readings))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
                 PanelItem::new(Self::icon_view(config, from_parent.readings))
                     .value(Self::value_view(config, from_parent.readings))
-                    .view(&self.state, config)
+                    .view(&self.state, parent_state, config)
             }
             DrawPlacement::Handle(_) => Self::value_view(config, from_parent.readings),
         }
@@ -151,8 +153,9 @@ impl PanelNode for BatteryCharge {
         message: NodeStateMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message)
+        self.state.update(message, parent_state)
     }
 }
 
@@ -166,6 +169,7 @@ impl CardedNode for BatteryCharge {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent.readings;
         let sections: Vec<Section> = {

@@ -199,8 +199,15 @@ impl MicrovmGuestsGroup {
             .map(|(name, guest)| {
                 guest.state.menu_item(
                     guest
-                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuRow(layout),
+                            (),
+                            &self.state,
+                        )
                         .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message)),
+                    &self.state,
                 )
             })
             .collect()
@@ -218,7 +225,12 @@ impl MicrovmGuestsGroup {
                 .map(|(name, guest)| {
                     let name = name.clone();
                     guest
-                        .update(MicrovmGuestMessage::State(message.clone()), config, clock)
+                        .update(
+                            MicrovmGuestMessage::State(message.clone()),
+                            config,
+                            clock,
+                            &self.state,
+                        )
                         .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message))
                 })
                 .collect(),
@@ -229,6 +241,7 @@ impl MicrovmGuestsGroup {
 impl PanelNode for MicrovmGuestsGroup {
     type Message = MicrovmGuestsMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -236,6 +249,7 @@ impl PanelNode for MicrovmGuestsGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MicrovmGuestsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
@@ -266,13 +280,14 @@ impl PanelNode for MicrovmGuestsGroup {
                     pinned_group.into_iter().chain(
                         self.guests
                             .iter()
-                            .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
+                            .filter(|(_name, row)| {
+                                row.state.effective_pin(&self.state) == PinState::Pinned
+                            })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
-                                    move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .map(move |message| {
                                         MicrovmGuestsMessage::Guest(name.clone(), message)
-                                    },
-                                )
+                                    })
                             }),
                     ),
                 )
@@ -291,6 +306,7 @@ impl PanelNode for MicrovmGuestsGroup {
         message: MicrovmGuestsMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MicrovmGuestsMessage> {
         match message {
             MicrovmGuestsMessage::Probe(delivery) => {
@@ -314,7 +330,7 @@ impl PanelNode for MicrovmGuestsGroup {
                     return NodeAction::None;
                 };
                 guest
-                    .update(message, config, clock)
+                    .update(message, config, clock, &self.state)
                     .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message))
             }
             MicrovmGuestsMessage::State(
@@ -333,17 +349,24 @@ impl PanelNode for MicrovmGuestsGroup {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
-                let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![
                     changed,
-                    self.forward_to_guests(&inherit, config, clock),
+                    self.forward_to_guests(&NodeStateMessage::GroupChanged, config, clock),
                 ])
             }
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<MicrovmGuestsMessage> {
-        let rows_liveness = || self.guests.values().map(|guest| guest.state.liveness());
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<MicrovmGuestsMessage> {
+        let rows_liveness = || {
+            self.guests
+                .values()
+                .map(|guest| guest.state.liveness(&self.state))
+        };
         let listed = self.state.liveness() != Liveness::Closed
             || rows_liveness().any(|liveness| liveness != Liveness::Closed);
         let detailed = self.state.liveness() == Liveness::Open
@@ -374,7 +397,7 @@ impl PanelNode for MicrovmGuestsGroup {
             .into_iter()
             .chain(self.guests.iter().map(|(name, guest)| {
                 guest
-                    .subscription(config)
+                    .subscription(config, &self.state)
                     .with(name.clone())
                     .map(|(name, message)| MicrovmGuestsMessage::Guest(name, message))
             })),
@@ -391,7 +414,7 @@ impl MicrovmGuestsGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.guests.get(&row.to_string()) {
-            Some(guest) => Some(guest.hover_card(config, clock, ())),
+            Some(guest) => Some(guest.hover_card(config, clock, (), &self.state)),
             None => None,
         }
     }

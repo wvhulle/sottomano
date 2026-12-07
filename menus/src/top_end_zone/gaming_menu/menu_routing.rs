@@ -53,6 +53,7 @@ impl GamingMenu {
 impl PanelNode for GamingMenu {
     type Message = GamingMenuMessage;
     type FromParent<'parent> = &'parent IconCatalog;
+    type ParentState<'parent> = ();
 
     fn view<'node>(
         &'node self,
@@ -60,6 +61,7 @@ impl PanelNode for GamingMenu {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GamingMenuMessage> {
         let place = match placement {
             DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
@@ -68,20 +70,20 @@ impl PanelNode for GamingMenu {
         let downloads = match self.steam_downloads_group.presence() {
             Presence::Listed => vec![
                 self.steam_downloads_group
-                    .view(config, clock, place, ())
+                    .view(config, clock, place, (), ())
                     .map(GamingMenuMessage::SteamDownloads),
             ],
             Presence::Unlisted => Vec::new(),
         };
         let groups: Vec<Element<'node, GamingMenuMessage>> = [self
             .gamepad_group
-            .view(config, clock, place, ())
+            .view(config, clock, place, (), ())
             .map(GamingMenuMessage::Gamepad)]
         .into_iter()
         .chain(downloads)
         .chain([self
             .steam_games_group
-            .view(config, clock, place, from_parent)
+            .view(config, clock, place, from_parent, ())
             .map(GamingMenuMessage::SteamGames)])
         .collect();
         match placement {
@@ -99,44 +101,54 @@ impl PanelNode for GamingMenu {
         message: GamingMenuMessage,
         config: &Config,
         clock: Clock,
+        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<GamingMenuMessage> {
         match message {
             GamingMenuMessage::Gamepad(message) => self
                 .gamepad_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(GamingMenuMessage::Gamepad),
             GamingMenuMessage::SteamDownloads(message) => self
                 .steam_downloads_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(GamingMenuMessage::SteamDownloads),
             GamingMenuMessage::SteamGames(message) => self
                 .steam_games_group
-                .update(message, config, clock)
+                .update(message, config, clock, ())
                 .map(GamingMenuMessage::SteamGames),
             GamingMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.gamepad_group
-                    .update(GamepadMessage::Shared(shared.clone()), config, clock)
+                    .update(GamepadMessage::Shared(shared.clone()), config, clock, ())
                     .map(GamingMenuMessage::Gamepad),
                 self.steam_downloads_group
-                    .update(SteamDownloadsMessage::State(shared.clone()), config, clock)
+                    .update(
+                        SteamDownloadsMessage::State(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
                     .map(GamingMenuMessage::SteamDownloads),
                 self.steam_games_group
-                    .update(SteamGamesMessage::Shared(shared), config, clock)
+                    .update(SteamGamesMessage::Shared(shared), config, clock, ())
                     .map(GamingMenuMessage::SteamGames),
             ]),
         }
     }
 
-    fn subscription(&self, config: &Config) -> Subscription<GamingMenuMessage> {
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<GamingMenuMessage> {
         Subscription::batch([
             self.gamepad_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(GamingMenuMessage::Gamepad),
             self.steam_downloads_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(GamingMenuMessage::SteamDownloads),
             self.steam_games_group
-                .subscription(config)
+                .subscription(config, ())
                 .map(GamingMenuMessage::SteamGames),
         ])
     }
@@ -158,6 +170,7 @@ impl GamingMenu {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
+                        (),
                         (),
                     ),
                     rows: self.steam_downloads_group.rows_view(config, clock, layout),

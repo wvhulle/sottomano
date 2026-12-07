@@ -22,8 +22,8 @@ use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 const PCGAMINGWIKI_APPID_REDIRECT: &str = "https://www.pcgamingwiki.com/api/appid.php";
@@ -89,6 +89,7 @@ impl SteamPageLinkRow {
 impl PanelNode for SteamPageLinkRow {
     type Message = PageLinkMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -96,6 +97,7 @@ impl PanelNode for SteamPageLinkRow {
         _clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PageLinkMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
@@ -103,12 +105,12 @@ impl PanelNode for SteamPageLinkRow {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .pressed_by(self.gestures(config, ()))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -132,9 +134,10 @@ impl PanelNode for SteamPageLinkRow {
         message: PageLinkMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PageLinkMessage> {
         match message {
-            PageLinkMessage::State(message) => self.state.update(message),
+            PageLinkMessage::State(message) => self.state.update(message, parent_state),
             PageLinkMessage::Open => NodeAction::None,
         }
     }
@@ -150,6 +153,7 @@ impl CardedNode for SteamPageLinkRow {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             match self.link.page {

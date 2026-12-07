@@ -22,8 +22,8 @@ use sottomano_toml_config::Config;
 
 use super::mobile_modem::MobileModemReadings;
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub struct ModemConnection {
@@ -49,6 +49,7 @@ impl ModemConnection {
 impl PanelNode for ModemConnection {
     type Message = ModemConnectionMessage;
     type FromParent<'parent> = &'parent MobileModemReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
         &'node self,
@@ -79,6 +80,7 @@ impl PanelNode for ModemConnection {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ModemConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -114,7 +116,7 @@ impl PanelNode for ModemConnection {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent))
                         .value(value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -127,7 +129,7 @@ impl PanelNode for ModemConnection {
                 .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
         }
     }
@@ -137,6 +139,7 @@ impl PanelNode for ModemConnection {
         message: ModemConnectionMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ModemConnectionMessage> {
         match message {
             ModemConnectionMessage::Toggle(modem_path) => {
@@ -145,7 +148,7 @@ impl PanelNode for ModemConnection {
                 })
                 .into()
             }
-            ModemConnectionMessage::State(message) => self.state.update(message),
+            ModemConnectionMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -160,6 +163,7 @@ impl CardedNode for ModemConnection {
         config: &'node Config,
         _clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections = 'sections: {

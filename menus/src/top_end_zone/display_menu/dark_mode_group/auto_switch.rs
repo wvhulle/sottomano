@@ -31,8 +31,8 @@ use sottomano_toml_config::Config;
 
 use super::sqlite_dark_mode_schedule::{self, AutoSwitchArming, DarkModeSchedule};
 use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
-    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const AUTO_SWITCH_NAME: &str = "Dark mode auto-switch";
@@ -218,6 +218,7 @@ impl AutoSwitch {
 impl PanelNode for AutoSwitch {
     type Message = AutoSwitchMessage;
     type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -225,6 +226,7 @@ impl PanelNode for AutoSwitch {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AutoSwitchMessage> {
         let gestures = self.gestures(config, ());
         let value: Element<'node, AutoSwitchMessage> = row![
@@ -240,7 +242,7 @@ impl PanelNode for AutoSwitch {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(value)
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
@@ -250,7 +252,7 @@ impl PanelNode for AutoSwitch {
                     .into(),
             )
             .pressed_by(gestures)
-            .view(&self.state, config),
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value,
         }
     }
@@ -285,6 +287,7 @@ impl PanelNode for AutoSwitch {
         message: AutoSwitchMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AutoSwitchMessage> {
         match message {
             AutoSwitchMessage::Pressed => {
@@ -295,7 +298,7 @@ impl PanelNode for AutoSwitch {
                 )
                 .into()
             }
-            AutoSwitchMessage::State(message) => self.state.update(message),
+            AutoSwitchMessage::State(message) => self.state.update(message, parent_state),
         }
     }
 }
@@ -310,6 +313,7 @@ impl CardedNode for AutoSwitch {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(self.schedule.schedule_hover_card(clock))

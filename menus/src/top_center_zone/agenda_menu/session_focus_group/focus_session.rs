@@ -36,7 +36,9 @@ use super::{
 };
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
-    node_tree::{CardedNode, DrawPlacement, IndicatorState, NodeAction, PanelItem, PanelNode},
+    node_tree::{
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, PanelItem, PanelNode,
+    },
 };
 
 pub(crate) const FOCUS_SESSION_NAME: &str = "Current focus";
@@ -277,6 +279,7 @@ impl FocusSessionRun {
 impl PanelNode for FocusSessionRun {
     type Message = FocusAlertMessage;
     type FromParent<'parent> = &'parent SessionFocusReadings;
+    type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
         &'node self,
@@ -284,18 +287,19 @@ impl PanelNode for FocusSessionRun {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FocusAlertMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| Self::icon_view(config, from_parent, clock))
                     .value(Self::value_view(config, from_parent, clock))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(config, from_parent, clock))
                 .value(Self::value_view(config, from_parent, clock))
-                .view(&self.state, config),
+                .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => Self::value_view(config, from_parent, clock),
         }
     }
@@ -305,9 +309,10 @@ impl PanelNode for FocusSessionRun {
         message: FocusAlertMessage,
         _config: &Config,
         _clock: Clock,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<FocusAlertMessage> {
         match message {
-            FocusAlertMessage::State(message) => self.state.update(message),
+            FocusAlertMessage::State(message) => self.state.update(message, parent_state),
             FocusAlertMessage::BreakStarted(_) | FocusAlertMessage::WarningSnoozed => {
                 NodeAction::None
             }
@@ -325,6 +330,7 @@ impl CardedNode for FocusSessionRun {
         config: &'node Config,
         clock: Clock,
         from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
