@@ -1,4 +1,6 @@
-use crate::group_indicators::node_tree::PlacedReading;
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+
+use crate::group_indicators::node_tree::CardedNode;
 pub(super) mod track_hover_card;
 
 use std::borrow::Cow;
@@ -125,10 +127,6 @@ impl From<NodeStateMessage> for PlayingTrackMessage {
 }
 
 impl PlayingTrack {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(TRACK_NAME)
-    }
-
     pub fn sections(
         &self,
         readings: &PlayerReadings,
@@ -142,15 +140,22 @@ impl PlayingTrack {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct TrackInput<'input> {
+    pub readings: &'input PlayerReadings,
+    pub desktop_entries: &'input DesktopEntries,
+    pub place: NodePlace,
+}
+
 impl PanelNode for PlayingTrack {
     type Message = PlayingTrackMessage;
-    type Input<'input> = PlacedReading<'input, PlayerReadings>;
+    type Input<'input> = TrackInput<'input>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, PlayerReadings>,
+        input: TrackInput<'node>,
     ) -> Element<'node, PlayingTrackMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -190,25 +195,25 @@ impl PanelNode for PlayingTrack {
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.reading))
-                        .value(value_view(config, input.reading))
+                        .icon(move |_engagement| icon_view(config, input.readings))
+                        .value(value_view(config, input.readings))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
-                .value(value_view(config, input.reading))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.readings))
+                .value(value_view(config, input.readings))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            NodePlace::Handle(_) => value_view(config, input.readings),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, PlayerReadings>,
+        input: TrackInput<'node>,
     ) -> NodeGestures<'node, PlayingTrackMessage> {
-        let Some(media) = input.reading.media.get() else {
+        let Some(media) = input.readings.media.get() else {
             return NodeGestures::default();
         };
         if media.owner == OwnerProcess::Unidentified
@@ -235,5 +240,24 @@ impl PanelNode for PlayingTrack {
             PlayingTrackMessage::Raise => NodeAction::None,
             PlayingTrackMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for PlayingTrack {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(TRACK_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: TrackInput<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(self.sections(
+            input.readings,
+            input.desktop_entries,
+            clock,
+        ))
     }
 }

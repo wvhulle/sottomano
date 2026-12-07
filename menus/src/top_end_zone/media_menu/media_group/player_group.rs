@@ -36,7 +36,10 @@ use super::{
         SEEK_POSITION_NAME, SeekAvailability, SeekBar, SeekPosition, SeekPositionMessage,
     },
     session_buttons::{QUIT_NAME, QuitButton, QuitMessage, STOP_NAME, StopButton, StopMessage},
-    track::{PlayingTrack, PlayingTrackMessage, TRACK_NAME, playback_state, player_hover_card},
+    track::{
+        PlayingTrack, PlayingTrackMessage, TRACK_NAME, TrackInput, playback_state,
+        player_hover_card,
+    },
     transport::{TransportControl, TransportKind, TransportMessage},
 };
 use crate::group_indicators::{
@@ -67,9 +70,10 @@ pub struct PlayerReadings {
 }
 
 #[derive(Clone, Copy)]
-pub struct PlayerHeaderInput {
+pub struct PlayerHeaderInput<'input> {
     pub place: NodePlace,
     pub seek: SeekAvailability,
+    pub desktop_entries: &'input DesktopEntries,
 }
 
 pub struct PlayerGroup {
@@ -177,13 +181,31 @@ impl PlayerGroup {
         }
     }
 
-    pub fn header_input(&self, place: NodePlace, clock: Clock) -> PlayerHeaderInput {
+    pub fn header_input<'input>(
+        &self,
+        place: NodePlace,
+        clock: Clock,
+        desktop_entries: &'input DesktopEntries,
+    ) -> PlayerHeaderInput<'input> {
         PlayerHeaderInput {
             place,
+            desktop_entries,
             seek: match self.readings.media.get() {
                 Some(media) => SeekBar::seek_availability(media, clock.instant),
                 None => SeekAvailability::Fixed,
             },
+        }
+    }
+
+    pub(super) fn track_input<'node>(
+        &'node self,
+        place: NodePlace,
+        desktop_entries: &'node DesktopEntries,
+    ) -> TrackInput<'node> {
+        TrackInput {
+            readings: &self.readings,
+            desktop_entries,
+            place,
         }
     }
 
@@ -229,12 +251,13 @@ impl PlayerGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
+        desktop_entries: &'node DesktopEntries,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PlayerMessage>> {
         let place = NodePlace::MenuRow(layout);
         let track = self.track.state.menu_item(
             self.track
-                .view(config, clock, self.row_input(place))
+                .view(config, clock, self.track_input(place, desktop_entries))
                 .map(PlayerMessage::Track),
         );
         let Some(media) = self.readings.media.get() else {
@@ -305,11 +328,11 @@ impl PlayerGroup {
             .iter()
             .find(|control| *row == control.name());
         match row {
-            name if *name == self.track.name() => Some(
-                self.track
-                    .gestures(config, lent)
-                    .hover_card(self.track.sections(readings, desktop_entries, clock)),
-            ),
+            name if *name == self.track.name() => Some(self.track.hover_card(
+                config,
+                clock,
+                self.track_input(NodePlace::PanelItem, desktop_entries),
+            )),
             name if *name == self.lyrics_line.name() => {
                 Some(self.lyrics_line.hover_card(config, clock, lent))
             }
@@ -321,11 +344,14 @@ impl PlayerGroup {
             _ => match transport {
                 Some(control) => Some(control.hover_card(config, clock, lent)),
                 None => Some(
-                    self.gestures(config, self.header_input(NodePlace::PanelItem, clock))
-                        .hover_card(match readings.media.get() {
-                            Some(media) => player_hover_card(&readings.media, media),
-                            None => readings.media.sections_described_by(|_| Vec::new()),
-                        }),
+                    self.gestures(
+                        config,
+                        self.header_input(NodePlace::PanelItem, clock, desktop_entries),
+                    )
+                    .hover_card(match readings.media.get() {
+                        Some(media) => player_hover_card(&readings.media, media),
+                        None => readings.media.sections_described_by(|_| Vec::new()),
+                    }),
                 ),
             },
         }

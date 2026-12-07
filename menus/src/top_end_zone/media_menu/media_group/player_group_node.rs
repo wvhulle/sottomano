@@ -133,13 +133,13 @@ impl PlayerGroup {
 
 impl PanelNode for PlayerGroup {
     type Message = PlayerMessage;
-    type Input<'input> = PlayerHeaderInput;
+    type Input<'input> = PlayerHeaderInput<'input>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlayerHeaderInput,
+        input: PlayerHeaderInput<'node>,
     ) -> Element<'node, PlayerMessage> {
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
@@ -162,7 +162,11 @@ impl PanelNode for PlayerGroup {
                 });
                 let track = pinned(self.track.state.effective_pin()).then(|| {
                     self.track
-                        .view(config, clock, lent)
+                        .view(
+                            config,
+                            clock,
+                            self.track_input(input.place, input.desktop_entries),
+                        )
                         .map(PlayerMessage::Track)
                 });
                 let media_rows: Vec<Element<'node, PlayerMessage>> = match self.readings.media.get()

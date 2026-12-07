@@ -410,7 +410,10 @@ impl ShowcasedMenus {
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Media => lifted_groups(
-                menus.top_end.media.cascade_groups(config, clock, layout),
+                menus
+                    .top_end
+                    .media
+                    .cascade_groups(config, clock, &self.desktop_entries, layout),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Gaming => lifted_groups(

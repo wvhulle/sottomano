@@ -41,7 +41,7 @@ impl PanelNode for MediaMenu {
         };
         let groups = [
             self.media_players
-                .view(config, clock, input.place)
+                .view(config, clock, input)
                 .map(MediaMenuMessage::MediaPlayers),
             self.audio_group
                 .view(config, clock, group_place)
@@ -113,10 +113,11 @@ impl MediaMenu {
         &'node self,
         config: &'node Config,
         clock: Clock,
+        desktop_entries: &'node DesktopEntries,
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, MediaMenuMessage>> {
         self.media_players
-            .cascade_groups(config, clock, layout)
+            .cascade_groups(config, clock, desktop_entries, layout)
             .into_iter()
             .map(|group| group.map(MediaMenuMessage::MediaPlayers))
             .chain(iter::once(

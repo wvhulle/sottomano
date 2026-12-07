@@ -3,7 +3,7 @@ use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::{
     SessionBus, SystemBus,
 };
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, PlacedReading};
 mod lyrics;
 mod player_commands;
 mod player_group;
@@ -131,6 +131,7 @@ impl MediaPlayers {
         &'node self,
         config: &'node Config,
         clock: Clock,
+        desktop_entries: &'node DesktopEntries,
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, MediaPlayersMessage>> {
         self.players
@@ -142,9 +143,9 @@ impl MediaPlayers {
                     header: player.view(
                         config,
                         clock,
-                        player.header_input(NodePlace::MenuHeader(layout), clock),
+                        player.header_input(NodePlace::MenuHeader(layout), clock, desktop_entries),
                     ),
-                    rows: player.rows_view(config, clock, layout),
+                    rows: player.rows_view(config, clock, desktop_entries, layout),
                 }
                 .map(instance_message(bus.clone()))
             })
@@ -173,14 +174,15 @@ impl MediaPlayers {
 
 impl PanelNode for MediaPlayers {
     type Message = MediaPlayersMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = PlacedReading<'input, DesktopEntries>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        input: PlacedReading<'node, DesktopEntries>,
     ) -> Element<'node, MediaPlayersMessage> {
+        let place = input.place;
         let player_views = self
             .players
             .iter()
@@ -191,7 +193,11 @@ impl PanelNode for MediaPlayers {
                     NodePlace::MenuHeader(_) | NodePlace::PanelItem | NodePlace::Handle(_) => place,
                 };
                 player
-                    .view(config, clock, player.header_input(player_place, clock))
+                    .view(
+                        config,
+                        clock,
+                        player.header_input(player_place, clock, input.reading),
+                    )
                     .map(instance_message(bus.clone()))
             });
         match place {
