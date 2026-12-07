@@ -7,6 +7,7 @@ use corredo::{
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
@@ -18,8 +19,8 @@ use crate::{
     bottom_end_zone::session_menu::idle_pause_groups::IdleReadings,
     group_indicators::{
         node_tree::{
-            GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
         },
         slider_control::{ControlMessage, SliderShownIndicator},
     },
@@ -42,11 +43,7 @@ impl From<NodeStateMessage> for StageTimerMessage {
     }
 }
 
-impl StageTimerRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(pause_title(self.stage))
-    }
-}
+impl StageTimerRow {}
 
 impl PanelNode for StageTimerRow {
     type Message = StageTimerMessage;
@@ -127,5 +124,21 @@ impl PanelNode for StageTimerRow {
             StageTimerMessage::State(message) => self.state.update(message),
             StageTimerMessage::Control(_) => NodeAction::None,
         }
+    }
+}
+
+impl CardedNode for StageTimerRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(pause_title(self.stage))
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(input.reading.pause_sections(self.stage, clock))
     }
 }

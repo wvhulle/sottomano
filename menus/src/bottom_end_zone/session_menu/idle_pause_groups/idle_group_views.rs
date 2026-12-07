@@ -72,7 +72,7 @@ impl IdlePauseGroups {
                 let key = BlockerKey::from(&row.blocker);
                 placed(
                     &row.state,
-                    row.view(config, clock, place)
+                    row.view(config, clock, self.row_input(place))
                         .map(move |message| IdlePauseMessage::Blocker(key.clone(), message)),
                 )
             });
@@ -203,28 +203,19 @@ impl IdlePauseGroups {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let readings = &self.readings;
         let row_input = self.row_input(NodePlace::PanelItem);
         if let Some(stage) = IdleAction::ALL
             .into_iter()
             .find(|stage| *row == self.timer_row(*stage).name())
         {
-            return Some(
-                self.timer_row(stage)
-                    .gestures(config, row_input)
-                    .hover_card(readings.pause_sections(stage, clock)),
-            );
+            return Some(self.timer_row(stage).hover_card(config, clock, row_input));
         }
         if let Some(blocker_row) = self
             .blocker_rows
             .iter()
             .find(|blocker_row| *row == blocker_row.name())
         {
-            return Some(
-                blocker_row
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(blocker_row.sections(readings)),
-            );
+            return Some(blocker_row.hover_card(config, clock, row_input));
         }
         match row {
             name if *name == self.timeline.name() => {

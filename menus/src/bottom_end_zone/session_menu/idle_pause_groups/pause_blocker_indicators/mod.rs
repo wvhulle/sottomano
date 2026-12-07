@@ -13,7 +13,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     indicator_group_identity::NodeName,
@@ -29,7 +31,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::IdleReadings;
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    PlacedReading,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -253,10 +256,6 @@ pub struct PauseBlockerRow {
 }
 
 impl PauseBlockerRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.blocker.holder.clone()))
-    }
-
     pub fn sections(&self, readings: &IdleReadings) -> Vec<Section> {
         readings.sleep_obstacles.hover_card_with(blocker_sections(
             readings.pause_blockers_for(self.blocker.pause),
@@ -275,13 +274,13 @@ impl PauseBlockerRow {
 
 impl PanelNode for PauseBlockerRow {
     type Message = NodeStateMessage;
-    type Input<'input> = NodePlace;
+    type Input<'input> = PlacedReading<'input, IdleReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        input: Self::Input<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
@@ -292,7 +291,7 @@ impl PanelNode for PauseBlockerRow {
         }
 
         let look = self.blocker.status_look();
-        match place {
+        match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
@@ -314,5 +313,21 @@ impl PanelNode for PauseBlockerRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl CardedNode for PauseBlockerRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.blocker.holder.clone()))
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(input.reading))
     }
 }
