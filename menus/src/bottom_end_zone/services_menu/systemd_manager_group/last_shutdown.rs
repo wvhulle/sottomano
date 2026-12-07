@@ -227,16 +227,14 @@ impl PanelNode for LastShutdownRow {
     fn subscription(&self, config: &Config) -> Subscription<LastShutdownMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                snapshot_subscription::<LastShutdown>(
-                    config
-                        .panel_menus
-                        .services
-                        .systemd_manager
-                        .slow_shutdown_stop,
-                )
-                .map(LastShutdownMessage::Shutdown)
-            }
+            Liveness::Open | Liveness::Shown => snapshot_subscription::<LastShutdown>(
+                config
+                    .panel_menus
+                    .services
+                    .systemd_manager
+                    .slow_shutdown_stop,
+            )
+            .map(LastShutdownMessage::Shutdown),
         }
     }
 }

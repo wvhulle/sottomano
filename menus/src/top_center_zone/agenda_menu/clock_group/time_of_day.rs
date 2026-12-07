@@ -160,7 +160,7 @@ impl PanelNode for TimeOfDay {
     fn subscription(&self, _config: &Config) -> Subscription<TimeOfDayMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+            Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<LocalTime>(()).map(TimeOfDayMessage::Time)
             }
         }

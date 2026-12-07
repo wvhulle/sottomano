@@ -3,9 +3,15 @@ use iced::{
     Element,
     widget::{Space, container},
 };
-use sottomano_surfaces::shell_theme::status_look::StatusLook;
+use sottomano_surfaces::{
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    shell_theme::status_look::{Activity, StatusLook},
+};
 use sottomano_system_readings::SnapshotSource;
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     indicator_drawing::failure_marker,
@@ -13,9 +19,49 @@ use crate::group_indicators::{
     subscribed_snapshot::SubscribedSnapshot,
 };
 
-pub struct MissingCause {
-    pub status_look: StatusLook,
-    pub presence: Presence,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissingCause {
+    Awaiting,
+    Absent,
+    Failed,
+}
+
+impl MissingCause {
+    #[must_use]
+    pub const fn status_look(self) -> StatusLook {
+        match self {
+            MissingCause::Awaiting => StatusLook {
+                activity: Activity::Pending,
+                severity: Severity::Normal,
+            },
+            MissingCause::Absent => StatusLook {
+                activity: Activity::Off,
+                severity: Severity::Normal,
+            },
+            MissingCause::Failed => StatusLook {
+                activity: Activity::Off,
+                severity: Severity::Critical,
+            },
+        }
+    }
+
+    #[must_use]
+    pub const fn presence(self) -> Presence {
+        match self {
+            MissingCause::Absent => Presence::Unlisted,
+            MissingCause::Awaiting | MissingCause::Failed => Presence::Listed,
+        }
+    }
+}
+
+impl<S: SnapshotSource> From<&AbsenceCause<S>> for MissingCause {
+    fn from(cause: &AbsenceCause<S>) -> Self {
+        match cause {
+            AbsenceCause::Awaiting => MissingCause::Awaiting,
+            AbsenceCause::SourceAbsent(_) => MissingCause::Absent,
+            AbsenceCause::FetchFailed(_) => MissingCause::Failed,
+        }
+    }
 }
 
 pub enum NodeValue<'node, Value> {
@@ -47,13 +93,7 @@ impl<'node, Value: SnapshotSource> From<&'node SubscribedSnapshot<Value>>
 
 impl<'node, Value: SnapshotSource> From<&'node AbsenceCause<Value>> for NodeValue<'node, Value> {
     fn from(cause: &'node AbsenceCause<Value>) -> Self {
-        NodeValue::Missing(MissingCause {
-            status_look: cause.shown_status_look(),
-            presence: match cause {
-                AbsenceCause::SourceAbsent(_) => Presence::Unlisted,
-                AbsenceCause::Awaiting | AbsenceCause::FetchFailed(_) => Presence::Listed,
-            },
-        })
+        NodeValue::Missing(MissingCause::from(cause))
     }
 }
 
@@ -71,8 +111,14 @@ impl<'node, Value> NodeValue<'node, Value> {
                     ..container::Style::default()
                 })
                 .into(),
-            NodeValue::Missing(cause) => failure_marker(config, cause.status_look),
-            NodeValue::Valueless => Space::new().into(),
+            NodeValue::Missing(MissingCause::Awaiting) => {
+                IconGlyph::from(Phosphor::HourglassMedium(Weight::Thin))
+                    .view(config.theme.font.icon_size_px, secondary_text_color)
+            }
+            NodeValue::Missing(cause @ MissingCause::Failed) => {
+                failure_marker(config, cause.status_look())
+            }
+            NodeValue::Missing(MissingCause::Absent) | NodeValue::Valueless => Space::new().into(),
         }
     }
 }
@@ -81,10 +127,7 @@ impl<Value> NodeValue<'_, Value> {
     #[must_use]
     pub fn unlisted_while_missing(self) -> Self {
         match self {
-            NodeValue::Missing(cause) => NodeValue::Missing(MissingCause {
-                presence: Presence::Unlisted,
-                ..cause
-            }),
+            NodeValue::Missing(_) => NodeValue::Missing(MissingCause::Absent),
             value @ (NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless) => value,
         }
     }

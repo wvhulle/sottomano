@@ -236,7 +236,7 @@ impl PanelNode for PipelineStageNow {
     fn subscription(&self, _config: &Config) -> Subscription<PipelineStageMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .session_bus
                 .snapshot_subscription::<NotulistPipeline>(|bus| bus)
                 .map(PipelineStageMessage::Pipeline),

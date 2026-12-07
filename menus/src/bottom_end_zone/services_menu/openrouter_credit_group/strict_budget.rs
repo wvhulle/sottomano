@@ -116,7 +116,7 @@ impl StrictBudget {
             NodeValue::Fresh(budget) | NodeValue::Stale(budget) => {
                 strict_budget_panel_visibility(budget)
             }
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -209,7 +209,7 @@ impl PanelNode for StrictBudget {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .keyed_snapshot_subscription::<OpenRouterStrictBudget, PathBuf>(
                     management_key.clone(),

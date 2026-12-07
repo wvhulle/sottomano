@@ -84,7 +84,7 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
                     GpuCardMessage::GpuCoreClock(GpuCoreClockMessage::Clocks(delivery)),
                 )
             }),
-        Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+        Liveness::Shown | Liveness::Closed => Subscription::none(),
     };
     let processes = match card.gpu_memory_use.state.liveness() {
         Liveness::Open => snapshot_subscription::<GpuProcesses>(handle.clone())
@@ -95,7 +95,7 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
                     GpuCardMessage::GpuMemoryUse(GpuMemoryUseMessage::Processes(delivery)),
                 )
             }),
-        Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+        Liveness::Shown | Liveness::Closed => Subscription::none(),
     };
     Subscription::batch([runtime_power, snapshot, clocks, processes])
 }

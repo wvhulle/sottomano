@@ -135,7 +135,7 @@ impl PanelNode for CpuIdentity {
     fn subscription(&self, _config: &Config) -> Subscription<CpuIdentityMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .snapshot_subscription::<HostHardware>(|bus| bus)
                 .map(|delivery| CpuIdentityMessage::Hardware(Box::new(delivery))),

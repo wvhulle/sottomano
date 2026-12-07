@@ -272,7 +272,7 @@ impl PanelNode for InboundAccess {
         match self.state.liveness() {
             Liveness::Open => snapshot_subscription::<TailscaleInboundAccess>(())
                 .map(InboundAccessMessage::Fetched),
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

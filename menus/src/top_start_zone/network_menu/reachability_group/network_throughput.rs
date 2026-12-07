@@ -148,7 +148,7 @@ impl DirectionThroughput {
 
     pub fn presence(&self, readings: &ReachabilityReadings) -> Presence {
         match self.value(readings) {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }

@@ -224,9 +224,7 @@ impl PanelNode for CcusagePeriodsRow {
     fn subscription(&self, config: &Config) -> Subscription<CcusagePeriodsMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => snapshot_subscription::<
-                ClaudeCcusagePeriods,
-            >(
+            Liveness::Open | Liveness::Shown => snapshot_subscription::<ClaudeCcusagePeriods>(
                 claude_local_logs(config, &self.credentials),
             )
             .map(CcusagePeriodsMessage::Delivered),

@@ -285,11 +285,10 @@ impl PanelNode for KernelLog {
         match (self.unit_scope, self.state.liveness()) {
             (SystemdUnitScope::UserSession, _)
             | (SystemdUnitScope::SystemWide, Liveness::Closed) => Subscription::none(),
-            (
-                SystemdUnitScope::SystemWide,
-                Liveness::Open | Liveness::Pinned | Liveness::Watched,
-            ) => snapshot_subscription::<Vec<RepeatedKernelMessage>>(())
-                .map(KernelLogMessage::Entries),
+            (SystemdUnitScope::SystemWide, Liveness::Open | Liveness::Shown) => {
+                snapshot_subscription::<Vec<RepeatedKernelMessage>>(())
+                    .map(KernelLogMessage::Entries)
+            }
         }
     }
 }

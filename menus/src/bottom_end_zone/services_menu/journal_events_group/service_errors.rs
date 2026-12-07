@@ -292,10 +292,8 @@ impl PanelNode for ServiceErrorLog {
     fn subscription(&self, _config: &Config) -> Subscription<ServiceErrorLogMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                snapshot_subscription::<Vec<ServiceErrorEntry>>(())
-                    .map(ServiceErrorLogMessage::Entries)
-            }
+            Liveness::Open | Liveness::Shown => snapshot_subscription::<Vec<ServiceErrorEntry>>(())
+                .map(ServiceErrorLogMessage::Entries),
         }
     }
 }

@@ -194,7 +194,7 @@ impl PanelNode for CalendarDate {
     fn subscription(&self, _config: &Config) -> Subscription<CalendarDateMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+            Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<LocalDate>(()).map(CalendarDateMessage::Date)
             }
         }

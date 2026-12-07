@@ -207,7 +207,7 @@ impl PanelNode for MemoryUsage {
         let memory = || snapshot_subscription::<Memory>(()).map(MemoryUsageMessage::Memory);
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Pinned | Liveness::Watched => memory(),
+            Liveness::Shown => memory(),
             Liveness::Open => Subscription::batch([
                 memory(),
                 snapshot_subscription::<MemoryProcesses>(())

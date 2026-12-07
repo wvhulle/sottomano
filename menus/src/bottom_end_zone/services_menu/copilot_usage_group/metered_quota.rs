@@ -207,7 +207,7 @@ impl PanelNode for CopilotMeteredQuota {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .keyed_snapshot_subscription::<CopilotMetered, PathBuf>(
                     gh_auth_token.clone(),

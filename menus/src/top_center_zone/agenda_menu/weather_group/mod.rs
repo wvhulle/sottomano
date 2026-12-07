@@ -174,7 +174,7 @@ impl WeatherGroup {
     pub(crate) fn presence_of_pollen_source(&self) -> Presence {
         let pollen = &self.pollen;
         match NodeValue::from(pollen) {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
         }
     }
@@ -182,7 +182,7 @@ impl WeatherGroup {
     pub(crate) fn presence_of_weather_location(&self) -> Presence {
         let location = &self.location;
         match NodeValue::from(location) {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
         }
     }

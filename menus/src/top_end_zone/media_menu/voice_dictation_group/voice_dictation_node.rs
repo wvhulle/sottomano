@@ -326,7 +326,7 @@ impl PanelNode for VoiceDictationGroup {
                     .map(VoiceDictationMessage::ModelCard),
                 None => Subscription::none(),
             },
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         };
         Subscription::batch([
             self.session_bus

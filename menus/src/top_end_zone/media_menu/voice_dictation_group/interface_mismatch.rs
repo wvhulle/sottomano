@@ -83,7 +83,7 @@ impl From<NodeStateMessage> for InterfaceMismatchMessage {
 impl InterfaceMismatch {
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.mismatch) {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -158,7 +158,7 @@ impl PanelNode for InterfaceMismatch {
     fn subscription(&self, _config: &Config) -> Subscription<InterfaceMismatchMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .session_bus
                 .snapshot_subscription::<NotulistInterfaceMismatch>(|bus| bus)
                 .map(InterfaceMismatchMessage::Mismatch),

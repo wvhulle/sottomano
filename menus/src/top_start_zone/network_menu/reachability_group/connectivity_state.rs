@@ -143,7 +143,7 @@ impl PanelNode for UplinkState {
     fn subscription(&self, _config: &Config) -> Subscription<UplinkStateMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .snapshot_subscription::<UplinkConnectivity>(|bus| bus)
                 .map(UplinkStateMessage::Connectivity),

@@ -288,7 +288,7 @@ impl CopilotUsageGroup {
             NodeValue::Fresh(ccusage) | NodeValue::Stale(ccusage) => {
                 copilot_ccusage_panel_visibility(ccusage)
             }
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }

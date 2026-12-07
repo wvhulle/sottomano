@@ -274,7 +274,7 @@ impl PanelNode for CaldavGroup {
         };
         let events_feed = match self.upcoming_events.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .keyed_snapshot_subscription::<UpcomingEventList, CaldavAccount>(
                     account.clone(),
@@ -289,7 +289,7 @@ impl PanelNode for CaldavGroup {
         };
         let tasks_feed = match self.open_tasks.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .keyed_snapshot_subscription::<OpenTaskList, CaldavAccount>(
                     account,

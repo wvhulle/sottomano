@@ -254,7 +254,7 @@ impl PanelNode for UsageWindowsRow {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .keyed_snapshot_subscription::<ClaudeUsageWindows, PathBuf>(
                     credentials.clone(),

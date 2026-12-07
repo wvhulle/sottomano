@@ -31,7 +31,7 @@ pub fn snapshot_presence<Value: SnapshotSource>(
 ) -> Presence {
     match NodeValue::from(snapshot) {
         NodeValue::Fresh(value) | NodeValue::Stale(value) => listed(value),
-        NodeValue::Missing(cause) => cause.presence,
+        NodeValue::Missing(cause) => cause.presence(),
         NodeValue::Valueless => Presence::Listed,
     }
 }

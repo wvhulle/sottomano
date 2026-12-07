@@ -186,7 +186,7 @@ impl PanelNode for WaydroidContainerRow {
     fn subscription(&self, _config: &Config) -> Subscription<WaydroidContainerMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .container_switch
                 .subscription()
                 .map(WaydroidContainerMessage::Switch),

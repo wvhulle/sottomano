@@ -101,7 +101,7 @@ impl OutputProblems {
                 Presence::Unlisted
             }
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
         }
     }
 
@@ -181,7 +181,7 @@ impl PanelNode for OutputProblems {
     fn subscription(&self, _config: &Config) -> Subscription<OutputProblemsMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .session_bus
                 .snapshot_subscription::<NotulistOutputProblems>(|bus| bus)
                 .map(OutputProblemsMessage::Problems),

@@ -196,7 +196,7 @@ impl LocationGroup {
                 FixOrigin::Estimated(_) => Presence::Listed,
                 FixOrigin::Manual | FixOrigin::Pinned => Presence::Unlisted,
             },
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -204,7 +204,7 @@ impl LocationGroup {
     pub(crate) fn presence_of_location_source(&self) -> Presence {
         let location = &self.location;
         match NodeValue::from(location) {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
         }
     }
@@ -216,7 +216,7 @@ impl LocationGroup {
                 FixOrigin::Estimated(_) => Presence::Listed,
                 FixOrigin::Manual | FixOrigin::Pinned => Presence::Unlisted,
             },
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -224,7 +224,7 @@ impl LocationGroup {
     pub(crate) fn presence_of_location_updates(&self) -> Presence {
         let location = &self.location;
         match NodeValue::from(location).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -232,7 +232,7 @@ impl LocationGroup {
     pub(crate) fn presence_of_place_fix(&self) -> Presence {
         let location = &self.location;
         match NodeValue::from(location).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }

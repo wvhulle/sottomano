@@ -164,7 +164,7 @@ pub struct StartupUnits {
 impl StartupUnits {
     pub fn presence(&self, boot: &SubscribedSnapshot<BootTimeline>) -> Presence {
         match NodeValue::from(boot).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }

@@ -158,7 +158,7 @@ impl BestModels {
             NodeValue::Fresh(rankings) | NodeValue::Stale(rankings) => {
                 best_models_panel_visibility(rankings)
             }
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -225,7 +225,7 @@ impl PanelNode for BestModels {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .keyed_snapshot_subscription::<OpenRouterModelRankings, ModelRankingInputs>(
                     ModelRankingInputs {

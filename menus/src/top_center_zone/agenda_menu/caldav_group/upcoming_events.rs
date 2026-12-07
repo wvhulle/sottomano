@@ -268,7 +268,7 @@ impl UpcomingEvents {
     pub fn presence(&self, configured: Presence) -> Presence {
         match (NodeValue::from(&self.events), configured) {
             (NodeValue::Missing(_), Presence::Unlisted) => Presence::Unlisted,
-            (NodeValue::Missing(cause), Presence::Listed) => cause.presence,
+            (NodeValue::Missing(cause), Presence::Listed) => cause.presence(),
             (NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless, _) => {
                 Presence::Listed
             }

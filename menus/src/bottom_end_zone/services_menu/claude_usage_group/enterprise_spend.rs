@@ -118,7 +118,7 @@ impl EnterpriseSpendRow {
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.spend) {
             NodeValue::Fresh(spend) | NodeValue::Stale(spend) => enterprise_presence(spend),
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -233,7 +233,7 @@ impl PanelNode for EnterpriseSpendRow {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Pinned | Liveness::Watched => spend_feed(),
+            Liveness::Shown => spend_feed(),
             Liveness::Open => Subscription::batch([
                 spend_feed(),
                 self.system_bus

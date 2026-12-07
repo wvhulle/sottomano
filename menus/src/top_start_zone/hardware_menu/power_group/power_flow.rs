@@ -261,7 +261,7 @@ impl PanelNode for PowerFlow {
             Liveness::Open => {
                 snapshot_subscription::<ChargerSupply>(()).map(PowerFlowMessage::Charger)
             }
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

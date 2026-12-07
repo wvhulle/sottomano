@@ -211,7 +211,7 @@ impl PanelNode for LoginRow {
                 .system_bus
                 .snapshot_subscription::<SessionInfo>(|bus| bus)
                 .map(|delivery| LoginMessage::Session(Box::new(delivery))),
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

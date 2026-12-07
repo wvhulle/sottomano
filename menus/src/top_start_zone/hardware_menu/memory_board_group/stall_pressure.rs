@@ -182,7 +182,7 @@ impl PanelNode for StallPressure {
     fn subscription(&self, _config: &Config) -> Subscription<StallPressureMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+            Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<MemoryStallPressure>(()).map(StallPressureMessage::Pressure)
             }
         }

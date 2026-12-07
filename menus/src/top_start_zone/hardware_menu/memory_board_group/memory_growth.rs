@@ -222,17 +222,15 @@ impl PanelNode for MemoryGrowthTrend {
     fn subscription(&self, config: &Config) -> Subscription<MemoryGrowthMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                snapshot_subscription::<MemoryGrowth>(
-                    config
-                        .panel_menus
-                        .hardware
-                        .memory_board
-                        .growth_trend
-                        .clone(),
-                )
-                .map(MemoryGrowthMessage::Growth)
-            }
+            Liveness::Open | Liveness::Shown => snapshot_subscription::<MemoryGrowth>(
+                config
+                    .panel_menus
+                    .hardware
+                    .memory_board
+                    .growth_trend
+                    .clone(),
+            )
+            .map(MemoryGrowthMessage::Growth),
         }
     }
 }

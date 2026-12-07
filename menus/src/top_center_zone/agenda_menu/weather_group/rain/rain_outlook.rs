@@ -24,7 +24,6 @@ use crate::group_indicators::{
         CardedNode, IndicatorState, MissingCause, NodeAction, NodePlace, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
     },
-    snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -70,31 +69,21 @@ impl RainOutlook {
         if self.rain.get().is_some() || self.precipitation_model.get().is_some() {
             return NodeValue::Fresh(self);
         }
-        let failure_look = self
+        let missing_cause = self
             .rain
             .failure()
-            .map(AbsenceCause::shown_status_look)
-            .or_else(|| {
-                self.precipitation_model
-                    .failure()
-                    .map(AbsenceCause::shown_status_look)
-            });
-        match failure_look {
-            Some(status_look) => NodeValue::Missing(MissingCause {
-                status_look,
-                presence: Presence::Listed,
-            }),
-            None => NodeValue::Missing(MissingCause {
-                status_look: StatusLook::default(),
-                presence: Presence::Unlisted,
-            }),
+            .map(MissingCause::from)
+            .or_else(|| self.precipitation_model.failure().map(MissingCause::from));
+        match missing_cause {
+            Some(cause) => NodeValue::Missing(cause),
+            None => NodeValue::Missing(MissingCause::Absent),
         }
     }
 
     #[must_use]
     pub fn presence(&self) -> Presence {
         match self.value() {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }

@@ -332,7 +332,7 @@ impl AudioGroup {
     pub(crate) fn presence_of_audio_connection(&self) -> Presence {
         let audio = &self.audio;
         match NodeValue::from(audio) {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
         }
     }

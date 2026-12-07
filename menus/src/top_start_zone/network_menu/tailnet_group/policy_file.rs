@@ -214,7 +214,7 @@ impl PanelNode for PolicyFile {
                     |bus, inputs| OnBus { bus, inputs },
                 )
                 .map(|(_, delivery)| PolicyFileMessage::Fetched(delivery)),
-            (Liveness::Pinned | Liveness::Watched | Liveness::Closed, _)
+            (Liveness::Shown | Liveness::Closed, _)
             | (Liveness::Open, PolicyFileAccess::NoApiToken) => Subscription::none(),
         }
     }

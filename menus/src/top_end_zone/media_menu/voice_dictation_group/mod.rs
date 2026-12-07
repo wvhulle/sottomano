@@ -297,7 +297,7 @@ impl VoiceDictationGroup {
                     Presence::Listed
                 }
             },
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }

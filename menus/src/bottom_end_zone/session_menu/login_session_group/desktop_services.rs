@@ -153,7 +153,7 @@ impl PanelNode for DesktopServicesRow {
                 .session_bus
                 .snapshot_subscription::<GraphicalSessionTarget>(|bus| bus)
                 .map(DesktopServicesMessage::GraphicalTarget),
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

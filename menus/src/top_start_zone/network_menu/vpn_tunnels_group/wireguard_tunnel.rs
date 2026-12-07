@@ -182,7 +182,7 @@ impl PanelNode for WireguardTunnel {
                     |bus, inputs| OnBus { bus, inputs },
                 )
                 .map(|(_, delivery)| WireguardTunnelMessage::Address(delivery)),
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

@@ -247,9 +247,7 @@ impl PanelNode for CpuLoad {
     fn subscription(&self, _config: &Config) -> Subscription<CpuLoadMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Pinned | Liveness::Watched => {
-                snapshot_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage)
-            }
+            Liveness::Shown => snapshot_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage),
             Liveness::Open => Subscription::batch([
                 snapshot_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage),
                 snapshot_subscription::<CpuBusyProcesses>(()).map(CpuLoadMessage::BusyProcesses),

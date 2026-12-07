@@ -144,7 +144,7 @@ impl FailedUnitsRow {
                 Presence::Listed
             }
             NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Unlisted,
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -281,7 +281,7 @@ impl PanelNode for FailedUnitsRow {
     fn subscription(&self, _config: &Config) -> Subscription<FailedUnitsMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .scope_bus
                 .keyed_snapshot_subscription::<FailedUnits, SystemdUnitScope>(
                     self.scope,

@@ -116,7 +116,7 @@ impl CcusageBlockRow {
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.block) {
             NodeValue::Fresh(reading) | NodeValue::Stale(reading) => block_presence(reading),
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -204,9 +204,7 @@ impl PanelNode for CcusageBlockRow {
     fn subscription(&self, config: &Config) -> Subscription<CcusageBlockMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => snapshot_subscription::<
-                ClaudeCcusageBlock,
-            >(
+            Liveness::Open | Liveness::Shown => snapshot_subscription::<ClaudeCcusageBlock>(
                 claude_local_logs(config, &self.credentials),
             )
             .map(CcusageBlockMessage::Delivered),

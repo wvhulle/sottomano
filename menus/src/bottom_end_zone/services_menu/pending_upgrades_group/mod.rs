@@ -193,7 +193,7 @@ impl PendingUpgradesGroup {
                 Presence::Unlisted
             }
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
         }
     }
 }

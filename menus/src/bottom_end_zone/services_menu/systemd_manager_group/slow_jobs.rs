@@ -173,7 +173,7 @@ impl SlowJobsRow {
                 Presence::Unlisted
             }
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
         }
     }
 
@@ -290,7 +290,7 @@ impl PanelNode for SlowJobsRow {
     fn subscription(&self, config: &Config) -> Subscription<SlowJobsMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .scope_bus
                 .keyed_snapshot_subscription::<SlowJobs, SlowJobsSettings>(
                     SlowJobsSettings {

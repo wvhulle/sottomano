@@ -331,7 +331,7 @@ impl PanelNode for CpuTemperature {
                     .overrides(),
             )
             .map(CpuTemperatureMessage::CoreTemperatures),
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

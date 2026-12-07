@@ -229,10 +229,8 @@ impl PanelNode for X3dCacheMode {
     fn subscription(&self, _config: &Config) -> Subscription<X3dCacheModeMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                snapshot_subscription::<X3dCachePreference>(())
-                    .map(|delivery| X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery)))
-            }
+            Liveness::Open | Liveness::Shown => snapshot_subscription::<X3dCachePreference>(())
+                .map(|delivery| X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery))),
         }
     }
 }

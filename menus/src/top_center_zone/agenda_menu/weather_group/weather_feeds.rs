@@ -21,7 +21,7 @@ fn while_live(
 ) -> Subscription<WeatherMessage> {
     match liveness {
         Liveness::Closed => Subscription::none(),
-        Liveness::Open | Liveness::Pinned | Liveness::Watched => subscribe(),
+        Liveness::Open | Liveness::Shown => subscribe(),
     }
 }
 

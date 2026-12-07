@@ -196,7 +196,7 @@ impl OpenTasks {
     pub fn presence(&self, configured: Presence) -> Presence {
         match (NodeValue::from(&self.tasks), configured) {
             (NodeValue::Missing(_), Presence::Unlisted) => Presence::Unlisted,
-            (NodeValue::Missing(cause), Presence::Listed) => cause.presence,
+            (NodeValue::Missing(cause), Presence::Listed) => cause.presence(),
             (NodeValue::Fresh(open_tasks) | NodeValue::Stale(open_tasks), _)
                 if open_tasks.tasks.is_empty() =>
             {

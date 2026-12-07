@@ -162,7 +162,7 @@ impl PanelNode for SunFollow {
     fn subscription(&self, _config: &Config) -> Subscription<SunFollowMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+            Liveness::Open | Liveness::Shown => {
                 self.switch.subscription().map(SunFollowMessage::Switch)
             }
         }

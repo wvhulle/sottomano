@@ -133,7 +133,7 @@ impl PanelNode for CpuPowerDraw {
     fn subscription(&self, _config: &Config) -> Subscription<CpuPowerDrawMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+            Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<CpuPower>(()).map(CpuPowerDrawMessage::Power)
             }
         }

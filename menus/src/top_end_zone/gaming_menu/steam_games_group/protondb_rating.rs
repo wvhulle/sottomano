@@ -165,7 +165,7 @@ impl PanelNode for ProtonDbRow {
         match self.state.liveness() {
             Liveness::Open => snapshot_subscription::<ProtonDbCompatibility>(self.app_id)
                 .map(ProtonDbMessage::Compatibility),
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

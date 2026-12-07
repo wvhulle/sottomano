@@ -1,9 +1,10 @@
 use sottomano_surfaces::{
     hover_cards::hover_card_body::{Section, hover_card_source_delivery::SourceDelivery},
-    shell_theme::status_look::{Activity, StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::SnapshotSource;
-use sottomano_toml_config::severity::Severity;
+
+use crate::group_indicators::node_tree::node_value::MissingCause;
 
 pub enum Staleness<S: SnapshotSource> {
     Current,
@@ -19,20 +20,7 @@ pub enum AbsenceCause<S: SnapshotSource> {
 impl<S: SnapshotSource> AbsenceCause<S> {
     #[must_use]
     pub fn shown_status_look(&self) -> StatusLook {
-        match self {
-            AbsenceCause::Awaiting => StatusLook {
-                activity: Activity::Pending,
-                ..StatusLook::default()
-            },
-            AbsenceCause::SourceAbsent(_) => StatusLook {
-                activity: Activity::Off,
-                ..StatusLook::default()
-            },
-            AbsenceCause::FetchFailed(_) => StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Critical,
-            },
-        }
+        MissingCause::from(self).status_look()
     }
 
     #[must_use]

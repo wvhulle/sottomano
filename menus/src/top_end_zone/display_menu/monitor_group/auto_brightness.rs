@@ -182,7 +182,7 @@ impl PanelNode for AutoBrightnessSwitch {
     fn subscription(&self, _config: &Config) -> Subscription<AutoBrightnessMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+            Liveness::Open | Liveness::Shown => self
                 .session_bus
                 .snapshot_subscription::<AutoBrightness>(|bus| bus)
                 .map(|delivery| AutoBrightnessMessage::Toggle(ToggleMessage::Sample(delivery))),

@@ -291,7 +291,7 @@ impl NodeStates {
                 | NodeKey::DbusMenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             })
-            .unwrap_or(MenuFocus::Closed)
+            .unwrap_or(MenuFocus::Menu(topic))
     }
 
     #[must_use]

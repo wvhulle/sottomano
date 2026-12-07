@@ -162,7 +162,7 @@ impl PanelNode for ServiceManagerRow {
                 .session_bus
                 .snapshot_subscription::<UserServiceManager>(|bus| bus)
                 .map(ServiceManagerMessage::ServiceManager),
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

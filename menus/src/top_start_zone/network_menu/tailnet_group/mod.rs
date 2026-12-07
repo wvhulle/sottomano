@@ -95,7 +95,7 @@ pub fn running_presence(tailscale: &SubscribedSnapshot<Tailscale>) -> Presence {
         NodeValue::Fresh(Tailscale::Running(_)) | NodeValue::Stale(Tailscale::Running(_)) => {
             Presence::Listed
         }
-        NodeValue::Missing(cause) => cause.presence,
+        NodeValue::Missing(cause) => cause.presence(),
         NodeValue::Fresh(Tailscale::Stopped | Tailscale::Starting)
         | NodeValue::Stale(Tailscale::Stopped | Tailscale::Starting)
         | NodeValue::Valueless => Presence::Unlisted,

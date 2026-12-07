@@ -188,7 +188,7 @@ impl WallpaperGroup {
     pub(crate) fn presence_of_wallpaper_photo(&self) -> Presence {
         let lookup = &self.lookup;
         match NodeValue::from(lookup).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -196,7 +196,7 @@ impl WallpaperGroup {
     pub(crate) fn presence_of_wallpaper_lookup(&self) -> Presence {
         let lookup = &self.lookup;
         match NodeValue::from(lookup) {
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -208,7 +208,7 @@ impl WallpaperGroup {
                 WallpaperPlace::Named(_) => Presence::Listed,
                 WallpaperPlace::Unnamed => Presence::Unlisted,
             },
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }
@@ -220,7 +220,7 @@ impl WallpaperGroup {
                 WallpaperArticle::Found(_) => Presence::Listed,
                 WallpaperArticle::Unmatched => Presence::Unlisted,
             },
-            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Valueless => Presence::Listed,
         }
     }

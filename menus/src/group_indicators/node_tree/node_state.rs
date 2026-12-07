@@ -35,7 +35,7 @@ use crate::{
         indicator_controls::IndicatorPinning,
     },
     group_menus::group_menu_state::{
-        StoredNodeStates, family_topic,
+        GroupMenuTopic, StoredNodeStates, family_topic,
         sqlite_node_states::{NodeStateSave, persisted},
     },
     panel_menus::menu_update::ShellRequest,
@@ -66,8 +66,6 @@ pub enum NodeStateChange {
 pub struct GroupSetting {
     pub pin: PinState,
     pub watch: WatchSetting,
-    pub opening: NodeOpening,
-    pub open_row: OpenRow,
     pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
 }
@@ -87,8 +85,6 @@ impl Default for GroupSetting {
         Self {
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
-            opening: NodeOpening::Closed,
-            open_row: OpenRow::Closed,
             panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
         }
@@ -100,7 +96,6 @@ pub enum NodeStateMessage {
     Change(NodeStateChange),
     Restore(Arc<StoredNodeStates>),
     Inherit(GroupSetting),
-    Opening(NodeOpening),
     Focus(MenuFocus),
     CollapsePanelGroups,
     Buses(DesktopBusLink),
@@ -118,8 +113,71 @@ pub enum NodeTarget {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MenuFocus {
     Closed,
+    Menu(GroupMenuTopic),
     Group(IndicatorGroupIdentity),
     Row(IndicatorKey),
+}
+
+impl MenuFocus {
+    fn topic(&self) -> Option<GroupMenuTopic> {
+        match self {
+            MenuFocus::Closed => None,
+            MenuFocus::Menu(topic) => Some(*topic),
+            MenuFocus::Group(identity) => Some(family_topic(identity.family)),
+            MenuFocus::Row(key) => Some(family_topic(key.group.family)),
+        }
+    }
+
+    fn presence_of_group(&self, group: &IndicatorGroupIdentity) -> MenuPresence {
+        match self {
+            MenuFocus::Group(identity) if identity == group => MenuPresence::Focused,
+            MenuFocus::Row(key) if key.group == *group => MenuPresence::Expanded,
+            focus if focus.topic() == Some(family_topic(group.family)) => MenuPresence::Shown,
+            _ => MenuPresence::Hidden,
+        }
+    }
+
+    fn presence_of_row(&self, row: &IndicatorKey) -> MenuPresence {
+        match self {
+            MenuFocus::Row(key) if key == row => MenuPresence::Focused,
+            MenuFocus::Row(key) if key.group == row.group => MenuPresence::Expanded,
+            MenuFocus::Group(identity) if *identity == row.group => MenuPresence::Expanded,
+            focus if focus.topic() == Some(family_topic(row.group.family)) => MenuPresence::Shown,
+            _ => MenuPresence::Hidden,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuPresence {
+    Hidden,
+    Shown,
+    Expanded,
+    Focused,
+}
+
+impl MenuPresence {
+    #[must_use]
+    pub const fn opening(self) -> NodeOpening {
+        match self {
+            MenuPresence::Expanded | MenuPresence::Focused => NodeOpening::Opened,
+            MenuPresence::Hidden | MenuPresence::Shown => NodeOpening::Closed,
+        }
+    }
+
+    const fn liveness(self, kept_on_panel: KeptOnPanel) -> Liveness {
+        match (self, kept_on_panel) {
+            (MenuPresence::Expanded | MenuPresence::Focused, _) => Liveness::Open,
+            (MenuPresence::Shown, _) | (MenuPresence::Hidden, KeptOnPanel::Kept) => Liveness::Shown,
+            (MenuPresence::Hidden, KeptOnPanel::Dropped) => Liveness::Closed,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KeptOnPanel {
+    Kept,
+    Dropped,
 }
 
 impl From<NodeStateChange> for NodeStateMessage {
@@ -134,7 +192,7 @@ pub struct IndicatorState {
     pub pin: PinState,
     pub watch: WatchSetting,
     pub inherited: GroupSetting,
-    pub opening: NodeOpening,
+    pub presence: MenuPresence,
     pub pinning: IndicatorPinning,
     pub default_watch: AlertWatch,
     pub alerting: AlertDeclaration,
@@ -147,7 +205,7 @@ impl From<IndicatorKey> for IndicatorState {
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
             inherited: GroupSetting::default(),
-            opening: NodeOpening::Closed,
+            presence: MenuPresence::Hidden,
             pinning: IndicatorPinning::Pinnable,
             default_watch: AlertWatch::Unwatched,
             alerting: AlertDeclaration::Undeclared,
@@ -155,20 +213,12 @@ impl From<IndicatorKey> for IndicatorState {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub enum OpenRow {
-    #[default]
-    Closed,
-    Open(IndicatorKey),
-}
-
 #[derive(Debug, Clone)]
 pub struct GroupState {
     pub identity: IndicatorGroupIdentity,
     pub pin: PinState,
     pub watch: WatchSetting,
-    pub expansion: ExpansionState,
-    pub open_row: OpenRow,
+    pub presence: MenuPresence,
     pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
     pub alerting: AlertDeclaration,
@@ -180,8 +230,7 @@ impl From<IndicatorGroupIdentity> for GroupState {
             identity,
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
-            expansion: ExpansionState::default(),
-            open_row: OpenRow::Closed,
+            presence: MenuPresence::Hidden,
             panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
             alerting: AlertDeclaration::Undeclared,
@@ -286,10 +335,6 @@ impl IndicatorState {
             }
             NodeStateMessage::Inherit(setting) => {
                 let watch_changed = setting.watch != self.inherited.watch;
-                self.opening = match &setting.open_row {
-                    OpenRow::Open(key) if *key == self.key => NodeOpening::Opened,
-                    OpenRow::Open(_) | OpenRow::Closed => NodeOpening::Closed,
-                };
                 let addressed_change = match &setting.addressed {
                     AddressedChange::Row { key, change } if *key == self.key => {
                         self.updated(NodeStateMessage::Change(*change))
@@ -306,10 +351,6 @@ impl IndicatorState {
                 };
                 Task::batch([addressed_change, cleared_watch])
             }
-            NodeStateMessage::Opening(opening) => {
-                self.opening = opening;
-                Task::none()
-            }
             NodeStateMessage::Addressed(NodeTarget::Row(key), change) if key == self.key => {
                 self.updated(NodeStateMessage::Change(change))
             }
@@ -320,12 +361,7 @@ impl IndicatorState {
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_) => Task::none(),
             NodeStateMessage::Focus(focus) => {
-                self.opening = match focus {
-                    MenuFocus::Row(key) if key == self.key => NodeOpening::Opened,
-                    MenuFocus::Row(_) | MenuFocus::Group(_) | MenuFocus::Closed => {
-                        NodeOpening::Closed
-                    }
-                };
+                self.presence = focus.presence_of_row(&self.key);
                 Task::none()
             }
         }
@@ -368,18 +404,17 @@ impl IndicatorState {
     }
 
     #[must_use]
+    pub fn opening(&self) -> NodeOpening {
+        self.presence.opening()
+    }
+
+    #[must_use]
     pub fn liveness(&self) -> Liveness {
-        match (
-            self.opening,
-            self.inherited.opening,
-            self.effective_pin(),
-            self.effective_watch(),
-        ) {
-            (NodeOpening::Opened, _, _, _) | (_, NodeOpening::Opened, _, _) => Liveness::Open,
-            (_, _, PinState::Pinned, _) => Liveness::Pinned,
-            (_, _, PinState::Unpinned, AlertWatch::Watched) => Liveness::Watched,
-            (_, _, PinState::Unpinned, AlertWatch::Unwatched) => Liveness::Closed,
-        }
+        let kept_on_panel = match (self.effective_pin(), self.effective_watch()) {
+            (PinState::Pinned, _) | (PinState::Unpinned, AlertWatch::Watched) => KeptOnPanel::Kept,
+            (PinState::Unpinned, AlertWatch::Unwatched) => KeptOnPanel::Dropped,
+        };
+        self.presence.liveness(kept_on_panel)
     }
 
     #[must_use]
@@ -424,9 +459,11 @@ impl IndicatorState {
 
     #[must_use]
     pub fn emphasis(&self) -> MenuRowEmphasis {
-        match self.opening {
-            NodeOpening::Opened => MenuRowEmphasis::Selected,
-            NodeOpening::Closed => MenuRowEmphasis::Plain,
+        match self.presence {
+            MenuPresence::Focused => MenuRowEmphasis::Selected,
+            MenuPresence::Hidden | MenuPresence::Shown | MenuPresence::Expanded => {
+                MenuRowEmphasis::Plain
+            }
         }
     }
 
@@ -464,8 +501,8 @@ impl IndicatorState {
                     alert.status_look,
                     self.key.clone(),
                     ToastMessages {
-                        on_body_clicked: Message::from(NodeStateMessage::Opening(
-                            NodeOpening::Opened,
+                        on_body_clicked: Message::from(NodeStateMessage::Inspected(
+                            self.key.clone(),
                         )),
                         on_muted: Message::from(NodeStateMessage::Change(
                             NodeStateChange::SetWatch(AlertWatch::Unwatched),
@@ -512,7 +549,8 @@ impl GroupState {
             NodeStateMessage::Addressed(..)
             | NodeStateMessage::Buses(_)
             | NodeStateMessage::Hovered(_)
-            | NodeStateMessage::Inspected(_) => Task::none(),
+            | NodeStateMessage::Inspected(_)
+            | NodeStateMessage::Inherit(_) => Task::none(),
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
                 persisted(NodeStateSave::group_pin(self.identity.clone(), self.pin))
@@ -537,46 +575,25 @@ impl GroupState {
                 self.watch = stored.group_watch(&self.identity);
                 Task::none()
             }
-            NodeStateMessage::Opening(opening) => {
-                self.expansion = match opening {
-                    NodeOpening::Opened => ExpansionState::Expanded,
-                    NodeOpening::Closed => ExpansionState::Collapsed,
-                };
-                Task::none()
-            }
             NodeStateMessage::Focus(focus) => {
-                (self.expansion, self.open_row) = match focus {
-                    MenuFocus::Group(identity) if identity == self.identity => {
-                        (ExpansionState::Expanded, OpenRow::Closed)
-                    }
-                    MenuFocus::Row(key) if key.group == self.identity => {
-                        (ExpansionState::Expanded, OpenRow::Open(key))
-                    }
-                    MenuFocus::Group(_) | MenuFocus::Row(_) | MenuFocus::Closed => {
-                        (ExpansionState::Collapsed, OpenRow::Closed)
-                    }
-                };
+                self.presence = focus.presence_of_group(&self.identity);
                 Task::none()
             }
-            NodeStateMessage::Inherit(_) => Task::none(),
         }
     }
 
     #[must_use]
     pub fn opening(&self) -> NodeOpening {
-        match self.expansion {
-            ExpansionState::Expanded => NodeOpening::Opened,
-            ExpansionState::Collapsed => NodeOpening::Closed,
-        }
+        self.presence.opening()
     }
 
     #[must_use]
     pub fn liveness(&self) -> Liveness {
-        match (self.opening(), self.pin) {
-            (NodeOpening::Opened, _) => Liveness::Open,
-            (NodeOpening::Closed, PinState::Pinned) => Liveness::Pinned,
-            (NodeOpening::Closed, PinState::Unpinned) => Liveness::Closed,
-        }
+        let kept_on_panel = match self.pin {
+            PinState::Pinned => KeptOnPanel::Kept,
+            PinState::Unpinned => KeptOnPanel::Dropped,
+        };
+        self.presence.liveness(kept_on_panel)
     }
 
     #[must_use]
@@ -584,8 +601,6 @@ impl GroupState {
         GroupSetting {
             pin: self.pin,
             watch: self.watch,
-            opening: self.opening(),
-            open_row: self.open_row.clone(),
             panel_expansion: self.panel_expansion,
             addressed: self.addressed.clone(),
         }

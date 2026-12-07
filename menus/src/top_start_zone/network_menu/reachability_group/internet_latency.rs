@@ -137,12 +137,10 @@ impl PanelNode for InternetRoundTrip {
     fn subscription(&self, config: &Config) -> Subscription<InternetRoundTripMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                snapshot_subscription::<InternetLatency>(
-                    config.panel_menus.network.reachability.latency_target,
-                )
-                .map(InternetRoundTripMessage::Latency)
-            }
+            Liveness::Open | Liveness::Shown => snapshot_subscription::<InternetLatency>(
+                config.panel_menus.network.reachability.latency_target,
+            )
+            .map(InternetRoundTripMessage::Latency),
         }
     }
 }

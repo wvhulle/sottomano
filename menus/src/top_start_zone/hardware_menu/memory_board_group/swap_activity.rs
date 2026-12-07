@@ -248,7 +248,7 @@ impl PanelNode for SwapPaging {
             || snapshot_subscription::<SwapActivity>(()).map(SwapPagingMessage::Activity);
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Pinned | Liveness::Watched => activity(),
+            Liveness::Shown => activity(),
             Liveness::Open => Subscription::batch([
                 activity(),
                 snapshot_subscription::<SwappedProcesses>(())

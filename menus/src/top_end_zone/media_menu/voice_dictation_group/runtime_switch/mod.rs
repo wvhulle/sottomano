@@ -177,7 +177,7 @@ impl PanelNode for SpeechRuntime {
     fn subscription(&self, _config: &Config) -> Subscription<SpeechRuntimeMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+            Liveness::Open | Liveness::Shown => {
                 self.runtime.subscription().map(SpeechRuntimeMessage::Unit)
             }
         }

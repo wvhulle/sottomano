@@ -193,7 +193,7 @@ impl PanelNode for CompositorRow {
             Liveness::Open => {
                 snapshot_subscription::<GraphicalSession>(()).map(CompositorMessage::Graphical)
             }
-            Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
 }

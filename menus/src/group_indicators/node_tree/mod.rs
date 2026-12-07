@@ -25,8 +25,8 @@ pub use self::{
     node_action::{NodeAction, NodeAlerts},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{
-        AddressedChange, GroupSetting, GroupState, IndicatorState, MenuFocus, NodeStateChange,
-        NodeStateMessage, NodeTarget, OpenRow, PinState, WatchSetting,
+        AddressedChange, GroupSetting, GroupState, IndicatorState, MenuFocus, MenuPresence,
+        NodeStateChange, NodeStateMessage, NodeTarget, PinState, WatchSetting,
     },
     node_value::{AlertDeclaration, MissingCause, NodeValue, Presence},
     panel_item::PanelItem,
@@ -43,8 +43,7 @@ pub enum NodeOpening {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Liveness {
     Open,
-    Pinned,
-    Watched,
+    Shown,
     Closed,
 }
 

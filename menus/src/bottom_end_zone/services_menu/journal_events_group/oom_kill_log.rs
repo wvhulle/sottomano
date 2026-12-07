@@ -259,7 +259,7 @@ impl PanelNode for OomKillLog {
     fn subscription(&self, _config: &Config) -> Subscription<OomKillLogMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
+            Liveness::Open | Liveness::Shown => {
                 snapshot_subscription::<Vec<OomKillEntry>>(()).map(OomKillLogMessage::Entries)
             }
         }

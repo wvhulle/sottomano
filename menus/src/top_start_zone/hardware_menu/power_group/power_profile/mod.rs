@@ -30,9 +30,8 @@ use self::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, CardedNode, GestureResponse, GroupSetting, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode,
+        BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+        NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -202,14 +201,15 @@ impl PanelNode for PowerProfile {
                 self.cpu_tuning.receive(delivery, clock);
                 NodeAction::None
             }
-            PowerProfileMessage::State(
-                message @ NodeStateMessage::Inherit(GroupSetting {
-                    opening: NodeOpening::Closed,
-                    ..
-                }),
-            ) => {
-                self.profile.close();
-                self.state.update(message)
+            PowerProfileMessage::State(message @ NodeStateMessage::Focus(_)) => {
+                let opening_before = self.state.opening();
+                let action = self.state.update(message);
+                if opening_before == NodeOpening::Opened
+                    && self.state.opening() == NodeOpening::Closed
+                {
+                    self.profile.close();
+                }
+                action
             }
             PowerProfileMessage::State(message) => {
                 self.system_bus.adopt(&message);
@@ -221,7 +221,7 @@ impl PanelNode for PowerProfile {
     fn subscription(&self, _config: &Config) -> Subscription<PowerProfileMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Pinned | Liveness::Watched => Self::status_feeds(&self.system_bus),
+            Liveness::Shown => Self::status_feeds(&self.system_bus),
             Liveness::Open => Subscription::batch([
                 Self::status_feeds(&self.system_bus),
                 self.system_bus
