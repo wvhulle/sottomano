@@ -110,7 +110,6 @@ fn lifted_groups<'view, Message: Clone + 'static>(
 
 pub fn node_action_task(action: NodeAction<PanelMenusMessage>) -> Task<ShowcaseMessage> {
     match action {
-        NodeAction::Run(task) => task.map(ShowcaseMessage::PanelMenus),
         NodeAction::Batch(actions) => Task::batch(actions.into_iter().map(node_action_task)),
         NodeAction::Shell(ShellRequest::ApplyAppearancePreset(preset)) => {
             Task::done(ShowcaseMessage::AppearancePresetApplied(preset))
@@ -126,9 +125,11 @@ pub fn node_action_task(action: NodeAction<PanelMenusMessage>) -> Task<ShowcaseM
                 PopupMessage::HoverCard(hover),
             )))
         }
-        NodeAction::None | NodeAction::Alerts(_) | NodeAction::Notify(_) | NodeAction::Shell(_) => {
-            Task::none()
-        }
+        NodeAction::None
+        | NodeAction::Run(_)
+        | NodeAction::Alerts(_)
+        | NodeAction::Notify(_)
+        | NodeAction::Shell(_) => Task::none(),
     }
 }
 
