@@ -20,13 +20,13 @@ use sottomano_toml_config::Config;
 
 use crate::{
     bottom_start_zone::settings_menu::{
-        setting_switch_row::{SettingSwitchRow, SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
         node_tree::{
-            CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
-            PanelNode, PlacedReading,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            PanelNode,
         },
         toggle_control::SwitchPresses,
     },
@@ -98,16 +98,16 @@ impl WindowListSettingsGroup {
         layout: MenuRowLayout,
         window_list: &WindowList,
     ) -> Vec<MenuItem<'node, WindowListSettingsMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         vec![
             self.window_row_layout.state.menu_item(
                 self.window_row_layout
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: window_list.row_layout,
-                            place,
                         },
                     )
                     .map(WindowListSettingsMessage::RowLayout),
@@ -117,9 +117,9 @@ impl WindowListSettingsGroup {
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: window_list.title_length,
-                            place,
                         },
                     )
                     .map(WindowListSettingsMessage::TitleLength),
@@ -140,9 +140,8 @@ impl WindowListSettingsGroup {
                 Some(self.window_row_layout.hover_card(
                     config,
                     clock,
-                    SwitchRowInput {
+                    SwitchRowFromParent {
                         setting: window_list.row_layout,
-                        place: NodePlace::PanelItem,
                     },
                 ))
             }
@@ -150,9 +149,8 @@ impl WindowListSettingsGroup {
                 Some(self.window_title_length.hover_card(
                     config,
                     clock,
-                    SwitchRowInput {
+                    SwitchRowFromParent {
                         setting: window_list.title_length,
-                        place: NodePlace::PanelItem,
                     },
                 ))
             }
@@ -182,15 +180,15 @@ impl WindowListSettingsGroup {
         clock: Clock,
         window_list: &'node WindowList,
     ) -> Vec<Element<'node, WindowListSettingsMessage>> {
-        let place = NodePlace::PanelItem;
+        let place = DrawPlacement::PanelItem;
         pinned_view(self.window_row_layout.state.effective_pin(), || {
             self.window_row_layout
                 .view(
                     config,
                     clock,
-                    SwitchRowInput {
+                    place,
+                    SwitchRowFromParent {
                         setting: window_list.row_layout,
-                        place,
                     },
                 )
                 .map(WindowListSettingsMessage::RowLayout)
@@ -203,9 +201,9 @@ impl WindowListSettingsGroup {
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: window_list.title_length,
-                            place,
                         },
                     )
                     .map(WindowListSettingsMessage::TitleLength)
@@ -217,29 +215,32 @@ impl WindowListSettingsGroup {
 
 impl PanelNode for WindowListSettingsGroup {
     type Message = WindowListSettingsMessage;
-    type Input<'input> = PlacedReading<'input, WindowList>;
+    type FromParent<'parent> = &'parent WindowList;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, WindowList>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, WindowListSettingsMessage> {
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                Phosphor::Folders(Weight::Regular).into(),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    Phosphor::Folders(Weight::Regular).into(),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 Phosphor::Folders(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.reading),
+                self.pinned_rows_view(config, clock, from_parent),
             ),
-            NodePlace::Handle(_) => IconGlyph::from(Phosphor::Folders(Weight::Regular))
+            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Folders(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         }
     }
@@ -254,11 +255,9 @@ impl PanelNode for WindowListSettingsGroup {
             WindowListSettingsMessage::RowLayout(SwitchRowMessage::Pressed) => NodeAction::Shell(
                 ShellRequest::WindowPreference(WindowPreferenceMessage::ToggleRowLayout),
             ),
-            WindowListSettingsMessage::TitleLength(SwitchRowMessage::Pressed) => {
-                NodeAction::Shell(ShellRequest::WindowPreference(
-                    WindowPreferenceMessage::ToggleTitleLength,
-                ))
-            }
+            WindowListSettingsMessage::TitleLength(SwitchRowMessage::Pressed) => NodeAction::Shell(
+                ShellRequest::WindowPreference(WindowPreferenceMessage::ToggleTitleLength),
+            ),
             WindowListSettingsMessage::RowLayout(message) => self
                 .window_row_layout
                 .update(message, config, clock)

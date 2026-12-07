@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::{BusLink, PlacedReading};
+use crate::group_indicators::node_tree::BusLink;
 mod color_temperature_card;
 mod color_temperature_rows;
 mod gamma_slider;
@@ -39,8 +39,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, GroupState, IndicatorState, Liveness, NodeAction, NodeGesture,
-        NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+        DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
         Presence,
     },
     slider_control::{ControlMessage, SliderControl, as_percent, percent_f},
@@ -166,22 +166,23 @@ impl ColorTemperatureGroup {
 
 impl PanelNode for ColorTemperatureGroup {
     type Message = ColorTemperatureMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ColorTemperatureMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ColorTemperatureMessage> {
             IconGlyph::from(Phosphor::ThermometerHot(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config))
@@ -189,17 +190,17 @@ impl PanelNode for ColorTemperatureGroup {
                         .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => self.gestures(config, place).panel_item(
+            DrawPlacement::Handle(_) => self.gestures(config, ()).panel_item(
                 row![icon_view(config), self.headline_view(config)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
             ),
-            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
                     PanelItem::new(icon_view(config))
                         .value(self.headline_view(config))
-                        .pressed_by(self.gestures(config, place))
+                        .pressed_by(self.gestures(config, ()))
                         .group_view(&self.state, config)
                 })
                 .into_iter()
@@ -209,35 +210,21 @@ impl PanelNode for ColorTemperatureGroup {
                             && self.warmth.presence(&self.gamma) == Presence::Listed)
                             .then(|| {
                                 self.warmth
-                                    .view(
-                                        config,
-                                        clock,
-                                        PlacedReading {
-                                            reading: &self.gamma,
-                                            place: NodePlace::PanelItem,
-                                        },
-                                    )
+                                    .view(config, clock, DrawPlacement::PanelItem, &self.gamma)
                                     .map(ColorTemperatureMessage::Warmth)
                             }),
                         (self.dimming.state.effective_pin() == PinState::Pinned
                             && self.dimming.presence(&self.gamma) == Presence::Listed)
                             .then(|| {
                                 self.dimming
-                                    .view(
-                                        config,
-                                        clock,
-                                        PlacedReading {
-                                            reading: &self.gamma,
-                                            place: NodePlace::PanelItem,
-                                        },
-                                    )
+                                    .view(config, clock, DrawPlacement::PanelItem, &self.gamma)
                                     .map(ColorTemperatureMessage::Dimming)
                             }),
                         (self.sun_follow.state.effective_pin() == PinState::Pinned
                             && self.sun_follow.presence() == Presence::Listed)
                             .then(|| {
                                 self.sun_follow
-                                    .view(config, clock, NodePlace::PanelItem)
+                                    .view(config, clock, DrawPlacement::PanelItem, ())
                                     .map(ColorTemperatureMessage::SunFollow)
                             }),
                     ]
@@ -252,7 +239,7 @@ impl PanelNode for ColorTemperatureGroup {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ColorTemperatureMessage> {
         match self.warmth.presence(&self.gamma) {
             Presence::Listed => NodeGestures {

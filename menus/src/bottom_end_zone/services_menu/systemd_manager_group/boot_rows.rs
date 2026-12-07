@@ -29,8 +29,8 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, PlacedReading, Presence,
+            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -67,13 +67,14 @@ impl BootDuration {
 
 impl PanelNode for BootDuration {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<BootTimeline>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<BootTimeline>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, SubscribedSnapshot<BootTimeline>>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -109,24 +110,23 @@ impl PanelNode for BootDuration {
         }
 
         let look = StatusLook {
-            severity: input
-                .reading
+            severity: from_parent
                 .get()
                 .map_or(Severity::Normal, boot_duration_severity),
             ..StatusLook::default()
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
-                    .value(value_view(config, input.reading, look))
+                    .value(value_view(config, from_parent, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(value_view(config, input.reading, look))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
+                .value(value_view(config, from_parent, look))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, look),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, look),
         }
     }
 
@@ -149,11 +149,11 @@ impl CardedNode for BootDuration {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let boot = input.reading;
+        let boot = from_parent;
         let sections = { boot.sections_described_by(boot_timeline_hover_card) };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }
 
@@ -181,13 +181,14 @@ impl StartupUnits {
 
 impl PanelNode for StartupUnits {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<BootTimeline>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<BootTimeline>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, SubscribedSnapshot<BootTimeline>>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -206,31 +207,30 @@ impl PanelNode for StartupUnits {
             )
         }
 
-        let look = input
-            .reading
+        let look = from_parent
             .get()
             .map_or_else(StatusLook::default, |timeline| {
                 StartupUnitsTimeline { timeline }.state()
             });
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
-                    .value(value_view(config, input.reading))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(badged(
+            DrawPlacement::PanelItem => PanelItem::new(badged(
                 config,
-                row![icon_view(config, look), value_view(config, input.reading)]
+                row![icon_view(config, look), value_view(config, from_parent)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
-                self.badge(input.reading),
+                self.badge(from_parent),
                 look,
             ))
             .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -253,15 +253,15 @@ impl CardedNode for StartupUnits {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let boot = input.reading;
+        let boot = from_parent;
         let sections = 'sections: {
             let Some(timeline) = boot.get() else {
                 break 'sections Vec::new();
             };
             boot.hover_card_with(StartupUnitsTimeline { timeline }.hover_card())
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -28,8 +28,8 @@ use super::{
     row_power::{PowerHints, RowPower, power_change_task, power_switched},
 };
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, NodeStateMessage,
+    PanelItem, PanelNode,
 };
 
 pub struct EngineContainerRow {
@@ -70,32 +70,29 @@ impl EngineContainerRow {
     }
 
     #[must_use]
-    pub fn value_view<'node>(
-        &self,
-        config: &Config,
-        place: NodePlace,
-    ) -> Element<'node, EngineContainerMessage> {
+    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, EngineContainerMessage> {
         power_switched(
             config,
             panel_text(&config.theme.font, self.record.label()).into(),
-            self.gestures(config, place).power_glyph(),
+            self.gestures(config, ()).power_glyph(),
         )
     }
 }
 
 impl PanelNode for EngineContainerRow {
     type Message = EngineContainerMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, EngineContainerMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -103,22 +100,22 @@ impl PanelNode for EngineContainerRow {
                             self.record.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, place))
+                        .value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, place))
-                .pressed_by(self.gestures(config, place))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .pressed_by(self.gestures(config, ()))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, place),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, EngineContainerMessage> {
         self.record
             .power()
@@ -186,9 +183,9 @@ impl CardedNode for EngineContainerRow {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.record.sections(clock))
     }
 }

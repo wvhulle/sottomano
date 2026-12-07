@@ -21,8 +21,8 @@ use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     top_end_zone::media_menu::media_group::player_group::PlayerReadings,
 };
@@ -178,10 +178,9 @@ impl TransportControl {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        input: PlacedReading<'_, PlayerReadings>,
+        input: &'_ PlayerReadings,
     ) -> Element<'node, TransportMessage> {
         let Some(button) = input
-            .reading
             .media
             .get()
             .and_then(|media| transport_button(self.kind, media))
@@ -198,39 +197,39 @@ impl TransportControl {
 
 impl PanelNode for TransportControl {
     type Message = TransportMessage;
-    type Input<'input> = PlacedReading<'input, PlayerReadings>;
+    type FromParent<'parent> = &'parent PlayerReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, PlayerReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TransportMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .glyph(self.icon_view(config, input))
+                        .glyph(self.icon_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self
-                .gestures(config, input)
-                .panel_item(self.icon_view(config, input)),
+            DrawPlacement::Handle(_) => self
+                .gestures(config, from_parent)
+                .panel_item(self.icon_view(config, from_parent)),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, PlayerReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TransportMessage> {
-        let Some(button) = input
-            .reading
+        let Some(button) = from_parent
             .media
             .get()
             .and_then(|media| transport_button(self.kind, media))
@@ -268,8 +267,8 @@ impl CardedNode for TransportControl {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }

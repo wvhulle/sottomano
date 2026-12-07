@@ -31,8 +31,8 @@ use sottomano_toml_config::Config;
 
 use super::{TailnetReadings, policy_file_access::PolicyFileAccess, running_presence};
 use crate::group_indicators::node_tree::{
-    BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
-    PanelItem, PanelNode, PlacedReading, Presence,
+    BusLink, CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, Presence,
 };
 
 fn policy_rule_table_row(policy_rule: &PolicyRule) -> TableRecord<3> {
@@ -160,28 +160,29 @@ impl PolicyFile {
 
 impl PanelNode for PolicyFile {
     type Message = PolicyFileMessage;
-    type Input<'input> = PlacedReading<'input, TailnetReadings>;
+    type FromParent<'parent> = &'parent TailnetReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, TailnetReadings>,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PolicyFileMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, PolicyFileMessage> {
             IconGlyph::from(Phosphor::Scroll(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -229,7 +230,7 @@ impl CardedNode for PolicyFile {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
             match &self.access {
@@ -239,6 +240,6 @@ impl CardedNode for PolicyFile {
                 }
             }
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

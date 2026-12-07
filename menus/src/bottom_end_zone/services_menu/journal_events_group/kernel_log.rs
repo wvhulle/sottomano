@@ -46,8 +46,8 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -197,13 +197,14 @@ impl KernelLog {
 
 impl PanelNode for KernelLog {
     type Message = KernelLogMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, KernelLogMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, KernelLogMessage> {
             status_glyph(
@@ -214,9 +215,9 @@ impl PanelNode for KernelLog {
         }
 
         let look = self.status_look(clock.wall);
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
@@ -224,7 +225,7 @@ impl PanelNode for KernelLog {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(badged(
+            DrawPlacement::PanelItem => PanelItem::new(badged(
                 config,
                 row![icon_view(config, look), self.value_view(config)]
                     .spacing(config.theme.spacing.item_gap)
@@ -233,16 +234,16 @@ impl PanelNode for KernelLog {
                 self.badge(clock.wall),
                 look,
             ))
-            .pressed_by(self.gestures(config, place))
+            .pressed_by(self.gestures(config, ()))
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, KernelLogMessage> {
         let journal_args = Some(KernelOccurrence::follow_log_args());
         NodeGestures {
@@ -302,9 +303,9 @@ impl CardedNode for KernelLog {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.sections(clock.wall))
     }
 }

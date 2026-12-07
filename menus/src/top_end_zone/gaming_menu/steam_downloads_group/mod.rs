@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
 };
 
-use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::CardedNode;
 mod download_entry;
 mod download_rate;
 mod downloads_rows;
@@ -35,9 +35,9 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    download_entry::{DownloadEntryInput, DownloadEntryRow, entry_app},
+    download_entry::{DownloadEntryFromParent, DownloadEntryRow, entry_app},
     download_rate::{
-        DOWNLOAD_RATE_NAME, DownloadRateRow, HIDDEN_ENTRIES_NAME, HiddenEntriesInput,
+        DOWNLOAD_RATE_NAME, DownloadRateRow, HIDDEN_ENTRIES_NAME, HiddenEntriesFromParent,
         HiddenEntriesRow,
     },
 };
@@ -45,8 +45,9 @@ use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::{
         node_tree::{
-            GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
+            DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture,
+            NodeGestures, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+            RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -185,13 +186,14 @@ fn opened_downloads() -> NodeAction<SteamDownloadsMessage> {
 
 impl PanelNode for SteamDownloadsGroup {
     type Message = SteamDownloadsMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SteamDownloadsMessage> {
         let headline = match self.content_activity.get() {
             Some(activity)
@@ -201,32 +203,32 @@ impl PanelNode for SteamDownloadsGroup {
             }
             Some(_) | None => Space::new().into(),
         };
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(headline)
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(self.icon_view(config))
                         .value(headline)
-                        .pressed_by(self.gestures(config, place))
+                        .pressed_by(self.gestures(config, ()))
                         .group_view(&self.state, config)
                 });
                 Row::with_children(pinned_headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
-                    place,
+                    placement,
                     RowSelection::Pinned,
                     |_row_state, element| element,
                 )))
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => self.gestures(config, place).panel_item(
+            DrawPlacement::Handle(_) => self.gestures(config, ()).panel_item(
                 row![self.icon_view(config), headline]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
@@ -238,7 +240,7 @@ impl PanelNode for SteamDownloadsGroup {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, SteamDownloadsMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -320,19 +322,11 @@ impl SteamDownloadsGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let place = NodePlace::PanelItem;
         let Some(activity) = self.content_activity.get() else {
-            return Some(self.gestures(config, place).hover_card(Vec::new()));
+            return Some(self.gestures(config, ()).hover_card(Vec::new()));
         };
         if *row == self.rate.name() {
-            return Some(self.rate.hover_card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: activity,
-                    place,
-                },
-            ));
+            return Some(self.rate.hover_card(config, clock, activity));
         }
         if *row == self.hidden_entries.name() {
             let waiting_count = waiting_entries(activity).count();
@@ -340,10 +334,7 @@ impl SteamDownloadsGroup {
             return Some(self.hidden_entries.hover_card(
                 config,
                 clock,
-                HiddenEntriesInput {
-                    hidden_count,
-                    place,
-                },
+                HiddenEntriesFromParent { hidden_count },
             ));
         }
         let Some(entry) = activity
@@ -351,7 +342,7 @@ impl SteamDownloadsGroup {
             .iter()
             .find(|entry| NodeName::Named(entry_app(entry).name.clone().into()) == *row)
         else {
-            return Some(self.gestures(config, place).hover_card(Vec::new()));
+            return Some(self.gestures(config, ()).hover_card(Vec::new()));
         };
         let entry_row = self
             .entry_rows
@@ -360,10 +351,9 @@ impl SteamDownloadsGroup {
         Some(entry_row.hover_card(
             config,
             clock,
-            DownloadEntryInput {
+            DownloadEntryFromParent {
                 entry,
                 activity: &self.content_activity,
-                place,
             },
         ))
     }

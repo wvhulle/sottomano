@@ -1,7 +1,7 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
 use crate::{
-    group_indicators::node_tree::{CardedNode, PlacedReading},
+    group_indicators::node_tree::CardedNode,
     top_end_zone::media_menu::media_group::player_group::PlayerReadings,
 };
 mod confirm_button;
@@ -34,7 +34,7 @@ use self::confirm_button::configured_confirm_button;
 use crate::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
         NodeStateMessage, PanelItem, PanelNode, Presence,
     },
 };
@@ -75,13 +75,14 @@ impl StopButton {
 
 impl PanelNode for StopButton {
     type Message = StopMessage;
-    type Input<'input> = PlacedReading<'input, PlayerReadings>;
+    type FromParent<'parent> = &'parent PlayerReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, PlayerReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, StopMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, StopMessage> {
             status_glyph(
@@ -91,28 +92,30 @@ impl PanelNode for StopButton {
             )
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .glyph(icon_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.gestures(config, input).panel_item(icon_view(config)),
+            DrawPlacement::Handle(_) => self
+                .gestures(config, from_parent)
+                .panel_item(icon_view(config)),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, PlayerReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, StopMessage> {
-        let Some(media) = input.reading.media.get() else {
+        let Some(media) = from_parent.media.get() else {
             return NodeGestures::default();
         };
         match Self::presence(media) {
@@ -149,9 +152,9 @@ impl CardedNode for StopButton {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }
 
@@ -204,33 +207,34 @@ impl QuitButton {
 
 impl PanelNode for QuitButton {
     type Message = QuitMessage;
-    type Input<'input> = PlacedReading<'input, PlayerReadings>;
+    type FromParent<'parent> = &'parent PlayerReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, PlayerReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, QuitMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem | NodePlace::Handle(_) => self.value_view(config),
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, PlayerReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, QuitMessage> {
-        let Some(media) = input.reading.media.get() else {
+        let Some(media) = from_parent.media.get() else {
             return NodeGestures::default();
         };
         match Self::presence(media) {
@@ -274,8 +278,8 @@ impl CardedNode for QuitButton {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }

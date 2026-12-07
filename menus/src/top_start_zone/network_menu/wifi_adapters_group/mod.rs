@@ -24,7 +24,8 @@ use self::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage};
 use super::{discovery_freshness::DiscoveryFreshness, interface_group_titles::AttachmentTitles};
 use crate::group_indicators::{
     node_tree::{
-        BusLink, CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, RestoredStates,
+        BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -162,7 +163,7 @@ impl WifiAdapters {
                 let instance_key = device.clone();
                 CascadeGroup {
                     identity: instance.state.identity.clone(),
-                    header: instance.view(config, clock, NodePlace::MenuHeader(layout)),
+                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                     rows: instance.rows_view(config, clock, layout),
                 }
                 .map(move |message| WifiAdaptersMessage::Instance(instance_key.clone(), message))
@@ -187,33 +188,35 @@ impl WifiAdapters {
 
 impl PanelNode for WifiAdapters {
     type Message = WifiAdaptersMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, WifiAdaptersMessage> {
         let instance_views = self.adapters.iter().map(|(device, instance)| {
             instance
                 .view(
                     config,
                     clock,
-                    match place {
-                        NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
-                        NodePlace::MenuHeader(_) | NodePlace::PanelItem | NodePlace::Handle(_) => {
-                            place
-                        }
+                    match placement {
+                        DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::MenuHeader(_)
+                        | DrawPlacement::PanelItem
+                        | DrawPlacement::Handle(_) => placement,
                     },
+                    (),
                 )
                 .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
         });
-        match place {
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+        match placement {
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(instance_views).into()
             }
-            NodePlace::PanelItem | NodePlace::Handle(_) => {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 Row::with_children(instance_views).into()
             }
         }

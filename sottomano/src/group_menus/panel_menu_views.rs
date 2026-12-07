@@ -1,10 +1,9 @@
 use corredo::{popovers::MenuRowLayout, transitions::ExpansionState};
 use sottomano_menus::{
-    bottom_start_zone::settings_menu::SettingsMenuInput,
+    bottom_start_zone::settings_menu::SettingsMenuFromParent,
     group_indicators::{
-        group_events::GroupEvent,
-        indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::{CascadeGroup, NodePlace},
+        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+        node_tree::CascadeGroup,
     },
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
@@ -83,10 +82,9 @@ impl DesktopShell {
         }
     }
 
-    pub(crate) fn settings_input(&self, place: NodePlace) -> SettingsMenuInput<'_> {
+    pub(crate) fn settings_input(&self) -> SettingsMenuFromParent<'_> {
         let contents = &self.panel_contents;
-        SettingsMenuInput {
-            place,
+        SettingsMenuFromParent {
             shell_appearance: contents
                 .panel_menus
                 .shell_appearance(contents.group_menus.layer.appearance()),
@@ -190,19 +188,22 @@ impl DesktopShell {
                     config,
                     clock,
                     layout,
-                    self.settings_input(NodePlace::MenuRow(layout)),
+                    self.settings_input(),
                 ),
                 PanelMenusMessage::from,
             )
             .into_iter()
-            .chain(GroupMenuSettingsPanel {
-                node_states: &contents.group_menus,
-            }
-            .cascade_groups(config, clock, layout)
-            .map(|cascade_group| {
-                cascade_group
-                    .map(|message| GroupEvent::from(IndicatorGroupInteraction::GroupMenus(message)))
-            }))
+            .chain(
+                GroupMenuSettingsPanel {
+                    node_states: &contents.group_menus,
+                }
+                .cascade_groups(config, clock, layout)
+                .map(|cascade_group| {
+                    cascade_group.map(|message| {
+                        GroupEvent::from(IndicatorGroupInteraction::GroupMenus(message))
+                    })
+                }),
+            )
             .chain([contents
                 .window_menu_bar
                 .switch_cascade_group(config, clock, layout)
@@ -261,12 +262,12 @@ impl DesktopShell {
                 &self.icon_catalog,
                 &self.window_placement,
             ),
-            GroupMenuTopic::Settings => menus.bottom_start.settings.card(
-                key,
-                config,
-                clock,
-                self.settings_input(NodePlace::PanelItem),
-            ),
+            GroupMenuTopic::Settings => {
+                menus
+                    .bottom_start
+                    .settings
+                    .card(key, config, clock, self.settings_input())
+            }
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower => None,

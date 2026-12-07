@@ -30,8 +30,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::node_tree::{
-    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 const STALL_WARNING_PERCENT: f64 = 10.0;
@@ -147,7 +147,7 @@ impl LimitedCgroupRow {
     pub fn value_view<'node>(
         &self,
         config: &Config,
-        _place: NodePlace,
+        _place: DrawPlacement,
     ) -> Element<'node, LimitedCgroupMessage> {
         panel_text(&config.theme.font, self.usage_text()).into()
     }
@@ -155,17 +155,18 @@ impl LimitedCgroupRow {
 
 impl PanelNode for LimitedCgroupRow {
     type Message = LimitedCgroupMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, LimitedCgroupMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -173,22 +174,22 @@ impl PanelNode for LimitedCgroupRow {
                             self.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, place))
+                        .value(self.value_view(config, placement))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, place))
-                .pressed_by(self.gestures(config, place))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config, placement))
+                .pressed_by(self.gestures(config, ()))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, place),
+            DrawPlacement::Handle(_) => self.value_view(config, placement),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, LimitedCgroupMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -231,7 +232,7 @@ impl CardedNode for LimitedCgroupRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
             vec![Section::new(
@@ -239,6 +240,6 @@ impl CardedNode for LimitedCgroupRow {
                 dictionary_table(self.detail_entries()),
             )]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

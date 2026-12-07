@@ -21,8 +21,8 @@ use sottomano_toml_config::Config;
 use super::mobile_modem::MobileModemReadings;
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading, Presence,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::{
         AddressFamily, InterfaceAddressIndicator,
@@ -65,25 +65,26 @@ impl ModemAddress {
 
 impl PanelNode for ModemAddress {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, MobileModemReadings>;
+    type FromParent<'parent> = &'parent MobileModemReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, MobileModemReadings>,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 PanelItem::new(self.icon_view(config)).view(&self.state, config)
             }
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -106,9 +107,9 @@ impl CardedNode for ModemAddress {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = 'sections: {
             let BearerAddress::Assigned(address) = self.family_address(readings) else {
                 break 'sections Vec::new();
@@ -118,6 +119,6 @@ impl CardedNode for ModemAddress {
                 dictionary_table([LabeledValue::new("Address", address.as_str())]),
             )]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

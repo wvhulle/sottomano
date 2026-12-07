@@ -3,7 +3,6 @@ use sottomano_surfaces::shell_theme::{
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::PlacedReading;
 pub mod inline_top_menus;
 pub mod menu_bar_switch;
 pub mod menu_bar_switch_group;
@@ -55,7 +54,7 @@ use self::{
 use crate::{
     group_indicators::{
         group_events::GroupEvent,
-        node_tree::{CascadeGroup, NodeAction, NodePlace, PanelNode},
+        node_tree::{CascadeGroup, DrawPlacement, NodeAction, PanelNode},
     },
     group_menus::{
         group_menu_state::MenuTopicPresence,
@@ -306,10 +305,8 @@ impl WindowMenuBar {
             header: self.switch.view(
                 config,
                 clock,
-                PlacedReading {
-                    reading: &self.focused_menu_bar,
-                    place: NodePlace::MenuHeader(layout),
-                },
+                DrawPlacement::MenuHeader(layout),
+                &self.focused_menu_bar,
             ),
             rows: self
                 .switch

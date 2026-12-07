@@ -39,7 +39,7 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -144,20 +144,20 @@ impl CaldavGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, CaldavMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         let configured = self.configured(config);
         [
             (self.upcoming_events.presence(configured) == Presence::Listed).then(|| {
                 self.upcoming_events.state.menu_item(
                     self.upcoming_events
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(CaldavMessage::UpcomingEvents),
                 )
             }),
             (self.open_tasks.presence(configured) == Presence::Listed).then(|| {
                 self.open_tasks.state.menu_item(
                     self.open_tasks
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(CaldavMessage::OpenTasks),
                 )
             }),
@@ -186,23 +186,24 @@ impl CaldavGroup {
 
 impl PanelNode for CaldavGroup {
     type Message = CaldavMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CaldavMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => self.icon_view(config),
-            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+            DrawPlacement::Handle(_) => self.icon_view(config),
+            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| PanelItem::new(self.icon_view(config)).group_view(&self.state, config))
                 .into_iter()
                 .chain(
@@ -212,7 +213,7 @@ impl PanelNode for CaldavGroup {
                                 == Presence::Listed)
                             .then(|| {
                                 self.upcoming_events
-                                    .view(config, clock, NodePlace::PanelItem)
+                                    .view(config, clock, DrawPlacement::PanelItem, ())
                                     .map(CaldavMessage::UpcomingEvents)
                             }),
                         (self.open_tasks.state.effective_pin() == PinState::Pinned
@@ -220,7 +221,7 @@ impl PanelNode for CaldavGroup {
                                 == Presence::Listed)
                             .then(|| {
                                 self.open_tasks
-                                    .view(config, clock, NodePlace::PanelItem)
+                                    .view(config, clock, DrawPlacement::PanelItem, ())
                                     .map(CaldavMessage::OpenTasks)
                             }),
                     ]
@@ -315,16 +316,12 @@ impl CaldavGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.upcoming_events.name() => Some(self.upcoming_events.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.open_tasks.name() => Some(self.open_tasks.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.upcoming_events.name() => {
+                Some(self.upcoming_events.hover_card(config, clock, ()))
+            }
+            name if *name == self.open_tasks.name() => {
+                Some(self.open_tasks.hover_card(config, clock, ()))
+            }
             _ => None,
         }
     }

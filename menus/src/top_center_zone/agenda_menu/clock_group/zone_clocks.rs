@@ -14,8 +14,8 @@ use sottomano_toml_config::Config;
 use super::zone_clock::{ZoneClock, ZoneClockMessage, ZoneTime, zone_clock_name};
 use crate::group_indicators::{
     node_tree::{
-        GroupSetting, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelNode,
-        PinState, RestoredStates,
+        DrawPlacement, GroupSetting, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -99,7 +99,7 @@ impl ZoneClocks {
             .map(|zone_clock| {
                 zone_clock.state.menu_item(
                     zone_clock
-                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
                         .map(instance_message(zone_clock.zone)),
                 )
             })
@@ -109,35 +109,36 @@ impl ZoneClocks {
 
 impl PanelNode for ZoneClocks {
     type Message = ZoneClocksMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ZoneClocksMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 Column::with_children(self.clocks.iter().map(|zone_clock| {
                     zone_clock
-                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
                         .map(instance_message(zone_clock.zone))
                 }))
                 .into()
             }
-            NodePlace::PanelItem => row(self
+            DrawPlacement::PanelItem => row(self
                 .clocks
                 .iter()
                 .filter(|zone_clock| zone_clock.state.effective_pin() == PinState::Pinned)
                 .map(|zone_clock| {
                     zone_clock
-                        .view(config, clock, NodePlace::PanelItem)
+                        .view(config, clock, DrawPlacement::PanelItem, ())
                         .map(instance_message(zone_clock.zone))
                 }))
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 

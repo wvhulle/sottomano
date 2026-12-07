@@ -11,7 +11,7 @@ use super::{
     storage_space_group::StorageSpaceMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -24,35 +24,36 @@ pub enum StorageMenuMessage {
 
 impl PanelNode for StorageMenu {
     type Message = StorageMenuMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, StorageMenuMessage> {
-        let child_place = match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
-                NodePlace::MenuHeader(layout)
+        let child_place = match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+                DrawPlacement::MenuHeader(layout)
             }
-            NodePlace::PanelItem => NodePlace::PanelItem,
-            NodePlace::Handle(_) => return Space::new().into(),
+            DrawPlacement::PanelItem => DrawPlacement::PanelItem,
+            DrawPlacement::Handle(_) => return Space::new().into(),
         };
         let children = [
             self.storage_space_group
-                .view(config, clock, child_place)
+                .view(config, clock, child_place, ())
                 .map(StorageMenuMessage::StorageSpace),
             self.physical_drive_group
-                .view(config, clock, child_place)
+                .view(config, clock, child_place, ())
                 .map(StorageMenuMessage::PhysicalDrive),
             self.mtp_device_group
-                .view(config, clock, child_place)
+                .view(config, clock, child_place, ())
                 .map(StorageMenuMessage::MtpDevice),
         ];
         match child_place {
-            NodePlace::PanelItem => Row::with_children(children).into(),
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_) => {
+            DrawPlacement::PanelItem => Row::with_children(children).into(),
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
                 Column::with_children(children).into()
             }
         }

@@ -23,16 +23,16 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    Action, ControllerGroup, ControllerMessage, ControllerRowInput, DiscoveryMessage, GamepadGroup,
-    GamepadMessage, compositor_driving::CompositorDrivingMessage,
+    Action, ControllerGroup, ControllerMessage, ControllerRowFromParent, DiscoveryMessage,
+    GamepadGroup, GamepadMessage, compositor_driving::CompositorDrivingMessage,
     controller_battery::ControllerBattery, controller_custody_key,
     controller_discovery_failure::ControllerDiscovery, sqlite_desktop_driving_controllers,
     usb_cable::UsbCableMessage,
 };
 use crate::{
     group_indicators::node_tree::{
-        BusLink, CardedNode, CascadeGroup, Liveness, NodeAction, NodePlace, NodeStateMessage,
-        PanelNode, PlacedReading, RestoredStates,
+        BusLink, CardedNode, CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage,
+        PanelNode, RestoredStates,
     },
     panel_menus::menu_update::ShellRequest,
 };
@@ -51,10 +51,8 @@ impl GamepadGroup {
                     header: self.discovery.view(
                         config,
                         clock,
-                        PlacedReading {
-                            reading: failure,
-                            place: NodePlace::MenuHeader(layout),
-                        },
+                        DrawPlacement::MenuHeader(layout),
+                        failure,
                     ),
                     rows: self.discovery.rows_view(config, clock, failure, layout),
                 }
@@ -68,16 +66,15 @@ impl GamepadGroup {
             .filter_map(|(gamepad, link)| {
                 let custody_key = controller_custody_key(link).to_owned();
                 let group = self.controller_groups.get(&custody_key)?;
-                let input = ControllerRowInput {
+                let input = ControllerRowFromParent {
                     readings: &self.readings,
                     gamepad,
                     link,
-                    place: NodePlace::MenuHeader(layout),
                 };
                 Some(
                     CascadeGroup {
                         identity: group.state.identity.clone(),
-                        header: group.view(config, clock, input),
+                        header: group.view(config, clock, DrawPlacement::MenuHeader(layout), input),
                         rows: group.rows_view(config, clock, input, layout),
                     }
                     .map(move |message| GamepadMessage::Controller(custody_key.clone(), message)),
@@ -152,14 +149,11 @@ impl GamepadGroup {
         if let ControllerDiscovery::Failed(failure) = &self.readings.controller_discovery
             && key.group == self.discovery.state.identity
         {
-            return Some(self.discovery.failure_row.hover_card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: failure,
-                    place: NodePlace::PanelItem,
-                },
-            ));
+            return Some(
+                self.discovery
+                    .failure_row
+                    .hover_card(config, clock, failure),
+            );
         }
         self.readings
             .controllers_in_player_order()
@@ -170,11 +164,10 @@ impl GamepadGroup {
                     group.card(
                         config,
                         clock,
-                        ControllerRowInput {
+                        ControllerRowFromParent {
                             readings: &self.readings,
                             gamepad,
                             link,
-                            place: NodePlace::PanelItem,
                         },
                         &row,
                     )
@@ -186,25 +179,19 @@ impl GamepadGroup {
 
 impl PanelNode for GamepadGroup {
     type Message = GamepadMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, GamepadMessage> {
         let discovery = match &self.readings.controller_discovery {
             ControllerDiscovery::Failed(failure) => vec![
                 self.discovery
-                    .view(
-                        config,
-                        clock,
-                        PlacedReading {
-                            reading: failure,
-                            place,
-                        },
-                    )
+                    .view(config, clock, placement, failure)
                     .map(GamepadMessage::Discovery),
             ],
             ControllerDiscovery::Watching => Vec::new(),
@@ -221,11 +208,11 @@ impl PanelNode for GamepadGroup {
                         .view(
                             config,
                             clock,
-                            ControllerRowInput {
+                            placement,
+                            ControllerRowFromParent {
                                 readings: &self.readings,
                                 gamepad,
                                 link,
-                                place,
                             },
                         )
                         .map(move |message| {
@@ -235,11 +222,13 @@ impl PanelNode for GamepadGroup {
             })
             .chain(discovery)
             .collect();
-        match place {
-            NodePlace::PanelItem | NodePlace::Handle(_) => Row::with_children(controller_groups)
-                .align_y(Alignment::Center)
-                .into(),
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+        match placement {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
+                Row::with_children(controller_groups)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(controller_groups).into()
             }
         }

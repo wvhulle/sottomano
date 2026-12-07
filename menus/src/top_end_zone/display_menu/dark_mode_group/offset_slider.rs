@@ -19,8 +19,8 @@ use sottomano_toml_config::Config;
 use super::{OFFSET_MINUTES, OFFSET_STEP_MINUTES};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };
@@ -69,17 +69,18 @@ impl OffsetSlider {
 
 impl PanelNode for OffsetSlider {
     type Message = OffsetSliderMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, OffsetSliderMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -91,7 +92,7 @@ impl PanelNode for OffsetSlider {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 self.slider
                     .view(
                         config,
@@ -103,14 +104,14 @@ impl PanelNode for OffsetSlider {
                     .map(OffsetSliderMessage::Control),
             )
             .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, OffsetSliderMessage> {
         NodeGestures {
             gestures: self
@@ -155,9 +156,9 @@ impl CardedNode for OffsetSlider {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.slider.readout_hover_card())
     }
 }

@@ -3,7 +3,7 @@ mod do_not_disturb;
 pub mod pending_notifications;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis},
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
     theming::text_color,
 };
 use iced::{Alignment, Element, widget::row};
@@ -27,18 +27,17 @@ use self::{
 };
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
     top_center_zone::agenda_menu::quiet_schedule_group::QuietScheduleGroup,
 };
 
 #[derive(Clone, Copy)]
-pub struct NotificationInput<'input> {
+pub struct NotificationFromParent<'parent> {
     pub status: NotificationStatus,
     pub alert_sound: AlertSound,
-    pub quiet_schedule: &'input QuietScheduleGroup,
-    pub place: NodePlace,
+    pub quiet_schedule: &'parent QuietScheduleGroup,
 }
 
 pub struct NotificationGroup {
@@ -93,22 +92,23 @@ impl NotificationGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: NotificationInput<'node>,
+        input: NotificationFromParent<'node>,
+        layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, NotificationGroupMessage>> {
         vec![
             self.pending_notifications.state.menu_item(
                 self.pending_notifications
-                    .view(config, clock, input)
+                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
                     .map(NotificationGroupMessage::PendingNotifications),
             ),
             self.do_not_disturb.state.menu_item(
                 self.do_not_disturb
-                    .view(config, clock, input)
+                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
                     .map(NotificationGroupMessage::DoNotDisturb),
             ),
             self.alert_sound.state.menu_item(
                 self.alert_sound
-                    .view(config, clock, input)
+                    .view(config, clock, DrawPlacement::MenuRow(layout), input)
                     .map(NotificationGroupMessage::AlertSound),
             ),
         ]
@@ -126,11 +126,10 @@ impl NotificationGroup {
     ) -> Option<HoverCard> {
         let headline_name = self.pending_notifications.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = NotificationInput {
+        let input = NotificationFromParent {
             status,
             alert_sound,
             quiet_schedule,
-            place: NodePlace::PanelItem,
         };
         match row {
             name if *name == self.pending_notifications.name() => {
@@ -168,38 +167,39 @@ impl NotificationGroup {
 
 impl PanelNode for NotificationGroup {
     type Message = NotificationGroupMessage;
-    type Input<'input> = NotificationInput<'input>;
+    type FromParent<'parent> = NotificationFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: NotificationInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NotificationGroupMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NotificationGroupMessage> {
             IconGlyph::from(Phosphor::Tray(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(PendingNotifications::value_view(config, input.status))
+                    .value(PendingNotifications::value_view(config, from_parent.status))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => row![
-                PendingNotifications::icon_view(config, input.status),
-                PendingNotifications::value_view(config, input.status)
+            DrawPlacement::Handle(_) => row![
+                PendingNotifications::icon_view(config, from_parent.status),
+                PendingNotifications::value_view(config, from_parent.status)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
-                    PanelItem::new(PendingNotifications::icon_view(config, input.status))
-                        .value(PendingNotifications::value_view(config, input.status))
+                    PanelItem::new(PendingNotifications::icon_view(config, from_parent.status))
+                        .value(PendingNotifications::value_view(config, from_parent.status))
                         .group_view(&self.state, config)
                 })
                 .into_iter()
@@ -208,40 +208,19 @@ impl PanelNode for NotificationGroup {
                         (self.pending_notifications.state.effective_pin() == PinState::Pinned)
                             .then(|| {
                                 self.pending_notifications
-                                    .view(
-                                        config,
-                                        clock,
-                                        NotificationInput {
-                                            place: NodePlace::PanelItem,
-                                            ..input
-                                        },
-                                    )
+                                    .view(config, clock, DrawPlacement::PanelItem, from_parent)
                                     .map(NotificationGroupMessage::PendingNotifications)
                             }),
                         (self.do_not_disturb.state.effective_pin() == PinState::Pinned).then(
                             || {
                                 self.do_not_disturb
-                                    .view(
-                                        config,
-                                        clock,
-                                        NotificationInput {
-                                            place: NodePlace::PanelItem,
-                                            ..input
-                                        },
-                                    )
+                                    .view(config, clock, DrawPlacement::PanelItem, from_parent)
                                     .map(NotificationGroupMessage::DoNotDisturb)
                             },
                         ),
                         (self.alert_sound.state.effective_pin() == PinState::Pinned).then(|| {
                             self.alert_sound
-                                .view(
-                                    config,
-                                    clock,
-                                    NotificationInput {
-                                        place: NodePlace::PanelItem,
-                                        ..input
-                                    },
-                                )
+                                .view(config, clock, DrawPlacement::PanelItem, from_parent)
                                 .map(NotificationGroupMessage::AlertSound)
                         }),
                     ]

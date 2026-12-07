@@ -21,7 +21,7 @@ use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::
 use sottomano_toml_config::Config;
 
 use super::{
-    ControllerRowInput,
+    ControllerRowFromParent,
     compositor_driving::{COMPOSITOR_DRIVING_NAME, CompositorDrivingMessage, CompositorDrivingRow},
     connected_controller::{CONNECTED_CONTROLLER_NAME, ConnectedControllerRow},
     controller_battery::{CONTROLLER_BATTERY_NAME, ControllerBattery, ControllerBatteryRow},
@@ -33,7 +33,7 @@ use super::{
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         PanelItem, PanelNode, PinState,
     },
 };
@@ -68,7 +68,7 @@ impl From<NodeStateMessage> for ControllerMessage {
     }
 }
 
-fn kernel_link_shown(input: ControllerRowInput<'_>) -> bool {
+fn kernel_link_shown(input: ControllerRowFromParent<'_>) -> bool {
     !matches!(input.link.transport, GamepadTransport::Bluetooth { .. })
         && input.link.input_route == InputRoute::Kernel
 }
@@ -118,16 +118,14 @@ impl ControllerGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: ControllerRowInput<'node>,
+        input: ControllerRowFromParent<'node>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ControllerMessage>> {
         self.placed_rows(
             config,
             clock,
-            ControllerRowInput {
-                place: NodePlace::MenuRow(layout),
-                ..input
-            },
+            input,
+            DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
             IndicatorState::menu_item,
         )
@@ -137,7 +135,8 @@ impl ControllerGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        row_input: ControllerRowInput<'node>,
+        row_input: ControllerRowFromParent<'node>,
+        placement: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, ControllerMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -147,7 +146,7 @@ impl ControllerGroup {
                 placed(
                     &self.connected.state,
                     self.connected
-                        .view(config, clock, row_input)
+                        .view(config, clock, placement, row_input)
                         .map(ControllerMessage::Connected),
                 )
             });
@@ -157,7 +156,7 @@ impl ControllerGroup {
                 placed(
                     &self.compositor_driving.state,
                     self.compositor_driving
-                        .view(config, clock, row_input)
+                        .view(config, clock, placement, row_input)
                         .map(ControllerMessage::CompositorDriving),
                 )
             });
@@ -167,7 +166,7 @@ impl ControllerGroup {
             placed(
                 &self.link.state,
                 self.link
-                    .view(config, clock, row_input)
+                    .view(config, clock, placement, row_input)
                     .map(ControllerMessage::Link),
             )
         });
@@ -177,7 +176,7 @@ impl ControllerGroup {
                 placed(
                     &self.radio.state,
                     self.radio
-                        .view(config, clock, row_input)
+                        .view(config, clock, placement, row_input)
                         .map(ControllerMessage::Radio),
                 )
             });
@@ -187,7 +186,7 @@ impl ControllerGroup {
                 placed(
                     &self.battery.state,
                     self.battery
-                        .view(config, clock, row_input)
+                        .view(config, clock, placement, row_input)
                         .map(ControllerMessage::Battery),
                 )
             });
@@ -197,7 +196,7 @@ impl ControllerGroup {
                 placed(
                     &self.firmware.state,
                     self.firmware
-                        .view(config, clock, row_input)
+                        .view(config, clock, placement, row_input)
                         .map(ControllerMessage::Firmware),
                 )
             });
@@ -207,7 +206,7 @@ impl ControllerGroup {
                 placed(
                     &self.usb_cable.state,
                     self.usb_cable
-                        .view(config, clock, row_input)
+                        .view(config, clock, placement, row_input)
                         .map(ControllerMessage::UsbCable),
                 )
             });
@@ -260,20 +259,21 @@ impl ControllerGroup {
 
 impl PanelNode for ControllerGroup {
     type Message = ControllerMessage;
-    type Input<'input> = ControllerRowInput<'input>;
+    type FromParent<'parent> = ControllerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: ControllerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ControllerMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ControllerMessage> {
             IconGlyph::from(Phosphor::Joystick(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        let connected = input.connected_controller(config);
+        let connected = from_parent.connected_controller(config);
         let headline: Element<'node, ControllerMessage> = row![
             ConnectedControllerRow::icon_view(config, &connected, connected.status_look())
                 .map(ControllerMessage::Connected),
@@ -283,28 +283,29 @@ impl PanelNode for ControllerGroup {
         .spacing(config.theme.spacing.item_gap)
         .align_y(Alignment::Center)
         .into();
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(headline)
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_headline = (self.state.pin == PinState::Pinned)
                     .then(|| PanelItem::new(headline).group_view(&self.state, config));
                 Row::with_children(pinned_headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
-                    input,
+                    from_parent,
+                    DrawPlacement::PanelItem,
                     RowSelection::Pinned,
                     |_row_state, element| element,
                 )))
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![icon_view(config), headline]
+            DrawPlacement::Handle(_) => row![icon_view(config), headline]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),

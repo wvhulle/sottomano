@@ -5,8 +5,8 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ControllerRowInput, controller_group::ControllerGroup};
-use crate::group_indicators::node_tree::{CardedNode, NodePlace};
+use super::{ControllerRowFromParent, controller_group::ControllerGroup};
+use crate::group_indicators::node_tree::CardedNode;
 
 impl ControllerGroup {
     #[must_use]
@@ -14,15 +14,12 @@ impl ControllerGroup {
         &self,
         config: &Config,
         clock: Clock,
-        input: ControllerRowInput<'_>,
+        input: ControllerRowFromParent<'_>,
         row: &NodeName,
     ) -> Option<HoverCard> {
         let headline_name = self.connected.name();
         let row = self.state.headline_row(row, &headline_name);
-        let row_input = ControllerRowInput {
-            place: NodePlace::PanelItem,
-            ..input
-        };
+        let row_input = input;
         match row {
             name if *name == self.connected.name() => {
                 Some(self.connected.hover_card(config, clock, row_input))

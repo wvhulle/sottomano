@@ -18,9 +18,9 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{GameActivity, GameRowInput};
+use super::{GameActivity, GameRowFromParent};
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const GAME_PROCESSES_NAME: &str = "Processes";
@@ -33,13 +33,14 @@ impl GameProcessesRow {}
 
 impl PanelNode for GameProcessesRow {
     type Message = NodeStateMessage;
-    type Input<'input> = GameRowInput<'input>;
+    type FromParent<'parent> = GameRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: GameRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -60,18 +61,18 @@ impl PanelNode for GameProcessesRow {
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, input.activity))
+                    .value(value_view(config, from_parent.activity))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, input.activity))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, from_parent.activity))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.activity),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.activity),
         }
     }
 
@@ -94,9 +95,9 @@ impl CardedNode for GameProcessesRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let activity = input.activity;
+        let activity = from_parent.activity;
         let sections = 'sections: {
             let GameActivity::Running { running_game, .. } = activity else {
                 break 'sections Vec::new();
@@ -111,6 +112,6 @@ impl CardedNode for GameProcessesRow {
                 })),
             )]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

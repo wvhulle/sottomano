@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, PlacedReading};
+use crate::group_indicators::node_tree::BusLink;
 mod account;
 pub mod compositor;
 mod desktop_services;
@@ -41,8 +41,8 @@ use self::{
 use super::RowSelection;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, Presence,
+        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -129,11 +129,8 @@ impl Default for LoginSessionGroup {
 }
 
 impl LoginSessionGroup {
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, LoginSessionReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ LoginSessionReadings {
+        &self.readings
     }
 
     #[must_use]
@@ -153,7 +150,7 @@ impl LoginSessionGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
             IndicatorState::menu_item,
         )
@@ -163,7 +160,7 @@ impl LoginSessionGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, LoginSessionMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -172,7 +169,7 @@ impl LoginSessionGroup {
                 vec![placed(
                     &self.kernel.state,
                     self.kernel
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(LoginSessionMessage::Kernel),
                 )]
             }
@@ -184,7 +181,7 @@ impl LoginSessionGroup {
                     placed(
                         &self.seat.state,
                         self.seat
-                            .view(config, clock, self.row_input(place))
+                            .view(config, clock, place, self.row_input())
                             .map(LoginSessionMessage::Seat),
                     )
                 }),
@@ -192,7 +189,7 @@ impl LoginSessionGroup {
                     placed(
                         &self.login.state,
                         self.login
-                            .view(config, clock, self.row_input(place))
+                            .view(config, clock, place, self.row_input())
                             .map(LoginSessionMessage::Login),
                     )
                 }),
@@ -202,7 +199,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.account.state,
                             self.account
-                                .view(config, clock, self.row_input(place))
+                                .view(config, clock, place, self.row_input())
                                 .map(LoginSessionMessage::Account),
                         )
                     }),
@@ -212,7 +209,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.service_manager.state,
                             self.service_manager
-                                .view(config, clock, self.row_input(place))
+                                .view(config, clock, place, self.row_input())
                                 .map(LoginSessionMessage::ServiceManager),
                         )
                     }),
@@ -222,7 +219,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.compositor.state,
                             self.compositor
-                                .view(config, clock, self.row_input(place))
+                                .view(config, clock, place, self.row_input())
                                 .map(LoginSessionMessage::Compositor),
                         )
                     }),
@@ -232,7 +229,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.desktop_services.state,
                             self.desktop_services
-                                .view(config, clock, self.row_input(place))
+                                .view(config, clock, place, self.row_input())
                                 .map(LoginSessionMessage::DesktopServices),
                         )
                     }),
@@ -283,40 +280,41 @@ impl LoginSessionGroup {
 
 impl PanelNode for LoginSessionGroup {
     type Message = LoginSessionMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, LoginSessionMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, LoginSessionMessage> {
             IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let headline = (self.state.pin == PinState::Pinned)
                     .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config));
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
-                    place,
+                    placement,
                     RowSelection::Pinned,
                     |_row_state, element| element,
                 )))
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => icon_view(config),
+            DrawPlacement::Handle(_) => icon_view(config),
         }
     }
 

@@ -20,12 +20,12 @@ use sottomano_toml_config::Config;
 use crate::{
     bottom_start_zone::settings_menu::{
         layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
-        setting_switch_row::{SettingSwitchRow, SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
         node_tree::{
-            CardedNode, GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeOpening,
             NodeStateMessage, PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -65,9 +65,8 @@ impl From<NodeStateMessage> for NotificationSettingsMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct NotificationSettingsInput {
+pub struct NotificationSettingsFromParent {
     pub toast_arrangement: ToastArrangement,
-    pub place: NodePlace,
 }
 
 pub struct NotificationSettingsGroup {
@@ -124,9 +123,9 @@ impl NotificationSettingsGroup {
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        DrawPlacement::MenuRow(layout),
+                        SwitchRowFromParent {
                             setting: toast_arrangement,
-                            place: NodePlace::MenuRow(layout),
                         },
                     )
                     .map(NotificationSettingsMessage::ToastLayout),
@@ -147,9 +146,8 @@ impl NotificationSettingsGroup {
             None if *row == self.toast_layout.name() => Some(self.toast_layout.hover_card(
                 config,
                 clock,
-                SwitchRowInput {
+                SwitchRowFromParent {
                     setting: toast_arrangement,
-                    place: NodePlace::PanelItem,
                 },
             )),
             None => None,
@@ -180,7 +178,7 @@ impl NotificationSettingsGroup {
         clock: Clock,
         toast_arrangement: ToastArrangement,
     ) -> Vec<Element<'node, NotificationSettingsMessage>> {
-        let place = NodePlace::PanelItem;
+        let place = DrawPlacement::PanelItem;
         self.layer
             .pinned_views(config, clock)
             .into_iter()
@@ -190,9 +188,9 @@ impl NotificationSettingsGroup {
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: toast_arrangement,
-                            place,
                         },
                     )
                     .map(NotificationSettingsMessage::ToastLayout)
@@ -203,29 +201,32 @@ impl NotificationSettingsGroup {
 
 impl PanelNode for NotificationSettingsGroup {
     type Message = NotificationSettingsMessage;
-    type Input<'input> = NotificationSettingsInput;
+    type FromParent<'parent> = NotificationSettingsFromParent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: NotificationSettingsInput,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NotificationSettingsMessage> {
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                Phosphor::Stack(Weight::Regular).into(),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    Phosphor::Stack(Weight::Regular).into(),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 Phosphor::Stack(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.toast_arrangement),
+                self.pinned_rows_view(config, clock, from_parent.toast_arrangement),
             ),
-            NodePlace::Handle(_) => IconGlyph::from(Phosphor::Stack(Weight::Regular))
+            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Stack(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         }
     }

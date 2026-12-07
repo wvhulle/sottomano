@@ -22,8 +22,8 @@ use sottomano_toml_config::Config;
 
 use super::mobile_modem::MobileModemReadings;
 use crate::group_indicators::node_tree::{
-    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub struct ModemConnection {
@@ -48,14 +48,14 @@ impl ModemConnection {
 
 impl PanelNode for ModemConnection {
     type Message = ModemConnectionMessage;
-    type Input<'input> = PlacedReading<'input, MobileModemReadings>;
+    type FromParent<'parent> = &'parent MobileModemReadings;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, MobileModemReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ModemConnectionMessage> {
-        let readings = input.reading;
+        let readings = from_parent;
         let link_state = readings.modem.link_state();
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -77,7 +77,8 @@ impl PanelNode for ModemConnection {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, MobileModemReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ModemConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -106,20 +107,20 @@ impl PanelNode for ModemConnection {
             )
         }
 
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.reading))
-                        .value(value_view(config, input.reading, &gestures))
+                        .icon(move |_engagement| icon_view(config, from_parent))
+                        .value(value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
-                    icon_view(config, input.reading),
-                    value_view(config, input.reading, &gestures)
+                    icon_view(config, from_parent),
+                    value_view(config, from_parent, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -127,7 +128,7 @@ impl PanelNode for ModemConnection {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
         }
     }
 
@@ -158,9 +159,9 @@ impl CardedNode for ModemConnection {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = 'sections: {
             let modem = &readings.modem;
             if modem.state == ModemState::Unreported {
@@ -178,6 +179,6 @@ impl CardedNode for ModemConnection {
                 dictionary_table([connection_state].into_iter().chain(failure_reason)),
             )]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

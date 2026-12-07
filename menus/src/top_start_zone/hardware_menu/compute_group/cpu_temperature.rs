@@ -56,8 +56,8 @@ use super::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -257,13 +257,14 @@ impl CpuTemperature {
 
 impl PanelNode for CpuTemperature {
     type Message = CpuTemperatureMessage;
-    type Input<'input> = PlacedReading<'input, ComputeReadings>;
+    type FromParent<'parent> = &'parent ComputeReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, ComputeReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CpuTemperatureMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -290,18 +291,18 @@ impl PanelNode for CpuTemperature {
                 .view(config.theme.font.icon_size_px, look.glyph_color())
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, input.reading))
-                    .value(value_view(config, input.reading))
+                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
-                .value(value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
+                .value(value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -345,9 +346,9 @@ impl CardedNode for CpuTemperature {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             let live = readings.live();
             let throttling = readings.cpu_clock.sections_described_by(|cpu_clock| {
@@ -400,6 +401,6 @@ impl CardedNode for CpuTemperature {
                 .chain([core_temperatures])
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

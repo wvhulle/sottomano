@@ -1,6 +1,6 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
-use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::CardedNode;
 mod karaoke_lyric_line;
 
 use std::time::{Duration, Instant};
@@ -40,7 +40,9 @@ use sottomano_toml_config::{Config, severity::Severity};
 use self::karaoke_lyric_line::{INSTRUMENTAL_BREAK_MARK, KaraokeLyricLine, PlaybackPosition};
 use super::player_group::PlayerReadings;
 use crate::group_indicators::{
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    },
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -154,13 +156,14 @@ impl TrackLyricLine {}
 
 impl PanelNode for TrackLyricLine {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, PlayerReadings>;
+    type FromParent<'parent> = &'parent PlayerReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, PlayerReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -234,18 +237,18 @@ impl PanelNode for TrackLyricLine {
             }
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, input.reading))
-                    .value(value_view(config, clock, input.reading))
+                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .value(value_view(config, clock, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
-                .value(value_view(config, clock, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
+                .value(value_view(config, clock, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, clock, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
         }
     }
 
@@ -268,9 +271,9 @@ impl CardedNode for TrackLyricLine {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = 'sections: {
             let TrackLyricsLookup::Queried { lyrics, .. } = &readings.lyrics else {
                 break 'sections Vec::new();
@@ -280,6 +283,6 @@ impl CardedNode for TrackLyricLine {
             };
             lyrics_hover_card(lyrics, media, clock)
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

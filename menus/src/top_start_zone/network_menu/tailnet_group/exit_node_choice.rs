@@ -32,8 +32,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -117,14 +117,14 @@ impl ExitNodeChoice {
 
 impl PanelNode for ExitNodeChoice {
     type Message = TailnetRowMessage;
-    type Input<'input> = PlacedReading<'input, TailnetReadings>;
+    type FromParent<'parent> = &'parent TailnetReadings;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, TailnetReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = input.reading;
+        let readings = from_parent;
         let Some(exit_node_choices) = running_exit_node_choices(readings) else {
             return NodeGestures::default();
         };
@@ -153,22 +153,23 @@ impl PanelNode for ExitNodeChoice {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, TailnetReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TailnetRowMessage> {
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, input.reading, &gestures))
+                        .value(self.value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
                     self.icon_view(config),
-                    self.value_view(config, input.reading, &gestures)
+                    self.value_view(config, from_parent, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -176,7 +177,7 @@ impl PanelNode for ExitNodeChoice {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.reading, &gestures),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent, &gestures),
         }
     }
 
@@ -202,9 +203,9 @@ impl CardedNode for ExitNodeChoice {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = 'sections: {
             let Some(exit_node_choices) = running_exit_node_choices(readings) else {
                 break 'sections Vec::new();
@@ -213,6 +214,6 @@ impl CardedNode for ExitNodeChoice {
                 .exit_nodes
                 .hover_card_with(vec![self.status_section(exit_node_choices)])
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

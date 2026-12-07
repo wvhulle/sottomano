@@ -26,8 +26,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     indicator_drawing::failure_marker,
     node_tree::{
-        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, PlacedReading,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
 };
 
@@ -66,13 +66,14 @@ impl DiscoveryFailureRow {
 
 impl PanelNode for DiscoveryFailureRow {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, ChangeWatchFailure>;
+    type FromParent<'parent> = &'parent ChangeWatchFailure;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
@@ -82,18 +83,18 @@ impl PanelNode for DiscoveryFailureRow {
             )
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
                     .value(failure_marker(config, FAILED_LOOK))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, FAILED_LOOK))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, FAILED_LOOK))
                 .value(failure_marker(config, FAILED_LOOK))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => failure_marker(config, FAILED_LOOK),
+            DrawPlacement::Handle(_) => failure_marker(config, FAILED_LOOK),
         }
     }
 
@@ -116,10 +117,10 @@ impl CardedNode for DiscoveryFailureRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(self.sections(input.reading))
+        self.gestures(config, from_parent)
+            .hover_card(self.sections(from_parent))
     }
 }
 
@@ -175,14 +176,7 @@ impl DiscoveryGroup {
         vec![
             self.failure_row.state.menu_item(
                 self.failure_row
-                    .view(
-                        config,
-                        clock,
-                        PlacedReading {
-                            reading: failure,
-                            place: NodePlace::MenuRow(layout),
-                        },
-                    )
+                    .view(config, clock, DrawPlacement::MenuRow(layout), failure)
                     .map(DiscoveryMessage::FailureRow),
             ),
         ]
@@ -191,29 +185,30 @@ impl DiscoveryGroup {
 
 impl PanelNode for DiscoveryGroup {
     type Message = DiscoveryMessage;
-    type Input<'input> = PlacedReading<'input, ChangeWatchFailure>;
+    type FromParent<'parent> = &'parent ChangeWatchFailure;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, ChangeWatchFailure>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DiscoveryMessage> {
-        let place = input.place;
+        let place = placement;
         fn icon_view<'node>(config: &Config) -> Element<'node, DiscoveryMessage> {
             IconGlyph::from(Phosphor::Joystick(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
         match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(failure_marker(config, FAILED_LOOK))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(icon_view(config))
                         .value(failure_marker(config, FAILED_LOOK))
@@ -222,17 +217,19 @@ impl PanelNode for DiscoveryGroup {
                 let failure_row = (self.failure_row.state.effective_pin() == PinState::Pinned)
                     .then(|| {
                         self.failure_row
-                            .view(config, clock, input)
+                            .view(config, clock, placement, from_parent)
                             .map(DiscoveryMessage::FailureRow)
                     });
                 Row::with_children(headline.into_iter().chain(failure_row))
                     .align_y(Alignment::Center)
                     .into()
             }
-            NodePlace::Handle(_) => row![icon_view(config), failure_marker(config, FAILED_LOOK)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
+            DrawPlacement::Handle(_) => {
+                row![icon_view(config), failure_marker(config, FAILED_LOOK)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 

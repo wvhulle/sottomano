@@ -19,20 +19,19 @@ use super::{
     clock_group::ClockMessage,
     location_group::LocationMessage,
     notification_group::{
-        DoNotDisturbMessage, NotificationGroupMessage, NotificationInput, alert_sound::AlertSound,
-        pending_notifications::NotificationStatus,
+        DoNotDisturbMessage, NotificationFromParent, NotificationGroupMessage,
+        alert_sound::AlertSound, pending_notifications::NotificationStatus,
     },
     quiet_schedule_group::{QuietScheduleGroup, QuietScheduleMessage},
     session_focus_group::{SessionFocusGroup, SessionFocusMessage},
     weather_group::WeatherMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 
 #[derive(Clone, Copy)]
-pub struct AgendaMenuInput {
-    pub place: NodePlace,
+pub struct AgendaMenuFromParent {
     pub status: NotificationStatus,
     pub alert_sound: AlertSound,
 }
@@ -100,56 +99,57 @@ impl AgendaMenu {
 
 impl PanelNode for AgendaMenu {
     type Message = AgendaMenuMessage;
-    type Input<'input> = AgendaMenuInput;
+    type FromParent<'parent> = AgendaMenuFromParent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: AgendaMenuInput,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AgendaMenuMessage> {
         let groups_at = |place| {
             [
                 self.clock_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(AgendaMenuMessage::Clock),
                 self.caldav_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(AgendaMenuMessage::Caldav),
                 self.weather_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(AgendaMenuMessage::Weather),
                 self.location_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(AgendaMenuMessage::Location),
                 self.quiet_schedule_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(AgendaMenuMessage::QuietSchedule),
                 self.notification_group
                     .view(
                         config,
                         clock,
-                        NotificationInput {
-                            status: input.status,
-                            alert_sound: input.alert_sound,
+                        place,
+                        NotificationFromParent {
+                            status: from_parent.status,
+                            alert_sound: from_parent.alert_sound,
                             quiet_schedule: &self.quiet_schedule_group,
-                            place,
                         },
                     )
                     .map(AgendaMenuMessage::Notification),
                 self.session_focus_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(AgendaMenuMessage::SessionFocus),
             ]
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
-                Column::with_children(groups_at(NodePlace::MenuHeader(layout))).into()
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+                Column::with_children(groups_at(DrawPlacement::MenuHeader(layout))).into()
             }
-            NodePlace::PanelItem => row(groups_at(NodePlace::PanelItem))
+            DrawPlacement::PanelItem => row(groups_at(DrawPlacement::PanelItem))
                 .align_y(Alignment::Center)
                 .into(),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -282,7 +282,7 @@ impl AgendaMenu {
                 identity: self.clock_group.state.identity.clone(),
                 header: self
                     .clock_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                    .view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                 rows: self.clock_group.rows_view(config, clock, layout),
             }
             .map(AgendaMenuMessage::Clock),
@@ -290,9 +290,12 @@ impl AgendaMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.caldav_group.state.identity.clone(),
-                header: self
-                    .caldav_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.caldav_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.caldav_group.rows_view(config, clock, layout),
             }
             .map(AgendaMenuMessage::Caldav),
@@ -300,9 +303,12 @@ impl AgendaMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.weather_group.state.identity.clone(),
-                header: self
-                    .weather_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.weather_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.weather_group.rows_view(config, clock, layout),
             }
             .map(AgendaMenuMessage::Weather),
@@ -310,9 +316,12 @@ impl AgendaMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.location_group.state.identity.clone(),
-                header: self
-                    .location_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.location_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.location_group.rows_view(config, clock, layout),
             }
             .map(AgendaMenuMessage::Location),
@@ -323,7 +332,8 @@ impl AgendaMenu {
                 header: self.quiet_schedule_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.quiet_schedule_group.rows_view(config, clock, layout),
             }
@@ -335,22 +345,22 @@ impl AgendaMenu {
                 header: self.notification_group.view(
                     config,
                     clock,
-                    NotificationInput {
+                    DrawPlacement::MenuHeader(layout),
+                    NotificationFromParent {
                         status,
                         alert_sound,
                         quiet_schedule: &self.quiet_schedule_group,
-                        place: NodePlace::MenuHeader(layout),
                     },
                 ),
                 rows: self.notification_group.rows_view(
                     config,
                     clock,
-                    NotificationInput {
+                    NotificationFromParent {
                         status,
                         alert_sound,
                         quiet_schedule: &self.quiet_schedule_group,
-                        place: NodePlace::MenuHeader(layout),
                     },
+                    layout,
                 ),
             }
             .map(AgendaMenuMessage::Notification),
@@ -358,9 +368,12 @@ impl AgendaMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.session_focus_group.state.identity.clone(),
-                header: self
-                    .session_focus_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.session_focus_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.session_focus_group.rows_view(config, clock, layout),
             }
             .map(AgendaMenuMessage::SessionFocus),

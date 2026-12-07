@@ -7,7 +7,7 @@ use sottomano_surfaces::{
 };
 
 use self::cli_spend::copilot_ccusage_panel_visibility;
-use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 mod cli_spend;
 mod free_quota;
 mod metered_quota;
@@ -45,13 +45,13 @@ use crate::{
     bottom_end_zone::services_menu::{
         most_used_model::{
             MOST_USED_MODEL_NAME, MOST_USED_SPEND_NAME, MostUsedModel, MostUsedSpend,
-            RankingRowInput,
+            RankingRowFromParent,
         },
         row_shown,
     },
     group_indicators::{
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+            AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
             NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -140,10 +140,10 @@ impl CopilotUsageGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, CopilotUsageMessage> {
         self.metered_quota
-            .view(config, clock, place)
+            .view(config, clock, place, ())
             .map(CopilotUsageMessage::MeteredQuota)
     }
 
@@ -156,7 +156,7 @@ impl CopilotUsageGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             IndicatorState::menu_item,
         )
     }
@@ -165,14 +165,13 @@ impl CopilotUsageGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, CopilotUsageMessage>) -> Placed,
     ) -> Vec<Placed> {
         let ranking_rows = self.model_ranking().into_iter().flat_map(|ranking| {
-            let input = RankingRowInput {
+            let input = RankingRowFromParent {
                 ranking,
                 source: &self.cli,
-                place,
             };
             [
                 row_shown(
@@ -184,7 +183,7 @@ impl CopilotUsageGroup {
                     placed(
                         &self.most_used_model.state,
                         self.most_used_model
-                            .view(config, clock, input)
+                            .view(config, clock, place, input)
                             .map(CopilotUsageMessage::MostUsedModel),
                     )
                 }),
@@ -197,7 +196,7 @@ impl CopilotUsageGroup {
                     placed(
                         &self.most_used_spend.state,
                         self.most_used_spend
-                            .view(config, clock, input)
+                            .view(config, clock, place, input)
                             .map(CopilotUsageMessage::MostUsedSpend),
                     )
                 }),
@@ -213,7 +212,7 @@ impl CopilotUsageGroup {
                 placed(
                     &self.metered_quota.state,
                     self.metered_quota
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(CopilotUsageMessage::MeteredQuota),
                 )
             }),
@@ -226,7 +225,7 @@ impl CopilotUsageGroup {
                 placed(
                     &self.free_quota.state,
                     self.free_quota
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(CopilotUsageMessage::FreeQuota),
                 )
             }),
@@ -239,14 +238,7 @@ impl CopilotUsageGroup {
                 placed(
                     &self.cli_spend.state,
                     self.cli_spend
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: &self.cli,
-                                place,
-                            },
-                        )
+                        .view(config, clock, place, &self.cli)
                         .map(CopilotUsageMessage::CliSpend),
                 )
             }),
@@ -296,38 +288,40 @@ impl CopilotUsageGroup {
 
 impl PanelNode for CopilotUsageGroup {
     type Message = CopilotUsageMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CopilotUsageMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, CopilotUsageMessage> {
             IconGlyph::from(SimpleIcon::GitHubCopilot)
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -335,18 +329,19 @@ impl PanelNode for CopilotUsageGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => {
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.headline_view(config, clock, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 
@@ -446,32 +441,22 @@ impl CopilotUsageGroup {
         let headline_name = self.metered_quota.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.metered_quota.name() => Some(self.metered_quota.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.free_quota.name() => Some(self.free_quota.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.cli_spend.name() => Some(self.cli_spend.hover_card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: &self.cli,
-                    place: NodePlace::PanelItem,
-                },
-            )),
+            name if *name == self.metered_quota.name() => {
+                Some(self.metered_quota.hover_card(config, clock, ()))
+            }
+            name if *name == self.free_quota.name() => {
+                Some(self.free_quota.hover_card(config, clock, ()))
+            }
+            name if *name == self.cli_spend.name() => {
+                Some(self.cli_spend.hover_card(config, clock, &self.cli))
+            }
             name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
                 self.most_used_model.hover_card(
                     config,
                     clock,
-                    RankingRowInput {
+                    RankingRowFromParent {
                         ranking,
                         source: &self.cli,
-                        place: NodePlace::PanelItem,
                     },
                 )
             }),
@@ -479,10 +464,9 @@ impl CopilotUsageGroup {
                 self.most_used_spend.hover_card(
                     config,
                     clock,
-                    RankingRowInput {
+                    RankingRowFromParent {
                         ranking,
                         source: &self.cli,
-                        place: NodePlace::PanelItem,
                     },
                 )
             }),

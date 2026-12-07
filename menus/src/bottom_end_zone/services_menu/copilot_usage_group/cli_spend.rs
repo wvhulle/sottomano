@@ -31,8 +31,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, PlacedReading, Presence,
+            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -100,13 +100,14 @@ impl CopilotCliSpend {}
 
 impl PanelNode for CopilotCliSpend {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<CopilotCcusage>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<CopilotCcusage>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, SubscribedSnapshot<CopilotCcusage>>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -136,24 +137,23 @@ impl PanelNode for CopilotCliSpend {
         }
 
         let look = StatusLook {
-            severity: input
-                .reading
+            severity: from_parent
                 .get()
                 .map_or(Severity::Normal, |ccusage| ccusage_severity(ccusage, clock)),
             ..StatusLook::default()
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
-                    .value(value_view(config, input.reading, look))
+                    .value(value_view(config, from_parent, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(value_view(config, input.reading, look))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
+                .value(value_view(config, from_parent, look))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, look),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, look),
         }
     }
 
@@ -176,10 +176,10 @@ impl CardedNode for CopilotCliSpend {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let cli = input.reading;
+        let cli = from_parent;
         let sections = { cli.sections_described_by(copilot_ccusage_hover_card) };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

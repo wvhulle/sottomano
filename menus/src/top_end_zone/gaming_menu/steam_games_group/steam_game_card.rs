@@ -5,8 +5,8 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{GameActivity, GameRowInput, SteamGame};
-use crate::group_indicators::node_tree::{CardedNode, NodePlace};
+use super::{GameActivity, GameRowFromParent, SteamGame};
+use crate::group_indicators::node_tree::CardedNode;
 
 impl SteamGame {
     #[must_use]
@@ -17,8 +17,7 @@ impl SteamGame {
         row: &NodeName,
         clock: Clock,
     ) -> Option<HoverCard> {
-        let place = NodePlace::PanelItem;
-        let row_input = GameRowInput { activity, place };
+        let row_input = GameRowFromParent { activity };
         match row {
             name if *name == self.running_game.name() => {
                 Some(self.running_game.hover_card(config, clock, row_input))
@@ -30,16 +29,14 @@ impl SteamGame {
                 Some(self.install_size.hover_card(config, clock, row_input))
             }
             name if *name == self.protondb.name() => {
-                Some(self.protondb.hover_card(config, clock, place))
+                Some(self.protondb.hover_card(config, clock, ()))
             }
-            name if *name == self.launch.name() => {
-                Some(self.launch.hover_card(config, clock, place))
-            }
+            name if *name == self.launch.name() => Some(self.launch.hover_card(config, clock, ())),
             name if *name == self.controller_config.name() => {
-                Some(self.controller_config.hover_card(config, clock, place))
+                Some(self.controller_config.hover_card(config, clock, ()))
             }
             name if *name == self.store_page.name() => {
-                Some(self.store_page.hover_card(config, clock, place))
+                Some(self.store_page.hover_card(config, clock, ()))
             }
             _ => None,
         }

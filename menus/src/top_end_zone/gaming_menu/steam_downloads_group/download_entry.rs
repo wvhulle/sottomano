@@ -32,7 +32,7 @@ use super::{DownloadRowMessage, opens_downloads};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -102,28 +102,28 @@ pub struct DownloadEntryRow {
 }
 
 #[derive(Clone, Copy)]
-pub struct DownloadEntryInput<'input> {
-    pub entry: &'input SteamContentEntry,
-    pub activity: &'input SubscribedSnapshot<SteamContentActivity>,
-    pub place: NodePlace,
+pub struct DownloadEntryFromParent<'parent> {
+    pub entry: &'parent SteamContentEntry,
+    pub activity: &'parent SubscribedSnapshot<SteamContentActivity>,
 }
 
 impl PanelNode for DownloadEntryRow {
     type Message = DownloadRowMessage;
-    type Input<'input> = DownloadEntryInput<'input>;
+    type FromParent<'parent> = DownloadEntryFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: DownloadEntryInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DownloadRowMessage> {
         fn value_view<'node>(
             config: &Config,
             clock: Clock,
-            input: DownloadEntryInput<'_>,
+            from_parent: DownloadEntryFromParent<'_>,
         ) -> Element<'node, DownloadRowMessage> {
-            match input.entry {
+            match from_parent.entry {
                 SteamContentEntry::Downloading(installed_app) => {
                     let share = downloaded_share(installed_app);
                     Gauge::new(
@@ -163,28 +163,28 @@ impl PanelNode for DownloadEntryRow {
             .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.entry))
-                        .value(value_view(config, clock, input))
+                        .icon(move |_engagement| icon_view(config, from_parent.entry))
+                        .value(value_view(config, clock, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.entry))
-                .value(value_view(config, clock, input))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.entry))
+                .value(value_view(config, clock, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, clock, input),
+            DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: DownloadEntryInput<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, DownloadRowMessage> {
         opens_downloads()
     }
@@ -211,12 +211,12 @@ impl CardedNode for DownloadEntryRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: DownloadEntryInput<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(
-            input
+        self.gestures(config, from_parent).hover_card(
+            from_parent
                 .activity
-                .hover_card_with(entry_sections(input.entry, config.calendar.locale)),
+                .hover_card_with(entry_sections(from_parent.entry, config.calendar.locale)),
         )
     }
 }

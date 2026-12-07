@@ -3,7 +3,7 @@ use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::{
     SessionBus, SystemBus,
 };
 
-use crate::group_indicators::node_tree::{BusLink, PlacedReading};
+use crate::group_indicators::node_tree::BusLink;
 mod lyrics;
 mod player_commands;
 mod player_group;
@@ -38,7 +38,8 @@ use self::player_group::player_identity;
 pub use self::player_group::{PlayerGroup, PlayerMessage};
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, Presence, RestoredStates,
+        CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -143,7 +144,8 @@ impl MediaPlayers {
                     header: player.view(
                         config,
                         clock,
-                        player.header_input(NodePlace::MenuHeader(layout), clock, desktop_entries),
+                        DrawPlacement::MenuHeader(layout),
+                        player.header_input(clock, desktop_entries),
                     ),
                     rows: player.rows_view(config, clock, desktop_entries, layout),
                 }
@@ -174,37 +176,41 @@ impl MediaPlayers {
 
 impl PanelNode for MediaPlayers {
     type Message = MediaPlayersMessage;
-    type Input<'input> = PlacedReading<'input, DesktopEntries>;
+    type FromParent<'parent> = &'parent DesktopEntries;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, DesktopEntries>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MediaPlayersMessage> {
-        let place = input.place;
+        let place = placement;
         let player_views = self
             .players
             .iter()
             .filter(|(_, player)| player.presence() == Presence::Listed)
             .map(move |(bus, player)| {
                 let player_place = match place {
-                    NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
-                    NodePlace::MenuHeader(_) | NodePlace::PanelItem | NodePlace::Handle(_) => place,
+                    DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(_)
+                    | DrawPlacement::PanelItem
+                    | DrawPlacement::Handle(_) => place,
                 };
                 player
                     .view(
                         config,
                         clock,
-                        player.header_input(player_place, clock, input.reading),
+                        player_place,
+                        player.header_input(clock, from_parent),
                     )
                     .map(instance_message(bus.clone()))
             });
         match place {
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(player_views).into()
             }
-            NodePlace::PanelItem | NodePlace::Handle(_) => Row::with_children(player_views)
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => Row::with_children(player_views)
                 .align_y(Alignment::Center)
                 .into(),
         }

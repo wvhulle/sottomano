@@ -37,8 +37,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState,
+        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -126,21 +126,18 @@ impl Default for ReachabilityGroup {
 }
 
 impl ReachabilityGroup {
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, ReachabilityReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ ReachabilityReadings {
+        &self.readings
     }
 
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, ReachabilityMessage> {
         self.uplink_state
-            .view(config, clock, place)
+            .view(config, clock, place, ())
             .map(ReachabilityMessage::UplinkState)
     }
 
@@ -148,16 +145,16 @@ impl ReachabilityGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, ReachabilityMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let input = self.row_input(place);
+        let input = self.row_input();
         let uplink_row = shown(&self.uplink_state.state).then(|| {
             placed(
                 &self.uplink_state.state,
                 self.uplink_state
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(ReachabilityMessage::UplinkState),
             )
         });
@@ -170,13 +167,13 @@ impl ReachabilityGroup {
                 NetworkTrafficDirection::Download => placed(
                     &direction.state,
                     direction
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(ReachabilityMessage::Download),
                 ),
                 NetworkTrafficDirection::Upload => placed(
                     &direction.state,
                     direction
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(ReachabilityMessage::Upload),
                 ),
             });
@@ -184,7 +181,7 @@ impl ReachabilityGroup {
             placed(
                 &self.internet_round_trip.state,
                 self.internet_round_trip
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(ReachabilityMessage::InternetRoundTrip),
             )
         });
@@ -204,7 +201,7 @@ impl ReachabilityGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_| true,
             IndicatorState::menu_item,
         )
@@ -262,32 +259,33 @@ impl ReachabilityGroup {
 
 impl PanelNode for ReachabilityGroup {
     type Message = ReachabilityMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ReachabilityMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ReachabilityMessage> {
             IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
@@ -306,19 +304,20 @@ impl PanelNode for ReachabilityGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |state| state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => {
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.headline_view(config, clock, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 
@@ -401,23 +400,20 @@ impl ReachabilityGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.uplink_state.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input(NodePlace::PanelItem);
+        let input = self.row_input();
         match row {
-            name if *name == self.uplink_state.name() => Some(self.uplink_state.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.uplink_state.name() => {
+                Some(self.uplink_state.hover_card(config, clock, ()))
+            }
             name if *name == self.download.name() => {
                 Some(self.download.hover_card(config, clock, input))
             }
             name if *name == self.upload.name() => {
                 Some(self.upload.hover_card(config, clock, input))
             }
-            name if *name == self.internet_round_trip.name() => Some(
-                self.internet_round_trip
-                    .hover_card(config, clock, NodePlace::PanelItem),
-            ),
+            name if *name == self.internet_round_trip.name() => {
+                Some(self.internet_round_trip.hover_card(config, clock, ()))
+            }
             _ => None,
         }
     }

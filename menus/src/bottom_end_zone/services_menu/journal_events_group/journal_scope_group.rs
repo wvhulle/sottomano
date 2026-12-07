@@ -27,13 +27,13 @@ use super::{
     coredump_log::{CoredumpLog, CoredumpLogMessage},
     kernel_log::{KernelLog, KernelLogMessage},
     oom_kill_log::{OomKillLog, OomKillLogMessage},
-    service_errors::{ServiceErrorLog, ServiceErrorLogMessage, ServiceErrorsInput},
+    service_errors::{ServiceErrorLog, ServiceErrorLogMessage, ServiceErrorsFromParent},
 };
 use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            AlertDeclaration, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
+            AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
             NodeStateMessage, PanelItem, PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -128,7 +128,7 @@ impl JournalScopeGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             IndicatorState::menu_item,
         )
     }
@@ -137,7 +137,7 @@ impl JournalScopeGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, JournalScopeMessage>) -> Placed,
     ) -> Vec<Placed> {
         [
@@ -150,7 +150,7 @@ impl JournalScopeGroup {
                 placed(
                     &self.kernel_log.state,
                     self.kernel_log
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(JournalScopeMessage::KernelLog),
                 )
             }),
@@ -166,10 +166,8 @@ impl JournalScopeGroup {
                         .view(
                             config,
                             clock,
-                            ServiceErrorsInput {
-                                now: clock.wall,
-                                place,
-                            },
+                            place,
+                            ServiceErrorsFromParent { now: clock.wall },
                         )
                         .map(JournalScopeMessage::ServiceErrors),
                 )
@@ -183,7 +181,7 @@ impl JournalScopeGroup {
                 placed(
                     &self.coredumps.state,
                     self.coredumps
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(JournalScopeMessage::Coredumps),
                 )
             }),
@@ -196,7 +194,7 @@ impl JournalScopeGroup {
                 placed(
                     &self.oom_kills.state,
                     self.oom_kills
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(JournalScopeMessage::OomKills),
                 )
             }),
@@ -235,29 +233,31 @@ impl JournalScopeGroup {
 
 impl PanelNode for JournalScopeGroup {
     type Message = JournalScopeMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, JournalScopeMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(Row::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -265,13 +265,13 @@ impl PanelNode for JournalScopeGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![self.icon_view(config)]
+            DrawPlacement::Handle(_) => row![self.icon_view(config)]
                 .align_y(Alignment::Center)
                 .into(),
         }
@@ -344,29 +344,20 @@ impl JournalScopeGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.kernel_log.name() => Some(self.kernel_log.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.kernel_log.name() => {
+                Some(self.kernel_log.hover_card(config, clock, ()))
+            }
             name if *name == self.service_errors.name() => Some(self.service_errors.hover_card(
                 config,
                 clock,
-                ServiceErrorsInput {
-                    now: clock.wall,
-                    place: NodePlace::PanelItem,
-                },
+                ServiceErrorsFromParent { now: clock.wall },
             )),
-            name if *name == self.coredumps.name() => Some(self.coredumps.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.oom_kills.name() => Some(self.oom_kills.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.coredumps.name() => {
+                Some(self.coredumps.hover_card(config, clock, ()))
+            }
+            name if *name == self.oom_kills.name() => {
+                Some(self.oom_kills.hover_card(config, clock, ()))
+            }
             _ => None,
         }
     }

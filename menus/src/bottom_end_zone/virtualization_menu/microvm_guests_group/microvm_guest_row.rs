@@ -45,8 +45,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction,
-            NodeGesture, NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness,
+            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
         process_usage_cells::{approximate_memory_text, uptime_entry},
         toggle_control::SwitchPresses,
@@ -228,32 +228,29 @@ impl MicrovmGuestRow {
     }
 
     #[must_use]
-    pub fn value_view<'node>(
-        &self,
-        config: &Config,
-        place: NodePlace,
-    ) -> Element<'node, MicrovmGuestMessage> {
+    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, MicrovmGuestMessage> {
         power_switched(
             config,
             panel_text(&config.theme.font, self.label()).into(),
-            self.gestures(config, place).power_glyph(),
+            self.gestures(config, ()).power_glyph(),
         )
     }
 }
 
 impl PanelNode for MicrovmGuestRow {
     type Message = MicrovmGuestMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MicrovmGuestMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -261,22 +258,22 @@ impl PanelNode for MicrovmGuestRow {
                             self.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, place))
+                        .value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, place))
-                .pressed_by(self.gestures(config, place))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .pressed_by(self.gestures(config, ()))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, place),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, MicrovmGuestMessage> {
         match (&self.guest_switch, &self.record) {
             (GuestSwitch::Unit(unit_switch), _) => {
@@ -359,7 +356,7 @@ impl CardedNode for MicrovmGuestRow {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
             match &self.record {
@@ -390,6 +387,6 @@ impl CardedNode for MicrovmGuestRow {
                 )],
             }
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

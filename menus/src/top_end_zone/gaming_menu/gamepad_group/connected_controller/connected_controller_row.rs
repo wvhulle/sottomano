@@ -17,11 +17,12 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{super::ControllerRowInput, ConnectedController};
+use super::{super::ControllerRowFromParent, ConnectedController};
 use crate::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
 };
 
@@ -73,23 +74,24 @@ impl ConnectedControllerRow {
 
 impl PanelNode for ConnectedControllerRow {
     type Message = NodeStateMessage;
-    type Input<'input> = ControllerRowInput<'input>;
+    type FromParent<'parent> = ControllerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ControllerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let connected = input.connected_controller(config);
+        let connected = from_parent.connected_controller(config);
         let look = connected.status_look();
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| {
                         Self::icon_view(
                             config,
-                            &input.connected_controller(config),
+                            &from_parent.connected_controller(config),
                             look.engaged_as(engagement),
                         )
                     })
@@ -97,10 +99,10 @@ impl PanelNode for ConnectedControllerRow {
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(Self::icon_view(config, &connected, look))
+            DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(config, &connected, look))
                 .value(Self::value_view(config, &connected))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => Self::value_view(config, &connected),
+            DrawPlacement::Handle(_) => Self::value_view(config, &connected),
         }
     }
 
@@ -123,9 +125,9 @@ impl CardedNode for ConnectedControllerRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(self.sections(&input.connected_controller(config)))
+        self.gestures(config, from_parent)
+            .hover_card(self.sections(&from_parent.connected_controller(config)))
     }
 }

@@ -31,8 +31,8 @@ use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_switched, unit_switch_gestures},
     group_indicators::{
         node_tree::{
-            CardedNode, IndicatorState, Liveness, NodeAction, NodeGestures, NodePlace,
-            NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
+            CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeGestures,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode,
         },
         process_usage_cells::approximate_memory_text,
         toggle_control::SwitchPresses,
@@ -88,9 +88,9 @@ impl WaydroidContainerRow {
     pub fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: PlacedReading<'node, WaydroidReadings>,
+        input: &'node WaydroidReadings,
     ) -> Element<'node, WaydroidContainerMessage> {
-        let readings = input.reading;
+        let readings = input;
         let label = NodeValue::from(&readings.listing).view(config, |listing| {
             let text = match readings.detail.get() {
                 Some(WaydroidReadout {
@@ -110,13 +110,14 @@ impl WaydroidContainerRow {
 
 impl PanelNode for WaydroidContainerRow {
     type Message = WaydroidContainerMessage;
-    type Input<'input> = PlacedReading<'input, WaydroidReadings>;
+    type FromParent<'parent> = &'parent WaydroidReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, WaydroidReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, WaydroidContainerMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -129,32 +130,32 @@ impl PanelNode for WaydroidContainerRow {
             )
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
                             container_glyph(),
-                            Self::look(input.reading),
+                            Self::look(from_parent),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, input))
+                        .value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
-                .value(self.value_view(config, input))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
+                .value(self.value_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: PlacedReading<'node, WaydroidReadings>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, WaydroidContainerMessage> {
         unit_switch_gestures(&self.container_switch, WaydroidContainerMessage::Pressed)
     }
@@ -203,9 +204,9 @@ impl CardedNode for WaydroidContainerRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = 'sections: {
             let Some(state) = readings.shown_state() else {
                 break 'sections Vec::new();
@@ -226,6 +227,6 @@ impl CardedNode for WaydroidContainerRow {
             }
             vec![Section::new("Status", dictionary_table(detail_entries))]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

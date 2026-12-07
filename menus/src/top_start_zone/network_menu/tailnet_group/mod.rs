@@ -35,8 +35,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -154,11 +154,8 @@ impl TailnetGroup {
         }
     }
 
-    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, TailnetReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    pub(super) fn row_input(&self) -> &'_ TailnetReadings {
+        &self.readings
     }
 
     fn forward_to_rows(
@@ -196,41 +193,42 @@ impl TailnetGroup {
 
 impl PanelNode for TailnetGroup {
     type Message = TailnetMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TailnetMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, TailnetMessage> {
             IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(Space::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config))
                     .into_iter()
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |state| state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => icon_view(config),
+            DrawPlacement::Handle(_) => icon_view(config),
         }
     }
 

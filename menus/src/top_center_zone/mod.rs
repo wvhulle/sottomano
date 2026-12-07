@@ -8,12 +8,12 @@ use sottomano_toml_config::Config;
 use strum::IntoStaticStr;
 
 use crate::{
-    group_indicators::node_tree::{NodeAction, NodePlace, NodeStateMessage, PanelNode},
+    group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
     panel_menus::{menu_update::ShellRequest, panel_zones::ZoneHandles},
     top_center_zone::agenda_menu::{
         AgendaMenu,
-        menu_routing::{AgendaMenuInput, AgendaMenuMessage},
+        menu_routing::{AgendaMenuFromParent, AgendaMenuMessage},
         notification_group::pending_notifications::NotificationStatus,
     },
 };
@@ -30,23 +30,24 @@ pub enum TopCenterMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct TopCenterInput<'input> {
-    pub handles: ZoneHandles<'input>,
+pub struct TopCenterFromParent<'parent> {
+    pub handles: ZoneHandles<'parent>,
     pub status: NotificationStatus,
     pub alert_sound: AlertSound,
 }
 
 impl PanelNode for TopCenterZone {
     type Message = TopCenterMessage;
-    type Input<'input> = TopCenterInput<'input>;
+    type FromParent<'parent> = TopCenterFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TopCenterInput<'node>,
+        _placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TopCenterMessage> {
-        let handles = input.handles;
+        let handles = from_parent.handles;
         handles.strip(
             config,
             [handles.menu_pill(
@@ -58,10 +59,10 @@ impl PanelNode for TopCenterZone {
                     .view(
                         config,
                         clock,
-                        AgendaMenuInput {
-                            place: NodePlace::PanelItem,
-                            status: input.status,
-                            alert_sound: input.alert_sound,
+                        DrawPlacement::PanelItem,
+                        AgendaMenuFromParent {
+                            status: from_parent.status,
+                            alert_sound: from_parent.alert_sound,
                         },
                     )
                     .map(TopCenterMessage::Agenda),

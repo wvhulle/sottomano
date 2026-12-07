@@ -20,8 +20,8 @@ use sottomano_toml_config::Config;
 use crate::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -85,17 +85,18 @@ impl GammaSlider {
 
 impl PanelNode for GammaSlider {
     type Message = GammaSliderMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<ColorTemperature>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<ColorTemperature>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, GammaSliderMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -107,7 +108,7 @@ impl PanelNode for GammaSlider {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 self.slider
                     .view(
                         config,
@@ -119,14 +120,14 @@ impl PanelNode for GammaSlider {
                     .map(GammaSliderMessage::Control),
             )
             .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, GammaSliderMessage> {
         NodeGestures {
             gestures: self
@@ -171,9 +172,9 @@ impl CardedNode for GammaSlider {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(self.sections(input.reading))
+        self.gestures(config, from_parent)
+            .hover_card(self.sections(from_parent))
     }
 }

@@ -1,4 +1,3 @@
-use crate::group_indicators::node_tree::PlacedReading;
 pub mod display_menu;
 pub mod gaming_menu;
 pub mod media_menu;
@@ -13,13 +12,13 @@ use sottomano_toml_config::Config;
 use strum::IntoStaticStr;
 
 use crate::{
-    group_indicators::node_tree::{NodeAction, NodePlace, NodeStateMessage, PanelNode},
+    group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
     panel_menus::{menu_update::ShellRequest, panel_zones::ZoneHandles},
     top_end_zone::{
         display_menu::{
             DisplayMenu,
-            menu_routing::{DisplayMenuInput, DisplayMenuMessage},
+            menu_routing::{DisplayMenuFromParent, DisplayMenuMessage},
         },
         gaming_menu::{GamingMenu, menu_routing::GamingMenuMessage},
         media_menu::{MediaMenu, menu_routing::MediaMenuMessage},
@@ -48,23 +47,24 @@ pub enum TopEndMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct TopEndInput<'input> {
-    pub handles: ZoneHandles<'input>,
-    pub outputs: &'input HashMap<String, OutputInfo>,
-    pub desktop_entries: &'input DesktopEntries,
+pub struct TopEndFromParent<'parent> {
+    pub handles: ZoneHandles<'parent>,
+    pub outputs: &'parent HashMap<String, OutputInfo>,
+    pub desktop_entries: &'parent DesktopEntries,
 }
 
 impl PanelNode for TopEndZone {
     type Message = TopEndMessage;
-    type Input<'input> = TopEndInput<'input>;
+    type FromParent<'parent> = TopEndFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TopEndInput<'node>,
+        _placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TopEndMessage> {
-        let handles = input.handles;
+        let handles = from_parent.handles;
         let session_power_pill = match self.session_power.session_power_group.menu_presence() {
             PowerMenuPresence::Shown => vec![handles.menu_pill(
                 config,
@@ -87,9 +87,9 @@ impl PanelNode for TopEndZone {
                         .view(
                             config,
                             clock,
-                            DisplayMenuInput {
-                                place: NodePlace::PanelItem,
-                                outputs: input.outputs,
+                            DrawPlacement::PanelItem,
+                            DisplayMenuFromParent {
+                                outputs: from_parent.outputs,
                             },
                         )
                         .map(TopEndMessage::Display),
@@ -103,10 +103,8 @@ impl PanelNode for TopEndZone {
                         .view(
                             config,
                             clock,
-                            PlacedReading {
-                                place: NodePlace::PanelItem,
-                                reading: input.desktop_entries,
-                            },
+                            DrawPlacement::PanelItem,
+                            from_parent.desktop_entries,
                         )
                         .map(TopEndMessage::Media),
                 ),
@@ -119,10 +117,8 @@ impl PanelNode for TopEndZone {
                         .view(
                             config,
                             clock,
-                            PlacedReading {
-                                reading: handles.assets.icon_catalog,
-                                place: NodePlace::PanelItem,
-                            },
+                            DrawPlacement::PanelItem,
+                            handles.assets.icon_catalog,
                         )
                         .map(TopEndMessage::Gaming),
                 ),

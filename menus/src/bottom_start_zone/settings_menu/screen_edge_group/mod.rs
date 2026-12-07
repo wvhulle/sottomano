@@ -21,11 +21,11 @@ use self::sqlite_screen_edge_shadow::StoredScreenEdgeShadow;
 use crate::{
     bottom_start_zone::settings_menu::{
         setting_slider_row::{SettingSliderRow, SliderRowMessage},
-        setting_switch_row::{SettingSwitchRow, SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+            DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelNode,
         },
         slider_control::{ControlMessage, SliderControl},
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -205,28 +205,28 @@ impl ScreenEdgeGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ScreenEdgeMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         vec![
             self.edge_shadow.state.menu_item(
                 self.edge_shadow
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: self.visibility,
-                            place,
                         },
                     )
                     .map(ScreenEdgeMessage::EdgeShadow),
             ),
             self.edge_shadow_opacity.state.menu_item(
                 self.edge_shadow_opacity
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(ScreenEdgeMessage::EdgeShadowOpacity),
             ),
             self.edge_shadow_reach.state.menu_item(
                 self.edge_shadow_reach
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(ScreenEdgeMessage::EdgeShadowReach),
             ),
         ]
@@ -264,19 +264,16 @@ impl ScreenEdgeGroup {
             name if *name == self.edge_shadow.name() => Some(self.edge_shadow.hover_card(
                 config,
                 clock,
-                SwitchRowInput {
+                SwitchRowFromParent {
                     setting: self.visibility,
-                    place: NodePlace::PanelItem,
                 },
             )),
-            name if *name == self.edge_shadow_opacity.name() => Some(
-                self.edge_shadow_opacity
-                    .hover_card(config, clock, NodePlace::PanelItem),
-            ),
-            name if *name == self.edge_shadow_reach.name() => Some(
-                self.edge_shadow_reach
-                    .hover_card(config, clock, NodePlace::PanelItem),
-            ),
+            name if *name == self.edge_shadow_opacity.name() => {
+                Some(self.edge_shadow_opacity.hover_card(config, clock, ()))
+            }
+            name if *name == self.edge_shadow_reach.name() => {
+                Some(self.edge_shadow_reach.hover_card(config, clock, ()))
+            }
             _ => None,
         }
     }

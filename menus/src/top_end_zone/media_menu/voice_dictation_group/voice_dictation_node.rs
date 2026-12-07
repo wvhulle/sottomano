@@ -27,8 +27,8 @@ use super::{
     speech_model::SpeechModel,
 };
 use crate::group_indicators::node_tree::{
-    CardedNode, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
-    Presence,
+    CardedNode, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    PinState, Presence,
 };
 
 impl VoiceDictationGroup {
@@ -73,42 +73,43 @@ impl VoiceDictationGroup {
 
 impl PanelNode for VoiceDictationGroup {
     type Message = VoiceDictationMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, VoiceDictationMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let readings = &self.readings;
-                let lent = self.row_input(place);
+                let lent = self.row_input();
                 let pinned = |pin: PinState, presence: Presence| {
                     pin == PinState::Pinned && presence == Presence::Listed
                 };
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(self.icon_view(config))
-                        .value(self.headline_view(config, clock, place))
+                        .value(self.headline_view(config, clock, placement))
                         .group_view(&self.state, config)
                 });
                 let rows = [
                     pinned(self.dictation_phase.state.effective_pin(), Presence::Listed).then(
                         || {
                             self.dictation_phase
-                                .view(config, clock, lent)
+                                .view(config, clock, placement, lent)
                                 .map(VoiceDictationMessage::DictationPhase)
                         },
                     ),
@@ -118,7 +119,7 @@ impl PanelNode for VoiceDictationGroup {
                     )
                     .then(|| {
                         self.interface_mismatch
-                            .view(config, clock, place)
+                            .view(config, clock, placement, ())
                             .map(VoiceDictationMessage::InterfaceMismatch)
                     }),
                     pinned(
@@ -127,7 +128,7 @@ impl PanelNode for VoiceDictationGroup {
                     )
                     .then(|| {
                         self.pipeline_stage
-                            .view(config, clock, place)
+                            .view(config, clock, placement, ())
                             .map(VoiceDictationMessage::PipelineStage)
                     }),
                     pinned(
@@ -136,7 +137,7 @@ impl PanelNode for VoiceDictationGroup {
                     )
                     .then(|| {
                         self.speech_runtime
-                            .view(config, clock, lent)
+                            .view(config, clock, placement, lent)
                             .map(VoiceDictationMessage::SpeechRuntime)
                     }),
                     pinned(
@@ -145,7 +146,7 @@ impl PanelNode for VoiceDictationGroup {
                     )
                     .then(|| {
                         self.speech_model
-                            .view(config, clock, lent)
+                            .view(config, clock, placement, lent)
                             .map(VoiceDictationMessage::SpeechModel)
                     }),
                     pinned(
@@ -154,7 +155,7 @@ impl PanelNode for VoiceDictationGroup {
                     )
                     .then(|| {
                         self.runtime_configuration
-                            .view(config, clock, lent)
+                            .view(config, clock, placement, lent)
                             .map(VoiceDictationMessage::RuntimeConfiguration)
                     }),
                     pinned(
@@ -163,7 +164,7 @@ impl PanelNode for VoiceDictationGroup {
                     )
                     .then(|| {
                         self.inference_hardware
-                            .view(config, clock, lent)
+                            .view(config, clock, placement, lent)
                             .map(VoiceDictationMessage::InferenceHardware)
                     }),
                     pinned(
@@ -172,7 +173,7 @@ impl PanelNode for VoiceDictationGroup {
                     )
                     .then(|| {
                         self.output_problems
-                            .view(config, clock, place)
+                            .view(config, clock, placement, ())
                             .map(VoiceDictationMessage::OutputProblems)
                     }),
                 ];
@@ -180,9 +181,9 @@ impl PanelNode for VoiceDictationGroup {
                     .align_y(Alignment::Center)
                     .into()
             }
-            NodePlace::Handle(_) => row![
+            DrawPlacement::Handle(_) => row![
                 self.icon_view(config),
-                self.headline_view(config, clock, place)
+                self.headline_view(config, clock, placement)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)

@@ -38,8 +38,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -194,26 +194,27 @@ impl CpuLoad {
 
 impl PanelNode for CpuLoad {
     type Message = CpuLoadMessage;
-    type Input<'input> = PlacedReading<'input, ComputeReadings>;
+    type FromParent<'parent> = &'parent ComputeReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, ComputeReadings>,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CpuLoadMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
@@ -265,9 +266,9 @@ impl CardedNode for CpuLoad {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             let live = readings.live();
             let usage_sections = self.usage.sections_described_by(|usage| {
@@ -302,6 +303,6 @@ impl CardedNode for CpuLoad {
                 .chain([core_loads])
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -31,8 +31,8 @@ use sottomano_toml_config::Config;
 
 use super::sqlite_dark_mode_schedule::{self, AutoSwitchArming, DarkModeSchedule};
 use crate::group_indicators::node_tree::{
-    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const AUTO_SWITCH_NAME: &str = "Dark mode auto-switch";
@@ -217,15 +217,16 @@ impl AutoSwitch {
 
 impl PanelNode for AutoSwitch {
     type Message = AutoSwitchMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AutoSwitchMessage> {
-        let gestures = self.gestures(config, place);
+        let gestures = self.gestures(config, ());
         let value: Element<'node, AutoSwitchMessage> = row![
             self.value_view(config, clock),
             gestures.power_glyph().view(config)
@@ -233,8 +234,8 @@ impl PanelNode for AutoSwitch {
         .spacing(config.theme.spacing.item_gap)
         .align_y(Alignment::Center)
         .into();
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -242,7 +243,7 @@ impl PanelNode for AutoSwitch {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![self.icon_view(config), value]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
@@ -250,14 +251,14 @@ impl PanelNode for AutoSwitch {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value,
+            DrawPlacement::Handle(_) => value,
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AutoSwitchMessage> {
         let arming = self.schedule.saved_schedule.auto_switch_arming;
         NodeGestures {
@@ -308,9 +309,9 @@ impl CardedNode for AutoSwitch {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.schedule.schedule_hover_card(clock))
     }
 }

@@ -42,9 +42,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, CardedNode, GroupState, IndicatorState, Liveness, NodeAction,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
-        RestoredStates,
+        AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -145,11 +144,8 @@ impl MemoryBoardGroup {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, MemoryBoardReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ MemoryBoardReadings {
+        &self.readings
     }
 
     pub fn rows_view<'node>(
@@ -161,7 +157,7 @@ impl MemoryBoardGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_row_state| true,
             IndicatorState::menu_item,
         )
@@ -171,7 +167,7 @@ impl MemoryBoardGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, MemoryBoardMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -180,7 +176,7 @@ impl MemoryBoardGroup {
                 placed(
                     &self.memory_usage.state,
                     self.memory_usage
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(MemoryBoardMessage::MemoryUsage),
                 )
             }),
@@ -188,7 +184,7 @@ impl MemoryBoardGroup {
                 placed(
                     &self.memory_growth.state,
                     self.memory_growth
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(MemoryBoardMessage::MemoryGrowth),
                 )
             }),
@@ -196,7 +192,7 @@ impl MemoryBoardGroup {
                 placed(
                     &self.stall_pressure.state,
                     self.stall_pressure
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(MemoryBoardMessage::StallPressure),
                 )
             }),
@@ -205,7 +201,7 @@ impl MemoryBoardGroup {
                     placed(
                         &self.swap_paging.state,
                         self.swap_paging
-                            .view(config, clock, place)
+                            .view(config, clock, place, ())
                             .map(MemoryBoardMessage::SwapPaging),
                     )
                 }),
@@ -220,7 +216,7 @@ impl MemoryBoardGroup {
                 let slot_key = key.clone();
                 placed(
                     &slot.state,
-                    slot.view(config, clock, self.row_input(place))
+                    slot.view(config, clock, place, self.row_input())
                         .map(move |message| {
                             MemoryBoardMessage::MemorySlot(slot_key.clone(), message)
                         }),
@@ -235,7 +231,7 @@ impl MemoryBoardGroup {
                 placed(
                     &module.state,
                     module
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(move |message| {
                             MemoryBoardMessage::ModuleTemperature(module_key.clone(), message)
                         }),
@@ -287,34 +283,36 @@ impl MemoryBoardGroup {
 
 impl PanelNode for MemoryBoardGroup {
     type Message = MemoryBoardMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MemoryBoardMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, MemoryBoardMessage> {
             IconGlyph::from(Phosphor::Database(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.memory_usage.value_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -322,17 +320,19 @@ impl PanelNode for MemoryBoardGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |row_state| row_state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![icon_view(config), self.memory_usage.value_view(config)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
+            DrawPlacement::Handle(_) => {
+                row![icon_view(config), self.memory_usage.value_view(config)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 
@@ -458,38 +458,28 @@ impl MemoryBoardGroup {
         let headline_name = self.memory_usage.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.memory_usage.name() => Some(self.memory_usage.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.memory_growth.name() => Some(self.memory_growth.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.stall_pressure.name() => Some(self.stall_pressure.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.swap_paging.name() => Some(self.swap_paging.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.memory_usage.name() => {
+                Some(self.memory_usage.hover_card(config, clock, ()))
+            }
+            name if *name == self.memory_growth.name() => {
+                Some(self.memory_growth.hover_card(config, clock, ()))
+            }
+            name if *name == self.stall_pressure.name() => {
+                Some(self.stall_pressure.hover_card(config, clock, ()))
+            }
+            name if *name == self.swap_paging.name() => {
+                Some(self.swap_paging.hover_card(config, clock, ()))
+            }
             name => self
                 .memory_slots
                 .values()
                 .find(|slot| slot.name == *name)
-                .map(|slot| slot.hover_card(config, clock, self.row_input(NodePlace::PanelItem)))
+                .map(|slot| slot.hover_card(config, clock, self.row_input()))
                 .or_else(|| {
                     self.module_temperatures
                         .values()
                         .find(|module| module.name() == *name)
-                        .map(|module| {
-                            module.hover_card(config, clock, self.row_input(NodePlace::PanelItem))
-                        })
+                        .map(|module| module.hover_card(config, clock, self.row_input()))
                 }),
         }
     }

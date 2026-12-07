@@ -33,7 +33,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -116,23 +117,23 @@ impl LoadedModelCards {
 }
 
 #[derive(Clone, Copy)]
-pub struct ServedModelInput<'input> {
-    pub server: &'input LlamaServer,
-    pub server_snapshot: &'input SubscribedSnapshot<LlamaServer>,
-    pub endpoint: &'input str,
-    pub model_cards: &'input LoadedModelCards,
-    pub place: NodePlace,
+pub struct ServedModelFromParent<'parent> {
+    pub server: &'parent LlamaServer,
+    pub server_snapshot: &'parent SubscribedSnapshot<LlamaServer>,
+    pub endpoint: &'parent str,
+    pub model_cards: &'parent LoadedModelCards,
 }
 
 impl PanelNode for ServedModelRow {
     type Message = NodeStateMessage;
-    type Input<'input> = ServedModelInput<'input>;
+    type FromParent<'parent> = ServedModelFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ServedModelInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -166,18 +167,18 @@ impl PanelNode for ServedModelRow {
             )
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| icon_view(config, input.server))
-                    .value(value_view(config, input.server))
+                    .icon(move |_engagement| icon_view(config, from_parent.server))
+                    .value(value_view(config, from_parent.server))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.server))
-                .value(value_view(config, input.server))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.server))
+                .value(value_view(config, from_parent.server))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.server),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.server),
         }
     }
 
@@ -200,9 +201,9 @@ impl CardedNode for ServedModelRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ServedModelInput<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let resident = input.server.resident_model();
+        let resident = from_parent.server.resident_model();
         let status_and_web_ui = Section::new(
             "Status",
             dictionary_table(
@@ -212,13 +213,13 @@ impl CardedNode for ServedModelRow {
                     .chain([LabeledValue::new(
                         "Web UI",
                         ValueCell::Link {
-                            label: input.endpoint.to_owned(),
-                            url: input.endpoint.to_owned(),
+                            label: from_parent.endpoint.to_owned(),
+                            url: from_parent.endpoint.to_owned(),
                         },
                     )]),
             ),
         );
-        let available_rows: Vec<LabeledValue> = input
+        let available_rows: Vec<LabeledValue> = from_parent
             .server
             .models
             .iter()
@@ -232,12 +233,12 @@ impl CardedNode for ServedModelRow {
                 dictionary_table(available_rows),
             ));
         }
-        self.gestures(config, input).hover_card(
-            input
+        self.gestures(config, from_parent).hover_card(
+            from_parent
                 .server_snapshot
                 .hover_card_with(sections)
                 .into_iter()
-                .chain(input.model_cards.sections()),
+                .chain(from_parent.model_cards.sections()),
         )
     }
 }

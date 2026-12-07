@@ -24,8 +24,8 @@ use uom::si::{f64::Ratio, ratio::ratio};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
 };
 
@@ -56,13 +56,14 @@ impl SlotOccupancyRow {}
 
 impl PanelNode for SlotOccupancyRow {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, LlamaServer>;
+    type FromParent<'parent> = &'parent LlamaServer;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, LlamaServer>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -91,18 +92,18 @@ impl PanelNode for SlotOccupancyRow {
             )
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| icon_view(config, input.reading))
-                    .value(value_view(config, input.reading))
+                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
-                .value(value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
+                .value(value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -125,9 +126,9 @@ impl CardedNode for SlotOccupancyRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let server = input.reading;
+        let server = from_parent;
         let sections = {
             vec![Section::new(
                 "Occupancy",
@@ -137,6 +138,6 @@ impl CardedNode for SlotOccupancyRow {
                 ]),
             )]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

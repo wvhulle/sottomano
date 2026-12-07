@@ -16,8 +16,8 @@ use sottomano_toml_config::Config;
 use super::pollen::{AllergenLevel, allergen_alert};
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, CardedNode, GroupSetting, IndicatorState, NodeAction, NodePlace,
-        NodeStateMessage, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
+        AlertDeclaration, CardedNode, DrawPlacement, GroupSetting, IndicatorState, NodeAction,
+        NodeStateMessage, PanelNode, PinState, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -122,17 +122,13 @@ impl AllergenLevels {
         pollen: &'node SubscribedSnapshot<Pollen>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, AllergenLevelsMessage>> {
-        let row_input = PlacedReading {
-            reading: pollen,
-            place: NodePlace::MenuRow(layout),
-        };
         self.levels
             .iter()
             .filter(|allergen_level| allergen_level.presence(pollen) == Presence::Listed)
             .map(|allergen_level| {
                 allergen_level.state.menu_item(
                     allergen_level
-                        .view(config, clock, row_input)
+                        .view(config, clock, DrawPlacement::MenuRow(layout), pollen)
                         .map(instance_message(allergen_level.allergen)),
                 )
             })
@@ -142,49 +138,44 @@ impl AllergenLevels {
 
 impl PanelNode for AllergenLevels {
     type Message = AllergenLevelsMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<Pollen>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, SubscribedSnapshot<Pollen>>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AllergenLevelsMessage> {
         let listed = self
             .levels
             .iter()
-            .filter(|allergen_level| allergen_level.presence(input.reading) == Presence::Listed);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
-                let row_input = PlacedReading {
-                    reading: input.reading,
-                    place: NodePlace::MenuRow(layout),
-                };
+            .filter(|allergen_level| allergen_level.presence(from_parent) == Presence::Listed);
+        match placement {
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+                let row_input = from_parent;
                 Column::with_children(listed.map(|allergen_level| {
                     allergen_level
-                        .view(config, clock, row_input)
+                        .view(config, clock, placement, row_input)
                         .map(instance_message(allergen_level.allergen))
                 }))
                 .into()
             }
-            NodePlace::PanelItem => {
-                let row_input = PlacedReading {
-                    reading: input.reading,
-                    place: NodePlace::PanelItem,
-                };
+            DrawPlacement::PanelItem => {
+                let row_input = from_parent;
                 row(listed
                     .filter(|allergen_level| {
                         allergen_level.state.effective_pin() == PinState::Pinned
                     })
                     .map(|allergen_level| {
                         allergen_level
-                            .view(config, clock, row_input)
+                            .view(config, clock, placement, row_input)
                             .map(instance_message(allergen_level.allergen))
                     }))
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 

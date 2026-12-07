@@ -3,7 +3,7 @@ use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
 use crate::{
-    group_indicators::node_tree::{BusLink, CardedNode, NodeValue, PlacedReading},
+    group_indicators::node_tree::{BusLink, CardedNode, NodeValue},
     top_end_zone::display_menu::wallpaper_group::{
         article::WallpaperArticle, place::WallpaperPlace,
     },
@@ -42,8 +42,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, Presence,
+        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -102,21 +102,18 @@ impl WallpaperGroup {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, SubscribedSnapshot<Lookup>> {
-        PlacedReading {
-            reading: &self.lookup,
-            place,
-        }
+    fn row_input(&self) -> &'_ SubscribedSnapshot<Lookup> {
+        &self.lookup
     }
 
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, WallpaperMessage> {
         self.wallpaper_lookup
-            .view(config, clock, self.row_input(place))
+            .view(config, clock, place, self.row_input())
             .map(WallpaperMessage::WallpaperLookup)
     }
 
@@ -127,33 +124,33 @@ impl WallpaperGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, WallpaperMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         [
             (self.presence_of_wallpaper_lookup() == Presence::Listed).then(|| {
                 self.wallpaper_lookup.state.menu_item(
                     self.wallpaper_lookup
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(WallpaperMessage::WallpaperLookup),
                 )
             }),
             (self.presence_of_wallpaper_place() == Presence::Listed).then(|| {
                 self.wallpaper_place.state.menu_item(
                     self.wallpaper_place
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(WallpaperMessage::WallpaperPlace),
                 )
             }),
             (self.presence_of_wallpaper_article() == Presence::Listed).then(|| {
                 self.wallpaper_article.state.menu_item(
                     self.wallpaper_article
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(WallpaperMessage::WallpaperArticle),
                 )
             }),
             (self.presence_of_wallpaper_photo() == Presence::Listed).then(|| {
                 self.wallpaper_photo.state.menu_item(
                     self.wallpaper_photo
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(WallpaperMessage::WallpaperPhoto),
                 )
             }),
@@ -228,41 +225,43 @@ impl WallpaperGroup {
 
 impl PanelNode for WallpaperGroup {
     type Message = WallpaperMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, WallpaperMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, WallpaperMessage> {
             IconGlyph::from(Phosphor::Mountains(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => {
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.headline_view(config, clock, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
                     PanelItem::new(icon_view(config))
-                        .value(self.headline_view(config, clock, place))
+                        .value(self.headline_view(config, clock, placement))
                         .group_view(&self.state, config)
                 })
                 .into_iter()
@@ -272,28 +271,28 @@ impl PanelNode for WallpaperGroup {
                             && self.presence_of_wallpaper_lookup() == Presence::Listed)
                             .then(|| {
                                 self.wallpaper_lookup
-                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
                                     .map(WallpaperMessage::WallpaperLookup)
                             }),
                         (self.wallpaper_place.state.effective_pin() == PinState::Pinned
                             && self.presence_of_wallpaper_place() == Presence::Listed)
                             .then(|| {
                                 self.wallpaper_place
-                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
                                     .map(WallpaperMessage::WallpaperPlace)
                             }),
                         (self.wallpaper_article.state.effective_pin() == PinState::Pinned
                             && self.presence_of_wallpaper_article() == Presence::Listed)
                             .then(|| {
                                 self.wallpaper_article
-                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
                                     .map(WallpaperMessage::WallpaperArticle)
                             }),
                         (self.wallpaper_photo.state.effective_pin() == PinState::Pinned
                             && self.presence_of_wallpaper_photo() == Presence::Listed)
                             .then(|| {
                                 self.wallpaper_photo
-                                    .view(config, clock, self.row_input(NodePlace::PanelItem))
+                                    .view(config, clock, DrawPlacement::PanelItem, self.row_input())
                                     .map(WallpaperMessage::WallpaperPhoto)
                             }),
                     ]
@@ -392,29 +391,23 @@ impl WallpaperGroup {
         let headline_name = self.wallpaper_lookup.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.wallpaper_lookup.name() => {
-                Some(self.wallpaper_lookup.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
+            name if *name == self.wallpaper_lookup.name() => Some(
+                self.wallpaper_lookup
+                    .hover_card(config, clock, self.row_input()),
+            ),
             name if *name == self.wallpaper_place.name() => Some(self.wallpaper_place.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
-            name if *name == self.wallpaper_article.name() => {
-                Some(self.wallpaper_article.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
+            name if *name == self.wallpaper_article.name() => Some(
+                self.wallpaper_article
+                    .hover_card(config, clock, self.row_input()),
+            ),
             name if *name == self.wallpaper_photo.name() => Some(self.wallpaper_photo.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
             _ => None,
         }

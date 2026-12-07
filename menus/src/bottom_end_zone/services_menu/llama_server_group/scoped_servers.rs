@@ -23,8 +23,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
-        PanelNode, PlacedReading, RestoredStates,
+        BusLink, DrawPlacement, GroupSetting, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -119,7 +119,7 @@ impl ScopedLlamaServers {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         model_cards: &'node LoadedModelCards,
         placed: impl Fn(&IndicatorState, Element<'node, ScopedServersMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -142,24 +142,21 @@ impl ScopedLlamaServers {
 
 impl PanelNode for ScopedLlamaServers {
     type Message = ScopedServersMessage;
-    type Input<'input> = PlacedReading<'input, LoadedModelCards>;
+    type FromParent<'parent> = &'parent LoadedModelCards;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, LoadedModelCards>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ScopedServersMessage> {
-        let place = input.place;
+        let place = placement;
         let rows = self.servers.iter().flat_map(|(unit_name, instance)| {
             instance
-                .placed_rows(
-                    config,
-                    clock,
-                    place,
-                    input.reading,
-                    |_row_state, element| element,
-                )
+                .placed_rows(config, clock, place, from_parent, |_row_state, element| {
+                    element
+                })
                 .into_iter()
                 .map(move |row_element| {
                     let unit_name = unit_name.clone();
@@ -169,8 +166,8 @@ impl PanelNode for ScopedLlamaServers {
                 })
         });
         match place {
-            NodePlace::PanelItem => Row::with_children(rows).align_y(Alignment::Center).into(),
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_) => {
+            DrawPlacement::PanelItem => Row::with_children(rows).align_y(Alignment::Center).into(),
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
                 Column::with_children(rows).into()
             }
         }

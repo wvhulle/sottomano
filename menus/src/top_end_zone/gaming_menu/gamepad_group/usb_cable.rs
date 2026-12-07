@@ -28,10 +28,10 @@ use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::ControllerRowInput;
+use super::ControllerRowFromParent;
 use crate::group_indicators::node_tree::{
-    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,15 +131,17 @@ impl UsbCableRow {}
 
 impl PanelNode for UsbCableRow {
     type Message = UsbCableMessage;
-    type Input<'input> = ControllerRowInput<'input>;
+    type FromParent<'parent> = ControllerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ControllerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, UsbCableMessage> {
-        let Some(shown) = usb_cable_role(input.link.transport).map(|role| UsbCable { role }) else {
+        let Some(shown) = usb_cable_role(from_parent.link.transport).map(|role| UsbCable { role })
+        else {
             return Space::new().into();
         };
         let glyph = shown.glyph();
@@ -154,8 +156,8 @@ impl PanelNode for UsbCableRow {
                 None => Space::new().into(),
             }
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 let menu_row = MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {
@@ -168,26 +170,26 @@ impl PanelNode for UsbCableRow {
                         .value(value())
                         .toggles(self.state.toggles(config)),
                 );
-                self.gestures(config, input)
+                self.gestures(config, from_parent)
                     .menu_row(menu_row)
                     .view(layout, menu_metrics(config))
             }
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
-                    .pressed_by(self.gestures(config, input))
+                    .pressed_by(self.gestures(config, from_parent))
                     .view(&self.state, config)
             }
-            NodePlace::Handle(_) => value(),
+            DrawPlacement::Handle(_) => value(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: ControllerRowInput<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, UsbCableMessage> {
-        match usb_cable_role(input.link.transport) {
+        match usb_cable_role(from_parent.link.transport) {
             Some(UsbCableRole::ChargingOnly) => NodeGestures {
                 gestures: vec![NodeGesture {
                     gesture: MouseGesture::LeftClick,
@@ -221,12 +223,12 @@ impl CardedNode for UsbCableRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
-            usb_cable_role(input.link.transport)
+            usb_cable_role(from_parent.link.transport)
                 .map_or_else(Vec::new, |role| UsbCable { role }.hover_card())
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

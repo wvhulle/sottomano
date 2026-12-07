@@ -17,25 +17,25 @@ pub mod panel_alerts;
 pub use self::panel_alerts::PanelAlerts;
 
 #[derive(Clone, Copy)]
-pub struct ZoneHandles<'input> {
-    pub group_menus: &'input NodeStates,
-    pub assets: WindowAssets<'input>,
-    pub alerts: &'input PanelAlerts,
-    pub hover_card: &'input HoverCardHost,
-    pub output: &'input str,
+pub struct ZoneHandles<'parent> {
+    pub group_menus: &'parent NodeStates,
+    pub assets: WindowAssets<'parent>,
+    pub alerts: &'parent PanelAlerts,
+    pub hover_card: &'parent HoverCardHost,
+    pub output: &'parent str,
     pub position: Position,
     pub frames: PanelGroupFrames,
 }
 
-impl<'input> ZoneHandles<'input> {
-    pub fn menu_pill<Message: Clone + 'input>(
+impl<'parent> ZoneHandles<'parent> {
+    pub fn menu_pill<Message: Clone + 'parent>(
         self,
-        config: &'input Config,
+        config: &'parent Config,
         topic: GroupMenuTopic,
         handle_badge: MenuHandleBadge,
-        on_handle_hover: impl Fn(HoverCardMessage) -> Message + 'input,
-        pinned_items: Element<'input, Message>,
-    ) -> Element<'input, Message> {
+        on_handle_hover: impl Fn(HoverCardMessage) -> Message + 'parent,
+        pinned_items: Element<'parent, Message>,
+    ) -> Element<'parent, Message> {
         let menu_with_pins = PanelZoneItem::Group(
             TopicMenuNode {
                 topic,
@@ -56,11 +56,11 @@ impl<'input> ZoneHandles<'input> {
         }
     }
 
-    pub fn strip<Message: 'input>(
+    pub fn strip<Message: 'parent>(
         self,
         config: &Config,
-        menu_pills: impl IntoIterator<Item = Element<'input, Message>>,
-    ) -> Element<'input, Message> {
+        menu_pills: impl IntoIterator<Item = Element<'parent, Message>>,
+    ) -> Element<'parent, Message> {
         let gap = match self.frames {
             PanelGroupFrames::SeparatePills(_) => config.theme.spacing.item_gap,
             PanelGroupFrames::SharedStrip => config.theme.spacing.group_gap,

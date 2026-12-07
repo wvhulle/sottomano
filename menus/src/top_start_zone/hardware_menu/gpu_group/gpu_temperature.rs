@@ -32,8 +32,8 @@ use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
 };
 
@@ -104,13 +104,14 @@ impl GpuTemperature {}
 
 impl PanelNode for GpuTemperature {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, GpuDevice>;
+    type FromParent<'parent> = &'parent GpuDevice;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, GpuDevice>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -141,18 +142,18 @@ impl PanelNode for GpuTemperature {
                 .view(config.theme.font.icon_size_px, look.glyph_color())
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, input.reading))
-                    .value(value_view(config, input.reading))
+                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
-                .value(value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
+                .value(value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -175,9 +176,9 @@ impl CardedNode for GpuTemperature {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let device = input.reading;
+        let device = from_parent;
         let sections = 'sections: {
             let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
                 break 'sections Vec::new();
@@ -187,6 +188,6 @@ impl CardedNode for GpuTemperature {
                 None => Vec::new(),
             }
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

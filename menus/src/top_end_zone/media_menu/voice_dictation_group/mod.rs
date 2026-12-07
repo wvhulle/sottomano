@@ -1,7 +1,7 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 mod dictation_notices;
 mod dictation_phase;
 mod inference_hardware;
@@ -52,7 +52,7 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodePlace, NodeStateMessage, PanelNode,
+        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeStateMessage, PanelNode,
         Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -191,11 +191,8 @@ impl Default for VoiceDictationGroup {
 }
 
 impl VoiceDictationGroup {
-    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, VoiceReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    pub(super) fn row_input(&self) -> &'_ VoiceReadings {
+        &self.readings
     }
 
     pub(super) fn icon_view<'node>(
@@ -210,10 +207,10 @@ impl VoiceDictationGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, VoiceDictationMessage> {
         self.dictation_phase
-            .view(config, clock, self.row_input(place))
+            .view(config, clock, place, self.row_input())
             .map(VoiceDictationMessage::DictationPhase)
     }
 
@@ -223,62 +220,62 @@ impl VoiceDictationGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, VoiceDictationMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         let listed = |presence: Presence| presence == Presence::Listed;
         [
             Some(
                 self.dictation_phase.state.menu_item(
                     self.dictation_phase
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(VoiceDictationMessage::DictationPhase),
                 ),
             ),
             listed(self.interface_mismatch.presence()).then(|| {
                 self.interface_mismatch.state.menu_item(
                     self.interface_mismatch
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(VoiceDictationMessage::InterfaceMismatch),
                 )
             }),
             listed(self.pipeline_stage.presence(&self.readings.dictation)).then(|| {
                 self.pipeline_stage.state.menu_item(
                     self.pipeline_stage
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(VoiceDictationMessage::PipelineStage),
                 )
             }),
             listed(self.speech_runtime.presence()).then(|| {
                 self.speech_runtime.state.menu_item(
                     self.speech_runtime
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(VoiceDictationMessage::SpeechRuntime),
                 )
             }),
             listed(self.presence_of_speech_model()).then(|| {
                 self.speech_model.state.menu_item(
                     self.speech_model
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(VoiceDictationMessage::SpeechModel),
                 )
             }),
             listed(self.presence_of_runtime_configuration()).then(|| {
                 self.runtime_configuration.state.menu_item(
                     self.runtime_configuration
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(VoiceDictationMessage::RuntimeConfiguration),
                 )
             }),
             listed(self.presence_of_inference_hardware()).then(|| {
                 self.inference_hardware.state.menu_item(
                     self.inference_hardware
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(VoiceDictationMessage::InferenceHardware),
                 )
             }),
             listed(self.output_problems.presence()).then(|| {
                 self.output_problems.state.menu_item(
                     self.output_problems
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(VoiceDictationMessage::OutputProblems),
                 )
             }),
@@ -333,50 +330,36 @@ impl VoiceDictationGroup {
             name if *name == self.dictation_phase.name() => Some(self.dictation_phase.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
-            name if *name == self.interface_mismatch.name() => Some(
-                self.interface_mismatch
-                    .hover_card(config, clock, NodePlace::PanelItem),
-            ),
-            name if *name == self.pipeline_stage.name() => Some(self.pipeline_stage.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.interface_mismatch.name() => {
+                Some(self.interface_mismatch.hover_card(config, clock, ()))
+            }
+            name if *name == self.pipeline_stage.name() => {
+                Some(self.pipeline_stage.hover_card(config, clock, ()))
+            }
             name if *name == self.speech_runtime.name() => Some(self.speech_runtime.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
             name if *name == self.speech_model.name() => Some(self.speech_model.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
-            name if *name == self.runtime_configuration.name() => {
-                Some(self.runtime_configuration.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
-            name if *name == self.inference_hardware.name() => {
-                Some(self.inference_hardware.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
-            name if *name == self.output_problems.name() => Some(self.output_problems.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            _ => Some(
-                self.gestures(config, NodePlace::PanelItem)
-                    .hover_card(Vec::new()),
+            name if *name == self.runtime_configuration.name() => Some(
+                self.runtime_configuration
+                    .hover_card(config, clock, self.row_input()),
             ),
+            name if *name == self.inference_hardware.name() => Some(
+                self.inference_hardware
+                    .hover_card(config, clock, self.row_input()),
+            ),
+            name if *name == self.output_problems.name() => {
+                Some(self.output_problems.hover_card(config, clock, ()))
+            }
+            _ => Some(self.gestures(config, ()).hover_card(Vec::new())),
         }
     }
 }

@@ -17,7 +17,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ci_task::{CiRunnerKind, WatchedCiRunner};
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 const FAILED_RUNNER_LOOK: StatusLook = StatusLook {
@@ -26,9 +26,8 @@ const FAILED_RUNNER_LOOK: StatusLook = StatusLook {
 };
 
 #[derive(Clone, Copy)]
-pub struct CiRunnerInput<'input> {
-    pub watched: WatchedCiRunner<'input>,
-    pub place: NodePlace,
+pub struct CiRunnerFromParent<'parent> {
+    pub watched: WatchedCiRunner<'parent>,
 }
 
 pub struct CiRunnerFailureRow {
@@ -49,13 +48,14 @@ impl CiRunnerFailureRow {
 
 impl PanelNode for CiRunnerFailureRow {
     type Message = NodeStateMessage;
-    type Input<'input> = CiRunnerInput<'input>;
+    type FromParent<'parent> = CiRunnerFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: CiRunnerInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -66,18 +66,18 @@ impl PanelNode for CiRunnerFailureRow {
                 .into()
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(value_view(config, input.watched))
+                    .value(value_view(config, from_parent.watched))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(value_view(config, input.watched))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(value_view(config, from_parent.watched))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.watched),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.watched),
         }
     }
 
@@ -100,10 +100,10 @@ impl CardedNode for CiRunnerFailureRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let watched = input.watched;
+        let watched = from_parent.watched;
         let sections: Vec<Section> = { watched.failure_section().into_iter().collect() };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

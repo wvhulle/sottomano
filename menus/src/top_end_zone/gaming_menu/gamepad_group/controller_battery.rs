@@ -21,11 +21,12 @@ use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::ControllerRowInput;
+use super::ControllerRowFromParent;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
 };
 
@@ -142,15 +143,17 @@ impl ControllerBatteryRow {}
 
 impl PanelNode for ControllerBatteryRow {
     type Message = NodeStateMessage;
-    type Input<'input> = ControllerRowInput<'input>;
+    type FromParent<'parent> = ControllerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ControllerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = ControllerBattery::shown_battery(input.gamepad, input.link) else {
+        let Some(shown) = ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link)
+        else {
             return Space::new().into();
         };
         let glyph = shown.glyph();
@@ -165,8 +168,8 @@ impl PanelNode for ControllerBatteryRow {
                 None => Space::new().into(),
             }
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 let menu_row = MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {
@@ -181,12 +184,12 @@ impl PanelNode for ControllerBatteryRow {
                 );
                 menu_row.view(layout, menu_metrics(config))
             }
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
                     .view(&self.state, config)
             }
-            NodePlace::Handle(_) => value(),
+            DrawPlacement::Handle(_) => value(),
         }
     }
 
@@ -209,12 +212,12 @@ impl CardedNode for ControllerBatteryRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
-            ControllerBattery::shown_battery(input.gamepad, input.link)
+            ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link)
                 .map_or_else(Vec::new, |battery| battery.hover_card())
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

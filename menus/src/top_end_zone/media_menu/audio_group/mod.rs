@@ -1,6 +1,6 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
-use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::CardedNode;
 mod audio_connection;
 mod audio_group_node;
 mod channel_level_control;
@@ -44,7 +44,7 @@ pub use self::{
 use crate::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelNode, Presence,
     },
     slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
@@ -206,46 +206,25 @@ impl AudioGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, AudioMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         let connection = (self.presence_of_audio_connection() == Presence::Listed).then(|| {
             self.audio_connection.state.menu_item(
                 self.audio_connection
-                    .view(
-                        config,
-                        clock,
-                        PlacedReading {
-                            reading: &self.audio,
-                            place,
-                        },
-                    )
+                    .view(config, clock, place, &self.audio)
                     .map(AudioMessage::AudioConnection),
             )
         });
         let speaker = (self.speaker.presence(&self.audio) == Presence::Listed).then(|| {
             self.speaker.state.menu_item(
                 self.speaker
-                    .view(
-                        config,
-                        clock,
-                        PlacedReading {
-                            reading: &self.audio,
-                            place,
-                        },
-                    )
+                    .view(config, clock, place, &self.audio)
                     .map(AudioMessage::Speaker),
             )
         });
         let microphone = (self.microphone.presence(&self.audio) == Presence::Listed).then(|| {
             self.microphone.state.menu_item(
                 self.microphone
-                    .view(
-                        config,
-                        clock,
-                        PlacedReading {
-                            reading: &self.audio,
-                            place,
-                        },
-                    )
+                    .view(config, clock, place, &self.audio)
                     .map(AudioMessage::Microphone),
             )
         });
@@ -348,35 +327,15 @@ impl AudioGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.audio_connection.name() => {
-                Some(self.audio_connection.hover_card(
-                    config,
-                    clock,
-                    PlacedReading {
-                        reading: &self.audio,
-                        place: NodePlace::PanelItem,
-                    },
-                ))
+                Some(self.audio_connection.hover_card(config, clock, &self.audio))
             }
-            name if *name == self.speaker.name() => Some(self.speaker.hover_card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: &self.audio,
-                    place: NodePlace::PanelItem,
-                },
-            )),
-            name if *name == self.microphone.name() => Some(self.microphone.hover_card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: &self.audio,
-                    place: NodePlace::PanelItem,
-                },
-            )),
-            _ => Some(
-                self.gestures(config, NodePlace::PanelItem)
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == self.speaker.name() => {
+                Some(self.speaker.hover_card(config, clock, &self.audio))
+            }
+            name if *name == self.microphone.name() => {
+                Some(self.microphone.hover_card(config, clock, &self.audio))
+            }
+            _ => Some(self.gestures(config, ()).hover_card(Vec::new())),
         }
     }
 }

@@ -6,7 +6,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::mounted_filesystem_group::FilesystemCard;
-use crate::group_indicators::node_tree::{CardedNode, NodePlace};
+use crate::group_indicators::node_tree::CardedNode;
 
 impl FilesystemCard {
     pub fn name(&self) -> NodeName {
@@ -17,45 +17,30 @@ impl FilesystemCard {
         let headline_name = self.filesystem_space.name();
         let row_name = self.state.headline_row(row_name, &headline_name);
         match row_name {
-            name if *name == self.filesystem_space.name() => {
-                Some(self.filesystem_space.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
-            name if *name == self.subvolume_failure.name() => {
-                Some(self.subvolume_failure.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
-            name if *name == self.snapshot_deletion.name() => {
-                Some(self.snapshot_deletion.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
+            name if *name == self.filesystem_space.name() => Some(
+                self.filesystem_space
+                    .hover_card(config, clock, self.row_input()),
+            ),
+            name if *name == self.subvolume_failure.name() => Some(
+                self.subvolume_failure
+                    .hover_card(config, clock, self.row_input()),
+            ),
+            name if *name == self.snapshot_deletion.name() => Some(
+                self.snapshot_deletion
+                    .hover_card(config, clock, self.row_input()),
+            ),
             name => self
                 .properties
                 .iter()
                 .find(|mounted_property| mounted_property.name() == *name)
                 .map(|mounted_property| {
-                    mounted_property.hover_card(config, clock, self.row_input(NodePlace::PanelItem))
+                    mounted_property.hover_card(config, clock, self.row_input())
                 })
                 .or_else(|| {
                     self.subvolumes
                         .values()
                         .find(|subvolume| subvolume.name() == *name)
-                        .map(|subvolume| {
-                            subvolume.hover_card(
-                                config,
-                                clock,
-                                self.row_input(NodePlace::PanelItem),
-                            )
-                        })
+                        .map(|subvolume| subvolume.hover_card(config, clock, self.row_input()))
                 }),
         }
     }

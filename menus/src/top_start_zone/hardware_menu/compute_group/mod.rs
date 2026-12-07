@@ -41,8 +41,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, CardedNode, GroupState, IndicatorState, Liveness, NodeAction,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::ToggleControl,
@@ -163,21 +163,18 @@ impl ComputeGroup {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, ComputeReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ ComputeReadings {
+        &self.readings
     }
 
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, ComputeMessage> {
         self.cpu_load
-            .view(config, clock, self.row_input(place))
+            .view(config, clock, place, self.row_input())
             .map(ComputeMessage::CpuLoad)
     }
 
@@ -190,7 +187,7 @@ impl ComputeGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_row_state| true,
             IndicatorState::menu_item,
         )
@@ -200,7 +197,7 @@ impl ComputeGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, ComputeMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -209,7 +206,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_load.state,
                     self.cpu_load
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(ComputeMessage::CpuLoad),
                 )
             }),
@@ -217,7 +214,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_frequency.state,
                     self.cpu_frequency
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(ComputeMessage::CpuFrequency),
                 )
             }),
@@ -227,7 +224,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_clock_limits.state,
                     self.cpu_clock_limits
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(ComputeMessage::CpuClockLimits),
                 )
             }),
@@ -235,7 +232,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_temperature.state,
                     self.cpu_temperature
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(ComputeMessage::CpuTemperatureRow),
                 )
             }),
@@ -245,7 +242,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_power_draw.state,
                     self.cpu_power_draw
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(ComputeMessage::CpuPowerDraw),
                 )
             }),
@@ -254,7 +251,7 @@ impl ComputeGroup {
                     placed(
                         &self.cpu_identity.state,
                         self.cpu_identity
-                            .view(config, clock, place)
+                            .view(config, clock, place, ())
                             .map(ComputeMessage::CpuIdentity),
                     )
                 }),
@@ -262,7 +259,7 @@ impl ComputeGroup {
                 placed(
                     &self.x3d_cache_mode.state,
                     self.x3d_cache_mode
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(ComputeMessage::X3dCacheMode),
                 )
             }),
@@ -314,38 +311,40 @@ impl ComputeGroup {
 
 impl PanelNode for ComputeGroup {
     type Message = ComputeMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ComputeMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ComputeMessage> {
             IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -353,19 +352,20 @@ impl PanelNode for ComputeGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |row_state| row_state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => {
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.headline_view(config, clock, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 
@@ -522,42 +522,33 @@ impl ComputeGroup {
         let headline_name = self.cpu_load.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.cpu_load.name() => Some(self.cpu_load.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
+            name if *name == self.cpu_load.name() => {
+                Some(self.cpu_load.hover_card(config, clock, self.row_input()))
+            }
             name if *name == self.cpu_frequency.name() => Some(self.cpu_frequency.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
-            name if *name == self.cpu_clock_limits.name() => {
-                Some(self.cpu_clock_limits.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
-            }
+            name if *name == self.cpu_clock_limits.name() => Some(
+                self.cpu_clock_limits
+                    .hover_card(config, clock, self.row_input()),
+            ),
             name if *name == self.cpu_temperature.name() => Some(self.cpu_temperature.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
-            name if *name == self.cpu_power_draw.name() => Some(self.cpu_power_draw.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.cpu_identity.name() => Some(self.cpu_identity.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.cpu_power_draw.name() => {
+                Some(self.cpu_power_draw.hover_card(config, clock, ()))
+            }
+            name if *name == self.cpu_identity.name() => {
+                Some(self.cpu_identity.hover_card(config, clock, ()))
+            }
             name if *name == self.x3d_cache_mode.name() => Some(self.x3d_cache_mode.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
             _ => None,
         }

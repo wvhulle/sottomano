@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
+        CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
 };
@@ -35,51 +35,49 @@ pub enum NetworkMenuMessage {
 
 impl PanelNode for NetworkMenu {
     type Message = NetworkMenuMessage;
-    type Input<'input> = PlacedReading<'input, GamepadGroup>;
+    type FromParent<'parent> = &'parent GamepadGroup;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, GamepadGroup>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NetworkMenuMessage> {
-        let group_place = match input.place {
-            NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
-            NodePlace::MenuHeader(_) | NodePlace::PanelItem | NodePlace::Handle(_) => input.place,
+        let group_place = match placement {
+            DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
+            DrawPlacement::MenuHeader(_) | DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
+                placement
+            }
         };
         let group_views = [
             self.wifi_adapters
-                .view(config, clock, input.place)
+                .view(config, clock, placement, ())
                 .map(NetworkMenuMessage::WifiAdapters),
             self.mobile_modems
-                .view(config, clock, input.place)
+                .view(config, clock, placement, ())
                 .map(NetworkMenuMessage::MobileModems),
             self.ethernet_ports
-                .view(config, clock, input.place)
+                .view(config, clock, placement, ())
                 .map(NetworkMenuMessage::EthernetPorts),
             self.bluetooth_adapters
-                .view(
-                    config,
-                    clock,
-                    PlacedReading {
-                        reading: input.reading,
-                        place: input.place,
-                    },
-                )
+                .view(config, clock, placement, from_parent)
                 .map(NetworkMenuMessage::BluetoothAdapters),
             self.reachability
-                .view(config, clock, group_place)
+                .view(config, clock, group_place, ())
                 .map(NetworkMenuMessage::Reachability),
             self.tailnet
-                .view(config, clock, group_place)
+                .view(config, clock, group_place, ())
                 .map(NetworkMenuMessage::Tailnet),
             self.vpn_tunnels
-                .view(config, clock, group_place)
+                .view(config, clock, group_place, ())
                 .map(NetworkMenuMessage::VpnTunnels),
         ];
-        match input.place {
-            NodePlace::PanelItem | NodePlace::Handle(_) => Row::with_children(group_views).into(),
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+        match placement {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
+                Row::with_children(group_views).into()
+            }
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(group_views).into()
             }
         }
@@ -210,9 +208,12 @@ impl NetworkMenu {
             .chain(iter::once(
                 CascadeGroup {
                     identity: self.reachability.state.identity.clone(),
-                    header: self
-                        .reachability
-                        .view(config, clock, NodePlace::MenuHeader(layout)),
+                    header: self.reachability.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        (),
+                    ),
                     rows: self.reachability.rows_view(config, clock, layout),
                 }
                 .map(NetworkMenuMessage::Reachability),
@@ -222,7 +223,7 @@ impl NetworkMenu {
                     identity: self.tailnet.state.identity.clone(),
                     header: self
                         .tailnet
-                        .view(config, clock, NodePlace::MenuHeader(layout)),
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                     rows: self.tailnet.rows_view(config, clock, layout),
                 }
                 .map(NetworkMenuMessage::Tailnet),
@@ -230,9 +231,12 @@ impl NetworkMenu {
             .chain(iter::once(
                 CascadeGroup {
                     identity: self.vpn_tunnels.state.identity.clone(),
-                    header: self
-                        .vpn_tunnels
-                        .view(config, clock, NodePlace::MenuHeader(layout)),
+                    header: self.vpn_tunnels.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        (),
+                    ),
                     rows: self.vpn_tunnels.rows_view(config, clock, layout),
                 }
                 .map(NetworkMenuMessage::VpnTunnels),

@@ -29,14 +29,14 @@ use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Power, power::watt};
 
 use super::{
-    PowerReadings, PowerRowInput, charger_connection::ChargerConnection,
+    PowerReadings, PowerRowFromParent, charger_connection::ChargerConnection,
     power_profile::power_profile_control::PowerProfileControl,
 };
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -183,22 +183,23 @@ impl PowerFlow {
 
 impl PanelNode for PowerFlow {
     type Message = PowerFlowMessage;
-    type Input<'input> = PowerRowInput<'input>;
+    type FromParent<'parent> = PowerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PowerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PowerFlowMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            input: PowerRowInput<'node>,
+            from_parent: PowerRowFromParent<'node>,
         ) -> Element<'node, PowerFlowMessage> {
-            NodeValue::from(&input.readings.battery)
+            NodeValue::from(&from_parent.readings.battery)
                 .unlisted_while_missing()
                 .view(config, move |_battery| {
-                    match power_draw(input.readings, input.profile) {
+                    match power_draw(from_parent.readings, from_parent.profile) {
                         Some(draw) => {
                             panel_text(&config.theme.font, draw.flow_label(config.calendar.locale))
                                 .into()
@@ -210,34 +211,36 @@ impl PanelNode for PowerFlow {
 
         fn icon_view<'node>(
             config: &Config,
-            input: PowerRowInput<'_>,
+            from_parent: PowerRowFromParent<'_>,
         ) -> Element<'node, PowerFlowMessage> {
-            let look = match power_draw(input.readings, input.profile) {
+            let look = match power_draw(from_parent.readings, from_parent.profile) {
                 Some(draw) => draw.connection().status_look(draw.unplugged_state()),
                 None => StatusLook::default(),
             };
 
-            IconGlyph::from(match power_draw(input.readings, input.profile) {
-                Some(draw) if draw.connection().feeds_from_charger() => {
-                    Phosphor::PlugCharging(Weight::Regular)
-                }
-                Some(_) | None => Phosphor::Lightning(Weight::Regular),
-            })
+            IconGlyph::from(
+                match power_draw(from_parent.readings, from_parent.profile) {
+                    Some(draw) if draw.connection().feeds_from_charger() => {
+                        Phosphor::PlugCharging(Weight::Regular)
+                    }
+                    Some(_) | None => Phosphor::Lightning(Weight::Regular),
+                },
+            )
             .view(config.theme.font.icon_size_px, look.glyph_color())
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, input))
-                    .value(value_view(config, input))
+                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input))
-                .value(value_view(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
+                .value(value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -275,10 +278,10 @@ impl CardedNode for PowerFlow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.readings;
-        let profile = input.profile;
+        let readings = from_parent.readings;
+        let profile = from_parent.profile;
         let sections = 'sections: {
             let Some(draw) = power_draw(readings, profile) else {
                 break 'sections Vec::new();
@@ -293,6 +296,6 @@ impl CardedNode for PowerFlow {
                 .chain(readings.battery.hover_card_with(draw.hover_card()))
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -19,7 +19,7 @@ use super::{
     vmware_machines_group::VmwareMachinesMessage, waydroid_container_group::WaydroidGroupMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -42,23 +42,28 @@ pub enum VirtualizationMenuMessage {
 
 impl PanelNode for VirtualizationMenu {
     type Message = VirtualizationMenuMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, VirtualizationMenuMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => Column::with_children(
-                self.group_views(config, clock, NodePlace::MenuHeader(layout)),
-            )
-            .into(),
-            NodePlace::PanelItem => {
-                Row::with_children(self.group_views(config, clock, place)).into()
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+                Column::with_children(self.group_views(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                ))
+                .into()
             }
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::PanelItem => {
+                Row::with_children(self.group_views(config, clock, placement)).into()
+            }
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -228,7 +233,8 @@ impl VirtualizationMenu {
                 header: self.virtual_machines_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.virtual_machines_group.rows_view(config, clock, layout),
             }
@@ -240,7 +246,8 @@ impl VirtualizationMenu {
                 header: self.virtualbox_machines_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self
                     .virtualbox_machines_group
@@ -254,7 +261,8 @@ impl VirtualizationMenu {
                 header: self.vmware_machines_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.vmware_machines_group.rows_view(config, clock, layout),
             }
@@ -266,7 +274,8 @@ impl VirtualizationMenu {
                 header: self.microvm_guests_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.microvm_guests_group.rows_view(config, clock, layout),
             }
@@ -278,7 +287,8 @@ impl VirtualizationMenu {
                 header: self.incus_instances_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.incus_instances_group.rows_view(config, clock, layout),
             }
@@ -290,7 +300,8 @@ impl VirtualizationMenu {
                 header: self.nspawn_containers_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self
                     .nspawn_containers_group
@@ -304,7 +315,8 @@ impl VirtualizationMenu {
                 header: self.lxc_containers_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.lxc_containers_group.rows_view(config, clock, layout),
             }
@@ -316,7 +328,8 @@ impl VirtualizationMenu {
                 header: self.podman_engines_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.podman_engines_group.rows_view(config, clock, layout),
             }
@@ -328,7 +341,8 @@ impl VirtualizationMenu {
                 header: self.docker_engines_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.docker_engines_group.rows_view(config, clock, layout),
             }
@@ -340,7 +354,8 @@ impl VirtualizationMenu {
                 header: self.apptainer_containers_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self
                     .apptainer_containers_group
@@ -354,7 +369,8 @@ impl VirtualizationMenu {
                 header: self.waydroid_container_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self
                     .waydroid_container_group
@@ -368,7 +384,8 @@ impl VirtualizationMenu {
                 header: self.flatpak_sandboxes_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self
                     .flatpak_sandboxes_group
@@ -382,7 +399,8 @@ impl VirtualizationMenu {
                 header: self.cgroup_memory_limits_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self
                     .cgroup_memory_limits_group

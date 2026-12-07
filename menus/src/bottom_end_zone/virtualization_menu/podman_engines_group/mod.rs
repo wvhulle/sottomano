@@ -41,7 +41,7 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            BusLink, CardedNode, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+            BusLink, CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage,
             PanelItem, PanelNode, PinState, RestoredStates,
         },
         snapshot_absence::AbsenceCause,
@@ -165,7 +165,7 @@ impl PodmanEnginesGroup {
                 .map(|(name, container)| {
                     container.state.menu_item(
                         container
-                            .view(config, clock, NodePlace::MenuRow(layout))
+                            .view(config, clock, DrawPlacement::MenuRow(layout), ())
                             .map(move |message| {
                                 PodmanEnginesMessage::Container(name.clone(), message)
                             }),
@@ -201,20 +201,21 @@ impl PodmanEnginesGroup {
 
 impl PanelNode for PodmanEnginesGroup {
     type Message = PodmanEnginesMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PodmanEnginesMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, PodmanEnginesMessage> {
             podman_glyph().view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         podman_glyph(),
@@ -225,7 +226,7 @@ impl PanelNode for PodmanEnginesGroup {
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => {
                         vec![PanelItem::new(icon_view(config)).group_view(&self.state, config)]
@@ -238,17 +239,18 @@ impl PanelNode for PodmanEnginesGroup {
                             .iter()
                             .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
                             .map(|(name, row)| {
-                                row.view(config, clock, NodePlace::PanelItem)
-                                    .map(move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
+                                    move |message| {
                                         PodmanEnginesMessage::Container(name.clone(), message)
-                                    })
+                                    },
+                                )
                             }),
                     ),
                 )
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => icon_view(config),
+            DrawPlacement::Handle(_) => icon_view(config),
         }
     }
 
@@ -336,7 +338,7 @@ impl PodmanEnginesGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
-            Some(container) => Some(container.hover_card(config, clock, NodePlace::PanelItem)),
+            Some(container) => Some(container.hover_card(config, clock, ())),
             None => None,
         }
     }

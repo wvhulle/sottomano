@@ -26,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use super::player_group::{PlayerMessage, PlayerReadings};
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-    PanelNode, PlacedReading,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode,
 };
 
 pub const SEEK_POSITION_NAME: &str = "Position";
@@ -162,13 +162,14 @@ impl SeekPosition {}
 
 impl PanelNode for SeekPosition {
     type Message = SeekPositionMessage;
-    type Input<'input> = PlacedReading<'input, PlayerReadings>;
+    type FromParent<'parent> = &'parent PlayerReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, PlayerReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SeekPositionMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -188,18 +189,18 @@ impl PanelNode for SeekPosition {
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, clock, input.reading))
+                    .value(value_view(config, clock, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, clock, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, clock, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, clock, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
         }
     }
 
@@ -225,8 +226,8 @@ impl CardedNode for SeekPosition {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }

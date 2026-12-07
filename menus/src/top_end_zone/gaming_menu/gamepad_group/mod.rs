@@ -57,7 +57,7 @@ pub use self::{
     controller_group::{ControllerGroup, ControllerMessage},
 };
 use crate::group_indicators::{
-    node_tree::{NodePlace, NodeStateMessage, RestoredStates},
+    node_tree::{NodeStateMessage, RestoredStates},
     toggle_control::SwitchPosition,
 };
 
@@ -81,16 +81,15 @@ pub enum Action {
 }
 
 #[derive(Clone, Copy)]
-pub struct ControllerRowInput<'input> {
-    pub readings: &'input GamepadReadings,
-    pub gamepad: &'input ConnectedGamepad,
-    pub link: &'input PhysicalGamepadLink,
-    pub place: NodePlace,
+pub struct ControllerRowFromParent<'parent> {
+    pub readings: &'parent GamepadReadings,
+    pub gamepad: &'parent ConnectedGamepad,
+    pub link: &'parent PhysicalGamepadLink,
 }
 
-impl<'input> ControllerRowInput<'input> {
+impl<'parent> ControllerRowFromParent<'parent> {
     #[must_use]
-    pub fn connected_controller(self, config: &'input Config) -> ConnectedController<'input> {
+    pub fn connected_controller(self, config: &'parent Config) -> ConnectedController<'parent> {
         ConnectedController {
             gamepad: self.gamepad,
             bindings: &config.panel_menus.gaming.gamepad,

@@ -43,8 +43,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     process_usage_cells::{approximate_memory_text, cpu_share_quantity},
 };
@@ -233,13 +233,14 @@ impl CiTaskRow {
 
 impl PanelNode for CiTaskRow {
     type Message = CiTaskMessage;
-    type Input<'input> = PlacedReading<'input, CiTask>;
+    type FromParent<'parent> = &'parent CiTask;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, CiTask>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CiTaskMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -253,31 +254,31 @@ impl PanelNode for CiTaskRow {
             .into()
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(value_view(config, clock, input.reading))
+                        .value(value_view(config, clock, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(value_view(config, clock, input.reading))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(value_view(config, clock, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, clock, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, CiTask>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, CiTaskMessage> {
         NodeGestures {
-            gestures: match &input.reading.stop_control {
+            gestures: match &from_parent.stop_control {
                 stop_control @ TaskStopControl::StopContainers { .. } => vec![NodeGesture {
                     gesture: MouseGesture::RightClick,
                     does: Cow::Borrowed(CANCEL_RUN_HINT),
@@ -330,10 +331,10 @@ impl CardedNode for CiTaskRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let task = input.reading;
+        let task = from_parent;
         let sections = { task_hover_card(task) };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -13,7 +13,7 @@ use super::{
     memory_board_group::MemoryBoardMessage, power_group::PowerMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -27,38 +27,39 @@ pub enum HardwareMenuMessage {
 
 impl PanelNode for HardwareMenu {
     type Message = HardwareMenuMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, HardwareMenuMessage> {
-        let child_place = match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
-                NodePlace::MenuHeader(layout)
+        let child_place = match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+                DrawPlacement::MenuHeader(layout)
             }
-            NodePlace::PanelItem => NodePlace::PanelItem,
-            NodePlace::Handle(_) => return Space::new().into(),
+            DrawPlacement::PanelItem => DrawPlacement::PanelItem,
+            DrawPlacement::Handle(_) => return Space::new().into(),
         };
         let children = [
             self.power_group
-                .view(config, clock, child_place)
+                .view(config, clock, child_place, ())
                 .map(HardwareMenuMessage::Power),
             self.compute_group
-                .view(config, clock, child_place)
+                .view(config, clock, child_place, ())
                 .map(HardwareMenuMessage::Compute),
             self.memory_board_group
-                .view(config, clock, child_place)
+                .view(config, clock, child_place, ())
                 .map(HardwareMenuMessage::MemoryBoard),
             self.gpu_group
-                .view(config, clock, child_place)
+                .view(config, clock, child_place, ())
                 .map(HardwareMenuMessage::Gpu),
         ];
         match child_place {
-            NodePlace::PanelItem => Row::with_children(children).into(),
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_) => {
+            DrawPlacement::PanelItem => Row::with_children(children).into(),
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
                 Column::with_children(children).into()
             }
         }
@@ -133,7 +134,7 @@ impl HardwareMenu {
                 identity: self.power_group.state.identity.clone(),
                 header: self
                     .power_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                    .view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                 rows: self.power_group.rows_view(config, clock, layout),
             }
             .map(HardwareMenuMessage::Power),
@@ -141,9 +142,12 @@ impl HardwareMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.compute_group.state.identity.clone(),
-                header: self
-                    .compute_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.compute_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.compute_group.rows_view(config, clock, layout),
             }
             .map(HardwareMenuMessage::Compute),
@@ -151,9 +155,12 @@ impl HardwareMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.memory_board_group.state.identity.clone(),
-                header: self
-                    .memory_board_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.memory_board_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.memory_board_group.rows_view(config, clock, layout),
             }
             .map(HardwareMenuMessage::MemoryBoard),

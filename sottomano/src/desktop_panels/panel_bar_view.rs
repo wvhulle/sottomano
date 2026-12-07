@@ -9,18 +9,20 @@ use iced::{
     widget::{Row, column, container, mouse_area, row},
 };
 use sottomano_menus::{
-    bottom_end_zone::BottomEndInput,
-    bottom_start_zone::{BottomStartInput, settings_menu::panel_settings_group::PanelGroupFraming},
+    bottom_end_zone::BottomEndFromParent,
+    bottom_start_zone::{
+        BottomStartFromParent, settings_menu::panel_settings_group::PanelGroupFraming,
+    },
     group_indicators::{
         group_events::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::{NodePlace, PanelNode},
+        node_tree::{DrawPlacement, PanelNode},
     },
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
     panel_menus::{menu_routing::PanelMenusMessage, panel_zones::ZoneHandles},
-    top_center_zone::TopCenterInput,
-    top_end_zone::TopEndInput,
-    top_start_zone::TopStartInput,
+    top_center_zone::TopCenterFromParent,
+    top_end_zone::TopEndFromParent,
+    top_start_zone::TopStartFromParent,
 };
 use sottomano_surfaces::{
     desktop_panels::{
@@ -121,7 +123,8 @@ impl DesktopShell {
                 .view(
                     config,
                     clock,
-                    TopStartInput {
+                    DrawPlacement::PanelItem,
+                    TopStartFromParent {
                         handles,
                         gamepad: &menus.top_end.gaming.gamepad_group,
                     },
@@ -132,7 +135,8 @@ impl DesktopShell {
                 .view(
                     config,
                     clock,
-                    TopCenterInput {
+                    DrawPlacement::PanelItem,
+                    TopCenterFromParent {
                         handles,
                         status: self.notification_status(),
                         alert_sound: self.notifications.settings.alert_sound,
@@ -144,7 +148,8 @@ impl DesktopShell {
                 .view(
                     config,
                     clock,
-                    TopEndInput {
+                    DrawPlacement::PanelItem,
+                    TopEndFromParent {
                         handles,
                         outputs: &self.outputs,
                         desktop_entries: &self.desktop_entries,
@@ -156,9 +161,10 @@ impl DesktopShell {
                 .view(
                     config,
                     clock,
-                    BottomStartInput {
+                    DrawPlacement::PanelItem,
+                    BottomStartFromParent {
                         handles,
-                        settings: self.settings_input(NodePlace::PanelItem),
+                        settings: self.settings_input(),
                     },
                 )
                 .map(PanelMenusMessage::BottomStart),
@@ -167,7 +173,8 @@ impl DesktopShell {
                 .view(
                     config,
                     clock,
-                    BottomEndInput {
+                    DrawPlacement::PanelItem,
+                    BottomEndFromParent {
                         handles,
                         window_placement: &self.window_placement,
                     },

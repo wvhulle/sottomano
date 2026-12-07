@@ -48,8 +48,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -201,22 +201,23 @@ impl SlowJobsRow {
 
 impl PanelNode for SlowJobsRow {
     type Message = SlowJobsMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SlowJobsMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, SlowJobsMessage> {
             status_glyph(SLOW_JOBS_GLYPH.into(), look, config.theme.font.icon_size_px)
         }
 
         let look = self.status_look();
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
@@ -224,7 +225,7 @@ impl PanelNode for SlowJobsRow {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(badged(
+            DrawPlacement::PanelItem => PanelItem::new(badged(
                 config,
                 row![icon_view(config, look), self.value_view(config)]
                     .spacing(config.theme.spacing.item_gap)
@@ -233,16 +234,16 @@ impl PanelNode for SlowJobsRow {
                 self.badge(),
                 look,
             ))
-            .pressed_by(self.gestures(config, place))
+            .pressed_by(self.gestures(config, ()))
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, SlowJobsMessage> {
         NodeGestures {
             gestures: self
@@ -322,9 +323,9 @@ impl CardedNode for SlowJobsRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = { self.jobs.sections_described_by(slow_jobs_hover_card) };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

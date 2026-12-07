@@ -35,9 +35,9 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Frequency, frequency::megahertz, ratio::percent};
 
-use super::{ControllerRowInput, GamepadReadings, wifi_band_use::WifiBandUse};
+use super::{ControllerRowFromParent, GamepadReadings, wifi_band_use::WifiBandUse};
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const CONTROLLER_LINK_NAME: &str = "Controller lag";
@@ -257,17 +257,18 @@ impl ControllerLinkRow {}
 
 impl PanelNode for ControllerLinkRow {
     type Message = NodeStateMessage;
-    type Input<'input> = ControllerRowInput<'input>;
+    type FromParent<'parent> = ControllerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: ControllerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = Some(input.readings.controller_link(
-            input.gamepad.slot,
-            input.link,
+        let Some(shown) = Some(from_parent.readings.controller_link(
+            from_parent.gamepad.slot,
+            from_parent.link,
             clock.wall,
         )) else {
             return Space::new().into();
@@ -284,8 +285,8 @@ impl PanelNode for ControllerLinkRow {
                 None => Space::new().into(),
             }
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 let menu_row = MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {
@@ -300,12 +301,12 @@ impl PanelNode for ControllerLinkRow {
                 );
                 menu_row.view(layout, menu_metrics(config))
             }
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
                     .view(&self.state, config)
             }
-            NodePlace::Handle(_) => value(),
+            DrawPlacement::Handle(_) => value(),
         }
     }
 
@@ -328,14 +329,14 @@ impl CardedNode for ControllerLinkRow {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
-            input
+            from_parent
                 .readings
-                .controller_link(input.gamepad.slot, input.link, clock.wall)
+                .controller_link(from_parent.gamepad.slot, from_parent.link, clock.wall)
                 .hover_card()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

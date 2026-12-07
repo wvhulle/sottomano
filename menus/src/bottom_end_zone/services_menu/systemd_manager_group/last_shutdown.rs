@@ -37,8 +37,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -145,13 +145,14 @@ impl LastShutdownRow {
 
 impl PanelNode for LastShutdownRow {
     type Message = LastShutdownMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, LastShutdownMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -165,9 +166,9 @@ impl PanelNode for LastShutdownRow {
         }
 
         let look = self.status_look();
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
@@ -175,18 +176,18 @@ impl PanelNode for LastShutdownRow {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
-                .pressed_by(self.gestures(config, place))
+                .pressed_by(self.gestures(config, ()))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, look),
+            DrawPlacement::Handle(_) => self.value_view(config, look),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, LastShutdownMessage> {
         NodeGestures {
             gestures: self
@@ -248,12 +249,12 @@ impl CardedNode for LastShutdownRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
             self.shutdown
                 .sections_described_by(last_shutdown_hover_card)
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

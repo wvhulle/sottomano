@@ -18,12 +18,12 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::NotificationInput;
+use super::NotificationFromParent;
 use crate::{
     group_indicators::{
         node_tree::{
-            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
         toggle_control::SwitchPosition,
     },
@@ -61,13 +61,14 @@ impl AlertSoundSwitch {}
 
 impl PanelNode for AlertSoundSwitch {
     type Message = AlertSoundMessage;
-    type Input<'input> = NotificationInput<'input>;
+    type FromParent<'parent> = NotificationFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: NotificationInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AlertSoundMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -84,43 +85,43 @@ impl PanelNode for AlertSoundSwitch {
             )
         }
 
-        let gestures = self.gestures(config, input);
+        let gestures = self.gestures(config, from_parent);
         let value: Element<'node, AlertSoundMessage> = gestures.power_glyph().view(config);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.alert_sound))
+                        .icon(move |_engagement| icon_view(config, from_parent.alert_sound))
                         .value(value)
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
-                row![icon_view(config, input.alert_sound), value]
+            DrawPlacement::PanelItem => PanelItem::new(
+                row![icon_view(config, from_parent.alert_sound), value]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value,
+            DrawPlacement::Handle(_) => value,
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AlertSoundMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(match input.alert_sound {
+                does: Cow::Borrowed(match from_parent.alert_sound {
                     AlertSound::Audible => "show notifications silently",
                     AlertSound::Silent => "play a sound with each notification",
                 }),
                 response: GestureResponse::Switches {
-                    position: input.alert_sound.into(),
+                    position: from_parent.alert_sound.into(),
                     message: AlertSoundMessage::Pressed,
                 },
             }],
@@ -151,8 +152,8 @@ impl CardedNode for AlertSoundSwitch {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }

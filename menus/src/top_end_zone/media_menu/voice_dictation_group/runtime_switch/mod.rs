@@ -2,7 +2,7 @@ use sottomano_surfaces::hover_cards::hover_card_body::{
     Section, hover_card_source_delivery::HoverCard,
 };
 
-use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::CardedNode;
 pub(super) mod speech_runtime_sections;
 
 use std::borrow::Cow;
@@ -27,8 +27,8 @@ use self::speech_runtime_sections::{
 use super::VoiceReadings;
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
+        DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPosition,
@@ -74,16 +74,12 @@ impl SpeechRuntime {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        input: PlacedReading<'_, VoiceReadings>,
+        input: &'_ VoiceReadings,
     ) -> Element<'node, SpeechRuntimeMessage> {
         let glyph = input
-            .reading
             .loaded_engine()
             .map_or_else(idle_runtime_glyph, speech_runtime_glyph);
-        let look = match self
-            .runtime
-            .switch_indicator(readiness(&input.reading.dictation))
-        {
+        let look = match self.runtime.switch_indicator(readiness(&input.dictation)) {
             Some(indicator) => indicator.shown_status_look(),
             None => StatusLook::default(),
         };
@@ -93,7 +89,7 @@ impl SpeechRuntime {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: PlacedReading<'node, VoiceReadings>,
+        input: &'node VoiceReadings,
     ) -> Element<'node, SpeechRuntimeMessage> {
         self.gestures(config, input).power_glyph().view(config)
     }
@@ -101,36 +97,37 @@ impl SpeechRuntime {
 
 impl PanelNode for SpeechRuntime {
     type Message = SpeechRuntimeMessage;
-    type Input<'input> = PlacedReading<'input, VoiceReadings>;
+    type FromParent<'parent> = &'parent VoiceReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, VoiceReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SpeechRuntimeMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input))
-                        .value(self.value_view(config, input))
+                        .icon(move |_engagement| self.icon_view(config, from_parent))
+                        .value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input))
-                .value(self.value_view(config, input))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
+                .value(self.value_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: PlacedReading<'node, VoiceReadings>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, SpeechRuntimeMessage> {
         let Some(activity) = self.runtime.activity() else {
             return NodeGestures::default();
@@ -193,9 +190,9 @@ impl CardedNode for SpeechRuntime {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             let runtime_sections =
                 readings
@@ -211,6 +208,6 @@ impl CardedNode for SpeechRuntime {
                 .chain(runtime_sections)
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

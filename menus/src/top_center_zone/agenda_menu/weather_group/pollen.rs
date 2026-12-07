@@ -33,8 +33,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, PlacedReading, Presence,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -210,26 +210,27 @@ impl AllergenLevel {
 
 impl PanelNode for AllergenLevel {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<Pollen>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, SubscribedSnapshot<Pollen>>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.reading))
-                    .value(self.value_view(config, input.reading))
+                    .icon(move |_engagement| self.icon_view(config, from_parent))
+                    .value(self.value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.reading))
-                .value(self.value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
+                .value(self.value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.reading),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
@@ -252,16 +253,16 @@ impl CardedNode for AllergenLevel {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let pollen = input.reading;
+        let pollen = from_parent;
         let sections = 'sections: {
             let Some(concentration) = self.concentration(pollen) else {
                 break 'sections Vec::new();
             };
             pollen.hover_card_with(allergen_hover_card(concentration))
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }
 
@@ -273,13 +274,14 @@ impl PollenSource {}
 
 impl PanelNode for PollenSource {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<Pollen>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, SubscribedSnapshot<Pollen>>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -292,18 +294,18 @@ impl PanelNode for PollenSource {
             POLLEN_FALLBACK_GLYPH.view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, input.reading))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -326,10 +328,10 @@ impl CardedNode for PollenSource {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let pollen = input.reading;
+        let pollen = from_parent;
         let sections = { pollen.sections_described_by(|_| Vec::new()) };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

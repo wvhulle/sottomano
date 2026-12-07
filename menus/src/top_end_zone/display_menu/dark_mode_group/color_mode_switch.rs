@@ -26,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -90,20 +90,21 @@ impl ColorModeSwitch {
 
 impl PanelNode for ColorModeSwitch {
     type Message = ColorModeSwitchMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ColorModeSwitchMessage> {
-        let gestures = self.gestures(config, place);
+        let gestures = self.gestures(config, ());
         let value: Element<'node, ColorModeSwitchMessage> =
             NodeValue::from(&self.mode_toggle.sample)
                 .view(config, |_| gestures.power_glyph().view(config));
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -111,7 +112,7 @@ impl PanelNode for ColorModeSwitch {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![self.icon_view(config), value]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
@@ -119,14 +120,14 @@ impl PanelNode for ColorModeSwitch {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value,
+            DrawPlacement::Handle(_) => value,
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ColorModeSwitchMessage> {
         let Some(mode) = self.mode_toggle.sample.get() else {
             return NodeGestures::default();
@@ -179,9 +180,9 @@ impl CardedNode for ColorModeSwitch {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.mode_toggle.hover_card())
     }
 }

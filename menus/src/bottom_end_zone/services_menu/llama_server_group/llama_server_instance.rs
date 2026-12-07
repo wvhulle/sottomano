@@ -19,16 +19,16 @@ use super::{
     SERVER_SWITCH,
     context_fill::{ContextFillRow, fullest_busy_slot},
     generation_rate::GenerationRateRow,
-    loaded_model::{LoadedModelCards, ServedModelInput, ServedModelRow},
-    server_switch::{ServerSwitchInput, ServerSwitchMessage, ServerSwitchRow},
+    loaded_model::{LoadedModelCards, ServedModelFromParent, ServedModelRow},
+    server_switch::{ServerSwitchFromParent, ServerSwitchMessage, ServerSwitchRow},
     slot_occupancy::SlotOccupancyRow,
 };
 use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            BusLink, CardedNode, GroupSetting, IndicatorState, Liveness, NodeAction, NodePlace,
-            NodeStateMessage, PanelNode, PlacedReading, Presence, RestoredStates,
+            BusLink, CardedNode, DrawPlacement, GroupSetting, IndicatorState, Liveness, NodeAction,
+            NodeStateMessage, PanelNode, Presence, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
         unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace},
@@ -164,7 +164,7 @@ impl LlamaServerInstance {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             model_cards,
             IndicatorState::menu_item,
         )
@@ -174,16 +174,13 @@ impl LlamaServerInstance {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         model_cards: &'node LoadedModelCards,
         placed: impl Fn(&IndicatorState, Element<'node, LlamaInstanceMessage>) -> Placed,
     ) -> Vec<Placed> {
         let shown = |pin| row_shown(place, Presence::Listed, pin);
         let server_rows = self.running_server().into_iter().flat_map(|server| {
-            let input = PlacedReading {
-                reading: server,
-                place,
-            };
+            let input = server;
             let server_busy = server.busy_slots().next().is_some();
             let measured_rate = matches!(server.generation_rate, DecodeRate::Measured(_));
             let generation_rate =
@@ -192,7 +189,7 @@ impl LlamaServerInstance {
                         placed(
                             &self.generation_rate.state,
                             self.generation_rate
-                                .view(config, clock, input)
+                                .view(config, clock, place, input)
                                 .map(LlamaInstanceMessage::GenerationRate),
                         )
                     });
@@ -202,7 +199,7 @@ impl LlamaServerInstance {
                 placed(
                     &self.slot_occupancy.state,
                     self.slot_occupancy
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(LlamaInstanceMessage::SlotOccupancy),
                 )
             });
@@ -213,7 +210,7 @@ impl LlamaServerInstance {
                 placed(
                     &self.context_fill.state,
                     self.context_fill
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(LlamaInstanceMessage::ContextFill),
                 )
             });
@@ -224,12 +221,12 @@ impl LlamaServerInstance {
                         .view(
                             config,
                             clock,
-                            ServedModelInput {
+                            place,
+                            ServedModelFromParent {
                                 server,
                                 server_snapshot: &self.server,
                                 endpoint: &self.discovered.endpoint,
                                 model_cards,
-                                place,
                             },
                         )
                         .map(LlamaInstanceMessage::ServedModel),
@@ -251,9 +248,9 @@ impl LlamaServerInstance {
                     .view(
                         config,
                         clock,
-                        ServerSwitchInput {
+                        place,
+                        ServerSwitchFromParent {
                             readiness: self.readiness(),
-                            place,
                         },
                     )
                     .map(LlamaInstanceMessage::ServerSwitch),
@@ -269,22 +266,17 @@ impl LlamaServerInstance {
         model_cards: &LoadedModelCards,
         clock: Clock,
     ) -> Option<HoverCard> {
-        let place = NodePlace::PanelItem;
-        let server_input = |server| PlacedReading {
-            reading: server,
-            place,
-        };
+        let server_input = |server| server;
         let card = match row {
             name if *name == self.served_model.name() => self.server.get().map(|server| {
                 self.served_model.hover_card(
                     config,
                     clock,
-                    ServedModelInput {
+                    ServedModelFromParent {
                         server,
                         server_snapshot: &self.server,
                         endpoint: &self.discovered.endpoint,
                         model_cards,
-                        place,
                     },
                 )
             }),
@@ -305,7 +297,7 @@ impl LlamaServerInstance {
                 Some(self.server_switch.hover_card(
                     config,
                     clock,
-                    ServerSwitchInput { readiness, place },
+                    ServerSwitchFromParent { readiness },
                 ))
             }
             _ => None,

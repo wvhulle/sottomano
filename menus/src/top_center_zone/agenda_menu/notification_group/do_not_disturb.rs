@@ -16,11 +16,11 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::NotificationInput;
+use super::NotificationFromParent;
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     top_center_zone::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
 };
@@ -47,13 +47,14 @@ impl DoNotDisturb {}
 
 impl PanelNode for DoNotDisturb {
     type Message = DoNotDisturbMessage;
-    type Input<'input> = NotificationInput<'input>;
+    type FromParent<'parent> = NotificationFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: NotificationInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DoNotDisturbMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -66,35 +67,35 @@ impl PanelNode for DoNotDisturb {
             )
         }
 
-        let gestures = self.gestures(config, input);
+        let gestures = self.gestures(config, from_parent);
         let value: Element<'node, DoNotDisturbMessage> = gestures.power_glyph().view(config);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.status.quiet_phase))
+                        .icon(move |_engagement| icon_view(config, from_parent.status.quiet_phase))
                         .value(value)
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
-                row![icon_view(config, input.status.quiet_phase), value]
+            DrawPlacement::PanelItem => PanelItem::new(
+                row![icon_view(config, from_parent.status.quiet_phase), value]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value,
+            DrawPlacement::Handle(_) => value,
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, DoNotDisturbMessage> {
-        let quiet_phase = input.status.quiet_phase;
+        let quiet_phase = from_parent.status.quiet_phase;
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
@@ -132,10 +133,10 @@ impl CardedNode for DoNotDisturb {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let quiet_schedule = input.quiet_schedule;
+        let quiet_schedule = from_parent.quiet_schedule;
         let sections = { quiet_schedule.do_not_disturb_hover_card(clock) };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

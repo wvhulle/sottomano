@@ -39,8 +39,8 @@ use super::upcoming_events::{event_date_cell, event_time_cell, linked_title, nex
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, Presence,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -250,26 +250,27 @@ impl OpenTasks {
 
 impl PanelNode for OpenTasks {
     type Message = OpenTasksMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, OpenTasksMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, clock))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config, clock))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, clock),
+            DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }
 
@@ -304,12 +305,12 @@ impl CardedNode for OpenTasks {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
             self.tasks
                 .sections_described_by(|open_tasks| open_tasks_hover_card(open_tasks, clock))
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

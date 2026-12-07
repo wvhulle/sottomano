@@ -30,8 +30,8 @@ use super::bluetooth_adapter::BluetoothAdapterReadings;
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
 };
 
@@ -131,26 +131,27 @@ impl AdapterRadio {
 
 impl PanelNode for AdapterRadio {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, BluetoothAdapterReadings>;
+    type FromParent<'parent> = &'parent BluetoothAdapterReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, BluetoothAdapterReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, input.reading, clock))
-                    .value(Self::value_view(config, input.reading, clock))
+                    .icon(move |_engagement| Self::icon_view(config, from_parent, clock))
+                    .value(Self::value_view(config, from_parent, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(Self::icon_view(config, input.reading, clock))
-                .value(Self::value_view(config, input.reading, clock))
+            DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(config, from_parent, clock))
+                .value(Self::value_view(config, from_parent, clock))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => Self::value_view(config, input.reading, clock),
+            DrawPlacement::Handle(_) => Self::value_view(config, from_parent, clock),
         }
     }
 
@@ -173,9 +174,9 @@ impl CardedNode for AdapterRadio {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             let adapter = &readings.adapter;
             let connected_count = match &adapter.power {
@@ -207,6 +208,6 @@ impl CardedNode for AdapterRadio {
                 )
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

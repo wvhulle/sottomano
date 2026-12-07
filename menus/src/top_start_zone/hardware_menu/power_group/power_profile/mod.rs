@@ -30,8 +30,8 @@ use self::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
-        NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
+        NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -118,17 +118,18 @@ impl PowerProfile {
 
 impl PanelNode for PowerProfile {
     type Message = PowerProfileMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PowerProfileMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -143,17 +144,17 @@ impl PanelNode for PowerProfile {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 PanelItem::new(self.panel_view(config)).view(&self.state, config)
             }
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, PowerProfileMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -241,7 +242,7 @@ impl CardedNode for PowerProfile {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
             self.profile
@@ -250,6 +251,6 @@ impl CardedNode for PowerProfile {
                 .chain(self.cpu_tuning.sections_described_by(cpu_tuning_sections))
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -24,8 +24,8 @@ use super::firmware_upgrades;
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -47,35 +47,36 @@ impl AvailableUpgrades {
 
 impl PanelNode for AvailableUpgrades {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Vec<FirmwareUpgrade>>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<Vec<FirmwareUpgrade>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, SubscribedSnapshot<Vec<FirmwareUpgrade>>>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(Phosphor::ArrowCircleUp(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(Space::new())
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(badged(
+            DrawPlacement::PanelItem => PanelItem::new(badged(
                 config,
                 icon_view(config),
-                self.badge(input.reading),
+                self.badge(from_parent),
                 StatusLook::default(),
             ))
             .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -98,9 +99,9 @@ impl CardedNode for AvailableUpgrades {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let firmware = input.reading;
+        let firmware = from_parent;
         let sections = {
             match firmware.get().filter(|upgrades| !upgrades.is_empty()) {
                 Some(upgrades) => firmware.hover_card_with(vec![Section::new(
@@ -113,6 +114,6 @@ impl CardedNode for AvailableUpgrades {
                 None => firmware.hover_card_with(Vec::new()),
             }
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

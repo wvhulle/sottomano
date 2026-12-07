@@ -32,8 +32,8 @@ use sottomano_toml_config::Config;
 use super::LoginSessionReadings;
 use crate::group_indicators::{
     node_tree::{
-        BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PlacedReading,
+        BusLink, CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -146,13 +146,14 @@ impl LoginRow {}
 
 impl PanelNode for LoginRow {
     type Message = LoginMessage;
-    type Input<'input> = PlacedReading<'input, LoginSessionReadings>;
+    type FromParent<'parent> = &'parent LoginSessionReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, LoginSessionReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, LoginMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -172,18 +173,18 @@ impl PanelNode for LoginRow {
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, input.reading))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -225,9 +226,9 @@ impl CardedNode for LoginRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             readings
                 .identity
@@ -236,6 +237,6 @@ impl CardedNode for LoginRow {
                 .chain(self.session.sections_described_by(session_info_sections))
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

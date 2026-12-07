@@ -26,7 +26,7 @@ use sottomano_toml_config::{Config, panel_menus::media_menu::media_lyrics::Lrcli
 use super::{
     lyrics::TrackLyricsLookup,
     player_commands::{raise_by_mpris, send},
-    player_group::{CoverArt, PlayerGroup, PlayerHeaderInput, PlayerMessage, SessionCoverArt},
+    player_group::{CoverArt, PlayerGroup, PlayerHeaderFromParent, PlayerMessage, SessionCoverArt},
     seek_position::{SeekAvailability, SeekPositionMessage, seek_by},
     session_buttons::{QuitButton, QuitMessage, StopButton, StopMessage},
     track::{PlayingTrackMessage, cover_art_load},
@@ -36,7 +36,7 @@ use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         node_tree::{
-            GestureResponse, Liveness, NodeAction, NodeGesture, NodeGestures, NodePlace,
+            DrawPlacement, GestureResponse, Liveness, NodeAction, NodeGesture, NodeGestures,
             NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
@@ -133,17 +133,18 @@ impl PlayerGroup {
 
 impl PanelNode for PlayerGroup {
     type Message = PlayerMessage;
-    type Input<'input> = PlayerHeaderInput<'input>;
+    type FromParent<'parent> = PlayerHeaderFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlayerHeaderInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PlayerMessage> {
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name.to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -151,13 +152,13 @@ impl PanelNode for PlayerGroup {
                         .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
-                let lent = self.row_input(input.place);
+            DrawPlacement::PanelItem => {
+                let lent = self.row_input();
                 let pinned = |pin: PinState| pin == PinState::Pinned;
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(self.icon_view(config))
                         .value(self.headline_view(config, clock))
-                        .pressed_by(self.gestures(config, input))
+                        .pressed_by(self.gestures(config, from_parent))
                         .group_view(&self.state, config)
                 });
                 let track = pinned(self.track.state.effective_pin()).then(|| {
@@ -165,7 +166,8 @@ impl PanelNode for PlayerGroup {
                         .view(
                             config,
                             clock,
-                            self.track_input(input.place, input.desktop_entries),
+                            placement,
+                            self.track_input(from_parent.desktop_entries),
                         )
                         .map(PlayerMessage::Track)
                 });
@@ -181,7 +183,7 @@ impl PanelNode for PlayerGroup {
                         )
                         .then(|| {
                             self.lyrics_line
-                                .view(config, clock, lent)
+                                .view(config, clock, placement, lent)
                                 .map(PlayerMessage::LyricsLine)
                         });
                         let seek = listed(
@@ -190,7 +192,7 @@ impl PanelNode for PlayerGroup {
                         )
                         .then(|| {
                             self.seek_position
-                                .view(config, clock, lent)
+                                .view(config, clock, placement, lent)
                                 .map(PlayerMessage::SeekPosition)
                         });
                         let transports = self
@@ -202,18 +204,22 @@ impl PanelNode for PlayerGroup {
                             .map(|control| {
                                 let kind = control.kind;
                                 control
-                                    .view(config, clock, lent)
+                                    .view(config, clock, placement, lent)
                                     .map(move |message| PlayerMessage::Transport(kind, message))
                             });
                         let stop =
                             listed(self.stop.state.effective_pin(), StopButton::presence(media))
                                 .then(|| {
-                                    self.stop.view(config, clock, lent).map(PlayerMessage::Stop)
+                                    self.stop
+                                        .view(config, clock, placement, lent)
+                                        .map(PlayerMessage::Stop)
                                 });
                         let quit =
                             listed(self.quit.state.effective_pin(), QuitButton::presence(media))
                                 .then(|| {
-                                    self.quit.view(config, clock, lent).map(PlayerMessage::Quit)
+                                    self.quit
+                                        .view(config, clock, placement, lent)
+                                        .map(PlayerMessage::Quit)
                                 });
                         lyrics
                             .into_iter()
@@ -229,19 +235,21 @@ impl PanelNode for PlayerGroup {
                     .align_y(Alignment::Center)
                     .into()
             }
-            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config, clock)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
+            DrawPlacement::Handle(_) => {
+                row![self.icon_view(config), self.headline_view(config, clock)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlayerHeaderInput,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, PlayerMessage> {
-        match input.seek {
+        match from_parent.seek {
             SeekAvailability::Seekable => NodeGestures {
                 gestures: vec![NodeGesture {
                     gesture: MouseGesture::Scroll,

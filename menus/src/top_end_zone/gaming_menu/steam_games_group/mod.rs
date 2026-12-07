@@ -25,11 +25,11 @@ use sottomano_system_readings::{
 use uom::si::{f64::Ratio, ratio::ratio};
 
 pub use self::{
-    library_groups::{SteamGame, SteamGameInput, SteamGameMessage},
+    library_groups::{SteamGame, SteamGameFromParent, SteamGameMessage},
     steam_tools::{SteamTools, SteamToolsMessage},
 };
 use crate::group_indicators::{
-    node_tree::{NodePlace, NodeStateMessage, RestoredStates},
+    node_tree::{NodeStateMessage, RestoredStates},
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -47,9 +47,8 @@ pub enum SteamGamesMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct GameRowInput<'input> {
-    pub activity: GameActivity<'input>,
-    pub place: NodePlace,
+pub struct GameRowFromParent<'parent> {
+    pub activity: GameActivity<'parent>,
 }
 
 struct LibraryEntry<'library> {

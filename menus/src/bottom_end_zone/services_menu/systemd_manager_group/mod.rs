@@ -1,7 +1,7 @@
 use corredo::engagement::Engagement;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 
-use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 mod boot_rows;
 mod boot_timeline;
 mod failed_unit_toasts;
@@ -49,7 +49,7 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, PanelItem, PanelNode, PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -163,11 +163,8 @@ impl Default for SystemdManagerGroup {
 }
 
 impl SystemdManagerGroup {
-    fn input(&self, place: NodePlace) -> PlacedReading<'_, SubscribedSnapshot<BootTimeline>> {
-        PlacedReading {
-            reading: &self.boot,
-            place,
-        }
+    fn input(&self) -> &'_ SubscribedSnapshot<BootTimeline> {
+        &self.boot
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, SystemdManagerMessage> {
@@ -219,29 +216,31 @@ impl SystemdManagerGroup {
 
 impl PanelNode for SystemdManagerGroup {
     type Message = SystemdManagerMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SystemdManagerMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(Row::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -249,13 +248,13 @@ impl PanelNode for SystemdManagerGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![self.icon_view(config)]
+            DrawPlacement::Handle(_) => row![self.icon_view(config)]
                 .align_y(Alignment::Center)
                 .into(),
         }

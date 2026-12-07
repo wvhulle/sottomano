@@ -37,7 +37,7 @@ use self::mounted_filesystem_group::{FilesystemCard, FilesystemMessage};
 use super::mount_discovery::mount_discovery_sections;
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
         PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -185,7 +185,7 @@ impl StorageSpaceGroup {
         if self.cards.is_empty() {
             return vec![CascadeGroup {
                 identity: self.discovery_state.identity.clone(),
-                header: self.view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                 rows: Vec::new(),
             }];
         }
@@ -195,7 +195,7 @@ impl StorageSpaceGroup {
                 let instance_key = card.mount.primary_mount_point().to_path_buf();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, NodePlace::MenuHeader(layout)),
+                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                     rows: card.rows_view(config, clock, layout),
                 }
                 .map(move |message| StorageSpaceMessage::Instance(instance_key.clone(), message))
@@ -230,27 +230,28 @@ impl StorageSpaceGroup {
 
 impl PanelNode for StorageSpaceGroup {
     type Message = StorageSpaceMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, StorageSpaceMessage> {
-        let layout = match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => layout,
-            NodePlace::PanelItem => {
+        let layout = match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
+            DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.mount.primary_mount_point().to_path_buf();
-                    card.view(config, clock, NodePlace::PanelItem)
+                    card.view(config, clock, DrawPlacement::PanelItem, ())
                         .map(move |message| {
                             StorageSpaceMessage::Instance(instance_key.clone(), message)
                         })
                 }))
                 .into();
             }
-            NodePlace::Handle(_) => return Space::new().into(),
+            DrawPlacement::Handle(_) => return Space::new().into(),
         };
         if self.cards.is_empty() {
             return Column::with_children([MenuRow::new(
@@ -271,7 +272,7 @@ impl PanelNode for StorageSpaceGroup {
         }
         Column::with_children(self.cards.iter().map(|(mount_point, card)| {
             let mount_point = mount_point.clone();
-            card.view(config, clock, NodePlace::MenuHeader(layout))
+            card.view(config, clock, DrawPlacement::MenuHeader(layout), ())
                 .map(move |message| StorageSpaceMessage::Instance(mount_point.clone(), message))
         }))
         .into()

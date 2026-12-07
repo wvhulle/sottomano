@@ -24,8 +24,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{DownloadRowMessage, opens_downloads};
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode,
-    PlacedReading,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, PanelItem, PanelNode,
 };
 
 pub(super) const DOWNLOAD_RATE_NAME: &str = "Download rate";
@@ -56,13 +55,14 @@ impl DownloadRateRow {
 
 impl PanelNode for DownloadRateRow {
     type Message = DownloadRowMessage;
-    type Input<'input> = PlacedReading<'input, SteamContentActivity>;
+    type FromParent<'parent> = &'parent SteamContentActivity;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, SteamContentActivity>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DownloadRowMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -75,30 +75,30 @@ impl PanelNode for DownloadRateRow {
             )
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {
                             icon_view(config, DOWNLOADING_LOOK.engaged_as(engagement))
                         })
-                        .value(Self::value_view(config, input.reading))
+                        .value(Self::value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, DOWNLOADING_LOOK))
-                .value(Self::value_view(config, input.reading))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, DOWNLOADING_LOOK))
+                .value(Self::value_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => Self::value_view(config, input.reading),
+            DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: PlacedReading<'node, SteamContentActivity>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, DownloadRowMessage> {
         opens_downloads()
     }
@@ -125,16 +125,15 @@ impl CardedNode for DownloadRateRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }
 
 #[derive(Clone, Copy)]
-pub struct HiddenEntriesInput {
+pub struct HiddenEntriesFromParent {
     pub hidden_count: usize,
-    pub place: NodePlace,
 }
 
 pub struct HiddenEntriesRow {
@@ -145,36 +144,37 @@ impl HiddenEntriesRow {}
 
 impl PanelNode for HiddenEntriesRow {
     type Message = DownloadRowMessage;
-    type Input<'input> = HiddenEntriesInput;
+    type FromParent<'parent> = HiddenEntriesFromParent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: HiddenEntriesInput,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DownloadRowMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, DownloadRowMessage> {
             IconGlyph::from(Phosphor::DotsThree(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
-                    MenuRowContent::new(format!("{} more", input.hidden_count))
+                    MenuRowContent::new(format!("{} more", from_parent.hidden_count))
                         .icon(move |_engagement| icon_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem | NodePlace::Handle(_) => icon_view(config),
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => icon_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: HiddenEntriesInput,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, DownloadRowMessage> {
         opens_downloads()
     }
@@ -201,8 +201,8 @@ impl CardedNode for HiddenEntriesRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }

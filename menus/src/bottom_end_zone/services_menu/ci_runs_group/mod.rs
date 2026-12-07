@@ -2,7 +2,7 @@ use corredo::engagement::Engagement;
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 
-use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 mod ci_runner_watches;
 mod ci_task;
 pub mod discovered_systemd_services;
@@ -41,13 +41,13 @@ use sottomano_toml_config::Config;
 use self::{
     ci_task::{CiTaskMessage, CiTaskRow, WatchedCiRunner, task_indicator_name},
     discovered_systemd_services::{DiscoveredSystemdServices, ScopedServiceCommands},
-    runner_failure::{CiRunnerFailureRow, CiRunnerInput},
+    runner_failure::{CiRunnerFailureRow, CiRunnerFromParent},
 };
 use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, Presence, RestoredStates,
+        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence, RestoredStates,
     },
 };
 
@@ -154,7 +154,7 @@ impl CiRunsGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             IndicatorState::menu_item,
         )
     }
@@ -163,7 +163,7 @@ impl CiRunsGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, CiRunsMessage>) -> Placed,
     ) -> Vec<Placed> {
         let placed = &placed;
@@ -180,7 +180,7 @@ impl CiRunsGroup {
                         placed(
                             &failure_row.state,
                             failure_row
-                                .view(config, clock, CiRunnerInput { watched, place })
+                                .view(config, clock, place, CiRunnerFromParent { watched })
                                 .map(move |message| {
                                     CiRunsMessage::RunnerFailure(runner_label.clone(), message)
                                 }),
@@ -194,14 +194,7 @@ impl CiRunsGroup {
                     Some(placed(
                         &task_row.state,
                         task_row
-                            .view(
-                                config,
-                                clock,
-                                PlacedReading {
-                                    reading: task,
-                                    place,
-                                },
-                            )
+                            .view(config, clock, place, task)
                             .map(move |message| CiRunsMessage::Task(run_label.clone(), message)),
                     ))
                 });
@@ -237,34 +230,36 @@ impl CiRunsGroup {
 
 impl PanelNode for CiRunsGroup {
     type Message = CiRunsMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CiRunsMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, CiRunsMessage> {
             IconGlyph::from(Phosphor::FlowArrow(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(Row::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -272,13 +267,13 @@ impl PanelNode for CiRunsGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![icon_view(config)].align_y(Alignment::Center).into(),
+            DrawPlacement::Handle(_) => row![icon_view(config)].align_y(Alignment::Center).into(),
         }
     }
 
@@ -386,13 +381,12 @@ impl CiRunsGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let place = NodePlace::PanelItem;
         let failure_card = self.watched_runners().find_map(|watched| {
             let failure_row = self
                 .failure_rows
                 .get(watched.runner_label)
                 .filter(|failure_row| failure_row.name() == *row)?;
-            Some(failure_row.hover_card(config, clock, CiRunnerInput { watched, place }))
+            Some(failure_row.hover_card(config, clock, CiRunnerFromParent { watched }))
         });
         let task_card = || {
             self.watched_runners()
@@ -402,14 +396,7 @@ impl CiRunsGroup {
                         .task_rows
                         .get(&task.run_label)
                         .filter(|task_row| task_row.name() == *row)?;
-                    Some(task_row.hover_card(
-                        config,
-                        clock,
-                        PlacedReading {
-                            reading: task,
-                            place,
-                        },
-                    ))
+                    Some(task_row.hover_card(config, clock, task))
                 })
         };
         failure_card.or_else(task_card)

@@ -9,8 +9,8 @@ use sottomano_toml_config::Config;
 
 use super::{ClaudeUsageGroup, ClaudeUsageMessage};
 use crate::{
-    bottom_end_zone::services_menu::{most_used_model::RankingRowInput, row_shown},
-    group_indicators::node_tree::{CardedNode, IndicatorState, NodePlace, PanelNode, Presence},
+    bottom_end_zone::services_menu::{most_used_model::RankingRowFromParent, row_shown},
+    group_indicators::node_tree::{CardedNode, DrawPlacement, IndicatorState, PanelNode, Presence},
 };
 
 impl ClaudeUsageGroup {
@@ -23,7 +23,7 @@ impl ClaudeUsageGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             IndicatorState::menu_item,
         )
     }
@@ -32,7 +32,7 @@ impl ClaudeUsageGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, ClaudeUsageMessage>) -> Placed,
     ) -> Vec<Placed> {
         let model_row = self
@@ -51,10 +51,10 @@ impl ClaudeUsageGroup {
                         .view(
                             config,
                             clock,
-                            RankingRowInput {
+                            place,
+                            RankingRowFromParent {
                                 ranking,
                                 source: &self.models,
-                                place,
                             },
                         )
                         .map(ClaudeUsageMessage::MostUsedModel),
@@ -76,10 +76,10 @@ impl ClaudeUsageGroup {
                         .view(
                             config,
                             clock,
-                            RankingRowInput {
+                            place,
+                            RankingRowFromParent {
                                 ranking,
                                 source: &self.models,
-                                place,
                             },
                         )
                         .map(ClaudeUsageMessage::MostUsedSpend),
@@ -95,7 +95,7 @@ impl ClaudeUsageGroup {
                 placed(
                     &self.usage_windows.state,
                     self.usage_windows
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(ClaudeUsageMessage::UsageWindows),
                 )
             }),
@@ -108,7 +108,7 @@ impl ClaudeUsageGroup {
                 placed(
                     &self.enterprise_spend.state,
                     self.enterprise_spend
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(ClaudeUsageMessage::EnterpriseSpend),
                 )
             }),
@@ -121,7 +121,7 @@ impl ClaudeUsageGroup {
                 placed(
                     &self.ccusage_periods.state,
                     self.ccusage_periods
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(ClaudeUsageMessage::CcusagePeriods),
                 )
             }),
@@ -134,7 +134,7 @@ impl ClaudeUsageGroup {
                 placed(
                     &self.ccusage_block.state,
                     self.ccusage_block
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(ClaudeUsageMessage::CcusageBlock),
                 )
             }),
@@ -158,33 +158,25 @@ impl ClaudeUsageGroup {
         let headline_name = self.usage_windows.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.usage_windows.name() => Some(self.usage_windows.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.enterprise_spend.name() => Some(
-                self.enterprise_spend
-                    .hover_card(config, clock, NodePlace::PanelItem),
-            ),
-            name if *name == self.ccusage_periods.name() => Some(self.ccusage_periods.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.ccusage_block.name() => Some(self.ccusage_block.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.usage_windows.name() => {
+                Some(self.usage_windows.hover_card(config, clock, ()))
+            }
+            name if *name == self.enterprise_spend.name() => {
+                Some(self.enterprise_spend.hover_card(config, clock, ()))
+            }
+            name if *name == self.ccusage_periods.name() => {
+                Some(self.ccusage_periods.hover_card(config, clock, ()))
+            }
+            name if *name == self.ccusage_block.name() => {
+                Some(self.ccusage_block.hover_card(config, clock, ()))
+            }
             name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
                 self.most_used_model.hover_card(
                     config,
                     clock,
-                    RankingRowInput {
+                    RankingRowFromParent {
                         ranking,
                         source: &self.models,
-                        place: NodePlace::PanelItem,
                     },
                 )
             }),
@@ -193,10 +185,9 @@ impl ClaudeUsageGroup {
                     self.most_used_spend.hover_card(
                         config,
                         clock,
-                        RankingRowInput {
+                        RankingRowFromParent {
                             ranking,
                             source: &self.models,
-                            place: NodePlace::PanelItem,
                         },
                     )
                 })

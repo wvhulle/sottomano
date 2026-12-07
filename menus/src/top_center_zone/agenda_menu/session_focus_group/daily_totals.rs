@@ -34,8 +34,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-            PanelNode, PlacedReading,
+            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+            PanelNode,
         },
     },
     top_center_zone::agenda_menu::session_focus_group::SessionFocusReadings,
@@ -211,13 +211,14 @@ impl DailyTotals {
 
 impl PanelNode for DailyTotals {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, SessionFocusReadings>;
+    type FromParent<'parent> = &'parent SessionFocusReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, SessionFocusReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -258,19 +259,19 @@ impl PanelNode for DailyTotals {
             )
         }
 
-        let totals = &input.reading.daily_totals;
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        let totals = &from_parent.daily_totals;
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, totals))
                     .value(value_view(config, totals))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, totals))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, totals))
                 .value(value_view(config, totals))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, totals),
+            DrawPlacement::Handle(_) => value_view(config, totals),
         }
     }
 
@@ -293,9 +294,9 @@ impl CardedNode for DailyTotals {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(self.sections(&input.reading.daily_totals))
+        self.gestures(config, from_parent)
+            .hover_card(self.sections(&from_parent.daily_totals))
     }
 }

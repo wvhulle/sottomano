@@ -29,8 +29,8 @@ use super::SessionFocusReadings;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
 };
 
@@ -142,13 +142,14 @@ impl ContextSwitches {
 
 impl PanelNode for ContextSwitches {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, SessionFocusReadings>;
+    type FromParent<'parent> = &'parent SessionFocusReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, SessionFocusReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -182,18 +183,18 @@ impl PanelNode for ContextSwitches {
             )
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, input.reading, clock))
-                    .value(value_view(config, input.reading, clock))
+                    .icon(move |_engagement| icon_view(config, from_parent, clock))
+                    .value(value_view(config, from_parent, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading, clock))
-                .value(value_view(config, input.reading, clock))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent, clock))
+                .value(value_view(config, from_parent, clock))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, clock),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, clock),
         }
     }
 
@@ -216,9 +217,9 @@ impl CardedNode for ContextSwitches {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             readings
                 .context_switch_rate(config)
@@ -226,6 +227,6 @@ impl CardedNode for ContextSwitches {
                 .into_iter()
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

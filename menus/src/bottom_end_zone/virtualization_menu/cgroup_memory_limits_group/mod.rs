@@ -35,7 +35,7 @@ pub use self::limited_cgroup_row::{LimitedCgroupMessage, LimitedCgroupRow};
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
         PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -119,7 +119,7 @@ impl CgroupMemoryLimitsGroup {
             .map(|(name, cgroup)| {
                 cgroup.state.menu_item(
                     cgroup
-                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
                         .map(move |message| {
                             CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
                         }),
@@ -152,27 +152,28 @@ impl CgroupMemoryLimitsGroup {
 
 impl PanelNode for CgroupMemoryLimitsGroup {
     type Message = CgroupMemoryLimitsMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CgroupMemoryLimitsMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, CgroupMemoryLimitsMessage> {
             cgroups_glyph().view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => vec![
                         PanelItem::new(
@@ -191,17 +192,18 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                             .iter()
                             .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
                             .map(|(name, row)| {
-                                row.view(config, clock, NodePlace::PanelItem)
-                                    .map(move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
+                                    move |message| {
                                         CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
-                                    })
+                                    },
+                                )
                             }),
                     ),
                 )
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![icon_view(config), self.headline_view(config)]
+            DrawPlacement::Handle(_) => row![icon_view(config), self.headline_view(config)]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
@@ -271,7 +273,7 @@ impl CgroupMemoryLimitsGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.cgroups.get(&row.to_string()) {
-            Some(cgroup) => Some(cgroup.hover_card(config, clock, NodePlace::PanelItem)),
+            Some(cgroup) => Some(cgroup.hover_card(config, clock, ())),
             None => None,
         }
     }

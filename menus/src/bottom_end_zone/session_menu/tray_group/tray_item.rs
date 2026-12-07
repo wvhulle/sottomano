@@ -32,8 +32,8 @@ use sottomano_toml_config::{
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -141,12 +141,11 @@ pub(super) fn tray_item_sections(item: &TrayItem) -> Vec<Section> {
 }
 
 #[derive(Clone, Copy)]
-pub struct TrayRowInput<'input> {
-    pub item: &'input TrayItem,
-    pub items: &'input SubscribedSnapshot<Vec<TrayItem>>,
-    pub icon_sources: DrawableIconSources<'input>,
-    pub window_placement: &'input Placement,
-    pub place: NodePlace,
+pub struct TrayRowFromParent<'parent> {
+    pub item: &'parent TrayItem,
+    pub items: &'parent SubscribedSnapshot<Vec<TrayItem>>,
+    pub icon_sources: DrawableIconSources<'parent>,
+    pub window_placement: &'parent Placement,
 }
 
 pub struct TrayItemRow {
@@ -182,20 +181,21 @@ impl TrayItemRow {
 
 impl PanelNode for TrayItemRow {
     type Message = TrayItemMessage;
-    type Input<'input> = TrayRowInput<'input>;
+    type FromParent<'parent> = TrayRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: TrayRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TrayItemMessage> {
         fn icon_view<'node>(
             config: &Config,
-            input: TrayRowInput<'_>,
+            from_parent: TrayRowFromParent<'_>,
             look: StatusLook,
         ) -> Element<'node, TrayItemMessage> {
-            match tray_item_drawable(input.icon_sources, &input.item.icon) {
+            match tray_item_drawable(from_parent.icon_sources, &from_parent.item.icon) {
                 Some(drawable_icon) => drawable_icon.handle.view(
                     config.theme.font.icon_size_px,
                     look.activity.image_opacity(),
@@ -208,32 +208,34 @@ impl PanelNode for TrayItemRow {
             }
         }
 
-        let look = Self::status_look(input.item);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        let look = Self::status_look(from_parent.item);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
-                    MenuRowContent::new(Self::item_row_name(input.item).to_string())
+                    MenuRowContent::new(Self::item_row_name(from_parent.item).to_string())
                         .icon(move |engagement| {
-                            icon_view(config, input, look.engaged_as(engagement))
+                            icon_view(config, from_parent, look.engaged_as(engagement))
                         })
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input, look))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent, look))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(engagement) => icon_view(config, input, look.engaged_as(engagement)),
+            DrawPlacement::Handle(engagement) => {
+                icon_view(config, from_parent, look.engaged_as(engagement))
+            }
         }
     }
 
     fn gestures<'node>(
         &'node self,
         config: &'node Config,
-        input: TrayRowInput<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TrayItemMessage> {
-        let rule = config.panel_menus.session.tray.rule(&input.item.id);
-        let window = TrayItemWindow::resolve(&rule, input.item, input.window_placement);
+        let rule = config.panel_menus.session.tray.rule(&from_parent.item.id);
+        let window = TrayItemWindow::resolve(&rule, from_parent.item, from_parent.window_placement);
         NodeGestures {
             gestures: [
                 tray_gesture(MouseGesture::LeftClick, rule.left_click, &window),
@@ -270,9 +272,12 @@ impl CardedNode for TrayItemRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: TrayRowInput<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(input.items.hover_card_with(tray_item_sections(input.item)))
+        self.gestures(config, from_parent).hover_card(
+            from_parent
+                .items
+                .hover_card_with(tray_item_sections(from_parent.item)),
+        )
     }
 }

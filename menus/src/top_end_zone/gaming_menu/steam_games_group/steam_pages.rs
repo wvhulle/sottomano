@@ -22,8 +22,8 @@ use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::node_tree::{
-    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+    NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 
 const PCGAMINGWIKI_APPID_REDIRECT: &str = "https://www.pcgamingwiki.com/api/appid.php";
@@ -88,34 +88,35 @@ impl SteamPageLinkRow {
 
 impl PanelNode for SteamPageLinkRow {
     type Message = PageLinkMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PageLinkMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .pressed_by(self.gestures(config, place))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+                .pressed_by(self.gestures(config, ()))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, PageLinkMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -148,7 +149,7 @@ impl CardedNode for SteamPageLinkRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
             match self.link.page {
@@ -165,6 +166,6 @@ impl CardedNode for SteamPageLinkRow {
                 _ => Vec::new(),
             }
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

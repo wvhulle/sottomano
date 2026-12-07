@@ -17,11 +17,11 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ControllerCustody, ControllerRowInput, GamepadReadings};
+use super::{ControllerCustody, ControllerRowFromParent, GamepadReadings};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -71,13 +71,14 @@ impl CompositorDrivingRow {}
 
 impl PanelNode for CompositorDrivingRow {
     type Message = CompositorDrivingMessage;
-    type Input<'input> = ControllerRowInput<'input>;
+    type FromParent<'parent> = ControllerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ControllerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CompositorDrivingMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -90,11 +91,13 @@ impl PanelNode for CompositorDrivingRow {
             )
         }
 
-        let custody = input.readings.controller_custody(input.gamepad.slot);
+        let custody = from_parent
+            .readings
+            .controller_custody(from_parent.gamepad.slot);
         let look = StatusLook::from(SwitchPosition::from(custody));
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 let power_glyph = gestures.power_glyph().view(config);
                 gestures
                     .menu_row(MenuRow::new(
@@ -105,19 +108,21 @@ impl PanelNode for CompositorDrivingRow {
                     ))
                     .view(layout, menu_metrics(config))
             }
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .pressed_by(gestures)
                 .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: ControllerRowInput<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, CompositorDrivingMessage> {
-        let custody = input.readings.controller_custody(input.gamepad.slot);
+        let custody = from_parent
+            .readings
+            .controller_custody(from_parent.gamepad.slot);
         let position = SwitchPosition::from(custody);
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -159,13 +164,13 @@ impl CardedNode for CompositorDrivingRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
-            input
+            from_parent
                 .readings
-                .compositor_driving_hover_card(input.gamepad.slot)
+                .compositor_driving_hover_card(from_parent.gamepad.slot)
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

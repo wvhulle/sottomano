@@ -39,7 +39,7 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, NodeStateMessage,
+            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeGestures, NodeStateMessage,
             PanelItem, PanelNode,
         },
         process_usage_cells::approximate_memory_text,
@@ -266,12 +266,8 @@ impl IncusInstanceRow {
     }
 
     #[must_use]
-    pub fn value_view<'node>(
-        &self,
-        config: &Config,
-        place: NodePlace,
-    ) -> Element<'node, IncusInstanceMessage> {
-        let power_glyph = self.gestures(config, place).power_glyph();
+    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, IncusInstanceMessage> {
+        let power_glyph = self.gestures(config, ()).power_glyph();
         match self.record.label() {
             Some(label) => power_switched(
                 config,
@@ -285,17 +281,18 @@ impl IncusInstanceRow {
 
 impl PanelNode for IncusInstanceRow {
     type Message = IncusInstanceMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, IncusInstanceMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -303,22 +300,22 @@ impl PanelNode for IncusInstanceRow {
                             self.record.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, place))
+                        .value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, place))
-                .pressed_by(self.gestures(config, place))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .pressed_by(self.gestures(config, ()))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, place),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, IncusInstanceMessage> {
         self.record
             .power()
@@ -383,9 +380,9 @@ impl CardedNode for IncusInstanceRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.record.sections())
     }
 }

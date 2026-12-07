@@ -18,12 +18,12 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::NotificationInput;
+use super::NotificationFromParent;
 use crate::{
     group_indicators::{
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
             PanelNode,
         },
     },
@@ -77,33 +77,34 @@ impl PendingNotifications {
 
 impl PanelNode for PendingNotifications {
     type Message = NodeStateMessage;
-    type Input<'input> = NotificationInput<'input>;
+    type FromParent<'parent> = NotificationFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: NotificationInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, input.status))
-                    .value(Self::value_view(config, input.status))
+                    .icon(move |_engagement| Self::icon_view(config, from_parent.status))
+                    .value(Self::value_view(config, from_parent.status))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(badged(
+            DrawPlacement::PanelItem => PanelItem::new(badged(
                 config,
-                Self::icon_view(config, input.status),
-                match input.status.live + input.status.held {
+                Self::icon_view(config, from_parent.status),
+                match from_parent.status.live + from_parent.status.held {
                     0 => ReadoutBadge::Unbadged,
                     count => ReadoutBadge::Counted(count),
                 },
                 StatusLook::default(),
             ))
             .view(&self.state, config),
-            NodePlace::Handle(_) => Self::value_view(config, input.status),
+            DrawPlacement::Handle(_) => Self::value_view(config, from_parent.status),
         }
     }
 
@@ -126,9 +127,9 @@ impl CardedNode for PendingNotifications {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let status = input.status;
+        let status = from_parent.status;
         let sections = {
             match status.held {
                 0 => Vec::new(),
@@ -141,6 +142,6 @@ impl CardedNode for PendingNotifications {
                 )],
             }
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

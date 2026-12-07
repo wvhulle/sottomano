@@ -22,8 +22,8 @@ use super::resolved_levels;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -108,17 +108,18 @@ impl ChannelVolume {
 
 impl PanelNode for ChannelVolume {
     type Message = ChannelVolumeMessage;
-    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<AudioState>>;
+    type FromParent<'parent> = &'parent SubscribedSnapshot<AudioState>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ChannelVolumeMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -130,7 +131,7 @@ impl PanelNode for ChannelVolume {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 self.slider
                     .view(
                         config,
@@ -142,21 +143,21 @@ impl PanelNode for ChannelVolume {
                     .map(ChannelVolumeMessage::Control),
             )
             .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ChannelVolumeMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::Scroll,
                 does: Cow::Borrowed(match self.kind {
                     ControlKind::Sink => "change the output volume",
-                    ControlKind::Source => "change the input volume",
+                    ControlKind::Source => "change the from_parent volume",
                 }),
                 response: GestureResponse::Scrolls(Rc::new(|delta| {
                     ChannelVolumeMessage::Control(ControlMessage::Scroll(delta))
@@ -190,9 +191,9 @@ impl CardedNode for ChannelVolume {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(self.sections(input.reading))
+        self.gestures(config, from_parent)
+            .hover_card(self.sections(from_parent))
     }
 }

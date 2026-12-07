@@ -27,9 +27,9 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::ControllerRowInput;
+use super::ControllerRowFromParent;
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const STEAM_RADIO_NAME: &str = "Controller radio";
@@ -103,15 +103,16 @@ impl SteamRadioRow {}
 
 impl PanelNode for SteamRadioRow {
     type Message = NodeStateMessage;
-    type Input<'input> = ControllerRowInput<'input>;
+    type FromParent<'parent> = ControllerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ControllerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = SteamRadio::measured(input.link) else {
+        let Some(shown) = SteamRadio::measured(from_parent.link) else {
             return Space::new().into();
         };
         let glyph = shown.glyph();
@@ -126,8 +127,8 @@ impl PanelNode for SteamRadioRow {
                 None => Space::new().into(),
             }
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 let menu_row = MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {
@@ -142,12 +143,12 @@ impl PanelNode for SteamRadioRow {
                 );
                 menu_row.view(layout, menu_metrics(config))
             }
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
                     .view(&self.state, config)
             }
-            NodePlace::Handle(_) => value(),
+            DrawPlacement::Handle(_) => value(),
         }
     }
 
@@ -170,10 +171,11 @@ impl CardedNode for SteamRadioRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let sections =
-            { SteamRadio::measured(input.link).map_or_else(Vec::new, |radio| radio.hover_card()) };
-        self.gestures(config, input).hover_card(sections)
+        let sections = {
+            SteamRadio::measured(from_parent.link).map_or_else(Vec::new, |radio| radio.hover_card())
+        };
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

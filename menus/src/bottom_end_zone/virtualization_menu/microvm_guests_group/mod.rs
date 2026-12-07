@@ -42,7 +42,7 @@ pub use self::microvm_guest_row::{
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
         PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -199,7 +199,7 @@ impl MicrovmGuestsGroup {
             .map(|(name, guest)| {
                 guest.state.menu_item(
                     guest
-                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
                         .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message)),
                 )
             })
@@ -228,16 +228,17 @@ impl MicrovmGuestsGroup {
 
 impl PanelNode for MicrovmGuestsGroup {
     type Message = MicrovmGuestsMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MicrovmGuestsMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         microvm_glyph(),
@@ -248,7 +249,7 @@ impl PanelNode for MicrovmGuestsGroup {
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => vec![
                         PanelItem::new(
@@ -267,17 +268,18 @@ impl PanelNode for MicrovmGuestsGroup {
                             .iter()
                             .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
                             .map(|(name, row)| {
-                                row.view(config, clock, NodePlace::PanelItem)
-                                    .map(move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
+                                    move |message| {
                                         MicrovmGuestsMessage::Guest(name.clone(), message)
-                                    })
+                                    },
+                                )
                             }),
                     ),
                 )
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
+            DrawPlacement::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
@@ -389,7 +391,7 @@ impl MicrovmGuestsGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.guests.get(&row.to_string()) {
-            Some(guest) => Some(guest.hover_card(config, clock, NodePlace::PanelItem)),
+            Some(guest) => Some(guest.hover_card(config, clock, ())),
             None => None,
         }
     }

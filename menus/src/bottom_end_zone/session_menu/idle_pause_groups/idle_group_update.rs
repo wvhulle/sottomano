@@ -21,7 +21,7 @@ use super::{
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+        DrawPlacement, NodeAction, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
     },
 };
 
@@ -72,37 +72,40 @@ impl IdlePauseGroups {
 
 impl PanelNode for IdlePauseGroups {
     type Message = IdlePauseMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, IdlePauseMessage> {
         let look = self.readings.headline_state();
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| self.icon_view(config, look.engaged_as(engagement)))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(self.icon_view(config, look)).group_view(&self.state, config)
                 });
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
-                    place,
+                    placement,
                     RowSelection::Pinned,
                     |_row_state, element| element,
                 )))
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(engagement) => self.icon_view(config, look.engaged_as(engagement)),
+            DrawPlacement::Handle(engagement) => {
+                self.icon_view(config, look.engaged_as(engagement))
+            }
         }
     }
 

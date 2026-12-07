@@ -26,8 +26,8 @@ use sottomano_toml_config::Config;
 use super::{IdlePauseMessage, IdleReadings, StandbyArming};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -109,13 +109,14 @@ impl StandbyRow {}
 
 impl PanelNode for StandbyRow {
     type Message = StandbyMessage;
-    type Input<'input> = PlacedReading<'input, IdleReadings>;
+    type FromParent<'parent> = &'parent IdleReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, IdleReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, StandbyMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, StandbyMessage> {
             status_glyph(
@@ -125,10 +126,10 @@ impl PanelNode for StandbyRow {
             )
         }
 
-        let look = StatusLook::from(SwitchPosition::from(input.reading.external_power_standby));
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+        let look = StatusLook::from(SwitchPosition::from(from_parent.external_power_standby));
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 let power_glyph = gestures.power_glyph().view(config);
                 gestures
                     .menu_row(MenuRow::new(
@@ -139,19 +140,19 @@ impl PanelNode for StandbyRow {
                     ))
                     .view(layout, menu_metrics(config))
             }
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .pressed_by(gestures)
                 .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, IdleReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, StandbyMessage> {
-        let position = SwitchPosition::from(input.reading.external_power_standby);
+        let position = SwitchPosition::from(from_parent.external_power_standby);
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
@@ -190,8 +191,8 @@ impl CardedNode for StandbyRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }

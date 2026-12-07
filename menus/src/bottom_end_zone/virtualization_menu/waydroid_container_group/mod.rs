@@ -4,7 +4,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 mod waydroid_rows;
 mod waydroid_session_row;
 
@@ -41,8 +41,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState,
+        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
     unit_switch::UnitSwitch,
@@ -144,11 +144,8 @@ impl WaydroidContainerGroup {
         )
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, WaydroidReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ WaydroidReadings {
+        &self.readings
     }
 
     pub fn rows_view<'node>(
@@ -157,10 +154,10 @@ impl WaydroidContainerGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, WaydroidGroupMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         let container = self.container.state.menu_item(
             self.container
-                .view(config, clock, self.row_input(place))
+                .view(config, clock, place, self.row_input())
                 .map(WaydroidGroupMessage::Container),
         );
         match self.readings.shown_state() {
@@ -168,7 +165,7 @@ impl WaydroidContainerGroup {
                 container,
                 self.session.state.menu_item(
                     self.session
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(WaydroidGroupMessage::Session),
                 ),
             ],
@@ -203,16 +200,17 @@ impl WaydroidContainerGroup {
 
 impl PanelNode for WaydroidContainerGroup {
     type Message = WaydroidGroupMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, WaydroidGroupMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         android_glyph(),
@@ -223,18 +221,18 @@ impl PanelNode for WaydroidContainerGroup {
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_group: Vec<Element<'node, WaydroidGroupMessage>> = match self.state.pin {
                     PinState::Pinned => {
                         vec![PanelItem::new(self.icon_view(config)).group_view(&self.state, config)]
                     }
                     PinState::Unpinned => Vec::new(),
                 };
-                let input = self.row_input(NodePlace::PanelItem);
+                let input = self.row_input();
                 let pinned_container = match self.container.state.effective_pin() {
                     PinState::Pinned => vec![
                         self.container
-                            .view(config, clock, input)
+                            .view(config, clock, DrawPlacement::PanelItem, input)
                             .map(WaydroidGroupMessage::Container),
                     ],
                     PinState::Unpinned => Vec::new(),
@@ -242,7 +240,7 @@ impl PanelNode for WaydroidContainerGroup {
                 let pinned_session = match self.session.state.effective_pin() {
                     PinState::Pinned => vec![
                         self.session
-                            .view(config, clock, input)
+                            .view(config, clock, DrawPlacement::PanelItem, input)
                             .map(WaydroidGroupMessage::Session),
                     ],
                     PinState::Unpinned => Vec::new(),
@@ -256,7 +254,7 @@ impl PanelNode for WaydroidContainerGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => self.icon_view(config),
+            DrawPlacement::Handle(_) => self.icon_view(config),
         }
     }
 
@@ -350,16 +348,12 @@ impl WaydroidContainerGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.container.name() => Some(self.container.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
-            name if *name == self.session.name() => Some(self.session.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
+            name if *name == self.container.name() => {
+                Some(self.container.hover_card(config, clock, self.row_input()))
+            }
+            name if *name == self.session.name() => {
+                Some(self.session.hover_card(config, clock, self.row_input()))
+            }
             _ => None,
         }
     }

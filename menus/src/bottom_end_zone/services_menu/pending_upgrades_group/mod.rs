@@ -2,7 +2,7 @@ use corredo::engagement::Engagement;
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 mod available_upgrades;
 mod firmware_upgrades;
 
@@ -37,7 +37,7 @@ use crate::{
     group_indicators::{
         indicator_drawing::badged,
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+            AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
             NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -93,24 +93,18 @@ impl Default for PendingUpgradesGroup {
 }
 
 impl PendingUpgradesGroup {
-    fn input(
-        &self,
-        place: NodePlace,
-    ) -> PlacedReading<'_, SubscribedSnapshot<Vec<FirmwareUpgrade>>> {
-        PlacedReading {
-            reading: &self.firmware,
-            place,
-        }
+    fn input(&self) -> &'_ SubscribedSnapshot<Vec<FirmwareUpgrade>> {
+        &self.firmware
     }
 
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, PendingUpgradesMessage> {
         self.available_upgrades
-            .view(config, clock, self.input(place))
+            .view(config, clock, place, self.input())
             .map(PendingUpgradesMessage::AvailableUpgrades)
     }
 
@@ -123,7 +117,7 @@ impl PendingUpgradesGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             IndicatorState::menu_item,
         )
     }
@@ -132,7 +126,7 @@ impl PendingUpgradesGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, PendingUpgradesMessage>) -> Placed,
     ) -> Vec<Placed> {
         [
@@ -156,7 +150,7 @@ impl PendingUpgradesGroup {
                 placed(
                     &self.firmware_upgrades.state,
                     self.firmware_upgrades
-                        .view(config, clock, self.input(place))
+                        .view(config, clock, place, self.input())
                         .map(PendingUpgradesMessage::FirmwareUpgrades),
                 )
             }),
@@ -200,38 +194,40 @@ impl PendingUpgradesGroup {
 
 impl PanelNode for PendingUpgradesGroup {
     type Message = PendingUpgradesMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PendingUpgradesMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, PendingUpgradesMessage> {
             IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -239,18 +235,21 @@ impl PanelNode for PendingUpgradesGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => badged(
+            DrawPlacement::Handle(_) => badged(
                 config,
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
+                row![
+                    icon_view(config),
+                    self.headline_view(config, clock, placement)
+                ]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
                 self.available_upgrades.badge(&self.firmware),
                 StatusLook::default(),
             ),
@@ -339,11 +338,11 @@ impl PendingUpgradesGroup {
         match row {
             name if *name == self.available_upgrades.name() => Some(
                 self.available_upgrades
-                    .hover_card(config, clock, self.input(NodePlace::PanelItem)),
+                    .hover_card(config, clock, self.input()),
             ),
             name if *name == self.firmware_upgrades.name() => Some(
                 self.firmware_upgrades
-                    .hover_card(config, clock, self.input(NodePlace::PanelItem)),
+                    .hover_card(config, clock, self.input()),
             ),
             _ => None,
         }

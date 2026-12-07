@@ -38,8 +38,8 @@ use super::{
 use crate::{
     group_indicators::{
         node_tree::{
-            BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
-            PanelItem, PanelNode, PinState, PlacedReading,
+            BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+            NodeStateMessage, PanelItem, PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -153,21 +153,18 @@ impl WifiAdapterGroup {
         }
     }
 
-    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, WifiAdapterReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    pub(super) fn row_input(&self) -> &'_ WifiAdapterReadings {
+        &self.readings
     }
 
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, WifiAdapterMessage> {
         self.signal
-            .view(config, clock, self.row_input(place))
+            .view(config, clock, place, self.row_input())
             .map(WifiAdapterMessage::Signal)
     }
 
@@ -206,32 +203,33 @@ impl WifiAdapterGroup {
 
 impl PanelNode for WifiAdapterGroup {
     type Message = WifiAdapterMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, WifiAdapterMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, WifiAdapterMessage> {
             IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
@@ -248,19 +246,20 @@ impl PanelNode for WifiAdapterGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |state| state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => {
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.headline_view(config, clock, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 

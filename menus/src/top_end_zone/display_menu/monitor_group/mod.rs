@@ -1,8 +1,8 @@
-use backlight::BacklightInput;
+use backlight::BacklightFromParent;
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 mod auto_brightness;
 mod backlight;
 mod backlight_sliders;
@@ -43,8 +43,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+        AlertDeclaration, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+        NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
     },
     subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::ToggleControl,
@@ -96,12 +96,10 @@ impl MonitorGroup {
     fn backlight_input<'node>(
         &'node self,
         outputs: &'node HashMap<String, OutputInfo>,
-        place: NodePlace,
-    ) -> BacklightInput<'node> {
-        BacklightInput {
+    ) -> BacklightFromParent<'node> {
+        BacklightFromParent {
             backlights: &self.backlights,
             outputs,
-            place,
         }
     }
 
@@ -125,17 +123,12 @@ impl MonitorGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, MonitorMessage>> {
         self.backlight_sliders
-            .rows_view(
-                config,
-                clock,
-                self.backlight_input(outputs, NodePlace::MenuRow(layout)),
-                layout,
-            )
+            .rows_view(config, clock, self.backlight_input(outputs), layout)
             .into_iter()
             .map(|row| row.map(MonitorMessage::BacklightSliders))
             .chain([self.auto_brightness.state.menu_item(
                 self.auto_brightness
-                    .view(config, clock, NodePlace::MenuRow(layout))
+                    .view(config, clock, DrawPlacement::MenuRow(layout), ())
                     .map(MonitorMessage::AutoBrightness),
             )])
             .collect()
@@ -155,25 +148,14 @@ impl MonitorGroup {
             .values()
             .find(|backlight| backlight.name() == *row)
         {
-            Some(backlight) => Some(backlight.hover_card(
-                config,
-                clock,
-                self.backlight_input(outputs, NodePlace::PanelItem),
-            )),
-            None if *row == self.auto_brightness.name() => Some(self.auto_brightness.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            Some(backlight) => {
+                Some(backlight.hover_card(config, clock, self.backlight_input(outputs)))
+            }
+            None if *row == self.auto_brightness.name() => {
+                Some(self.auto_brightness.hover_card(config, clock, ()))
+            }
             None => Some(
-                self.gestures(
-                    config,
-                    PlacedReading {
-                        reading: outputs,
-                        place: NodePlace::PanelItem,
-                    },
-                )
-                .hover_card(
+                self.gestures(config, outputs).hover_card(
                     self.backlight_sliders
                         .sliders
                         .values()
@@ -223,22 +205,23 @@ impl MonitorGroup {
 
 impl PanelNode for MonitorGroup {
     type Message = MonitorMessage;
-    type Input<'input> = PlacedReading<'input, HashMap<String, OutputInfo>>;
+    type FromParent<'parent> = &'parent HashMap<String, OutputInfo>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, HashMap<String, OutputInfo>>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MonitorMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, MonitorMessage> {
             IconGlyph::from(Phosphor::Lightbulb(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config))
@@ -246,13 +229,13 @@ impl PanelNode for MonitorGroup {
                         .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => self.gestures(config, input).panel_item(
+            DrawPlacement::Handle(_) => self.gestures(config, from_parent).panel_item(
                 row![icon_view(config), self.headline_view(config)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
             ),
-            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| match self.backlight_sliders.sliders.iter().next() {
                     Some((serial, first_backlight)) => {
                         let serial = serial.clone();
@@ -262,7 +245,7 @@ impl PanelNode for MonitorGroup {
                                 message,
                             ))
                         }))
-                        .pressed_by(self.gestures(config, input))
+                        .pressed_by(self.gestures(config, from_parent))
                         .group_view(&self.state, config)
                     }
                     None => PanelItem::new(icon_view(config)).group_view(&self.state, config),
@@ -275,14 +258,15 @@ impl PanelNode for MonitorGroup {
                                 .view(
                                     config,
                                     clock,
-                                    self.backlight_input(input.reading, NodePlace::PanelItem),
+                                    DrawPlacement::PanelItem,
+                                    self.backlight_input(from_parent),
                                 )
                                 .map(MonitorMessage::BacklightSliders),
                         ),
                         (self.auto_brightness.state.effective_pin() == PinState::Pinned).then(
                             || {
                                 self.auto_brightness
-                                    .view(config, clock, NodePlace::PanelItem)
+                                    .view(config, clock, DrawPlacement::PanelItem, ())
                                     .map(MonitorMessage::AutoBrightness)
                             },
                         ),
@@ -298,7 +282,7 @@ impl PanelNode for MonitorGroup {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, MonitorMessage> {
         if self.backlight_sliders.sliders.is_empty() {
             NodeGestures::default()

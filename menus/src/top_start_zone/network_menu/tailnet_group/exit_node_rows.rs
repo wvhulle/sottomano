@@ -22,8 +22,8 @@ use super::{
     tailnet_presses::TailnetRowMessage,
 };
 use crate::group_indicators::node_tree::{
-    CardedNode, GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
-    PanelNode, PinState, PlacedReading, Presence, RestoredStates,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    PanelNode, PinState, Presence, RestoredStates,
 };
 
 pub struct ExitNodeRows {
@@ -111,10 +111,7 @@ impl ExitNodeRows {
         readings: &TailnetReadings,
         clock: Clock,
     ) -> Option<HoverCard> {
-        let input = PlacedReading {
-            reading: readings,
-            place: NodePlace::PanelItem,
-        };
+        let input = readings;
         match row {
             name if *name == self.lan_access.name() => {
                 Some(self.lan_access.hover_card(config, clock, input))
@@ -150,30 +147,33 @@ impl ExitNodeRows {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, TailnetReadings>,
+        input: &'node TailnetReadings,
+        placement: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, ExitNodeRowsMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let shown = |state: &IndicatorState| match input.place {
-            NodePlace::PanelItem => state.effective_pin() == PinState::Pinned,
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_) => true,
+        let shown = |state: &IndicatorState| match placement {
+            DrawPlacement::PanelItem => state.effective_pin() == PinState::Pinned,
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
+                true
+            }
         };
-        let lan_access_row = (self.presence_of_lan_access(input.reading) == Presence::Listed
+        let lan_access_row = (self.presence_of_lan_access(input) == Presence::Listed
             && shown(&self.lan_access.state))
         .then(|| {
             placed(
                 &self.lan_access.state,
                 self.lan_access
-                    .view(config, clock, input)
+                    .view(config, clock, placement, input)
                     .map(ExitNodeRowsMessage::LanAccess),
             )
         });
-        let problem_row = (self.presence_of_problem(input.reading) == Presence::Listed
+        let problem_row = (self.presence_of_problem(input) == Presence::Listed
             && shown(&self.problem.state))
         .then(|| {
             placed(
                 &self.problem.state,
                 self.problem
-                    .view(config, clock, input)
+                    .view(config, clock, placement, input)
                     .map(ExitNodeRowsMessage::Problem),
             )
         });
@@ -183,9 +183,11 @@ impl ExitNodeRows {
             .map(|(option_name, choice)| {
                 placed(
                     &choice.state,
-                    choice.view(config, clock, input).map(move |message| {
-                        ExitNodeRowsMessage::Choice(option_name.clone(), message)
-                    }),
+                    choice
+                        .view(config, clock, placement, input)
+                        .map(move |message| {
+                            ExitNodeRowsMessage::Choice(option_name.clone(), message)
+                        }),
                 )
             })
             .chain(lan_access_row)
@@ -196,18 +198,25 @@ impl ExitNodeRows {
 
 impl PanelNode for ExitNodeRows {
     type Message = ExitNodeRowsMessage;
-    type Input<'input> = PlacedReading<'input, TailnetReadings>;
+    type FromParent<'parent> = &'parent TailnetReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, TailnetReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ExitNodeRowsMessage> {
-        let rows = self.placed_rows(config, clock, input, |_row_state, element| element);
-        match input.place {
-            NodePlace::PanelItem => Row::with_children(rows).into(),
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_) => {
+        let rows = self.placed_rows(
+            config,
+            clock,
+            from_parent,
+            placement,
+            |_row_state, element| element,
+        );
+        match placement {
+            DrawPlacement::PanelItem => Row::with_children(rows).into(),
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
                 Column::with_children(rows).into()
             }
         }

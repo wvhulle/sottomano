@@ -33,8 +33,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PinState,
+        DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode, PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -87,10 +87,10 @@ impl ClockGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, ClockMessage> {
         self.time_of_day
-            .view(config, clock, place)
+            .view(config, clock, place, ())
             .map(ClockMessage::TimeOfDay)
     }
 
@@ -100,16 +100,16 @@ impl ClockGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ClockMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         [
             self.time_of_day.state.menu_item(
                 self.time_of_day
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(ClockMessage::TimeOfDay),
             ),
             self.calendar_date.state.menu_item(
                 self.calendar_date
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(ClockMessage::CalendarDate),
             ),
         ]
@@ -150,41 +150,43 @@ impl ClockGroup {
 
 impl PanelNode for ClockGroup {
     type Message = ClockMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ClockMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ClockMessage> {
             IconGlyph::from(Phosphor::Watch(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => {
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.headline_view(config, clock, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
                     PanelItem::new(icon_view(config))
-                        .value(self.headline_view(config, clock, place))
+                        .value(self.headline_view(config, clock, placement))
                         .group_view(&self.state, config)
                 })
                 .into_iter()
@@ -192,17 +194,17 @@ impl PanelNode for ClockGroup {
                     [
                         (self.time_of_day.state.effective_pin() == PinState::Pinned).then(|| {
                             self.time_of_day
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(ClockMessage::TimeOfDay)
                         }),
                         (self.calendar_date.state.effective_pin() == PinState::Pinned).then(|| {
                             self.calendar_date
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(ClockMessage::CalendarDate)
                         }),
                         Some(
                             self.zone_clocks
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(ClockMessage::ZoneClocks),
                         ),
                     ]
@@ -280,25 +282,19 @@ impl ClockGroup {
         let headline_name = self.time_of_day.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.time_of_day.name() => Some(self.time_of_day.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.calendar_date.name() => Some(self.calendar_date.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.time_of_day.name() => {
+                Some(self.time_of_day.hover_card(config, clock, ()))
+            }
+            name if *name == self.calendar_date.name() => {
+                Some(self.calendar_date.hover_card(config, clock, ()))
+            }
             name => match self
                 .zone_clocks
                 .clocks
                 .iter()
                 .find(|zone_clock| zone_clock.name() == *name)
             {
-                Some(zone_clock) => {
-                    Some(zone_clock.hover_card(config, clock, NodePlace::PanelItem))
-                }
+                Some(zone_clock) => Some(zone_clock.hover_card(config, clock, ())),
                 None => None,
             },
         }

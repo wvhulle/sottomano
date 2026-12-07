@@ -40,7 +40,7 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
         PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -173,7 +173,7 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
             .map(|(name, member)| {
                 member.state.menu_item(
                     member
-                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
                         .map(move |message| ContainerFamilyMessage::Member(name.clone(), message)),
                 )
             })
@@ -222,16 +222,17 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
 
 impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
     type Message = ContainerFamilyMessage<Family>;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ContainerFamilyMessage<Family>> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         Family::group_glyph(),
@@ -242,7 +243,7 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => vec![
                         PanelItem::new(
@@ -261,17 +262,18 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                             .iter()
                             .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
                             .map(|(name, row)| {
-                                row.view(config, clock, NodePlace::PanelItem)
-                                    .map(move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
+                                    move |message| {
                                         ContainerFamilyMessage::Member(name.clone(), message)
-                                    })
+                                    },
+                                )
                             }),
                     ),
                 )
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
+            DrawPlacement::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
@@ -358,7 +360,7 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.members.get(&row.to_string()) {
-            Some(member) => Some(member.hover_card(config, clock, NodePlace::PanelItem)),
+            Some(member) => Some(member.hover_card(config, clock, ())),
             None => None,
         }
     }

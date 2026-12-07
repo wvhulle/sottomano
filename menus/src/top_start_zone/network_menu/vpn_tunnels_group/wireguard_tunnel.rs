@@ -29,8 +29,8 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPosition,
@@ -89,12 +89,12 @@ impl WireguardTunnel {
 
 impl PanelNode for WireguardTunnel {
     type Message = WireguardTunnelMessage;
-    type Input<'input> = PlacedReading<'input, VpnReadings>;
+    type FromParent<'parent> = &'parent VpnReadings;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: PlacedReading<'node, VpnReadings>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, WireguardTunnelMessage> {
         NodeGestures {
             gestures: match self.tunnel.switch() {
@@ -123,22 +123,23 @@ impl PanelNode for WireguardTunnel {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, VpnReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, WireguardTunnelMessage> {
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, input.reading, &gestures))
+                        .value(self.value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
                     self.icon_view(config),
-                    self.value_view(config, input.reading, &gestures)
+                    self.value_view(config, from_parent, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -146,7 +147,7 @@ impl PanelNode for WireguardTunnel {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.reading, &gestures),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent, &gestures),
         }
     }
 
@@ -196,9 +197,9 @@ impl CardedNode for WireguardTunnel {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             readings
                 .wireguard
@@ -210,6 +211,6 @@ impl CardedNode for WireguardTunnel {
                 )
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -36,7 +36,7 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
         PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -188,7 +188,7 @@ impl PhysicalDriveGroup {
         if self.cards.is_empty() {
             return vec![CascadeGroup {
                 identity: self.discovery_state.identity.clone(),
-                header: self.view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                 rows: Vec::new(),
             }];
         }
@@ -198,7 +198,7 @@ impl PhysicalDriveGroup {
                 let instance_key = card.disk.clone();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, NodePlace::MenuHeader(layout)),
+                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                     rows: card.rows_view(config, clock, layout),
                 }
                 .map(move |message| PhysicalDriveMessage::Instance(instance_key.clone(), message))
@@ -227,27 +227,28 @@ impl PhysicalDriveGroup {
 
 impl PanelNode for PhysicalDriveGroup {
     type Message = PhysicalDriveMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PhysicalDriveMessage> {
-        let layout = match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => layout,
-            NodePlace::PanelItem => {
+        let layout = match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
+            DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.disk.clone();
-                    card.view(config, clock, NodePlace::PanelItem)
+                    card.view(config, clock, DrawPlacement::PanelItem, ())
                         .map(move |message| {
                             PhysicalDriveMessage::Instance(instance_key.clone(), message)
                         })
                 }))
                 .into();
             }
-            NodePlace::Handle(_) => return Space::new().into(),
+            DrawPlacement::Handle(_) => return Space::new().into(),
         };
         if self.cards.is_empty() {
             return Column::with_children([MenuRow::new(
@@ -268,7 +269,7 @@ impl PanelNode for PhysicalDriveGroup {
         }
         Column::with_children(self.cards.values().map(|card| {
             let disk = card.disk.clone();
-            card.view(config, clock, NodePlace::MenuHeader(layout))
+            card.view(config, clock, DrawPlacement::MenuHeader(layout), ())
                 .map(move |message| PhysicalDriveMessage::Instance(disk.clone(), message))
         }))
         .into()

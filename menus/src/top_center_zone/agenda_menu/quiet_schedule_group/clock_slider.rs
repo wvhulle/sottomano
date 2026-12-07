@@ -22,8 +22,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
         slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     },
@@ -94,17 +94,18 @@ impl ScheduleSlider {
 
 impl PanelNode for ScheduleSlider {
     type Message = ScheduleSliderMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ScheduleSliderMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -116,7 +117,7 @@ impl PanelNode for ScheduleSlider {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 self.slider
                     .view(
                         config,
@@ -128,14 +129,14 @@ impl PanelNode for ScheduleSlider {
                     .map(ScheduleSliderMessage::Control),
             )
             .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ScheduleSliderMessage> {
         NodeGestures {
             gestures: self
@@ -180,9 +181,9 @@ impl CardedNode for ScheduleSlider {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.slider.readout_hover_card())
     }
 }

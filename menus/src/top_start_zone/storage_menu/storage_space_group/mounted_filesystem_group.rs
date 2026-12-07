@@ -39,8 +39,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
+        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -130,11 +130,8 @@ impl FilesystemCard {
         }
     }
 
-    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, FilesystemReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    pub(super) fn row_input(&self) -> &'_ FilesystemReadings {
+        &self.readings
     }
 
     pub fn rows_view<'node>(
@@ -146,7 +143,7 @@ impl FilesystemCard {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_row_state| true,
             IndicatorState::menu_item,
         )
@@ -156,7 +153,7 @@ impl FilesystemCard {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, FilesystemMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -172,7 +169,7 @@ impl FilesystemCard {
                 placed(
                     &mounted_property.state,
                     mounted_property
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(move |message| FilesystemMessage::Property(property, message)),
                 )
             });
@@ -185,7 +182,7 @@ impl FilesystemCard {
                 placed(
                     &subvolume.state,
                     subvolume
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(move |message| {
                             FilesystemMessage::Subvolume(subvolume_path.clone(), message)
                         }),
@@ -195,7 +192,7 @@ impl FilesystemCard {
             placed(
                 &self.filesystem_space.state,
                 self.filesystem_space
-                    .view(config, clock, self.row_input(place))
+                    .view(config, clock, place, self.row_input())
                     .map(FilesystemMessage::FilesystemSpace),
             )
         })]
@@ -211,7 +208,7 @@ impl FilesystemCard {
                     placed(
                         &self.subvolume_failure.state,
                         self.subvolume_failure
-                            .view(config, clock, self.row_input(place))
+                            .view(config, clock, place, self.row_input())
                             .map(FilesystemMessage::SubvolumeFailure),
                     )
                 }),
@@ -221,7 +218,7 @@ impl FilesystemCard {
                     placed(
                         &self.snapshot_deletion.state,
                         self.snapshot_deletion
-                            .view(config, clock, self.row_input(place))
+                            .view(config, clock, place, self.row_input())
                             .map(FilesystemMessage::SnapshotDeletion),
                     )
                 }),
@@ -243,34 +240,36 @@ impl FilesystemCard {
 
 impl PanelNode for FilesystemCard {
     type Message = FilesystemMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, FilesystemMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, FilesystemMessage> {
             IconGlyph::from(Phosphor::Archive(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(FilesystemSpace::value_view(config, &self.readings))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -278,14 +277,14 @@ impl PanelNode for FilesystemCard {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |row_state| row_state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
+            DrawPlacement::Handle(_) => row![
                 icon_view(config),
                 FilesystemSpace::value_view(config, &self.readings)
             ]

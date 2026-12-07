@@ -37,8 +37,8 @@ use super::{DICTATION_GLYPH, VoiceReadings, speech_model::model_load_error_rows}
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -202,9 +202,9 @@ impl DictationPhaseSwitch {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: PlacedReading<'node, VoiceReadings>,
+        input: &'node VoiceReadings,
     ) -> Element<'node, DictationPhaseMessage> {
-        NodeValue::from(&input.reading.dictation).view(config, |_| {
+        NodeValue::from(&input.dictation).view(config, |_| {
             self.gestures(config, input).power_glyph().view(config)
         })
     }
@@ -212,13 +212,14 @@ impl DictationPhaseSwitch {
 
 impl PanelNode for DictationPhaseSwitch {
     type Message = DictationPhaseMessage;
-    type Input<'input> = PlacedReading<'input, VoiceReadings>;
+    type FromParent<'parent> = &'parent VoiceReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, VoiceReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DictationPhaseMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -235,30 +236,30 @@ impl PanelNode for DictationPhaseSwitch {
             }
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.reading))
-                        .value(self.value_view(config, input))
+                        .icon(move |_engagement| icon_view(config, from_parent))
+                        .value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
-                .value(self.value_view(config, input))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
+                .value(self.value_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, VoiceReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, DictationPhaseMessage> {
-        let Some(dictation) = input.reading.dictation.get() else {
+        let Some(dictation) = from_parent.dictation.get() else {
             return NodeGestures::default();
         };
         NodeGestures {
@@ -299,14 +300,14 @@ impl CardedNode for DictationPhaseSwitch {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = {
             readings
                 .dictation
                 .sections_described_by(notulist_dictation_hover_card)
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

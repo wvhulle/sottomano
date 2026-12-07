@@ -32,8 +32,8 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, PlacedReading, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence,
     },
     top_start_zone::network_menu::{
         discovery_freshness::DiscoveryFreshness, interface_address_sections::AddressFamily,
@@ -119,21 +119,18 @@ impl MobileModemGroup {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, MobileModemReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ MobileModemReadings {
+        &self.readings
     }
 
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, MobileModemMessage> {
         self.signal
-            .view(config, clock, self.row_input(place))
+            .view(config, clock, place, self.row_input())
             .map(MobileModemMessage::Signal)
     }
 
@@ -141,17 +138,17 @@ impl MobileModemGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, MobileModemMessage>) -> Placed,
     ) -> Vec<Placed> {
         let readings = &self.readings;
-        let input = self.row_input(place);
+        let input = self.row_input();
         let signal_row = (shown(&self.signal.state)).then(|| {
             placed(
                 &self.signal.state,
                 self.signal
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(MobileModemMessage::Signal),
             )
         });
@@ -161,7 +158,7 @@ impl MobileModemGroup {
             placed(
                 &self.connection.state,
                 self.connection
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(MobileModemMessage::Connection),
             )
         });
@@ -174,13 +171,13 @@ impl MobileModemGroup {
                 AddressFamily::Ipv4 => placed(
                     &address.state,
                     address
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(MobileModemMessage::Ipv4Address),
                 ),
                 AddressFamily::Ipv6 => placed(
                     &address.state,
                     address
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(MobileModemMessage::Ipv6Address),
                 ),
             });
@@ -189,7 +186,7 @@ impl MobileModemGroup {
                 placed(
                     &self.data.state,
                     self.data
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(MobileModemMessage::Data),
                 )
             });
@@ -197,7 +194,7 @@ impl MobileModemGroup {
             placed(
                 &self.all_radios.state,
                 self.all_radios
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(MobileModemMessage::AllRadios),
             )
         });
@@ -219,7 +216,7 @@ impl MobileModemGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_| true,
             IndicatorState::menu_item,
         )
@@ -229,7 +226,7 @@ impl MobileModemGroup {
     pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input(NodePlace::PanelItem);
+        let input = self.row_input();
         match row {
             name if *name == self.signal.name() => {
                 Some(self.signal.hover_card(config, clock, input))
@@ -306,32 +303,33 @@ impl MobileModemGroup {
 
 impl PanelNode for MobileModemGroup {
     type Message = MobileModemMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MobileModemMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, MobileModemMessage> {
             IconGlyph::from(Phosphor::SimCard(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
@@ -348,19 +346,20 @@ impl PanelNode for MobileModemGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |state| state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => {
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.headline_view(config, clock, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 

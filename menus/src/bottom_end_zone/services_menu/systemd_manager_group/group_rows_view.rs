@@ -10,7 +10,7 @@ use sottomano_toml_config::Config;
 use super::{SystemdManagerGroup, SystemdManagerMessage};
 use crate::{
     bottom_end_zone::services_menu::row_shown,
-    group_indicators::node_tree::{CardedNode, IndicatorState, NodePlace, PanelNode},
+    group_indicators::node_tree::{CardedNode, DrawPlacement, IndicatorState, PanelNode},
 };
 
 impl SystemdManagerGroup {
@@ -23,7 +23,7 @@ impl SystemdManagerGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             IndicatorState::menu_item,
         )
     }
@@ -32,7 +32,7 @@ impl SystemdManagerGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, SystemdManagerMessage>) -> Placed,
     ) -> Vec<Placed> {
         [
@@ -45,7 +45,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.boot_duration.state,
                     self.boot_duration
-                        .view(config, clock, self.input(place))
+                        .view(config, clock, place, self.input())
                         .map(SystemdManagerMessage::BootDuration),
                 )
             }),
@@ -58,7 +58,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.startup_units.state,
                     self.startup_units
-                        .view(config, clock, self.input(place))
+                        .view(config, clock, place, self.input())
                         .map(SystemdManagerMessage::StartupUnits),
                 )
             }),
@@ -71,7 +71,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.slow_system_jobs.state,
                     self.slow_system_jobs
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(SystemdManagerMessage::SlowSystemJobs),
                 )
             }),
@@ -84,7 +84,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.slow_user_jobs.state,
                     self.slow_user_jobs
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(SystemdManagerMessage::SlowUserJobs),
                 )
             }),
@@ -97,7 +97,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.failed_system.state,
                     self.failed_system
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(SystemdManagerMessage::FailedSystem),
                 )
             }),
@@ -110,7 +110,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.failed_user.state,
                     self.failed_user
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(SystemdManagerMessage::FailedUser),
                 )
             }),
@@ -123,7 +123,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.last_shutdown.state,
                     self.last_shutdown
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(SystemdManagerMessage::LastShutdown),
                 )
             }),
@@ -143,40 +143,27 @@ impl SystemdManagerGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.boot_duration.name() => Some(self.boot_duration.hover_card(
-                config,
-                clock,
-                self.input(NodePlace::PanelItem),
-            )),
-            name if *name == self.startup_units.name() => Some(self.startup_units.hover_card(
-                config,
-                clock,
-                self.input(NodePlace::PanelItem),
-            )),
-            name if *name == self.slow_system_jobs.name() => Some(
-                self.slow_system_jobs
-                    .hover_card(config, clock, NodePlace::PanelItem),
-            ),
-            name if *name == self.slow_user_jobs.name() => Some(self.slow_user_jobs.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.failed_system.name() => Some(self.failed_system.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.failed_user.name() => Some(self.failed_user.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.last_shutdown.name() => Some(self.last_shutdown.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.boot_duration.name() => {
+                Some(self.boot_duration.hover_card(config, clock, self.input()))
+            }
+            name if *name == self.startup_units.name() => {
+                Some(self.startup_units.hover_card(config, clock, self.input()))
+            }
+            name if *name == self.slow_system_jobs.name() => {
+                Some(self.slow_system_jobs.hover_card(config, clock, ()))
+            }
+            name if *name == self.slow_user_jobs.name() => {
+                Some(self.slow_user_jobs.hover_card(config, clock, ()))
+            }
+            name if *name == self.failed_system.name() => {
+                Some(self.failed_system.hover_card(config, clock, ()))
+            }
+            name if *name == self.failed_user.name() => {
+                Some(self.failed_user.hover_card(config, clock, ()))
+            }
+            name if *name == self.last_shutdown.name() => {
+                Some(self.last_shutdown.hover_card(config, clock, ()))
+            }
             _ => None,
         }
     }

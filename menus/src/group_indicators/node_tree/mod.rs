@@ -15,7 +15,6 @@ pub mod node_gesture;
 pub mod node_state;
 pub mod node_value;
 pub mod panel_item;
-pub mod placed_reading;
 pub mod restored_states;
 
 pub use self::{
@@ -30,7 +29,6 @@ pub use self::{
     },
     node_value::{AlertDeclaration, MissingCause, NodeValue, Presence},
     panel_item::PanelItem,
-    placed_reading::PlacedReading,
     restored_states::RestoredStates,
 };
 
@@ -48,7 +46,7 @@ pub enum Liveness {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NodePlace {
+pub enum DrawPlacement {
     PanelItem,
     MenuRow(MenuRowLayout),
     MenuHeader(MenuRowLayout),
@@ -57,21 +55,22 @@ pub enum NodePlace {
 
 pub trait PanelNode {
     type Message: Clone + Send + 'static;
-    type Input<'input>: Copy
+    type FromParent<'parent>: Copy
     where
-        Self: 'input;
+        Self: 'parent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, Self::Message>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: Self::Input<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, Self::Message> {
         NodeGestures::default()
     }
@@ -95,6 +94,6 @@ pub trait CardedNode: PanelNode {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard;
 }

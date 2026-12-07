@@ -24,8 +24,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, SwitchPresses},
 };
@@ -104,12 +104,12 @@ fn toggle_row_view<'node, Message: Clone + From<NodeStateMessage> + 'static>(
     glyph: Phosphor,
     state: &IndicatorState,
     gestures: NodeGestures<'node, Message>,
-    place: NodePlace,
+    place: DrawPlacement,
 ) -> Element<'node, Message> {
     let icon_view = move || IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color);
     let value_view = gestures.power_glyph().view(config);
     match place {
-        NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
             .menu_row(MenuRow::new(
                 MenuRowContent::new(name)
                     .icon(move |_engagement| icon_view())
@@ -117,11 +117,11 @@ fn toggle_row_view<'node, Message: Clone + From<NodeStateMessage> + 'static>(
                     .toggles(state.toggles(config)),
             ))
             .view(layout, menu_metrics(config)),
-        NodePlace::PanelItem => PanelItem::new(icon_view())
+        DrawPlacement::PanelItem => PanelItem::new(icon_view())
             .value(value_view)
             .pressed_by(gestures)
             .view(state, config),
-        NodePlace::Handle(_) => value_view,
+        DrawPlacement::Handle(_) => value_view,
     }
 }
 
@@ -176,28 +176,29 @@ impl From<NodeStateMessage> for MenuBarUseMessage {
 
 impl PanelNode for MenuBarUseRow {
     type Message = MenuBarUseMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MenuBarUseMessage> {
         toggle_row_view(
             config,
             MENU_BAR_USE_NAME,
             Phosphor::Browser(Weight::Regular),
             &self.state,
-            self.gestures(config, place),
-            place,
+            self.gestures(config, ()),
+            placement,
         )
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, MenuBarUseMessage> {
         switch_gestures(
             SwitchPosition::from(self.menu_bar_use),
@@ -239,9 +240,9 @@ impl CardedNode for MenuBarUseRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }
 
@@ -265,28 +266,29 @@ impl From<NodeStateMessage> for MenuBarLayoutMessage {
 
 impl PanelNode for MenuBarLayoutRow {
     type Message = MenuBarLayoutMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MenuBarLayoutMessage> {
         toggle_row_view(
             config,
             MENU_BAR_LAYOUT_NAME,
             Phosphor::Tabs(Weight::Regular),
             &self.state,
-            self.gestures(config, place),
-            place,
+            self.gestures(config, ()),
+            placement,
         )
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, MenuBarLayoutMessage> {
         switch_gestures(
             SwitchPosition::from(self.menu_bar_layout),
@@ -328,8 +330,8 @@ impl CardedNode for MenuBarLayoutRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, from_parent).hover_card(Vec::new())
     }
 }

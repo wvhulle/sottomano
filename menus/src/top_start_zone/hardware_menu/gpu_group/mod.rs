@@ -26,7 +26,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelNode, RestoredStates,
+        CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
     snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
@@ -194,7 +195,7 @@ impl GpuGroup {
                 let instance_key = card.bus.clone();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, NodePlace::MenuHeader(layout)),
+                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                     rows: card.rows_view(config, clock, layout),
                 }
                 .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
@@ -223,29 +224,30 @@ impl GpuGroup {
 
 impl PanelNode for GpuGroup {
     type Message = GpuMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, GpuMessage> {
-        let layout = match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => layout,
-            NodePlace::PanelItem => {
+        let layout = match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
+            DrawPlacement::PanelItem => {
                 return Row::with_children(self.awake_cards().map(|card| {
                     let instance_key = card.bus.clone();
-                    card.view(config, clock, NodePlace::PanelItem)
+                    card.view(config, clock, DrawPlacement::PanelItem, ())
                         .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
                 }))
                 .into();
             }
-            NodePlace::Handle(_) => return Space::new().into(),
+            DrawPlacement::Handle(_) => return Space::new().into(),
         };
         Column::with_children(self.awake_cards().map(|card| {
             let bus = card.bus.clone();
-            card.view(config, clock, NodePlace::MenuHeader(layout))
+            card.view(config, clock, DrawPlacement::MenuHeader(layout), ())
                 .map(move |message| GpuMessage::Instance(bus.clone(), message))
         }))
         .into()

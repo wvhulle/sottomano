@@ -29,11 +29,13 @@ use super::{
 use crate::{
     bottom_start_zone::settings_menu::{
         setting_slider_row::SliderRowMessage,
-        setting_switch_row::{SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SwitchRowFromParent, SwitchRowMessage},
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
-        node_tree::{CardedNode, NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode},
+        node_tree::{
+            CardedNode, DrawPlacement, NodeAction, NodeOpening, NodeStateMessage, PanelNode,
+        },
         slider_control::Action as SliderAction,
         toggle_control::SwitchPosition,
     },
@@ -64,7 +66,7 @@ impl CompositorStylingGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, CompositorStylingMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         let mut rows = Vec::new();
         if self.control_support(StylingControl::WindowCornerRadius)
             == CompositorFeatureSupport::Available
@@ -72,7 +74,7 @@ impl CompositorStylingGroup {
             rows.push(
                 self.corner_radius.state.menu_item(
                     self.corner_radius
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(CompositorStylingMessage::CornerRadius),
                 ),
             );
@@ -81,7 +83,7 @@ impl CompositorStylingGroup {
             rows.push(
                 self.gaps.state.menu_item(
                     self.gaps
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(CompositorStylingMessage::Gaps),
                 ),
             );
@@ -95,9 +97,9 @@ impl CompositorStylingGroup {
                         .view(
                             config,
                             clock,
-                            SwitchRowInput {
+                            place,
+                            SwitchRowFromParent {
                                 setting: self.blur_depth,
-                                place,
                             },
                         )
                         .map(CompositorStylingMessage::Xray),
@@ -113,9 +115,9 @@ impl CompositorStylingGroup {
                         .view(
                             config,
                             clock,
-                            SwitchRowInput {
+                            place,
+                            SwitchRowFromParent {
                                 setting: self.switch_heat.heat_visibility,
-                                place,
                             },
                         )
                         .map(CompositorStylingMessage::SwitchHeat),
@@ -154,16 +156,16 @@ impl CompositorStylingGroup {
         config: &'node Config,
         clock: Clock,
     ) -> Vec<Element<'node, CompositorStylingMessage>> {
-        let place = NodePlace::PanelItem;
+        let place = DrawPlacement::PanelItem;
         pinned_view(self.corner_radius.state.effective_pin(), || {
             self.corner_radius
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(CompositorStylingMessage::CornerRadius)
         })
         .into_iter()
         .chain(pinned_view(self.gaps.state.effective_pin(), || {
             self.gaps
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(CompositorStylingMessage::Gaps)
         }))
         .chain(pinned_view(self.xray.state.effective_pin(), || {
@@ -171,9 +173,9 @@ impl CompositorStylingGroup {
                 .view(
                     config,
                     clock,
-                    SwitchRowInput {
+                    place,
+                    SwitchRowFromParent {
                         setting: self.blur_depth,
-                        place,
                     },
                 )
                 .map(CompositorStylingMessage::Xray)
@@ -185,9 +187,9 @@ impl CompositorStylingGroup {
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: self.switch_heat.heat_visibility,
-                            place,
                         },
                     )
                     .map(CompositorStylingMessage::SwitchHeat)
@@ -199,29 +201,32 @@ impl CompositorStylingGroup {
 
 impl PanelNode for CompositorStylingGroup {
     type Message = CompositorStylingMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, CompositorStylingMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                compositor_face(self.rules_file.compositor()),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    compositor_face(self.rules_file.compositor()),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 compositor_face(self.rules_file.compositor()),
                 &self.state,
                 self.pinned_rows_view(config, clock),
             ),
-            NodePlace::Handle(_) => compositor_face(self.rules_file.compositor())
+            DrawPlacement::Handle(_) => compositor_face(self.rules_file.compositor())
                 .view(config.theme.font.icon_size_px, text_color),
         }
     }
@@ -314,26 +319,23 @@ impl CompositorStylingGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let place = NodePlace::PanelItem;
         let row_card = match row {
             name if *name == self.corner_radius.name() => {
-                self.corner_radius.hover_card(config, clock, place)
+                self.corner_radius.hover_card(config, clock, ())
             }
-            name if *name == self.gaps.name() => self.gaps.hover_card(config, clock, place),
+            name if *name == self.gaps.name() => self.gaps.hover_card(config, clock, ()),
             name if *name == self.xray.name() => self.xray.hover_card(
                 config,
                 clock,
-                SwitchRowInput {
+                SwitchRowFromParent {
                     setting: self.blur_depth,
-                    place,
                 },
             ),
             name if *name == self.switch_heat_row.name() => self.switch_heat_row.hover_card(
                 config,
                 clock,
-                SwitchRowInput {
+                SwitchRowFromParent {
                     setting: self.switch_heat.heat_visibility,
-                    place,
                 },
             ),
             _ => return None,

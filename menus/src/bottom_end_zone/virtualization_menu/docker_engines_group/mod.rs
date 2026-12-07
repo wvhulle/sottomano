@@ -36,7 +36,7 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem,
         PanelNode, PinState, RestoredStates,
     },
     snapshot_absence::AbsenceCause,
@@ -203,7 +203,7 @@ impl DockerEnginesGroup {
                 .map(|(name, container)| {
                     container.state.menu_item(
                         container
-                            .view(config, clock, NodePlace::MenuRow(layout))
+                            .view(config, clock, DrawPlacement::MenuRow(layout), ())
                             .map(move |message| {
                                 DockerEnginesMessage::Container(name.clone(), message)
                             }),
@@ -239,16 +239,17 @@ impl DockerEnginesGroup {
 
 impl PanelNode for DockerEnginesGroup {
     type Message = DockerEnginesMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DockerEnginesMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         docker_glyph(),
@@ -259,7 +260,7 @@ impl PanelNode for DockerEnginesGroup {
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => vec![
                         PanelItem::new(
@@ -277,17 +278,18 @@ impl PanelNode for DockerEnginesGroup {
                             .iter()
                             .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
                             .map(|(name, row)| {
-                                row.view(config, clock, NodePlace::PanelItem)
-                                    .map(move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
+                                    move |message| {
                                         DockerEnginesMessage::Container(name.clone(), message)
-                                    })
+                                    },
+                                )
                             }),
                     ),
                 )
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![self.icon_view(config)]
+            DrawPlacement::Handle(_) => row![self.icon_view(config)]
                 .align_y(Alignment::Center)
                 .into(),
         }
@@ -394,7 +396,7 @@ impl DockerEnginesGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
-            Some(container) => Some(container.hover_card(config, clock, NodePlace::PanelItem)),
+            Some(container) => Some(container.hover_card(config, clock, ())),
             None => None,
         }
     }

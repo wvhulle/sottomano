@@ -6,7 +6,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::LoginSessionGroup;
-use crate::group_indicators::node_tree::{CardedNode, NodePlace, PanelNode};
+use crate::group_indicators::node_tree::{CardedNode, PanelNode};
 
 impl LoginSessionGroup {}
 
@@ -18,12 +18,9 @@ impl LoginSessionGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let place = NodePlace::PanelItem;
-        let row_input = self.row_input(place);
+        let row_input = self.row_input();
         match row {
-            name if *name == self.kernel.name() => {
-                Some(self.kernel.hover_card(config, clock, place))
-            }
+            name if *name == self.kernel.name() => Some(self.kernel.hover_card(config, clock, ())),
             name if *name == self.seat.name() => {
                 Some(self.seat.hover_card(config, clock, row_input))
             }
@@ -42,7 +39,7 @@ impl LoginSessionGroup {
             name if *name == self.desktop_services.name() => {
                 Some(self.desktop_services.hover_card(config, clock, row_input))
             }
-            _ => Some(self.gestures(config, place).hover_card(Vec::new())),
+            _ => Some(self.gestures(config, ()).hover_card(Vec::new())),
         }
     }
 }

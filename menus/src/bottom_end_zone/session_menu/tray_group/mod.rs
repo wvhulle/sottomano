@@ -29,14 +29,14 @@ use sottomano_system_readings::desktop_windows_apps::{
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
-use self::tray_item::{TrayItemMessage, TrayItemRow, TrayRowInput};
+use self::tray_item::{TrayItemMessage, TrayItemRow, TrayRowFromParent};
 use super::RowSelection;
 use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         indicator_controls::IndicatorPinning,
         node_tree::{
-            CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
             PanelItem, PanelNode, PinState, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -51,10 +51,9 @@ pub enum TrayHostConnection {
 }
 
 #[derive(Clone, Copy)]
-pub struct TrayInput<'input> {
-    pub icon_catalog: &'input IconCatalog,
-    pub window_placement: &'input Placement,
-    pub place: NodePlace,
+pub struct TrayFromParent<'parent> {
+    pub icon_catalog: &'parent IconCatalog,
+    pub window_placement: &'parent Placement,
 }
 
 pub struct TrayGroup {
@@ -123,16 +122,14 @@ impl TrayGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TrayInput<'node>,
+        input: TrayFromParent<'node>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, TrayMessage>> {
         self.placed_rows(
             config,
             clock,
-            TrayInput {
-                place: NodePlace::MenuRow(layout),
-                ..input
-            },
+            input,
+            DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
             IndicatorState::menu_item,
         )
@@ -142,7 +139,8 @@ impl TrayGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TrayInput<'node>,
+        input: TrayFromParent<'node>,
+        placement: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, TrayMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -161,12 +159,12 @@ impl TrayGroup {
                         row.view(
                             config,
                             clock,
-                            TrayRowInput {
+                            placement,
+                            TrayRowFromParent {
                                 item,
                                 items: &self.items,
                                 icon_sources,
                                 window_placement: input.window_placement,
-                                place: input.place,
                             },
                         )
                         .map(move |message| TrayMessage::Item(address.clone(), message)),
@@ -181,7 +179,7 @@ impl TrayGroup {
         &self,
         config: &Config,
         clock: Clock,
-        input: TrayInput<'_>,
+        input: TrayFromParent<'_>,
         row: &NodeName,
     ) -> Option<HoverCard> {
         let Some(item) = self
@@ -199,7 +197,7 @@ impl TrayGroup {
         Some(item_row.hover_card(
             config,
             clock,
-            TrayRowInput {
+            TrayRowFromParent {
                 item,
                 items: &self.items,
                 icon_sources: DrawableIconSources {
@@ -207,7 +205,6 @@ impl TrayGroup {
                     pixmap_handles: &self.pixmap_handles,
                 },
                 window_placement: input.window_placement,
-                place: NodePlace::PanelItem,
             },
         ))
     }
@@ -297,40 +294,42 @@ impl TrayGroup {
 
 impl PanelNode for TrayGroup {
     type Message = TrayMessage;
-    type Input<'input> = TrayInput<'input>;
+    type FromParent<'parent> = TrayFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TrayInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TrayMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, TrayMessage> {
             IconGlyph::from(Phosphor::DotsThreeVertical(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let headline = (self.state.pin == PinState::Pinned)
                     .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config));
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
-                    input,
+                    from_parent,
+                    DrawPlacement::PanelItem,
                     RowSelection::Pinned,
                     |_row_state, element| element,
                 )))
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => icon_view(config),
+            DrawPlacement::Handle(_) => icon_view(config),
         }
     }
 

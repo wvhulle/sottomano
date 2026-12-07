@@ -9,7 +9,7 @@ use sottomano_toml_config::Config;
 
 use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage};
 use crate::{
-    group_indicators::node_tree::{CardedNode, IndicatorState, NodePlace, PanelNode, Presence},
+    group_indicators::node_tree::{CardedNode, DrawPlacement, IndicatorState, PanelNode, Presence},
     top_start_zone::network_menu::interface_address_sections::AddressFamily,
 };
 
@@ -18,17 +18,17 @@ impl WifiAdapterGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, WifiAdapterMessage>) -> Placed,
     ) -> Vec<Placed> {
         let readings = &self.readings;
-        let input = self.row_input(place);
+        let input = self.row_input();
         let signal_row = shown(&self.signal.state).then(|| {
             placed(
                 &self.signal.state,
                 self.signal
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(WifiAdapterMessage::Signal),
             )
         });
@@ -38,7 +38,7 @@ impl WifiAdapterGroup {
             placed(
                 &self.connection.state,
                 self.connection
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(WifiAdapterMessage::Connection),
             )
         });
@@ -51,13 +51,13 @@ impl WifiAdapterGroup {
                 AddressFamily::Ipv4 => placed(
                     &address.state,
                     address
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(WifiAdapterMessage::Ipv4Address),
                 ),
                 AddressFamily::Ipv6 => placed(
                     &address.state,
                     address
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(WifiAdapterMessage::Ipv6Address),
                 ),
             });
@@ -66,7 +66,7 @@ impl WifiAdapterGroup {
                 placed(
                     &self.dns.state,
                     self.dns
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(WifiAdapterMessage::Dns),
                 )
             });
@@ -74,7 +74,7 @@ impl WifiAdapterGroup {
             placed(
                 &self.all_radios.state,
                 self.all_radios
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(WifiAdapterMessage::AllRadios),
             )
         });
@@ -96,7 +96,7 @@ impl WifiAdapterGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_| true,
             IndicatorState::menu_item,
         )
@@ -106,7 +106,7 @@ impl WifiAdapterGroup {
     pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input(NodePlace::PanelItem);
+        let input = self.row_input();
         match row {
             name if *name == self.signal.name() => {
                 Some(self.signal.hover_card(config, clock, input))

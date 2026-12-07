@@ -12,11 +12,11 @@ use crate::{
         services_menu::{ServicesMenu, menu_routing::ServicesMenuMessage},
         session_menu::{
             SessionMenu,
-            menu_routing::{SessionMenuInput, SessionMenuMessage},
+            menu_routing::{SessionMenuFromParent, SessionMenuMessage},
         },
         virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage},
     },
-    group_indicators::node_tree::{NodeAction, NodePlace, NodeStateMessage, PanelNode},
+    group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
     panel_menus::{menu_update::ShellRequest, panel_zones::ZoneHandles},
 };
@@ -37,22 +37,23 @@ pub enum BottomEndMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct BottomEndInput<'input> {
-    pub handles: ZoneHandles<'input>,
-    pub window_placement: &'input Placement,
+pub struct BottomEndFromParent<'parent> {
+    pub handles: ZoneHandles<'parent>,
+    pub window_placement: &'parent Placement,
 }
 
 impl PanelNode for BottomEndZone {
     type Message = BottomEndMessage;
-    type Input<'input> = BottomEndInput<'input>;
+    type FromParent<'parent> = BottomEndFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: BottomEndInput<'node>,
+        _placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, BottomEndMessage> {
-        let handles = input.handles;
+        let handles = from_parent.handles;
         handles.strip(
             config,
             [
@@ -62,7 +63,7 @@ impl PanelNode for BottomEndZone {
                     MenuHandleBadge::Unbadged,
                     BottomEndMessage::Handle,
                     self.virtualization
-                        .view(config, clock, NodePlace::PanelItem)
+                        .view(config, clock, DrawPlacement::PanelItem, ())
                         .map(BottomEndMessage::Virtualization),
                 ),
                 handles.menu_pill(
@@ -71,7 +72,7 @@ impl PanelNode for BottomEndZone {
                     MenuHandleBadge::Unbadged,
                     BottomEndMessage::Handle,
                     self.services
-                        .view(config, clock, NodePlace::PanelItem)
+                        .view(config, clock, DrawPlacement::PanelItem, ())
                         .map(BottomEndMessage::Services),
                 ),
                 handles.menu_pill(
@@ -83,10 +84,10 @@ impl PanelNode for BottomEndZone {
                         .view(
                             config,
                             clock,
-                            SessionMenuInput {
+                            DrawPlacement::PanelItem,
+                            SessionMenuFromParent {
                                 icon_catalog: handles.assets.icon_catalog,
-                                window_placement: input.window_placement,
-                                place: NodePlace::PanelItem,
+                                window_placement: from_parent.window_placement,
                             },
                         )
                         .map(BottomEndMessage::Session),

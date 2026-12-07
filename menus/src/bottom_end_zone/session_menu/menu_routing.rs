@@ -18,10 +18,10 @@ use super::{
     SessionMenu,
     idle_pause_groups::{IdlePauseGroups, IdlePauseMessage},
     login_session_group::LoginSessionMessage,
-    tray_group::{TrayInput, TrayMessage},
+    tray_group::{TrayFromParent, TrayMessage},
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -33,10 +33,9 @@ pub enum SessionMenuMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct SessionMenuInput<'input> {
-    pub icon_catalog: &'input IconCatalog,
-    pub window_placement: &'input Placement,
-    pub place: NodePlace,
+pub struct SessionMenuFromParent<'parent> {
+    pub icon_catalog: &'parent IconCatalog,
+    pub window_placement: &'parent Placement,
 }
 
 impl SessionMenu {
@@ -62,10 +61,9 @@ impl SessionMenu {
             IndicatorGroupFamily::Tray => self.tray_group.card(
                 config,
                 clock,
-                TrayInput {
+                TrayFromParent {
                     icon_catalog,
                     window_placement,
-                    place: NodePlace::PanelItem,
                 },
                 &row,
             ),
@@ -76,42 +74,43 @@ impl SessionMenu {
 
 impl PanelNode for SessionMenu {
     type Message = SessionMenuMessage;
-    type Input<'input> = SessionMenuInput<'input>;
+    type FromParent<'parent> = SessionMenuFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: SessionMenuInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SessionMenuMessage> {
-        let place = match input.place {
-            NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
+        let place = match placement {
+            DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
             other_place => other_place,
         };
         let groups = [
             self.idle_pause_groups
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(SessionMenuMessage::IdlePause),
             self.login_session_group
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(SessionMenuMessage::LoginSession),
             self.tray_group
                 .view(
                     config,
                     clock,
-                    TrayInput {
-                        icon_catalog: input.icon_catalog,
-                        window_placement: input.window_placement,
-                        place,
+                    place,
+                    TrayFromParent {
+                        icon_catalog: from_parent.icon_catalog,
+                        window_placement: from_parent.window_placement,
                     },
                 )
                 .map(SessionMenuMessage::Tray),
         ];
-        match input.place {
-            NodePlace::PanelItem | NodePlace::Handle(_) => {
+        match placement {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 Row::with_children(groups).align_y(Alignment::Center).into()
             }
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(groups).into()
             }
         }
@@ -177,9 +176,12 @@ impl SessionMenu {
         iter::once(
             CascadeGroup {
                 identity: self.idle_pause_groups.state.identity.clone(),
-                header: self
-                    .idle_pause_groups
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.idle_pause_groups.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.idle_pause_groups.rows_view(config, clock, layout),
             }
             .map(SessionMenuMessage::IdlePause),
@@ -187,9 +189,12 @@ impl SessionMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.login_session_group.state.identity.clone(),
-                header: self
-                    .login_session_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.login_session_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.login_session_group.rows_view(config, clock, layout),
             }
             .map(SessionMenuMessage::LoginSession),
@@ -200,19 +205,18 @@ impl SessionMenu {
                 header: self.tray_group.view(
                     config,
                     clock,
-                    TrayInput {
+                    DrawPlacement::MenuHeader(layout),
+                    TrayFromParent {
                         icon_catalog,
                         window_placement,
-                        place: NodePlace::MenuHeader(layout),
                     },
                 ),
                 rows: self.tray_group.rows_view(
                     config,
                     clock,
-                    TrayInput {
+                    TrayFromParent {
                         icon_catalog,
                         window_placement,
-                        place: NodePlace::MenuHeader(layout),
                     },
                     layout,
                 ),

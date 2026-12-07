@@ -31,8 +31,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::IdleReadings;
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-    PlacedReading,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,13 +273,14 @@ impl PauseBlockerRow {
 
 impl PanelNode for PauseBlockerRow {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, IdleReadings>;
+    type FromParent<'parent> = &'parent IdleReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
@@ -291,18 +291,18 @@ impl PanelNode for PauseBlockerRow {
         }
 
         let look = self.blocker.status_look();
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
@@ -325,9 +325,9 @@ impl CardedNode for PauseBlockerRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(self.sections(input.reading))
+        self.gestures(config, from_parent)
+            .hover_card(self.sections(from_parent))
     }
 }

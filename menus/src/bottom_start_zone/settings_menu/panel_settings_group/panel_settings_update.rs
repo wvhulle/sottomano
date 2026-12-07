@@ -13,13 +13,11 @@ use super::{PanelLayout, PanelSettingsGroup, PanelSettingsMessage, sqlite_panel_
 use crate::{
     bottom_start_zone::settings_menu::{
         setting_slider_row::SliderRowMessage,
-        setting_switch_row::{SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SwitchRowFromParent, SwitchRowMessage},
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
-        node_tree::{
-            NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode,
-        },
+        node_tree::{DrawPlacement, NodeAction, NodeOpening, NodeStateMessage, PanelNode},
         slider_control::{Action as SliderAction, ControlMessage},
     },
     panel_menus::menu_update::ShellRequest,
@@ -71,14 +69,14 @@ impl PanelSettingsGroup {
         config: &'node Config,
         clock: Clock,
     ) -> Vec<Element<'node, PanelSettingsMessage>> {
-        let place = NodePlace::PanelItem;
+        let place = DrawPlacement::PanelItem;
         self.layer
             .pinned_views(config, clock)
             .into_iter()
             .map(|row| row.map(PanelSettingsMessage::Appearance))
             .chain(pinned_view(self.float_offset.state.effective_pin(), || {
                 self.float_offset
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(PanelSettingsMessage::FloatOffset)
             }))
             .chain(pinned_view(
@@ -88,9 +86,9 @@ impl PanelSettingsGroup {
                         .view(
                             config,
                             clock,
-                            SwitchRowInput {
+                            place,
+                            SwitchRowFromParent {
                                 setting: self.group_framing,
-                                place,
                             },
                         )
                         .map(PanelSettingsMessage::DisconnectedGroups)
@@ -103,9 +101,9 @@ impl PanelSettingsGroup {
                         .view(
                             config,
                             clock,
-                            SwitchRowInput {
+                            place,
+                            SwitchRowFromParent {
                                 setting: self.group_collapsing,
-                                place,
                             },
                         )
                         .map(PanelSettingsMessage::StayExpanded)
@@ -117,29 +115,32 @@ impl PanelSettingsGroup {
 
 impl PanelNode for PanelSettingsGroup {
     type Message = PanelSettingsMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PanelSettingsMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                Phosphor::Rows(Weight::Regular).into(),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    Phosphor::Rows(Weight::Regular).into(),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 Phosphor::Rows(Weight::Regular).into(),
                 &self.state,
                 self.pinned_rows_view(config, clock),
             ),
-            NodePlace::Handle(_) => IconGlyph::from(Phosphor::Rows(Weight::Regular))
+            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Rows(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         }
     }

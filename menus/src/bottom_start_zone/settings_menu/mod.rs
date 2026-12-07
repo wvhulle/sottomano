@@ -1,6 +1,5 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
-use crate::group_indicators::node_tree::PlacedReading;
 pub mod appearance_presets;
 pub mod appearance_presets_group;
 pub mod compositor_styling_group;
@@ -30,12 +29,12 @@ use sottomano_toml_config::Config;
 
 use self::{
     appearance_presets::ShellAppearance,
-    appearance_presets_group::{AppearancePresetsGroup, AppearancePresetsInput},
+    appearance_presets_group::{AppearancePresetsFromParent, AppearancePresetsGroup},
     compositor_styling_group::CompositorStylingGroup,
     launcher_settings_group::LauncherSettingsGroup,
     menu_routing::SettingsMenuMessage,
     notification_settings_group::{
-        NotificationSettingsGroup, NotificationSettingsInput, ToastArrangement,
+        NotificationSettingsFromParent, NotificationSettingsGroup, ToastArrangement,
     },
     panel_settings_group::PanelSettingsGroup,
     screen_edge_group::ScreenEdgeGroup,
@@ -44,7 +43,7 @@ use self::{
     window_list_settings_group::WindowListSettingsGroup,
 };
 use crate::{
-    group_indicators::node_tree::{NodePlace, PanelNode},
+    group_indicators::node_tree::{DrawPlacement, PanelNode},
     panel_menus::app_launcher_menu::AppLauncherMenu,
 };
 
@@ -80,71 +79,50 @@ impl SettingsMenu {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: SettingsMenuInput<'node>,
-        place: NodePlace,
+        input: SettingsMenuFromParent<'node>,
+        place: DrawPlacement,
     ) -> Vec<Element<'node, SettingsMenuMessage>> {
         vec![
             self.appearance_presets_group
                 .view(
                     config,
                     clock,
-                    AppearancePresetsInput {
+                    place,
+                    AppearancePresetsFromParent {
                         current: input.shell_appearance,
-                        place,
                     },
                 )
                 .map(SettingsMenuMessage::AppearancePresets),
             self.panel_settings_group
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(SettingsMenuMessage::PanelSettings),
             self.window_list_settings_group
-                .view(
-                    config,
-                    clock,
-                    PlacedReading {
-                        reading: input.window_list,
-                        place,
-                    },
-                )
+                .view(config, clock, place, input.window_list)
                 .map(SettingsMenuMessage::WindowListSettings),
             self.sidebar_settings_group
-                .view(
-                    config,
-                    clock,
-                    PlacedReading {
-                        reading: input.workspace_switcher,
-                        place,
-                    },
-                )
+                .view(config, clock, place, input.workspace_switcher)
                 .map(SettingsMenuMessage::SidebarSettings),
             self.notification_settings_group
                 .view(
                     config,
                     clock,
-                    NotificationSettingsInput {
+                    place,
+                    NotificationSettingsFromParent {
                         toast_arrangement: input.toast_arrangement,
-                        place,
                     },
                 )
                 .map(SettingsMenuMessage::NotificationSettings),
             self.compositor_styling_group
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(SettingsMenuMessage::CompositorStyling),
             self.screen_edge_group
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(SettingsMenuMessage::ScreenEdge),
             self.tooltip_settings_group
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(SettingsMenuMessage::TooltipSettings),
             self.launcher_settings_group
-                .view(
-                    config,
-                    clock,
-                    PlacedReading {
-                        reading: input.app_launcher_menu,
-                        place,
-                    },
-                )
+                .view(config, clock, place, input.app_launcher_menu)
                 .map(SettingsMenuMessage::LauncherSettings),
         ]
     }
@@ -155,7 +133,7 @@ impl SettingsMenu {
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
-        input: SettingsMenuInput<'_>,
+        input: SettingsMenuFromParent<'_>,
     ) -> Option<HoverCard> {
         let row = &NodeName::Named(key.name.clone());
         match key.group.family {
@@ -163,7 +141,9 @@ impl SettingsMenu {
                 self.appearance_presets_group
                     .card(row, config, input.shell_appearance, clock)
             }
-            IndicatorGroupFamily::PanelSettings => self.panel_settings_group.card(row, config, clock),
+            IndicatorGroupFamily::PanelSettings => {
+                self.panel_settings_group.card(row, config, clock)
+            }
             IndicatorGroupFamily::WindowListSettings => {
                 self.window_list_settings_group
                     .card(row, config, input.window_list, clock)
@@ -193,11 +173,10 @@ impl SettingsMenu {
 }
 
 #[derive(Clone, Copy)]
-pub struct SettingsMenuInput<'input> {
-    pub place: NodePlace,
+pub struct SettingsMenuFromParent<'parent> {
     pub shell_appearance: ShellAppearance,
-    pub workspace_switcher: &'input WorkspaceSwitcher,
-    pub window_list: &'input WindowList,
+    pub workspace_switcher: &'parent WorkspaceSwitcher,
+    pub window_list: &'parent WindowList,
     pub toast_arrangement: ToastArrangement,
-    pub app_launcher_menu: &'input AppLauncherMenu,
+    pub app_launcher_menu: &'parent AppLauncherMenu,
 }

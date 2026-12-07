@@ -20,8 +20,8 @@ use sottomano_toml_config::Config;
 use super::wifi_adapter::WifiAdapterReadings;
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -48,14 +48,14 @@ impl AllWifiRadios {}
 
 impl PanelNode for AllWifiRadios {
     type Message = AllWifiRadiosMessage;
-    type Input<'input> = PlacedReading<'input, WifiAdapterReadings>;
+    type FromParent<'parent> = &'parent WifiAdapterReadings;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, WifiAdapterReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AllWifiRadiosMessage> {
-        let readings = input.reading;
+        let readings = from_parent;
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
@@ -76,7 +76,8 @@ impl PanelNode for AllWifiRadios {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, WifiAdapterReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AllWifiRadiosMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -104,20 +105,20 @@ impl PanelNode for AllWifiRadios {
             )
         }
 
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.reading))
-                        .value(value_view(config, input.reading, &gestures))
+                        .icon(move |_engagement| icon_view(config, from_parent))
+                        .value(value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
-                    icon_view(config, input.reading),
-                    value_view(config, input.reading, &gestures)
+                    icon_view(config, from_parent),
+                    value_view(config, from_parent, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -125,7 +126,7 @@ impl PanelNode for AllWifiRadios {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
         }
     }
 
@@ -154,9 +155,9 @@ impl CardedNode for AllWifiRadios {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = {
             vec![Section::new(
                 "Radio power",
@@ -166,6 +167,6 @@ impl CardedNode for AllWifiRadios {
                 )]),
             )]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

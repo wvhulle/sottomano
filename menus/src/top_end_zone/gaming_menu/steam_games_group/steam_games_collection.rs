@@ -16,13 +16,12 @@ use sottomano_system_readings::steam_client_files::{
 use sottomano_toml_config::Config;
 
 use super::{
-    SteamGame, SteamGameInput, SteamGameMessage, SteamGamesGroup, SteamGamesMessage,
+    SteamGame, SteamGameFromParent, SteamGameMessage, SteamGamesGroup, SteamGamesMessage,
     SteamToolsMessage, game_activities, steam_tools::sorted_tools,
 };
 use crate::{
     group_indicators::node_tree::{
-        CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
-        RestoredStates,
+        CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
     },
     panel_menus::menu_update::ShellRequest,
 };
@@ -39,18 +38,11 @@ impl SteamGamesGroup {
         let Some(library_usage) = self.library_usage.get() else {
             return Vec::new();
         };
-        let place = NodePlace::MenuHeader(layout);
+        let place = DrawPlacement::MenuHeader(layout);
         let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
             CascadeGroup {
                 identity: self.tools.state.identity.clone(),
-                header: self.tools.view(
-                    config,
-                    clock,
-                    PlacedReading {
-                        reading: library_usage,
-                        place,
-                    },
-                ),
+                header: self.tools.view(config, clock, place, library_usage),
                 rows: self.tools.rows_view(config, clock, library_usage, layout),
             }
             .map(SteamGamesMessage::Tools)
@@ -66,10 +58,10 @@ impl SteamGamesGroup {
                         header: game.view(
                             config,
                             clock,
-                            SteamGameInput {
+                            place,
+                            SteamGameFromParent {
                                 activity,
                                 icon_catalog,
-                                place,
                             },
                         ),
                         rows: game.rows_view(config, clock, activity, layout),
@@ -148,29 +140,23 @@ impl SteamGamesGroup {
 
 impl PanelNode for SteamGamesGroup {
     type Message = SteamGamesMessage;
-    type Input<'input> = PlacedReading<'input, IconCatalog>;
+    type FromParent<'parent> = &'parent IconCatalog;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, IconCatalog>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SteamGamesMessage> {
         let Some(library_usage) = self.library_usage.get() else {
             return Column::new().into();
         };
-        let icon_catalog = input.reading;
-        let place = input.place;
+        let icon_catalog = from_parent;
+        let place = placement;
         let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
             self.tools
-                .view(
-                    config,
-                    clock,
-                    PlacedReading {
-                        reading: library_usage,
-                        place,
-                    },
-                )
+                .view(config, clock, place, library_usage)
                 .map(SteamGamesMessage::Tools)
         });
         let game_headers: Vec<Element<'node, SteamGamesMessage>> =
@@ -183,10 +169,10 @@ impl PanelNode for SteamGamesGroup {
                         game.view(
                             config,
                             clock,
-                            SteamGameInput {
+                            place,
+                            SteamGameFromParent {
                                 activity,
                                 icon_catalog,
-                                place,
                             },
                         )
                         .map(move |message| SteamGamesMessage::Game(app_id, message)),
@@ -195,10 +181,10 @@ impl PanelNode for SteamGamesGroup {
                 .chain(tools)
                 .collect();
         match place {
-            NodePlace::PanelItem | NodePlace::Handle(_) => Row::with_children(game_headers)
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => Row::with_children(game_headers)
                 .align_y(Alignment::Center)
                 .into(),
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(game_headers).into()
             }
         }

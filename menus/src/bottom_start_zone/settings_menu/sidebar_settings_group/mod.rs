@@ -22,13 +22,13 @@ use sottomano_toml_config::Config;
 use crate::{
     bottom_start_zone::settings_menu::{
         layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
-        setting_switch_row::{SettingSwitchRow, SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
         node_tree::{
-            CardedNode, GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace,
-            NodeStateMessage, PanelNode, PlacedReading,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeOpening,
+            NodeStateMessage, PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -125,7 +125,7 @@ impl SidebarSettingsGroup {
         layout: MenuRowLayout,
         workspace_switcher: &WorkspaceSwitcher,
     ) -> Vec<MenuItem<'node, SidebarSettingsMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         let layer_rows = match workspace_switcher.placement {
             WorkspacesPlacement::Sidebar => self.layer.rows_view(config, clock, layout),
             WorkspacesPlacement::BottomPanel => Vec::new(),
@@ -135,9 +135,9 @@ impl SidebarSettingsGroup {
                 .view(
                     config,
                     clock,
-                    SwitchRowInput {
+                    place,
+                    SwitchRowFromParent {
                         setting: workspace_switcher.placement,
-                        place,
                     },
                 )
                 .map(SidebarSettingsMessage::WorkspacesSidebar),
@@ -153,9 +153,9 @@ impl SidebarSettingsGroup {
                 .view(
                     config,
                     clock,
-                    SwitchRowInput {
+                    place,
+                    SwitchRowFromParent {
                         setting: workspace_switcher.empty_workspace_folding.mode,
-                        place,
                     },
                 )
                 .map(SidebarSettingsMessage::AutoCollapse),
@@ -177,18 +177,16 @@ impl SidebarSettingsGroup {
                 Some(self.workspaces_sidebar.hover_card(
                     config,
                     clock,
-                    SwitchRowInput {
+                    SwitchRowFromParent {
                         setting: workspace_switcher.placement,
-                        place: NodePlace::PanelItem,
                     },
                 ))
             }
             None if *row == self.auto_collapse.name() => Some(self.auto_collapse.hover_card(
                 config,
                 clock,
-                SwitchRowInput {
+                SwitchRowFromParent {
                     setting: workspace_switcher.empty_workspace_folding.mode,
-                    place: NodePlace::PanelItem,
                 },
             )),
             None => None,
@@ -222,15 +220,15 @@ impl SidebarSettingsGroup {
         clock: Clock,
         workspace_switcher: &'node WorkspaceSwitcher,
     ) -> Vec<Element<'node, SidebarSettingsMessage>> {
-        let place = NodePlace::PanelItem;
+        let place = DrawPlacement::PanelItem;
         pinned_view(self.workspaces_sidebar.state.effective_pin(), || {
             self.workspaces_sidebar
                 .view(
                     config,
                     clock,
-                    SwitchRowInput {
+                    place,
+                    SwitchRowFromParent {
                         setting: workspace_switcher.placement,
-                        place,
                     },
                 )
                 .map(SidebarSettingsMessage::WorkspacesSidebar)
@@ -251,9 +249,9 @@ impl SidebarSettingsGroup {
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: workspace_switcher.empty_workspace_folding.mode,
-                            place,
                         },
                     )
                     .map(SidebarSettingsMessage::AutoCollapse)
@@ -265,29 +263,32 @@ impl SidebarSettingsGroup {
 
 impl PanelNode for SidebarSettingsGroup {
     type Message = SidebarSettingsMessage;
-    type Input<'input> = PlacedReading<'input, WorkspaceSwitcher>;
+    type FromParent<'parent> = &'parent WorkspaceSwitcher;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, WorkspaceSwitcher>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SidebarSettingsMessage> {
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                Phosphor::Sidebar(Weight::Regular).into(),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    Phosphor::Sidebar(Weight::Regular).into(),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 Phosphor::Sidebar(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.reading),
+                self.pinned_rows_view(config, clock, from_parent),
             ),
-            NodePlace::Handle(_) => IconGlyph::from(Phosphor::Sidebar(Weight::Regular))
+            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Sidebar(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         }
     }

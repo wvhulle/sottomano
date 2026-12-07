@@ -41,8 +41,8 @@ use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         node_tree::{
-            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
     },
     panel_menus::menu_update::ShellRequest,
@@ -88,12 +88,8 @@ impl VirtualMachineRow {
     }
 
     #[must_use]
-    pub fn value_view<'node>(
-        &self,
-        config: &Config,
-        place: NodePlace,
-    ) -> Element<'node, VirtualMachineMessage> {
-        let power_glyph = self.gestures(config, place).power_glyph();
+    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, VirtualMachineMessage> {
+        let power_glyph = self.gestures(config, ()).power_glyph();
         let label = match &self.record {
             MachineRecord::Running(machine) => run_state_text(machine.run_state),
             MachineRecord::Inactive(_) => Some("shut off"),
@@ -111,17 +107,18 @@ impl VirtualMachineRow {
 
 impl PanelNode for VirtualMachineRow {
     type Message = VirtualMachineMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, VirtualMachineMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -129,22 +126,22 @@ impl PanelNode for VirtualMachineRow {
                             self.record.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, place))
+                        .value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, place))
-                .pressed_by(self.gestures(config, place))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+                .value(self.value_view(config))
+                .pressed_by(self.gestures(config, ()))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, place),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, VirtualMachineMessage> {
         let NodeGestures {
             gestures: power_gestures,
@@ -212,9 +209,9 @@ impl CardedNode for VirtualMachineRow {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.record.sections(clock))
     }
 }

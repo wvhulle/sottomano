@@ -6,38 +6,34 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::gpu_card::GpuCard;
-use crate::group_indicators::node_tree::{CardedNode, NodePlace};
+use crate::group_indicators::node_tree::CardedNode;
 
 impl GpuCard {
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.gpu_load.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.gpu_load.name() => Some(self.gpu_load.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
+            name if *name == self.gpu_load.name() => {
+                Some(self.gpu_load.hover_card(config, clock, self.row_input()))
+            }
             name if *name == self.gpu_core_clock.name() => Some(self.gpu_core_clock.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
             name if *name == self.gpu_memory_use.name() => Some(self.gpu_memory_use.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
             name if *name == self.gpu_temperature.name() => Some(self.gpu_temperature.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
-            name if *name == self.gpu_power.name() => Some(self.gpu_power.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
+            name if *name == self.gpu_power.name() => {
+                Some(self.gpu_power.hover_card(config, clock, self.row_input()))
+            }
             _ => None,
         }
     }

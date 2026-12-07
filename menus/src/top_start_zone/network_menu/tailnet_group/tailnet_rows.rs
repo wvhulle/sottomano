@@ -9,7 +9,7 @@ use sottomano_toml_config::Config;
 
 use super::{TailnetGroup, TailnetMessage};
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodePlace, PanelNode, Presence,
+    CardedNode, DrawPlacement, IndicatorState, PanelNode, Presence,
 };
 
 impl TailnetGroup {
@@ -17,17 +17,17 @@ impl TailnetGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, TailnetMessage>) -> Placed,
     ) -> Vec<Placed> {
         let readings = &self.readings;
-        let input = self.row_input(place);
+        let input = self.row_input();
         let membership_row = shown(&self.membership.state).then(|| {
             placed(
                 &self.membership.state,
                 self.membership
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(TailnetMessage::Membership),
             )
         });
@@ -37,7 +37,7 @@ impl TailnetGroup {
             placed(
                 &self.own_node.state,
                 self.own_node
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(TailnetMessage::OwnNode),
             )
         });
@@ -47,7 +47,7 @@ impl TailnetGroup {
             placed(
                 &self.inbound_access.state,
                 self.inbound_access
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(TailnetMessage::InboundAccess),
             )
         });
@@ -57,7 +57,7 @@ impl TailnetGroup {
             placed(
                 &self.policy_file.state,
                 self.policy_file
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(TailnetMessage::PolicyFile),
             )
         });
@@ -67,7 +67,7 @@ impl TailnetGroup {
             placed(
                 &self.exit_offer.state,
                 self.exit_offer
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(TailnetMessage::ExitOffer),
             )
         });
@@ -77,12 +77,13 @@ impl TailnetGroup {
             .chain(inbound_access_row)
             .chain(policy_file_row)
             .chain(exit_offer_row)
-            .chain(
-                self.exit_node_rows
-                    .placed_rows(config, clock, input, |row_state, element| {
-                        placed(row_state, element.map(TailnetMessage::ExitNodeRows))
-                    }),
-            )
+            .chain(self.exit_node_rows.placed_rows(
+                config,
+                clock,
+                input,
+                place,
+                |row_state, element| placed(row_state, element.map(TailnetMessage::ExitNodeRows)),
+            ))
             .collect()
     }
 
@@ -95,7 +96,7 @@ impl TailnetGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_| true,
             IndicatorState::menu_item,
         )
@@ -111,7 +112,7 @@ impl TailnetGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let readings = &self.readings;
-        let input = self.row_input(NodePlace::PanelItem);
+        let input = self.row_input();
         match row {
             name if *name == self.membership.name() => {
                 Some(self.membership.hover_card(config, clock, input))

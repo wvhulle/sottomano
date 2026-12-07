@@ -9,12 +9,12 @@ use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
 use super::{
-    SettingsMenu, SettingsMenuInput,
-    appearance_presets_group::{AppearancePresetsInput, AppearancePresetsMessage},
+    SettingsMenu, SettingsMenuFromParent,
+    appearance_presets_group::{AppearancePresetsFromParent, AppearancePresetsMessage},
     compositor_styling_group::CompositorStylingMessage,
     launcher_settings_group::LauncherSettingsMessage,
     notification_settings_group::{
-        NotificationSettingsGroup, NotificationSettingsInput, NotificationSettingsMessage,
+        NotificationSettingsFromParent, NotificationSettingsGroup, NotificationSettingsMessage,
     },
     panel_settings_group::{PanelSettingsGroup, PanelSettingsMessage},
     screen_edge_group::{ScreenEdgeGroup, ScreenEdgeMessage},
@@ -23,7 +23,7 @@ use super::{
     window_list_settings_group::WindowListSettingsMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -42,24 +42,33 @@ pub enum SettingsMenuMessage {
 
 impl PanelNode for SettingsMenu {
     type Message = SettingsMenuMessage;
-    type Input<'input> = SettingsMenuInput<'input>;
+    type FromParent<'parent> = SettingsMenuFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: SettingsMenuInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SettingsMenuMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => Column::with_children(
-                self.group_views(config, clock, input, NodePlace::MenuHeader(layout)),
-            )
-            .into(),
-            NodePlace::PanelItem => {
-                Row::with_children(self.group_views(config, clock, input, NodePlace::PanelItem))
-                    .into()
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+                Column::with_children(self.group_views(
+                    config,
+                    clock,
+                    from_parent,
+                    DrawPlacement::MenuHeader(layout),
+                ))
+                .into()
             }
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::PanelItem => Row::with_children(self.group_views(
+                config,
+                clock,
+                from_parent,
+                DrawPlacement::PanelItem,
+            ))
+            .into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -196,7 +205,7 @@ impl SettingsMenu {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        input: SettingsMenuInput<'node>,
+        input: SettingsMenuFromParent<'node>,
     ) -> Vec<CascadeGroup<'node, SettingsMenuMessage>> {
         iter::once(
             CascadeGroup {
@@ -204,9 +213,9 @@ impl SettingsMenu {
                 header: self.appearance_presets_group.view(
                     config,
                     clock,
-                    AppearancePresetsInput {
+                    DrawPlacement::MenuHeader(layout),
+                    AppearancePresetsFromParent {
                         current: input.shell_appearance,
-                        place: NodePlace::MenuHeader(layout),
                     },
                 ),
                 rows: self.appearance_presets_group.rows_view(
@@ -224,7 +233,8 @@ impl SettingsMenu {
                 header: self.panel_settings_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.panel_settings_group.rows_view(config, clock, layout),
             }
@@ -236,10 +246,8 @@ impl SettingsMenu {
                 header: self.window_list_settings_group.view(
                     config,
                     clock,
-                    PlacedReading {
-                        reading: input.window_list,
-                        place: NodePlace::MenuHeader(layout),
-                    },
+                    DrawPlacement::MenuHeader(layout),
+                    input.window_list,
                 ),
                 rows: self.window_list_settings_group.rows_view(
                     config,
@@ -256,10 +264,8 @@ impl SettingsMenu {
                 header: self.sidebar_settings_group.view(
                     config,
                     clock,
-                    PlacedReading {
-                        reading: input.workspace_switcher,
-                        place: NodePlace::MenuHeader(layout),
-                    },
+                    DrawPlacement::MenuHeader(layout),
+                    input.workspace_switcher,
                 ),
                 rows: self.sidebar_settings_group.rows_view(
                     config,
@@ -276,9 +282,9 @@ impl SettingsMenu {
                 header: self.notification_settings_group.view(
                     config,
                     clock,
-                    NotificationSettingsInput {
+                    DrawPlacement::MenuHeader(layout),
+                    NotificationSettingsFromParent {
                         toast_arrangement: input.toast_arrangement,
-                        place: NodePlace::MenuHeader(layout),
                     },
                 ),
                 rows: self.notification_settings_group.rows_view(
@@ -296,7 +302,8 @@ impl SettingsMenu {
                 header: self.compositor_styling_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self
                     .compositor_styling_group
@@ -307,9 +314,12 @@ impl SettingsMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.screen_edge_group.state.identity.clone(),
-                header: self
-                    .screen_edge_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.screen_edge_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.screen_edge_group.rows_view(config, clock, layout),
             }
             .map(SettingsMenuMessage::ScreenEdge),
@@ -320,7 +330,8 @@ impl SettingsMenu {
                 header: self.tooltip_settings_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self.tooltip_settings_group.rows_view(config, clock, layout),
             }
@@ -332,10 +343,8 @@ impl SettingsMenu {
                 header: self.launcher_settings_group.view(
                     config,
                     clock,
-                    PlacedReading {
-                        reading: input.app_launcher_menu,
-                        place: NodePlace::MenuHeader(layout),
-                    },
+                    DrawPlacement::MenuHeader(layout),
+                    input.app_launcher_menu,
                 ),
                 rows: self.launcher_settings_group.rows_view(
                     config,

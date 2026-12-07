@@ -22,8 +22,7 @@ use sottomano_toml_config::Config;
 
 use super::mobile_modem::MobileModemReadings;
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-    PlacedReading,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const MOBILE_DATA_NAME: &str = "Mobile data";
@@ -36,28 +35,29 @@ impl ModemData {}
 
 impl PanelNode for ModemData {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, MobileModemReadings>;
+    type FromParent<'parent> = &'parent MobileModemReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, MobileModemReadings>,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(Phosphor::ArrowsDownUp(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -80,9 +80,9 @@ impl CardedNode for ModemData {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = match readings.modem.traffic {
             BearerTraffic::Counted { received, sent } => vec![Section::new(
                 "Transferred",
@@ -93,6 +93,6 @@ impl CardedNode for ModemData {
             )],
             BearerTraffic::Uncounted => Vec::new(),
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

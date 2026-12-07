@@ -23,8 +23,8 @@ use sottomano_toml_config::Config;
 
 use super::mounted_filesystem_group::FilesystemReadings;
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-    PanelNode, PlacedReading, Presence,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, Presence,
 };
 
 pub const SNAPSHOT_DELETION_NAME: &str = "Snapshot deletion";
@@ -75,31 +75,32 @@ impl SnapshotDeletionState {
 
 impl PanelNode for SnapshotDeletionState {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, FilesystemReadings>;
+    type FromParent<'parent> = &'parent FilesystemReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, FilesystemReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(Phosphor::Trash(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config, input.reading))
+                    .value(self.value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(self.value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.reading),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
@@ -122,14 +123,14 @@ impl CardedNode for SnapshotDeletionState {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = {
             readings
                 .usage
                 .hover_card_with(SnapshotDeletionIndicator::hover_card())
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

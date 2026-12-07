@@ -14,7 +14,7 @@ use super::{
     voice_dictation_group::VoiceDictationMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -27,34 +27,37 @@ pub enum MediaMenuMessage {
 
 impl PanelNode for MediaMenu {
     type Message = MediaMenuMessage;
-    type Input<'input> = PlacedReading<'input, DesktopEntries>;
+    type FromParent<'parent> = &'parent DesktopEntries;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, DesktopEntries>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MediaMenuMessage> {
-        let group_place = match input.place {
-            NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
-            NodePlace::MenuHeader(_) | NodePlace::PanelItem | NodePlace::Handle(_) => input.place,
+        let group_place = match placement {
+            DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
+            DrawPlacement::MenuHeader(_) | DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
+                placement
+            }
         };
         let groups = [
             self.media_players
-                .view(config, clock, input)
+                .view(config, clock, placement, from_parent)
                 .map(MediaMenuMessage::MediaPlayers),
             self.audio_group
-                .view(config, clock, group_place)
+                .view(config, clock, group_place, ())
                 .map(MediaMenuMessage::Audio),
             self.voice_dictation_group
-                .view(config, clock, group_place)
+                .view(config, clock, group_place, ())
                 .map(MediaMenuMessage::VoiceDictation),
         ];
-        match input.place {
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+        match placement {
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(groups).into()
             }
-            NodePlace::PanelItem | NodePlace::Handle(_) => {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 Row::with_children(groups).align_y(Alignment::Center).into()
             }
         }
@@ -123,9 +126,12 @@ impl MediaMenu {
             .chain(iter::once(
                 CascadeGroup {
                     identity: self.audio_group.state.identity.clone(),
-                    header: self
-                        .audio_group
-                        .view(config, clock, NodePlace::MenuHeader(layout)),
+                    header: self.audio_group.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        (),
+                    ),
                     rows: self.audio_group.rows_view(config, clock, layout),
                 }
                 .map(MediaMenuMessage::Audio),
@@ -136,7 +142,8 @@ impl MediaMenu {
                     header: self.voice_dictation_group.view(
                         config,
                         clock,
-                        NodePlace::MenuHeader(layout),
+                        DrawPlacement::MenuHeader(layout),
+                        (),
                     ),
                     rows: self.voice_dictation_group.rows_view(config, clock, layout),
                 }

@@ -39,7 +39,8 @@ use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -172,19 +173,18 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
     }
 }
 
-pub struct RankingRowInput<'input, Source: SnapshotSource, const SPANS: usize> {
-    pub ranking: ModelSpendRanking<'input, SPANS>,
-    pub source: &'input SubscribedSnapshot<Source>,
-    pub place: NodePlace,
+pub struct RankingRowFromParent<'parent, Source: SnapshotSource, const SPANS: usize> {
+    pub ranking: ModelSpendRanking<'parent, SPANS>,
+    pub source: &'parent SubscribedSnapshot<Source>,
 }
 
-impl<Source: SnapshotSource, const SPANS: usize> Clone for RankingRowInput<'_, Source, SPANS> {
+impl<Source: SnapshotSource, const SPANS: usize> Clone for RankingRowFromParent<'_, Source, SPANS> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<Source: SnapshotSource, const SPANS: usize> Copy for RankingRowInput<'_, Source, SPANS> {}
+impl<Source: SnapshotSource, const SPANS: usize> Copy for RankingRowFromParent<'_, Source, SPANS> {}
 
 pub struct MostUsedModel<Source, const SPANS: usize> {
     pub state: IndicatorState,
@@ -193,13 +193,14 @@ pub struct MostUsedModel<Source, const SPANS: usize> {
 
 impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Source, SPANS> {
     type Message = NodeStateMessage;
-    type Input<'input> = RankingRowInput<'input, Source, SPANS>;
+    type FromParent<'parent> = RankingRowFromParent<'parent, Source, SPANS>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: RankingRowInput<'node, Source, SPANS>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node, const SPANS: usize>(
             config: &'node Config,
@@ -216,18 +217,18 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Sou
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, input.ranking))
+                    .value(value_view(config, from_parent.ranking))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, input.ranking))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, from_parent.ranking))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.ranking),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.ranking),
         }
     }
 
@@ -250,10 +251,13 @@ impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedModel<So
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(input.source.hover_card_with(input.ranking.hover_card()))
+        self.gestures(config, from_parent).hover_card(
+            from_parent
+                .source
+                .hover_card_with(from_parent.ranking.hover_card()),
+        )
     }
 }
 
@@ -264,13 +268,14 @@ pub struct MostUsedSpend<Source, const SPANS: usize> {
 
 impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Source, SPANS> {
     type Message = NodeStateMessage;
-    type Input<'input> = RankingRowInput<'input, Source, SPANS>;
+    type FromParent<'parent> = RankingRowFromParent<'parent, Source, SPANS>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: RankingRowInput<'node, Source, SPANS>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node, const SPANS: usize>(
             config: &'node Config,
@@ -287,18 +292,18 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Sou
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, input.ranking))
+                    .value(value_view(config, from_parent.ranking))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, input.ranking))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, from_parent.ranking))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.ranking),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.ranking),
         }
     }
 
@@ -321,12 +326,12 @@ impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedSpend<So
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(
-            input
+        self.gestures(config, from_parent).hover_card(
+            from_parent
                 .source
-                .hover_card_with(input.ranking.top_model_share()),
+                .hover_card_with(from_parent.ranking.top_model_share()),
         )
     }
 }

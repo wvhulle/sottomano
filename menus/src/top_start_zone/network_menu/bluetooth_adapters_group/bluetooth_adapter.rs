@@ -28,13 +28,13 @@ use sottomano_toml_config::Config;
 use super::{
     adapter_power::{AdapterPowerControl, AdapterPowerMessage, BLUETOOTH_POWER_NAME},
     adapter_radio::{AdapterNaming, AdapterRadio, BLUETOOTH_ADAPTER_NAME},
-    connected_device::{ConnectedPeripheral, ConnectedPeripheralMessage, PeripheralRowInput},
+    connected_device::{ConnectedPeripheral, ConnectedPeripheralMessage, PeripheralRowFromParent},
     reconnect_churn_counting::ReconnectHistory,
 };
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, PlacedReading, RestoredStates,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, RestoredStates,
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
     top_start_zone::network_menu::discovery_freshness::DiscoveryFreshness,
@@ -48,10 +48,9 @@ pub struct BluetoothAdapterReadings {
 }
 
 #[derive(Clone, Copy)]
-pub struct BluetoothAdapterInput<'input> {
-    pub gamepad: &'input GamepadGroup,
-    pub reconnects: &'input ReconnectHistory,
-    pub place: NodePlace,
+pub struct BluetoothAdapterFromParent<'parent> {
+    pub gamepad: &'parent GamepadGroup,
+    pub reconnects: &'parent ReconnectHistory,
 }
 
 pub struct BluetoothAdapterGroup {
@@ -150,21 +149,18 @@ impl BluetoothAdapterGroup {
             .collect();
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, BluetoothAdapterReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ BluetoothAdapterReadings {
+        &self.readings
     }
 
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, BluetoothAdapterMessage> {
         self.radio
-            .view(config, clock, self.row_input(place))
+            .view(config, clock, place, self.row_input())
             .map(BluetoothAdapterMessage::Radio)
     }
 
@@ -172,22 +168,22 @@ impl BluetoothAdapterGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: BluetoothAdapterInput<'node>,
+        input: BluetoothAdapterFromParent<'node>,
+        placement: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, BluetoothAdapterMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let row_input = self.row_input(input.place);
-        let peripheral_input = PeripheralRowInput {
+        let row_input = self.row_input();
+        let peripheral_input = PeripheralRowFromParent {
             readings: &self.readings,
             gamepad: input.gamepad,
             reconnects: input.reconnects,
-            place: input.place,
         };
         let radio_row = shown(&self.radio.state).then(|| {
             placed(
                 &self.radio.state,
                 self.radio
-                    .view(config, clock, row_input)
+                    .view(config, clock, placement, row_input)
                     .map(BluetoothAdapterMessage::Radio),
             )
         });
@@ -195,7 +191,7 @@ impl BluetoothAdapterGroup {
             placed(
                 &self.power.state,
                 self.power
-                    .view(config, clock, row_input)
+                    .view(config, clock, placement, row_input)
                     .map(BluetoothAdapterMessage::Power),
             )
         });
@@ -210,7 +206,7 @@ impl BluetoothAdapterGroup {
                         placed(
                             &peripheral.state,
                             peripheral
-                                .view(config, clock, peripheral_input)
+                                .view(config, clock, placement, peripheral_input)
                                 .map(move |message| {
                                     BluetoothAdapterMessage::Peripheral(address.clone(), message)
                                 }),
@@ -231,11 +227,11 @@ impl BluetoothAdapterGroup {
         self.placed_rows(
             config,
             clock,
-            BluetoothAdapterInput {
+            BluetoothAdapterFromParent {
                 gamepad,
                 reconnects,
-                place: NodePlace::MenuRow(layout),
             },
+            DrawPlacement::MenuRow(layout),
             |_| true,
             IndicatorState::menu_item,
         )
@@ -253,7 +249,7 @@ impl BluetoothAdapterGroup {
         let headline_name = self.radio.name();
         let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
-        let input = self.row_input(NodePlace::PanelItem);
+        let input = self.row_input();
         match row {
             name if *name == self.radio.name() => Some(self.radio.hover_card(config, clock, input)),
             name if *name == self.power.name() => Some(self.power.hover_card(config, clock, input)),
@@ -262,11 +258,10 @@ impl BluetoothAdapterGroup {
                 .values()
                 .find(|peripheral| peripheral.name() == *name)
                 .map(|peripheral| {
-                    let peripheral_input = PeripheralRowInput {
+                    let peripheral_input = PeripheralRowFromParent {
                         readings,
                         gamepad,
                         reconnects,
-                        place: NodePlace::PanelItem,
                     };
                     peripheral.hover_card(config, clock, peripheral_input)
                 }),
@@ -306,32 +301,33 @@ impl BluetoothAdapterGroup {
 
 impl PanelNode for BluetoothAdapterGroup {
     type Message = BluetoothAdapterMessage;
-    type Input<'input> = BluetoothAdapterInput<'input>;
+    type FromParent<'parent> = BluetoothAdapterFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: BluetoothAdapterInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, BluetoothAdapterMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, BluetoothAdapterMessage> {
             IconGlyph::from(Phosphor::BluetoothConnected(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
@@ -348,16 +344,17 @@ impl PanelNode for BluetoothAdapterGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        input,
+                        from_parent,
+                        DrawPlacement::PanelItem,
                         |state| state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
+            DrawPlacement::Handle(_) => row![
                 icon_view(config),
-                self.headline_view(config, clock, input.place)
+                self.headline_view(config, clock, placement)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)

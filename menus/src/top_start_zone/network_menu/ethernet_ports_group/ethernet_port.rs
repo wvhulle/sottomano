@@ -37,8 +37,8 @@ use super::{
 use crate::{
     group_indicators::{
         node_tree::{
-            BusLink, CardedNode, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+            BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+            NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -147,21 +147,18 @@ impl EthernetPortGroup {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, EthernetPortReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ EthernetPortReadings {
+        &self.readings
     }
 
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, EthernetPortMessage> {
         self.link
-            .view(config, clock, self.row_input(place))
+            .view(config, clock, place, self.row_input())
             .map(EthernetPortMessage::Link)
     }
 
@@ -169,17 +166,17 @@ impl EthernetPortGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, EthernetPortMessage>) -> Placed,
     ) -> Vec<Placed> {
         let readings = &self.readings;
-        let input = self.row_input(place);
+        let input = self.row_input();
         let link_row = (shown(&self.link.state)).then(|| {
             placed(
                 &self.link.state,
                 self.link
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(EthernetPortMessage::Link),
             )
         });
@@ -187,7 +184,7 @@ impl EthernetPortGroup {
             placed(
                 &self.connection.state,
                 self.connection
-                    .view(config, clock, input)
+                    .view(config, clock, place, input)
                     .map(EthernetPortMessage::Connection),
             )
         });
@@ -200,13 +197,13 @@ impl EthernetPortGroup {
                 AddressFamily::Ipv4 => placed(
                     &address.state,
                     address
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(EthernetPortMessage::Ipv4Address),
                 ),
                 AddressFamily::Ipv6 => placed(
                     &address.state,
                     address
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(EthernetPortMessage::Ipv6Address),
                 ),
             });
@@ -215,7 +212,7 @@ impl EthernetPortGroup {
                 placed(
                     &self.dns.state,
                     self.dns
-                        .view(config, clock, input)
+                        .view(config, clock, place, input)
                         .map(EthernetPortMessage::Dns),
                 )
             });
@@ -236,7 +233,7 @@ impl EthernetPortGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_| true,
             IndicatorState::menu_item,
         )
@@ -246,7 +243,7 @@ impl EthernetPortGroup {
     pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.link.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input(NodePlace::PanelItem);
+        let input = self.row_input();
         match row {
             name if *name == self.link.name() => Some(self.link.hover_card(config, clock, input)),
             name if *name == self.connection.name() => {
@@ -299,32 +296,33 @@ impl EthernetPortGroup {
 
 impl PanelNode for EthernetPortGroup {
     type Message = EthernetPortMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, EthernetPortMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, EthernetPortMessage> {
             IconGlyph::from(Phosphor::ShareNetwork(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
-                        NodePlace::Handle(Engagement::default()),
+                        DrawPlacement::Handle(Engagement::default()),
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
@@ -337,19 +335,20 @@ impl PanelNode for EthernetPortGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |state| state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => {
-                row![icon_view(config), self.headline_view(config, clock, place)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.headline_view(config, clock, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 

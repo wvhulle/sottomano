@@ -26,13 +26,13 @@ use sottomano_toml_config::Config;
 use super::{
     LibraryEntry, entries_in_role,
     install_size::size_text,
-    steam_tool_row::{SteamToolRow, ToolRowInput},
+    steam_tool_row::{SteamToolRow, ToolRowFromParent},
 };
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, PlacedReading, RestoredStates,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, RestoredStates,
     },
 };
 
@@ -108,7 +108,7 @@ impl SteamTools {
             config,
             clock,
             library_usage,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
             IndicatorState::menu_item,
         )
@@ -119,7 +119,7 @@ impl SteamTools {
         config: &'node Config,
         clock: Clock,
         library_usage: &'node SteamLibraryUsage,
-        place: NodePlace,
+        place: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, SteamToolsMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -137,10 +137,10 @@ impl SteamTools {
                         .view(
                             config,
                             clock,
-                            ToolRowInput {
+                            place,
+                            ToolRowFromParent {
                                 installed_app: entry.installed_app,
                                 folder_usage: entry.folder_usage,
-                                place,
                             },
                         )
                         .map(move |message| SteamToolsMessage::Tool(app_name.clone(), message)),
@@ -171,10 +171,9 @@ impl SteamTools {
         Some(tool_row.hover_card(
             config,
             clock,
-            ToolRowInput {
+            ToolRowFromParent {
                 installed_app: entry.installed_app,
                 folder_usage: entry.folder_usage,
-                place: NodePlace::PanelItem,
             },
         ))
     }
@@ -223,27 +222,25 @@ impl SteamTools {
 
 impl PanelNode for SteamTools {
     type Message = SteamToolsMessage;
-    type Input<'input> = PlacedReading<'input, SteamLibraryUsage>;
+    type FromParent<'parent> = &'parent SteamLibraryUsage;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, SteamLibraryUsage>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SteamToolsMessage> {
-        let summary = panel_text(
-            &config.theme.font,
-            Self::summary_text(config, input.reading),
-        );
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        let summary = panel_text(&config.theme.font, Self::summary_text(config, from_parent));
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| wrench_view(config))
                     .value(summary)
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(wrench_view(config))
                         .value(summary.into())
@@ -252,15 +249,15 @@ impl PanelNode for SteamTools {
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
-                    input.reading,
-                    input.place,
+                    from_parent,
+                    placement,
                     RowSelection::Pinned,
                     |_row_state, element| element,
                 )))
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![wrench_view(config), summary]
+            DrawPlacement::Handle(_) => row![wrench_view(config), summary]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),

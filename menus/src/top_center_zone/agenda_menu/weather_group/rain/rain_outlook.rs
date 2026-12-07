@@ -21,7 +21,7 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, IndicatorState, MissingCause, NodeAction, NodePlace, NodeStateMessage,
+        CardedNode, DrawPlacement, IndicatorState, MissingCause, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -138,26 +138,27 @@ impl RainOutlook {
 
 impl PanelNode for RainOutlook {
     type Message = RainOutlookMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, RainOutlookMessage> {
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, clock))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config, clock))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, clock),
+            DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }
 
@@ -190,7 +191,7 @@ impl CardedNode for RainOutlook {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = 'sections: {
             let Some(forecast) = self.rain_forecast(config) else {
@@ -222,6 +223,6 @@ impl CardedNode for RainOutlook {
                 .chain(radar_failure.into_iter().flatten())
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

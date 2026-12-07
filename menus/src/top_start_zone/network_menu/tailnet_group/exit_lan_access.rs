@@ -24,8 +24,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -57,14 +57,14 @@ impl ExitLanAccess {
 
 impl PanelNode for ExitLanAccess {
     type Message = TailnetRowMessage;
-    type Input<'input> = PlacedReading<'input, TailnetReadings>;
+    type FromParent<'parent> = &'parent TailnetReadings;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, TailnetReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = input.reading;
+        let readings = from_parent;
         let Some(exit_node_choices) = running_exit_node_choices(readings) else {
             return NodeGestures::default();
         };
@@ -90,7 +90,8 @@ impl PanelNode for ExitLanAccess {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, TailnetReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TailnetRowMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -118,20 +119,20 @@ impl PanelNode for ExitLanAccess {
             )
         }
 
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.reading))
-                        .value(value_view(config, input.reading, &gestures))
+                        .icon(move |_engagement| icon_view(config, from_parent))
+                        .value(value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
-                    icon_view(config, input.reading),
-                    value_view(config, input.reading, &gestures)
+                    icon_view(config, from_parent),
+                    value_view(config, from_parent, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -139,7 +140,7 @@ impl PanelNode for ExitLanAccess {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
         }
     }
 
@@ -165,9 +166,9 @@ impl CardedNode for ExitLanAccess {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = 'sections: {
             let Some(exit_node_choices) = running_exit_node_choices(readings) else {
                 break 'sections Vec::new();
@@ -177,6 +178,6 @@ impl CardedNode for ExitLanAccess {
                 dictionary_table([lan_access_entry(exit_node_choices)]),
             )])
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -21,7 +21,7 @@ use self::{
     pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
 };
 use crate::group_indicators::{
-    node_tree::{NodePlace, NodeValue, PinState, Presence},
+    node_tree::{DrawPlacement, NodeValue, PinState, Presence},
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -37,13 +37,13 @@ pub fn snapshot_presence<Value: SnapshotSource>(
 }
 
 #[must_use]
-pub fn row_shown(place: NodePlace, presence: Presence, pin: PinState) -> bool {
+pub fn row_shown(place: DrawPlacement, presence: Presence, pin: PinState) -> bool {
     match (presence, place) {
         (Presence::Unlisted, _) => false,
-        (Presence::Listed, NodePlace::PanelItem) => pin == PinState::Pinned,
+        (Presence::Listed, DrawPlacement::PanelItem) => pin == PinState::Pinned,
         (
             Presence::Listed,
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_),
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_),
         ) => true,
     }
 }

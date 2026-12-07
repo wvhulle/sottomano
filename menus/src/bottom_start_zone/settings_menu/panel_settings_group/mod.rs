@@ -17,11 +17,11 @@ use crate::{
     bottom_start_zone::settings_menu::{
         layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
         setting_slider_row::{SettingSliderRow, SliderRowMessage},
-        setting_switch_row::{SettingSwitchRow, SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
     group_indicators::{
         node_tree::{
-            CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
             PanelNode,
         },
         slider_control::{ControlMessage, SliderControl},
@@ -204,7 +204,7 @@ impl PanelSettingsGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PanelSettingsMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         self.layer
             .rows_view(config, clock, layout)
             .into_iter()
@@ -212,7 +212,7 @@ impl PanelSettingsGroup {
             .chain([
                 self.float_offset.state.menu_item(
                     self.float_offset
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(PanelSettingsMessage::FloatOffset),
                 ),
                 self.disconnected_groups.state.menu_item(
@@ -220,9 +220,9 @@ impl PanelSettingsGroup {
                         .view(
                             config,
                             clock,
-                            SwitchRowInput {
+                            place,
+                            SwitchRowFromParent {
                                 setting: self.group_framing,
-                                place,
                             },
                         )
                         .map(PanelSettingsMessage::DisconnectedGroups),
@@ -232,9 +232,9 @@ impl PanelSettingsGroup {
                         .view(
                             config,
                             clock,
-                            SwitchRowInput {
+                            place,
+                            SwitchRowFromParent {
                                 setting: self.group_collapsing,
-                                place,
                             },
                         )
                         .map(PanelSettingsMessage::StayExpanded),
@@ -244,37 +244,28 @@ impl PanelSettingsGroup {
     }
 
     #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-    ) -> Option<HoverCard> {
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
         if let Some(card) = self.layer.card(row, config, clock) {
             return Some(card);
         }
         match row {
-            name if *name == self.float_offset.name() => Some(self.float_offset.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.float_offset.name() => {
+                Some(self.float_offset.hover_card(config, clock, ()))
+            }
             name if *name == self.disconnected_groups.name() => {
                 Some(self.disconnected_groups.hover_card(
                     config,
                     clock,
-                    SwitchRowInput {
+                    SwitchRowFromParent {
                         setting: self.group_framing,
-                        place: NodePlace::PanelItem,
                     },
                 ))
             }
             name if *name == self.stay_expanded.name() => Some(self.stay_expanded.hover_card(
                 config,
                 clock,
-                SwitchRowInput {
+                SwitchRowFromParent {
                     setting: self.group_collapsing,
-                    place: NodePlace::PanelItem,
                 },
             )),
             _ => None,

@@ -1,4 +1,3 @@
-use crate::group_indicators::node_tree::PlacedReading;
 pub mod hardware_menu;
 pub mod network_menu;
 pub mod storage_menu;
@@ -8,7 +7,7 @@ use sottomano_toml_config::Config;
 use strum::IntoStaticStr;
 
 use crate::{
-    group_indicators::node_tree::{NodeAction, NodePlace, NodeStateMessage, PanelNode},
+    group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
     panel_menus::{menu_update::ShellRequest, panel_zones::ZoneHandles},
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
@@ -35,22 +34,23 @@ pub enum TopStartMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct TopStartInput<'input> {
-    pub handles: ZoneHandles<'input>,
-    pub gamepad: &'input GamepadGroup,
+pub struct TopStartFromParent<'parent> {
+    pub handles: ZoneHandles<'parent>,
+    pub gamepad: &'parent GamepadGroup,
 }
 
 impl PanelNode for TopStartZone {
     type Message = TopStartMessage;
-    type Input<'input> = TopStartInput<'input>;
+    type FromParent<'parent> = TopStartFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TopStartInput<'node>,
+        _placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TopStartMessage> {
-        let handles = input.handles;
+        let handles = from_parent.handles;
         handles.strip(
             config,
             [
@@ -60,7 +60,7 @@ impl PanelNode for TopStartZone {
                     MenuHandleBadge::Unbadged,
                     TopStartMessage::Handle,
                     self.hardware
-                        .view(config, clock, NodePlace::PanelItem)
+                        .view(config, clock, DrawPlacement::PanelItem, ())
                         .map(TopStartMessage::Hardware),
                 ),
                 handles.menu_pill(
@@ -69,7 +69,7 @@ impl PanelNode for TopStartZone {
                     MenuHandleBadge::Unbadged,
                     TopStartMessage::Handle,
                     self.storage
-                        .view(config, clock, NodePlace::PanelItem)
+                        .view(config, clock, DrawPlacement::PanelItem, ())
                         .map(TopStartMessage::Storage),
                 ),
                 handles.menu_pill(
@@ -78,14 +78,7 @@ impl PanelNode for TopStartZone {
                     MenuHandleBadge::Unbadged,
                     TopStartMessage::Handle,
                     self.network
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: input.gamepad,
-                                place: NodePlace::PanelItem,
-                            },
-                        )
+                        .view(config, clock, DrawPlacement::PanelItem, from_parent.gamepad)
                         .map(TopStartMessage::Network),
                 ),
             ],

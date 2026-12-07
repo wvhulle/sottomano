@@ -16,13 +16,13 @@ use sottomano_toml_config::Config;
 
 use crate::{
     bottom_start_zone::settings_menu::{
-        setting_switch_row::{SettingSwitchRow, SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
         node_tree::{
-            CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
-            PanelNode, PlacedReading,
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            PanelNode,
         },
         toggle_control::SwitchPresses,
     },
@@ -100,16 +100,16 @@ impl LauncherSettingsGroup {
         layout: MenuRowLayout,
         app_launcher_menu: &AppLauncherMenu,
     ) -> Vec<MenuItem<'node, LauncherSettingsMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         vec![
             self.hide_open_apps.state.menu_item(
                 self.hide_open_apps
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: app_launcher_menu.open_app_listing,
-                            place,
                         },
                     )
                     .map(LauncherSettingsMessage::HideOpenApps),
@@ -119,9 +119,9 @@ impl LauncherSettingsGroup {
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: app_launcher_menu.category_app_order,
-                            place,
                         },
                     )
                     .map(LauncherSettingsMessage::SortByUsage),
@@ -141,17 +141,15 @@ impl LauncherSettingsGroup {
             name if *name == self.hide_open_apps.name() => Some(self.hide_open_apps.hover_card(
                 config,
                 clock,
-                SwitchRowInput {
+                SwitchRowFromParent {
                     setting: app_launcher_menu.open_app_listing,
-                    place: NodePlace::PanelItem,
                 },
             )),
             name if *name == self.sort_by_usage.name() => Some(self.sort_by_usage.hover_card(
                 config,
                 clock,
-                SwitchRowInput {
+                SwitchRowFromParent {
                     setting: app_launcher_menu.category_app_order,
-                    place: NodePlace::PanelItem,
                 },
             )),
             _ => None,
@@ -182,15 +180,15 @@ impl LauncherSettingsGroup {
         clock: Clock,
         app_launcher_menu: &'node AppLauncherMenu,
     ) -> Vec<Element<'node, LauncherSettingsMessage>> {
-        let place = NodePlace::PanelItem;
+        let place = DrawPlacement::PanelItem;
         pinned_view(self.hide_open_apps.state.effective_pin(), || {
             self.hide_open_apps
                 .view(
                     config,
                     clock,
-                    SwitchRowInput {
+                    place,
+                    SwitchRowFromParent {
                         setting: app_launcher_menu.open_app_listing,
-                        place,
                     },
                 )
                 .map(LauncherSettingsMessage::HideOpenApps)
@@ -203,9 +201,9 @@ impl LauncherSettingsGroup {
                     .view(
                         config,
                         clock,
-                        SwitchRowInput {
+                        place,
+                        SwitchRowFromParent {
                             setting: app_launcher_menu.category_app_order,
-                            place,
                         },
                     )
                     .map(LauncherSettingsMessage::SortByUsage)
@@ -217,29 +215,32 @@ impl LauncherSettingsGroup {
 
 impl PanelNode for LauncherSettingsGroup {
     type Message = LauncherSettingsMessage;
-    type Input<'input> = PlacedReading<'input, AppLauncherMenu>;
+    type FromParent<'parent> = &'parent AppLauncherMenu;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, AppLauncherMenu>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, LauncherSettingsMessage> {
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                Phosphor::SquaresFour(Weight::Regular).into(),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    Phosphor::SquaresFour(Weight::Regular).into(),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 Phosphor::SquaresFour(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.reading),
+                self.pinned_rows_view(config, clock, from_parent),
             ),
-            NodePlace::Handle(_) => IconGlyph::from(Phosphor::SquaresFour(Weight::Regular))
+            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::SquaresFour(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         }
     }

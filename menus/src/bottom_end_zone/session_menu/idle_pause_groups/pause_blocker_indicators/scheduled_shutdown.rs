@@ -24,8 +24,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::super::IdleReadings;
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-    PlacedReading,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(in super::super) const SCHEDULED_SHUTDOWN_NAME: &str = "Shutdown scheduled";
@@ -62,13 +61,14 @@ impl ScheduledShutdownRow {
 
 impl PanelNode for ScheduledShutdownRow {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, IdleReadings>;
+    type FromParent<'parent> = &'parent IdleReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, IdleReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -97,24 +97,24 @@ impl PanelNode for ScheduledShutdownRow {
             )
         }
 
-        let title = match input.reading.scheduled_shutdown() {
+        let title = match from_parent.scheduled_shutdown() {
             Some(shutdown) => Self::shown_title(shutdown),
             None => SCHEDULED_SHUTDOWN_NAME,
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(title)
                     .icon(move |engagement| {
                         icon_view(config, SCHEDULED_SHUTDOWN_LOOK.engaged_as(engagement))
                     })
-                    .value(value_view(config, input.reading, clock))
+                    .value(value_view(config, from_parent, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, SCHEDULED_SHUTDOWN_LOOK))
-                .value(value_view(config, input.reading, clock))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, SCHEDULED_SHUTDOWN_LOOK))
+                .value(value_view(config, from_parent, clock))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, clock),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, clock),
         }
     }
 
@@ -137,9 +137,9 @@ impl CardedNode for ScheduledShutdownRow {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(input.reading.pause_sections(IdleAction::PowerOff, clock))
+        self.gestures(config, from_parent)
+            .hover_card(from_parent.pause_sections(IdleAction::PowerOff, clock))
     }
 }

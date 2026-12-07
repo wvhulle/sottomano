@@ -27,8 +27,8 @@ use crate::group_indicators::{
     gauge::percent_fill,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
 };
 
@@ -142,26 +142,27 @@ impl BcachefsMember {
 
 impl PanelNode for BcachefsMember {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, DiskReadings>;
+    type FromParent<'parent> = &'parent DiskReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, DiskReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.reading))
-                    .value(self.value_view(config, input.reading))
+                    .icon(move |_engagement| self.icon_view(config, from_parent))
+                    .value(self.value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.reading))
-                .value(self.value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
+                .value(self.value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.reading),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
@@ -184,9 +185,9 @@ impl CardedNode for BcachefsMember {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = {
             let member_sections = match self.device(readings) {
                 Some(device) => BcachefsMemberIndicator { device }.hover_card(),
@@ -194,6 +195,6 @@ impl CardedNode for BcachefsMember {
             };
             readings.space.hover_card_with(member_sections)
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

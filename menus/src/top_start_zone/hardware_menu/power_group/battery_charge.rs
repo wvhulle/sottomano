@@ -21,13 +21,13 @@ use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Ratio, ratio::percent};
 
-use super::{PowerReadings, PowerRowInput, charger_connection::ChargerConnection};
+use super::{PowerReadings, PowerRowFromParent, charger_connection::ChargerConnection};
 use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
 };
 
@@ -120,26 +120,29 @@ impl BatteryCharge {
 
 impl PanelNode for BatteryCharge {
     type Message = NodeStateMessage;
-    type Input<'input> = PowerRowInput<'input>;
+    type FromParent<'parent> = PowerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PowerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, input.readings))
-                    .value(Self::value_view(config, input.readings))
+                    .icon(move |_engagement| Self::icon_view(config, from_parent.readings))
+                    .value(Self::value_view(config, from_parent.readings))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(Self::icon_view(config, input.readings))
-                .value(Self::value_view(config, input.readings))
-                .view(&self.state, config),
-            NodePlace::Handle(_) => Self::value_view(config, input.readings),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(Self::icon_view(config, from_parent.readings))
+                    .value(Self::value_view(config, from_parent.readings))
+                    .view(&self.state, config)
+            }
+            DrawPlacement::Handle(_) => Self::value_view(config, from_parent.readings),
         }
     }
 
@@ -162,9 +165,9 @@ impl CardedNode for BatteryCharge {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.readings;
+        let readings = from_parent.readings;
         let sections: Vec<Section> = {
             readings
                 .battery
@@ -175,6 +178,6 @@ impl CardedNode for BatteryCharge {
                 }))
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

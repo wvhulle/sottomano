@@ -43,8 +43,8 @@ use crate::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
@@ -120,11 +120,10 @@ fn charging_description(charging: ChargeStatus) -> Option<&'static str> {
 }
 
 #[derive(Clone, Copy)]
-pub struct PeripheralRowInput<'input> {
-    pub readings: &'input BluetoothAdapterReadings,
-    pub gamepad: &'input GamepadGroup,
-    pub reconnects: &'input ReconnectHistory,
-    pub place: NodePlace,
+pub struct PeripheralRowFromParent<'parent> {
+    pub readings: &'parent BluetoothAdapterReadings,
+    pub gamepad: &'parent GamepadGroup,
+    pub reconnects: &'parent ReconnectHistory,
 }
 
 pub struct ConnectedPeripheral {
@@ -191,7 +190,7 @@ impl ConnectedPeripheral {
 
     fn connection_stability(
         &self,
-        input: PeripheralRowInput<'_>,
+        input: PeripheralRowFromParent<'_>,
         clock: Clock,
     ) -> ConnectionStability {
         let lossy_reports = match self.input_reports(input.gamepad) {
@@ -210,7 +209,7 @@ impl ConnectedPeripheral {
         }
     }
 
-    fn status_look(&self, input: PeripheralRowInput<'_>, clock: Clock) -> StatusLook {
+    fn status_look(&self, input: PeripheralRowFromParent<'_>, clock: Clock) -> StatusLook {
         let severity =
             if self.battery_drain_to(CRITICAL_BATTERY_PERCENT) == BatteryDrain::BelowThreshold {
                 Severity::Critical
@@ -230,7 +229,7 @@ impl ConnectedPeripheral {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        input: PeripheralRowInput<'_>,
+        input: PeripheralRowFromParent<'_>,
         clock: Clock,
     ) -> Element<'node, ConnectedPeripheralMessage> {
         status_glyph(
@@ -243,7 +242,7 @@ impl ConnectedPeripheral {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: PeripheralRowInput<'node>,
+        input: PeripheralRowFromParent<'node>,
         clock: Clock,
     ) -> Element<'node, ConnectedPeripheralMessage> {
         let look = self.status_look(input, clock);
@@ -273,12 +272,12 @@ impl ConnectedPeripheral {
 
 impl PanelNode for ConnectedPeripheral {
     type Message = ConnectedPeripheralMessage;
-    type Input<'input> = PeripheralRowInput<'input>;
+    type FromParent<'parent> = PeripheralRowFromParent<'parent>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: PeripheralRowInput<'node>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ConnectedPeripheralMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -293,22 +292,23 @@ impl PanelNode for ConnectedPeripheral {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PeripheralRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ConnectedPeripheralMessage> {
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input, clock))
-                        .value(self.value_view(config, input, clock))
+                        .icon(move |_engagement| self.icon_view(config, from_parent, clock))
+                        .value(self.value_view(config, from_parent, clock))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input, clock),
-                    self.value_view(config, input, clock)
+                    self.icon_view(config, from_parent, clock),
+                    self.value_view(config, from_parent, clock)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -316,7 +316,7 @@ impl PanelNode for ConnectedPeripheral {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input, clock),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent, clock),
         }
     }
 
@@ -346,16 +346,16 @@ impl CardedNode for ConnectedPeripheral {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
-            let input_reports = match self.input_reports(input.gamepad) {
+            let input_reports = match self.input_reports(from_parent.gamepad) {
                 InputReports::Streamed(report_timing) => {
                     vec![report_timing.report_section("Input reports, last 2 s")]
                 }
                 InputReports::NotStreamed => Vec::new(),
             };
-            let recent_reconnects = self.recent_reconnects(input.reconnects, clock);
+            let recent_reconnects = self.recent_reconnects(from_parent.reconnects, clock);
             let reconnects = LabeledValue::new(
                 format!("Reconnects, last {} min", RECONNECT_HORIZON.num_minutes()),
                 Quantity::count(recent_reconnects),
@@ -365,7 +365,7 @@ impl CardedNode for ConnectedPeripheral {
             } else {
                 reconnects
             };
-            let kernel_errors = self.kernel_errors(input.readings, clock);
+            let kernel_errors = self.kernel_errors(from_parent.readings, clock);
             let battery = match self.device.battery {
                 DeviceBattery::Reported {
                     level_percent,
@@ -399,6 +399,6 @@ impl CardedNode for ConnectedPeripheral {
                 .chain(battery)
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

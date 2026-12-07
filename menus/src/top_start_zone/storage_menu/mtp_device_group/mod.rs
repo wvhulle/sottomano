@@ -26,7 +26,8 @@ use crate::group_indicators::{
     group_notices::ShellNotice,
     indicator_group_interaction::IndicatorGroupInteraction,
     node_tree::{
-        BusLink, CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, RestoredStates,
+        BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -169,7 +170,7 @@ impl MtpDeviceGroup {
                 let instance_key = card.device.instance_key.clone();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, NodePlace::MenuHeader(layout)),
+                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), ()),
                     rows: card.rows_view(config, clock, layout),
                 }
                 .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
@@ -198,31 +199,32 @@ impl MtpDeviceGroup {
 
 impl PanelNode for MtpDeviceGroup {
     type Message = MtpDeviceMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, MtpDeviceMessage> {
-        let layout = match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => layout,
-            NodePlace::PanelItem => {
+        let layout = match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
+            DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.device.instance_key.clone();
-                    card.view(config, clock, NodePlace::PanelItem)
+                    card.view(config, clock, DrawPlacement::PanelItem, ())
                         .map(move |message| {
                             MtpDeviceMessage::Instance(instance_key.clone(), message)
                         })
                 }))
                 .into();
             }
-            NodePlace::Handle(_) => return Space::new().into(),
+            DrawPlacement::Handle(_) => return Space::new().into(),
         };
         Column::with_children(self.cards.values().map(|card| {
             let instance_key = card.device.instance_key.clone();
-            card.view(config, clock, NodePlace::MenuHeader(layout))
+            card.view(config, clock, DrawPlacement::MenuHeader(layout), ())
                 .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
         }))
         .into()

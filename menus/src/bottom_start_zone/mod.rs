@@ -6,9 +6,9 @@ use strum::IntoStaticStr;
 
 use crate::{
     bottom_start_zone::settings_menu::{
-        SettingsMenu, SettingsMenuInput, menu_routing::SettingsMenuMessage,
+        SettingsMenu, SettingsMenuFromParent, menu_routing::SettingsMenuMessage,
     },
-    group_indicators::node_tree::{NodeAction, NodeStateMessage, PanelNode},
+    group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
     panel_menus::{menu_update::ShellRequest, panel_zones::ZoneHandles},
 };
@@ -25,22 +25,23 @@ pub enum BottomStartMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct BottomStartInput<'input> {
-    pub handles: ZoneHandles<'input>,
-    pub settings: SettingsMenuInput<'input>,
+pub struct BottomStartFromParent<'parent> {
+    pub handles: ZoneHandles<'parent>,
+    pub settings: SettingsMenuFromParent<'parent>,
 }
 
 impl PanelNode for BottomStartZone {
     type Message = BottomStartMessage;
-    type Input<'input> = BottomStartInput<'input>;
+    type FromParent<'parent> = BottomStartFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: BottomStartInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, BottomStartMessage> {
-        let handles = input.handles;
+        let handles = from_parent.handles;
         handles.strip(
             config,
             [handles.menu_pill(
@@ -49,7 +50,7 @@ impl PanelNode for BottomStartZone {
                 MenuHandleBadge::Unbadged,
                 BottomStartMessage::Handle,
                 self.settings
-                    .view(config, clock, input.settings)
+                    .view(config, clock, placement, from_parent.settings)
                     .map(BottomStartMessage::Settings),
             )],
         )

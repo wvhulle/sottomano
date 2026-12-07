@@ -18,7 +18,7 @@ use super::{
     steam_games_group::SteamGamesMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading, Presence,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
 };
 
 #[derive(Debug, Clone)]
@@ -52,49 +52,43 @@ impl GamingMenu {
 
 impl PanelNode for GamingMenu {
     type Message = GamingMenuMessage;
-    type Input<'input> = PlacedReading<'input, IconCatalog>;
+    type FromParent<'parent> = &'parent IconCatalog;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, IconCatalog>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, GamingMenuMessage> {
-        let place = match input.place {
-            NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
+        let place = match placement {
+            DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
             other_place => other_place,
         };
         let downloads = match self.steam_downloads_group.presence() {
             Presence::Listed => vec![
                 self.steam_downloads_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(GamingMenuMessage::SteamDownloads),
             ],
             Presence::Unlisted => Vec::new(),
         };
         let groups: Vec<Element<'node, GamingMenuMessage>> = [self
             .gamepad_group
-            .view(config, clock, place)
+            .view(config, clock, place, ())
             .map(GamingMenuMessage::Gamepad)]
         .into_iter()
         .chain(downloads)
         .chain([self
             .steam_games_group
-            .view(
-                config,
-                clock,
-                PlacedReading {
-                    reading: input.reading,
-                    place,
-                },
-            )
+            .view(config, clock, place, from_parent)
             .map(GamingMenuMessage::SteamGames)])
         .collect();
-        match input.place {
-            NodePlace::PanelItem | NodePlace::Handle(_) => {
+        match placement {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 Row::with_children(groups).align_y(Alignment::Center).into()
             }
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(groups).into()
             }
         }
@@ -163,7 +157,8 @@ impl GamingMenu {
                     header: self.steam_downloads_group.view(
                         config,
                         clock,
-                        NodePlace::MenuHeader(layout),
+                        DrawPlacement::MenuHeader(layout),
+                        (),
                     ),
                     rows: self.steam_downloads_group.rows_view(config, clock, layout),
                 }

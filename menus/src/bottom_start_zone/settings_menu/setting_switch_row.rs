@@ -21,8 +21,8 @@ use sottomano_toml_config::Config;
 use crate::group_indicators::{
     indicator_controls::indicator_toggle_switch,
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, SwitchPresses},
 };
@@ -35,9 +35,8 @@ pub struct SettingSwitchRow<Setting> {
 }
 
 #[derive(Clone, Copy)]
-pub struct SwitchRowInput<Setting> {
+pub struct SwitchRowFromParent<Setting> {
     pub setting: Setting,
-    pub place: NodePlace,
 }
 
 #[derive(Debug, Clone)]
@@ -56,7 +55,7 @@ impl<Setting: Copy + Into<SwitchPosition>> SettingSwitchRow<Setting> {
     pub fn icon_view<'node>(
         &self,
         config: &Config,
-        input: SwitchRowInput<Setting>,
+        input: SwitchRowFromParent<Setting>,
     ) -> Element<'node, SwitchRowMessage> {
         let position: SwitchPosition = input.setting.into();
         status_glyph(
@@ -69,7 +68,7 @@ impl<Setting: Copy + Into<SwitchPosition>> SettingSwitchRow<Setting> {
     pub fn value_view<'node>(
         &self,
         config: &Config,
-        input: SwitchRowInput<Setting>,
+        input: SwitchRowFromParent<Setting>,
     ) -> Element<'node, SwitchRowMessage> {
         indicator_toggle_switch(config, input.setting.into(), SwitchResponse::Pressable)
     }
@@ -77,44 +76,45 @@ impl<Setting: Copy + Into<SwitchPosition>> SettingSwitchRow<Setting> {
 
 impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Setting> {
     type Message = SwitchRowMessage;
-    type Input<'input>
-        = SwitchRowInput<Setting>
+    type FromParent<'parent>
+        = SwitchRowFromParent<Setting>
     where
-        Self: 'input;
+        Self: 'parent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: SwitchRowInput<Setting>,
+        placement: DrawPlacement,
+        from_parent: SwitchRowFromParent<Setting>,
     ) -> Element<'node, SwitchRowMessage> {
-        let position: SwitchPosition = input.setting.into();
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        let position: SwitchPosition = from_parent.setting.into();
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name)
                         .icon(glyph_looks(
-                            (self.glyph)(input.setting).into(),
+                            (self.glyph)(from_parent.setting).into(),
                             position.into(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, input))
+                        .value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input))
-                .value(self.value_view(config, input))
-                .pressed_by(self.gestures(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
+                .value(self.value_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: SwitchRowInput<Setting>,
+        input: SwitchRowFromParent<Setting>,
     ) -> NodeGestures<'node, SwitchRowMessage> {
         let position: SwitchPosition = input.setting.into();
         NodeGestures {
@@ -154,7 +154,7 @@ impl<Setting: Copy + Into<SwitchPosition>> CardedNode for SettingSwitchRow<Setti
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        input: Self::FromParent<'node>,
     ) -> HoverCard {
         self.gestures(config, input).hover_card(Vec::new())
     }

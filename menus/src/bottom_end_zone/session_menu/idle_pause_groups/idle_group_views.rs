@@ -16,17 +16,12 @@ use super::{
 };
 use crate::{
     bottom_end_zone::session_menu::{RowSelection, idle_pause_groups::IdleReadings},
-    group_indicators::node_tree::{
-        CardedNode, IndicatorState, NodePlace, PanelNode, PlacedReading,
-    },
+    group_indicators::node_tree::{CardedNode, DrawPlacement, IndicatorState, PanelNode},
 };
 
 impl IdlePauseGroups {
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, IdleReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ IdleReadings {
+        &self.readings
     }
 
     fn stage_rows_view<'node, Placed>(
@@ -34,7 +29,7 @@ impl IdlePauseGroups {
         config: &'node Config,
         clock: Clock,
         stage: IdleAction,
-        place: NodePlace,
+        place: DrawPlacement,
         selection: RowSelection,
         placed: &impl Fn(&IndicatorState, Element<'node, IdlePauseMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -43,7 +38,7 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.standby.state,
                     self.standby
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(IdlePauseMessage::Standby),
                 )]
             }
@@ -58,7 +53,7 @@ impl IdlePauseGroups {
             placed(
                 &timer_row.state,
                 timer_row
-                    .view(config, clock, self.row_input(place))
+                    .view(config, clock, place, self.row_input())
                     .map(move |message| IdlePauseMessage::StageTimer(stage, message)),
             )
         });
@@ -72,7 +67,7 @@ impl IdlePauseGroups {
                 let key = BlockerKey::from(&row.blocker);
                 placed(
                     &row.state,
-                    row.view(config, clock, self.row_input(place))
+                    row.view(config, clock, place, self.row_input())
                         .map(move |message| IdlePauseMessage::Blocker(key.clone(), message)),
                 )
             });
@@ -94,7 +89,7 @@ impl IdlePauseGroups {
                         placed(
                             &self.scheduled_shutdown.state,
                             self.scheduled_shutdown
-                                .view(config, clock, self.row_input(place))
+                                .view(config, clock, place, self.row_input())
                                 .map(IdlePauseMessage::ScheduledShutdown),
                         )
                     })
@@ -120,7 +115,7 @@ impl IdlePauseGroups {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         selection: RowSelection,
         placed: &impl Fn(&IndicatorState, Element<'node, IdlePauseMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -131,7 +126,7 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.system_hibernate_delay.state,
                     self.system_hibernate_delay
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(IdlePauseMessage::SystemHibernateDelay),
                 )]
             }
@@ -144,7 +139,7 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.hibernate_delay_failure.state,
                     self.hibernate_delay_failure
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(IdlePauseMessage::HibernateDelayFailure),
                 )]
             }
@@ -162,7 +157,7 @@ impl IdlePauseGroups {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
             IndicatorState::menu_item,
         )
@@ -172,7 +167,7 @@ impl IdlePauseGroups {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, IdlePauseMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -182,7 +177,7 @@ impl IdlePauseGroups {
                 placed(
                     &self.timeline.state,
                     self.timeline
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(IdlePauseMessage::Timeline),
                 )
             });
@@ -203,7 +198,7 @@ impl IdlePauseGroups {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let row_input = self.row_input(NodePlace::PanelItem);
+        let row_input = self.row_input();
         if let Some(stage) = IdleAction::ALL
             .into_iter()
             .find(|stage| *row == self.timer_row(*stage).name())

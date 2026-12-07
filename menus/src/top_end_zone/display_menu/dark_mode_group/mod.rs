@@ -45,8 +45,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
+        BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeOpening,
+        NodeStateMessage, PanelItem, PanelNode, PinState,
     },
     slider_control::ControlMessage,
     toggle_control::ToggleControl,
@@ -142,10 +142,10 @@ impl DarkModeGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, DarkModeMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         let color_mode_row = self.color_mode.state.menu_item(
             self.color_mode
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(DarkModeMessage::ColorMode),
         );
         match self.color_mode.mode_toggle.sample.get() {
@@ -153,17 +153,17 @@ impl DarkModeGroup {
                 color_mode_row,
                 self.auto_switch.state.menu_item(
                     self.auto_switch
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(DarkModeMessage::AutoSwitch),
                 ),
                 self.sunrise_offset.state.menu_item(
                     self.sunrise_offset
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(DarkModeMessage::SunriseOffset),
                 ),
                 self.sunset_offset.state.menu_item(
                     self.sunset_offset
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(DarkModeMessage::SunsetOffset),
                 ),
             ],
@@ -285,52 +285,53 @@ impl DarkModeGroup {
 
 impl PanelNode for DarkModeGroup {
     type Message = DarkModeMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DarkModeMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, DarkModeMessage> {
             IconGlyph::from(Phosphor::MoonStars(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => icon_view(config),
-            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+            DrawPlacement::Handle(_) => icon_view(config),
+            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config))
                 .into_iter()
                 .chain(
                     [
                         (self.color_mode.state.effective_pin() == PinState::Pinned).then(|| {
                             self.color_mode
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(DarkModeMessage::ColorMode)
                         }),
                         (self.auto_switch.state.effective_pin() == PinState::Pinned).then(|| {
                             self.auto_switch
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(DarkModeMessage::AutoSwitch)
                         }),
                         (self.sunrise_offset.state.effective_pin() == PinState::Pinned).then(
                             || {
                                 self.sunrise_offset
-                                    .view(config, clock, NodePlace::PanelItem)
+                                    .view(config, clock, DrawPlacement::PanelItem, ())
                                     .map(DarkModeMessage::SunriseOffset)
                             },
                         ),
                         (self.sunset_offset.state.effective_pin() == PinState::Pinned).then(|| {
                             self.sunset_offset
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(DarkModeMessage::SunsetOffset)
                         }),
                     ]
@@ -373,26 +374,18 @@ impl DarkModeGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.color_mode.name() => Some(self.color_mode.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.auto_switch.name() => Some(self.auto_switch.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.sunrise_offset.name() => Some(self.sunrise_offset.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.sunset_offset.name() => Some(self.sunset_offset.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.color_mode.name() => {
+                Some(self.color_mode.hover_card(config, clock, ()))
+            }
+            name if *name == self.auto_switch.name() => {
+                Some(self.auto_switch.hover_card(config, clock, ()))
+            }
+            name if *name == self.sunrise_offset.name() => {
+                Some(self.sunrise_offset.hover_card(config, clock, ()))
+            }
+            name if *name == self.sunset_offset.name() => {
+                Some(self.sunset_offset.hover_card(config, clock, ()))
+            }
             _ => None,
         }
     }

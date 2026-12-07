@@ -32,8 +32,8 @@ use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -130,13 +130,14 @@ impl GpuMemoryUse {
 
 impl PanelNode for GpuMemoryUse {
     type Message = GpuMemoryUseMessage;
-    type Input<'input> = PlacedReading<'input, GpuDevice>;
+    type FromParent<'parent> = &'parent GpuDevice;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, GpuDevice>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, GpuMemoryUseMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -166,18 +167,18 @@ impl PanelNode for GpuMemoryUse {
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
-                MenuRowContent::new(self.title(input.reading))
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+                MenuRowContent::new(self.title(from_parent))
                     .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, input.reading))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -206,9 +207,9 @@ impl CardedNode for GpuMemoryUse {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let device = input.reading;
+        let device = from_parent;
         let sections = 'sections: {
             let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
                 break 'sections Vec::new();
@@ -222,6 +223,6 @@ impl CardedNode for GpuMemoryUse {
                 .chain(self.processes.sections_described_by(gpu_processes_sections))
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

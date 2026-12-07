@@ -42,8 +42,8 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
-        AlertDeclaration, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
+        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
+        NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -137,11 +137,8 @@ impl DiskDriveCard {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, DiskReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    fn row_input(&self) -> &'_ DiskReadings {
+        &self.readings
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, DiskDriveMessage> {
@@ -170,7 +167,7 @@ impl DiskDriveCard {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_row_state| true,
             IndicatorState::menu_item,
         )
@@ -180,7 +177,7 @@ impl DiskDriveCard {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, DiskDriveMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -193,7 +190,7 @@ impl DiskDriveCard {
                 placed(
                     &member.state,
                     member
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(move |message| {
                             DiskDriveMessage::BcachefsMember(member_key.clone(), message)
                         }),
@@ -203,7 +200,7 @@ impl DiskDriveCard {
             placed(
                 &self.disk_space.state,
                 self.disk_space
-                    .view(config, clock, self.row_input(place))
+                    .view(config, clock, place, self.row_input())
                     .map(DiskDriveMessage::DiskSpace),
             )
         })]
@@ -216,7 +213,7 @@ impl DiskDriveCard {
                     placed(
                         &self.drive_health.state,
                         self.drive_health
-                            .view(config, clock, place)
+                            .view(config, clock, place, ())
                             .map(DiskDriveMessage::DriveHealth),
                     )
                 }),
@@ -224,7 +221,7 @@ impl DiskDriveCard {
                     placed(
                         &self.disk_reads.state,
                         self.disk_reads
-                            .view(config, clock, self.row_input(place))
+                            .view(config, clock, place, self.row_input())
                             .map(DiskDriveMessage::DiskReads),
                     )
                 }),
@@ -232,7 +229,7 @@ impl DiskDriveCard {
                     placed(
                         &self.disk_writes.state,
                         self.disk_writes
-                            .view(config, clock, self.row_input(place))
+                            .view(config, clock, place, self.row_input())
                             .map(DiskDriveMessage::DiskWrites),
                     )
                 }),
@@ -247,33 +244,23 @@ impl DiskDriveCard {
         let headline_name = self.disk_space.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.disk_space.name() => Some(self.disk_space.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
-            name if *name == self.drive_health.name() => Some(self.drive_health.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.disk_reads.name() => Some(self.disk_reads.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
-            name if *name == self.disk_writes.name() => Some(self.disk_writes.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
+            name if *name == self.disk_space.name() => {
+                Some(self.disk_space.hover_card(config, clock, self.row_input()))
+            }
+            name if *name == self.drive_health.name() => {
+                Some(self.drive_health.hover_card(config, clock, ()))
+            }
+            name if *name == self.disk_reads.name() => {
+                Some(self.disk_reads.hover_card(config, clock, self.row_input()))
+            }
+            name if *name == self.disk_writes.name() => {
+                Some(self.disk_writes.hover_card(config, clock, self.row_input()))
+            }
             name => self
                 .bcachefs_members
                 .values()
                 .find(|member| member.name() == *name)
-                .map(|member| {
-                    member.hover_card(config, clock, self.row_input(NodePlace::PanelItem))
-                }),
+                .map(|member| member.hover_card(config, clock, self.row_input())),
         }
     }
 
@@ -373,29 +360,31 @@ impl DiskDriveCard {
 
 impl PanelNode for DiskDriveCard {
     type Message = DiskDriveMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DiskDriveMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(DiskSpace::value_view(config, &self.readings))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -403,14 +392,14 @@ impl PanelNode for DiskDriveCard {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |row_state| row_state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
+            DrawPlacement::Handle(_) => row![
                 self.icon_view(config),
                 DiskSpace::value_view(config, &self.readings)
             ]

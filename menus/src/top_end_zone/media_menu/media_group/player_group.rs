@@ -37,7 +37,7 @@ use super::{
     },
     session_buttons::{QUIT_NAME, QuitButton, QuitMessage, STOP_NAME, StopButton, StopMessage},
     track::{
-        PlayingTrack, PlayingTrackMessage, TRACK_NAME, TrackInput, playback_state,
+        PlayingTrack, PlayingTrackMessage, TRACK_NAME, TrackFromParent, playback_state,
         player_hover_card,
     },
     transport::{TransportControl, TransportKind, TransportMessage},
@@ -46,8 +46,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_controls::IndicatorPinning,
     node_tree::{
-        BusLink, CardedNode, GroupState, IndicatorState, NodePlace, NodeStateMessage, NodeValue,
-        PanelNode, PlacedReading, Presence,
+        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeStateMessage,
+        NodeValue, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -70,10 +70,9 @@ pub struct PlayerReadings {
 }
 
 #[derive(Clone, Copy)]
-pub struct PlayerHeaderInput<'input> {
-    pub place: NodePlace,
+pub struct PlayerHeaderFromParent<'parent> {
     pub seek: SeekAvailability,
-    pub desktop_entries: &'input DesktopEntries,
+    pub desktop_entries: &'parent DesktopEntries,
 }
 
 pub struct PlayerGroup {
@@ -181,14 +180,12 @@ impl PlayerGroup {
         }
     }
 
-    pub fn header_input<'input>(
+    pub fn header_input<'parent>(
         &self,
-        place: NodePlace,
         clock: Clock,
-        desktop_entries: &'input DesktopEntries,
-    ) -> PlayerHeaderInput<'input> {
-        PlayerHeaderInput {
-            place,
+        desktop_entries: &'parent DesktopEntries,
+    ) -> PlayerHeaderFromParent<'parent> {
+        PlayerHeaderFromParent {
             desktop_entries,
             seek: match self.readings.media.get() {
                 Some(media) => SeekBar::seek_availability(media, clock.instant),
@@ -199,21 +196,16 @@ impl PlayerGroup {
 
     pub(super) fn track_input<'node>(
         &'node self,
-        place: NodePlace,
         desktop_entries: &'node DesktopEntries,
-    ) -> TrackInput<'node> {
-        TrackInput {
+    ) -> TrackFromParent<'node> {
+        TrackFromParent {
             readings: &self.readings,
             desktop_entries,
-            place,
         }
     }
 
-    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, PlayerReadings> {
-        PlacedReading {
-            reading: &self.readings,
-            place,
-        }
+    pub(super) fn row_input(&self) -> &'_ PlayerReadings {
+        &self.readings
     }
 
     pub(super) fn icon_view<'node>(&self, config: &Config) -> Element<'node, PlayerMessage> {
@@ -254,10 +246,10 @@ impl PlayerGroup {
         desktop_entries: &'node DesktopEntries,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PlayerMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         let track = self.track.state.menu_item(
             self.track
-                .view(config, clock, self.track_input(place, desktop_entries))
+                .view(config, clock, place, self.track_input(desktop_entries))
                 .map(PlayerMessage::Track),
         );
         let Some(media) = self.readings.media.get() else {
@@ -267,14 +259,14 @@ impl PlayerGroup {
         let lyrics = listed(self.presence_of_lyrics_line()).then(|| {
             self.lyrics_line.state.menu_item(
                 self.lyrics_line
-                    .view(config, clock, self.row_input(place))
+                    .view(config, clock, place, self.row_input())
                     .map(PlayerMessage::LyricsLine),
             )
         });
         let seek = listed(self.presence_of_seek_position(media, clock.instant)).then(|| {
             self.seek_position.state.menu_item(
                 self.seek_position
-                    .view(config, clock, self.row_input(place))
+                    .view(config, clock, place, self.row_input())
                     .map(PlayerMessage::SeekPosition),
             )
         });
@@ -286,21 +278,21 @@ impl PlayerGroup {
                 let kind = control.kind;
                 control.state.menu_item(
                     control
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(move |message| PlayerMessage::Transport(kind, message)),
                 )
             });
         let stop = listed(StopButton::presence(media)).then(|| {
             self.stop.state.menu_item(
                 self.stop
-                    .view(config, clock, self.row_input(place))
+                    .view(config, clock, place, self.row_input())
                     .map(PlayerMessage::Stop),
             )
         });
         let quit = listed(QuitButton::presence(media)).then(|| {
             self.quit.state.menu_item(
                 self.quit
-                    .view(config, clock, self.row_input(place))
+                    .view(config, clock, place, self.row_input())
                     .map(PlayerMessage::Quit),
             )
         });
@@ -322,7 +314,7 @@ impl PlayerGroup {
         desktop_entries: &DesktopEntries,
     ) -> Option<HoverCard> {
         let readings = &self.readings;
-        let lent = self.row_input(NodePlace::PanelItem);
+        let lent = self.row_input();
         let transport = self
             .transport_controls
             .iter()
@@ -331,7 +323,7 @@ impl PlayerGroup {
             name if *name == self.track.name() => Some(self.track.hover_card(
                 config,
                 clock,
-                self.track_input(NodePlace::PanelItem, desktop_entries),
+                self.track_input(desktop_entries),
             )),
             name if *name == self.lyrics_line.name() => {
                 Some(self.lyrics_line.hover_card(config, clock, lent))
@@ -344,14 +336,11 @@ impl PlayerGroup {
             _ => match transport {
                 Some(control) => Some(control.hover_card(config, clock, lent)),
                 None => Some(
-                    self.gestures(
-                        config,
-                        self.header_input(NodePlace::PanelItem, clock, desktop_entries),
-                    )
-                    .hover_card(match readings.media.get() {
-                        Some(media) => player_hover_card(&readings.media, media),
-                        None => readings.media.sections_described_by(|_| Vec::new()),
-                    }),
+                    self.gestures(config, self.header_input(clock, desktop_entries))
+                        .hover_card(match readings.media.get() {
+                            Some(media) => player_hover_card(&readings.media, media),
+                            None => readings.media.sections_described_by(|_| Vec::new()),
+                        }),
                 ),
             },
         }

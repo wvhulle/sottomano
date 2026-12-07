@@ -19,8 +19,8 @@ use crate::{
     bottom_end_zone::session_menu::idle_pause_groups::IdleReadings,
     group_indicators::{
         node_tree::{
-            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+            CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+            NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
         slider_control::{ControlMessage, SliderShownIndicator},
     },
@@ -47,18 +47,19 @@ impl StageTimerRow {}
 
 impl PanelNode for StageTimerRow {
     type Message = StageTimerMessage;
-    type Input<'input> = PlacedReading<'input, IdleReadings>;
+    type FromParent<'parent> = &'parent IdleReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, IdleReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, StageTimerMessage> {
-        let control = &input.reading.pause(self.stage).timer.control;
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        let control = &from_parent.pause(self.stage).timer.control;
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {
@@ -72,7 +73,7 @@ impl PanelNode for StageTimerRow {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 control
                     .view(
                         config,
@@ -84,17 +85,16 @@ impl PanelNode for StageTimerRow {
                     .map(StageTimerMessage::Control),
             )
             .view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, IdleReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, StageTimerMessage> {
-        let does = input
-            .reading
+        let does = from_parent
             .pause(self.stage)
             .timer
             .control
@@ -136,9 +136,9 @@ impl CardedNode for StageTimerRow {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(input.reading.pause_sections(self.stage, clock))
+        self.gestures(config, from_parent)
+            .hover_card(from_parent.pause_sections(self.stage, clock))
     }
 }

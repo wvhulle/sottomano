@@ -47,7 +47,7 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace, NodeStateMessage,
+            DrawPlacement, GroupState, IndicatorState, NodeAction, NodeOpening, NodeStateMessage,
             PanelItem, PanelNode, PinState,
         },
         slider_control::SliderControl,
@@ -248,10 +248,10 @@ impl QuietScheduleGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, QuietScheduleMessage>> {
-        let place = NodePlace::MenuRow(layout);
+        let place = DrawPlacement::MenuRow(layout);
         [self.follow_schedule.state.menu_item(
             self.follow_schedule
-                .view(config, clock, place)
+                .view(config, clock, place, ())
                 .map(QuietScheduleMessage::FollowSchedule),
         )]
         .into_iter()
@@ -260,7 +260,7 @@ impl QuietScheduleGroup {
                 let slider_row = self.slider_row(slider);
                 slider_row.state.menu_item(
                     slider_row
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(slider_message(slider)),
                 )
             }),
@@ -294,23 +294,24 @@ impl QuietScheduleGroup {
 
 impl PanelNode for QuietScheduleGroup {
     type Message = QuietScheduleMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, QuietScheduleMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => self.icon_view(config),
-            NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
+            DrawPlacement::Handle(_) => self.icon_view(config),
+            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| PanelItem::new(self.icon_view(config)).group_view(&self.state, config))
                 .into_iter()
                 .chain(
@@ -318,23 +319,23 @@ impl PanelNode for QuietScheduleGroup {
                         (self.follow_schedule.state.effective_pin() == PinState::Pinned).then(
                             || {
                                 self.follow_schedule
-                                    .view(config, clock, NodePlace::PanelItem)
+                                    .view(config, clock, DrawPlacement::PanelItem, ())
                                     .map(QuietScheduleMessage::FollowSchedule)
                             },
                         ),
                         (self.quiet_from.state.effective_pin() == PinState::Pinned).then(|| {
                             self.quiet_from
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(QuietScheduleMessage::QuietFrom)
                         }),
                         (self.quiet_until.state.effective_pin() == PinState::Pinned).then(|| {
                             self.quiet_until
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(QuietScheduleMessage::QuietUntil)
                         }),
                         (self.screen_off.state.effective_pin() == PinState::Pinned).then(|| {
                             self.screen_off
-                                .view(config, clock, NodePlace::PanelItem)
+                                .view(config, clock, DrawPlacement::PanelItem, ())
                                 .map(QuietScheduleMessage::ScreenOff)
                         }),
                     ]

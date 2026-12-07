@@ -18,8 +18,8 @@ use sottomano_toml_config::Config;
 use super::wifi_adapter::WifiAdapterReadings;
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading, Presence,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::{
         AddressFamily, InterfaceAddressIndicator, family_address_sections, family_router_sections,
@@ -52,25 +52,26 @@ impl AdapterAddress {
 
 impl PanelNode for AdapterAddress {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, WifiAdapterReadings>;
+    type FromParent<'parent> = &'parent WifiAdapterReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, WifiAdapterReadings>,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 PanelItem::new(self.icon_view(config)).view(&self.state, config)
             }
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -93,9 +94,9 @@ impl CardedNode for AdapterAddress {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             let family = self.family;
             let device = readings.adapter.device.as_str();
@@ -116,6 +117,6 @@ impl CardedNode for AdapterAddress {
                 )
                 .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

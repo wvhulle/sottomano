@@ -31,8 +31,8 @@ use crate::{
     group_indicators::{
         indicator_controls::IndicatorPinning,
         node_tree::{
-            CardedNode, GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
     },
     panel_menus::menu_update::ShellRequest,
@@ -44,9 +44,8 @@ pub struct AppearancePresetRow {
 }
 
 #[derive(Clone, Copy)]
-pub struct AppearancePresetInput {
+pub struct AppearancePresetFromParent {
     pub current: ShellAppearance,
-    pub place: NodePlace,
 }
 
 #[derive(Debug, Clone)]
@@ -75,18 +74,19 @@ impl AppearancePresetRow {
 
 impl PanelNode for AppearancePresetRow {
     type Message = AppearancePresetMessage;
-    type Input<'input> = AppearancePresetInput;
+    type FromParent<'parent> = AppearancePresetFromParent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: AppearancePresetInput,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AppearancePresetMessage> {
-        let look = self.look(input.current);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        let look = self.look(from_parent.current);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -97,14 +97,14 @@ impl PanelNode for AppearancePresetRow {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(status_glyph(
+            DrawPlacement::PanelItem => PanelItem::new(status_glyph(
                 self.preset.icon().into(),
                 look,
                 config.theme.font.icon_size_px,
             ))
-            .pressed_by(self.gestures(config, input))
+            .pressed_by(self.gestures(config, from_parent))
             .view(&self.state, config),
-            NodePlace::Handle(_) => status_glyph(
+            DrawPlacement::Handle(_) => status_glyph(
                 self.preset.icon().into(),
                 look,
                 config.theme.font.icon_size_px,
@@ -115,7 +115,7 @@ impl PanelNode for AppearancePresetRow {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: AppearancePresetInput,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AppearancePresetMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -148,7 +148,7 @@ impl CardedNode for AppearancePresetRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
             vec![Section::new(
@@ -156,7 +156,7 @@ impl CardedNode for AppearancePresetRow {
                 SectionWidget::paragraph(self.preset.description()),
             )]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }
 
@@ -173,9 +173,8 @@ impl From<NodeStateMessage> for AppearancePresetsMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct AppearancePresetsInput {
+pub struct AppearancePresetsFromParent {
     pub current: ShellAppearance,
-    pub place: NodePlace,
 }
 
 pub struct AppearancePresetsGroup {
@@ -226,10 +225,8 @@ impl AppearancePresetsGroup {
                     row.view(
                         config,
                         clock,
-                        AppearancePresetInput {
-                            current,
-                            place: NodePlace::MenuRow(layout),
-                        },
+                        DrawPlacement::MenuRow(layout),
+                        AppearancePresetFromParent { current },
                     )
                     .map(move |message| AppearancePresetsMessage::Preset(preset, message)),
                 )
@@ -246,14 +243,9 @@ impl AppearancePresetsGroup {
         clock: Clock,
     ) -> Option<HoverCard> {
         match self.presets.iter().find(|preset| preset.name() == *row) {
-            Some(preset) => Some(preset.hover_card(
-                config,
-                clock,
-                AppearancePresetInput {
-                    current,
-                    place: NodePlace::PanelItem,
-                },
-            )),
+            Some(preset) => {
+                Some(preset.hover_card(config, clock, AppearancePresetFromParent { current }))
+            }
             None => None,
         }
     }
@@ -296,10 +288,8 @@ impl AppearancePresetsGroup {
                     row.view(
                         config,
                         clock,
-                        AppearancePresetInput {
-                            current,
-                            place: NodePlace::PanelItem,
-                        },
+                        DrawPlacement::PanelItem,
+                        AppearancePresetFromParent { current },
                     )
                     .map(move |message| AppearancePresetsMessage::Preset(preset, message))
                 })
@@ -310,29 +300,32 @@ impl AppearancePresetsGroup {
 
 impl PanelNode for AppearancePresetsGroup {
     type Message = AppearancePresetsMessage;
-    type Input<'input> = AppearancePresetsInput;
+    type FromParent<'parent> = AppearancePresetsFromParent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: AppearancePresetsInput,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AppearancePresetsMessage> {
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                Phosphor::Palette(Weight::Regular).into(),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    Phosphor::Palette(Weight::Regular).into(),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 Phosphor::Palette(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.current),
+                self.pinned_rows_view(config, clock, from_parent.current),
             ),
-            NodePlace::Handle(_) => IconGlyph::from(Phosphor::Palette(Weight::Regular))
+            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Palette(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         }
     }

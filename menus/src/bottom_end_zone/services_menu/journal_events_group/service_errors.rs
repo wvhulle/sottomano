@@ -48,8 +48,8 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -127,9 +127,8 @@ pub(super) fn service_errors_hover_card(errors: &ServiceErrors) -> Vec<Section> 
 }
 
 #[derive(Clone, Copy)]
-pub struct ServiceErrorsInput {
+pub struct ServiceErrorsFromParent {
     pub now: SystemTime,
-    pub place: NodePlace,
 }
 
 pub struct ServiceErrorLog {
@@ -193,13 +192,14 @@ impl ServiceErrorLog {
 
 impl PanelNode for ServiceErrorLog {
     type Message = ServiceErrorLogMessage;
-    type Input<'input> = ServiceErrorsInput;
+    type FromParent<'parent> = ServiceErrorsFromParent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ServiceErrorsInput,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ServiceErrorLogMessage> {
         fn icon_view<'node>(
             config: &Config,
@@ -212,10 +212,10 @@ impl PanelNode for ServiceErrorLog {
             )
         }
 
-        let look = self.status_look(input.now);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        let look = self.status_look(from_parent.now);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, look))
@@ -223,25 +223,25 @@ impl PanelNode for ServiceErrorLog {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(badged(
+            DrawPlacement::PanelItem => PanelItem::new(badged(
                 config,
                 row![icon_view(config, look), self.value_view(config)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
-                self.badge(input.now),
+                self.badge(from_parent.now),
                 look,
             ))
-            .pressed_by(self.gestures(config, input))
+            .pressed_by(self.gestures(config, from_parent))
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         config: &'node Config,
-        input: ServiceErrorsInput,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ServiceErrorLogMessage> {
         NodeGestures {
             gestures: self
@@ -254,7 +254,7 @@ impl PanelNode for ServiceErrorLog {
                     response: GestureResponse::Sends(ServiceErrorLogMessage::OpenLog(
                         TerminalCommand::journal(
                             config,
-                            live_service_errors(entries, input.now).follow_log_args(),
+                            live_service_errors(entries, from_parent.now).follow_log_args(),
                         ),
                     )),
                 })
@@ -307,9 +307,9 @@ impl CardedNode for ServiceErrorLog {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
+        self.gestures(config, from_parent)
             .hover_card(self.sections(clock.wall))
     }
 }

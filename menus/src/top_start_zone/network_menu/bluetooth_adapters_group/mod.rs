@@ -27,7 +27,7 @@ use sottomano_toml_config::Config;
 use self::{
     adapter_radio::AdapterNaming,
     bluetooth_adapter::{
-        BluetoothAdapterGroup, BluetoothAdapterInput, BluetoothAdapterMessage,
+        BluetoothAdapterFromParent, BluetoothAdapterGroup, BluetoothAdapterMessage,
         BluetoothAdapterReadings,
     },
     peripheral_notices::{connected_peripherals, peripheral_notices},
@@ -37,8 +37,8 @@ use super::discovery_freshness::DiscoveryFreshness;
 use crate::{
     group_indicators::{
         node_tree::{
-            BusLink, CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
-            PlacedReading, RestoredStates,
+            BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+            RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -204,10 +204,10 @@ impl BluetoothAdapters {
                     header: instance.view(
                         config,
                         clock,
-                        BluetoothAdapterInput {
+                        DrawPlacement::MenuHeader(layout),
+                        BluetoothAdapterFromParent {
                             gamepad,
                             reconnects: &self.reconnects,
-                            place: NodePlace::MenuHeader(layout),
                         },
                     ),
                     rows: instance.rows_view(config, clock, layout, gamepad, &self.reconnects),
@@ -237,36 +237,41 @@ impl BluetoothAdapters {
 
 impl PanelNode for BluetoothAdapters {
     type Message = BluetoothAdaptersMessage;
-    type Input<'input> = PlacedReading<'input, GamepadGroup>;
+    type FromParent<'parent> = &'parent GamepadGroup;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, GamepadGroup>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, BluetoothAdaptersMessage> {
-        let adapter_input = BluetoothAdapterInput {
-            gamepad: input.reading,
+        let adapter_input = BluetoothAdapterFromParent {
+            gamepad: from_parent,
             reconnects: &self.reconnects,
-            place: match input.place {
-                NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
-                NodePlace::MenuHeader(_) | NodePlace::PanelItem | NodePlace::Handle(_) => {
-                    input.place
-                }
-            },
         };
         let instance_views = self.adapters.iter().map(|(controller_name, adapter)| {
             adapter
-                .view(config, clock, adapter_input)
+                .view(
+                    config,
+                    clock,
+                    match placement {
+                        DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::MenuHeader(_)
+                        | DrawPlacement::PanelItem
+                        | DrawPlacement::Handle(_) => placement,
+                    },
+                    adapter_input,
+                )
                 .map(move |message| {
                     BluetoothAdaptersMessage::Instance(controller_name.clone(), message)
                 })
         });
-        match input.place {
-            NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) => {
+        match placement {
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
                 Column::with_children(instance_views).into()
             }
-            NodePlace::PanelItem | NodePlace::Handle(_) => {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 Row::with_children(instance_views).into()
             }
         }

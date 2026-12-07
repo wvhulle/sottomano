@@ -21,7 +21,7 @@ use crate::{
         settings_group_header::{settings_group_header, settings_panel_strip},
     },
     group_indicators::node_tree::{
-        GroupState, NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode,
+        DrawPlacement, GroupState, NodeAction, NodeOpening, NodeStateMessage, PanelNode,
     },
 };
 
@@ -90,30 +90,35 @@ impl TooltipSettingsGroup {
 
 impl PanelNode for TooltipSettingsGroup {
     type Message = TooltipSettingsMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TooltipSettingsMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                Phosphor::ChatCenteredText(Weight::Regular).into(),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    Phosphor::ChatCenteredText(Weight::Regular).into(),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 Phosphor::ChatCenteredText(Weight::Regular).into(),
                 &self.state,
                 self.pinned_rows_view(config, clock),
             ),
-            NodePlace::Handle(_) => IconGlyph::from(Phosphor::ChatCenteredText(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color),
+            DrawPlacement::Handle(_) => {
+                IconGlyph::from(Phosphor::ChatCenteredText(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color)
+            }
         }
     }
 

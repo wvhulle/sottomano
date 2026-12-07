@@ -26,9 +26,9 @@ use sottomano_system_readings::gamepad_controller_input::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::ControllerRowInput;
+use super::ControllerRowFromParent;
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const STEAM_FIRMWARE_NAME: &str = "Firmware update";
@@ -101,15 +101,16 @@ impl SteamFirmwareRow {}
 
 impl PanelNode for SteamFirmwareRow {
     type Message = NodeStateMessage;
-    type Input<'input> = ControllerRowInput<'input>;
+    type FromParent<'parent> = ControllerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ControllerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = SteamFirmware::pending(input.link) else {
+        let Some(shown) = SteamFirmware::pending(from_parent.link) else {
             return Space::new().into();
         };
         let glyph = shown.glyph();
@@ -124,8 +125,8 @@ impl PanelNode for SteamFirmwareRow {
                 None => Space::new().into(),
             }
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 let menu_row = MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {
@@ -140,12 +141,12 @@ impl PanelNode for SteamFirmwareRow {
                 );
                 menu_row.view(layout, menu_metrics(config))
             }
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
                     .value(value())
                     .view(&self.state, config)
             }
-            NodePlace::Handle(_) => value(),
+            DrawPlacement::Handle(_) => value(),
         }
     }
 
@@ -168,12 +169,12 @@ impl CardedNode for SteamFirmwareRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
-            SteamFirmware::pending(input.link)
+            SteamFirmware::pending(from_parent.link)
                 .map_or_else(Vec::new, |firmware| firmware.hover_card())
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

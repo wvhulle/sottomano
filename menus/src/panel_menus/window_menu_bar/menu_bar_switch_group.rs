@@ -32,8 +32,8 @@ use super::{
 use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::node_tree::{
-        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, PlacedReading, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence,
     },
 };
 
@@ -88,10 +88,10 @@ impl WindowMenuBarSwitch {
     }
 
     #[must_use]
-    pub fn lookup_failure<'input>(
+    pub fn lookup_failure<'parent>(
         &self,
-        focused_menu_bar: &'input FocusedMenuBar,
-    ) -> Option<&'input X11MenuLookupError> {
+        focused_menu_bar: &'parent FocusedMenuBar,
+    ) -> Option<&'parent X11MenuLookupError> {
         match (self.menu_bar_use.menu_bar_use, focused_menu_bar) {
             (WindowMenuBarUse::Enabled, FocusedMenuBar::LookupFailed(lookup_failure)) => {
                 Some(lookup_failure)
@@ -129,7 +129,7 @@ impl WindowMenuBarSwitch {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             focused_menu_bar,
             IndicatorState::menu_item,
         )
@@ -139,7 +139,7 @@ impl WindowMenuBarSwitch {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         focused_menu_bar: &'node FocusedMenuBar,
         placed: impl Fn(&IndicatorState, Element<'node, WindowMenuBarSwitchMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -151,14 +151,7 @@ impl WindowMenuBarSwitch {
                 placed(
                     &self.lookup_failure.state,
                     self.lookup_failure
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: lookup_failure,
-                                place,
-                            },
-                        )
+                        .view(config, clock, place, lookup_failure)
                         .map(WindowMenuBarSwitchMessage::LookupFailure),
                 )
             });
@@ -167,7 +160,7 @@ impl WindowMenuBarSwitch {
                 placed(
                     &self.menu_bar_use.state,
                     self.menu_bar_use
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(WindowMenuBarSwitchMessage::MenuBarUse),
                 )
             }),
@@ -175,7 +168,7 @@ impl WindowMenuBarSwitch {
                 placed(
                     &self.menu_bar_layout.state,
                     self.menu_bar_layout
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(WindowMenuBarSwitchMessage::MenuBarLayout),
                 )
             }),
@@ -194,23 +187,19 @@ impl WindowMenuBarSwitch {
         clock: Clock,
         focused_menu_bar: &FocusedMenuBar,
     ) -> Option<HoverCard> {
-        let place = NodePlace::PanelItem;
         let lookup_failure = self.lookup_failure(focused_menu_bar);
         match row {
             name if *name == NodeName::fixed(MENU_BAR_USE_NAME) => {
-                Some(self.menu_bar_use.hover_card(config, clock, place))
+                Some(self.menu_bar_use.hover_card(config, clock, ()))
             }
             name if *name == NodeName::fixed(MENU_BAR_LAYOUT_NAME) => {
-                Some(self.menu_bar_layout.hover_card(config, clock, place))
+                Some(self.menu_bar_layout.hover_card(config, clock, ()))
             }
             name if *name == NodeName::fixed(MENU_LOOKUP_NAME) => match lookup_failure {
                 Some(lookup_failure) => Some(self.lookup_failure.hover_card(
                     config,
                     clock,
-                    PlacedReading {
-                        reading: lookup_failure,
-                        place,
-                    },
+                    lookup_failure,
                 )),
                 None => None,
             },
@@ -240,32 +229,31 @@ impl WindowMenuBarSwitch {
 
 impl PanelNode for WindowMenuBarSwitch {
     type Message = WindowMenuBarSwitchMessage;
-    type Input<'input> = PlacedReading<'input, FocusedMenuBar>;
+    type FromParent<'parent> = &'parent FocusedMenuBar;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, FocusedMenuBar>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, WindowMenuBarSwitchMessage> {
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.reading))
+                    .icon(move |_engagement| self.icon_view(config, from_parent))
                     .value(Row::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            PlacedReading {
-                                reading: input.reading,
-                                place: NodePlace::Handle(Engagement::default()),
-                            },
+                            DrawPlacement::Handle(Engagement::default()),
+                            from_parent,
                         ))
                         .group_view(&self.state, config)
                     })
@@ -273,14 +261,14 @@ impl PanelNode for WindowMenuBarSwitch {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
-                        input.reading,
+                        DrawPlacement::PanelItem,
+                        from_parent,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![self.icon_view(config, input.reading)]
+            DrawPlacement::Handle(_) => row![self.icon_view(config, from_parent)]
                 .align_y(Alignment::Center)
                 .into(),
         }

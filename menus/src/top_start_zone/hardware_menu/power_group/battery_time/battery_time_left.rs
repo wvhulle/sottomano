@@ -21,12 +21,13 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+            CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
             PanelItem, PanelNode, Presence,
         },
     },
     top_start_zone::hardware_menu::power_group::{
-        PowerReadings, PowerRowInput, power_profile::power_profile_control::PowerProfileControl,
+        PowerReadings, PowerRowFromParent,
+        power_profile::power_profile_control::PowerProfileControl,
     },
 };
 
@@ -87,22 +88,23 @@ impl BatteryTimeLeft {
 
 impl PanelNode for BatteryTimeLeft {
     type Message = BatteryTimeLeftMessage;
-    type Input<'input> = PowerRowInput<'input>;
+    type FromParent<'parent> = PowerRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PowerRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, BatteryTimeLeftMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            input: PowerRowInput<'node>,
+            from_parent: PowerRowFromParent<'node>,
         ) -> Element<'node, BatteryTimeLeftMessage> {
-            NodeValue::from(&input.readings.battery)
+            NodeValue::from(&from_parent.readings.battery)
                 .unlisted_while_missing()
                 .view(config, move |_battery| {
-                    match battery_time(input.readings, input.profile) {
+                    match battery_time(from_parent.readings, from_parent.profile) {
                         Some(time) => {
                             panel_text(&config.theme.font, time.label_text(config.calendar.locale))
                                 .into()
@@ -114,32 +116,32 @@ impl PanelNode for BatteryTimeLeft {
 
         fn icon_view<'node>(
             config: &Config,
-            input: PowerRowInput<'_>,
+            from_parent: PowerRowFromParent<'_>,
         ) -> Element<'node, BatteryTimeLeftMessage> {
-            let look = match battery_time(input.readings, input.profile) {
+            let look = match battery_time(from_parent.readings, from_parent.profile) {
                 Some(time) => time.status_look(),
                 None => StatusLook::default(),
             };
 
-            match battery_time(input.readings, input.profile) {
+            match battery_time(from_parent.readings, from_parent.profile) {
                 Some(time) => time.glyph(),
                 None => IconGlyph::from(Phosphor::Hourglass(Weight::Regular)),
             }
             .view(config.theme.font.icon_size_px, look.glyph_color())
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, input))
-                    .value(value_view(config, input))
+                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input))
-                .value(value_view(config, input))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
+                .value(value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -165,16 +167,16 @@ impl CardedNode for BatteryTimeLeft {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.readings;
-        let profile = input.profile;
+        let readings = from_parent.readings;
+        let profile = from_parent.profile;
         let sections = {
             match battery_time(readings, profile) {
                 Some(time) => readings.battery.hover_card_with(time.hover_card()),
                 None => Vec::new(),
             }
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

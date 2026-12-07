@@ -22,25 +22,26 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, NodeAction, NodeGesture, NodeGestures, NodeOpening, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        DrawPlacement, GestureResponse, NodeAction, NodeGesture, NodeGestures, NodeOpening,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     slider_control::ControlMessage,
 };
 
 impl PanelNode for AudioGroup {
     type Message = AudioMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AudioMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
-                .gestures(config, place)
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
+                .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -48,14 +49,14 @@ impl PanelNode for AudioGroup {
                         .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_and_listed = |pin: PinState, presence: Presence| {
                     pin == PinState::Pinned && presence == Presence::Listed
                 };
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(self.icon_view(config))
                         .value(self.headline_view(config))
-                        .pressed_by(self.gestures(config, place))
+                        .pressed_by(self.gestures(config, ()))
                         .group_view(&self.state, config)
                 });
                 let connection = pinned_and_listed(
@@ -64,14 +65,7 @@ impl PanelNode for AudioGroup {
                 )
                 .then(|| {
                     self.audio_connection
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: &self.audio,
-                                place,
-                            },
-                        )
+                        .view(config, clock, placement, &self.audio)
                         .map(AudioMessage::AudioConnection)
                 });
                 let speaker = pinned_and_listed(
@@ -80,14 +74,7 @@ impl PanelNode for AudioGroup {
                 )
                 .then(|| {
                     self.speaker
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: &self.audio,
-                                place,
-                            },
-                        )
+                        .view(config, clock, placement, &self.audio)
                         .map(AudioMessage::Speaker)
                 });
                 let microphone = pinned_and_listed(
@@ -96,14 +83,7 @@ impl PanelNode for AudioGroup {
                 )
                 .then(|| {
                     self.microphone
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: &self.audio,
-                                place,
-                            },
-                        )
+                        .view(config, clock, placement, &self.audio)
                         .map(AudioMessage::Microphone)
                 });
                 Row::with_children(
@@ -116,7 +96,7 @@ impl PanelNode for AudioGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
+            DrawPlacement::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
@@ -126,7 +106,7 @@ impl PanelNode for AudioGroup {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _place: NodePlace,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AudioMessage> {
         match self.speaker.presence(&self.audio) {
             Presence::Listed => NodeGestures {

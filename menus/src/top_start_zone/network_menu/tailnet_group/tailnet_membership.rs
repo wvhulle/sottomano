@@ -39,8 +39,8 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -218,14 +218,14 @@ impl TailscaleMembership {
 
 impl PanelNode for TailscaleMembership {
     type Message = TailnetRowMessage;
-    type Input<'input> = PlacedReading<'input, TailnetReadings>;
+    type FromParent<'parent> = &'parent TailnetReadings;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, TailnetReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = input.reading;
+        let readings = from_parent;
         let switch = readings
             .tailscale
             .get()
@@ -269,7 +269,8 @@ impl PanelNode for TailscaleMembership {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, TailnetReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, TailnetRowMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -307,20 +308,20 @@ impl PanelNode for TailscaleMembership {
             )
         }
 
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.reading, clock))
-                        .value(value_view(config, input.reading, clock, &gestures))
+                        .icon(move |_engagement| icon_view(config, from_parent, clock))
+                        .value(value_view(config, from_parent, clock, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
-                    icon_view(config, input.reading, clock),
-                    value_view(config, input.reading, clock, &gestures)
+                    icon_view(config, from_parent, clock),
+                    value_view(config, from_parent, clock, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -328,7 +329,7 @@ impl PanelNode for TailscaleMembership {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, clock, &gestures),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, clock, &gestures),
         }
     }
 
@@ -354,14 +355,14 @@ impl CardedNode for TailscaleMembership {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = {
             readings
                 .tailscale
                 .sections_described_by(|tailscale| tailscale_hover_card(tailscale, clock))
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

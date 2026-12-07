@@ -9,10 +9,8 @@ use sottomano_toml_config::Config;
 
 use super::{OpenRouterCreditGroup, OpenRouterCreditMessage};
 use crate::{
-    bottom_end_zone::services_menu::{most_used_model::RankingRowInput, row_shown},
-    group_indicators::node_tree::{
-        CardedNode, IndicatorState, NodePlace, PanelNode, PlacedReading, Presence,
-    },
+    bottom_end_zone::services_menu::{most_used_model::RankingRowFromParent, row_shown},
+    group_indicators::node_tree::{CardedNode, DrawPlacement, IndicatorState, PanelNode, Presence},
 };
 
 impl OpenRouterCreditGroup {
@@ -25,7 +23,7 @@ impl OpenRouterCreditGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             IndicatorState::menu_item,
         )
     }
@@ -34,14 +32,13 @@ impl OpenRouterCreditGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, OpenRouterCreditMessage>) -> Placed,
     ) -> Vec<Placed> {
         let ranking_rows = self.model_ranking().into_iter().flat_map(|ranking| {
-            let input = RankingRowInput {
+            let input = RankingRowFromParent {
                 ranking,
                 source: &self.spend,
-                place,
             };
             [
                 row_shown(
@@ -53,7 +50,7 @@ impl OpenRouterCreditGroup {
                     placed(
                         &self.most_used_model.state,
                         self.most_used_model
-                            .view(config, clock, input)
+                            .view(config, clock, place, input)
                             .map(OpenRouterCreditMessage::MostUsedModel),
                     )
                 }),
@@ -66,7 +63,7 @@ impl OpenRouterCreditGroup {
                     placed(
                         &self.most_used_spend.state,
                         self.most_used_spend
-                            .view(config, clock, input)
+                            .view(config, clock, place, input)
                             .map(OpenRouterCreditMessage::MostUsedSpend),
                     )
                 }),
@@ -93,7 +90,7 @@ impl OpenRouterCreditGroup {
                 placed(
                     &self.strict_budget.state,
                     self.strict_budget
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(OpenRouterCreditMessage::StrictBudget),
                 )
             }),
@@ -106,7 +103,7 @@ impl OpenRouterCreditGroup {
                 placed(
                     &self.best_models.state,
                     self.best_models
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(OpenRouterCreditMessage::BestModels),
                 )
             }),
@@ -129,32 +126,22 @@ impl OpenRouterCreditGroup {
         let headline_name = self.credit_spend.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.credit_spend.name() => Some(self.credit_spend.hover_card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: &self.spend,
-                    place: NodePlace::PanelItem,
-                },
-            )),
-            name if *name == self.strict_budget.name() => Some(self.strict_budget.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
-            name if *name == self.best_models.name() => Some(self.best_models.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.credit_spend.name() => {
+                Some(self.credit_spend.hover_card(config, clock, &self.spend))
+            }
+            name if *name == self.strict_budget.name() => {
+                Some(self.strict_budget.hover_card(config, clock, ()))
+            }
+            name if *name == self.best_models.name() => {
+                Some(self.best_models.hover_card(config, clock, ()))
+            }
             name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
                 self.most_used_model.hover_card(
                     config,
                     clock,
-                    RankingRowInput {
+                    RankingRowFromParent {
                         ranking,
                         source: &self.spend,
-                        place: NodePlace::PanelItem,
                     },
                 )
             }),
@@ -162,10 +149,9 @@ impl OpenRouterCreditGroup {
                 self.most_used_spend.hover_card(
                     config,
                     clock,
-                    RankingRowInput {
+                    RankingRowFromParent {
                         ranking,
                         source: &self.spend,
-                        place: NodePlace::PanelItem,
                     },
                 )
             }),

@@ -26,8 +26,8 @@ use super::disk_drive_card::DiskReadings;
 use crate::group_indicators::{
     gauge::{Gauge, percent_fill},
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
 };
 
@@ -79,31 +79,32 @@ impl DiskSpace {
 
 impl PanelNode for DiskSpace {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, DiskReadings>;
+    type FromParent<'parent> = &'parent DiskReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, DiskReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(Phosphor::HardDrive(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(Self::value_view(config, input.reading))
+                    .value(Self::value_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config))
-                .value(Self::value_view(config, input.reading))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+                .value(Self::value_view(config, from_parent))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => Self::value_view(config, input.reading),
+            DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
         }
     }
 
@@ -126,10 +127,10 @@ impl CardedNode for DiskSpace {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = { readings.space.sections_described_by(disk_space_hover_card) };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

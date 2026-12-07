@@ -31,8 +31,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, DrawPlacement, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -121,28 +121,29 @@ impl ProtonDbRow {}
 
 impl PanelNode for ProtonDbRow {
     type Message = ProtonDbMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ProtonDbMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ProtonDbMessage> {
             IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -179,7 +180,7 @@ impl CardedNode for ProtonDbRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
         let sections = {
             let app_id = self.app_id;
@@ -187,6 +188,6 @@ impl CardedNode for ProtonDbRow {
                 compatibility_sections(app_id, compatibility)
             })
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

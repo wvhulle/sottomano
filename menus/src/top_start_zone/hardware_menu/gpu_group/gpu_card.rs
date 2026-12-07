@@ -33,8 +33,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, CardedNode, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -118,11 +118,8 @@ impl GpuCard {
         .any(|liveness| *liveness != Liveness::Closed)
     }
 
-    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, GpuDevice> {
-        PlacedReading {
-            reading: &self.device,
-            place,
-        }
+    pub(super) fn row_input(&self) -> &'_ GpuDevice {
+        &self.device
     }
 
     pub fn rows_view<'node>(
@@ -134,7 +131,7 @@ impl GpuCard {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_row_state| true,
             IndicatorState::menu_item,
         )
@@ -144,7 +141,7 @@ impl GpuCard {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, GpuCardMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -153,7 +150,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_load.state,
                     self.gpu_load
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(GpuCardMessage::GpuLoad),
                 )
             }),
@@ -163,7 +160,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_core_clock.state,
                     self.gpu_core_clock
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(GpuCardMessage::GpuCoreClock),
                 )
             }),
@@ -171,7 +168,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_memory_use.state,
                     self.gpu_memory_use
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(GpuCardMessage::GpuMemoryUse),
                 )
             }),
@@ -181,7 +178,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_temperature.state,
                     self.gpu_temperature
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(GpuCardMessage::GpuTemperature),
                 )
             }),
@@ -190,7 +187,7 @@ impl GpuCard {
                     placed(
                         &self.gpu_power.state,
                         self.gpu_power
-                            .view(config, clock, self.row_input(place))
+                            .view(config, clock, place, self.row_input())
                             .map(GpuCardMessage::GpuPower),
                     )
                 }),
@@ -252,34 +249,36 @@ impl GpuCard {
 
 impl PanelNode for GpuCard {
     type Message = GpuCardMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, GpuCardMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, GpuCardMessage> {
             IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(GpuLoad::value_view(config, &self.device))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -287,14 +286,14 @@ impl PanelNode for GpuCard {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |row_state| row_state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => {
+            DrawPlacement::Handle(_) => {
                 row![icon_view(config), GpuLoad::value_view(config, &self.device)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)

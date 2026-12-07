@@ -16,7 +16,7 @@ use sottomano_toml_config::Config;
 
 use super::{install_size::size_text, steam_tools::wrench_view};
 use crate::group_indicators::node_tree::{
-    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 
 fn tool_sections(
@@ -47,21 +47,21 @@ pub struct SteamToolRow {
 }
 
 #[derive(Clone, Copy)]
-pub struct ToolRowInput<'input> {
-    pub installed_app: &'input InstalledSteamApp,
-    pub folder_usage: &'input SteamLibraryFolderUsage,
-    pub place: NodePlace,
+pub struct ToolRowFromParent<'parent> {
+    pub installed_app: &'parent InstalledSteamApp,
+    pub folder_usage: &'parent SteamLibraryFolderUsage,
 }
 
 impl PanelNode for SteamToolRow {
     type Message = NodeStateMessage;
-    type Input<'input> = ToolRowInput<'input>;
+    type FromParent<'parent> = ToolRowFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ToolRowInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
@@ -74,18 +74,18 @@ impl PanelNode for SteamToolRow {
             .into()
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| wrench_view(config))
-                    .value(value_view(config, input.installed_app))
+                    .value(value_view(config, from_parent.installed_app))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(wrench_view(config))
-                .value(value_view(config, input.installed_app))
+            DrawPlacement::PanelItem => PanelItem::new(wrench_view(config))
+                .value(value_view(config, from_parent.installed_app))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.installed_app),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.installed_app),
         }
     }
 
@@ -108,11 +108,11 @@ impl CardedNode for SteamToolRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ToolRowInput<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(tool_sections(
-            input.installed_app,
-            input.folder_usage,
+        self.gestures(config, from_parent).hover_card(tool_sections(
+            from_parent.installed_app,
+            from_parent.folder_usage,
             config,
         ))
     }

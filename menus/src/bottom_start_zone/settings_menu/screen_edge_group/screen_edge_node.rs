@@ -13,11 +13,11 @@ use super::{ScreenEdgeGroup, ScreenEdgeMessage};
 use crate::{
     bottom_start_zone::settings_menu::{
         setting_slider_row::SliderRowMessage,
-        setting_switch_row::{SwitchRowInput, SwitchRowMessage},
+        setting_switch_row::{SwitchRowFromParent, SwitchRowMessage},
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
-        node_tree::{NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode},
+        node_tree::{DrawPlacement, NodeAction, NodeOpening, NodeStateMessage, PanelNode},
         slider_control::Action as SliderAction,
     },
 };
@@ -28,15 +28,15 @@ impl ScreenEdgeGroup {
         config: &'node Config,
         clock: Clock,
     ) -> Vec<Element<'node, ScreenEdgeMessage>> {
-        let place = NodePlace::PanelItem;
+        let place = DrawPlacement::PanelItem;
         pinned_view(self.edge_shadow.state.effective_pin(), || {
             self.edge_shadow
                 .view(
                     config,
                     clock,
-                    SwitchRowInput {
+                    place,
+                    SwitchRowFromParent {
                         setting: self.visibility,
-                        place,
                     },
                 )
                 .map(ScreenEdgeMessage::EdgeShadow)
@@ -46,7 +46,7 @@ impl ScreenEdgeGroup {
             self.edge_shadow_opacity.state.effective_pin(),
             || {
                 self.edge_shadow_opacity
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(ScreenEdgeMessage::EdgeShadowOpacity)
             },
         ))
@@ -54,7 +54,7 @@ impl ScreenEdgeGroup {
             self.edge_shadow_reach.state.effective_pin(),
             || {
                 self.edge_shadow_reach
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(ScreenEdgeMessage::EdgeShadowReach)
             },
         ))
@@ -64,30 +64,35 @@ impl ScreenEdgeGroup {
 
 impl PanelNode for ScreenEdgeGroup {
     type Message = ScreenEdgeMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ScreenEdgeMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
-                config,
-                layout,
-                &self.name(),
-                Phosphor::SquareHalfBottom(Weight::Regular).into(),
-                self.state.toggles(config, MenuRowEmphasis::Plain),
-            ),
-            NodePlace::PanelItem => settings_panel_strip(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
+                settings_group_header(
+                    config,
+                    layout,
+                    &self.name(),
+                    Phosphor::SquareHalfBottom(Weight::Regular).into(),
+                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                )
+            }
+            DrawPlacement::PanelItem => settings_panel_strip(
                 config,
                 Phosphor::SquareHalfBottom(Weight::Regular).into(),
                 &self.state,
                 self.pinned_rows_view(config, clock),
             ),
-            NodePlace::Handle(_) => IconGlyph::from(Phosphor::SquareHalfBottom(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color),
+            DrawPlacement::Handle(_) => {
+                IconGlyph::from(Phosphor::SquareHalfBottom(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color)
+            }
         }
     }
 

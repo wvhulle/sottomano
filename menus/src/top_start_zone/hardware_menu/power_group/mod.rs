@@ -38,8 +38,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, CardedNode, GroupState, IndicatorState, Liveness, NodeAction,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
+        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -61,10 +61,9 @@ pub struct PowerReadings {
 }
 
 #[derive(Clone, Copy)]
-pub struct PowerRowInput<'input> {
-    pub readings: &'input PowerReadings,
-    pub profile: &'input PowerProfileControl,
-    pub place: NodePlace,
+pub struct PowerRowFromParent<'parent> {
+    pub readings: &'parent PowerReadings,
+    pub profile: &'parent PowerProfileControl,
 }
 
 pub struct PowerGroup {
@@ -131,11 +130,10 @@ impl PowerGroup {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> PowerRowInput<'_> {
-        PowerRowInput {
+    fn row_input(&self) -> PowerRowFromParent<'_> {
+        PowerRowFromParent {
             readings: &self.readings,
             profile: &self.power_profile.profile,
-            place,
         }
     }
 
@@ -154,13 +152,13 @@ impl PowerGroup {
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
-        place: NodePlace,
+        place: DrawPlacement,
     ) -> Element<'node, PowerMessage> {
         match (&self.readings.battery, place) {
             (SubscribedSnapshot::Available { .. }, _) => {
                 BatteryCharge::value_view(config, &self.readings)
             }
-            (SubscribedSnapshot::Unavailable { .. }, NodePlace::PanelItem) => self
+            (SubscribedSnapshot::Unavailable { .. }, DrawPlacement::PanelItem) => self
                 .power_profile
                 .panel_view(config)
                 .map(PowerMessage::PowerProfile),
@@ -177,7 +175,7 @@ impl PowerGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             |_row_state| true,
             IndicatorState::menu_item,
         )
@@ -187,7 +185,7 @@ impl PowerGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, PowerMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -196,7 +194,7 @@ impl PowerGroup {
                 placed(
                     &self.power_profile.state,
                     self.power_profile
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(PowerMessage::PowerProfile),
                 )
             }),
@@ -204,7 +202,7 @@ impl PowerGroup {
                 placed(
                     &self.battery_charge.state,
                     self.battery_charge
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(PowerMessage::BatteryCharge),
                 )
             }),
@@ -213,7 +211,7 @@ impl PowerGroup {
                     placed(
                         &self.power_flow.state,
                         self.power_flow
-                            .view(config, clock, self.row_input(place))
+                            .view(config, clock, place, self.row_input())
                             .map(PowerMessage::PowerFlow),
                     )
                 }),
@@ -226,7 +224,7 @@ impl PowerGroup {
                 placed(
                     &self.battery_time_left.state,
                     self.battery_time_left
-                        .view(config, clock, self.row_input(place))
+                        .view(config, clock, place, self.row_input())
                         .map(PowerMessage::BatteryTimeLeft),
                 )
             }),
@@ -273,29 +271,31 @@ impl PowerGroup {
 
 impl PanelNode for PowerGroup {
     type Message = PowerMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, PowerMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(self.headline_view(config, place))
+                    .value(self.headline_view(config, placement))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => Row::with_children(
+            DrawPlacement::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Engagement::default()),
+                            DrawPlacement::Handle(Engagement::default()),
+                            (),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -303,17 +303,20 @@ impl PanelNode for PowerGroup {
                     .chain(self.placed_rows(
                         config,
                         clock,
-                        NodePlace::PanelItem,
+                        DrawPlacement::PanelItem,
                         |row_state| row_state.effective_pin() == PinState::Pinned,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config, place)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
+            DrawPlacement::Handle(_) => row![
+                self.icon_view(config),
+                self.headline_view(config, placement)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 
@@ -418,28 +421,21 @@ impl PowerGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.power_profile.name() => Some(self.power_profile.hover_card(
-                config,
-                clock,
-                NodePlace::PanelItem,
-            )),
+            name if *name == self.power_profile.name() => {
+                Some(self.power_profile.hover_card(config, clock, ()))
+            }
             name if *name == self.battery_charge.name() => Some(self.battery_charge.hover_card(
                 config,
                 clock,
-                self.row_input(NodePlace::PanelItem),
+                self.row_input(),
             )),
-            name if *name == self.power_flow.name() => Some(self.power_flow.hover_card(
-                config,
-                clock,
-                self.row_input(NodePlace::PanelItem),
-            )),
-            name if *name == self.battery_time_left.name() => {
-                Some(self.battery_time_left.hover_card(
-                    config,
-                    clock,
-                    self.row_input(NodePlace::PanelItem),
-                ))
+            name if *name == self.power_flow.name() => {
+                Some(self.power_flow.hover_card(config, clock, self.row_input()))
             }
+            name if *name == self.battery_time_left.name() => Some(
+                self.battery_time_left
+                    .hover_card(config, clock, self.row_input()),
+            ),
             _ => None,
         }
     }

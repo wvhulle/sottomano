@@ -18,17 +18,16 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     toggle_control::SwitchPosition,
     unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchMessage},
 };
 
 #[derive(Clone, Copy)]
-pub struct ServerSwitchInput {
+pub struct ServerSwitchFromParent {
     pub readiness: ServiceReadiness,
-    pub place: NodePlace,
 }
 
 pub struct ServerSwitchRow {
@@ -78,7 +77,7 @@ impl ServerSwitchRow {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: ServerSwitchInput,
+        input: ServerSwitchFromParent,
     ) -> Element<'node, ServerSwitchMessage> {
         self.gestures(config, input).power_glyph().view(config)
     }
@@ -86,36 +85,39 @@ impl ServerSwitchRow {
 
 impl PanelNode for ServerSwitchRow {
     type Message = ServerSwitchMessage;
-    type Input<'input> = ServerSwitchInput;
+    type FromParent<'parent> = ServerSwitchFromParent;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ServerSwitchInput,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, ServerSwitchMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
-                .gestures(config, input)
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readiness))
-                        .value(self.value_view(config, input))
+                        .icon(move |_engagement| self.icon_view(config, from_parent.readiness))
+                        .value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readiness))
-                .value(self.value_view(config, input))
-                .pressed_by(self.gestures(config, input))
-                .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(self.icon_view(config, from_parent.readiness))
+                    .value(self.value_view(config, from_parent))
+                    .pressed_by(self.gestures(config, from_parent))
+                    .view(&self.state, config)
+            }
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: ServerSwitchInput,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ServerSwitchMessage> {
         let Some(activity) = self.switch.activity() else {
             return NodeGestures::default();
@@ -173,9 +175,9 @@ impl CardedNode for ServerSwitchRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        self.gestures(config, input)
-            .hover_card(self.switch.hover_card(input.readiness))
+        self.gestures(config, from_parent)
+            .hover_card(self.switch.hover_card(from_parent.readiness))
     }
 }

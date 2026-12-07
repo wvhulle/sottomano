@@ -27,8 +27,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use super::VpnReadings;
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -153,12 +153,12 @@ impl VpnConnectionRow {
 
 impl PanelNode for VpnConnectionRow {
     type Message = VpnConnectionMessage;
-    type Input<'input> = PlacedReading<'input, VpnReadings>;
+    type FromParent<'parent> = &'parent VpnReadings;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: PlacedReading<'node, VpnReadings>,
+        _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, VpnConnectionMessage> {
         let vpn_switch = self.connection.switch();
         NodeGestures {
@@ -187,7 +187,8 @@ impl PanelNode for VpnConnectionRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, VpnReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, VpnConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -198,20 +199,20 @@ impl PanelNode for VpnConnectionRow {
                 .view(config, |_| gestures.power_glyph().view(config))
         }
 
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(value_view(config, input.reading, &gestures))
+                        .value(value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
                     self.icon_view(config),
-                    value_view(config, input.reading, &gestures)
+                    value_view(config, from_parent, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -219,7 +220,7 @@ impl PanelNode for VpnConnectionRow {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
         }
     }
 
@@ -249,14 +250,14 @@ impl CardedNode for VpnConnectionRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = {
             readings
                 .network_manager_vpns
                 .hover_card_with(vpn_connection_hover_card(&self.connection))
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

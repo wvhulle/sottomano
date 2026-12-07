@@ -22,13 +22,12 @@ use super::{
     wallpaper_group::WallpaperMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 
 #[derive(Clone, Copy)]
-pub struct DisplayMenuInput<'input> {
-    pub place: NodePlace,
-    pub outputs: &'input HashMap<String, OutputInfo>,
+pub struct DisplayMenuFromParent<'parent> {
+    pub outputs: &'parent HashMap<String, OutputInfo>,
 }
 
 #[derive(Debug, Clone)]
@@ -72,45 +71,39 @@ impl DisplayMenu {
 
 impl PanelNode for DisplayMenu {
     type Message = DisplayMenuMessage;
-    type Input<'input> = DisplayMenuInput<'input>;
+    type FromParent<'parent> = DisplayMenuFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: DisplayMenuInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, DisplayMenuMessage> {
         let groups_at = |place| {
             [
                 self.monitor_group
-                    .view(
-                        config,
-                        clock,
-                        PlacedReading {
-                            reading: input.outputs,
-                            place,
-                        },
-                    )
+                    .view(config, clock, place, from_parent.outputs)
                     .map(DisplayMenuMessage::Monitor),
                 self.dark_mode_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(DisplayMenuMessage::DarkMode),
                 self.color_temperature_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(DisplayMenuMessage::ColorTemperature),
                 self.wallpaper_group
-                    .view(config, clock, place)
+                    .view(config, clock, place, ())
                     .map(DisplayMenuMessage::Wallpaper),
             ]
         };
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
-                Column::with_children(groups_at(NodePlace::MenuHeader(layout))).into()
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+                Column::with_children(groups_at(DrawPlacement::MenuHeader(layout))).into()
             }
-            NodePlace::PanelItem => row(groups_at(NodePlace::PanelItem))
+            DrawPlacement::PanelItem => row(groups_at(DrawPlacement::PanelItem))
                 .align_y(Alignment::Center)
                 .into(),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -193,10 +186,8 @@ impl DisplayMenu {
                 header: self.monitor_group.view(
                     config,
                     clock,
-                    PlacedReading {
-                        reading: outputs,
-                        place: NodePlace::MenuHeader(layout),
-                    },
+                    DrawPlacement::MenuHeader(layout),
+                    outputs,
                 ),
                 rows: self.monitor_group.rows_view(config, clock, outputs, layout),
             }
@@ -205,9 +196,12 @@ impl DisplayMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.dark_mode_group.state.identity.clone(),
-                header: self
-                    .dark_mode_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.dark_mode_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.dark_mode_group.rows_view(config, clock, layout),
             }
             .map(DisplayMenuMessage::DarkMode),
@@ -218,7 +212,8 @@ impl DisplayMenu {
                 header: self.color_temperature_group.view(
                     config,
                     clock,
-                    NodePlace::MenuHeader(layout),
+                    DrawPlacement::MenuHeader(layout),
+                    (),
                 ),
                 rows: self
                     .color_temperature_group
@@ -229,9 +224,12 @@ impl DisplayMenu {
         .chain(iter::once(
             CascadeGroup {
                 identity: self.wallpaper_group.state.identity.clone(),
-                header: self
-                    .wallpaper_group
-                    .view(config, clock, NodePlace::MenuHeader(layout)),
+                header: self.wallpaper_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                ),
                 rows: self.wallpaper_group.rows_view(config, clock, layout),
             }
             .map(DisplayMenuMessage::Wallpaper),

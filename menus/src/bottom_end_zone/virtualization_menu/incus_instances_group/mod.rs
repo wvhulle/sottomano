@@ -39,7 +39,7 @@ pub use self::incus_instance_row::{IncusInstanceMessage, IncusInstanceRow, Incus
 use super::{engine_containers::engine_failure_label, reconciled_rows::reconciled_rows};
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem, PanelNode,
         PinState, RestoredStates,
     },
     snapshot_absence::AbsenceCause,
@@ -197,7 +197,7 @@ impl IncusInstancesGroup {
             .map(|(name, instance)| {
                 instance.state.menu_item(
                     instance
-                        .view(config, clock, NodePlace::MenuRow(layout))
+                        .view(config, clock, DrawPlacement::MenuRow(layout), ())
                         .map(move |message| IncusInstancesMessage::Instance(name.clone(), message)),
                 )
             })
@@ -226,16 +226,17 @@ impl IncusInstancesGroup {
 
 impl PanelNode for IncusInstancesGroup {
     type Message = IncusInstancesMessage;
-    type Input<'input> = NodePlace;
+    type FromParent<'parent> = ();
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, IncusInstancesMessage> {
-        match place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         incus_glyph(),
@@ -246,7 +247,7 @@ impl PanelNode for IncusInstancesGroup {
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => {
                         vec![PanelItem::new(self.icon_view(config)).group_view(&self.state, config)]
@@ -259,17 +260,18 @@ impl PanelNode for IncusInstancesGroup {
                             .iter()
                             .filter(|(_name, row)| row.state.effective_pin() == PinState::Pinned)
                             .map(|(name, row)| {
-                                row.view(config, clock, NodePlace::PanelItem)
-                                    .map(move |message| {
+                                row.view(config, clock, DrawPlacement::PanelItem, ()).map(
+                                    move |message| {
                                         IncusInstancesMessage::Instance(name.clone(), message)
-                                    })
+                                    },
+                                )
                             }),
                     ),
                 )
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => self.icon_view(config),
+            DrawPlacement::Handle(_) => self.icon_view(config),
         }
     }
 
@@ -373,7 +375,7 @@ impl IncusInstancesGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.instances.get(&row.to_string()) {
-            Some(instance) => Some(instance.hover_card(config, clock, NodePlace::PanelItem)),
+            Some(instance) => Some(instance.hover_card(config, clock, ())),
             None => None,
         }
     }

@@ -6,13 +6,13 @@ use sottomano_toml_config::Config;
 
 use super::{
     SHOWN_WAITING_ENTRIES, SteamDownloadActivity, SteamDownloadsGroup, SteamDownloadsMessage,
-    download_entry::{DownloadEntryInput, entry_app},
-    download_rate::HiddenEntriesInput,
+    download_entry::{DownloadEntryFromParent, entry_app},
+    download_rate::HiddenEntriesFromParent,
     waiting_entries,
 };
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
-    group_indicators::node_tree::{IndicatorState, NodePlace, PanelNode, PlacedReading},
+    group_indicators::node_tree::{DrawPlacement, IndicatorState, PanelNode},
 };
 
 impl SteamDownloadsGroup {
@@ -21,7 +21,7 @@ impl SteamDownloadsGroup {
         config: &'node Config,
         entry: &'node SteamContentEntry,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         selection: RowSelection,
         placed: &impl Fn(&IndicatorState, Element<'node, SteamDownloadsMessage>) -> Placed,
     ) -> Option<Placed> {
@@ -35,10 +35,10 @@ impl SteamDownloadsGroup {
                 .view(
                     config,
                     clock,
-                    DownloadEntryInput {
+                    place,
+                    DownloadEntryFromParent {
                         entry,
                         activity: &self.content_activity,
-                        place,
                     },
                 )
                 .map(move |message| SteamDownloadsMessage::Entry(app_name.clone(), message)),
@@ -54,7 +54,7 @@ impl SteamDownloadsGroup {
         self.placed_rows(
             config,
             clock,
-            NodePlace::MenuRow(layout),
+            DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
             IndicatorState::menu_item,
         )
@@ -64,7 +64,7 @@ impl SteamDownloadsGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: NodePlace,
+        place: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, SteamDownloadsMessage>) -> Placed,
     ) -> Vec<Placed> {
@@ -78,14 +78,7 @@ impl SteamDownloadsGroup {
                 vec![placed(
                     &self.rate.state,
                     self.rate
-                        .view(
-                            config,
-                            clock,
-                            PlacedReading {
-                                reading: activity,
-                                place,
-                            },
-                        )
+                        .view(config, clock, place, activity)
                         .map(SteamDownloadsMessage::Rate),
                 )]
             }
@@ -111,10 +104,8 @@ impl SteamDownloadsGroup {
                     .view(
                         config,
                         clock,
-                        HiddenEntriesInput {
-                            hidden_count,
-                            place,
-                        },
+                        place,
+                        HiddenEntriesFromParent { hidden_count },
                     )
                     .map(SteamDownloadsMessage::HiddenEntries),
             )

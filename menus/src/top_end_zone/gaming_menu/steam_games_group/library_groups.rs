@@ -14,7 +14,7 @@ use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_toml_config::Config;
 
 use super::{
-    GameActivity, GameRowInput,
+    GameActivity, GameRowFromParent,
     game_processes::{GAME_PROCESSES_NAME, GameProcessesRow},
     install_size::{INSTALL_SIZE_NAME, InstallSizeRow},
     protondb_rating::{PROTONDB_NAME, ProtonDbMessage, ProtonDbRow},
@@ -26,7 +26,7 @@ use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+            DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
             PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -34,10 +34,9 @@ use crate::{
 };
 
 #[derive(Clone, Copy)]
-pub struct SteamGameInput<'input> {
-    pub activity: GameActivity<'input>,
-    pub icon_catalog: &'input IconCatalog,
-    pub place: NodePlace,
+pub struct SteamGameFromParent<'parent> {
+    pub activity: GameActivity<'parent>,
+    pub icon_catalog: &'parent IconCatalog,
 }
 
 pub struct SteamGame {
@@ -155,10 +154,8 @@ impl SteamGame {
         self.placed_rows(
             config,
             clock,
-            GameRowInput {
-                activity,
-                place: NodePlace::MenuRow(layout),
-            },
+            GameRowFromParent { activity },
+            DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
             IndicatorState::menu_item,
         )
@@ -168,11 +165,11 @@ impl SteamGame {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        row_input: GameRowInput<'node>,
+        row_input: GameRowFromParent<'node>,
+        place: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, SteamGameMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let place = row_input.place;
         let running = match row_input.activity {
             GameActivity::Running { .. } => [
                 selection
@@ -181,7 +178,7 @@ impl SteamGame {
                         placed(
                             &self.running_game.state,
                             self.running_game
-                                .view(config, clock, row_input)
+                                .view(config, clock, place, row_input)
                                 .map(SteamGameMessage::RunningGame),
                         )
                     }),
@@ -191,7 +188,7 @@ impl SteamGame {
                         placed(
                             &self.processes.state,
                             self.processes
-                                .view(config, clock, row_input)
+                                .view(config, clock, place, row_input)
                                 .map(SteamGameMessage::Processes),
                         )
                     }),
@@ -207,7 +204,7 @@ impl SteamGame {
                 placed(
                     &self.install_size.state,
                     self.install_size
-                        .view(config, clock, row_input)
+                        .view(config, clock, place, row_input)
                         .map(SteamGameMessage::InstallSize),
                 )
             });
@@ -216,7 +213,7 @@ impl SteamGame {
                 vec![placed(
                     &self.launch.state,
                     self.launch
-                        .view(config, clock, place)
+                        .view(config, clock, place, ())
                         .map(SteamGameMessage::Launch),
                 )]
             }
@@ -229,7 +226,7 @@ impl SteamGame {
                     placed(
                         &self.protondb.state,
                         self.protondb
-                            .view(config, clock, place)
+                            .view(config, clock, place, ())
                             .map(SteamGameMessage::ProtonDb),
                     )
                 }),
@@ -239,7 +236,7 @@ impl SteamGame {
                     placed(
                         &self.controller_config.state,
                         self.controller_config
-                            .view(config, clock, place)
+                            .view(config, clock, place, ())
                             .map(SteamGameMessage::ControllerConfig),
                     )
                 }),
@@ -249,7 +246,7 @@ impl SteamGame {
                     placed(
                         &self.store_page.state,
                         self.store_page
-                            .view(config, clock, place)
+                            .view(config, clock, place, ())
                             .map(SteamGameMessage::StorePage),
                     )
                 }),
@@ -296,44 +293,45 @@ impl SteamGame {
 
 impl PanelNode for SteamGame {
     type Message = SteamGameMessage;
-    type Input<'input> = SteamGameInput<'input>;
+    type FromParent<'parent> = SteamGameFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: SteamGameInput<'node>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, SteamGameMessage> {
-        match input.place {
-            NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.icon_catalog))
-                    .value(self.headline_view(config, input.activity))
+                    .icon(move |_engagement| self.icon_view(config, from_parent.icon_catalog))
+                    .value(self.headline_view(config, from_parent.activity))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
+            DrawPlacement::PanelItem => {
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
-                    PanelItem::new(self.icon_view(config, input.icon_catalog))
-                        .value(self.headline_view(config, input.activity))
+                    PanelItem::new(self.icon_view(config, from_parent.icon_catalog))
+                        .value(self.headline_view(config, from_parent.activity))
                         .group_view(&self.state, config)
                 });
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
-                    GameRowInput {
-                        activity: input.activity,
-                        place: input.place,
+                    GameRowFromParent {
+                        activity: from_parent.activity,
                     },
+                    DrawPlacement::PanelItem,
                     RowSelection::Pinned,
                     |_row_state, element| element,
                 )))
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![
-                self.icon_view(config, input.icon_catalog),
-                self.headline_view(config, input.activity)
+            DrawPlacement::Handle(_) => row![
+                self.icon_view(config, from_parent.icon_catalog),
+                self.headline_view(config, from_parent.activity)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)

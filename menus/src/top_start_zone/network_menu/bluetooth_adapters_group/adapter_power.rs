@@ -24,8 +24,8 @@ use zbus::zvariant::OwnedObjectPath;
 use super::{adapter_radio::power_description, bluetooth_adapter::BluetoothAdapterReadings};
 use crate::group_indicators::{
     node_tree::{
-        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        CardedNode, DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -75,14 +75,14 @@ impl AdapterPowerControl {}
 
 impl PanelNode for AdapterPowerControl {
     type Message = AdapterPowerMessage;
-    type Input<'input> = PlacedReading<'input, BluetoothAdapterReadings>;
+    type FromParent<'parent> = &'parent BluetoothAdapterReadings;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlacedReading<'node, BluetoothAdapterReadings>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AdapterPowerMessage> {
-        let readings = input.reading;
+        let readings = from_parent;
         let power = &readings.adapter.power;
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -108,7 +108,8 @@ impl PanelNode for AdapterPowerControl {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, BluetoothAdapterReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, AdapterPowerMessage> {
         fn value_view<'node>(
             config: &'node Config,
@@ -140,20 +141,20 @@ impl PanelNode for AdapterPowerControl {
             )
         }
 
-        let gestures = self.gestures(config, input);
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
+        let gestures = self.gestures(config, from_parent);
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.reading))
-                        .value(value_view(config, input.reading, &gestures))
+                        .icon(move |_engagement| icon_view(config, from_parent))
+                        .value(value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(
+            DrawPlacement::PanelItem => PanelItem::new(
                 row![
-                    icon_view(config, input.reading),
-                    value_view(config, input.reading, &gestures)
+                    icon_view(config, from_parent),
+                    value_view(config, from_parent, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -161,7 +162,7 @@ impl PanelNode for AdapterPowerControl {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
         }
     }
 
@@ -191,9 +192,9 @@ impl CardedNode for AdapterPowerControl {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = {
             vec![Section::new(
                 "Status",
@@ -203,6 +204,6 @@ impl CardedNode for AdapterPowerControl {
                 ]),
             )]
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

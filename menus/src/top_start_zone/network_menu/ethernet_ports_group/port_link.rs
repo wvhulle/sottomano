@@ -24,8 +24,8 @@ use super::ethernet_port::EthernetPortReadings;
 use crate::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
 };
 
@@ -115,25 +115,26 @@ impl PortLink {
 
 impl PanelNode for PortLink {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, EthernetPortReadings>;
+    type FromParent<'parent> = &'parent EthernetPortReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, EthernetPortReadings>,
+        placement: DrawPlacement,
+        from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, input.reading))
+                    .icon(move |_engagement| Self::icon_view(config, from_parent))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
-                PanelItem::new(Self::icon_view(config, input.reading)).view(&self.state, config)
+            DrawPlacement::PanelItem => {
+                PanelItem::new(Self::icon_view(config, from_parent)).view(&self.state, config)
             }
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -156,9 +157,9 @@ impl CardedNode for PortLink {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections: Vec<Section> = {
             let port = &readings.port;
             [Section::new(
@@ -173,6 +174,6 @@ impl CardedNode for PortLink {
             .chain(readings.port_detail_sections(port_identity_sections))
             .collect()
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }

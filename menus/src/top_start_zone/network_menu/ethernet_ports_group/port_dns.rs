@@ -14,8 +14,8 @@ use sottomano_toml_config::Config;
 use super::ethernet_port::EthernetPortReadings;
 use crate::{
     group_indicators::node_tree::{
-        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode,
     },
     top_start_zone::network_menu::interface_address_sections::{
         InterfaceDnsIndicator, dns_server_sections,
@@ -30,28 +30,29 @@ impl PortDns {}
 
 impl PanelNode for PortDns {
     type Message = NodeStateMessage;
-    type Input<'input> = PlacedReading<'input, EthernetPortReadings>;
+    type FromParent<'parent> = &'parent EthernetPortReadings;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlacedReading<'node, EthernetPortReadings>,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(InterfaceDnsIndicator::GLYPH)
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        match input.place {
-            NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
+        match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
-            NodePlace::Handle(_) => Space::new().into(),
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
 
@@ -74,9 +75,9 @@ impl CardedNode for PortDns {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::Input<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> HoverCard {
-        let readings = input.reading;
+        let readings = from_parent;
         let sections = {
             readings.port_detail_sections(|port| {
                 let PortLink::Up(link) = &port.link else {
@@ -85,6 +86,6 @@ impl CardedNode for PortDns {
                 dns_server_sections(&link.dns)
             })
         };
-        self.gestures(config, input).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(sections)
     }
 }
