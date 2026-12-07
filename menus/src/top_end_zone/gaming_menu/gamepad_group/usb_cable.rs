@@ -42,7 +42,6 @@ pub(super) const USB_CABLE_NAME: &str = "USB cable";
 
 pub struct UsbCable {
     pub role: UsbCableRole,
-    pub slot: usize,
 }
 
 impl UsbCable {
@@ -138,10 +137,7 @@ impl PanelNode for UsbCableRow {
         _clock: Clock,
         input: ControllerRowInput<'node>,
     ) -> Element<'node, UsbCableMessage> {
-        let Some(shown) = usb_cable_role(input.link.transport).map(|role| UsbCable {
-            role,
-            slot: input.gamepad.slot,
-        }) else {
+        let Some(shown) = usb_cable_role(input.link.transport).map(|role| UsbCable { role }) else {
             return Space::new().into();
         };
         let glyph = shown.glyph();
@@ -228,13 +224,8 @@ impl HoverCarded for UsbCableRow {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let sections = {
-            usb_cable_role(input.link.transport).map_or_else(Vec::new, |role| {
-                UsbCable {
-                    role,
-                    slot: input.gamepad.slot,
-                }
-                .hover_card()
-            })
+            usb_cable_role(input.link.transport)
+                .map_or_else(Vec::new, |role| UsbCable { role }.hover_card())
         };
         NodeCard::described(sections, &self.gestures(config, input))
     }

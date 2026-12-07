@@ -25,6 +25,7 @@ use sottomano_system_readings::{
         },
     },
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
@@ -82,7 +83,7 @@ fn sandbox_firecracker(clock: Clock) -> MicrovmGuest {
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::MicrovmGuests],
         messages: [MicrovmGuestsMessage::Machines(Ok(FamilyDetails {
             details: vec![ci_builder_microvm(clock), sandbox_firecracker(clock)],

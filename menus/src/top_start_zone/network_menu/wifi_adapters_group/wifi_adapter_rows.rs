@@ -104,7 +104,6 @@ impl WifiAdapterGroup {
     pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> NodeCard {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
-        let _readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);
         match row {
             name if *name == self.signal.name() => self.signal.card(config, clock, input),

@@ -28,6 +28,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
 };
+use sottomano_toml_config::screen_edges::Position;
 use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::showcased_group::MenuSeed;
@@ -114,7 +115,7 @@ fn paused_libvirt_domain(clock: Clock) -> RunningVirtualMachine {
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::VirtualMachines],
         messages: [VirtualMachinesMessage::Machines(Ok(
             VirtualMachinesReadout {

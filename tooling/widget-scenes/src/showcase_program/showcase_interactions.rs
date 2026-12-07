@@ -1,5 +1,6 @@
 use iced::Task;
 use sottomano_menus::{
+    bottom_start_zone::settings_menu::appearance_presets::AppearancePreset,
     group_indicators::{
         indicator_group_interaction::IndicatorGroupInteraction,
         node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
@@ -120,7 +121,7 @@ impl ShowcaseState {
 impl ShowcaseState {
     pub(super) fn apply_appearance_preset(
         &mut self,
-        preset: sottomano_menus::bottom_start_zone::settings_menu::appearance_presets::AppearancePreset,
+        preset: AppearancePreset,
     ) -> Task<ShowcaseMessage> {
         self.appearance = preset.applied_to(self.appearance);
         self.theme = configured_theme(&scheme_palette(&self.config, self.appearance.scheme));

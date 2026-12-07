@@ -1,3 +1,5 @@
+use std::mem;
+
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -59,7 +61,7 @@ impl PortableDeviceCard {
 
     pub fn reconcile_rows(&mut self, device: PortableMediaDevice) {
         self.device = device;
-        let mut previous_rows = std::mem::take(&mut self.access_rows);
+        let mut previous_rows = mem::take(&mut self.access_rows);
         let group_state = &self.state;
         let stored = &self.stored;
         self.access_rows = access_kinds(&self.device)

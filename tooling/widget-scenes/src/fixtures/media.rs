@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{iter, time::Duration};
 
 use reqwest::Url;
 use sottomano_menus::{
@@ -65,7 +65,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Media,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Media],
-        messages: std::iter::once(discovered)
+        messages: iter::once(discovered)
             .chain(samples)
             .chain(lyrics)
             .map(media_message)

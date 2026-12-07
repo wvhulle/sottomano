@@ -203,7 +203,7 @@ impl MicrovmGuestsGroup {
             .collect()
     }
 
-    fn to_guests(
+    fn forward_to_guests(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -319,14 +319,20 @@ impl PanelNode for MicrovmGuestsGroup {
 
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_guests(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_guests(&message, config, clock),
+                ])
             }
             MicrovmGuestsMessage::State(message) => {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_guests(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_guests(&inherit, config, clock),
+                ])
             }
         }
     }

@@ -6,7 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, stream};
 use serde::Deserialize;
 
 use crate::{

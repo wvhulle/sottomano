@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, mem};
 
 use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
 use sottomano_toml_config::Config;
@@ -44,7 +44,7 @@ impl MemoryBoardGroup {
         };
         let banks = matching_module_banks(&hardware.memory);
         let first_key = banks.first().map(bank_key);
-        let mut previous_slots = std::mem::take(&mut self.memory_slots);
+        let mut previous_slots = mem::take(&mut self.memory_slots);
         let names = NodeName::numbered_namesakes(banks.iter().map(MatchingModuleBank::bank_title));
         let group_state = &self.state;
         let stored = &self.stored;
@@ -80,7 +80,7 @@ impl MemoryBoardGroup {
         let Some(temperatures) = self.readings.module_temperatures.get() else {
             return;
         };
-        let mut previous_modules = std::mem::take(&mut self.module_temperatures);
+        let mut previous_modules = mem::take(&mut self.module_temperatures);
         let group_state = &self.state;
         let stored = &self.stored;
         self.module_temperatures = temperatures

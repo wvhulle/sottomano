@@ -95,7 +95,7 @@ impl HoverCarded for AdapterAddress {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let readings = input.reading;
-        let sections = 'sections: {
+        let sections = {
             let family = self.family;
             let device = readings.adapter.device.as_str();
             readings

@@ -5,7 +5,7 @@ use std::{
     time::SystemTime,
 };
 
-use futures::{Stream, StreamExt, TryStreamExt};
+use futures::Stream;
 use rustix::process::Signal;
 use serde::Deserialize;
 use sottomano_toml_config::severity::Severity;

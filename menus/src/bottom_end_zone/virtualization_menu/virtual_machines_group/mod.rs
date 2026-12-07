@@ -136,7 +136,7 @@ impl VirtualMachinesGroup {
             .collect()
     }
 
-    fn to_machines(
+    fn forward_to_machines(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -240,14 +240,20 @@ impl PanelNode for VirtualMachinesGroup {
 
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_machines(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_machines(&message, config, clock),
+                ])
             }
             VirtualMachinesMessage::State(message) => {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_machines(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_machines(&inherit, config, clock),
+                ])
             }
         }
     }

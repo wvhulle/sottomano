@@ -13,6 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -142,7 +143,7 @@ impl ComputeGroup {
                 core_temperatures: SubscribedSnapshot::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
-                    default_watch: sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch::Watched,
+                    default_watch: AlertWatch::Watched,
                     ..row_state(Temperature::NAME)
                 },
             },
@@ -272,7 +273,7 @@ impl ComputeGroup {
         .collect()
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -331,7 +332,11 @@ impl PanelNode for ComputeGroup {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .value(self.headline_view(
+                        config,
+                        clock,
+                        NodePlace::Handle(Engagement::default()),
+                    ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -445,12 +450,15 @@ impl PanelNode for ComputeGroup {
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
             ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             ComputeMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -519,7 +527,6 @@ impl HoverCarded for ComputeGroup {
     ) -> NodeCard {
         let headline_name = self.cpu_load.name();
         let row = self.state.headline_row(row, &headline_name);
-        let _readings = &self.readings;
         match row {
             name if *name == self.cpu_load.name() => {
                 self.cpu_load

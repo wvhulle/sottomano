@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Alignment, Element, Subscription,
@@ -117,7 +119,7 @@ impl MediaMenu {
             .cascade_groups(config, clock, layout)
             .into_iter()
             .map(|group| group.map(MediaMenuMessage::MediaPlayers))
-            .chain(std::iter::once(
+            .chain(iter::once(
                 CascadeGroup {
                     identity: self.audio_group.state.identity.clone(),
                     header: self
@@ -127,7 +129,7 @@ impl MediaMenu {
                 }
                 .map(MediaMenuMessage::Audio),
             ))
-            .chain(std::iter::once(
+            .chain(iter::once(
                 CascadeGroup {
                     identity: self.voice_dictation_group.state.identity.clone(),
                     header: self.voice_dictation_group.view(

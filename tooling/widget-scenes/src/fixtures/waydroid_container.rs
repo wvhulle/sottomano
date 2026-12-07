@@ -16,6 +16,7 @@ use sottomano_system_readings::{
     container_runtime_facts::ContainerMemoryUse,
     waydroid_container::{SessionLcdDensity, SessionUserName, WaydroidReadout, WaydroidState},
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
@@ -23,7 +24,7 @@ use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::WaydroidContainer],
         messages: [WaydroidGroupMessage::Readout(Ok(WaydroidReadout {
             state: WaydroidState::Session {

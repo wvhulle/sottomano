@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription, Task,
@@ -184,7 +186,7 @@ impl SettingsMenu {
         layout: MenuRowLayout,
         input: SettingsMenuInput<'node>,
     ) -> Vec<CascadeGroup<'node, SettingsMenuMessage>> {
-        std::iter::once(
+        iter::once(
             CascadeGroup {
                 identity: self.appearance_presets_group.state.identity.clone(),
                 header: self.appearance_presets_group.view(
@@ -204,7 +206,7 @@ impl SettingsMenu {
             }
             .map(SettingsMenuMessage::AppearancePresets),
         )
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.panel_settings_group.state.identity.clone(),
                 header: self.panel_settings_group.view(
@@ -221,7 +223,7 @@ impl SettingsMenu {
             }
             .map(SettingsMenuMessage::PanelSettings),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.sidebar_settings_group.state.identity.clone(),
                 header: self.sidebar_settings_group.view(
@@ -241,7 +243,7 @@ impl SettingsMenu {
             }
             .map(SettingsMenuMessage::SidebarSettings),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.notification_settings_group.state.identity.clone(),
                 header: self.notification_settings_group.view(
@@ -261,7 +263,7 @@ impl SettingsMenu {
             }
             .map(SettingsMenuMessage::NotificationSettings),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.compositor_styling_group.state.identity.clone(),
                 header: self.compositor_styling_group.view(
@@ -275,7 +277,7 @@ impl SettingsMenu {
             }
             .map(SettingsMenuMessage::CompositorStyling),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.screen_edge_group.state.identity.clone(),
                 header: self
@@ -285,7 +287,7 @@ impl SettingsMenu {
             }
             .map(SettingsMenuMessage::ScreenEdge),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.tooltip_settings_group.state.identity.clone(),
                 header: self.tooltip_settings_group.view(
@@ -297,7 +299,7 @@ impl SettingsMenu {
             }
             .map(SettingsMenuMessage::TooltipSettings),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.launcher_settings_group.state.identity.clone(),
                 header: self.launcher_settings_group.view(

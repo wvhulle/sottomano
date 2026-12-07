@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::path::PathBuf;
 
 use bytesize::ByteSize;
 use sottomano_menus::{
@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    self,
     steam_client_files::{
         protondb_compatibility_summary::{
             ProtonDbCompatibility, ProtonDbSummary, ProtonDbTier, ReportConfidence,
@@ -78,10 +78,6 @@ fn downloading_game() -> InstalledSteamApp {
         ByteSize::gib(11),
         ByteSize::gib(4),
     )
-}
-
-fn polled_every(seconds: u64) -> DeliveryCadence {
-    DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(seconds)))
 }
 
 #[must_use]

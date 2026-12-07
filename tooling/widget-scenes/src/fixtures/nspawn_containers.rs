@@ -1,4 +1,5 @@
 use std::{
+    iter,
     net::{IpAddr, Ipv4Addr, Ipv6Addr},
     path::PathBuf,
     time::Duration,
@@ -101,7 +102,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::NspawnContainers],
-        messages: std::iter::once(NspawnContainersMessage::Containers(Ok(
+        messages: iter::once(NspawnContainersMessage::Containers(Ok(
             NspawnContainersReadout { containers },
         )))
         .chain(switch_messages)

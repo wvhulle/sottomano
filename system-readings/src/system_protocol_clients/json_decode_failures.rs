@@ -1,4 +1,7 @@
-use std::fmt::{self, Display, Formatter};
+use std::{
+    error,
+    fmt::{self, Display, Formatter},
+};
 
 use serde_json::error::Category;
 
@@ -35,4 +38,4 @@ impl Display for JsonDecodeFailure {
     }
 }
 
-impl std::error::Error for JsonDecodeFailure {}
+impl error::Error for JsonDecodeFailure {}

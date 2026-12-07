@@ -125,7 +125,7 @@ impl CgroupMemoryLimitsGroup {
             .collect()
     }
 
-    fn to_cgroups(
+    fn forward_to_cgroups(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -229,12 +229,18 @@ impl PanelNode for CgroupMemoryLimitsGroup {
             ) => {
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_cgroups(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_cgroups(&message, config, clock),
+                ])
             }
             CgroupMemoryLimitsMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_cgroups(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_cgroups(&inherit, config, clock),
+                ])
             }
         }
     }

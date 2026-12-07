@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{iter, mem, path::PathBuf};
 
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
@@ -42,18 +42,14 @@ impl FilesystemCard {
                     .map(move |message| FilesystemMessage::Property(property, message)),
             )
         });
-        NodeAction::Batch(
-            std::iter::once(space_alert)
-                .chain(property_alerts)
-                .collect(),
-        )
+        NodeAction::Batch(iter::once(space_alert).chain(property_alerts).collect())
     }
 
     pub(super) fn reconcile_subvolumes(&mut self) {
         let Some(subvolume_usage) = self.readings.subvolume_usage.get() else {
             return;
         };
-        let mut previous_subvolumes = std::mem::take(&mut self.subvolumes);
+        let mut previous_subvolumes = mem::take(&mut self.subvolumes);
         let group_state = &self.state;
         let stored = &self.stored;
         self.subvolumes = subvolume_usage
@@ -121,7 +117,7 @@ impl FilesystemCard {
         )
     }
 
-    pub(super) fn to_rows(
+    pub(super) fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,

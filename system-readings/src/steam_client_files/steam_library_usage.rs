@@ -1,6 +1,6 @@
 use std::{collections::HashSet, future::ready, io};
 
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, stream};
 use rustix::fs::statvfs;
 
 use super::{

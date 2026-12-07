@@ -121,7 +121,6 @@ impl LocationGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, LocationMessage>> {
         let input = self.row_input(NodePlace::MenuRow(layout));
-        let _location = &self.location;
         [
             (self.presence_of_location_source() == Presence::Listed).then(|| {
                 self.location_source.state.menu_item(
@@ -164,7 +163,7 @@ impl LocationGroup {
         .collect()
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -357,12 +356,15 @@ impl PanelNode for LocationGroup {
             ) => {
                 self.system_bus.adopt(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             LocationMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -400,7 +402,6 @@ impl HoverCarded for LocationGroup {
         clock: Clock,
         row: &'node NodeName,
     ) -> NodeCard {
-        let _location = &self.location;
         match row {
             name if *name == self.location_source.name() => {
                 self.location_source

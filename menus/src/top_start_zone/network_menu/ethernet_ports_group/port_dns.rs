@@ -78,7 +78,7 @@ impl HoverCarded for PortDns {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let readings = input.reading;
-        let sections = 'sections: {
+        let sections = {
             readings.port_detail_sections(|port| {
                 let PortLink::Up(link) = &port.link else {
                     return Vec::new();

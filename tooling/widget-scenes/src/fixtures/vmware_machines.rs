@@ -19,6 +19,7 @@ use sottomano_system_readings::{
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing},
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
@@ -28,7 +29,7 @@ pub const HOVERED_MACHINE_PID: i32 = 63_118;
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::VmwareMachines],
         messages: [VmwareMachinesMessage::Detail(Ok(FamilyDetails {
             details: vec![VmwareMachine {

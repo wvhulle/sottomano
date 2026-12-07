@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, TryStreamExt};
+use futures::Stream;
 use procfs::process::Process as Proc;
 use zbus::{proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
 

@@ -1,4 +1,7 @@
-use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
+use corredo::{
+    engagement::Engagement,
+    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+};
 use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
@@ -29,7 +32,7 @@ use crate::group_indicators::node_tree::{
 };
 
 impl VoiceDictationGroup {
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -82,7 +85,11 @@ impl PanelNode for VoiceDictationGroup {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .value(self.headline_view(
+                        config,
+                        clock,
+                        NodePlace::Handle(Engagement::default()),
+                    ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -282,14 +289,17 @@ impl PanelNode for VoiceDictationGroup {
                 self.session_bus.adopt(&message);
 
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             VoiceDictationMessage::State(message) => {
                 self.session_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

@@ -135,7 +135,7 @@ impl PanelNode for TooltipSettingsGroup {
                 NodeAction::Batch(vec![
                     restored,
                     self.layer
-                        .to_rows(&message, config, clock)
+                        .forward_to_rows(&message, config, clock)
                         .map(TooltipSettingsMessage::Appearance),
                 ])
             }
@@ -148,7 +148,7 @@ impl PanelNode for TooltipSettingsGroup {
                 NodeAction::Batch(vec![
                     changed,
                     self.layer
-                        .to_rows(&inherit, config, clock)
+                        .forward_to_rows(&inherit, config, clock)
                         .map(TooltipSettingsMessage::Appearance),
                 ])
             }

@@ -236,7 +236,7 @@ impl LayerAppearanceControls {
         self.outline_opacity.slider.close();
     }
 
-    pub fn to_rows(
+    pub fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,

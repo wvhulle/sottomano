@@ -352,7 +352,7 @@ impl PanelSettingsGroup {
         }
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -361,7 +361,7 @@ impl PanelSettingsGroup {
         let switch_state = || SwitchRowMessage::State(message.clone());
         NodeAction::Batch(vec![
             self.layer
-                .to_rows(message, config, clock)
+                .forward_to_rows(message, config, clock)
                 .map(PanelSettingsMessage::Appearance),
             self.float_offset
                 .update(SliderRowMessage::State(message.clone()), config, clock)

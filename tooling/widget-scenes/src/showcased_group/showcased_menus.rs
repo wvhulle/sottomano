@@ -2,7 +2,9 @@ use std::{collections::HashMap, path::Path};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Task, widget::Row};
-use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
+use sottomano_compositor_model::{
+    compositor_output_facts::OutputInfo, compositor_window_state::CompositorWindowState,
+};
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_menus::{
     bottom_end_zone::{BottomEndMessage, session_menu::menu_routing::SessionMenuInput},
@@ -83,7 +85,7 @@ pub struct ShowcasedMenus {
     pub window_list: WindowList,
     pub workspace_switcher: WorkspaceSwitcher,
     pub app_launcher_menu: AppLauncherMenu,
-    outputs: HashMap<String, sottomano_compositor_model::compositor_output_facts::OutputInfo>,
+    outputs: HashMap<String, OutputInfo>,
     window_placement: Placement,
 }
 

@@ -198,7 +198,7 @@ impl PanelNode for ScopedLlamaServers {
                         .map(|(unit_name, instance)| {
                             let unit_name = unit_name.clone();
                             instance
-                                .to_rows(&message, config, clock)
+                                .forward_to_rows(&message, config, clock)
                                 .map(move |message| {
                                     ScopedServersMessage::Instance(unit_name.clone(), message)
                                 })

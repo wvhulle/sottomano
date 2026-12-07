@@ -17,7 +17,7 @@ use std::{
 
 use bytesize::ByteSize;
 use chrono::DateTime;
-use futures::{Stream, StreamExt, TryStreamExt};
+use futures::Stream;
 use libpod_engine_sampler::EngineSampler;
 use tokio::net::UnixStream;
 

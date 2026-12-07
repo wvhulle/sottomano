@@ -20,6 +20,7 @@ use sottomano_system_readings::{
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     flatpak_sandboxes::{FlatpakBranch, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing},
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
@@ -52,7 +53,7 @@ fn flatpak_sandbox(
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::FlatpakSandboxes],
         messages: [FlatpakSandboxesMessage::Detail(Ok(FamilyDetails {
             details: vec![

@@ -22,6 +22,7 @@ use sottomano_system_readings::{
         VirtualBoxFrontend, VirtualBoxMachine, VirtualBoxMachineListing, VirtualBoxSettingsFile,
     },
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
@@ -31,7 +32,7 @@ pub const HOVERED_MACHINE_PID: i32 = 61_402;
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::VirtualBoxMachines],
         messages: [VirtualBoxMachinesMessage::Detail(Ok(FamilyDetails {
             details: vec![VirtualBoxMachine {

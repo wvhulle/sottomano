@@ -1,7 +1,7 @@
 use std::{fs, str::FromStr};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryStreamExt};
+use futures::Stream;
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{

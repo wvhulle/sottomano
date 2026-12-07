@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, iter};
 
 use corredo::{
     engagement::Engagement,
@@ -244,7 +244,7 @@ impl MemoryBoardGroup {
         fixed_rows.chain(slot_rows).chain(module_rows).collect()
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -389,14 +389,17 @@ impl PanelNode for MemoryBoardGroup {
                 self.stored = RestoredStates::Restored(stored.clone());
                 let message = NodeStateMessage::Restore(stored);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             MemoryBoardMessage::State(message) => {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -404,7 +407,7 @@ impl PanelNode for MemoryBoardGroup {
     fn subscription(&self, config: &Config) -> Subscription<MemoryBoardMessage> {
         let group_liveness = self.state.liveness();
         let hardware = if any_live(
-            std::iter::once(group_liveness)
+            iter::once(group_liveness)
                 .chain(self.memory_slots.values().map(|slot| slot.state.liveness())),
         ) {
             self.system_bus
@@ -414,7 +417,7 @@ impl PanelNode for MemoryBoardGroup {
             Subscription::none()
         };
         let module_temperatures = if any_live(
-            std::iter::once(group_liveness).chain(
+            iter::once(group_liveness).chain(
                 self.module_temperatures
                     .values()
                     .map(|module| module.state.liveness()),

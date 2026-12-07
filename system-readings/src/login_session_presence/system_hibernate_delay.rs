@@ -203,6 +203,12 @@ fn time_unit_span(unit_name: &str) -> Result<Duration, TimeSpanError> {
     }
 }
 
+impl From<HibernateDelayReadError> for SourcePresence {
+    fn from(_failure: HibernateDelayReadError) -> Self {
+        SourcePresence::Present
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -215,11 +221,5 @@ mod tests {
             last_hibernate_delay_in("[Sleep]\nHibernateDelaySec=2h\nHibernateDelaySec=soon\n"),
             Some(HibernateDelay::Configured(Duration::from_hours(2)))
         );
-    }
-}
-
-impl From<HibernateDelayReadError> for SourcePresence {
-    fn from(_failure: HibernateDelayReadError) -> Self {
-        SourcePresence::Present
     }
 }

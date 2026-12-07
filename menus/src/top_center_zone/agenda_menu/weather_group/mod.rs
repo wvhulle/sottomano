@@ -1,3 +1,4 @@
+use corredo::engagement::Engagement;
 use situo_client::LocationUpdate;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
@@ -133,7 +134,7 @@ impl WeatherGroup {
             .map(WeatherMessage::OutsideTemperature)
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -206,13 +207,17 @@ impl PanelNode for WeatherGroup {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .value(self.headline_view(
+                        config,
+                        clock,
+                        NodePlace::Handle(Engagement::default()),
+                    ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::Handle(_) => row![
                 self.outside_temperature.icon_view(config),
-                self.headline_view(config, clock, NodePlace::Handle(Default::default()))
+                self.headline_view(config, clock, NodePlace::Handle(Engagement::default()))
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
@@ -223,7 +228,7 @@ impl PanelNode for WeatherGroup {
                         .value(self.headline_view(
                             config,
                             clock,
-                            NodePlace::Handle(Default::default()),
+                            NodePlace::Handle(Engagement::default()),
                         ))
                         .group_view(&self.state, config)
                 })
@@ -351,14 +356,17 @@ impl PanelNode for WeatherGroup {
                 self.system_bus.adopt(&message);
 
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             WeatherMessage::State(message) => {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

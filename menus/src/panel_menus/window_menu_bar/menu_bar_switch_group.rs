@@ -1,4 +1,7 @@
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
+use corredo::{
+    engagement::Engagement,
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+};
 use iced::{
     Alignment, Element,
     widget::{Row, row},
@@ -213,7 +216,7 @@ impl WindowMenuBarSwitch {
         }
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -259,7 +262,7 @@ impl PanelNode for WindowMenuBarSwitch {
                             clock,
                             PlacedReading {
                                 reading: input.reading,
-                                place: NodePlace::Handle(Default::default()),
+                                place: NodePlace::Handle(Engagement::default()),
                             },
                         ))
                         .group_view(&self.state, config)
@@ -304,12 +307,15 @@ impl PanelNode for WindowMenuBarSwitch {
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
             ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             WindowMenuBarSwitchMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

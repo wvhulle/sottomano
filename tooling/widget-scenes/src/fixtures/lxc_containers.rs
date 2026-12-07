@@ -20,6 +20,7 @@ use sottomano_system_readings::{
     container_runtime_facts::ContainerMemoryUse,
     lxc_containers::{LxcConfigFile, LxcContainer, LxcContainerListing},
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
@@ -29,7 +30,7 @@ pub const HOVERED_CONTAINER_NAME: &str = "media";
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::LxcContainers],
         messages: [LxcContainersMessage::Detail(Ok(FamilyDetails {
             details: vec![

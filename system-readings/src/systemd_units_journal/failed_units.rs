@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, stream};
 use tokio::task::spawn_blocking;
 use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
 

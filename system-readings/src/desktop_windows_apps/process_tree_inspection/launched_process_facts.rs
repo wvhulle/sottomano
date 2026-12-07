@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use futures::{Stream, TryStreamExt, stream};
+use futures::{Stream, stream};
 use procfs::process::Process as Proc;
 use sottomano_compositor_model::compositor_window_facts::WindowAppId;
 use tokio::task::spawn_blocking;

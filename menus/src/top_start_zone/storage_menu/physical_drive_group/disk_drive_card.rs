@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, mem};
 
 use corredo::{
     engagement::Engagement,
@@ -246,7 +246,6 @@ impl DiskDriveCard {
     pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         let headline_name = self.disk_space.name();
         let row = self.state.headline_row(row, &headline_name);
-        let _readings = &self.readings;
         match row {
             name if *name == self.disk_space.name() => {
                 self.disk_space
@@ -302,7 +301,7 @@ impl DiskDriveCard {
         let Some(occupancy) = self.readings.space.get() else {
             return NodeAction::None;
         };
-        let mut previous_members = std::mem::take(&mut self.bcachefs_members);
+        let mut previous_members = mem::take(&mut self.bcachefs_members);
         let group_state = &self.state;
         let stored = &self.stored;
         self.bcachefs_members = member_devices(occupancy)
@@ -342,7 +341,7 @@ impl DiskDriveCard {
         )
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -454,12 +453,15 @@ impl PanelNode for DiskDriveCard {
                 self.stored = RestoredStates::Restored(stored.clone());
                 let message = NodeStateMessage::Restore(stored);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             DiskDriveMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

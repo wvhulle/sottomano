@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription,
@@ -205,7 +207,7 @@ impl NetworkMenu {
                     .into_iter()
                     .map(|group| group.map(NetworkMenuMessage::BluetoothAdapters)),
             )
-            .chain(std::iter::once(
+            .chain(iter::once(
                 CascadeGroup {
                     identity: self.reachability.state.identity.clone(),
                     header: self
@@ -215,7 +217,7 @@ impl NetworkMenu {
                 }
                 .map(NetworkMenuMessage::Reachability),
             ))
-            .chain(std::iter::once(
+            .chain(iter::once(
                 CascadeGroup {
                     identity: self.tailnet.state.identity.clone(),
                     header: self
@@ -225,7 +227,7 @@ impl NetworkMenu {
                 }
                 .map(NetworkMenuMessage::Tailnet),
             ))
-            .chain(std::iter::once(
+            .chain(iter::once(
                 CascadeGroup {
                     identity: self.vpn_tunnels.state.identity.clone(),
                     header: self

@@ -200,7 +200,7 @@ impl IncusInstancesGroup {
             .collect()
     }
 
-    fn to_instances(
+    fn forward_to_instances(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -310,12 +310,18 @@ impl PanelNode for IncusInstancesGroup {
             ) => {
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_instances(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_instances(&message, config, clock),
+                ])
             }
             IncusInstancesMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_instances(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_instances(&inherit, config, clock),
+                ])
             }
         }
     }

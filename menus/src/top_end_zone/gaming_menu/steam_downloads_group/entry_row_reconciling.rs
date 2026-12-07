@@ -33,7 +33,7 @@ impl SteamDownloadsGroup {
         });
     }
 
-    pub(super) fn to_rows(
+    pub(super) fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,

@@ -1,6 +1,6 @@
 use std::{future::ready, num::NonZeroU32, sync::Arc};
 
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, stream};
 use futures_rx::RxExt;
 use zbus::{
     Connection, MatchRule, Message, MessageStream,

@@ -1,3 +1,5 @@
+use corredo::engagement::Engagement;
+
 use crate::group_indicators::node_tree::HoverCarded;
 mod calendar_date;
 pub(crate) mod time_of_day;
@@ -120,7 +122,7 @@ impl ClockGroup {
         .collect()
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -164,7 +166,11 @@ impl PanelNode for ClockGroup {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .value(self.headline_view(
+                        config,
+                        clock,
+                        NodePlace::Handle(Engagement::default()),
+                    ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -230,12 +236,15 @@ impl PanelNode for ClockGroup {
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
             ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             ClockMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

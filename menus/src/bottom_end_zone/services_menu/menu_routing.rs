@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Alignment, Element, Subscription,
@@ -251,7 +253,7 @@ impl ServicesMenu {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, ServicesMenuMessage>> {
-        std::iter::once(
+        iter::once(
             CascadeGroup {
                 identity: self.llama_server.state.identity.clone(),
                 header: self
@@ -261,7 +263,7 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::LlamaServer),
         )
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.ci_runs.state.identity.clone(),
                 header: self
@@ -271,7 +273,7 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::CiRuns),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.claude_usage.state.identity.clone(),
                 header: self
@@ -281,7 +283,7 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::ClaudeUsage),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.copilot_usage.state.identity.clone(),
                 header: self
@@ -291,7 +293,7 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::CopilotUsage),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.openrouter_credit.state.identity.clone(),
                 header: self
@@ -301,7 +303,7 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::OpenRouterCredit),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.systemd_manager.state.identity.clone(),
                 header: self
@@ -311,7 +313,7 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::SystemdManager),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.system_journal.state.identity.clone(),
                 header: self
@@ -321,7 +323,7 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::SystemJournal),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.user_journal.state.identity.clone(),
                 header: self
@@ -331,7 +333,7 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::UserJournal),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.pending_upgrades.state.identity.clone(),
                 header: self

@@ -1,3 +1,7 @@
+#[expect(
+    clippy::disallowed_types,
+    reason = "imported for the task origins the journal reader and the engine reads share"
+)]
 use std::{
     collections::{BTreeMap, HashMap},
     future::ready,
@@ -8,11 +12,6 @@ use std::{
 
 use futures::{Stream, StreamExt, stream};
 
-#[expect(
-    clippy::disallowed_types,
-    reason = "imported for the task origins the journal reader and the engine reads share"
-)]
-use crate::delivery_cadence_drivers::PeriodicPolling;
 use crate::{
     SnapshotFetch, SnapshotSource,
     ci_runner_tasks::{
@@ -22,7 +21,7 @@ use crate::{
         forgejo_runner_journal_repos::ForgejoTaskStart,
         sorted_unique,
     },
-    delivery_cadence_drivers::{CarriedRead, DeliveryCadence, SamplingNeed},
+    delivery_cadence_drivers::{CarriedRead, DeliveryCadence, PeriodicPolling, SamplingNeed},
     podman_container_engine::{
         libpod_running_containers::{
             ENGINE_POLL_PERIOD, EngineContainers, RunningContainer,

@@ -1,6 +1,6 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, StreamExt, TryStreamExt};
+use futures::Stream;
 use zbus::{Connection, proxy, proxy::CacheProperties};
 
 use crate::{

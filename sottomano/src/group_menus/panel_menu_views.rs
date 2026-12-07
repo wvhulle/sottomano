@@ -1,4 +1,4 @@
-use corredo::popovers::MenuRowLayout;
+use corredo::{popovers::MenuRowLayout, transitions::ExpansionState};
 use sottomano_menus::{
     bottom_start_zone::settings_menu::SettingsMenuInput,
     group_indicators::{
@@ -77,7 +77,7 @@ impl DesktopShell {
             assets: self.window_assets(),
             handle_badge,
             alerts: self.panel_alerts.topic(topic),
-            handle_expansion: corredo::transitions::ExpansionState::Collapsed,
+            handle_expansion: ExpansionState::Collapsed,
         }
     }
 

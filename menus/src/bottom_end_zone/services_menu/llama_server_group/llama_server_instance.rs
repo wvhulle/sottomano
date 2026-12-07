@@ -338,7 +338,7 @@ impl LlamaServerInstance {
         card.unwrap_or_default()
     }
 
-    pub fn to_rows(
+    pub fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,

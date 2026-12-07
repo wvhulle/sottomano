@@ -46,6 +46,7 @@ pub mod waydroid_container;
 pub mod weather;
 
 use std::{
+    convert,
     fmt::{Debug, Display},
     hash::Hash,
 };
@@ -81,8 +82,8 @@ pub enum SourcePresence {
 
 pub type SnapshotFetch<Source> = Result<Source, <Source as SnapshotSource>::Error>;
 
-impl From<std::convert::Infallible> for SourcePresence {
-    fn from(never: std::convert::Infallible) -> Self {
+impl From<convert::Infallible> for SourcePresence {
+    fn from(never: convert::Infallible) -> Self {
         match never {}
     }
 }

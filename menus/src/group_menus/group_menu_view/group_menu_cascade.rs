@@ -1,3 +1,5 @@
+use std::mem;
+
 use corredo::popovers::{CascadeOrientation, MenuEntry, MenuSubmenu, NestedMenuSurfaces};
 use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupIdentity, menu_handles::node_key::NodeKey,
@@ -54,7 +56,7 @@ impl<'model> TopicMenuNode<'model> {
                         if !holds_inspected {
                             return submenu.into();
                         }
-                        match std::mem::replace(&mut side_card, SideCard::Absent) {
+                        match mem::replace(&mut side_card, SideCard::Absent) {
                             SideCard::Shown(card) => submenu.beside_selected(card).into(),
                             SideCard::Absent => submenu.into(),
                         }

@@ -1,3 +1,5 @@
+use std::mem;
+
 use iced::{Element, Task};
 use sottomano_surfaces::{
     glyph_icons::{
@@ -173,7 +175,7 @@ impl IdlePauseGroups {
         &mut self,
         task: Task<IdlePauseMessage>,
     ) -> NodeAction<IdlePauseMessage> {
-        let mut previous_rows = std::mem::take(&mut self.blocker_rows);
+        let mut previous_rows = mem::take(&mut self.blocker_rows);
         let blockers = self.readings.pause_blockers.clone();
         blockers.into_iter().for_each(|blocker| {
             let key = BlockerKey::from(&blocker);

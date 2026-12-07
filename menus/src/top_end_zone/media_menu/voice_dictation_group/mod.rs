@@ -223,7 +223,6 @@ impl VoiceDictationGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, VoiceDictationMessage>> {
         let place = NodePlace::MenuRow(layout);
-        let _readings = &self.readings;
         let listed = |presence: Presence| presence == Presence::Listed;
         [
             Some(
@@ -334,7 +333,6 @@ impl HoverCarded for VoiceDictationGroup {
     ) -> NodeCard {
         let headline_name = self.dictation_phase.name();
         let row = self.state.headline_row(row, &headline_name);
-        let _readings = &self.readings;
         match row {
             name if *name == self.dictation_phase.name() => {
                 self.dictation_phase

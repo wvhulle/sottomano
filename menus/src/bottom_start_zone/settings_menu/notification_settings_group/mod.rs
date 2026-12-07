@@ -157,7 +157,7 @@ impl NotificationSettingsGroup {
         }
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -165,7 +165,7 @@ impl NotificationSettingsGroup {
     ) -> NodeAction<NotificationSettingsMessage> {
         NodeAction::Batch(vec![
             self.layer
-                .to_rows(message, config, clock)
+                .forward_to_rows(message, config, clock)
                 .map(NotificationSettingsMessage::Appearance),
             self.toast_layout
                 .update(SwitchRowMessage::State(message.clone()), config, clock)
@@ -255,7 +255,10 @@ impl PanelNode for NotificationSettingsGroup {
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
             ) => {
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             NotificationSettingsMessage::State(message) => {
                 let changed = self.state.update(message);
@@ -263,7 +266,7 @@ impl PanelNode for NotificationSettingsGroup {
                     self.layer.close();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

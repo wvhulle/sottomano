@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription,
@@ -126,7 +128,7 @@ impl HardwareMenu {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, HardwareMenuMessage>> {
-        std::iter::once(
+        iter::once(
             CascadeGroup {
                 identity: self.power_group.state.identity.clone(),
                 header: self
@@ -136,7 +138,7 @@ impl HardwareMenu {
             }
             .map(HardwareMenuMessage::Power),
         )
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.compute_group.state.identity.clone(),
                 header: self
@@ -146,7 +148,7 @@ impl HardwareMenu {
             }
             .map(HardwareMenuMessage::Compute),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.memory_board_group.state.identity.clone(),
                 header: self

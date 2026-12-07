@@ -352,7 +352,7 @@ impl HoverCarded for CpuTemperature {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let readings = input.reading;
-        let sections = 'sections: {
+        let sections = {
             let live = readings.live();
             let throttling = readings.cpu_clock.sections_described_by(|cpu_clock| {
                 let activity = &cpu_clock.thermal_throttle_activity;

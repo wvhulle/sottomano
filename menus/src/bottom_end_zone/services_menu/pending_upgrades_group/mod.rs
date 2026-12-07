@@ -1,3 +1,4 @@
+use corredo::engagement::Engagement;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
 use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
@@ -164,7 +165,7 @@ impl PendingUpgradesGroup {
         .collect()
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -215,7 +216,11 @@ impl PanelNode for PendingUpgradesGroup {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .value(self.headline_view(
+                        config,
+                        clock,
+                        NodePlace::Handle(Engagement::default()),
+                    ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -225,7 +230,7 @@ impl PanelNode for PendingUpgradesGroup {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            NodePlace::Handle(Default::default()),
+                            NodePlace::Handle(Engagement::default()),
                         ))
                         .group_view(&self.state, config)
                     })
@@ -287,14 +292,17 @@ impl PanelNode for PendingUpgradesGroup {
                 self.system_bus.adopt(&message);
 
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             PendingUpgradesMessage::State(message) => {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

@@ -272,12 +272,11 @@ impl SnapshotSource for GgufModelCard {
 
     fn snapshot_stream(model_file: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(async move {
-            let read = spawn_blocking(move || read_model_card(&model_file))
+            spawn_blocking(move || read_model_card(&model_file))
                 .await
                 .unwrap_or_else(|join_error| {
                     Err(GgufHeaderError::Unreadable(join_error.to_string()))
-                });
-            read
+                })
         })
     }
 

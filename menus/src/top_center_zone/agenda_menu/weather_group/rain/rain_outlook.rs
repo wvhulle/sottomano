@@ -23,6 +23,7 @@ use crate::group_indicators::{
         HoverCarded, IndicatorState, MissingCause, NodeAction, NodeCard, NodePlace,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
+    snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -71,11 +72,11 @@ impl RainOutlook {
         let failure_look = self
             .rain
             .failure()
-            .map(crate::group_indicators::snapshot_absence::AbsenceCause::shown_status_look)
+            .map(AbsenceCause::shown_status_look)
             .or_else(|| {
                 self.precipitation_model
                     .failure()
-                    .map(crate::group_indicators::snapshot_absence::AbsenceCause::shown_status_look)
+                    .map(AbsenceCause::shown_status_look)
             });
         match failure_look {
             Some(status_look) => NodeValue::Missing(MissingCause {

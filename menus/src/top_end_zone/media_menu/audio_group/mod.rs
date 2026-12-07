@@ -294,7 +294,7 @@ impl AudioGroup {
         ])
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,

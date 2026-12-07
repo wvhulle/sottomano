@@ -193,7 +193,7 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
         NodeAction::None
     }
 
-    fn to_members(
+    fn forward_to_members(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -307,12 +307,18 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
             ) => {
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_members(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_members(&message, config, clock),
+                ])
             }
             ContainerFamilyMessage::State(message) => {
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_members(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_members(&inherit, config, clock),
+                ])
             }
         }
     }

@@ -21,6 +21,7 @@ use sottomano_system_readings::{
         InstanceKind,
     },
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::MenuSeed;
 
@@ -59,7 +60,7 @@ fn daemon_instance(
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::IncusInstances],
         messages: [IncusInstancesMessage::Details(
             InstanceDaemon::Incus,

@@ -174,7 +174,7 @@ impl PodmanEnginesGroup {
         )
     }
 
-    fn to_containers(
+    fn forward_to_containers(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -285,14 +285,20 @@ impl PanelNode for PodmanEnginesGroup {
 
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_containers(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_containers(&message, config, clock),
+                ])
             }
             PodmanEnginesMessage::State(message) => {
                 self.desktop_buses.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_containers(&inherit, config, clock)])
+                NodeAction::Batch(vec![
+                    changed,
+                    self.forward_to_containers(&inherit, config, clock),
+                ])
             }
         }
     }

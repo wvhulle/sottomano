@@ -95,7 +95,7 @@ impl HoverCarded for PortAddress {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let readings = input.reading;
-        let sections = 'sections: {
+        let sections = {
             let family = self.family;
             let port_name = readings.port.name.as_str();
             readings

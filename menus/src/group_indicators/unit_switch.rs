@@ -66,7 +66,6 @@ impl From<UnitActivity> for SwitchPosition {
 
 #[derive(Clone)]
 pub struct UnitSwitchIndicator {
-    toggle: IconToggle,
     activity: UnitActivity,
 }
 
@@ -232,10 +231,7 @@ impl UnitSwitch {
             (UnitActivity::Running, ServiceReadiness::NotYetServing) => UnitActivity::Starting,
             (activity, _) => activity,
         };
-        Some(UnitSwitchIndicator {
-            toggle: self.face.toggle_in(activity.into()),
-            activity,
-        })
+        Some(UnitSwitchIndicator { activity })
     }
 
     #[must_use]

@@ -31,8 +31,8 @@ impl SnapshotSource for InternetLatency {
             .map(move |(tick_count, _)| async move {
                 #[allow(clippy::cast_possible_truncation)]
                 let sequence = tick_count as u16;
-                let outcome = echo_round_trip(SocketAddr::new(internet_host, 0), sequence).await;
-                outcome
+
+                echo_round_trip(SocketAddr::new(internet_host, 0), sequence).await
             })
             .buffered(1)
             .scan(ProbeWindow::empty(internet_host), |window, outcome| {

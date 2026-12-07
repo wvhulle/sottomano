@@ -20,6 +20,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
+    self,
     cpu_memory_compute::{
         memory_growth_trend::{
             ExhaustionProjection, GrowingMemoryProcess, MemoryGrowth, MemoryUsageTrend,
@@ -29,7 +30,6 @@ use sottomano_system_readings::{
         memory_usage::{Memory, MemoryProcess, MemoryProcesses},
         swap_paging_activity::{Swap, SwapActivity, SwappedProcess, SwappedProcesses},
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::{
     panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
@@ -98,10 +98,6 @@ pub fn on_hover() -> Vec<PanelMenusMessage> {
         .into_iter()
         .map(hardware_message)
         .collect()
-}
-
-fn polled_every(seconds: u64) -> DeliveryCadence {
-    DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(seconds)))
 }
 
 fn memory_indicators(tick: u32, growth: MemoryGrowth) -> Vec<MemoryBoardMessage> {

@@ -22,7 +22,6 @@ impl HoverCarded for LoginSessionGroup {
         clock: Clock,
         row: &'node NodeName,
     ) -> NodeCard {
-        let _readings = &self.readings;
         let place = NodePlace::PanelItem;
         let row_input = self.row_input(place);
         match row {

@@ -19,6 +19,7 @@ use sottomano_system_readings::{
         CgroupMemorySample, MemoryBound, MemoryEventCounts, MemoryPressure, SwapUsage,
     },
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
@@ -80,7 +81,7 @@ fn guest_machines() -> LimitedCgroup {
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::CgroupMemoryLimits],
         messages: [CgroupMemoryLimitsMessage::Cgroups(Ok(LimitedCgroups {
             cgroups: vec![

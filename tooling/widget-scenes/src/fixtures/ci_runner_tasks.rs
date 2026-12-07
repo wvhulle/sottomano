@@ -13,13 +13,12 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    self, SnapshotFetch,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
         TaskUsage, TaskWebLog, forgejo_runner_tasks::ForgejoRunnerTasks,
         woodpecker_agent_tasks::WoodpeckerAgentTasks,
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::procfs_process_tree::ProcessTreeCpuLoad,
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceAccount},
 };
@@ -47,10 +46,6 @@ fn runner_service<'fixture>(
         environment: docker_host,
         account: ServiceAccount::NamedUser(unit.trim_end_matches(".service").to_owned()),
     }
-}
-
-fn polling_cadence() -> DeliveryCadence {
-    DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5)))
 }
 
 fn nix_task(

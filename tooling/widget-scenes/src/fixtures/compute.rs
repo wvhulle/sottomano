@@ -20,6 +20,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
+    self,
     cpu_memory_compute::{
         amd_l3_pmu_cache_traffic::{L3CacheTraffic, SharedCacheTraffic},
         amd_x3d_cache_preference::X3dCachePreference,
@@ -36,7 +37,6 @@ use sottomano_system_readings::{
             CoreThrottledTime, ThermalThrottleActivity, ThrottledTime,
         },
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::{
     Config, panel_menus::hardware_menu::temperature_sensors::ThresholdOverrides,
@@ -180,10 +180,6 @@ fn hover_fetched_snapshot_messages(tick: u32) -> Vec<ComputeMessage> {
             core_temperatures(tick),
         ))),
     ]
-}
-
-fn every_seconds(seconds: u64) -> DeliveryCadence {
-    DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(seconds)))
 }
 
 fn physical_core_index(logical_cpu: u32) -> u32 {

@@ -6,7 +6,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, stream};
 use serde::Deserialize;
 use sottomano_toml_config::severity::Severity;
 use systemd::{id128::Id128, journal::OpenOptions};

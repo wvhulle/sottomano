@@ -1,3 +1,4 @@
+use corredo::engagement::Engagement;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
 use crate::{
@@ -126,7 +127,6 @@ impl WallpaperGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, WallpaperMessage>> {
         let place = NodePlace::MenuRow(layout);
-        let _lookup = &self.lookup;
         [
             (self.presence_of_wallpaper_lookup() == Presence::Listed).then(|| {
                 self.wallpaper_lookup.state.menu_item(
@@ -162,7 +162,7 @@ impl WallpaperGroup {
         .collect()
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -244,7 +244,11 @@ impl PanelNode for WallpaperGroup {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
+                    .value(self.headline_view(
+                        config,
+                        clock,
+                        NodePlace::Handle(Engagement::default()),
+                    ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -333,14 +337,17 @@ impl PanelNode for WallpaperGroup {
                 self.system_bus.adopt(&message);
 
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             WallpaperMessage::State(message) => {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -388,7 +395,6 @@ impl HoverCarded for WallpaperGroup {
     ) -> NodeCard {
         let headline_name = self.wallpaper_lookup.name();
         let row = self.state.headline_row(row, &headline_name);
-        let _lookup = &self.lookup;
         match row {
             name if *name == self.wallpaper_lookup.name() => {
                 self.wallpaper_lookup

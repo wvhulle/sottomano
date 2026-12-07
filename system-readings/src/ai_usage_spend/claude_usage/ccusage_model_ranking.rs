@@ -14,6 +14,7 @@ use crate::{
     },
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
+    system_protocol_clients::shell_command_output,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -55,7 +56,7 @@ impl SnapshotSource for ClaudeCcusageModels {
             },
             || {
                 Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
-                    crate::system_protocol_clients::shell_command_output::Error::NotInstalled {
+                    shell_command_output::Error::NotInstalled {
                         program: ccusage_cli_reports::PROGRAM.to_owned(),
                     },
                 )))

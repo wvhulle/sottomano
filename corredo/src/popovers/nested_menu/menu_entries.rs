@@ -1,3 +1,5 @@
+use std::mem;
+
 use iced::Element;
 
 use crate::popovers::MenuRowEmphasis;
@@ -141,7 +143,7 @@ impl<'view, SubmenuKey, Message> MenuSubmenu<'view, SubmenuKey, Message> {
                 .map(|entry| match entry {
                     MenuEntry::Item(item) if item.emphasis == MenuRowEmphasis::Selected => {
                         MenuEntry::Item(MenuItem {
-                            beside: std::mem::replace(&mut card, BesideRow::Nothing),
+                            beside: mem::replace(&mut card, BesideRow::Nothing),
                             ..item
                         })
                     }

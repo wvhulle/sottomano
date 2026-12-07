@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription,
@@ -220,7 +222,7 @@ impl VirtualizationMenu {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, VirtualizationMenuMessage>> {
-        std::iter::once(
+        iter::once(
             CascadeGroup {
                 identity: self.virtual_machines_group.state.identity.clone(),
                 header: self.virtual_machines_group.view(
@@ -232,7 +234,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::VirtualMachines),
         )
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.virtualbox_machines_group.state.identity.clone(),
                 header: self.virtualbox_machines_group.view(
@@ -246,7 +248,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::VirtualBoxMachines),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.vmware_machines_group.state.identity.clone(),
                 header: self.vmware_machines_group.view(
@@ -258,7 +260,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::VmwareMachines),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.microvm_guests_group.state.identity.clone(),
                 header: self.microvm_guests_group.view(
@@ -270,7 +272,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::MicrovmGuests),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.incus_instances_group.state.identity.clone(),
                 header: self.incus_instances_group.view(
@@ -282,7 +284,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::IncusInstances),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.nspawn_containers_group.state.identity.clone(),
                 header: self.nspawn_containers_group.view(
@@ -296,7 +298,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::NspawnContainers),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.lxc_containers_group.state.identity.clone(),
                 header: self.lxc_containers_group.view(
@@ -308,7 +310,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::LxcContainers),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.podman_engines_group.state.identity.clone(),
                 header: self.podman_engines_group.view(
@@ -320,7 +322,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::PodmanEngines),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.docker_engines_group.state.identity.clone(),
                 header: self.docker_engines_group.view(
@@ -332,7 +334,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::DockerEngines),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.apptainer_containers_group.state.identity.clone(),
                 header: self.apptainer_containers_group.view(
@@ -346,7 +348,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::ApptainerContainers),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.waydroid_container_group.state.identity.clone(),
                 header: self.waydroid_container_group.view(
@@ -360,7 +362,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::WaydroidContainer),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.flatpak_sandboxes_group.state.identity.clone(),
                 header: self.flatpak_sandboxes_group.view(
@@ -374,7 +376,7 @@ impl VirtualizationMenu {
             }
             .map(VirtualizationMenuMessage::FlatpakSandboxes),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.cgroup_memory_limits_group.state.identity.clone(),
                 header: self.cgroup_memory_limits_group.view(

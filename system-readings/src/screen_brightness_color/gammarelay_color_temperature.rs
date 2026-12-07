@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use futures::{Stream, TryStreamExt};
+use futures::Stream;
 use uom::si::{f64::ThermodynamicTemperature, thermodynamic_temperature};
 use zbus::{Connection, proxy, proxy::CacheProperties};
 

@@ -44,6 +44,7 @@ pub struct PendingNotifications {
 }
 
 impl PendingNotifications {
+    #[must_use]
     pub fn icon_view<'node, Message: 'node>(
         config: &Config,
         status: NotificationStatus,
@@ -62,6 +63,7 @@ impl PendingNotifications {
         status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
     }
 
+    #[must_use]
     pub fn value_view<'node, Message: 'node>(
         config: &Config,
         status: NotificationStatus,

@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Alignment, Element, Subscription, Task,
@@ -275,7 +277,7 @@ impl AgendaMenu {
         status: NotificationStatus,
         alert_sound: AlertSound,
     ) -> Vec<CascadeGroup<'node, AgendaMenuMessage>> {
-        std::iter::once(
+        iter::once(
             CascadeGroup {
                 identity: self.clock_group.state.identity.clone(),
                 header: self
@@ -285,7 +287,7 @@ impl AgendaMenu {
             }
             .map(AgendaMenuMessage::Clock),
         )
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.caldav_group.state.identity.clone(),
                 header: self
@@ -295,7 +297,7 @@ impl AgendaMenu {
             }
             .map(AgendaMenuMessage::Caldav),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.weather_group.state.identity.clone(),
                 header: self
@@ -305,7 +307,7 @@ impl AgendaMenu {
             }
             .map(AgendaMenuMessage::Weather),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.location_group.state.identity.clone(),
                 header: self
@@ -315,7 +317,7 @@ impl AgendaMenu {
             }
             .map(AgendaMenuMessage::Location),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.quiet_schedule_group.state.identity.clone(),
                 header: self.quiet_schedule_group.view(
@@ -327,7 +329,7 @@ impl AgendaMenu {
             }
             .map(AgendaMenuMessage::QuietSchedule),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.notification_group.state.identity.clone(),
                 header: self.notification_group.view(
@@ -353,7 +355,7 @@ impl AgendaMenu {
             }
             .map(AgendaMenuMessage::Notification),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.session_focus_group.state.identity.clone(),
                 header: self

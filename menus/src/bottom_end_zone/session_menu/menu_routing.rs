@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Alignment, Element, Subscription, Task,
@@ -171,7 +173,7 @@ impl SessionMenu {
         icon_catalog: &'node IconCatalog,
         window_placement: &'node Placement,
     ) -> Vec<CascadeGroup<'node, SessionMenuMessage>> {
-        std::iter::once(
+        iter::once(
             CascadeGroup {
                 identity: self.idle_pause_groups.state.identity.clone(),
                 header: self
@@ -181,7 +183,7 @@ impl SessionMenu {
             }
             .map(SessionMenuMessage::IdlePause),
         )
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.login_session_group.state.identity.clone(),
                 header: self
@@ -191,7 +193,7 @@ impl SessionMenu {
             }
             .map(SessionMenuMessage::LoginSession),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.tray_group.state.identity.clone(),
                 header: self.tray_group.view(

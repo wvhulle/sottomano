@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use bytesize::ByteSize;
 use corredo::{
@@ -111,7 +111,7 @@ pub(crate) fn subvolume_usage_hover_card(usage: &BcachefsSubvolumeUsage) -> Vec<
     )]
 }
 
-pub fn subvolume_row_name(path: &std::path::Path) -> NodeName {
+pub fn subvolume_row_name(path: &Path) -> NodeName {
     NodeName::Named(path.display().to_string().into())
 }
 

@@ -27,7 +27,7 @@ use crate::{
 };
 
 impl IdlePauseGroups {
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -195,7 +195,10 @@ impl PanelNode for IdlePauseGroups {
 
                 self.stored.update(&message);
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             IdlePauseMessage::State(message) => {
                 self.system_bus.adopt(&message);
@@ -206,7 +209,7 @@ impl PanelNode for IdlePauseGroups {
                     self.readings.close_all_timers();
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

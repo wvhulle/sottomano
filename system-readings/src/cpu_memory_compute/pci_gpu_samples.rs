@@ -119,7 +119,7 @@ impl SnapshotSource for GpuDiscovery {
     const NAME: &'static str = "GPU discovery";
 
     fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(Self::bound_to_known_drivers()).map(|discovered| Ok(discovered))
+        stream::once(Self::bound_to_known_drivers()).map(Ok)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {

@@ -321,8 +321,8 @@ impl DesktopShell {
             Some(_) | None => HoveredNode::Nothing,
         };
         self.panel_contents.group_menus.track_hovered(hovered_node);
-        let window_inspection = self
-            .panel_contents
+
+        self.panel_contents
             .output_windows
             .follow_window_inspection(
                 &self.compositor,
@@ -330,7 +330,6 @@ impl DesktopShell {
                 &self.config,
                 self.clock,
             )
-            .map(Message::OutputWindows);
-        window_inspection
+            .map(Message::OutputWindows)
     }
 }

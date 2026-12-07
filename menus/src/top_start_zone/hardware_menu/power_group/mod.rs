@@ -236,7 +236,7 @@ impl PowerGroup {
         .collect()
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -355,14 +355,17 @@ impl PanelNode for PowerGroup {
                 self.system_bus.adopt(&message);
 
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             PowerMessage::State(message) => {
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }
@@ -419,8 +422,6 @@ impl HoverCarded for PowerGroup {
         clock: Clock,
         row: &'node NodeName,
     ) -> NodeCard {
-        let _readings = &self.readings;
-        let _profile = &self.power_profile.profile;
         match row {
             name if *name == self.power_profile.name() => {
                 self.power_profile.card(config, clock, NodePlace::PanelItem)

@@ -87,7 +87,7 @@ impl HoverCarded for AdapterDns {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let readings = input.reading;
-        let sections = 'sections: {
+        let sections = {
             readings.adapter_detail_sections(|details| {
                 let AdapterAddressing::Addressed(addressing) = &details.addressing else {
                     return Vec::new();

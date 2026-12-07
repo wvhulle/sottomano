@@ -121,7 +121,7 @@ impl SnapshotSource for InterfaceThroughput {
                     ThroughputEvent::UplinkUnreadable(failure) => Some(Err(failure)),
                     ThroughputEvent::Tick(polling) => {
                         *sampler = mem::take(sampler).observed(ThroughputEvent::Tick(polling));
-                        sampler.samples().map(|samples| Ok(samples))
+                        sampler.samples().map(Ok)
                     }
                     uplink_event @ (ThroughputEvent::UplinkChanged(_)
                     | ThroughputEvent::UplinkAbsent) => {

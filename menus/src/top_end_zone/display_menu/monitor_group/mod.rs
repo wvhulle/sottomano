@@ -171,7 +171,7 @@ impl MonitorGroup {
             .map(MonitorMessage::BacklightSliders)
     }
 
-    fn to_rows(
+    fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,
         config: &Config,
@@ -315,7 +315,10 @@ impl PanelNode for MonitorGroup {
                 self.system_bus.adopt(&message);
 
                 let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![restored, self.to_rows(&message, config, clock)])
+                NodeAction::Batch(vec![
+                    restored,
+                    self.forward_to_rows(&message, config, clock),
+                ])
             }
             MonitorMessage::State(message) => {
                 self.system_bus.adopt(&message);
@@ -331,7 +334,7 @@ impl PanelNode for MonitorGroup {
                         .for_each(|backlight| backlight.slider.close());
                 }
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
-                NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
+                NodeAction::Batch(vec![changed, self.forward_to_rows(&inherit, config, clock)])
             }
         }
     }

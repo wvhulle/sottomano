@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, iter};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -179,7 +179,7 @@ impl DisplayMenu {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, DisplayMenuMessage>> {
-        std::iter::once(
+        iter::once(
             CascadeGroup {
                 identity: self.monitor_group.state.identity.clone(),
                 header: self
@@ -189,7 +189,7 @@ impl DisplayMenu {
             }
             .map(DisplayMenuMessage::Monitor),
         )
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.dark_mode_group.state.identity.clone(),
                 header: self
@@ -199,7 +199,7 @@ impl DisplayMenu {
             }
             .map(DisplayMenuMessage::DarkMode),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.color_temperature_group.state.identity.clone(),
                 header: self.color_temperature_group.view(
@@ -213,7 +213,7 @@ impl DisplayMenu {
             }
             .map(DisplayMenuMessage::ColorTemperature),
         ))
-        .chain(std::iter::once(
+        .chain(iter::once(
             CascadeGroup {
                 identity: self.wallpaper_group.state.identity.clone(),
                 header: self

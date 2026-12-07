@@ -22,6 +22,7 @@ use sottomano_system_readings::{
     },
     container_family_snapshots::FamilyDetails,
 };
+use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
@@ -31,7 +32,7 @@ pub const HOVERED_RUNTIME_PID: i32 = 70_215;
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
         topic: GroupMenuTopic::Virtualization,
-        position: sottomano_toml_config::screen_edges::Position::Top,
+        position: Position::Top,
         families: vec![IndicatorGroupFamily::ApptainerContainers],
         messages: [ApptainerContainersMessage::Detail(Ok(FamilyDetails {
             details: vec![ApptainerContainer {
